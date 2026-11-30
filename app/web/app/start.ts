@@ -77,7 +77,9 @@ async function poll() {
     });
   }
   void mail.setUnread(list.filter((t) => t.unread && splitOf(t) !== 'other').length);
-  if (S.screen === 'list' && S.view === 'inbox' && !S.overlay && !S.composer && !S.menu) {
+  // on the calendar or board the list is hidden: refresh it too, so going back (1) shows the new mail
+  const away = S.screen === 'calendar' || S.screen === 'board';
+  if (S.view === 'inbox' && (away || (S.screen === 'list' && !S.overlay && !S.composer && !S.menu))) {
     change(() => {
       const selId = current()?.id;
       S.threads = list;
