@@ -56,8 +56,6 @@ const unx = (s: string | undefined) =>
     .replace(/&apos;/g, "'")
     .replace(/&amp;/g, '&');
 
-export { localDate };
-
 // Google's start/end: date-only for all-day, explicit nulls so a PATCH can switch between the two.
 type GWhen = { date: string; dateTime: null } | { dateTime: string; date: null };
 export function gWhen(ev: Pick<EventInput, 'start' | 'end' | 'allDay'>): { start: GWhen; end: GWhen } {

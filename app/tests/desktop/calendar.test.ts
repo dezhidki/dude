@@ -1,10 +1,12 @@
 // Run: node tests/desktop/calendar.test.ts (needs no network: only the reply reader is checked)
+process.env.TZ = 'Europe/Helsinki'; // before any Date use: the zone asserts are exact
+
 import assert from 'node:assert';
 import type { Invite } from '../../web/api.ts';
 import { fakeModules } from './fake-modules.ts';
 
 fakeModules({ './oauth.ts': "export const freshToken = async () => 't';" }); // no Electron here
-const { parseEws, parseMeeting, soap, gWhen, ewsZone } = await import('../../desktop/calendar.ts');
+const { parseEws, parseMeeting, soap, gWhen, ewsZone, create, update } = await import('../../desktop/calendar.ts');
 
 const reply = `<m:FindItemResponseMessage ResponseClass="Success"><m:RootFolder><t:Items>
 <t:CalendarItem><t:ItemId Id="AAA=" ChangeKey="x"/><t:Subject>Thesis &amp; sync</t:Subject><t:Start>2026-11-18T12:00:00Z</t:Start><t:End>2026-11-18T12:45:00Z</t:End><t:Location>T2</t:Location><t:IsAllDayEvent>false</t:IsAllDayEvent><t:Organizer><t:Mailbox><t:Name>Maya L</t:Name></t:Mailbox></t:Organizer></t:CalendarItem>
@@ -44,8 +46,42 @@ assert.deepStrictEqual(gWhen({ start: s0, end: e0, allDay: true }), {
   end: { date: '2026-12-12', dateTime: null },
 });
 assert.strictEqual(gWhen({ start: s0, end: s0 + 3600e3 }).start.date, null);
-const z = ewsZone('StartTimeZone', s0),
-  off = -new Date(s0).getTimezoneOffset();
-assert.match(z, /^<t:StartTimeZone Id="dude[^"]*"/);
-assert.match(z, new RegExp(`Bias="${off > 0 ? '-' : ''}PT${Math.abs(off)}M"`));
+const z = ewsZone('StartTimeZone', s0);
+assert.match(z, /^<t:StartTimeZone Id="dude\/UTC\+02:00" Name="UTC\+02:00">/);
+assert.match(z, /Bias="-PT120M"/);
+// across the 28 Mar 2027 clock change: start in winter time, end in summer time
+const ms = new Date(2027, 2, 27).getTime(),
+  me = new Date(2027, 2, 30).getTime();
+assert.match(ewsZone('StartTimeZone', ms), /Id="dude\/UTC\+02:00"/);
+assert.match(ewsZone('EndTimeZone', me), /^<t:EndTimeZone Id="dude\/UTC\+03:00"[^>]*>.*Bias="-PT180M"/);
+
+// the requests themselves: fetch is stubbed, its bodies recorded
+let sent = '';
+globalThis.fetch = (async (_u: unknown, o?: RequestInit) => {
+  sent = String(o?.body);
+  const text = '<t:ItemId Id="X" ChangeKey="Y"/>';
+  return new Response(sent.includes('soap:') ? text : '{"id":"X"}', { status: 200 });
+}) as typeof fetch;
+const ms365 = { provider: 'microsoft', email: 'me@example.edu', cal: {} } as never;
+const goog = { provider: 'google', email: 'me@example.edu' } as never;
+const day = { title: 'Trip', guests: ['a@example.edu'], start: s0, end: e0 };
+
+await create(ms365, { ...day, id: 'i', allDay: true } as never);
+assert.match(sent, /<\/t:End><t:IsAllDayEvent>true<\/t:IsAllDayEvent>/);
+assert.match(
+  sent,
+  /<\/t:RequiredAttendees><t:StartTimeZone [\s\S]*<\/t:StartTimeZone><t:EndTimeZone [\s\S]*<\/t:EndTimeZone><\/t:CalendarItem>/,
+);
+
+await update(ms365, 'X', { ...day, allDay: true } as never);
+assert.match(sent, /FieldURI="calendar:IsAllDayEvent"\/><t:CalendarItem><t:IsAllDayEvent>true</);
+assert.match(sent, /FieldURI="calendar:StartTimeZone"\/><t:CalendarItem><t:StartTimeZone/);
+await update(ms365, 'X', day as never);
+assert.match(sent, /<t:IsAllDayEvent>false<\/t:IsAllDayEvent>/);
+assert.ok(!sent.includes('StartTimeZone'));
+
+await create(goog, { ...day, id: 'i', allDay: true } as never);
+assert.ok(sent.includes('"start":{"date":"2026-12-09","dateTime":null}'));
+await update(goog, 'X', day as never);
+assert.ok(sent.includes('"date":null'));
 console.log('calendar ok');
