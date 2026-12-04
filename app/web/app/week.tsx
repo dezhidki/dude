@@ -441,13 +441,18 @@ function evParsed(f: EventForm) {
   if (!ft.ok) {
     return 'time? “fri 2 pm 1 h” or “dec 9 - 11”';
   }
+  // another year shows: "dec 11 - dec 9" runs into next year
+  const last = ft.allDay ? ft.end - 1 : ft.end,
+    yr = new Date(now()).getFullYear(),
+    year = [ft.start, last].some((t) => new Date(t).getFullYear() !== yr) ? 'numeric' : undefined;
   if (ft.allDay) {
-    const d = (t: number) => new Date(t).toLocaleDateString([], { weekday: 'short', month: 'short', day: 'numeric' });
-    return addDays(ft.start, 1) >= ft.end ? `${d(ft.start)} · all day` : `${d(ft.start)} – ${d(ft.end - 1)} · all day`;
+    const d = (t: number) =>
+      new Date(t).toLocaleDateString([], { weekday: 'short', month: 'short', day: 'numeric', year });
+    return addDays(ft.start, 1) >= ft.end ? `${d(ft.start)} · all day` : `${d(ft.start)} – ${d(last)} · all day`;
   }
   return dayStart(ft.start) === dayStart(ft.end)
-    ? fmtRange(ft.start, ft.end)
-    : `${fullDate(ft.start)} – ${fullDate(ft.end)}`;
+    ? `${fullDate(ft.start, year)} – ${fmtTime(ft.end)}`
+    : `${fullDate(ft.start, year)} – ${fullDate(ft.end, year)}`;
 }
 
 // An event: yours to write or change, or someone else's meeting to see and answer.

@@ -93,6 +93,12 @@ const STEPS: [string, string, string?, number?][] = [
     'event all day',
     `if (!document.querySelector('.evparsed').textContent.includes('all day')) throw new Error('not all day'); __type('[data-e="when"]', '')`,
   ],
+  // a range typed backwards runs into next year: the readback shows the year
+  ['event backwards', `__type('[data-e="when"]', 'dec 11 - dec 9')`, '.evparsed', 300],
+  [
+    'event backwards year',
+    `if (!/20\\d\\d/.test(document.querySelector('.evparsed').textContent)) throw new Error('no year'); __type('[data-e="when"]', '')`,
+  ],
   ['event close', `__key('Escape')`],
   ['mail again', `__key('1')`, '.row', 300],
   ['board', `__key('3')`, '.tb-col.today', 400],

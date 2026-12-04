@@ -466,11 +466,12 @@ export function groupOf(t: number) {
   return d.getFullYear() === new Date(now()).getFullYear() ? MONTHS[d.getMonth()] : String(d.getFullYear());
 }
 
-export const fullDate = (t: number) =>
+export const fullDate = (t: number, year?: 'numeric') =>
   new Date(t).toLocaleString([], {
     weekday: 'short',
     day: 'numeric',
     month: 'short',
+    year,
     hour: 'numeric',
     minute: '2-digit',
   });
