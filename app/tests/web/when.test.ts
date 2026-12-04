@@ -101,6 +101,16 @@ assert.strictEqual(parseWhen('2-3pm', now2)?.minutes, 60);
 assert.strictEqual(span('mar 27 - mar 29'), 'days 3/27 0:00 → 3/30 0:00');
 assert.strictEqual(parseWhen('blah - blah', now2), null);
 assert.strictEqual(parseWhen('dec 9 blah', now2), null);
+// a decimal before a unit is a length, not hh.mm
+assert.strictEqual(md(parseWhen('in 1.25 hours', now2)?.start as number), '12/3 11:30');
+// hh.mm only when it's a real time
+for (const q of ['24.12', '31.12', '9.75']) {
+  assert.strictEqual(parseWhen(q, now2), null, q);
+}
+// a typed year on the end doesn't move the start; a range never runs backwards
+assert.strictEqual(span('31.12. - 2.1.2027'), 'days 12/31 0:00 → 1/3 0:00');
+assert.strictEqual(new Date(parseWhen('31.12. - 2.1.2027', now2)?.days?.to as number).getFullYear(), 2027);
+assert.strictEqual(parseWhen('dec 9 - 9.12.2025', now2), null);
 // snapDay: the nearest local midnight
 assert.strictEqual(md(snapDay(new Date(2026, 11, 9, 2, 0).getTime())), '12/9 0:00');
 assert.strictEqual(md(snapDay(new Date(2026, 11, 8, 19, 0).getTime())), '12/9 0:00');

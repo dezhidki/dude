@@ -64,7 +64,10 @@ function point(text: string, base: Date): Point | null {
     }
     return m;
   };
-  let m = take(/ (\d{1,2})(?:[:.](\d{2}))? ?(am|pm) /) || take(/ (\d{1,2})[:.](\d{2}) /);
+  let m =
+    take(/ (\d{1,2})(?:[:.]([0-5]\d))? ?(am|pm) /) ||
+    take(/ (\d{1,2}):(\d{2}) /) || // as before: "24:00" is still midnight
+    take(/ ([01]?\d|2[0-3])\.([0-5]\d) /); // "14.30", only a real time: not "24.12" or "9.75"
   if (m) {
     p.hour = (+m[1] % (m[3] ? 12 : 24)) + (m[3] === 'pm' ? 12 : 0);
     p.minute = +(m[2] || 0);
@@ -149,7 +152,7 @@ function parseWhen(text: unknown, now = new Date(), defaultHour = 8): When | nul
   let m = take(new RegExp(` for ${DUR} `));
   if (
     !m &&
-    /(am|pm|\d[:.]\d\d|noon|tomorrow|today|mon|tue|wed|thu|fri|sat|sun|jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)/.test(
+    /(am|pm|\d:\d\d|\d\.\d\d(?! ?[mh])|noon|tomorrow|today|mon|tue|wed|thu|fri|sat|sun|jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)/.test(
       s,
     )
   ) {
@@ -200,8 +203,10 @@ function parseWhen(text: unknown, now = new Date(), defaultHour = 8): When | nul
     }
   }
   if (b) {
-    a.mo ??= b.mo; // "9-11 dec"
-    a.y ??= b.y;
+    if (a.mo == null) {
+      a.mo = b.mo; // "9-11 dec"
+      a.y ??= b.y;
+    }
     if (b.mer === 'pm' && !a.mer && a.hour != null && a.hour + 12 <= (b.hour ?? 0)) {
       a.hour += 12; // "2-3pm"
     }
@@ -240,6 +245,9 @@ function parseWhen(text: unknown, now = new Date(), defaultHour = 8): When | nul
     const start = new Date(from);
     start.setHours(defaultHour);
     const last = len ? plus(from, len - 1) : ((b && dayOf(b, from)) ?? from);
+    if (last < from) {
+      return null; // "dec 9 - 9.12.2025": a typed year can put the end first
+    }
     return { start: start.getTime(), minutes, days: { from: from.getTime(), to: plus(last, 1).getTime() } };
   }
 
