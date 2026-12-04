@@ -37,6 +37,21 @@ const STEPS: [string, string, string?, number?][] = [
     `if (![...document.querySelectorAll('.sm-item')].some((b) => b.textContent.includes('Keepers'))) throw new Error('folder not listed')`,
   ],
   ['folder menu close', `__key('Escape')`],
+  // a palette jump from an inline reply keeps the reply: it's there when the mail opens again
+  ['jump reply open', `__key('Enter')`, '.msg', 500],
+  ['jump reply', `__key('r')`, '[data-c="text"]', 300],
+  ['jump reply write', `__type('[data-c="text"]', 'kept reply')`],
+  ['jump palette', `__key('k', { ctrlKey: true })`, '.cmd input'],
+  ['jump folder', `__type('.cmd input', 'go to keepers')`, '.cmd li'],
+  ['jump go', `__key('Enter')`, undefined, 500],
+  ['jump back', `__key('g'); __key('i')`, '.row .dr', 600],
+  ['jump reopen', `__click('.row:has(.dr)')`, '.msg', 500],
+  ['jump resume', `__key('r')`, '[data-c="text"]', 300],
+  [
+    'jump kept',
+    `if (document.querySelector('[data-c="text"]')?.value !== 'kept reply') throw new Error('reply text lost')`,
+  ],
+  ['jump discard', `__key('D', { ctrlKey: true, shiftKey: true }); __key('Escape')`, '.row', 300],
   ['search', `__key('/')`, '.sq', 300],
   ['search hint', `__type('.sq', 'f')`, '.search-head .sugg .sg'],
   [

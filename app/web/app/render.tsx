@@ -10,10 +10,9 @@ import { dayWord } from '../todos.ts';
 import { runSearch } from './actions.ts';
 import { Board, TodoPane } from './board.tsx';
 import { answerInvite, ensureCalDay, eventTimes, invOf, meetingOf, readInvites, rsvpOf } from './calendar.ts';
-import { type Command, goto, gotoFolder, MOD, paletteItems } from './commands.ts';
+import { type Command, ensureFolders, goto, gotoFolder, MOD, paletteItems } from './commands.ts';
 import { meAddr, quoted, resumeDraft, scheduleDraftSave, scheduled, startCompose } from './compose.ts';
 import {
-  B,
   type Conv,
   carbon,
   change,
@@ -90,19 +89,7 @@ export function openMenu() {
   change(() => {
     S.menu = { sel: 0, fresh: true };
   });
-  if (!S.folders && B.folders) {
-    B.folders()
-      .then((f) =>
-        change(() => {
-          S.folders = f;
-        }),
-      )
-      .catch(() =>
-        change(() => {
-          S.folders = [];
-        }),
-      );
-  }
+  void ensureFolders();
 }
 
 export function runMenu(i: number) {

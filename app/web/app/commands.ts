@@ -86,12 +86,8 @@ const onTodo = () =>
 
 /** jump to one of your own folders: the side menu's entry and the palette's `Go to` */
 export function gotoFolder(f: Folder) {
-  if (S.screen !== 'list') {
-    S.screen = 'list';
-    S.open = null;
-  }
-  VIEWS[f.path] = VIEWS[f.path] || f.name;
-  void load(f.path);
+  VIEWS[f.path] ||= f.name;
+  goto(f.path)();
 }
 
 export const goto = (view: string, split?: string) => () => {
@@ -820,7 +816,7 @@ export function paletteItems(q0: string | undefined): Command[] {
       },
     })),
   ];
-  dyn.push(...(S.folders || []).map((f) => ({ t: `Go to ${f.name}`, k: [], a: [f.path], run: () => gotoFolder(f) })));
+  dyn.push(...(S.folders || []).map((f) => ({ t: `Go to ${f.path}`, k: [], run: () => gotoFolder(f) }))); // nested: Work/Archive
   if (S.screen === 'board') {
     const used = labels().filter((l) => todos().some((t) => t.labels.includes(l.id)));
     dyn.push(
@@ -889,22 +885,29 @@ export function selectAll(fromHere: boolean) {
   toast(`${S.picked.size} picked.`);
 }
 
-export async function ensureFolders() {
+let foldersLoading: Promise<void> | null = null;
+
+/** your own folders, asked for once at a time; a failed ask leaves them unknown, so the next need asks again */
+export function ensureFolders(): Promise<void> {
   if (S.folders) {
-    return;
+    return Promise.resolve();
   }
-  let f: Folder[];
-  try {
-    f = B.folders ? await B.folders() : [];
-  } catch {
-    f = [];
-  }
-  change(() => {
-    S.folders = f;
-    if (S.overlay?.kind === 'cmd') {
-      renderLayer();
+  foldersLoading ||= (async () => {
+    try {
+      const f = (await B.folders?.()) ?? [];
+      change(() => {
+        S.folders = f;
+        if (S.overlay?.kind === 'cmd') {
+          renderLayer();
+        }
+      });
+    } catch {
+      // offline: S.folders stays null
+    } finally {
+      foldersLoading = null;
     }
-  });
+  })();
+  return foldersLoading;
 }
 
 export async function openFolderPick(mode: 'move' | 'copy') {
