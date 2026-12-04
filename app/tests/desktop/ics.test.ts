@@ -29,4 +29,11 @@ assert.match(
   /ATTENDEE;[^\r]*mailto:me@example.edu/,
 );
 
+const ad = buildInvite(
+  { ...ev, allDay: true, start: new Date(2026, 11, 9).getTime(), end: new Date(2026, 11, 12).getTime() },
+  'me@example.edu',
+);
+assert.match(ad, /DTSTART;VALUE=DATE:20261209\r\n/);
+assert.match(ad, /DTEND;VALUE=DATE:20261212\r\n/);
+assert.match(raw, /DTSTART:\d{8}T\d{6}Z/);
 console.log('ics ok');

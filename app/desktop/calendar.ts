@@ -2,6 +2,7 @@
 // scope (a separate "connect calendar" sign-in). Google: Calendar API with the calendar scope that
 // Thunderbird's Google sign-in already asks for.
 import type { Answer, CalDetail, CalEvent, EventInput, Guest, Invite, Mail, Ok, Person } from '../web/api.ts';
+import { localDate } from './ics.ts';
 import { type Acct, freshToken, type Login } from './oauth.ts';
 
 // What Google Calendar's API answers (only the fields read here).
@@ -54,6 +55,26 @@ const unx = (s: string | undefined) =>
     .replace(/&quot;/g, '"')
     .replace(/&apos;/g, "'")
     .replace(/&amp;/g, '&');
+
+export { localDate };
+
+// Google's start/end: date-only for all-day, explicit nulls so a PATCH can switch between the two.
+type GWhen = { date: string; dateTime: null } | { dateTime: string; date: null };
+export function gWhen(ev: Pick<EventInput, 'start' | 'end' | 'allDay'>): { start: GWhen; end: GWhen } {
+  const f = (t: number): GWhen =>
+    ev.allDay ? { date: localDate(t), dateTime: null } : { dateTime: iso(t), date: null };
+  return { start: f(ev.start), end: f(ev.end) };
+}
+
+// All-day EWS items carry a fixed-offset zone (this computer's offset on that date), so midnight lands on the right day.
+export function ewsZone(el: 'StartTimeZone' | 'EndTimeZone', t: number): string {
+  const off = -new Date(t).getTimezoneOffset(); // minutes east of UTC
+  const hh = String(Math.floor(Math.abs(off) / 60)).padStart(2, '0'),
+    mm = String(Math.abs(off) % 60).padStart(2, '0');
+  const N = `UTC${off < 0 ? '-' : '+'}${hh}:${mm}`,
+    B = off ? `${off > 0 ? '-' : ''}PT${Math.abs(off)}M` : 'PT0M';
+  return `<t:${el} Id="dude/${N}" Name="${N}"><t:Periods><t:Period Bias="${B}" Name="Standard" Id="dude/${N}/std"/></t:Periods><t:TransitionsGroups><t:TransitionsGroup Id="0"><t:Transition><t:To Kind="Period">dude/${N}/std</t:To></t:Transition></t:TransitionsGroup></t:TransitionsGroups><t:Transitions><t:Transition><t:To Kind="Group">0</t:To></t:Transition></t:Transitions></t:${el}>`;
+}
 
 const iso = (t: number) => new Date(t).toISOString().replace(/\.\d{3}Z$/, 'Z');
 // A refused calendar token: main.ts then disconnects only the calendar.
@@ -193,8 +214,7 @@ export async function create(acct: Acct, ev: EventInput): Promise<{ id: string }
         summary: ev.title,
         location: ev.where || undefined,
         description: ev.notes || undefined,
-        start: { dateTime: iso(ev.start) },
-        end: { dateTime: iso(ev.end) },
+        ...gWhen(ev),
         attendees: ev.guests.map((email) => ({ email })),
       }),
     });
@@ -211,7 +231,7 @@ export async function create(acct: Acct, ev: EventInput): Promise<{ id: string }
   const xml = await ews(
     acct,
     `<m:CreateItem SendMeetingInvitations="${ev.guests.length ? 'SendToAllAndSaveCopy' : 'SendToNone'}"><m:SavedItemFolderId><t:DistinguishedFolderId Id="calendar"/></m:SavedItemFolderId><m:Items>
-    <t:CalendarItem><t:Subject>${x(ev.title)}</t:Subject><t:Body BodyType="Text">${x(ev.notes || '')}</t:Body><t:Start>${iso(ev.start)}</t:Start><t:End>${iso(ev.end)}</t:End>${ev.where ? `<t:Location>${x(ev.where)}</t:Location>` : ''}${att}</t:CalendarItem>
+    <t:CalendarItem><t:Subject>${x(ev.title)}</t:Subject><t:Body BodyType="Text">${x(ev.notes || '')}</t:Body><t:Start>${iso(ev.start)}</t:Start><t:End>${iso(ev.end)}</t:End><t:IsAllDayEvent>${!!ev.allDay}</t:IsAllDayEvent>${ev.where ? `<t:Location>${x(ev.where)}</t:Location>` : ''}${att}${ev.allDay ? ewsZone('StartTimeZone', ev.start) + ewsZone('EndTimeZone', ev.end) : ''}</t:CalendarItem>
     </m:Items></m:CreateItem>`,
   );
   return { id: (/<t:ItemId Id="([^"]+)"/.exec(xml) || [])[1] };
@@ -423,8 +443,7 @@ export async function update(acct: Acct, id: string, ev: Parameters<Mail['calUpd
         summary: ev.title,
         location: ev.where || '',
         description: ev.notes || '',
-        start: { dateTime: iso(ev.start) },
-        end: { dateTime: iso(ev.end) },
+        ...gWhen(ev),
         ...(ev.guests
           ? {
               attendees: guests.map((g) => {
@@ -459,6 +478,13 @@ export async function update(acct: Acct, id: string, ev: Parameters<Mail['calUpd
     ev.notes ? set('item:Body', `<t:Body BodyType="Text">${x(ev.notes)}</t:Body>`) : del('item:Body'),
     set('calendar:Start', `<t:Start>${iso(ev.start)}</t:Start>`),
     set('calendar:End', `<t:End>${iso(ev.end)}</t:End>`),
+    set('calendar:IsAllDayEvent', `<t:IsAllDayEvent>${!!ev.allDay}</t:IsAllDayEvent>`),
+    ...(ev.allDay
+      ? [
+          set('calendar:StartTimeZone', ewsZone('StartTimeZone', ev.start)),
+          set('calendar:EndTimeZone', ewsZone('EndTimeZone', ev.end)),
+        ]
+      : []),
     ev.where ? set('calendar:Location', `<t:Location>${x(ev.where)}</t:Location>`) : del('calendar:Location'),
     ...(ev.guests
       ? [guests.length ? set('calendar:RequiredAttendees', attendeesXml(guests)) : del('calendar:RequiredAttendees')]

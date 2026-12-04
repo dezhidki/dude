@@ -4,7 +4,7 @@ import type { Invite } from '../../web/api.ts';
 import { fakeModules } from './fake-modules.ts';
 
 fakeModules({ './oauth.ts': "export const freshToken = async () => 't';" }); // no Electron here
-const { parseEws, parseMeeting, soap } = await import('../../desktop/calendar.ts');
+const { parseEws, parseMeeting, soap, gWhen, ewsZone } = await import('../../desktop/calendar.ts');
 
 const reply = `<m:FindItemResponseMessage ResponseClass="Success"><m:RootFolder><t:Items>
 <t:CalendarItem><t:ItemId Id="AAA=" ChangeKey="x"/><t:Subject>Thesis &amp; sync</t:Subject><t:Start>2026-11-18T12:00:00Z</t:Start><t:End>2026-11-18T12:45:00Z</t:End><t:Location>T2</t:Location><t:IsAllDayEvent>false</t:IsAllDayEvent><t:Organizer><t:Mailbox><t:Name>Maya L</t:Name></t:Mailbox></t:Organizer></t:CalendarItem>
@@ -35,4 +35,17 @@ assert.strictEqual(mt.organizer?.email, 'cs-inv@example.edu');
 assert.deepStrictEqual(mt.attendees, [{ name: 'Nieminen Oskari', email: 'oskari@example.edu', status: 'ACCEPTED' }]);
 assert.strictEqual((mt.end as number) - (mt.start as number), 90 * 60e3);
 assert.ok(!mt.cancelled);
+
+// all-day: Google date-only body, EWS fixed-offset zone
+const s0 = new Date(2026, 11, 9).getTime(),
+  e0 = new Date(2026, 11, 12).getTime();
+assert.deepStrictEqual(gWhen({ start: s0, end: e0, allDay: true }), {
+  start: { date: '2026-12-09', dateTime: null },
+  end: { date: '2026-12-12', dateTime: null },
+});
+assert.strictEqual(gWhen({ start: s0, end: s0 + 3600e3 }).start.date, null);
+const z = ewsZone('StartTimeZone', s0),
+  off = -new Date(s0).getTimezoneOffset();
+assert.match(z, /^<t:StartTimeZone Id="dude[^"]*"/);
+assert.match(z, new RegExp(`Bias="${off > 0 ? '-' : ''}PT${Math.abs(off)}M"`));
 console.log('calendar ok');

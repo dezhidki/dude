@@ -7,6 +7,12 @@ export const stamp = (t: number) =>
     .replace(/[-:]/g, '')
     .replace(/\.\d{3}/, '');
 
+// 'YYYY-MM-DD' from local date parts.
+export const localDate = (t: number) => {
+  const d = new Date(t);
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+};
+
 export const text = (s: string | undefined) =>
   String(s || '')
     .replace(/\\/g, '\\\\')
@@ -40,8 +46,8 @@ export function buildInvite(ev: EventInput, organizer: string): string {
     'BEGIN:VEVENT',
     `UID:${ev.id}@dude.mail`,
     `DTSTAMP:${stamp(Date.now())}`,
-    `DTSTART:${stamp(ev.start)}`,
-    `DTEND:${stamp(ev.end)}`,
+    ev.allDay ? `DTSTART;VALUE=DATE:${localDate(ev.start).replace(/-/g, '')}` : `DTSTART:${stamp(ev.start)}`,
+    ev.allDay ? `DTEND;VALUE=DATE:${localDate(ev.end).replace(/-/g, '')}` : `DTEND:${stamp(ev.end)}`,
     `SUMMARY:${text(ev.title)}`,
     ...(ev.where ? [`LOCATION:${text(ev.where)}`] : []),
     ...(ev.notes ? [`DESCRIPTION:${text(ev.notes)}`] : []),
