@@ -75,7 +75,7 @@ for (const q of ['all day', 'allday', 'whole day']) {
 assert.strictEqual(span('fri all day'), 'days 12/4 0:00 → 12/5 0:00');
 assert.strictEqual(span('tomorrow'), 'days 12/4 0:00 → 12/5 0:00');
 assert.strictEqual(md(parseWhen('tomorrow', now2)?.start as number), '12/4 8:00'); // start unchanged for remind
-assert.strictEqual(span('for 3 days'), 'days 12/3 0:00 → 12/6 0:00');
+assert.strictEqual(span('for 3 days'), '12/6 10:15 → -');
 assert.strictEqual(span('3 days'), '12/6 10:15 → -'); // bare length stays relative
 assert.strictEqual(span('3rd'), 'days 12/3 0:00 → 12/4 0:00');
 assert.strictEqual(span('the 1st'), 'days 1/1 0:00 → 1/2 0:00');

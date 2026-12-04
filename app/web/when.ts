@@ -158,7 +158,8 @@ function parseWhen(text: unknown, now = new Date(), defaultHour = 8): When | nul
   if (m) {
     minutes = Math.round((parseFloat(m[1]) * UNIT[m[2]]) / 60e3);
   }
-  // "3 days" and "in 3 days" are from now; "for 3 days", or days after a date ("dec 9 3 days"), is how long it lasts.
+  // Days after a date ("dec 9 3 days", "dec 9 for 3 days") are how long it lasts; alone ("3 days", "for 3 days")
+  // they're from now, as is "in 3 days" anywhere.
   m = take(
     / (in |for )?(\d+(?:\.\d+)?) ?(m|min|mins|minute|minutes|h|hr|hrs|hour|hours|d|day|days|w|wk|week|weeks|mo|month|months) /,
   );
@@ -166,7 +167,6 @@ function parseWhen(text: unknown, now = new Date(), defaultHour = 8): When | nul
     rel = parseFloat(m[2]) * UNIT[m[3]];
   }
   const dayLen = m && m[1] !== 'in ' && UNIT[m[3]] === 864e5 ? parseFloat(m[2]) : 0,
-    lenFor = m?.[1] === 'for ',
     allDay = !!take(/ (all ?day|whole day) /);
 
   // A range: two points around one separator.
@@ -229,11 +229,11 @@ function parseWhen(text: unknown, now = new Date(), defaultHour = 8): When | nul
 
   const timed = pts.some((p) => p.hour != null);
   let from = dayOf(a, today);
-  const len = dayLen && (lenFor || from) ? dayLen : 0;
+  const len = from ? dayLen : 0;
   if (len) {
     rel = null;
   }
-  if (!from && (allDay || len)) {
+  if (!from && allDay) {
     from = today;
   }
   if (from && !timed && rel == null && minutes == null) {
