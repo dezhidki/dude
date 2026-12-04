@@ -711,7 +711,9 @@ export async function rsvp(
 export async function invite(acct: Acct, ev: EventInput): Promise<{ ok: boolean; id: string }> {
   const ics = buildInvite(ev, acct.email);
   const to = ev.guests.length ? ev.guests.join(', ') : acct.email;
-  const when = new Date(ev.start).toLocaleString();
+  // all day: its days ("9.12.2026 – 11.12.2026"), as its midnights would read as a time
+  const [a, b] = [ev.start, ev.end - 1].map((t) => new Date(t).toLocaleDateString());
+  const when = !ev.allDay ? new Date(ev.start).toLocaleString() : a === b ? a : `${a} – ${b}`;
   return send(acct, {
     to,
     subject: `Invitation: ${ev.title} @ ${when}`,

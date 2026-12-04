@@ -72,11 +72,16 @@ class FakeImap {
 }
 
 (globalThis as { FakeImap?: typeof FakeImap }).FakeImap = FakeImap;
+const sent: { subject: string; text: string }[] = [];
+(globalThis as { sent?: typeof sent }).sent = sent;
 fakeModules({
   imapflow: 'export const ImapFlow = globalThis.FakeImap;',
+  // mail goes into `sent`, not out
+  nodemailer:
+    "export default { createTransport: () => ({ sendMail: async (m) => (globalThis.sent.push(m), { messageId: 'x' }) }) };",
   // no Electron here
   './oauth.ts':
-    "export const PROVIDERS = { microsoft: { imap: {} }, google: { imap: {} } }; export const freshToken = async () => 't';",
+    "export const PROVIDERS = { microsoft: { imap: {}, smtp: {} }, google: { imap: {}, smtp: {} } }; export const freshToken = async () => 't';",
 });
 
 const mail = await import('../../desktop/mail.ts');
@@ -248,4 +253,16 @@ assert.deepStrictEqual(searched, [['[Gmail]/All Mail', { gmraw: 'from:maya has:a
 // a new folder: `a/b` is made in parts, the server joins them
 assert.deepStrictEqual(await mail.folderCreate(outlook, 'Work/Receipts'), { path: 'Work/Receipts', name: 'Receipts' });
 assert.deepStrictEqual(created, ['Work', 'Receipts']);
+
+// an invite mail names an all-day event's days, not midnight; a timed one keeps its time
+const day = (d: number) => new Date(2026, 11, d).toLocaleDateString();
+const party = { title: 'Retreat', guests: [], allDay: true };
+await mail.invite(outlook, { ...party, start: new Date(2026, 11, 9).getTime(), end: new Date(2026, 11, 12).getTime() });
+assert.strictEqual(sent.at(-1)?.subject, `Invitation: Retreat @ ${day(9)} – ${day(11)}`);
+assert.strictEqual(sent.at(-1)?.text, `Retreat\n${day(9)} – ${day(11)}`);
+await mail.invite(outlook, { ...party, start: new Date(2026, 11, 9).getTime(), end: new Date(2026, 11, 10).getTime() });
+assert.strictEqual(sent.at(-1)?.subject, `Invitation: Retreat @ ${day(9)}`);
+const at10 = new Date(2026, 11, 9, 10).getTime();
+await mail.invite(outlook, { title: 'Sync', guests: [], start: at10, end: at10 + 36e5 });
+assert.strictEqual(sent.at(-1)?.subject, `Invitation: Sync @ ${new Date(at10).toLocaleString()}`);
 console.log('mail search ok');
