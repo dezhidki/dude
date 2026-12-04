@@ -721,6 +721,8 @@ export async function invite(acct: Acct, ev: EventInput): Promise<{ ok: boolean;
 }
 
 // Search words (from:, subject:, has:attachment, …) -> an IMAP search (Gmail understands them natively).
+const ROLES = new Set(['inbox', 'done', 'sent', 'drafts', 'spam', 'trash', 'all']);
+
 export function toCriteria(q: string): {
   folder: string;
   criteria: SearchObject;
@@ -759,7 +761,12 @@ export function toCriteria(q: string): {
       v = `@${v.replace(/^@/, '')}`;
     }
     if (k === 'in' || k === 'label') {
-      folder = v.toLowerCase();
+      const lc = v.toLowerCase();
+      if (lc === 'starred') {
+        c.flagged = !neg; // Inbox, starred: the same as is:starred
+      } else {
+        folder = ROLES.has(lc) ? lc : v;
+      }
       continue;
     }
     if (k === 'is') {
@@ -852,7 +859,12 @@ export async function search(acct: Acct, q: string): Promise<Thread[]> {
   // Exchange finds nothing when the search has letters like ö, yet ignores accents when matching:
   // so "Isomöttönen" is asked as "Isomottonen".
   const { folder, criteria, post } = toCriteria(fold(q));
-  const view = folder === 'all' ? 'inbox' : folder;
+  let view = folder === 'all' ? 'inbox' : folder;
+  if (folder !== 'all' && !ROLES.has(folder)) {
+    const lc = folder.toLowerCase(),
+      f = (await folders(acct)).find((x) => x.path.toLowerCase() === lc || x.name.toLowerCase() === lc);
+    view = f ? f.path : folder;
+  }
   let results = await fetchList(acct, view, criteria);
   // Without "in:", look in Done (Archive) and Sent too: a search covers all your mail.
   if (folder === 'all') {

@@ -3,6 +3,8 @@
 // Outlook calendar is linked. The list sits under the field; ↑ ↓ pick, Enter or Tab take it.
 
 import type { Contact, Person } from '../api.ts';
+import { completions } from '../search.ts';
+import { ensureFolders, isGmail } from './commands.ts';
 import { meAddr } from './compose.ts';
 import { B, change, fold, M, S } from './core.ts';
 
@@ -62,11 +64,8 @@ function knownPeople(): Known[] {
   return [...map.values()];
 }
 
-function matchPeople(q: string) {
+export function matchPeople(q: string) {
   const words = fold(q).split(/\s+/).filter(Boolean);
-  if (!words.length) {
-    return [];
-  }
   return knownPeople()
     .filter((p) => {
       const toks = fold(`${p.name} ${p.address}`).split(/[\s.@,<>_"'()-]+/);
@@ -74,6 +73,20 @@ function matchPeople(q: string) {
     })
     .sort((a, b) => b.score - a.score)
     .slice(0, 6);
+}
+
+/** The search box: operators, people, folders for the word under the caret; nothing is highlighted. */
+export function searchSuggest(el: HTMLInputElement) {
+  loadContacts();
+  if (!S.folders) {
+    void ensureFolders();
+  }
+  const pos = el.selectionStart ?? el.value.length;
+  const r = completions(el.value, pos, { people: matchPeople, folders: S.folders || [], gmail: isGmail() });
+  if (!r || document.activeElement !== el) {
+    return closeSugg();
+  }
+  S.sugg = { el, start: r.start, end: r.end, items: r.items, i: -1 };
 }
 
 export const niceName = (n0: unknown) => {
@@ -129,8 +142,16 @@ export function takeSugg(i?: number) {
   if (!p) {
     return;
   }
-  const v = sg.el.value,
-    n = niceName(p.name).replace(/[",;<>]/g, '');
+  const v = sg.el.value;
+  if ('insert' in p) {
+    closeSugg();
+    sg.el.value = v.slice(0, sg.start) + p.insert + v.slice(sg.end);
+    const at = sg.start + p.insert.length;
+    sg.el.setSelectionRange(at, at);
+    sg.el.dispatchEvent(new Event('input', { bubbles: true }));
+    return;
+  }
+  const n = niceName(p.name).replace(/[",;<>]/g, '');
   const ins = `${n ? `${n} <${p.address}>` : p.address}, `;
   let before = v.slice(0, sg.start);
   if (before && !/\s$/.test(before)) {

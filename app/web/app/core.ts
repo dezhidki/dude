@@ -20,6 +20,7 @@ import type {
   Thread,
 } from '../api.ts';
 import { DemoBackend } from '../demo.ts';
+import type { Hint } from '../search.ts';
 import type { Todo, TodoMail, TodoTask } from '../todos.ts';
 import { render, renderLayer } from './render.tsx';
 
@@ -140,7 +141,7 @@ export interface Sugg {
   el: HTMLInputElement | HTMLTextAreaElement;
   start: number;
   end: number;
-  items: Person[];
+  items: (Person | Hint)[];
   i: number;
 }
 

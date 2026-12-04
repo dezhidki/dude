@@ -1,7 +1,7 @@
 // Search words: from: to: subject: domain: is:unread is:starred is:list,
 // "exact phrase", -word to exclude, plain words anywhere. matchQuery(conversation, words) says
 // whether one conversation matches: for splits and the demo's search. Also loaded by search.test.js.
-import type { Person, Thread } from './api.ts';
+import type { Folder, Person, Thread } from './api.ts';
 
 const SIZE: Record<string, number> = { '': 1, k: 1024, m: 1048576, g: 1073741824 };
 
@@ -55,4 +55,85 @@ function matchQuery(t: Partial<Thread>, q: unknown) {
   });
 }
 
-export { matchQuery };
+export interface Hint {
+  label: string;
+  hint: string;
+  insert: string;
+}
+
+const OPS: [string, string][] = [
+  ['from:', 'who sent'],
+  ['to:', 'who got it'],
+  ['cc:', 'in copy'],
+  ['bcc:', 'in blind copy'],
+  ['subject:', 'in subject'],
+  ['in:', 'folder'],
+  ['label:', 'gmail label'],
+  ['is:', 'unread, read, starred'],
+  ['has:', 'attachment'],
+  ['filename:', 'file name'],
+  ['larger:', 'size, like 5M'],
+  ['smaller:', 'size, like 1M'],
+  ['before:', 'date, like 2025/06/01'],
+  ['after:', 'date, like 2025/06/01'],
+  ['older_than:', 'like 3d'],
+  ['newer_than:', 'like 1m'],
+  ['domain:', "sender's domain"],
+];
+
+/** What to offer for the word under the caret; start..end is that word, after a leading '-'. */
+function completions(
+  text: string,
+  caret: number,
+  ctx: { people: (q: string) => Person[]; folders: Folder[]; gmail: boolean },
+): { start: number; end: number; items: Hint[] } | null {
+  let start = caret;
+  while (start > 0 && !/\s/.test(text[start - 1] as string)) {
+    start--;
+  }
+  if (text[start] === '-') {
+    start++;
+  }
+  let end = caret;
+  while (end < text.length && !/\s/.test(text[end] as string)) {
+    end++;
+  }
+  const word = text.slice(start, caret);
+  const m = /^(\w+):"?(.*)$/.exec(word);
+  let items: Hint[] = [];
+  if (m) {
+    const op = (m[1] as string).toLowerCase(),
+      q = (m[2] as string).toLowerCase();
+    const one = (v: string, hint = '', label = v) => ({ label, hint, insert: `${op}:${/\s/.test(v) ? `"${v}"` : v} ` });
+    let vals: Hint[] = [];
+    if (op === 'from' || op === 'to' || op === 'cc' || op === 'bcc') {
+      vals = ctx.people(q).map((p) => one(p.address, p.address, p.name || p.address));
+    } else if (op === 'domain') {
+      vals = [...new Set(ctx.people('').map((p) => p.address.split('@')[1] || ''))].filter(Boolean).map((d) => one(d));
+    } else if (op === 'is') {
+      vals = ['unread', 'read', 'starred'].map((v) => one(v));
+    } else if (op === 'has') {
+      vals = [one('attachment')];
+    } else if (op === 'in') {
+      const roles = ctx.gmail
+        ? ['inbox', 'sent', 'drafts', 'spam', 'trash', 'anywhere']
+        : ['inbox', 'done', 'sent', 'drafts', 'spam', 'trash', 'all'];
+      vals = [...roles, ...(ctx.gmail ? [] : ctx.folders.map((f) => f.path))].map((v) => one(v));
+    } else if (op === 'label' && ctx.gmail) {
+      vals = ctx.folders.map((f) => one(f.path.toLowerCase().replace(/[\s/]+/g, '-'), '', f.path));
+    }
+    const lc = (h: Hint) => h.insert.slice(op.length + 1).replace(/^"/, '');
+    items = vals.filter(
+      (h) => op === 'from' || op === 'to' || op === 'cc' || op === 'bcc' || lc(h).toLowerCase().startsWith(q),
+    );
+  } else if (/^[a-z_]+$/i.test(word)) {
+    items = OPS.filter(([o]) => o.startsWith(word.toLowerCase()) && (o !== 'label:' || ctx.gmail)).map(([o, hint]) => ({
+      label: o,
+      hint,
+      insert: o,
+    }));
+  }
+  return items.length ? { start, end, items } : null;
+}
+
+export { completions, matchQuery };

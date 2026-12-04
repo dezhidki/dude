@@ -565,6 +565,7 @@ const SearchPage = () => (
   <>
     <header class="head search-head">
       <input class="sq" data-a="sq" placeholder="search" value={S.search?.q || ''} aria-label="Search" />
+      <Sugg field="sq" />
       <button class="ibtn" data-a="close-search" onClick={press('close-search')} title="Close (Esc)">
         ✕
       </button>
@@ -1239,7 +1240,7 @@ function Composer() {
 
 // the people suggested under a To / Cc / Bcc / guests field (people.js fills S.sugg)
 export const Sugg = (props: { field: string }) => (
-  <Show when={(S.sugg?.el.dataset.c || S.sugg?.el.dataset.e) === props.field}>
+  <Show when={(S.sugg?.el.dataset.c || S.sugg?.el.dataset.e || S.sugg?.el.dataset.a) === props.field}>
     <div class="sugg" role="listbox">
       <For each={S.sugg?.items}>
         {(p, i) => (
@@ -1254,8 +1255,17 @@ export const Sugg = (props: { field: string }) => (
             role="option"
             aria-selected={i() === S.sugg?.i ? 'true' : 'false'}
           >
-            <b>{niceName(p.name) || p.address}</b>
-            <span>{p.address}</span>
+            {'insert' in p ? (
+              <>
+                <b>{p.label}</b>
+                <span>{p.hint}</span>
+              </>
+            ) : (
+              <>
+                <b>{niceName(p.name) || p.address}</b>
+                <span>{p.address}</span>
+              </>
+            )}
           </div>
         )}
       </For>

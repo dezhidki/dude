@@ -889,7 +889,7 @@ export function selectAll(fromHere: boolean) {
   toast(`${S.picked.size} picked.`);
 }
 
-async function ensureFolders() {
+export async function ensureFolders() {
   if (S.folders) {
     return;
   }

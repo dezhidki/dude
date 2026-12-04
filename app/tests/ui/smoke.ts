@@ -38,6 +38,11 @@ const STEPS: [string, string, string?, number?][] = [
   ],
   ['folder menu close', `__key('Escape')`],
   ['search', `__key('/')`, '.sq', 300],
+  ['search hint', `__type('.sq', 'f')`, '.search-head .sugg .sg'],
+  [
+    'search hint take',
+    `__key('Tab'); if (!document.querySelector('.sq').value.startsWith('from:')) throw new Error('hint not taken')`,
+  ],
   ['search words', `__type('.sq', 'from:maya')`],
   ['search run', `__key('Enter')`, '.row', 500],
   ['search close', `__key('Escape')`, undefined, 400],

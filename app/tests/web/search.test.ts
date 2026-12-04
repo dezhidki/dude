@@ -2,7 +2,7 @@
 import assert from 'node:assert';
 import type { Thread } from '../../web/api.ts';
 import { DemoBackend } from '../../web/demo.ts';
-import { matchQuery } from '../../web/search.ts';
+import { completions, matchQuery } from '../../web/search.ts';
 
 const maya = {
   from: { name: 'Maya Lindqvist', address: 'maya@cs.example.edu' },
@@ -134,4 +134,31 @@ assert.strictEqual(await demo('domain:example.edu is:unread'), 'd1 d4');
 assert.strictEqual(await demo('larger:1m filename:jpg'), 'd12');
 assert.strictEqual(await demo('is:list -from:codehost'), 'd6 d8 d10 d14');
 assert.strictEqual(await demo('nothing-like-this'), '');
+// completions: the word under the caret
+const ctx = {
+  people: (q: string) =>
+    [{ name: 'Maya L', address: 'maya@x.example' }].filter((p) => p.name.toLowerCase().startsWith(q) || !q),
+  folders: [
+    { path: 'Work/Keep Me', name: 'Keep Me' },
+    { path: 'Receipts', name: 'Receipts' },
+  ],
+  gmail: false,
+};
+const ins = (t: string, g = false) =>
+  completions(t, t.length, { ...ctx, gmail: g })?.items.map((i) => i.insert) ?? null;
+assert.deepStrictEqual(ins('f'), ['from:', 'filename:']);
+assert.deepStrictEqual(ins('budget -f'), ['from:', 'filename:']); // keeps the '-'
+assert.strictEqual(completions('budget -f', 9, { ...ctx })?.start, 8);
+assert.deepStrictEqual(ins('from:ma'), ['from:maya@x.example ']);
+assert.deepStrictEqual(ins('from:'), ['from:maya@x.example ']); // top people when empty
+assert.deepStrictEqual(ins('is:'), ['is:unread ', 'is:read ', 'is:starred ']);
+assert.deepStrictEqual(ins('has:'), ['has:attachment ']);
+assert.ok(ins('in:')?.includes('in:"Work/Keep Me" ')); // quoted: a space
+assert.ok(ins('in:')?.includes('in:done '));
+assert.ok(!ins('in:', true)?.includes('in:done '));
+assert.ok(ins('in:', true)?.includes('in:anywhere '));
+assert.deepStrictEqual(ins('label:', true), ['label:work-keep-me ', 'label:receipts ']);
+assert.strictEqual(ins('label:'), null); // Outlook: no label:
+assert.strictEqual(ins('budget '), null); // nothing under the caret
+assert.strictEqual(ins('xyz'), null); // a plain word: no list
 console.log('search ok');

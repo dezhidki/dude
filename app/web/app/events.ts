@@ -44,7 +44,7 @@ import {
 } from './compose.ts';
 import { B, change, dayStart, errText, LS, M, now, openFile, root, S, setBackend, toast } from './core.ts';
 import { current, load } from './data.ts';
-import { closeSugg, suggest, takeSugg } from './people.ts';
+import { closeSugg, searchSuggest, suggest, takeSugg } from './people.ts';
 import {
   closeLayer,
   closeMenu,
@@ -314,6 +314,8 @@ function onInput(e: Event) {
   // only now: the list redraws, and a redraw puts the kept value back in the field
   if (/^(to|cc|bcc)$/.test(el.dataset.c || '') || el.dataset.e === 'guests') {
     suggest(el);
+  } else if (el.dataset.a === 'sq') {
+    searchSuggest(el as HTMLInputElement);
   }
 }
 document.addEventListener('input', (e) => change(() => onInput(e)));
@@ -333,9 +335,9 @@ function onKey(e: KeyboardEvent) {
       sg.i = (sg.i + (k === 'ArrowDown' ? 1 : -1) + sg.items.length) % sg.items.length;
       return;
     }
-    if ((k === 'Enter' && !mod) || (k === 'Tab' && !e.shiftKey)) {
+    if ((k === 'Enter' && !mod && sg.i >= 0) || (k === 'Tab' && !e.shiftKey)) {
       e.preventDefault();
-      takeSugg();
+      takeSugg(Math.max(sg.i, 0));
       return;
     }
     if (k === 'Escape') {

@@ -130,7 +130,8 @@ assert.deepStrictEqual(toCriteria('filename:Poster.PDF').post, { filename: 'post
 // in: / label: pick the folder
 assert.strictEqual(toCriteria('in:Sent thanks').folder, 'sent');
 assert.deepStrictEqual(crit('in:Sent thanks'), { text: 'thanks' });
-assert.strictEqual(toCriteria('label:Projects').folder, 'projects');
+assert.strictEqual(toCriteria('label:Projects').folder, 'Projects');
+assert.deepStrictEqual(toCriteria('in:starred'), { folder: 'all', criteria: { flagged: true }, post: {} });
 
 // sizes: bytes, k, m, g, with or without b, decimals; a bad size is left out
 assert.deepStrictEqual(crit('larger:5M'), { larger: 5 * 1048576 });
