@@ -53,6 +53,9 @@ interface Point {
 
 /** midnight `n` days after `d`'s, built from date parts so daylight saving can't shift it */
 const plus = (d: Date, n: number) => new Date(d.getFullYear(), d.getMonth(), d.getDate() + n);
+const year = (y: string) => (+y < 100 ? 2000 + +y : +y);
+// a year after "dec 9": four digits, or two from 24 up, as no hour is that ("dec 9 23" is 11 pm)
+const YR = '(?: (20\\d\\d|2[4-9]|[3-9]\\d))?';
 
 function point(text: string, base: Date): Point | null {
   let s = ` ${text} `;
@@ -104,17 +107,20 @@ function point(text: string, base: Date): Point | null {
     p.d = +m[1];
     p.mo = +m[2] - 1;
     if (m[3]) {
-      p.y = +m[3] < 100 ? 2000 + +m[3] : +m[3];
+      p.y = year(m[3]);
     }
   }
   // "9 dec", "9th of december" before "dec 9th", so "9 dec 10-12" is the 9th at 10
   m =
-    take(new RegExp(` (\\d{1,2})(?:st|nd|rd|th)? (?:of )?${MON} `)) ||
-    take(new RegExp(` ${MON} (\\d{1,2})(?:st|nd|rd|th)? `));
+    take(new RegExp(` (\\d{1,2})(?:st|nd|rd|th)? (?:of )?${MON}${YR} `)) ||
+    take(new RegExp(` ${MON} (\\d{1,2})(?:st|nd|rd|th)?${YR} `));
   if (m) {
     const named = Number.isNaN(+m[1]); // "aug 7" or "7 aug"
     p.mo = MONTHS.indexOf(named ? m[1] : m[2]);
     p.d = +(named ? m[2] : m[1]);
+    if (m[3]) {
+      p.y = year(m[3]);
+    }
   }
   m = take(/ (\d{1,2})(?:st|nd|rd|th|\.) /); // "the 9th", and Finnish "24." as in "24.-26.12."
   if (m) {
@@ -211,6 +217,8 @@ function parseWhen(text: unknown, now = new Date(), defaultHour = 8): When | nul
     if (a.mo == null) {
       a.mo = b.mo; // "9-11 dec"
       a.y ??= b.y;
+    } else if (a.y == null && b.y != null) {
+      a.y = b.y - (a.mo > (b.mo ?? a.mo) ? 1 : 0); // "dec 1 - dec 2 2026", "dec 1 - jan 2 2027"
     }
     if (b.mer === 'pm' && !a.mer && a.hour != null && a.hour + 12 <= (b.hour ?? 0)) {
       a.hour += 12; // "2-3pm"

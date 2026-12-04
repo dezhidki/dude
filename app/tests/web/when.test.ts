@@ -131,7 +131,23 @@ for (const q of ['24.12', '31.12', '9.75']) {
 // a typed year on the end doesn't move the start; a range never runs backwards
 assert.strictEqual(span('31.12. - 2.1.2027'), 'days 12/31 0:00 → 1/3 0:00');
 assert.strictEqual(new Date(parseWhen('31.12. - 2.1.2027', now2)?.days?.to as number).getFullYear(), 2027);
-assert.strictEqual(parseWhen('dec 9 - 9.12.2025', now2), null);
+assert.strictEqual(parseWhen('dec 11 - dec 9 2026', now2), null);
+// a year after the day: four digits, or two from 24 up (no hour is that); on the end only, it's the start's too
+for (const q of [
+  'dec 1 26 - dec 2 26',
+  'dec 1 2026 - dec 2 2026',
+  'dec 1, 2026 - dec 2, 2026',
+  '1 dec 26 - 2 dec 26',
+  'dec 1 - dec 2 2026',
+]) {
+  assert.strictEqual(span(q), 'days 12/1 0:00 → 12/3 0:00', q);
+  assert.strictEqual(new Date(parseWhen(q, now2)?.days?.from as number).getFullYear(), 2026, q);
+}
+assert.strictEqual(span('dec 1 - jan 2 2027'), 'days 12/1 0:00 → 1/3 0:00');
+assert.strictEqual(new Date(parseWhen('dec 1 - jan 2 2027', now2)?.days?.from as number).getFullYear(), 2026);
+assert.strictEqual(span('dec 9 2027 10-12'), '12/9 10:00 → 12/9 12:00');
+assert.strictEqual(new Date(parseWhen('dec 9 2027 10-12', now2)?.start as number).getFullYear(), 2027);
+assert.strictEqual(span('dec 9 23'), '12/9 23:00 → -'); // under 24: an hour
 // snapDay: the nearest local midnight
 assert.strictEqual(md(snapDay(new Date(2026, 11, 9, 2, 0).getTime())), '12/9 0:00');
 assert.strictEqual(md(snapDay(new Date(2026, 11, 8, 19, 0).getTime())), '12/9 0:00');
