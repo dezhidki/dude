@@ -53,6 +53,10 @@ const STEPS: [string, string, string?, number?][] = [
   ],
   ['jump discard', `__key('D', { ctrlKey: true, shiftKey: true }); __key('Escape')`, '.row', 300],
   ['search', `__key('/')`, '.sq', 300],
+  [
+    'search words listed',
+    `if (document.querySelector('.search-head .sugg .sg b')?.textContent !== 'from:') throw new Error('empty box lists no words')`,
+  ],
   ['search hint', `__type('.sq', 'f')`, '.search-head .sugg .sg'],
   [
     'search hint under box',

@@ -6,6 +6,7 @@ import { goto } from './commands.ts';
 import { leaveCompose } from './compose.ts';
 import { B, type Conv, change, LS, M, type Mail1, minus, plus, root, S, toast } from './core.ts';
 import { allSplits, current, load, snoozes, visible } from './data.ts';
+import { searchSuggest } from './people.ts';
 import { render } from './render.tsx';
 import { closeThread, step } from './thread.ts';
 
@@ -179,6 +180,9 @@ export function openSearch() {
     if (i) {
       i.focus();
       i.select();
+      if (!i.value) {
+        change(() => searchSuggest(i)); // an empty box lists the common words
+      }
     }
   });
 }

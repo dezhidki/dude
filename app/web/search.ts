@@ -80,6 +80,9 @@ const OPS: [string, string][] = [
   ['newer_than:', 'like 1m'],
   ['domain:', "sender's domain"],
 ];
+/** what an empty box offers: the common words, so nobody has to remember them */
+const FIRST = ['from:', 'to:', 'subject:', 'in:', 'is:', 'has:', 'before:', 'after:'];
+const opHint = ([label, hint]: [string, string]) => ({ label, hint, insert: label });
 
 /** What to offer for the word under the caret; start..end is that word, after a leading '-'. */
 function completions(
@@ -132,11 +135,9 @@ function completions(
       (h) => op === 'from' || op === 'to' || op === 'cc' || op === 'bcc' || lc(h).toLowerCase().startsWith(q),
     );
   } else if (/^[a-z_]+$/i.test(word)) {
-    items = OPS.filter(([o]) => o.startsWith(word.toLowerCase()) && (o !== 'label:' || ctx.gmail)).map(([o, hint]) => ({
-      label: o,
-      hint,
-      insert: o,
-    }));
+    items = OPS.filter(([o]) => o.startsWith(word.toLowerCase()) && (o !== 'label:' || ctx.gmail)).map(opHint);
+  } else if (!text.trim()) {
+    items = OPS.filter(([o]) => FIRST.includes(o)).map(opHint);
   }
   return items.length ? { start, end, items } : null;
 }
