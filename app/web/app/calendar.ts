@@ -30,7 +30,7 @@ import {
 import { refreshCal, render } from './render.tsx';
 import { SET } from './settings.tsx';
 import { leaveTodoMail } from './thread.ts';
-import { addDays, dayEnd, HPX, isAllDay, weekStartOf } from './week.tsx';
+import { addDays, dayEnd, HPX, weekStartOf } from './week.tsx';
 
 export const calKey = (t: number) => new Date(t).toDateString();
 
@@ -330,7 +330,7 @@ export async function openEvent(id: string) {
     when: '',
     start: x.start,
     end: x.end,
-    allDay: !!x.allDay || isAllDay(x),
+    allDay: !!x.allDay,
     where: x.where || '',
     notes: x.notes || '',
     guests: (x.guests || []).join(', '),
