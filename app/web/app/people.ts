@@ -79,7 +79,11 @@ export function matchPeople(q: string) {
 export function searchSuggest(el: HTMLInputElement) {
   loadContacts();
   if (!S.folders) {
-    void ensureFolders();
+    void ensureFolders().then(() => {
+      if (S.folders && document.activeElement === el) {
+        change(() => searchSuggest(el)); // the folders came late: offer them now
+      }
+    });
   }
   const pos = el.selectionStart ?? el.value.length;
   const r = completions(el.value, pos, { people: matchPeople, folders: S.folders || [], gmail: isGmail() });

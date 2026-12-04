@@ -851,6 +851,13 @@ const fold = (s: string) =>
     .normalize('NFD')
     .replace(/[\u0300-\u036f]/g, '');
 
+/** The folder a typed name means: by path or name, ignoring case and accents. Unknown: as typed. */
+export function pickFolder(list: { path: string; name: string }[], name: string): string {
+  const key = (s: string) => fold(s).toLowerCase(),
+    k = key(name);
+  return list.find((x) => key(x.path) === k || key(x.name) === k)?.path ?? name;
+}
+
 export async function search(acct: Acct, q: string): Promise<Thread[]> {
   const e = await connect(acct);
   if (e.gmail) {
@@ -861,9 +868,7 @@ export async function search(acct: Acct, q: string): Promise<Thread[]> {
   const { folder, criteria, post } = toCriteria(fold(q));
   let view = folder === 'all' ? 'inbox' : folder;
   if (folder !== 'all' && !ROLES.has(folder)) {
-    const lc = folder.toLowerCase(),
-      f = (await folders(acct)).find((x) => x.path.toLowerCase() === lc || x.name.toLowerCase() === lc);
-    view = f ? f.path : folder;
+    view = pickFolder(await folders(acct), folder);
   }
   let results = await fetchList(acct, view, criteria);
   // Without "in:", look in Done (Archive) and Sent too: a search covers all your mail.

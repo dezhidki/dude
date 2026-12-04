@@ -131,6 +131,13 @@ assert.deepStrictEqual(toCriteria('filename:Poster.PDF').post, { filename: 'post
 assert.strictEqual(toCriteria('in:Sent thanks').folder, 'sent');
 assert.deepStrictEqual(crit('in:Sent thanks'), { text: 'thanks' });
 assert.strictEqual(toCriteria('label:Projects').folder, 'Projects');
+const fl = [
+  { path: 'Work/Äiti', name: 'Äiti' },
+  { path: 'Receipts', name: 'Receipts' },
+];
+assert.strictEqual(mail.pickFolder(fl, 'aiti'), 'Work/Äiti'); // the query arrives folded
+assert.strictEqual(mail.pickFolder(fl, 'RECEIPTS'), 'Receipts');
+assert.strictEqual(mail.pickFolder(fl, 'Nope'), 'Nope');
 assert.deepStrictEqual(toCriteria('in:starred'), { folder: 'all', criteria: { flagged: true }, post: {} });
 
 // sizes: bytes, k, m, g, with or without b, decimals; a bad size is left out

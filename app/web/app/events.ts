@@ -332,7 +332,8 @@ function onKey(e: KeyboardEvent) {
     const sg = S.sugg;
     if (k === 'ArrowDown' || k === 'ArrowUp') {
       e.preventDefault();
-      sg.i = (sg.i + (k === 'ArrowDown' ? 1 : -1) + sg.items.length) % sg.items.length;
+      const n = sg.items.length;
+      sg.i = sg.i < 0 && k === 'ArrowUp' ? n - 1 : (sg.i + (k === 'ArrowDown' ? 1 : -1) + n) % n;
       return;
     }
     if ((k === 'Enter' && !mod && sg.i >= 0) || (k === 'Tab' && !e.shiftKey)) {

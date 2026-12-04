@@ -40,6 +40,10 @@ const STEPS: [string, string, string?, number?][] = [
   ['search', `__key('/')`, '.sq', 300],
   ['search hint', `__type('.sq', 'f')`, '.search-head .sugg .sg'],
   [
+    'search hint up',
+    `__key('ArrowUp'); const on = document.querySelectorAll('.search-head .sugg .sg'); if (!on[on.length - 1]?.classList.contains('on')) throw new Error('up did not reach the last row'); __key('ArrowDown')`,
+  ],
+  [
     'search hint take',
     `__key('Tab'); if (!document.querySelector('.sq').value.startsWith('from:')) throw new Error('hint not taken')`,
   ],
