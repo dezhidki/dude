@@ -87,6 +87,22 @@ const STEPS: [string, string, string?, number?][] = [
     'board tab back',
     `if (document.querySelector('.tb-card.sel, .tb-ev.sel')?.textContent !== window.__s) throw new Error('shift tab did not come back')`,
   ],
+  [
+    'board tab e',
+    `__key('Tab'); __key('Tab'); window.__c = document.querySelector('.tb-card.sel, .tb-ev.sel')?.textContent; __key('e')`,
+    undefined,
+    200,
+  ],
+  [
+    'board tab e done',
+    `if (!document.querySelector('.tb-card.sel.done, .tb-ev.sel.done')) throw new Error('e did not mark the tabbed card done'); __key('e')`,
+    undefined,
+    200,
+  ],
+  [
+    'board tab e undone',
+    `if (document.querySelector('.tb-card.sel.done, .tb-ev.sel.done')) throw new Error('e did not undo'); if (document.querySelector('.tb-card.sel, .tb-ev.sel')?.textContent !== window.__c) throw new Error('sel moved'); __key('Tab', { shiftKey: true }); __key('Tab', { shiftKey: true })`,
+  ],
   ['board filter', `__click('.tb-filter')`, '.tb-filter.on'],
   ['board filter off', `__click('.tb-filter.on')`, '.tb-card.sel'],
   // the selected card is the thesis one: under the poster filter it is hidden, and E must not touch it

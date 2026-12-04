@@ -38,8 +38,8 @@ Builds are unsigned. First run:
 - **Compose**: markdown (bold, italic, code, lists, links), signature, To/Cc suggestions from your mail, snippets, attachments up to 25 MB each, drafts saved to the server.
 - **Undo send**: off, 3, 5, 10 or 20 s.
 - **Send later**: kept locally. App must be open when due. No attachments.
-- **Typed times** for remind, send later, events, jump to date: `8 am`, `2h`, `3 days`, `mon 9:30`, `aug 7`, `next week`, `this weekend`, `tomorrow 2 pm 30 min`.
-- **Calendar**: day pane beside mail, week view, create/edit/delete events, guests get real invites. Google: Calendar API, no extra step. Microsoft 365: run **Connect Calendar** once (Exchange Web Services). Not connected: event kept locally, invite sent as iCalendar mail.
+- **Typed times** for remind, send later, events, jump to date: `8 am`, `2h`, `3 days`, `mon 9:30`, `aug 7`, `next week`, `this weekend`, `tomorrow 2 pm 30 min`, `dec 9 - 11`, `9.12.`, `all day`, `2-3pm`.
+- **Calendar**: day pane beside mail, week view, create/edit/delete events, all-day and multi-day events. Guests get real invites. Google: Calendar API, no extra step. Microsoft 365: run **Connect Calendar** once (Exchange Web Services). Not connected: event kept locally, invite sent as iCalendar mail.
 - **Todo board**: week as columns, one per day, plus someday. Todos carry labels, tasks, notes and mail. `D` on a mail makes one. Drag a card to move it. Filter by label. Settings: weekends, declined events, week start, for week and board.
 - **Invites**: RSVP yes/maybe/no from the mail. Answered in your calendar when connected, else by iCalendar reply mail.
 - **Files**: PDF and image viewer inside the app. Open or save to Downloads.
@@ -47,7 +47,7 @@ Builds are unsigned. First run:
 - **Command palette**: every action, searchable by name.
 - **Themes**: dark (carbon) or light.
 
-Search words: `from:` `to:` `cc:` `bcc:` `subject:` `domain:` `"phrase"` `-word` `in:` `label:` `is:unread` `is:read` `is:starred` `has:attachment` `filename:` `larger:5M` `smaller:` `before:2025/06/01` `after:` `older_than:3d` `newer_than:`. Gmail: query passed as is. Microsoft 365 without `in:`: searches Inbox, Done and Sent.
+Search words: type `/` for completions as you type. `Tab` takes one. `from:` `to:` `cc:` `bcc:` `subject:` `domain:` `"phrase"` `-word` `in:` `label:` `is:unread` `is:read` `is:starred` `has:attachment` `filename:` `larger:5M` `smaller:` `before:2025/06/01` `after:` `older_than:3d` `newer_than:`. Gmail: query passed as is. Microsoft 365 without `in:`: searches Inbox, Done and Sent.
 
 ## Keys
 
