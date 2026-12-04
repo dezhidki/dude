@@ -1236,7 +1236,7 @@ function Composer() {
         <button class="ibtn" data-a="event" onClick={press('event')} title="Create event (B)">
           <ic.cal />
         </button>
-        <button class="ibtn" data-a="discard" onClick={press('discard')} title={`Discard (${MOD}+Shift+,)`}>
+        <button class="ibtn" data-a="discard" onClick={press('discard')} title={`Discard (${MOD}+Shift+D)`}>
           <ic.trash />
         </button>
       </div>
@@ -1461,7 +1461,7 @@ const keyGroups = (): [string, [string, string][]][] => [
       ['Send', `${MOD} Enter`],
       ['Send later', `${MOD} Shift L`],
       ['Cc', `${MOD} Shift C`],
-      ['Discard draft', `${MOD} Shift ,`],
+      ['Discard draft', `${MOD} Shift D`],
       ['Bcc', `${MOD} Shift B`],
       ['Attach', `${MOD} Shift A`],
       ['Snippet', ';'],

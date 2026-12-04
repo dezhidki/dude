@@ -492,7 +492,7 @@ function onKey(e: KeyboardEvent) {
     } else if (mod && e.shiftKey && kl === 'l') {
       e.preventDefault();
       openWhen('later');
-    } else if (mod && e.shiftKey && (k === ',' || k === '<')) {
+    } else if (mod && e.shiftKey && kl === 'd') {
       e.preventDefault();
       ACTIONS.discard();
     } else if (k === 'Tab' && !e.shiftKey && !mod && tgt.dataset?.c === 'subject') {

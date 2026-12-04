@@ -218,7 +218,7 @@ export const COMMANDS: Command[] = [
     when: () => !!S.composer,
     run: () => openWhen('later'),
   },
-  { t: 'Discard Draft', k: [MOD, 'Shift', ','], when: () => !!S.composer, run: () => ACTIONS.discard() },
+  { t: 'Discard Draft', k: [MOD, 'Shift', 'D'], when: () => !!S.composer, run: () => ACTIONS.discard() },
   { t: 'Go to Important', k: ['G', 'I'], a: ['inbox'], run: goto('inbox', 'important') },
   { t: 'Go to Other', k: ['G', 'O'], run: goto('inbox', 'other') },
   { t: 'Go to Starred', k: ['G', 'S'], run: goto('starred') },

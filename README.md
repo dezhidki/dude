@@ -77,7 +77,7 @@ Search words: `from:` `to:` `cc:` `bcc:` `subject:` `domain:` `"phrase"` `-word`
 | `Mod Shift L` | send later |
 | `Mod Shift C` / `Mod Shift B` | add Cc / Bcc |
 | `Mod Shift A` | attach (in composer) |
-| `Mod Shift ,` | discard draft |
+| `Mod Shift D` | discard draft |
 | `Mod ,` | settings |
 | `G` then `I` `O` `S` `D` `T` `E` `H` `A` `!` `#` | Important, Other, Starred, Drafts, Sent, Done, Reminders, All Mail, Spam, Trash |
 | `0` | day calendar beside mail |
