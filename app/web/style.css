@@ -752,6 +752,9 @@ textarea {
 .search-head {
   padding-right: 30px;
 }
+.search-head .sugg {
+  left: 47px; /* under the search box: the head's 63px, less the box's own 16px */
+}
 .sq {
   flex: 1;
   min-width: 0;
@@ -1260,6 +1263,9 @@ textarea {
   }
   .search-head {
     padding-left: 48px;
+  }
+  .search-head .sugg {
+    left: 32px;
   }
   .pane.cal-pane {
     position: fixed;

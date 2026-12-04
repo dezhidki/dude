@@ -47,7 +47,7 @@ Builds are unsigned. First run:
 - **Command palette**: every action, searchable by name.
 - **Themes**: dark (carbon) or light.
 
-Search words: type `/` for completions as you type. `Tab` takes one. `from:` `to:` `cc:` `bcc:` `subject:` `domain:` `"phrase"` `-word` `in:` `label:` `is:unread` `is:read` `is:starred` `has:attachment` `filename:` `larger:5M` `smaller:` `before:2025/06/01` `after:` `older_than:3d` `newer_than:`. Gmail: query passed as is. Microsoft 365 without `in:`: searches Inbox, Done and Sent.
+Search words: `/` opens search. completions show as you type. `Tab` takes one. `from:` `to:` `cc:` `bcc:` `subject:` `domain:` `"phrase"` `-word` `in:` `label:` `is:unread` `is:read` `is:starred` `has:attachment` `filename:` `larger:5M` `smaller:` `before:2025/06/01` `after:` `older_than:3d` `newer_than:`. Gmail: query passed as is. Microsoft 365 without `in:`: searches Inbox, Done and Sent.
 
 ## Keys
 

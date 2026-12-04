@@ -64,7 +64,7 @@ function knownPeople(): Known[] {
   return [...map.values()];
 }
 
-export function matchPeople(q: string) {
+export function matchPeople(q: string, max = 6) {
   const words = fold(q).split(/\s+/).filter(Boolean);
   return knownPeople()
     .filter((p) => {
@@ -72,7 +72,7 @@ export function matchPeople(q: string) {
       return words.every((w) => toks.some((x) => x.startsWith(w))) || fold(p.address).startsWith(words.join(' '));
     })
     .sort((a, b) => b.score - a.score)
-    .slice(0, 6);
+    .slice(0, max);
 }
 
 /** The search box: operators, people, folders for the word under the caret; nothing is highlighted. */

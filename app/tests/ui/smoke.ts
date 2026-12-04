@@ -55,6 +55,10 @@ const STEPS: [string, string, string?, number?][] = [
   ['search', `__key('/')`, '.sq', 300],
   ['search hint', `__type('.sq', 'f')`, '.search-head .sugg .sg'],
   [
+    'search hint under box',
+    `const d = document.querySelector('.search-head .sugg').getBoundingClientRect().left - document.querySelector('.sq').getBoundingClientRect().left; if (Math.abs(d) > 1) throw new Error('list off the box by ' + d)`,
+  ],
+  [
     'search hint up',
     `__key('ArrowUp'); const on = document.querySelectorAll('.search-head .sugg .sg'); if (!on[on.length - 1]?.classList.contains('on')) throw new Error('up did not reach the last row'); __key('ArrowDown')`,
   ],

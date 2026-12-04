@@ -161,4 +161,10 @@ assert.deepStrictEqual(ins('label:', true), ['label:work-keep-me ', 'label:recei
 assert.strictEqual(ins('label:'), null); // Outlook: no label:
 assert.strictEqual(ins('budget '), null); // nothing under the caret
 assert.strictEqual(ins('xyz'), null); // a plain word: no list
+// domain: every known person's domain, not only the top 6 people's (people() gives 6 unless asked for more)
+const many = Array.from({ length: 8 }, (_, i) => ({ name: `P${i}`, address: `p${i}@d${i}.example` }));
+const doms = (t: string) =>
+  completions(t, t.length, { ...ctx, people: (_q: string, max = 6) => many.slice(0, max) })?.items.map((i) => i.insert);
+assert.deepStrictEqual(doms('domain:d7'), ['domain:d7.example ']);
+assert.strictEqual(doms('domain:')?.length, 6); // a short list, as for people
 console.log('search ok');

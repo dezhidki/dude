@@ -85,7 +85,7 @@ const OPS: [string, string][] = [
 function completions(
   text: string,
   caret: number,
-  ctx: { people: (q: string) => Person[]; folders: Folder[]; gmail: boolean },
+  ctx: { people: (q: string, max?: number) => Person[]; folders: Folder[]; gmail: boolean },
 ): { start: number; end: number; items: Hint[] } | null {
   let start = caret;
   while (start > 0 && !/\s/.test(text[start - 1] as string)) {
@@ -109,7 +109,12 @@ function completions(
     if (op === 'from' || op === 'to' || op === 'cc' || op === 'bcc') {
       vals = ctx.people(q).map((p) => one(p.address, p.address, p.name || p.address));
     } else if (op === 'domain') {
-      vals = [...new Set(ctx.people('').map((p) => p.address.split('@')[1] || ''))].filter(Boolean).map((d) => one(d));
+      // every known domain, best known first; the first 6 that fit
+      const all = new Set(ctx.people('', Infinity).map((p) => p.address.split('@')[1]?.toLowerCase()));
+      vals = [...all]
+        .filter((d) => d?.startsWith(q))
+        .slice(0, 6)
+        .map((d) => one(d as string));
     } else if (op === 'is') {
       vals = ['unread', 'read', 'starred'].map((v) => one(v));
     } else if (op === 'has') {
