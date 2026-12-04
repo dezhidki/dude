@@ -29,6 +29,7 @@ contextBridge.exposeInMainWorld(
     saveDraft: (msg) => call('saveDraft', msg),
     deleteDraft: (uid) => call('deleteDraft', uid),
     folders: () => call('folders'),
+    folderCreate: (p) => call('folderCreate', p),
     calStatus: () => call('calStatus'),
     calConnect: () => call('calConnect'),
     calEvents: (from, to) => call('calEvents', from, to),

@@ -34,6 +34,7 @@ Builds are unsigned. First run:
 - **Fast**: folder lists cached on disk, open instantly. IMAP IDLE push: new mail in seconds. Timer check as backup (15 s to 5 min).
 - **Split inbox**: Important / Other (mailing lists go to Other). Add custom splits from a search query.
 - **Triage**: done, remind me (snooze), star, read/unread, trash, spam, move, label (Gmail), mute, block sender, unsubscribe, "Get Me To Zero" bulk done.
+- **Folders**: move (V) to a folder, or make a new one there. Go to any folder from the palette.
 - **Compose**: markdown (bold, italic, code, lists, links), signature, To/Cc suggestions from your mail, snippets, attachments up to 25 MB each, drafts saved to the server.
 - **Undo send**: off, 3, 5, 10 or 20 s.
 - **Send later**: kept locally. App must be open when due. No attachments.

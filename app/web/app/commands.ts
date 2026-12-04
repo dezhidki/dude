@@ -37,6 +37,7 @@ import {
   change,
   DAY,
   dayStart,
+  errText,
   firstOf,
   fold,
   fullDate,
@@ -55,6 +56,7 @@ import {
   setTheme,
   splitList,
   toast,
+  VIEWS,
 } from './core.ts';
 import { addSplit, current, customSplits, load, removeSplit, snoozes, visible } from './data.ts';
 import { ACTIONS } from './events.ts';
@@ -70,6 +72,16 @@ const anyThread = () => (S.screen === 'thread' && !!S.open) || inList();
 // a todo on screen: on the week shown, and through the filter
 const onTodo = () =>
   S.screen === 'board' && todos().some((t) => t.id === S.todoSel && boardCols().includes(t.day) && shown(t));
+
+/** jump to one of your own folders: the side menu's entry and the palette's `Go to` */
+export function gotoFolder(f: Folder) {
+  if (S.screen !== 'list') {
+    S.screen = 'list';
+    S.open = null;
+  }
+  VIEWS[f.path] = VIEWS[f.path] || f.name;
+  void load(f.path);
+}
 
 export const goto = (view: string, split?: string) => () => {
   if (S.screen === 'thread') {
@@ -666,7 +678,11 @@ export function paletteItems(q0: string | undefined): Command[] {
     if (!S.folders) {
       all.push({ t: 'folders loading…', k: [], run: () => {} });
     }
-    return ql ? all.filter((x) => fold(`${x.t} ${x.lbl || ''}`).includes(ql)) : all;
+    const hit = ql ? all.filter((x) => fold(`${x.t} ${x.lbl || ''}`).includes(ql)) : all;
+    if (q && !all.some((x) => fold(x.t) === ql)) {
+      hit.push({ t: `${mode === 'copy' ? 'New Label' : 'New Folder'}: ${q}`, k: [], run: () => makeFolder(q, mode) });
+    }
+    return hit;
   }
   if (o.mode === 'zero') {
     return (
@@ -793,6 +809,7 @@ export function paletteItems(q0: string | undefined): Command[] {
       },
     })),
   ];
+  dyn.push(...(S.folders || []).map((f) => ({ t: `Go to ${f.name}`, k: [], a: [f.path], run: () => gotoFolder(f) })));
   const ok = [...COMMANDS, ...dyn].filter((c) => !c.when || c.when());
   if (!q) {
     return ok;
@@ -803,6 +820,7 @@ export function paletteItems(q0: string | undefined): Command[] {
 export function openPalette() {
   rememberCaret();
   openCmd();
+  void ensureFolders();
 }
 
 // ---------- more commands ----------
@@ -837,24 +855,41 @@ export function selectAll(fromHere: boolean) {
   toast(`${S.picked.size} picked.`);
 }
 
+async function ensureFolders() {
+  if (S.folders) {
+    return;
+  }
+  let f: Folder[];
+  try {
+    f = B.folders ? await B.folders() : [];
+  } catch {
+    f = [];
+  }
+  change(() => {
+    S.folders = f;
+    if (S.overlay?.kind === 'cmd') {
+      renderLayer();
+    }
+  });
+}
+
 export async function openFolderPick(mode: 'move' | 'copy') {
   if (!targets().length) {
     return;
   }
   openCmd(mode);
-  if (!S.folders) {
-    let f: Folder[];
-    try {
-      f = B.folders ? await B.folders() : [];
-    } catch {
-      f = [];
-    }
+  await ensureFolders();
+}
+
+async function makeFolder(path: string, mode: 'move' | 'copy') {
+  try {
+    const f = await B.folderCreate(path);
     change(() => {
-      S.folders = f;
-      if (S.overlay?.kind === 'cmd' && S.overlay.mode === mode) {
-        renderLayer();
-      }
+      S.folders = null;
     });
+    await moveTo(f, mode);
+  } catch (e) {
+    toast(`folder no make: ${errText(e)}`);
   }
 }
 

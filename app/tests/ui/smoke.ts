@@ -22,6 +22,21 @@ const STEPS: [string, string, string?, number?][] = [
   ['palette', `__key('k', { ctrlKey: true })`, '.cmd input'],
   ['palette search', `__type('.cmd input', 'star')`, '.cmd li'],
   ['palette close', `__key('Escape')`],
+  // move a one-message row: a later step needs the conversation with replies
+  ['move row', `while (document.querySelector('.row.sel .cnt')) __key('j')`, '.row.sel'],
+  ['move picker', `__key('v')`, '.cmd input'],
+  ['new folder row', `__type('.cmd input', 'Keepers')`, '.cmd li'],
+  [
+    'new folder text',
+    `if (!document.querySelector('.cmd li')?.textContent.includes('New Folder: Keepers')) throw new Error('no new folder row')`,
+  ],
+  ['new folder make', `__key('Enter')`, undefined, 300],
+  ['folder menu', `__key('ArrowLeft')`, '.sidemenu', 300],
+  [
+    'folder listed',
+    `if (![...document.querySelectorAll('.sm-item')].some((b) => b.textContent.includes('Keepers'))) throw new Error('folder not listed')`,
+  ],
+  ['folder menu close', `__key('Escape')`],
   ['search', `__key('/')`, '.sq', 300],
   ['search words', `__type('.sq', 'from:maya')`],
   ['search run', `__key('Enter')`, '.row', 500],

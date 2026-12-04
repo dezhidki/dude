@@ -9,6 +9,7 @@ type FakeMsg = ReturnType<typeof msg>;
 
 let boxes: Record<string, FakeMsg[]> = {},
   searched: [string, unknown][] = [],
+  created: string[] = [],
   failing: string | null = null;
 
 const msg = (
@@ -44,7 +45,10 @@ class FakeImap {
     const use: Record<string, string> = { Archive: '\\Archive', Sent: '\\Sent', '[Gmail]/All Mail': '\\All' };
     return Object.keys(boxes).map((path) => ({ path, specialUse: use[path], flags: new Set() }));
   }
-  async mailboxCreate() {}
+  async mailboxCreate(p: string | string[]) {
+    created.push(...[p].flat());
+    return { path: [p].flat().join('/') };
+  }
   async getMailboxLock(box: string) {
     this.box = box;
     this.mailbox = { uidValidity: 1n, exists: (boxes[box] || []).length };
@@ -232,4 +236,8 @@ await assert.rejects(mail.search(outlook, 'thesis'), /server said no/);
 reset();
 assert.strictEqual(subjects(await mail.search(gmail, 'from:maya has:attachment Isomöttönen')), 'Gmail thesis');
 assert.deepStrictEqual(searched, [['[Gmail]/All Mail', { gmraw: 'from:maya has:attachment Isomöttönen' }]]);
+
+// a new folder: `a/b` is made in parts, the server joins them
+assert.deepStrictEqual(await mail.folderCreate(outlook, 'Work/Receipts'), { path: 'Work/Receipts', name: 'Receipts' });
+assert.deepStrictEqual(created, ['Work', 'Receipts']);
 console.log('mail search ok');

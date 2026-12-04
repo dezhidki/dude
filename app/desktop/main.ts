@@ -203,6 +203,7 @@ const handlers = {
   saveDraft: (msg) => persistAfter(mail.saveDraft(active(), msg)),
   deleteDraft: (uid) => persistAfter(mail.deleteDraft(active(), uid)),
   folders: () => persistAfter(mail.folders(active())),
+  folderCreate: (p) => persistAfter(mail.folderCreate(active(), p)),
   attachment: async (folder, uid, name, index, mode) => {
     const f = await mail.attachment(active(), folder, uid, name, index);
     const safe = String(f.name).replace(NOT_IN_FILE_NAMES, '_').slice(0, 180) || 'attachment';

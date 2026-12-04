@@ -10,7 +10,7 @@ import { dayWord } from '../todos.ts';
 import { runSearch } from './actions.ts';
 import { Board, TodoPane } from './board.tsx';
 import { answerInvite, ensureCalDay, eventTimes, invOf, meetingOf, readInvites, rsvpOf } from './calendar.ts';
-import { type Command, goto, MOD, paletteItems } from './commands.ts';
+import { type Command, goto, gotoFolder, MOD, paletteItems } from './commands.ts';
 import { meAddr, quoted, resumeDraft, scheduleDraftSave, scheduled, startCompose } from './compose.ts';
 import {
   B,
@@ -42,7 +42,7 @@ import {
   toasts,
   VIEWS,
 } from './core.ts';
-import { allSplits, counts, current, load, visible } from './data.ts';
+import { allSplits, counts, current, visible } from './data.ts';
 import { press } from './events.ts';
 import { ic } from './icons.tsx';
 import { niceName, takeSugg } from './people.ts';
@@ -79,14 +79,7 @@ export function menuItems(): MenuItem[] {
     label: f.name,
     folder: true,
     keys: [],
-    run: () => {
-      if (S.screen !== 'list') {
-        S.screen = 'list';
-        S.open = null;
-      }
-      VIEWS[f.path] = VIEWS[f.path] || f.name;
-      void load(f.path);
-    },
+    run: () => gotoFolder(f),
   }));
   return [...base, ...own, { label: 'Settings', keys: [MOD, ','], run: () => openSettings(), settings: true }];
 }

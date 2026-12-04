@@ -942,6 +942,14 @@ export async function folders(acct: Acct): Promise<Folder[]> {
     .sort((a, b) => a.path.localeCompare(b.path));
 }
 
+/** Makes a folder (a label on Gmail). `a/b` nests, with the server's own delimiter. */
+export async function folderCreate(acct: Acct, name: string): Promise<Folder> {
+  const e = await connect(acct);
+  const parts = name.split('/').filter(Boolean);
+  const r = await e.client.mailboxCreate(parts);
+  return { path: r.path, name: parts.at(-1) as string };
+}
+
 export async function attachment(
   acct: Acct,
   folder: string,

@@ -231,6 +231,7 @@ export interface Mail {
   saveDraft(msg: OutMsg): Promise<{ uid: number | null }>;
   deleteDraft(uid: number): Promise<void>;
   folders(): Promise<Folder[]>;
+  folderCreate(path: string): Promise<Folder>;
   calStatus(): Promise<{ connected: boolean; canConnect: boolean }>;
   calConnect(): Promise<{ connected: boolean }>;
   calEvents(from: number, to: number): Promise<CalEvent[]>;
@@ -275,6 +276,7 @@ type Always =
   | 'send'
   | 'invite'
   | 'folders'
+  | 'folderCreate'
   | 'rsvp'
   | 'calStatus'
   | 'calEvents'

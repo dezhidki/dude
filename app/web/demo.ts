@@ -305,6 +305,12 @@ const pub = (t: DemoThread): Thread => {
   return { ...rest };
 };
 
+const folderList = [
+  { name: 'Projects', path: 'projects' },
+  { name: 'Receipts', path: 'receipts' },
+  { name: 'Teaching', path: 'teaching' },
+];
+
 const FOLDER: Record<string, string> = {
   inbox: 'inbox',
   done: 'done',
@@ -394,11 +400,12 @@ export const DemoBackend: Backend = {
     return { ok: true };
   },
   async folders() {
-    return [
-      { name: 'Projects', path: 'projects' },
-      { name: 'Receipts', path: 'receipts' },
-      { name: 'Teaching', path: 'teaching' },
-    ];
+    return [...folderList];
+  },
+  async folderCreate(path) {
+    const f = { path, name: path.split('/').at(-1) as string };
+    folderList.push(f);
+    return f;
   },
   async rsvp(inv, ans) {
     const e = inv?.ews && cal.find((x) => x.id === inv.ews);
