@@ -438,7 +438,16 @@ export function DayPane() {
 
 function evParsed(f: EventForm) {
   const ft = eventTimes(f);
-  return ft.ok ? fmtRange(ft.start, ft.end) : 'time? “tomorrow 2 pm 30 min”';
+  if (!ft.ok) {
+    return 'time? “fri 2 pm 1 h” or “dec 9 - 11”';
+  }
+  if (ft.allDay) {
+    const d = (t: number) => new Date(t).toLocaleDateString([], { weekday: 'short', month: 'short', day: 'numeric' });
+    return addDays(ft.start, 1) >= ft.end ? `${d(ft.start)} · all day` : `${d(ft.start)} – ${d(ft.end - 1)} · all day`;
+  }
+  return dayStart(ft.start) === dayStart(ft.end)
+    ? fmtRange(ft.start, ft.end)
+    : `${fullDate(ft.start)} – ${fullDate(ft.end)}`;
 }
 
 // An event: yours to write or change, or someone else's meeting to see and answer.

@@ -53,6 +53,11 @@ const STEPS: [string, string, string?, number?][] = [
   ['day beside mail', `__key('0')`, '.cal-pane', 400],
   ['week', `__key('2')`, '.wk', 400],
   ['new event', `__key('b')`, '[data-e="title"]', 300],
+  ['event when', `__type('[data-e="when"]', 'dec 9 - dec 11')`, '.evparsed', 300],
+  [
+    'event all day',
+    `if (!document.querySelector('.evparsed').textContent.includes('all day')) throw new Error('not all day'); __type('[data-e="when"]', '')`,
+  ],
   ['event close', `__key('Escape')`],
   ['mail again', `__key('1')`, '.row', 300],
   ['board', `__key('3')`, '.tb-col.today', 400],

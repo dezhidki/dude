@@ -157,6 +157,8 @@ export interface EventInput {
   where?: string;
   notes?: string;
   guests: string[];
+  /** whole days: start is local midnight of the first day, end local midnight after the last */
+  allDay?: boolean;
   /** update(): who was invited before, with their answers */
   attendees?: Guest[];
 }

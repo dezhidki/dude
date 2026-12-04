@@ -4,7 +4,7 @@
 
 import { onSettled } from 'solid-js';
 import type { Answer, Backend, EventInput, Invite } from '../api.ts';
-import { parseWhen } from '../when.ts';
+import { parseWhen, snapDay } from '../when.ts';
 import { act } from './actions.ts';
 import { leaveCompose, meAddr, stashReply } from './compose.ts';
 import {
@@ -30,7 +30,7 @@ import {
 import { refreshCal, render } from './render.tsx';
 import { SET } from './settings.tsx';
 import { leaveTodoMail } from './thread.ts';
-import { addDays, dayEnd, HPX, weekStartOf } from './week.tsx';
+import { addDays, dayEnd, HPX, isAllDay, weekStartOf } from './week.tsx';
 
 export const calKey = (t: number) => new Date(t).toDateString();
 
@@ -87,13 +87,17 @@ async function ensureCalRange(from: number, n: number, force?: boolean) {
   } catch (e) {
     failed = String((e as Error).message || e);
   }
+  // an all-day event sits on local midnights, whatever zone the server counted its dates in
+  const snapped = list.map((x) =>
+    x.allDay ? { ...x, start: snapDay(x.start), end: Math.max(snapDay(x.end), addDays(snapDay(x.start), 1)) } : x,
+  );
   change(() => {
     if (failed === undefined) {
       need.forEach((t) => {
         const e = dayEnd(t);
         S.cal.days = plus(S.cal.days, calKey(t), {
           at: Date.now(),
-          list: list.filter((x) => x.start < e && x.end > t),
+          list: snapped.filter((x) => x.start < e && x.end > t),
         });
       });
       S.cal.error = null;
@@ -170,11 +174,17 @@ export function eventDialog(at: { start?: number; end?: number } = {}) {
 }
 
 // When the event is: the typed time, else the next half hour; 30 minutes unless a length is typed.
-export function eventTimes(f: EventForm) {
+export function eventTimes(f: EventForm): { ok: boolean; start: number; end: number; allDay: boolean } {
   if (!f.when.trim() && f.start) {
-    return { ok: true, start: f.start, end: f.end || f.start + 30 * 60e3 };
+    return { ok: true, start: f.start, end: f.end || f.start + 30 * 60e3, allDay: !!f.allDay };
   }
   const p = f.when.trim() ? parseWhen(f.when, new Date(now()), 9) : null;
+  if (p?.days) {
+    return { ok: true, start: p.days.from, end: p.days.to, allDay: true };
+  }
+  if (p?.end) {
+    return { ok: true, start: p.start, end: p.end, allDay: false };
+  }
   const start = p
     ? p.start
     : (() => {
@@ -182,7 +192,7 @@ export function eventTimes(f: EventForm) {
         d.setMinutes(d.getMinutes() < 30 ? 30 : 60, 0, 0);
         return d.getTime();
       })();
-  return { ok: !f.when.trim() || !!p, start, end: start + (p?.minutes || 30) * 60e3 };
+  return { ok: !f.when.trim() || !!p, start, end: start + (p?.minutes || 30) * 60e3, allDay: false };
 }
 
 export function closeEvent() {
@@ -206,7 +216,7 @@ export async function saveEvent() {
     return;
   }
   if (!tm.ok) {
-    toast('time? like “tomorrow 2 pm 30 min”');
+    toast('time? like “fri 2 pm 1 h” or “dec 9 - 11”');
     return;
   }
   const ev: EventInput & { id: string } = {
@@ -214,6 +224,7 @@ export async function saveEvent() {
     title: f.title.trim(),
     start: tm.start,
     end: tm.end,
+    allDay: tm.allDay,
     where: f.where,
     notes: f.notes,
     guests: f.guests.match(/[^\s<>,;"]+@[^\s<>,;"]+/g) || [],
@@ -319,6 +330,7 @@ export async function openEvent(id: string) {
     when: '',
     start: x.start,
     end: x.end,
+    allDay: !!x.allDay || isAllDay(x),
     where: x.where || '',
     notes: x.notes || '',
     guests: (x.guests || []).join(', '),

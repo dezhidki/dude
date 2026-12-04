@@ -101,6 +101,7 @@ export interface EventForm {
   notes: string;
   start?: number;
   end?: number;
+  allDay?: boolean;
   organizer?: string;
   response?: string;
   readOnly?: boolean;
