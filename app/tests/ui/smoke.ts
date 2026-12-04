@@ -72,6 +72,13 @@ const STEPS: [string, string, string?, number?][] = [
     'tab lands at start',
     `const t = document.activeElement; if (t?.dataset.c !== 'text' || t.selectionStart !== 0) throw new Error('caret not at start')`,
   ],
+  // a long draft: Tab from the subject shows the start of the text, not its end
+  ['compose long', `__type('[data-c="text"]', 'line\\n'.repeat(200))`, undefined, 200],
+  ['compose long tab', `document.querySelector('[data-c="subject"]').focus(); __key('Tab')`, undefined, 200],
+  [
+    'long tab shows start',
+    `const t = document.querySelector('[data-c="text"]'); let p = t.parentElement; while (p.scrollHeight <= p.clientHeight) p = p.parentElement; const y = t.getBoundingClientRect().top - p.getBoundingClientRect().top; if (y < 0 || y > p.clientHeight) throw new Error('caret off screen: ' + Math.round(y))`,
+  ],
   ['compose type', `__type('[data-c="text"]', 'bye')`],
   ['discard', `__key('D', { ctrlKey: true, shiftKey: true })`, '.row', 300],
   ['day beside mail', `__key('0')`, '.cal-pane', 400],

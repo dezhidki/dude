@@ -250,11 +250,10 @@ export function focusNow(f: string) {
   const el =
     root.querySelector<HTMLInputElement>(`[data-c="${f}"]`) || layer.querySelector<HTMLInputElement>(`[data-c="${f}"]`);
   if (el) {
-    el.focus();
     if (f === 'text') {
-      el.setSelectionRange(0, 0);
-      el.scrollTop = 0;
+      el.setSelectionRange(0, 0); // first: focus scrolls the pane to the caret
     }
+    el.focus();
   }
 }
 
