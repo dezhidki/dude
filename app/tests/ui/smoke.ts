@@ -60,6 +60,19 @@ const STEPS: [string, string, string?, number?][] = [
   ['board events', '0', '.tb-ev'],
   ['board leaves', `__key('1')`, '.row', 300],
   ['board again', `__key('3')`, '.tb-card.sel', 400],
+  [
+    'board tab',
+    `window.__s = document.querySelector('.tb-card.sel, .tb-ev.sel')?.textContent; __key('Tab')`,
+    '.tb-card.sel, .tb-ev.sel',
+  ],
+  [
+    'board tab moved',
+    `const c = document.querySelector('.tb-card.sel, .tb-ev.sel')?.textContent; if (c === window.__s) throw new Error('tab did not move'); if (document.activeElement?.classList.contains('tb-ring')) throw new Error('tab on ring'); __key('Tab', { shiftKey: true })`,
+  ],
+  [
+    'board tab back',
+    `if (document.querySelector('.tb-card.sel, .tb-ev.sel')?.textContent !== window.__s) throw new Error('shift tab did not come back')`,
+  ],
   ['board filter', `__click('.tb-filter')`, '.tb-filter.on'],
   ['board filter off', `__click('.tb-filter.on')`, '.tb-card.sel'],
   // the selected card is the thesis one: under the poster filter it is hidden, and E must not touch it

@@ -3,7 +3,7 @@
 // done ones. Cards drag to another day. A todo opens in the right pane (TodoPane).
 
 import { createMemo, createSignal, For, onSettled } from 'solid-js';
-import { dayKey, HUES, keyDay, labelChoices, normLabel, type Todo } from '../todos.ts';
+import { dayKey, evCard, HUES, keyDay, labelChoices, normLabel, type Todo } from '../todos.ts';
 import { openEvent } from './calendar.ts';
 import { MOD } from './commands.ts';
 import { type CalItem, firstOf, fmtTime, nameOf, now, on, root, S, type TodoForm } from './core.ts';
@@ -19,6 +19,7 @@ import {
   openTodo,
   openTodoMail,
   shown,
+  sortEvs,
   takeLabel,
   todos,
   toggleEvDone,
@@ -32,6 +33,7 @@ const DRAG = 'application/x-dude-todo'; // what a dragged card carries: its id
 const Ring = (props: { on: boolean; title: string; onClick: () => void }) => (
   <button
     class={['tb-ring', { on: props.on }]}
+    tabindex="-1"
     title={props.title}
     aria-pressed={props.on ? 'true' : 'false'}
     onClick={on((e: MouseEvent) => {
@@ -121,7 +123,11 @@ export function EventCard(props: { ev: CalItem; day: string; done: boolean }) {
       class={[
         'tb-ev',
         evCls(props.ev),
-        { allday: isAllDay(props.ev), done: props.done, sel: S.eventForm?.id === String(props.ev.id) },
+        {
+          allday: isAllDay(props.ev),
+          done: props.done,
+          sel: S.todoSel === evCard(props.day, String(props.ev.id)) || S.eventForm?.id === String(props.ev.id),
+        },
       ]}
       title={`${props.ev.title}${props.ev.where ? ` · ${props.ev.where}` : ''}`}
       onClick={on(() => openEvent(String(props.ev.id || '')))}
@@ -129,7 +135,7 @@ export function EventCard(props: { ev: CalItem; day: string; done: boolean }) {
       {isAllDay(props.ev) ? null : (
         <Ring
           on={props.done}
-          title={props.done ? 'Not done' : 'Done'}
+          title={props.done ? 'Not done (E)' : 'Done (E)'}
           onClick={() => toggleEvDone(props.day, props.ev)}
         />
       )}
@@ -145,10 +151,7 @@ function Day(props: { k: string | null; today: string; todos: Todo[] }) {
   const open = () => props.todos.filter((t) => !t.done);
   const adding = () => !!S.boardAdd && S.boardAdd.day === props.k;
   const done = () => props.todos.filter((t) => t.done);
-  const evs = () =>
-    props.k === null
-      ? []
-      : dayEvents(keyDay(props.k)).sort((a, b) => Number(isAllDay(b)) - Number(isAllDay(a)) || a.start - b.start);
+  const evs = () => (props.k === null ? [] : sortEvs(dayEvents(keyDay(props.k))));
   const head = () => {
     if (props.k === null) {
       return 'someday';

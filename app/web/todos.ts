@@ -70,14 +70,32 @@ export function whenToDay(text: string, now: Date, keep?: string | null): { ok: 
   return r ? { ok: true, day: dayKey(r.start) } : { ok: false, day: null };
 }
 
-/** open todos first in stored order, then done */
 // An event is done once it ended, unless unticked; a tick on a future one counts too.
 export function evIsDone(k: string, end: number, now: number, done: string[], undone: string[]): boolean {
   return (done.includes(k) || end <= now) && !undone.includes(k);
 }
 
+/** open todos first in stored order, then done */
 export function sortDay(list: Todo[]): Todo[] {
   return [...list.filter((x) => !x.done), ...list.filter((x) => x.done)];
+}
+
+/** a board card key for an event (a todo's is its id) */
+export function evCard(day: string, id: string): string {
+  return `ev:${day}|${id}`;
+}
+
+/** the next card key in reading order across days, wrapping; an unknown `sel` gives the first (last for -1) */
+export function stepCard(days: string[][], sel: string | null | undefined, d: 1 | -1): string | null {
+  const all = days.flat();
+  if (!all.length) {
+    return null;
+  }
+  const i = sel ? all.indexOf(sel) : -1;
+  if (i < 0) {
+    return d === 1 ? all[0] : all[all.length - 1];
+  }
+  return all[(i + d + all.length) % all.length];
 }
 
 export function normLabel(s: string): string {

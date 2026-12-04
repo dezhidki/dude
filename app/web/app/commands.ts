@@ -63,7 +63,18 @@ import { ACTIONS } from './events.ts';
 import { openCmd, openMenu, render, renderLayer } from './render.tsx';
 import { openSettings, SET, setSetting, sigBlock } from './settings.tsx';
 import { closeThread, lastRealIndex, toggleMsg } from './thread.ts';
-import { attachMail, boardCols, deleteTodo, goBoard, moveTodo, shown, todos, toggleTodo } from './todo.ts';
+import {
+  attachMail,
+  boardCols,
+  boardFilter,
+  deleteTodo,
+  goBoard,
+  labels,
+  moveTodo,
+  shown,
+  todos,
+  toggleTodo,
+} from './todo.ts';
 import { addDays } from './week.tsx';
 
 export const MOD = /Mac|iPhone|iPad/.test(navigator.platform) ? '⌘' : 'Ctrl';
@@ -810,6 +821,29 @@ export function paletteItems(q0: string | undefined): Command[] {
     })),
   ];
   dyn.push(...(S.folders || []).map((f) => ({ t: `Go to ${f.name}`, k: [], a: [f.path], run: () => gotoFolder(f) })));
+  if (S.screen === 'board') {
+    const used = labels().filter((l) => todos().some((t) => t.labels.includes(l.id)));
+    dyn.push(
+      ...used.map((l) => ({
+        t: `Filter Board: ${l.id}`,
+        k: [],
+        a: ['label', 'only'],
+        run: () => {
+          S.boardFilter = l.id;
+        },
+      })),
+    );
+    if (boardFilter()) {
+      dyn.push({
+        t: 'Show All Todos',
+        k: [],
+        a: ['clear filter', 'label'],
+        run: () => {
+          S.boardFilter = null;
+        },
+      });
+    }
+  }
   const ok = [...COMMANDS, ...dyn].filter((c) => !c.when || c.when());
   if (!q) {
     return ok;

@@ -8,7 +8,9 @@ import {
   addLabel,
   dayKey,
   dayWord,
+  evCard,
   evIsDone,
+  keyDay,
   type Label,
   mailRef,
   moveDay,
@@ -16,6 +18,7 @@ import {
   normLabels,
   normTodo,
   sortDay,
+  stepCard,
   type Todo,
   type TodoMail,
   todoTitle,
@@ -23,13 +26,13 @@ import {
   whenToDay,
 } from '../todos.ts';
 import { undo } from './actions.ts';
-import { calToday, closeEvent, goCal, goMail, weekMove } from './calendar.ts';
+import { calToday, closeEvent, goCal, goMail, openEvent, weekMove } from './calendar.ts';
 import { leaveCompose, stashReply } from './compose.ts';
 import { B, type CalItem, type Conv, dayStart, LS, M, now, root, S, type TodoForm, toast } from './core.ts';
 import { ACTIONS } from './events.ts';
 import { openCmd, render } from './render.tsx';
 import { leaveTodoMail, openThread } from './thread.ts';
-import { addDays, weekDays, weekStartOf } from './week.tsx';
+import { addDays, dayEvents, isAllDay, weekDays, weekStartOf } from './week.tsx';
 
 const list = <T>(v: unknown): T[] => (Array.isArray(v) ? v : []);
 
@@ -311,19 +314,50 @@ export function toggleEvDone(day: string, ev: CalItem) {
   }
 }
 
+/** a day's events in the order the board draws them: all-day first, then by start */
+export const sortEvs = (evs: CalItem[]) =>
+  [...evs].sort((a, b) => Number(isAllDay(b)) - Number(isAllDay(a)) || a.start - b.start);
+
+/** a day's cards in drawn order: events, open todos, done todos (the last two through the filter) */
+export function dayCards(k: string | null): string[] {
+  const f = boardFilter(),
+    ts = sortDay(todos().filter((t) => t.day === k && shown(t, f)));
+  return [
+    ...(k === null ? [] : sortEvs(dayEvents(keyDay(k)))).map((e) => evCard(k as string, String(e.id))),
+    ...ts.map((t) => t.id),
+  ];
+}
+
+// The event a card key names, with its day (undefined for a todo's key).
+function evOf(key: string | null | undefined) {
+  const m = key?.match(/^ev:([^|]*)\|(.*)$/);
+  const ev = m && dayEvents(keyDay(m[1])).find((x) => String(x.id) === m[2]);
+  return m && ev ? { day: m[1], ev } : undefined;
+}
+
 // The board's keys, asked first when nothing is being typed: true when the key was one of them.
 export function boardKey(e: KeyboardEvent): boolean {
   const cols = boardCols(),
     f = boardFilter(),
-    sel = todos().find((t) => t.id === S.todoSel && cols.includes(t.day) && shown(t, f)); // only a todo on screen
-  const inDay = () => sortDay(todos().filter((t) => t.day === S.boardDay && shown(t, f)));
+    sel = todos().find((t) => t.id === S.todoSel && cols.includes(t.day) && shown(t, f)), // only a todo on screen
+    selEv = evOf(S.todoSel);
   const pick = (d: -1 | 1) => {
-    const l = inDay();
+    const l = dayCards(S.boardDay ?? null);
     if (l.length) {
-      S.todoSel = l[Math.min(l.length - 1, Math.max(0, l.findIndex((t) => t.id === S.todoSel) + d))].id;
+      S.todoSel = l[Math.min(l.length - 1, Math.max(0, l.indexOf(S.todoSel as string) + d))];
+      scrollSel();
     }
   };
   switch (e.key) {
+    case 'Tab': {
+      const next = stepCard(cols.map(dayCards), S.todoSel, e.shiftKey ? -1 : 1);
+      if (next) {
+        S.todoSel = next;
+        S.boardDay = cols.find((k) => dayCards(k).includes(next)) ?? S.boardDay;
+        scrollSel();
+      }
+      return true;
+    }
     case 'ArrowLeft':
     case 'ArrowRight': {
       const d = e.key === 'ArrowLeft' ? -1 : 1;
@@ -334,7 +368,8 @@ export function boardKey(e: KeyboardEvent): boolean {
       } else {
         const i = cols.indexOf(S.boardDay as string | null); // -1 when unset or another week
         S.boardDay = i < 0 ? cols[0] : moveDay(cols, cols[i], d);
-        S.todoSel = inDay()[0]?.id ?? null;
+        S.todoSel = firstCard(S.boardDay ?? null);
+        scrollSel();
       }
       return true;
     }
@@ -347,10 +382,13 @@ export function boardKey(e: KeyboardEvent): boolean {
       pick(-1);
       return true;
     case 'Enter':
-      if (!sel) {
+      if (selEv) {
+        void openEvent(String(selEv.ev.id));
+      } else if (sel) {
+        openTodo(sel.id);
+      } else {
         return false; // a focused button's own
       }
-      openTodo(sel.id);
       return true;
     case 'd':
       ACTIONS['new-todo']();
@@ -359,6 +397,8 @@ export function boardKey(e: KeyboardEvent): boolean {
     case 'x':
       if (sel) {
         toggleTodo(sel.id);
+      } else if (selEv && !isAllDay(selEv.ev)) {
+        toggleEvDone(selEv.day, selEv.ev);
       }
       return true;
     case '#':
@@ -393,6 +433,19 @@ export function boardKey(e: KeyboardEvent): boolean {
       return true;
   }
   return false;
+}
+
+// the day's first open todo, else its first card (what a day opens on)
+function firstCard(k: string | null): string | null {
+  const f = boardFilter();
+  return todos().find((t) => t.day === k && !t.done && shown(t, f))?.id ?? dayCards(k)[0] ?? null;
+}
+
+// after a key move, the selected card scrolls into view
+function scrollSel() {
+  onSettled(() => {
+    root.querySelector('.tb .sel')?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+  });
 }
 
 /** a todo the label filter lets through (f: the filter, read once for many todos) */
@@ -431,7 +484,7 @@ export function goBoard() {
   const today = dayKey(now());
   if (boardCols().includes(today)) {
     S.boardDay = today;
-    S.todoSel = todos().find((t) => t.day === today && !t.done)?.id ?? null;
+    S.todoSel = firstCard(today);
   }
   render();
   // narrow windows open on today, not on a past Sunday (only when it scrolls, and today is shown)

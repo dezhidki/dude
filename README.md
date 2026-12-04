@@ -88,6 +88,7 @@ Search words: `from:` `to:` `cc:` `bcc:` `subject:` `domain:` `"phrase"` `-word`
 | `T` | today (week view) |
 | `Y` / `M` / `N` | answer an open invite |
 | `3` | todo board |
+| `Tab` / `Shift Tab` (board) | next / previous card |
 | `D` | new todo. On a mail: todo with that mail |
 
 ## Try it in a browser

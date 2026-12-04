@@ -1478,7 +1478,8 @@ const keyGroups = (): [string, [string, string][]][] => [
     'Board',
     [
       ['Open board', '3'],
-      ['Days / todos', '← → ↑ ↓'],
+      ['Days / cards', '← → ↑ ↓'],
+      ['Next / previous card', 'Tab · Shift Tab'],
       ['Open todo', 'Enter'],
       ['Done', 'E'],
       ['New todo', 'D'],

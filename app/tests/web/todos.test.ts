@@ -5,6 +5,7 @@ import {
   addLabel,
   dayKey,
   dayWord,
+  evCard,
   evIsDone,
   keyDay,
   labelChoices,
@@ -14,6 +15,7 @@ import {
   normLabels,
   normTodo,
   sortDay,
+  stepCard,
   todoTitle,
   whenText,
   whenToDay,
@@ -123,3 +125,15 @@ assert.strictEqual(evIsDone('d|1', 300, 200, [], []), false); // future
 assert.strictEqual(evIsDone('d|1', 300, 200, ['d|1'], []), true); // future, ticked
 assert.strictEqual(evIsDone('d|1', 100, 200, ['d|1'], []), true); // an old tick keeps its meaning
 console.log('todos ok');
+
+{
+  const days = [['a', 'b'], [], ['c']];
+  assert.strictEqual(stepCard(days, 'a', 1), 'b');
+  assert.strictEqual(stepCard(days, 'b', 1), 'c'); // skips the empty day
+  assert.strictEqual(stepCard(days, 'c', 1), 'a'); // wraps
+  assert.strictEqual(stepCard(days, 'a', -1), 'c');
+  assert.strictEqual(stepCard(days, null, 1), 'a');
+  assert.strictEqual(stepCard(days, 'gone', -1), 'c');
+  assert.strictEqual(stepCard([[], []], null, 1), null);
+  assert.strictEqual(evCard('2026-12-09', 'x1'), 'ev:2026-12-09|x1');
+}
