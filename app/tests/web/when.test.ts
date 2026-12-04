@@ -1,6 +1,9 @@
 // Run: node tests/web/when.test.ts
+process.env.TZ = 'Europe/Helsinki'; // before any Date use: the daylight-saving rows need a zone that has it
+
 import assert from 'node:assert';
-import { parseWhen, snapDay } from '../../web/when.ts';
+
+const { parseWhen, snapDay } = await import('../../web/when.ts');
 
 const now = new Date(2026, 10, 17, 9, 15); // Tue 17 Nov 2026 09:15
 
@@ -97,6 +100,24 @@ assert.strictEqual(md(parseWhen('14:30', now2)?.start as number), '12/3 14:30');
 assert.strictEqual(md(parseWhen('9.12', now2)?.start as number), '12/4 9:12'); // hh.mm without a trailing dot is a time
 assert.strictEqual(md(parseWhen('midnight', now2)?.start as number), '12/4 0:00');
 assert.strictEqual(parseWhen('2-3pm', now2)?.minutes, 60);
+// a weekday makes bare numbers days only when both sides name one; else they're hours
+assert.strictEqual(span('fri 10-12'), '12/4 10:00 → 12/4 12:00');
+assert.strictEqual(span('tue 14-15'), '12/8 14:00 → 12/8 15:00');
+assert.strictEqual(span('mon 9-11'), '12/7 9:00 → 12/7 11:00');
+assert.strictEqual(span('mon 9-5'), '12/7 9:00 → 12/7 17:00');
+// "at" makes a number a time
+assert.strictEqual(span('fri at 10'), '12/4 10:00 → -');
+assert.strictEqual(span('mon at 9'), '12/7 9:00 → -');
+// an end hour before the start is the afternoon, if that's under 12 h on; else the next day
+assert.strictEqual(span('9-5'), '12/4 9:00 → 12/4 17:00');
+assert.strictEqual(span('noon-1'), '12/3 12:00 → 12/3 13:00');
+assert.strictEqual(span('11am-1'), '12/3 11:00 → 12/3 13:00');
+assert.strictEqual(span('20-8'), '12/3 20:00 → 12/4 8:00');
+assert.strictEqual(span('dec 9 10 - midnight'), '12/9 10:00 → 12/10 0:00'); // midnight is never the afternoon
+// Finnish day ranges: "24.-26.12." as "24-26.12."
+for (const q of ['24-26.12.', '24.-26.12.']) {
+  assert.strictEqual(span(q), 'days 12/24 0:00 → 12/27 0:00', q);
+}
 // daylight saving: EU clocks change Sun 28 Mar 2027; days stay local midnights
 assert.strictEqual(span('mar 27 - mar 29'), 'days 3/27 0:00 → 3/30 0:00');
 assert.strictEqual(parseWhen('blah - blah', now2), null);

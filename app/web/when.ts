@@ -116,13 +116,17 @@ function point(text: string, base: Date): Point | null {
     p.mo = MONTHS.indexOf(named ? m[1] : m[2]);
     p.d = +(named ? m[2] : m[1]);
   }
-  m = take(/ (\d{1,2})(?:st|nd|rd|th) /); // "the 9th"
+  m = take(/ (\d{1,2})(?:st|nd|rd|th|\.) /); // "the 9th", and Finnish "24." as in "24.-26.12."
   if (m) {
     p.d = +m[1];
   }
-  m = p.hour == null ? take(/ (\d{1,2}) /) : null;
+  m = p.hour == null ? take(/ (at )?(\d{1,2}) /) : null;
   if (m) {
-    p.n = +m[1];
+    if (m[1]) {
+      p.hour = +m[2]; // "fri at 10": a time
+    } else {
+      p.n = +m[2];
+    }
   }
   return s.replace(/ (at|on|in|for|next|this|the)(?= )/g, '').trim() ? null : p; // null: words we don't understand
 }
@@ -186,10 +190,11 @@ function parseWhen(text: unknown, now = new Date(), defaultHour = 8): When | nul
   }
   const [a, b = null] = pts;
 
-  // A bare number is a day next to a date and no time ("wed 9", "dec 9 - 11", "9-11 dec"), else an hour
-  // ("dec 9 10-12", "14-15"). A lone "9" could be either, so it isn't read.
+  // A bare number is a day next to a date and no time ("dec 9 - 11", "9-11 dec"), or when every side names a
+  // weekday ("wed 9", "wed 9 - fri 11"). Else it's an hour ("dec 9 10-12", "14-15", "fri 10-12").
+  // A lone "9" could be either, so it isn't read.
   const hours = pts.some((p) => p.hour != null || (p.n != null && p.d != null));
-  const dated = pts.some((p) => p.d != null || p.wd != null);
+  const dated = pts.some((p) => p.d != null || p.mo != null) || pts.every((p) => p.wd != null);
   for (const p of pts) {
     if (p.n == null) {
       continue;
@@ -267,7 +272,9 @@ function parseWhen(text: unknown, now = new Date(), defaultHour = 8): When | nul
   if (b) {
     end = dayOf(b, plus(start, 0)) ?? new Date(start);
     end.setHours(b.hour ?? defaultHour, b.minute, 0, 0);
-    if (end <= start) {
+    if (end <= start && !b.mer && b.hour && b.hour < 12 && end.getTime() + 432e5 > start.getTime()) {
+      end.setHours(b.hour + 12); // "9-5", "noon-1": the afternoon (never "midnight", hour 0)
+    } else if (end <= start) {
       end.setDate(end.getDate() + 1); // "22-2" ends the next day
     }
   } else if (len) {
