@@ -71,6 +71,11 @@ export function whenToDay(text: string, now: Date, keep?: string | null): { ok: 
 }
 
 /** open todos first in stored order, then done */
+// An event is done once it ended, unless unticked; a tick on a future one counts too.
+export function evIsDone(k: string, end: number, now: number, done: string[], undone: string[]): boolean {
+  return (done.includes(k) || end <= now) && !undone.includes(k);
+}
+
 export function sortDay(list: Todo[]): Todo[] {
   return [...list.filter((x) => !x.done), ...list.filter((x) => x.done)];
 }

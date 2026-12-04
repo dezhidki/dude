@@ -12,8 +12,8 @@ import { ic } from './icons.tsx';
 import {
   boardCols,
   boardFilter,
-  evDone,
   formWhen,
+  isEvDone,
   labels,
   moveTodo,
   openTodo,
@@ -200,9 +200,7 @@ function Day(props: { k: string | null; today: string; todos: Todo[] }) {
         {open().length ? <span class="n">{open().length}</span> : null}
       </div>
       <div class="tb-stack">
-        <For each={evs()}>
-          {(ev) => <EventCard ev={ev} day={props.k ?? ''} done={evDone().includes(`${props.k}|${ev.id}`)} />}
-        </For>
+        <For each={evs()}>{(ev) => <EventCard ev={ev} day={props.k ?? ''} done={isEvDone(props.k ?? '', ev)} />}</For>
         {evs().length ? <div class="tb-gap" /> : null}
         <For each={open()} keyed={(t) => t.id}>
           {(t) => <TodoCard todo={t()} sel={t().id === S.todoSel} />}

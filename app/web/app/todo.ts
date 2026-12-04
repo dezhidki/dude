@@ -8,6 +8,7 @@ import {
   addLabel,
   dayKey,
   dayWord,
+  evIsDone,
   type Label,
   mailRef,
   moveDay,
@@ -289,14 +290,25 @@ export function todoFormKey(e: KeyboardEvent): boolean {
   return true;
 }
 
-// Events ticked off on the board, as "day|event id" (settings key "todo:evdone").
+// Events ticked off on the board, as "day|event id" (settings key "todo:evdone"); past ones
+// count as done unless unticked (key "todo:evundone").
 export function evDone(): string[] {
   return list<string>(LS.get('todo:evdone', []));
 }
 
+const evUndone = () => list<string>(LS.get('todo:evundone', []));
+
+export function isEvDone(day: string, ev: CalItem): boolean {
+  return evIsDone(`${day}|${ev.id}`, ev.end, now(), evDone(), evUndone());
+}
+
 export function toggleEvDone(day: string, ev: CalItem) {
   const k = `${day}|${ev.id}`;
-  LS.set('todo:evdone', evDone().includes(k) ? evDone().filter((x) => x !== k) : [...evDone(), k]);
+  if (ev.end <= now()) {
+    LS.set('todo:evundone', isEvDone(day, ev) ? [...evUndone(), k] : evUndone().filter((x) => x !== k));
+  } else {
+    LS.set('todo:evdone', evDone().includes(k) ? evDone().filter((x) => x !== k) : [...evDone(), k]);
+  }
 }
 
 // The board's keys, asked first when nothing is being typed: true when the key was one of them.

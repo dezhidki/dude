@@ -5,6 +5,7 @@ import {
   addLabel,
   dayKey,
   dayWord,
+  evIsDone,
   keyDay,
   labelChoices,
   mailRef,
@@ -116,4 +117,9 @@ assert.strictEqual('atts' in mailRef({ ...thread, atts: [] }), false);
 const row = mailRef({ ...thread, sched: { at: 1, msg: { to: 'a@x.example' } }, _leaving: true } as Thread);
 assert.strictEqual('sched' in row, false);
 assert.strictEqual('_leaving' in row, false);
+assert.strictEqual(evIsDone('d|1', 100, 200, [], []), true); // past: done
+assert.strictEqual(evIsDone('d|1', 100, 200, [], ['d|1']), false); // past, unticked
+assert.strictEqual(evIsDone('d|1', 300, 200, [], []), false); // future
+assert.strictEqual(evIsDone('d|1', 300, 200, ['d|1'], []), true); // future, ticked
+assert.strictEqual(evIsDone('d|1', 100, 200, ['d|1'], []), true); // an old tick keeps its meaning
 console.log('todos ok');
