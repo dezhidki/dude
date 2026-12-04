@@ -246,18 +246,20 @@ export function leaveCompose(discard?: boolean) {
   render();
 }
 
-export function focusComposer(f: string) {
-  onSettled(() => {
-    const el =
-      root.querySelector<HTMLInputElement>(`[data-c="${f}"]`) ||
-      layer.querySelector<HTMLInputElement>(`[data-c="${f}"]`);
-    if (el) {
-      el.focus();
-      if (f === 'text') {
-        el.setSelectionRange(0, 0);
-      }
+export function focusNow(f: string) {
+  const el =
+    root.querySelector<HTMLInputElement>(`[data-c="${f}"]`) || layer.querySelector<HTMLInputElement>(`[data-c="${f}"]`);
+  if (el) {
+    el.focus();
+    if (f === 'text') {
+      el.setSelectionRange(0, 0);
+      el.scrollTop = 0;
     }
-  });
+  }
+}
+
+export function focusComposer(f: string) {
+  onSettled(() => focusNow(f));
 }
 
 export function quoted(c: Composer) {

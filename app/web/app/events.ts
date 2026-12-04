@@ -33,6 +33,7 @@ import {
 } from './commands.ts';
 import {
   focusComposer,
+  focusNow,
   leaveCompose,
   meAddr,
   openWhen,
@@ -494,6 +495,9 @@ function onKey(e: KeyboardEvent) {
     } else if (mod && e.shiftKey && (k === ',' || k === '<')) {
       e.preventDefault();
       ACTIONS.discard();
+    } else if (k === 'Tab' && !e.shiftKey && !mod && tgt.dataset?.c === 'subject') {
+      e.preventDefault();
+      focusNow('text');
     } else if (k === 'Escape') {
       e.preventDefault();
       if (S.screen === 'compose') {

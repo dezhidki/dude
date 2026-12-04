@@ -27,6 +27,12 @@ const STEPS: [string, string, string?, number?][] = [
   ['search run', `__key('Enter')`, '.row', 500],
   ['search close', `__key('Escape')`, undefined, 400],
   ['compose', `__key('c')`, '[data-c="to"]', 300],
+  ['compose subject', `__type('[data-c="subject"]', 'hi')`],
+  ['compose tab', `__key('Tab')`, undefined, 100],
+  [
+    'tab lands at start',
+    `const t = document.activeElement; if (t?.dataset.c !== 'text' || t.selectionStart !== 0) throw new Error('caret not at start')`,
+  ],
   ['compose leave', `document.activeElement.blur(); __key('Escape')`, undefined, 300],
   ['day beside mail', `__key('0')`, '.cal-pane', 400],
   ['week', `__key('2')`, '.wk', 400],
