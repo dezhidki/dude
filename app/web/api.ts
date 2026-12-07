@@ -233,7 +233,7 @@ export interface Mail {
   signOut(email: string): Promise<void>;
   list(view: string): Promise<Thread[]>;
   listCached(view: string): Promise<Thread[]>;
-  /** server: today's server search, not the local index (desktop only) */
+  /** server: the server's hits to add while the local index fills, if the first answer was the index's (desktop only) */
   search(q: string, o?: { server?: boolean }): Promise<Thread[]>;
   indexStatus(): Promise<IndexStatus>;
   indexRebuild(): Promise<void>;

@@ -7,11 +7,11 @@ import type { Acct } from '../../desktop/oauth.ts';
 import type { Thread } from '../../web/api.ts';
 import { fakeModules } from './fake-modules.ts';
 
-const g = globalThis as { cached?: unknown; offline?: boolean };
+const g = globalThis as { cached?: unknown; offline?: boolean; gate?: Promise<void> };
 fakeModules({
   './mail.ts': `
     export const cachedRoles = () => globalThis.cached;
-    export const roles = async () => { if (globalThis.offline) throw new Error('offline'); return { inbox: 'INBOX', done: 'Archive', sent: 'Sent', spam: 'Junk', trash: 'Trash' }; };
+    export const roles = async () => { await globalThis.gate; if (globalThis.offline) throw new Error('offline'); return { inbox: 'INBOX', done: 'Archive', sent: 'Sent', spam: 'Junk', trash: 'Trash' }; };
     export const imapClient = async () => { throw new Error('offline'); };
     export const ownFolders = () => [];
     export const roleMap = () => ({});
@@ -50,8 +50,10 @@ const server = async () => {
 let asked = 0;
 const log = () => {};
 
-// off or not started: the server answers
+// off or not started: the server answers, once
 assert.deepEqual(await local.search(acct, 'pelican', server), []);
+assert.equal(asked, 1);
+await local.help(acct, 'pelican', server);
 assert.equal(asked, 1);
 assert.equal(local.status(acct.email).mails, 0);
 
@@ -79,6 +81,12 @@ g.offline = false;
 await local.search(acct, 'category:social', server);
 assert.equal(asked, 2);
 
+// while the index fills the server helps, but not twice
+await local.help(acct, 'category:social', server);
+assert.equal(asked, 2);
+await local.help(acct, 'pelican', server);
+assert.equal(asked, 3);
+
 // dude's own actions
 const t = found[0] as Thread;
 local.afterAct(acct, t, 'read', t);
@@ -87,8 +95,22 @@ local.afterAct(acct, t, 'done', t); // server did not move it: stays
 assert.equal(local.status(acct.email).mails, 2);
 local.afterAct(acct, t, 'move', { ...t, folder: 'Archive' });
 assert.deepEqual(await local.search(acct, 'pelican', server), []);
-assert.equal(asked, 2);
+assert.equal(asked, 3);
 assert.equal(local.status(acct.email).mails, 1);
+
+// the file closes while a search waits for the folder roles: the server answers
+g.cached = undefined;
+let go = () => {};
+g.gate = new Promise<void>((r) => {
+  go = r;
+});
+const late = local.search(acct, 'pelican', server);
+await local.stop(acct.email);
+go();
+await late;
+assert.equal(asked, 4);
+g.gate = undefined;
+g.cached = { inbox: 'INBOX', done: 'Archive' };
 
 // sign-in again: the indexer restarts with the new account, rows stay
 await local.stop(acct.email);
@@ -98,6 +120,26 @@ assert.equal(local.status(acct.email).mails, 1);
 // on while on keeps the index
 await local.setOn(acct, true, log);
 assert.equal(local.status(acct.email).mails, 1);
+
+// rebuild and off/on keep what the day downloaded (Gmail's day budget)
+const day = new Date().toISOString().slice(0, 10);
+const spent = async (add = 0) => {
+  await local.stop(acct.email);
+  const d = new SearchDb(file);
+  const n = d.spent(day, add);
+  d.close();
+  return n;
+};
+await spent(5e8);
+local.start(acct, log);
+await local.rebuild(acct, log);
+assert.equal(local.status(acct.email).mails, 0);
+assert.equal(await spent(), 5e8);
+local.start(acct, log);
+await local.setOn(acct, false, log);
+await local.setOn(acct, true, log);
+assert.equal(await spent(), 5e8);
+local.start(acct, log);
 
 // sign-out: the file and its siblings go, and nothing is left
 await local.stop(acct.email, true);
@@ -113,7 +155,13 @@ assert.equal(fs.existsSync(file), false);
 local.start(acct, log);
 assert.equal(fs.existsSync(file), false);
 await local.search(acct, 'pelican', server);
-assert.equal(asked, 3);
+assert.equal(asked, 5);
+
+// logout keeps off: the next sign-in does not fill again
+await local.stop(acct.email, true);
+local.start(acct, log);
+assert.equal(local.status(acct.email).on, false);
+assert.equal(fs.existsSync(file), false);
 
 // on again
 await local.setOn(acct, true, log);

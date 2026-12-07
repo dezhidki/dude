@@ -2,7 +2,7 @@
 // from it, and keeps it in step with what dude does. Tested by local.test.ts.
 import fs from 'node:fs';
 import type { Action, IndexStatus, Person, Thread } from '../web/api.ts';
-import { type Indexer, startIndexer } from './indexer.ts';
+import { type Indexer, startIndexer, today } from './indexer.ts';
 import * as mail from './mail.ts';
 import type { Acct } from './oauth.ts';
 import { dbFile, SearchDb } from './searchdb.ts';
@@ -18,6 +18,8 @@ export const setDir = (d: string) => {
 };
 const offFlag = (email: string) => dbFile(dir, email).replace(/\.db$/, '.off');
 const isOn = (email: string) => !fs.existsSync(offFlag(email));
+// what the index downloaded today: rebuild and off/on carry it over the wipe, so Gmail's day budget holds
+const spent = (email: string, add = 0) => open.get(email)?.db.spent(today(), add) ?? 0;
 
 export function start(acct: Acct, log: (l: string) => void): void {
   if (!isOn(acct.email) || open.has(acct.email)) {
@@ -32,6 +34,7 @@ export function start(acct: Acct, log: (l: string) => void): void {
 }
 
 // The indexer is stopped (no write after that) before the connection closes and the files go.
+// The off flag stays: off is the user's say, also after a logout.
 export async function stop(email: string, wipe = false): Promise<void> {
   const o = open.get(email);
   open.delete(email);
@@ -41,28 +44,45 @@ export async function stop(email: string, wipe = false): Promise<void> {
   }
   if (wipe) {
     const f = dbFile(dir, email);
-    for (const p of [f, `${f}-wal`, `${f}-shm`, offFlag(email)]) {
+    for (const p of [f, `${f}-wal`, `${f}-shm`]) {
       fs.rmSync(p, { force: true });
     }
   }
 }
 
-export async function search(acct: Acct, q: string, server: () => Promise<Thread[]>): Promise<Thread[]> {
+// The index's answer, or null when it is the server's: no index, a word only the server knows, a db error.
+async function ask(acct: Acct, q: string, limit?: number) {
   const o = open.get(acct.email);
   if (!o) {
-    return server();
+    return null;
   }
   const r = mail.cachedRoles(acct) ?? (await mail.roles(acct));
-  const { rows, unknown } = o.db.query(q, { gmail: acct.provider === 'google', roles: r });
-  if (unknown) {
+  try {
+    const { rows, unknown } = o.db.query(q, { gmail: acct.provider === 'google', roles: r, limit });
+    return unknown ? null : { rows, r };
+  } catch {
+    return null; // a closed, locked or broken file
+  }
+}
+
+export async function search(acct: Acct, q: string, server: () => Promise<Thread[]>): Promise<Thread[]> {
+  const a = await ask(acct, q);
+  if (!a) {
     return server();
   }
+  const { rows, r } = a;
   const order = ['inbox', 'x', 'done', 'sent', 'drafts', 'spam', 'trash']; // 'x': own folders, rank 1
   const rank = (f: string) => {
     const i = order.findIndex((k) => k !== 'x' && r[k] === f);
     return i < 0 ? 1 : i;
   };
   return groupAcross(rows, rank).slice(0, 300);
+}
+
+// The server's hits to add while the index fills; none when search() gave the server's answer already.
+export async function help(acct: Acct, q: string, server: () => Promise<Thread[]>): Promise<Thread[]> {
+  const o = open.get(acct.email);
+  return o && !o.ix.progress().done && (await ask(acct, q, 0)) ? server() : [];
 }
 
 export function poke(email: string, folder?: string): void {
@@ -106,8 +126,10 @@ export async function rebuild(acct: Acct, log: (l: string) => void): Promise<voi
   if (!isOn(acct.email)) {
     return;
   }
+  const n = spent(acct.email);
   await stop(acct.email, true);
   start(acct, log);
+  spent(acct.email, n);
 }
 
 export async function setOn(acct: Acct, on: boolean, log: (l: string) => void): Promise<void> {
@@ -117,12 +139,16 @@ export async function setOn(acct: Acct, on: boolean, log: (l: string) => void): 
     }
     return;
   }
-  await stop(acct.email, true);
   if (on) {
+    const [day, n] = fs.readFileSync(offFlag(acct.email), 'utf8').split(' ');
+    fs.rmSync(offFlag(acct.email));
     start(acct, log);
+    spent(acct.email, day === today() ? Number(n) : 0);
   } else {
+    const n = spent(acct.email);
+    await stop(acct.email, true);
     fs.mkdirSync(dir, { recursive: true, mode: 0o700 });
-    fs.writeFileSync(offFlag(acct.email), '', { mode: 0o600 });
+    fs.writeFileSync(offFlag(acct.email), `${today()} ${n}`, { mode: 0o600 });
   }
 }
 

@@ -189,8 +189,7 @@ const handlers = {
     return r;
   },
   pushStatus: () => ({ live: !!accounts[0] && mail.pushLive(accounts[0].email) }),
-  search: (q, o) =>
-    persistAfter(o?.server ? mail.search(active(), q) : local.search(active(), q, () => mail.search(active(), q))),
+  search: (q, o) => persistAfter((o?.server ? local.help : local.search)(active(), q, () => mail.search(active(), q))),
   indexStatus: () => local.status(active().email),
   indexRebuild: () => local.rebuild(active(), logLine),
   indexSet: (on) => local.setOn(active(), !!on, logLine),
