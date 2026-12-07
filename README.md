@@ -125,7 +125,7 @@ npm run package     # installer for the current OS, into app/desktop/dist
 - Versioned release: push a tag. Version comes from the tag.
 
 ```sh
-git tag v0.3.1 && git push --tags
+git tag v0.4.0 && git push --tags
 ```
 
 ## Privacy
