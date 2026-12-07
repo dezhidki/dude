@@ -36,7 +36,7 @@ import { closeThread, lastRealIndex } from './thread.ts';
 
 export const meAddr = () => (S.account?.email || '').toLowerCase();
 
-// A composer that r, f or C replaces goes the way Esc takes a reply: kept as a draft, or dropped if blank.
+// A composer that r or f replaces goes the way Esc takes a reply: kept as a draft, or dropped if blank.
 function leaveOld() {
   if (S.composer && S.screen !== 'compose') {
     stashReply();
@@ -44,6 +44,11 @@ function leaveOld() {
 }
 
 export function startCompose(mode: Composer['mode']) {
+  if (mode === 'new' && S.screen === 'compose' && S.composer) {
+    M.draft = null; // this message is open already: C only brings you back to it
+    focusComposer('text');
+    return;
+  }
   if (mode === 'new') {
     M.back = S.screen === 'compose' ? M.back : { screen: S.screen, open: S.open, msgs: S.msgs };
     const c = M.draft || { mode, to: '', cc: '', subject: '', text: sigBlock() };
@@ -57,7 +62,6 @@ export function startCompose(mode: Composer['mode']) {
   }
   const di = S.msgs.findIndex((x) => x.draft);
   if (di >= 0 && mode !== 'forward') {
-    leaveOld();
     return resumeDraft(di); // a reply is already drafted here
   }
   const f = S.msgs[S.focus];
@@ -281,11 +285,12 @@ export function resumeDraft(i: number) {
     references: m.references,
     draftUid: m.uid,
   };
-  S.composer = c;
-  c.extraDrafts = [...(c.extraDrafts || []), ...(m.others || [])].filter((u) => u && u !== c.draftUid);
   if (S.open) {
     S.replyDrafts = minus(S.replyDrafts, keyOf(S.open));
   }
+  leaveOld(); // after the line above: the composer it replaces is kept under the key, not removed again
+  S.composer = c;
+  c.extraDrafts = [...(c.extraDrafts || []), ...(m.others || [])].filter((u) => u && u !== c.draftUid);
   render();
   focusComposer('text');
 }

@@ -88,6 +88,14 @@ const STEPS: [string, string, string?, number?][] = [
     `const t = document.querySelector('[data-c="text"]'); let p = t.parentElement; while (p.scrollHeight <= p.clientHeight) p = p.parentElement; const y = t.getBoundingClientRect().top - p.getBoundingClientRect().top; if (y < 0 || y > p.clientHeight) throw new Error('caret off screen: ' + Math.round(y))`,
   ],
   ['compose type', `__type('[data-c="text"]', 'bye')`],
+  // C on the compose screen brings you back to the open message; it is not replaced
+  ['compose again', `__key('k', { ctrlKey: true })`, '.cmd input', 200],
+  ['compose again pick', `__type('.cmd input', 'compose')`, '.cmd li', 100],
+  ['compose again go', `__key('Enter')`, '[data-c="text"]', 300],
+  [
+    'compose again kept',
+    `if (!document.querySelector('[data-c="text"]').value.includes('bye')) throw new Error('C replaced the open message')`,
+  ],
   ['discard', `__key('D', { ctrlKey: true, shiftKey: true })`, '.row', 300],
   ['day beside mail', `__key('0')`, '.cal-pane', 400],
   ['week', `__key('2')`, '.wk', 400],
