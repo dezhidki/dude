@@ -61,7 +61,7 @@ assert.strictEqual(ownText(h('<p>Thanks.</p><p>On Tue, Maya wrote:</p><blockquot
 assert.strictEqual(ownText(h('<p>Ok</p><blockquote>old</blockquote><p>more</p>')), 'Ok more');
 assert.strictEqual(h('a&#99999999;b&#55357;c').replace(/\s/g, ''), 'abc');
 assert.strictEqual(htmlText('<blockquote>old</blockquote><p>new</p>').replace(/\s+/g, ' ').trim(), 'old new');
-for (const bad of ['<'.repeat(200000), '<p '.repeat(100000)]) {
+for (const bad of ['<title '.repeat(100000), '<'.repeat(200000), '<p '.repeat(100000)]) {
   const t0 = Date.now();
   htmlText(bad);
   assert.ok(Date.now() - t0 < 200, 'broken tags are fast');
@@ -69,4 +69,8 @@ for (const bad of ['<'.repeat(200000), '<p '.repeat(100000)]) {
 assert.strictEqual(htmlText('<p>a</p>\n\n<table><tr><td>b</td></tr></table><p>c</p>').includes('\n\n\n'), false);
 assert.strictEqual(htmlText('<html><head><title>Page</title></head><body>Hi</body></html>').trim(), 'Hi');
 assert.strictEqual(htmlText('it&apos;s &#x27;ok&#x27; &#xD800;|&#x110000;'), "it's 'ok'  | ");
+assert.strictEqual(htmlText('<head><meta charset=utf-8><p>Hello body').trim(), 'Hello body');
+assert.strictEqual(htmlText('Use <title> tags to set page titles, then <p>ok</p>').includes('ok'), true);
+assert.strictEqual(htmlText(`<style>${'x'.repeat(1.2e6)}</style><p>body</p>`).trim(), 'body');
+assert.strictEqual(htmlText(`${'a'.repeat(1e6 - 5)}<div class`).endsWith('class'), false);
 console.log('ok');

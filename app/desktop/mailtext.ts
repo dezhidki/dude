@@ -63,11 +63,15 @@ export function decodePart(buf: Buffer, p: TextPart): string {
   return htmlText(text.replace(/<blockquote\b[\s\S]*?(<\/blockquote>|$)/gi, ''));
 }
 
+/** drop the first closed <tag>…</tag>; unclosed: kept, so the body survives (and no slow scan) */
+const cut = (s: string, tag: string) =>
+  new RegExp(`</${tag}>`, 'i').test(s) ? s.replace(new RegExp(`<${tag}\\b[\\s\\S]*?</${tag}>`, 'i'), '') : s;
+
 /** html to text: block tags become newlines, other tags go, entities decode; quotes stay */
 export function htmlText(html: string): string {
-  return html
-    .slice(0, 1e6) // with [^<>] below: no slow scan on broken tags
-    .replace(/<(style|script|head|title)\b[\s\S]*?(<\/\1>|$)/gi, '')
+  return cut(cut(html.replace(/<(style|script)\b[\s\S]*?(<\/\1>|$)/gi, ''), 'head'), 'title')
+    .slice(0, 1e6) // a cap on the work; [^<>] below is what stops the slow scan on broken tags
+    .replace(/<[^<>]*$/, '')
     .replace(/<\/?(p|div|br|tr|td|th|li|ul|ol|table|h[1-6]|pre|hr)\b[^<>]*>/gi, '\n')
     .replace(/<[^<>]*>/g, '')
     .replace(/&(#\d+|#x[0-9a-f]+|amp|lt|gt|quot|apos|nbsp);/gi, (_, e: string) => {
