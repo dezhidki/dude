@@ -11,6 +11,7 @@ let boxes: Record<string, FakeMsg[]> = {},
   searched: [string, unknown][] = [],
   created: string[] = [],
   failing: string | null = null;
+const appended: string[] = [];
 
 const msg = (
   uid: number,
@@ -54,6 +55,10 @@ class FakeImap {
     this.mailbox = { uidValidity: 1n, exists: (boxes[box] || []).length };
     return { release() {} };
   }
+  async append(_box: string, raw: Buffer) {
+    appended.push(raw.toString());
+    return { uid: 7 };
+  }
   async search(criteria: unknown) {
     searched.push([this.box, criteria]);
     if (this.box === failing) {
@@ -72,7 +77,7 @@ class FakeImap {
 }
 
 (globalThis as { FakeImap?: typeof FakeImap }).FakeImap = FakeImap;
-const sent: { subject: string; text: string }[] = [];
+const sent: { subject: string; text: string; replyTo?: string[] }[] = [];
 (globalThis as { sent?: typeof sent }).sent = sent;
 fakeModules({
   imapflow: 'export const ImapFlow = globalThis.FakeImap;',
@@ -195,6 +200,7 @@ const reset = () => {
     ],
     Archive: [msg(11, 'Old thesis notes', maya, NOW - 40 * DAY)],
     Sent: [msg(21, 'Re: Thesis ch 3', { name: 'Me', address: 'me@example.edu' }, NOW - 2 * DAY)],
+    Drafts: [],
     '[Gmail]/All Mail': [msg(31, 'Gmail thesis', maya, NOW - DAY)],
   };
   searched = [];
@@ -276,4 +282,21 @@ const logo = (await mail.search(outlook, 'logo')).find((t) => t.subject === 'Log
 assert.ok(logo?.snippet.includes('Hello there'), `snippet: ${logo?.snippet}`);
 const [lm] = await mail.thread(outlook, logo, { peek: true });
 assert.deepStrictEqual(lm.text.split('\n').filter(Boolean), ['Hello there', 'second']);
+
+// Reply-To: kept on received mail (only when the header is there), and set on sent mail and drafts
+reset();
+const rt = msg(51, 'Reply-To mail', maya, NOW);
+rt.source = Buffer.from('From: a@x.fi\r\nReply-To: a@x.fi, b@y.fi\r\nSubject: t\r\n\r\nhi');
+boxes.INBOX.push(rt);
+const rtThread = (await mail.search(outlook, 'Reply-To mail')).find((t) => t.subject === 'Reply-To mail') as Thread;
+const [rtm] = await mail.thread(outlook, rtThread, { peek: true });
+assert.deepStrictEqual(
+  rtm.replyTo?.map((p) => p.address),
+  ['a@x.fi', 'b@y.fi'],
+);
+assert.strictEqual(lm.replyTo, undefined);
+await mail.saveDraft(outlook, { to: 'x@y.fi', subject: 's', text: 't', replyTo: 'me@x.fi, s@y.fi' });
+assert.match(appended.at(-1) as string, /^Reply-To: me@x\.fi, s@y\.fi$/m);
+await mail.send(outlook, { to: 'x@y.fi', subject: 's', text: 't', replyTo: 'me@x.fi, s@y.fi' });
+assert.deepStrictEqual(sent.at(-1)?.replyTo, ['me@x.fi', 's@y.fi']);
 console.log('mail search ok');

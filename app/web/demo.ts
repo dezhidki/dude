@@ -1,6 +1,6 @@
 // Demo mailbox used when the app runs in a plain browser (no desktop mail engine).
 // Same interface as the desktop bridge in desktop/preload.js.
-import type { Action, Attachment, Backend, CalEvent, Guest, Invite, Person, Thread } from './api.ts';
+import type { Action, Attachment, Backend, CalEvent, Guest, Invite, OutMsg, Person, Thread } from './api.ts';
 import { matchQuery } from './search.ts';
 
 const now = Date.now(),
@@ -392,6 +392,7 @@ export const DemoBackend: Backend = {
     return pub(x);
   },
   async send(msg) {
+    (window as { __lastSent?: OutMsg }).__lastSent = msg; // smoke reads it
     const to = (msg.to.split(',')[0] as string).trim();
     threads.push(
       mk('sent', to ? P(to, to) : me, msg.subject || '(no subject)', msg.text, 0, {

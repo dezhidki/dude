@@ -108,6 +108,8 @@ export interface Msg {
   to: Person[];
   /** the demo leaves out cc, html and invite when there are none */
   cc?: Person[];
+  /** only when the mail has a Reply-To header */
+  replyTo?: Person[];
   messageId?: string;
   inReplyTo?: string;
   references?: string;
@@ -135,6 +137,8 @@ export interface OutMsg {
   to: string;
   cc?: string;
   bcc?: string;
+  /** where replies go, same format as to */
+  replyTo?: string;
   subject: string;
   text: string;
   html?: string;
