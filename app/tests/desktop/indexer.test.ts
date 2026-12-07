@@ -7,7 +7,8 @@ const DAY = 864e5,
   NOW = Date.now();
 const mk = (uid: number) => ({
   uid,
-  flags: new Set<string>(),
+  flags: new Set(seen.has(uid) ? ['\\Seen'] : []),
+  labels: new Set(labelsOf.get(uid) ?? []),
   envelope: {
     messageId: `<${uid}@x>`,
     subject: `Mail ${uid}`,
@@ -19,7 +20,13 @@ const mk = (uid: number) => ({
   bodyStructure: { type: 'text/plain', part: '1' },
   size: 100,
 });
-let validity = 1n,
+const seen = new Set<number>(),
+  labelsOf = new Map<number, string[]>(),
+  boxes: Record<string, number[]> = { INBOX: [3, 1, 2, 5, 4], Archive: [], '[Gmail]/All Mail': [1, 2, 3] },
+  fetchOpts: unknown[] = [];
+let modseq = 10n,
+  changed: number[] = [],
+  validity = 1n,
   fetches = 0,
   throwOnce = false,
   listed = ['INBOX', 'Archive'],
@@ -31,7 +38,7 @@ const bodies = (uid: number) => Buffer.from(`hello number ${uid}\r\n\r\nOn Mon, 
 
 class FakeImap {
   declare box: string;
-  declare mailbox: { uidValidity: bigint; exists: number };
+  declare mailbox: { uidValidity: bigint; exists: number; highestModseq?: bigint };
   usable = true;
   on() {}
   async connect() {
@@ -43,7 +50,7 @@ class FakeImap {
   }
   async logout() {}
   async list() {
-    return listed.map((path) => ({ path, flags: new Set() }));
+    return listed.map((path) => ({ path, flags: new Set(), specialUse: path.includes('All') ? '\\All' : undefined }));
   }
   async mailboxCreate() {}
   async getMailboxLock(box: string) {
@@ -51,14 +58,25 @@ class FakeImap {
     if (box === selectFails) {
       throw new Error('select went wrong');
     }
-    this.mailbox = { uidValidity: validity, exists: box === 'INBOX' ? 5 : 0 };
+    this.mailbox = {
+      uidValidity: validity,
+      exists: (boxes[box] || []).length,
+      highestModseq: box.includes('All') ? modseq : undefined,
+    };
     return { release() {} };
   }
   async search() {
-    return this.box === 'INBOX' ? [3, 1, 2, 5, 4] : [];
+    return [...(boxes[this.box] || [])];
   }
-  async *fetch(range: string, q: { bodyParts?: { key: string }[] }) {
+  async *fetch(range: string, q: { bodyParts?: { key: string }[] }, opts?: { changedSince?: bigint }) {
     fetches++;
+    if (opts?.changedSince) {
+      fetchOpts.push(opts);
+      for (const uid of changed) {
+        yield mk(uid);
+      }
+      return;
+    }
     if (throwOnce) {
       throwOnce = false;
       throw Object.assign(new Error('Command failed'), { responseStatus: 'NO', responseText: '[THROTTLED] slow down' });
@@ -233,6 +251,113 @@ await until(() => ix.progress().done);
 await ix.stop();
 assert.deepStrictEqual(db6.uids('Old'), []);
 assert.ok(!db6.folders().includes('Old'));
+
+// keeping in step (Exchange style, no CONDSTORE): poke runs a pass
+const db7 = new SearchDb(':memory:');
+const d7: (number[] | undefined)[] = [];
+const drop7 = db7.drop.bind(db7);
+db7.drop = (f, u) => {
+  d7.push(u);
+  drop7(f, u);
+};
+ix = startIndexer(acct, db7, log, o);
+await until(() => ix.progress().done);
+const unread = (u: number) => db7.query('', { gmail: false, roles: {} }).rows.find((r) => r.uid === u)?.unread;
+boxes.INBOX.push(6);
+ix.poke();
+await until(() => db7.uids('INBOX').includes(6));
+assert.strictEqual(db7.state('INBOX')?.high, 6);
+boxes.INBOX = boxes.INBOX.filter((u) => u !== 1);
+ix.poke('INBOX');
+await until(() => !db7.uids('INBOX').includes(1));
+assert.ok(d7.every((u) => !u || u.length <= 500));
+assert.strictEqual(unread(2), true);
+seen.add(2);
+ix.poke();
+await until(() => unread(2) === false);
+await ix.stop();
+
+// a gone folder-sized drop stays chunked
+const db8 = new SearchDb(':memory:');
+const many = Array.from({ length: 1200 }, (_, i) => i + 1);
+db8.put(many.map((uid) => ({ ...mkRow(), uid, key: `k${uid}`, folder: 'INBOX', text: 'x' })));
+db8.setState({ folder: 'INBOX', validity: '2', low: 1, high: 1200, modseq: null, done: true, total: 1200 });
+const d8: (number[] | undefined)[] = [];
+const drop8 = db8.drop.bind(db8);
+db8.drop = (f, u) => {
+  d8.push(u);
+  drop8(f, u);
+};
+ix = startIndexer(acct, db8, log, o);
+await until(() => ix.progress().done);
+ix.poke();
+await until(() => db8.uids('INBOX').length === 5);
+await ix.stop();
+assert.deepStrictEqual(
+  d8.map((u) => u?.length),
+  [500, 500, 195],
+);
+
+// a poke that arrives during a running batch is remembered
+const db9 = new SearchDb(':memory:');
+let first = true,
+  poked = () => {};
+const fetch9 = (FakeImap.prototype as { fetch: unknown }).fetch as FakeImap['fetch'];
+(FakeImap.prototype as { fetch: unknown }).fetch = async function* (
+  this: FakeImap,
+  ...a: Parameters<FakeImap['fetch']>
+) {
+  if (first) {
+    first = false;
+    boxes.INBOX.push(7); // arrives after the fill's list, with a poke while the batch runs
+    poked();
+  }
+  yield* fetch9.apply(this, a);
+};
+ix = startIndexer(acct, db9, log, { ...o, batch: 5 });
+poked = () => ix.poke();
+await until(() => db9.uids('INBOX').includes(7));
+(FakeImap.prototype as { fetch: unknown }).fetch = fetch9;
+await ix.stop();
+
+// a bad folder is retried on the scheduled pass
+const db10 = new SearchDb(':memory:');
+selectFails = 'Archive';
+boxes.Archive = [1];
+const real = Date.now;
+ix = startIndexer(acct, db10, log, o);
+await until(() => logs.some((l) => l.startsWith('index Archive error')) && db10.stats().mails >= 5);
+selectFails = '';
+Date.now = () => real() + 16 * 60e3;
+await until(() => db10.uids('Archive').length === 1);
+Date.now = real;
+await ix.stop();
+boxes.Archive = [];
+
+// Gmail: done = \Inbox label off the All Mail copy. changedSince flags + labels pass
+const gacct = { email: 'me@gmail.com', provider: 'google' } as Acct;
+listed = ['INBOX', '[Gmail]/All Mail'];
+labelsOf.set(1, ['\\Inbox']);
+labelsOf.set(2, ['\\Inbox', '\\Important']);
+const gdb = new SearchDb(':memory:');
+const inbox = () =>
+  gdb
+    .query('in:inbox', { gmail: true, roles: { all: '[Gmail]/All Mail' } })
+    .rows.map((r) => r.uid)
+    .sort();
+ix = startIndexer(gacct, gdb, log, o);
+await until(() => ix.progress().done);
+assert.deepStrictEqual(inbox(), [1, 2]);
+assert.strictEqual(gdb.state('[Gmail]/All Mail')?.modseq, '10');
+labelsOf.set(1, []);
+changed = [1];
+modseq = 12n;
+ix.poke('INBOX'); // Gmail inbox pokes land on All Mail
+await until(() => inbox().length === 1);
+assert.deepStrictEqual(inbox(), [2]);
+assert.strictEqual((fetchOpts.at(-1) as { changedSince: bigint }).changedSince, 10n);
+await until(() => gdb.state('[Gmail]/All Mail')?.modseq === '12');
+await ix.stop();
 
 // stop() never hangs: during a pending connect, and right after start or poke (real timers)
 const quick = (x: { stop(): Promise<void> }) =>

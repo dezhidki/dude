@@ -38,11 +38,13 @@ export function startIndexer(
           setTimeout(r, ms).unref();
         })),
     gmail = acct.provider === 'google',
-    lists = new Map<string, number[]>(); // per folder, this session: every UID, ascending
+    lists = new Map<string, number[]>(), // per folder, this session: every UID, ascending
+    pend = new Set<string>(); // pokes that came while the loop was busy
   let stopped = false,
     names: string[] = [],
     client: ImapFlow | undefined,
     backoff = 60e3,
+    pendAll = false,
     wake = () => {},
     stopNow = () => {};
   const stopP = new Promise<void>((r) => {
@@ -50,7 +52,7 @@ export function startIndexer(
   });
   // the pacing and idle wait: poke() or stop() ends it
   const nap = (ms: number) =>
-    stopped
+    stopped || pendAll || pend.size
       ? Promise.resolve()
       : Promise.race([
           sleep(ms),
@@ -61,15 +63,77 @@ export function startIndexer(
   // backoff and retry waits: only stop() ends them
   const hold = (ms: number) => Promise.race([sleep(ms), stopP]);
 
-  // a whole-folder drop in one transaction would block the main process
-  const dropAll = async (folder: string) => {
-    const u = db.uids(folder);
+  // a big drop in one transaction would block the main process
+  const dropSome = async (folder: string, u: number[]) => {
     for (let i = 0; i < u.length; i += 500) {
       db.drop(folder, u.slice(i, i + 500));
       await sleep(0);
     }
+  };
+  const dropAll = async (folder: string) => {
+    await dropSome(folder, db.uids(folder));
     db.drop(folder);
   };
+
+  // fetch these UIDs in full and store them
+  async function ingest(c: ImapFlow, folder: string, uids: number[]) {
+    const t0 = Date.now(),
+      msgs: FetchMessageObject[] = [];
+    for await (const m of c.fetch(
+      uids.join(','),
+      {
+        uid: true,
+        flags: true,
+        envelope: true,
+        internalDate: true,
+        bodyStructure: true,
+        size: true,
+        threadId: gmail,
+        labels: gmail,
+        headers: HEADERS,
+      },
+      { uid: true },
+    )) {
+      msgs.push(m);
+    }
+    const parts = new Map<number, TextPart>(),
+      groups = new Map<string, number[]>();
+    for (const m of msgs) {
+      const tp = textPart(m.bodyStructure);
+      if (tp) {
+        parts.set(m.uid, tp);
+        groups.set(tp.key, [...(groups.get(tp.key) || []), m.uid]);
+      }
+    }
+    const texts = new Map<number, string>();
+    let bytes = msgs.length * 1024;
+    for (const [key, us] of groups) {
+      for await (const m of c.fetch(
+        us.join(','),
+        { uid: true, bodyParts: [{ key, maxLength: 8192 }] },
+        { uid: true },
+      )) {
+        const buf = m.bodyParts?.get(key);
+        if (buf) {
+          bytes += buf.length;
+          texts.set(m.uid, ownText(decodePart(buf, parts.get(m.uid) as TextPart)));
+        }
+      }
+    }
+    if (stopped) {
+      return false;
+    }
+    const t1 = Date.now();
+    db.put(
+      msgs.map((m) => {
+        const t = texts.get(m.uid) ?? '';
+        return { ...itemOf(m, t.slice(0, 200)), folder, labels: [...(m.labels ?? [])].map(gLabel), text: t };
+      }),
+    );
+    db.spent(today(), bytes);
+    log(`index ${folder} +${msgs.length} ${Math.round(bytes / 1024)} KB ${t1 - t0} ms put ${Date.now() - t1} ms`);
+    return true;
+  }
 
   async function step(c: ImapFlow, folder: string, verify = false) {
     const lock = await c.getMailboxLock(folder);
@@ -90,6 +154,7 @@ export function startIndexer(
       }
       st ??= { folder, validity, low: null, high: 0, modseq: null, done: false, total: 0 };
       st.total = mb.exists;
+      st.modseq ??= mb.highestModseq ? String(mb.highestModseq) : null; // changes after this are the flags pass's
       let all = lists.get(folder);
       if (!all) {
         all = ((await c.search({ all: true }, { uid: true })) || []).sort((a, b) => a - b);
@@ -101,67 +166,102 @@ export function startIndexer(
         db.setState({ ...st, done: true });
         return;
       }
-      const t0 = Date.now(),
-        msgs: FetchMessageObject[] = [];
-      for await (const m of c.fetch(
-        uids.join(','),
-        {
-          uid: true,
-          flags: true,
-          envelope: true,
-          internalDate: true,
-          bodyStructure: true,
-          size: true,
-          threadId: gmail,
-          labels: gmail,
-          headers: HEADERS,
-        },
-        { uid: true },
-      )) {
-        msgs.push(m);
-      }
-      const parts = new Map<number, TextPart>(),
-        groups = new Map<string, number[]>();
-      for (const m of msgs) {
-        const tp = textPart(m.bodyStructure);
-        if (tp) {
-          parts.set(m.uid, tp);
-          groups.set(tp.key, [...(groups.get(tp.key) || []), m.uid]);
-        }
-      }
-      const texts = new Map<number, string>();
-      let bytes = msgs.length * 1024;
-      for (const [key, us] of groups) {
-        for await (const m of c.fetch(
-          us.join(','),
-          { uid: true, bodyParts: [{ key, maxLength: 8192 }] },
-          { uid: true },
-        )) {
-          const buf = m.bodyParts?.get(key);
-          if (buf) {
-            bytes += buf.length;
-            texts.set(m.uid, ownText(decodePart(buf, parts.get(m.uid) as TextPart)));
-          }
-        }
-      }
-      if (stopped) {
+      if (!(await ingest(c, folder, uids))) {
         return;
       }
-      const t1 = Date.now();
-      db.put(
-        msgs.map((m) => {
-          const t = texts.get(m.uid) ?? '';
-          return { ...itemOf(m, t.slice(0, 200)), folder, labels: [...(m.labels ?? [])].map(gLabel), text: t };
-        }),
-      );
       db.setState({
         ...st,
         low: uids[0],
         high: Math.max(st.high, uids[uids.length - 1]),
         done: all[0] === uids[0],
       });
-      db.spent(today(), bytes);
-      log(`index ${folder} +${msgs.length} ${Math.round(bytes / 1024)} KB ${t1 - t0} ms put ${Date.now() - t1} ms`);
+    } finally {
+      lock.release();
+    }
+  }
+
+  // keep one finished folder in step: new mail, gone mail, flags and labels
+  async function pass(c: ImapFlow, folder: string, main: boolean, t0: number, full: Map<string, number>) {
+    const lock = await c.getMailboxLock(folder);
+    try {
+      const mb = c.mailbox as MailboxObject,
+        st = db.state(folder);
+      if (!st) {
+        return; // not started: the fill does it
+      }
+      if (st.validity !== String(mb.uidValidity)) {
+        await dropAll(folder);
+        lists.delete(folder);
+        return;
+      }
+      const hourly = Date.now() - (full.get(folder) ?? t0) >= 3600e3,
+        modseq = mb.highestModseq ? String(mb.highestModseq) : null;
+      if (hourly) {
+        full.set(folder, Date.now());
+      }
+      let fresh: number[];
+      if (main || hourly) {
+        const all = ((await c.search({ all: true }, { uid: true })) || []).sort((a, b) => a - b),
+          have = new Set(all);
+        lists.set(folder, all);
+        await dropSome(
+          folder,
+          db.uids(folder).filter((u) => !have.has(u)),
+        );
+        fresh = all.filter((u) => u > st.high);
+      } else {
+        fresh = ((await c.search({ uid: `${st.high + 1}:*` }, { uid: true })) || [])
+          .filter((u) => u > st.high)
+          .sort((a, b) => a - b);
+        const all = lists.get(folder);
+        if (all) {
+          lists.set(folder, [...all, ...fresh]);
+        }
+      }
+      st.total = mb.exists;
+      for (let i = 0; i < fresh.length && !stopped; i += batch) {
+        const us = fresh.slice(i, i + batch);
+        if (!(await ingest(c, folder, us))) {
+          return;
+        }
+        st.high = us[us.length - 1];
+        db.setState(st);
+        await sleep(0);
+      }
+      // flags and labels
+      const q = { uid: true, flags: true, labels: gmail },
+        msgs: FetchMessageObject[] = [];
+      if ((c.enabled?.has('CONDSTORE') || modseq) && st.modseq) {
+        for await (const m of c.fetch('1:*', q, { uid: true, changedSince: BigInt(st.modseq) })) {
+          msgs.push(m);
+        }
+      } else {
+        const u = db.uids(folder);
+        for (let i = 0; i < u.length; i += 500) {
+          if (!hourly && i + 500 < u.length - 2000) {
+            continue; // only the newest 2,000, all of them hourly
+          }
+          for await (const m of c.fetch(u.slice(i, i + 500).join(','), q, { uid: true })) {
+            msgs.push(m);
+          }
+        }
+      }
+      const same = new Map<string, number[]>();
+      for (const m of msgs) {
+        const f = m.flags as Set<string>,
+          k = JSON.stringify([!f.has('\\Seen'), f.has('\\Flagged'), gmail ? [...(m.labels ?? [])].map(gLabel) : null]);
+        same.set(k, [...(same.get(k) || []), m.uid]);
+      }
+      for (const [k, us] of same) {
+        const [unread, starred, labels] = JSON.parse(k);
+        for (let i = 0; i < us.length; i += 500) {
+          db.flags(folder, us.slice(i, i + 500), { unread, starred, ...(labels && { labels }) });
+          await sleep(0);
+        }
+      }
+      if (!stopped) {
+        db.setState({ ...st, modseq });
+      }
     } finally {
       lock.release();
     }
@@ -182,10 +282,10 @@ export function startIndexer(
       }
     }
     const bad = new Set<string>();
-    // a folder that fails is logged and left out until the next connection
-    const safe = async (f: string, verify = false) => {
+    // a folder that fails is logged and left out until its next scheduled pass
+    const safe = async (f: string, job: () => Promise<void>) => {
       try {
-        await step(c, f, verify);
+        await job();
       } catch (e) {
         if (stopped || THROTTLE.test(text(e as Error)) || isConnError(e) || isAuthError(e)) {
           throw e;
@@ -198,16 +298,40 @@ export function startIndexer(
       if (stopped) {
         return;
       }
-      await safe(f, true); // a UIDVALIDITY change on a finished folder
+      await safe(f, () => step(c, f, true)); // a UIDVALIDITY change on a finished folder
     }
+    const t0 = Date.now(),
+      last = new Map<string, number>(),
+      full = new Map<string, number>(),
+      main = (f: string) => f === (gmail ? map.all : 'INBOX');
     let turn = 0;
     while (!stopped) {
+      const all = pendAll,
+        poked = new Set(pend),
+        now = Date.now();
+      pendAll = false;
+      pend.clear();
+      for (const f of names) {
+        const asked = all || poked.has(f) || (gmail && main(f) && poked.has('INBOX')),
+          due = now - (last.get(f) ?? t0) >= (main(f) ? 60e3 : 15 * 60e3);
+        if (stopped || !(asked || due)) {
+          continue;
+        }
+        last.set(f, now);
+        if (due) {
+          bad.delete(f); // a scheduled pass retries a folder that failed
+        }
+        if (!bad.has(f)) {
+          await safe(f, () => pass(c, f, main(f), t0, full));
+        }
+      }
       const open = names.filter((f) => !bad.has(f) && !db.state(f)?.done);
       if (!open.length || (gmail && db.spent(today()) > 1e9)) {
-        await nap(60e3);
+        await nap(15e3); // wakes for the schedule too
         continue;
       }
-      await safe(open[turn++ % open.length]);
+      const next = open[turn++ % open.length];
+      await safe(next, () => step(c, next));
       backoff = 60e3;
       await nap(paceMs);
     }
@@ -256,7 +380,14 @@ export function startIndexer(
   const loop = run();
 
   return {
-    poke: () => wake(),
+    poke(folder) {
+      if (folder) {
+        pend.add(folder);
+      } else {
+        pendAll = true;
+      }
+      wake();
+    },
     async stop() {
       stopped = true;
       stopNow();
