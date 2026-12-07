@@ -1,14 +1,14 @@
 // ---------- settings ----------
 
 import { For } from 'solid-js';
-import { tint, toHtml } from '../markdown.ts';
+import { toHtml } from '../markdown.ts';
 import { setCalOpt } from './calendar.ts';
 import { leaveCompose } from './compose.ts';
 import { B, carbon, LS, M, on, S, setTheme, toast } from './core.ts';
 import { customSplits, readIndex, removeSplit } from './data.ts';
 import { press } from './events.ts';
 import { ic } from './icons.tsx';
-import { fit, render } from './render.tsx';
+import { editor, render } from './render.tsx';
 import { schedulePoll } from './start.ts';
 import { closeThread } from './thread.ts';
 
@@ -86,13 +86,13 @@ export const Settings = () => (
         <h3>signature</h3>
         <p class="hint">goes under mail. **bold** *italic* `code` links ok.</p>
         <div class="editor">
-          <div class="tint" aria-hidden="true" innerHTML={tint(SET().signature)} />
-          <textarea
-            ref={fit(() => SET().signature)}
-            data-set="signature"
-            placeholder={'Best,\nYour name'}
-            aria-label="Signature"
-            value={SET().signature}
+          <div
+            ref={editor({
+              attrs: { 'data-set': 'signature', 'aria-label': 'Signature' },
+              placeholder: () => 'Best,\nYour name',
+              text: () => SET().signature,
+              set: (t) => setSetting('signature', t),
+            })}
           />
         </div>
       </section>

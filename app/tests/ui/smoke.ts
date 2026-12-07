@@ -336,6 +336,11 @@ const STEPS: [string, string, string?, number?][] = [
     'settings no index in demo',
     `if ([...document.querySelectorAll('h3')].some((h) => h.textContent === 'search index')) throw new Error('index section in the demo')`,
   ],
+  [
+    'settings signature',
+    `__type('[data-set="signature"]', 'Bye,\\n*Me*'); if (!document.querySelector('.settings .cm-editor')) throw new Error('no editor'); const g = JSON.parse(localStorage.getItem('dude:settings')).signature; if (g !== 'Bye,\\n*Me*') throw new Error('stored ' + JSON.stringify(g))`,
+  ],
+  ['settings signature blur', `__key('Escape')`],
   ['settings close', `__key('Escape')`, '.row', 300],
   ['keys', `__key('?')`, '.keys'],
   ['keys close', `__key('Escape')`],

@@ -1,6 +1,6 @@
 // Run: node tests/web/markdown.test.ts
 import assert from 'node:assert';
-import { tint, toHtml } from '../../web/markdown.ts';
+import { toHtml } from '../../web/markdown.ts';
 
 const h = toHtml(
   'Hi **Venla**, see *this* and `x<y`.\n> quoted\n- one\n- two\n```js\nconst a = "s"; // c\n```\n[site](https://example.org) https://a.fi/x.',
@@ -18,7 +18,6 @@ assert.match(h, /<a href="https:\/\/example.org">site<\/a>/);
 assert.match(h, /<a href="https:\/\/a.fi\/x">https:\/\/a.fi\/x<\/a>\./);
 assert.doesNotMatch(toHtml('<script>alert(1)</script>'), /<script/);
 assert.doesNotMatch(toHtml('2 * 3 * 4'), /<i>/);
-assert.ok(tint('a **b** c').replace(/<[^>]+>/g, '') === 'a **b** c\n', 'tint keeps the text');
 // known language: Lezer colours, One Dark on #282c34
 const js = toHtml('```js\nconst a = "s"; // c\nf(1)\n```');
 assert.match(js, /background:#282c34/);

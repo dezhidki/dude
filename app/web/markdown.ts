@@ -1,7 +1,6 @@
 // Light markdown for writing mail: **bold**, *italic* / _italic_, ~~strike~~, `code`, ```code blocks```
 // (with simple colouring), > quotes, - / * / 1. lists, # headings, [text](url) and bare links.
-// toHtml() gives email-safe HTML (inline styles only, as mail apps drop <style>); tint() gives the
-// writing box's live colouring. Also loaded by markdown.test.js.
+// toHtml() gives email-safe HTML (inline styles only, as mail apps drop <style>). Also loaded by markdown.test.js.
 import { highlightTree, tagHighlighter, tags } from '@lezer/highlight';
 import { langFor } from './langs.ts';
 
@@ -174,25 +173,4 @@ function toHtml(text: unknown): string {
   return out.join('\n');
 }
 
-// Live colouring for the writing box: same text, same letter widths (colour only, no bold),
-// so the coloured layer under the transparent textarea lines up exactly.
-function tint(text: unknown) {
-  let s = esc(String(text || ''));
-  s = s
-    .replace(/(^|\n)(```[\s\S]*?(?:\n```|(?![\s\S])))/g, '$1<span class="t-code">$2</span>')
-    .replace(/^(&gt;.*)$/gm, '<span class="t-quote">$1</span>')
-    .replace(/^(#{1,3} .*)$/gm, '<span class="t-head">$1</span>')
-    .replace(/^(\s*(?:[-*+]|\d+[.)]) )/gm, '<span class="t-mark">$1</span>')
-    .replace(
-      /(\*\*|__)(?=\S)([^\n]*?\S)\1/g,
-      '<span class="t-mark">$1</span><span class="t-bold">$2</span><span class="t-mark">$1</span>',
-    )
-    .replace(
-      /(^|[^*\w])(\*|_)(?=\S)([^*_\n]*?\S)\2(?![*\w])/g,
-      '$1<span class="t-mark">$2</span><span class="t-it">$3</span><span class="t-mark">$2</span>',
-    )
-    .replace(/(`)([^`\n]+)(`)/g, '<span class="t-code">$1$2$3</span>');
-  return `${s}\n`;
-}
-
-export { highlight, tint, toHtml };
+export { highlight, toHtml };

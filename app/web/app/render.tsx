@@ -3,17 +3,7 @@
 // the day beside an invitation), loads the calendar's days and puts the calendar's scroll back.
 
 import type { JSX } from '@solidjs/web';
-import {
-  createEffect,
-  createMemo,
-  createRenderEffect,
-  createSignal,
-  For,
-  onCleanup,
-  onSettled,
-  Show,
-  untrack,
-} from 'solid-js';
+import { createMemo, createRenderEffect, createSignal, For, onCleanup, onSettled, Show, untrack } from 'solid-js';
 import type { Answer, Invite as Inv, Person } from '../api.ts';
 import { type Ed, mountEditor } from '../editor.ts';
 import { dayWord } from '../todos.ts';
@@ -262,22 +252,6 @@ function enterClass() {
   const changed = k !== S.lastScreen;
   S.lastScreen = k;
   return changed ? (S.screen === 'thread' || S.screen === 'compose' ? 'enter-in' : 'enter-fade') : '';
-}
-
-// The writing box grows with its text: ref={fit(() => text)} (a directive; the effect runs after drawing).
-export function fit(text: () => unknown, min: () => number = () => 200) {
-  let el: HTMLTextAreaElement;
-  createEffect(
-    () => [text(), min()] as const,
-    ([, floor]) => {
-      el.rows = 1; // 'auto' height is two rows otherwise
-      el.style.height = 'auto';
-      el.style.height = `${Math.max(el.closest('.settings') ? 96 : floor, el.scrollHeight)}px`;
-    },
-  );
-  return (e: HTMLTextAreaElement) => {
-    el = e;
-  };
 }
 
 // A writing box (editor.ts) as a directive: ref={editor({ … })}. The view lives as long as its element, so a

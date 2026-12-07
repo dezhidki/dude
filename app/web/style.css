@@ -1434,72 +1434,12 @@ textarea {
   background: rgba(127, 127, 127, 0.35);
 }
 
-/* ---------- Writing box: grows with the text; markdown is tinted underneath the (transparent) text ---------- */
+/* ---------- Writing box (CodeMirror, editor.ts) ---------- */
 .editor {
   position: relative;
 }
-.editor textarea,
-.editor .tint {
-  display: block;
-  width: 100%;
-  margin: 0;
-  padding: 10px 0;
-  border: 0;
-  font: 16px / 24px var(--sans);
-  letter-spacing: normal;
-  white-space: pre-wrap;
-  overflow-wrap: anywhere;
-  word-break: normal;
-  tab-size: 4;
-}
-.editor .tint {
-  position: absolute;
-  inset: 0;
-  pointer-events: none;
-  color: var(--text);
-  overflow: hidden;
-}
-.editor textarea {
-  position: relative;
-  resize: none;
-  overflow: hidden;
-  background: transparent;
-  color: transparent;
-  caret-color: var(--text);
-  min-height: 200px;
-  outline: none;
-}
-.editor textarea::selection {
-  color: transparent;
-  background: rgba(110, 160, 230, 0.35);
-}
-.tint .t-mark {
-  color: var(--text-3);
-}
-.tint .t-bold {
-  color: var(--text-h);
-  text-shadow: 0.45px 0 0 currentColor;
-}
-.tint .t-it {
-  color: var(--brand);
-}
-.tint .t-code {
-  color: #98c379;
-}
-.tint .t-quote {
-  color: var(--text-2);
-}
-.tint .t-head {
-  color: var(--text-h);
-  text-shadow: 0.45px 0 0 currentColor;
-}
 .composer .editor {
   margin: 0;
-}
-/* the mail a reply or forward carries, unfolded under the writing box */
-.composer .editor.q textarea {
-  min-height: 0; /* open quote: no gap between message and quote */
-  padding-bottom: 0;
 }
 .composer .cquote {
   margin: 0 0 10px;
@@ -1660,11 +1600,8 @@ textarea {
   border-radius: 4px;
   padding: 0;
 }
-.settings .editor textarea,
-.settings .editor .tint {
+.settings .editor .cm-content {
   padding: 10px 14px;
-}
-.settings .editor textarea {
   min-height: 96px;
 }
 .settings .field {
