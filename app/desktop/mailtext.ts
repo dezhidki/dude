@@ -69,8 +69,9 @@ function cut(s: string, tag: string): string {
   if (open < 0) {
     return s;
   }
-  const close = s.toLowerCase().indexOf(`</${tag}>`, open);
-  return close < 0 ? s : s.slice(0, open) + s.slice(close + tag.length + 3);
+  const closer = new RegExp(`</${tag}>`, 'gi'); // not toLowerCase: İ lowercases to 2 chars and shifts offsets
+  closer.lastIndex = open;
+  return closer.exec(s) ? s.slice(0, open) + s.slice(closer.lastIndex) : s;
 }
 
 /** html to text: block tags become newlines, other tags go, entities decode; quotes stay */

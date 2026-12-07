@@ -76,6 +76,9 @@ assert.strictEqual(htmlText('<p>a</p>\n\n<table><tr><td>b</td></tr></table><p>c<
 assert.strictEqual(htmlText('<html><head><title>Page</title></head><body>Hi</body></html>').trim(), 'Hi');
 assert.strictEqual(htmlText('it&apos;s &#x27;ok&#x27; &#xD800;|&#x110000;'), "it's 'ok'  | ");
 assert.strictEqual(htmlText('<head><meta charset=utf-8><p>Hello body').trim(), 'Hello body');
+assert.strictEqual(htmlText('<title>İİİ</title>Hi'), 'Hi');
+assert.strictEqual(htmlText('<head><title>İstanbul</title></head><body>Hello body</body>'), 'Hello body');
+assert.strictEqual(htmlText('<HEAD><TITLE>T</TITLE></HEAD><header>a</header><titlex>b</titlex>'), 'ab');
 assert.strictEqual(htmlText('Use <title> tags to set page titles, then <p>ok</p>').includes('ok'), true);
 assert.strictEqual(htmlText(`<style>${'x'.repeat(1.2e6)}</style><p>body</p>`).trim(), 'body');
 assert.strictEqual(htmlText(`${'a'.repeat(1e6 - 5)}<div class`).endsWith('class'), false);
