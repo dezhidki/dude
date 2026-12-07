@@ -405,7 +405,7 @@ async function fetchList(acct: Acct, view: string, criteria?: SearchObject): Pro
   });
 }
 
-async function parseMsg(m: FetchMessageObject): Promise<Msg> {
+async function parseMsg(m: FetchMessageObject, draft = false): Promise<Msg> {
   const p = await simpleParser(m.source as Buffer);
   const cal = (p.attachments || []).find(
     (a) => /^text\/calendar|^application\/ics/i.test(a.contentType || '') || /\.ics$/i.test(a.filename || ''),
@@ -429,8 +429,8 @@ async function parseMsg(m: FetchMessageObject): Promise<Msg> {
       .replace(/To receive meeting invitations as \.?iCalendar[\s\S]*?iCalendar format\.\s*/, '')
       .trim();
   }
-  // quoted and forwarded as shown: Outlook's text/plain part is double-spaced, its HTML is not
-  const text = owa || !p.html ? p.text : htmlText(p.html).trim() || p.text; // image-only HTML: the plain part stays
+  // a draft's plain part is the markdown dude saved, so it stays. quoted and forwarded as shown: Outlook's text/plain part is double-spaced, its HTML is not
+  const text = owa || draft || !p.html ? p.text : htmlText(p.html).trim() || p.text; // image-only HTML: the plain part stays
   const un = (p as { list?: { unsubscribe?: Unsub } }).list?.unsubscribe;
   return {
     invite: inv,
@@ -573,7 +573,7 @@ export async function related(acct: Acct, t: Thread, have: ChainOf[]): Promise<M
       if (need.length) {
         await withBox(acct, f, async (c) => {
           for await (const m of c.fetch(need.join(','), { uid: true, source: true }, { uid: true })) {
-            remember(k + m.uid, { ...(await parseMsg(m)), folder: f });
+            remember(k + m.uid, { ...(await parseMsg(m, f === e.folders.drafts)), folder: f });
           }
         });
       }
@@ -599,7 +599,7 @@ export async function thread(acct: Acct, t: Thread, opts: { peek?: boolean; unre
     await withBox(acct, t.folder, async (c) => {
       if (need.length) {
         for await (const m of c.fetch(need.join(','), { uid: true, source: true }, { uid: true })) {
-          remember(k + m.uid, { ...(await parseMsg(m)), folder: t.folder });
+          remember(k + m.uid, { ...(await parseMsg(m, t.folder === e.folders.drafts)), folder: t.folder });
         }
       }
       if (markRead) {

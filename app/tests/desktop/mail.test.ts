@@ -332,4 +332,20 @@ assert.deepStrictEqual(
   ['b@y.fi', 'c@z.fi'],
 );
 assert.strictEqual(rtm.bcc, undefined);
+// a draft read back from Drafts keeps its markdown text/plain; the same message from INBOX is read from its HTML
+const mdSrc = (s: string) =>
+  Buffer.from(
+    `From: a@x.fi\r\nSubject: ${s}\r\nMIME-Version: 1.0\r\nContent-Type: multipart/alternative; boundary=b\r\n\r\n--b\r\nContent-Type: text/plain\r\n\r\n**bold** and *it*\r\n--b\r\nContent-Type: text/html\r\n\r\n<div><b>bold</b> and <i>it</i></div>\r\n--b--\r\n`,
+  );
+reset();
+const dm = msg(61, 'Md draft', maya, NOW);
+dm.source = mdSrc('Md draft');
+boxes.Drafts.push(dm);
+const im = msg(62, 'Md inbox', maya, NOW);
+im.source = mdSrc('Md inbox');
+boxes.INBOX.push(im);
+const dT = { folder: 'Drafts', uids: [61] } as unknown as Thread;
+assert.strictEqual((await mail.thread(outlook, dT, { peek: true }))[0].text, '**bold** and *it*');
+const iT = (await mail.search(outlook, 'Md inbox')).find((t) => t.subject === 'Md inbox') as Thread;
+assert.strictEqual((await mail.thread(outlook, iT, { peek: true }))[0].text, 'bold and it');
 console.log('mail search ok');
