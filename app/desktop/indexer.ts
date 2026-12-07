@@ -46,7 +46,8 @@ export function startIndexer(
   let stopped = false,
     names: string[] = [],
     client: ImapFlow | undefined,
-    backoff = 60e3,
+    lastWait = 0,
+    lastEnd = 0, // when the last throttle wait ended
     pendAll = false,
     wake = () => {},
     stopNow = () => {};
@@ -327,9 +328,7 @@ export function startIndexer(
         }
         if (!bad.has(f)) {
           last.set(f, now);
-          if (await safe(f, () => pass(c, f, main(f)))) {
-            backoff = 60e3;
-          }
+          await safe(f, () => pass(c, f, main(f)));
         }
       }
       const open = names.filter((f) => !bad.has(f) && !db.state(f)?.done);
@@ -339,7 +338,6 @@ export function startIndexer(
       }
       const next = open[turn++ % open.length];
       await safe(next, () => step(c, next));
-      backoff = 60e3;
       await nap(paceMs);
     }
   }
@@ -371,8 +369,10 @@ export function startIndexer(
         if (!stopped) {
           log(`index error ${text(e as Error)}`);
           if (THROTTLE.test(text(e as Error))) {
-            const w = backoff;
-            backoff = Math.min(backoff * 2, 15 * 60e3);
+            // 60 s, doubling to 15 min per streak; calm for 15 min starts it over
+            const w = Date.now() - lastEnd > 15 * 60e3 ? 60e3 : Math.min(lastWait * 2, 15 * 60e3);
+            lastWait = w;
+            lastEnd = Date.now() + w;
             await hold(w);
           } else {
             await hold(10e3);

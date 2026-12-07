@@ -491,7 +491,7 @@ await ix.stop();
 assert.strictEqual(uidsCalls, first1, 'second pass read db.uids');
 boxes.INBOX = keep;
 
-// the hourly clock survives a reconnect; backoff resets after a good pass
+// the hourly clock survives a reconnect; throttle waits double per streak and start over after a calm spell
 const dbR = new SearchDb(':memory:');
 boxes.Archive = [1, 2, 3];
 const waitsR: number[] = [];
@@ -509,23 +509,28 @@ const settle = async () => {
     await sleep();
   }
 };
-Date.now = () => real() + 30 * 60e3;
-throwOnce = true;
-ix.poke('INBOX');
-await until(() => connects === 1);
-await settle();
-assert.ok(waitsR.includes(60e3));
-ix.poke('INBOX'); // a good pass: backoff back to 60 s
-await settle();
-const before = waitsR.filter((w) => w >= 60e3).length;
-throwOnce = true;
-ix.poke('INBOX');
-await until(() => waitsR.filter((w) => w >= 60e3).length > before);
-assert.strictEqual(waitsR.filter((w) => w >= 60e3).at(-1), 60e3, 'backoff was not reset');
-await until(() => connects === 2);
-await settle();
+let shift = 30 * 60e3;
+Date.now = () => real() + shift;
+const holds = () => waitsR.filter((w) => w >= 60e3);
+// a throttle, then a good pass
+const throttle = async () => {
+  const was = holds().length;
+  throwOnce = true;
+  ix.poke('INBOX');
+  await until(() => holds().length > was);
+  await settle();
+  ix.poke('INBOX');
+  await settle();
+};
+for (let i = 0; i < 6; i++) {
+  await throttle();
+}
+assert.deepStrictEqual(holds(), [60e3, 120e3, 240e3, 480e3, 900e3, 900e3], 'waits double per streak');
+shift += 40 * 60e3; // calm for over 15 min after the last wait: start over
+await throttle();
+assert.strictEqual(holds().at(-1), 60e3, 'waits start over after a calm spell');
 boxes.Archive = [1, 2];
-Date.now = () => real() + 61 * 60e3;
+shift = 3 * 3600e3;
 await until(() => dbR.uids('Archive').length === 2);
 Date.now = real;
 await ix.stop();
