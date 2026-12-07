@@ -141,6 +141,23 @@ await local.setOn(acct, true, log);
 assert.equal(await spent(), 5e8);
 local.start(acct, log);
 
+// a db that cannot tell the day's spend does not block rebuild or off
+const spentOf = SearchDb.prototype.spent;
+SearchDb.prototype.spent = function (d: string, add?: number) {
+  if (add === undefined) {
+    throw new Error('broken db'); // reading fails; writing the number back works
+  }
+  return spentOf.call(this, d, add);
+};
+local.start(acct, log);
+await local.rebuild(acct, log);
+assert.equal(local.status(acct.email).mails, 0);
+await local.setOn(acct, false, log);
+assert.equal(local.status(acct.email).on, false);
+SearchDb.prototype.spent = spentOf;
+await local.setOn(acct, true, log);
+local.start(acct, log);
+
 // sign-out: the file and its siblings go, and nothing is left
 await local.stop(acct.email, true);
 assert.equal(fs.existsSync(file), false);

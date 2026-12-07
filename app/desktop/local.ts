@@ -122,11 +122,20 @@ export function status(email: string): IndexStatus {
   return { on, mails: p.mails, bytes: o.db.stats().bytes, pct: Math.round(p.pct * 100), done: p.done };
 }
 
+// what the day downloaded; a db that cannot say counts as none, so rebuild and off still work
+const spentOr0 = (email: string) => {
+  try {
+    return spent(email);
+  } catch {
+    return 0;
+  }
+};
+
 export async function rebuild(acct: Acct, log: (l: string) => void): Promise<void> {
   if (!isOn(acct.email)) {
     return;
   }
-  const n = spent(acct.email);
+  const n = spentOr0(acct.email);
   await stop(acct.email, true);
   start(acct, log);
   spent(acct.email, n);
@@ -145,7 +154,7 @@ export async function setOn(acct: Acct, on: boolean, log: (l: string) => void): 
     start(acct, log);
     spent(acct.email, day === today() ? Number(n) : 0);
   } else {
-    const n = spent(acct.email);
+    const n = spentOr0(acct.email);
     await stop(acct.email, true);
     fs.mkdirSync(dir, { recursive: true, mode: 0o700 });
     fs.writeFileSync(offFlag(acct.email), `${today()} ${n}`, { mode: 0o600 });
