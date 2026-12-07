@@ -80,6 +80,8 @@ export interface Composer {
   draftUid?: number | null;
   extraDrafts?: number[];
   saving?: boolean;
+  /** when the last draft save started */
+  savedAt?: number;
   again?: boolean;
   sent?: boolean;
   discarded?: boolean;

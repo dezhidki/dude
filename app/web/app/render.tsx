@@ -255,12 +255,16 @@ function enterClass() {
 }
 
 // The writing box grows with its text: ref={fit(() => text)} (a directive; the effect runs after drawing).
-export function fit(text: () => unknown, min = 200) {
+export function fit(text: () => unknown, min: () => number = () => 200) {
   let el: HTMLTextAreaElement;
-  createEffect(text, () => {
-    el.style.height = 'auto';
-    el.style.height = `${Math.max(el.closest('.settings') ? 96 : min, el.scrollHeight)}px`;
-  });
+  createEffect(
+    () => [text(), min()] as const,
+    ([, floor]) => {
+      el.rows = 1; // 'auto' height is two rows otherwise
+      el.style.height = 'auto';
+      el.style.height = `${Math.max(el.closest('.settings') ? 96 : floor, el.scrollHeight)}px`;
+    },
+  );
   return (e: HTMLTextAreaElement) => {
     el = e;
   };
@@ -1154,7 +1158,10 @@ function Composer() {
       <div class={['editor', { q: c().showQuote }]}>
         <div class="tint" aria-hidden="true" innerHTML={tint(c().text ?? '')} />
         <textarea
-          ref={fit(() => c().text)}
+          ref={fit(
+            () => c().text,
+            () => (c().showQuote ? 0 : 200),
+          )}
           data-c="text"
           placeholder={c().mode === 'new' ? 'write.' : 'reply.'}
           aria-label="Message"
@@ -1178,7 +1185,10 @@ function Composer() {
           </button>
           {c().showQuote ? (
             <textarea
-              ref={fit(() => c().quote, 24)}
+              ref={fit(
+                () => c().quote,
+                () => 0,
+              )}
               class="cquote"
               data-c="quote"
               aria-label="Quoted text"

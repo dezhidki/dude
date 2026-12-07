@@ -1480,10 +1480,11 @@ textarea {
 }
 /* the mail a reply or forward carries, unfolded under the writing box */
 .composer .editor.q textarea {
-  min-height: 24px; /* open quote: no gap between message and quote */
+  min-height: 0; /* open quote: no gap between message and quote */
   padding-bottom: 0;
 }
-textarea.cquote {
+.composer textarea.cquote {
+  min-height: 0;
   display: block;
   width: 100%;
   margin: 0;

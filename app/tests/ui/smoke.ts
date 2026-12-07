@@ -368,6 +368,11 @@ const STEPS: [string, string, string?, number?][] = [
     `if (!/Forwarded message/.test(document.querySelector('[data-c="quote"]').value)) throw new Error('forward shows no quote')`,
   ],
   ['forward edit', `__type('[data-c="quote"]', 'only this part.')`],
+  ['forward text', `__type('[data-c="text"]', 'one short line.')`, undefined, 100],
+  [
+    'forward one piece',
+    `const t = document.querySelector('[data-c="text"]').getBoundingClientRect(), q = document.querySelector('[data-c="quote"]').getBoundingClientRect(), d = document.querySelector('.composer .dots').getBoundingClientRect(); if (t.height > 60) throw new Error('message box ' + t.height + 'px for one line'); if (q.top - t.bottom > d.height + 12) throw new Error('gap ' + (q.top - t.bottom) + 'px between message and quote'); if (q.height > 44) throw new Error('short quote box ' + q.height + 'px')`,
+  ],
   ['forward fold', `__click('.composer .dots')`, undefined, 100],
   ['forward reopen', `__click('.composer .dots')`, '[data-c="quote"]', 100],
   [

@@ -2,6 +2,7 @@
 
 import { onSettled } from 'solid-js';
 import type { Backend, OutFile, OutMsg, Person } from '../api.ts';
+import { draftDelay } from '../draft.ts';
 import { toHtml } from '../markdown.ts';
 import { quoteTail } from '../quote.ts';
 import { parseWhen } from '../when.ts';
@@ -114,15 +115,17 @@ function forwardFiles(c: Composer, m: Mail1) {
           f.type = r.type || f.type;
           f.loading = false;
         }
-        if (c.draftUid) {
-          scheduleDraftSave();
+        if (c.draftUid && S.composer === c) {
+          scheduleDraftSave(); // reads S.composer: only when it is still this mail's
         }
       });
     } catch {
       change(() => {
         c.files = (c.files || []).filter((x) => !(x.name === row.name && x.loading));
       });
-      toast(`file not come: ${a.filename}.`);
+      if (S.composer === c) {
+        toast(`file not come: ${a.filename}.`);
+      }
     }
   });
 }
@@ -145,7 +148,8 @@ export function scheduleDraftSave() {
   clearTimeout(draftTimer);
   const c = S.composer;
   if (c) {
-    draftTimer = setTimeout(() => saveDraftNow(c), 2000);
+    const bytes = (c.files || []).reduce((n, f) => n + (f.size || 0), 0);
+    draftTimer = setTimeout(() => saveDraftNow(c), draftDelay(bytes, Date.now() - (c.savedAt || 0)));
   }
 }
 
@@ -161,6 +165,7 @@ async function saveDraftNow(c: Composer | null) {
   }
   change(() => {
     c.saving = true;
+    c.savedAt = Date.now();
   });
   try {
     const body = c.text + quoted(c);
