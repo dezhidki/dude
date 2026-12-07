@@ -43,4 +43,7 @@ assert.ok(plain(html).includes('<script>alert("x&y")</script>'));
 // unknown or missing language: today's generic highlight()
 assert.match(toHtml('```nope\nif x\n```'), /<span style="color:#c678dd">if<\/span>/);
 assert.match(toHtml('```\nif x\n```'), /<span style="color:#c678dd">if<\/span>/);
+// only the Lezer parse can colour these: a tag name and a type name
+assert.match(toHtml('```html\n<div>x</div>\n```'), /<span style="color:#e06c75">div<\/span>/);
+assert.match(toHtml('```ts\nlet a: Foo\n```'), /<span style="color:#e5c07b">Foo<\/span>/);
 console.log('markdown ok');
