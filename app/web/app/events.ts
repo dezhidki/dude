@@ -198,12 +198,20 @@ export const ACTIONS = {
     if (!S.composer) {
       return;
     }
+    if (S.composer.rta) {
+      toast('bcc no go with rta. rta off first.');
+      return;
+    }
     S.composer.showBcc = true;
     render();
     focusComposer('bcc');
   },
   rta: () => {
     if (!S.composer) {
+      return;
+    }
+    if (!S.composer.rta && (S.composer.bcc || '').trim()) {
+      toast('rta no go with bcc. empty bcc first.');
       return;
     }
     S.composer.rta = !S.composer.rta;

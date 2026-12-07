@@ -121,6 +121,22 @@ const STEPS: [string, string, string?, number?][] = [
     `if (!document.querySelector('#toast')?.textContent.includes('replies go to you.')) throw new Error('no rta off toast')`,
   ],
   ['rta on again', `__key('E', { ctrlKey: true, shiftKey: true })`, '[data-a="rta"].on', 200],
+  [
+    'rta no bcc',
+    `__key('B', { ctrlKey: true, shiftKey: true }); if (!document.querySelector('#toast')?.textContent.includes('bcc no go with rta. rta off first.')) throw new Error('no bcc toast'); if (document.querySelector('[data-c="bcc"]') || document.querySelector('[data-a="showbcc"]')) throw new Error('bcc shown with rta')`,
+  ],
+  ['rta bcc off', `__key('E', { ctrlKey: true, shiftKey: true })`, '[data-a="rta"]:not(.on)', 200],
+  ['rta bcc open', `__key('B', { ctrlKey: true, shiftKey: true })`, '[data-c="bcc"]', 200],
+  [
+    'rta bcc refuse',
+    `__type('[data-c="bcc"]', 'bob@z.fi'); __key('E', { ctrlKey: true, shiftKey: true }); if (!document.querySelector('#toast')?.textContent.includes('rta no go with bcc. empty bcc first.')) throw new Error('no rta toast'); if (document.querySelector('[data-a="rta"].on')) throw new Error('rta on with bcc')`,
+  ],
+  [
+    'rta bcc clear',
+    `__type('[data-c="bcc"]', ''); __key('E', { ctrlKey: true, shiftKey: true })`,
+    '[data-a="rta"].on',
+    200,
+  ],
   ['rta cc change', `__type('[data-c="cc"]', 'kim@z.fi, lee@z.fi')`],
   ['rta send', `__key('Enter', { ctrlKey: true })`, undefined, 3800],
   [

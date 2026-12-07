@@ -1,6 +1,6 @@
 import type { Msg, Person } from './api.ts';
 
-type M = Pick<Msg, 'from' | 'to' | 'cc' | 'replyTo'>;
+type M = Pick<Msg, 'from' | 'to' | 'cc' | 'replyTo'> & { bcc?: Person[] };
 const low = (a: string | undefined) => (a || '').toLowerCase();
 const addrOf = (s: string) => low(/<([^>]+)>/.exec(s)?.[1] || s.trim());
 const uniq = <T>(xs: T[], key: (x: T) => string) => {
@@ -38,10 +38,14 @@ export function replyAllOf(me: string, to: string, cc: string) {
   return uniq([me, ...split(to), ...split(cc)], addrOf).join(', ');
 }
 
+/** The RTA Reply-To, or nothing when there is a Bcc: RTA and Bcc never mix. */
+export const rtaReplyTo = (on: boolean | undefined, me: string, to: string, cc: string, bcc: string) =>
+  on && !bcc.trim() ? replyAllOf(me, to, cc) : undefined;
+
 /** True when the mail's Reply-To is you plus its To and Cc, i.e. it was sent with RTA. */
 export function rtaOf(m: M, me: string) {
-  if (!m.replyTo?.length) {
-    return false;
+  if (!m.replyTo?.length || m.bcc?.length) {
+    return false; // RTA and Bcc never mix
   }
   const want = new Set([me, ...(m.to || []).map(addr), ...(m.cc || []).map(addr)]);
   const got = new Set(m.replyTo.map(addr));

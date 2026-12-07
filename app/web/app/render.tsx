@@ -1138,7 +1138,7 @@ function Composer() {
             Cc
           </button>
         )}
-        {c().bcc || c().showBcc ? null : (
+        {c().bcc || c().showBcc || c().rta ? null : (
           <button class="ccbtn" data-a="showbcc" onClick={press('showbcc')} title={`Bcc (${MOD}+Shift+B)`}>
             Bcc
           </button>
@@ -1162,7 +1162,7 @@ function Composer() {
           <Sugg field="cc" />
         </div>
       ) : null}
-      {c().bcc || c().showBcc ? (
+      {(c().bcc || c().showBcc) && !c().rta ? (
         <div class="crow">
           <b>Bcc</b>
           <input data-c="bcc" value={c().bcc || ''} autocomplete="off" aria-label="Bcc" />

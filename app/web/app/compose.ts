@@ -5,7 +5,7 @@ import type { Backend, OutFile, OutMsg, Person } from '../api.ts';
 import { draftDelay, lateFileSave } from '../draft.ts';
 import { toHtml } from '../markdown.ts';
 import { quoteTail } from '../quote.ts';
-import { replyAllOf, replyRecipients, rtaOf } from '../reply.ts';
+import { replyRecipients, rtaOf, rtaReplyTo } from '../reply.ts';
 import { parseWhen } from '../when.ts';
 import { act, targets } from './actions.ts';
 import {
@@ -350,7 +350,7 @@ const outgoing = (c: Composer) => {
   return {
     text: c.text + q,
     html: toHtml(c.text) + (qh && c.mode !== 'forward' ? `<div class="gmail_quote">${qh}</div>` : qh),
-    replyTo: c.rta ? replyAllOf(meAddr(), c.to, c.cc || '') : undefined,
+    replyTo: rtaReplyTo(c.rta, meAddr(), c.to, c.cc || '', c.bcc || ''),
   };
 };
 

@@ -1,7 +1,7 @@
 // Run: node tests/web/reply.test.ts
 import assert from 'node:assert';
 
-const { replyAllOf, replyRecipients, rtaOf } = await import('../../web/reply.ts');
+const { replyAllOf, replyRecipients, rtaOf, rtaReplyTo } = await import('../../web/reply.ts');
 
 const me = 'me@a.fi';
 const p = (address: string, name = '') => ({ name, address });
@@ -58,4 +58,11 @@ assert.strictEqual(replyAllOf(me, 'S <s@y.fi>, me@a.fi', 'c@z.fi, S@Y.fi'), 'me@
 assert.strictEqual(rtaOf({ ...rta, to: [p('s@y.fi')], cc: [p('c@z.fi')] }, me), true);
 assert.strictEqual(rtaOf(base, me), false);
 assert.strictEqual(rtaOf(list, me), false);
+
+// RTA and Bcc never mix
+assert.strictEqual(rtaReplyTo(true, me, 's@y.fi', '', ''), 'me@a.fi, s@y.fi');
+assert.strictEqual(rtaReplyTo(true, me, 's@y.fi', '', ' b@z.fi '), undefined);
+assert.strictEqual(rtaReplyTo(false, me, 's@y.fi', '', ''), undefined);
+assert.strictEqual(rtaOf({ ...rta, bcc: [p('b@z.fi')] }, me), false);
+assert.strictEqual(rtaOf({ ...rta, bcc: [] }, me), true);
 console.log('reply ok');
