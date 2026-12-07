@@ -9,12 +9,13 @@ const uniq = <T>(xs: T[], key: (x: T) => string) => {
 };
 const addr = (p: Person) => low(p.address);
 
-/** Who a reply goes to. A Reply-To that differs from From (IMAP fills it with From when missing) wins over From. */
+/** Who a reply goes to. A Reply-To that differs from From (a mail without one has none; dude reads the header itself) wins over From. */
 export function replyRecipients(m: M, mode: 'reply' | 'replyall', me: string) {
   const notMe = (p: Person | undefined): p is Person => !!p && low(p.address) !== me;
-  const rt = (m.replyTo || []).filter(notMe);
-  const rtSet = new Set((m.replyTo || []).map(addr));
-  const custom = rt.length > 0 && !(rtSet.size === 1 && rtSet.has(low(m.from.address)));
+  const all = (m.replyTo || []).filter((p) => p.address); // no address (`<>`, group): not a Reply-To
+  const rt = all.filter(notMe);
+  const rtSet = new Set(all.map(addr));
+  const custom = low(m.from.address) !== me && rt.length > 0 && !(rtSet.size === 1 && rtSet.has(low(m.from.address)));
   if (mode === 'reply') {
     if (custom) {
       return { to: uniq(rt, addr), cc: [] };
@@ -27,8 +28,8 @@ export function replyRecipients(m: M, mode: 'reply' | 'replyall', me: string) {
     const used = new Set(to.map(addr));
     return { to, cc: rest.filter((p) => !used.has(addr(p))) };
   }
-  const all = uniq([m.from, ...(m.to || []), ...(m.cc || [])].filter(notMe), addr);
-  return { to: all.slice(0, 1), cc: all.slice(1) };
+  const everyone = uniq([m.from, ...(m.to || []), ...(m.cc || [])].filter(notMe), addr);
+  return { to: everyone.slice(0, 1), cc: everyone.slice(1) };
 }
 
 /** The Reply-To the RTA switch sets: you, then To, then Cc, without repeats. */

@@ -115,6 +115,12 @@ const STEPS: [string, string, string?, number?][] = [
     'rta toast',
     `if (!document.querySelector('#toast')?.textContent.includes('replies go to all.')) throw new Error('no rta toast')`,
   ],
+  ['rta off', `__key('E', { ctrlKey: true, shiftKey: true })`, '[data-a="rta"]:not(.on)', 200],
+  [
+    'rta off toast',
+    `if (!document.querySelector('#toast')?.textContent.includes('replies go to you.')) throw new Error('no rta off toast')`,
+  ],
+  ['rta on again', `__key('E', { ctrlKey: true, shiftKey: true })`, '[data-a="rta"].on', 200],
   ['rta cc change', `__type('[data-c="cc"]', 'kim@z.fi, lee@z.fi')`],
   ['rta send', `__key('Enter', { ctrlKey: true })`, undefined, 3800],
   [

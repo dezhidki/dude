@@ -1147,6 +1147,8 @@ function Composer() {
           class={c().rta ? 'ccbtn on' : 'ccbtn'}
           data-a="rta"
           onClick={press('rta')}
+          onMouseDown={(e) => e.preventDefault()}
+          aria-pressed={c().rta ? 'true' : 'false'}
           title={`Replies go to all (${MOD}+Shift+E)`}
         >
           RTA

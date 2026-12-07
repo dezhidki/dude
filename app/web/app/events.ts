@@ -208,6 +208,7 @@ export const ACTIONS = {
     }
     S.composer.rta = !S.composer.rta;
     toast(S.composer.rta ? 'replies go to all.' : 'replies go to you.');
+    scheduleDraftSave();
     render();
   },
   attach: () => attachFiles(),
