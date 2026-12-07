@@ -492,7 +492,7 @@ const STEPS: [string, string, string?, number?][] = [
   ],
   [
     'quote seamless',
-    `const q = getComputedStyle(document.querySelector('[data-c="quote"]')), t = getComputedStyle(document.querySelector('[data-c="text"]')); for (const k of ['fontSize', 'fontFamily', 'lineHeight']) if (q[k] !== t[k]) throw new Error('quote ' + k + ' differs'); if (q.borderTopWidth !== '0px' || q.backgroundColor !== 'rgba(0, 0, 0, 0)' || q.boxShadow !== 'none') throw new Error('quote has a box')`,
+    `const q = getComputedStyle(document.querySelector('[data-c="quote"]')), t = getComputedStyle(document.querySelector('[data-c="text"]')); for (const k of ['fontSize', 'fontFamily', 'lineHeight']) if (q[k] !== t[k]) throw new Error('quote ' + k + ' differs'); if (q.borderTopWidth !== '0px' || q.backgroundColor !== 'rgba(0, 0, 0, 0)' || q.boxShadow !== 'none') throw new Error('quote has a box'); const ql = document.querySelector('[data-c="quote"] .cm-line:not(.cm-q)'), ml = document.querySelector('[data-c="text"] .cm-line'); if (!ql || !ml) throw new Error('no line to compare'); if (getComputedStyle(ql).paddingLeft !== getComputedStyle(ml).paddingLeft) throw new Error('quote lines are indented ' + getComputedStyle(ql).paddingLeft + ' vs ' + getComputedStyle(ml).paddingLeft)`,
   ],
   ['quote fold', `__click('.composer .dots')`, undefined, 200],
   ['quote folded', `if (document.querySelector('[data-c="quote"]')) throw new Error('quote not folded')`],

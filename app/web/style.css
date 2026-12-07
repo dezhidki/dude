@@ -733,18 +733,6 @@ textarea {
   color: var(--text-h);
   padding: 0;
 }
-.composer textarea {
-  display: block;
-  width: 100%;
-  min-height: 200px;
-  border: 0;
-  outline: none;
-  resize: vertical;
-  padding: 10px 0;
-  background: none;
-  font: 16px / 24px var(--sans);
-  color: var(--text);
-}
 .cfoot {
   display: flex;
   align-items: center;
@@ -1458,10 +1446,12 @@ textarea {
   padding: 10px 0;
   caret-color: var(--text);
 }
-.editor .cm-editor.cm-focused {
+.editor .cm-editor.cm-focused,
+.cquote .cm-editor.cm-focused {
   outline: none;
 }
-.editor .cm-line {
+.editor .cm-line,
+.cquote .cm-line {
   padding: 0;
 }
 .editor .cm-placeholder {
@@ -1758,8 +1748,6 @@ body.on-signin {
   color: var(--text-3);
   opacity: 1;
 }
-.composer textarea::placeholder,
-.editor textarea::placeholder,
 .csubj::placeholder,
 .crow input::placeholder,
 .evrow input::placeholder {
@@ -1778,9 +1766,7 @@ body.on-signin {
 }
 .cmd-in input:focus-visible,
 .composer input:focus-visible,
-.composer textarea:focus-visible,
 .sq:focus-visible,
-.editor textarea:focus-visible,
 .etitle:focus-visible,
 .evrow input:focus-visible {
   outline: none;

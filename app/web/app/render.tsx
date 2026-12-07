@@ -5,7 +5,7 @@
 import type { JSX } from '@solidjs/web';
 import { createMemo, createRenderEffect, createSignal, For, onCleanup, onSettled, Show, untrack } from 'solid-js';
 import type { Answer, Invite as Inv, Person } from '../api.ts';
-import { type Ed, mountEditor } from '../editor.ts';
+import { type Ed, mountEditor, nl } from '../editor.ts';
 import { dayWord } from '../todos.ts';
 import { runSearch } from './actions.ts';
 import { Board, TodoPane } from './board.tsx';
@@ -271,7 +271,7 @@ export function editor(o: {
     ([text, key], prev) => {
       if (prev && key !== prev[1]) {
         ed?.reset(text);
-      } else if (ed && text !== ed.text()) {
+      } else if (ed && nl(text) !== ed.text()) {
         ed.setText(text);
       }
     },

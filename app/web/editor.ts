@@ -1,7 +1,14 @@
 // The writing box: a CodeMirror view showing markdown source, marks kept and dimmed. Framework-free:
 // render.tsx's editor() mounts it in Solid; notes can mount it too. dude's data-* attributes sit on the
 // content element, so the app's key handler and lookups find it as they found the textarea.
-import { history, historyKeymap, insertNewline, isolateHistory, standardKeymap } from '@codemirror/commands';
+import {
+  deleteCharBackwardStrict,
+  history,
+  historyKeymap,
+  insertNewline,
+  isolateHistory,
+  standardKeymap,
+} from '@codemirror/commands';
 import { html } from '@codemirror/lang-html';
 import { markdown, markdownLanguage } from '@codemirror/lang-markdown';
 import { HighlightStyle, syntaxHighlighting, syntaxTree } from '@codemirror/language';
@@ -47,6 +54,11 @@ export function diff(a: string, b: string) {
   }
   return { from: s, to: a.length - e, insert: b.slice(s, b.length - e) };
 }
+
+// CR and CRLF from outside become \n, as CodeMirror reads them.
+export const nl = (t: string) => t.replace(/\r\n?/g, '\n');
+// A line looks quoted only if it starts with > (a lazy-continuation line under one is sent unquoted).
+export const isQuoteLine = (t: string) => /^\s{0,3}>/.test(t);
 
 const outside = Annotation.define<boolean>(); // setText's changes: not the user's, so no onChange
 
@@ -101,7 +113,9 @@ function lineDeco(v: EditorView): DecorationSet {
         const d = LINE[n.name];
         for (let p = Math.max(n.from, from); d && p <= Math.min(n.to, to); ) {
           const l = v.state.doc.lineAt(p);
-          out.push(d.range(l.from));
+          if (n.name !== 'Blockquote' || isQuoteLine(l.text)) {
+            out.push(d.range(l.from));
+          }
           p = l.to + 1;
         }
       },
@@ -132,6 +146,7 @@ export const setup = [
   keymap.of([
     ...historyKeymap,
     { key: 'Enter', run: insertNewline },
+    { key: 'Backspace', run: deleteCharBackwardStrict }, // one character, as the textarea did
     ...standardKeymap.filter((b) => b.key !== 'Enter'),
   ]),
   // no list continuation, no closing tag added to typed HTML, and a pasted link stays the text pasted
@@ -141,6 +156,7 @@ export const setup = [
     addKeymap: false,
     htmlTagLanguage: html({ matchClosingTags: false, autoCloseTags: false }),
     pasteURLAsLink: false,
+    extensions: { remove: ['SetextHeading', 'IndentedCode'] }, // not sent as a heading or code
   }),
   EditorView.lineWrapping,
   syntaxHighlighting(style),
@@ -166,7 +182,7 @@ export function mountEditor(parent: HTMLElement, o: EdOpts): Ed {
     text,
     // an undo step of its own: never merged with the typing just before it
     setText: (t) =>
-      view.dispatch({ changes: diff(text(), t), annotations: [outside.of(true), isolateHistory.of('full')] }),
+      view.dispatch({ changes: diff(text(), nl(t)), annotations: [outside.of(true), isolateHistory.of('full')] }),
     reset: (t) => view.setState(fresh(t)),
     focus: (pos) => {
       view.focus();
