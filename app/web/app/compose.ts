@@ -388,8 +388,8 @@ export function sendComposer(done?: boolean) {
     cc: parse(c.cc),
     date: Date.now(),
     subject: c.subject,
-    text: c.text,
-    html: toHtml(c.text),
+    text: body,
+    html: msg.html,
     references: [c.references, c.inReplyTo].filter(Boolean).join(' '),
     attachments: (c.files || []).map((f) => ({ filename: f.name, size: f.size as number, type: f.type })),
   };

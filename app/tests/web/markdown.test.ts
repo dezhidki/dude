@@ -10,6 +10,7 @@ assert.match(h, /<b>Venla<\/b>/);
 assert.match(h, /<i>this<\/i>/);
 assert.match(h, /<code[^>]*>x&lt;y<\/code>/);
 assert.match(h, /<blockquote[^>]*><div>quoted<\/div><\/blockquote>/);
+assert.match(h, /<blockquote type="cite"/); // dude folds it in the thread like any mail app's quote
 assert.match(h, /<ul[^>]*><li>one<\/li><li>two<\/li><\/ul>/);
 assert.match(h, /<pre[^>]*><code><span style="color:#c678dd">const<\/span>/);
 assert.match(h, /<span style="color:#98c379">&quot;s&quot;<\/span>/);

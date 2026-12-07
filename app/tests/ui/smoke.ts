@@ -393,7 +393,14 @@ const STEPS: [string, string, string?, number?][] = [
     `if (document.querySelectorAll('.cfile').length !== 2 || document.querySelector('.cfiles').textContent.includes('ridge.jpg')) throw new Error('✕ did not remove the file')`,
   ],
   ['forward to', `__type('[data-c="to"]', 'a@b.c')`],
-  ['forward send', `__key('Enter', { ctrlKey: true })`, undefined, 3800],
+  ['forward send', `__key('Enter', { ctrlKey: true })`, undefined, 300],
+  // the copy that shows in the thread is the whole mail that went out, quote and all
+  [
+    'forward shown',
+    `const b = [...document.querySelectorAll('.msg.open .body')].pop(), s = b?.querySelector('iframe')?.srcdoc ?? b?.textContent ?? ''; if (!s.includes('one short line.') || !s.includes('only this part.')) throw new Error('thread copy lost the forward')`,
+    undefined,
+    3500,
+  ],
   ['forward sent list', `__key('Escape'); __key('g'); __key('t')`, '.row', 500],
   [
     'forward sent body',
