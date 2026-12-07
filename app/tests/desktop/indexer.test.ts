@@ -24,7 +24,8 @@ const seen = new Set<number>(),
   labelsOf = new Map<number, string[]>(),
   boxes: Record<string, number[]> = { INBOX: [3, 1, 2, 5, 4], Archive: [], '[Gmail]/All Mail': [1, 2, 3] },
   fetchOpts: unknown[] = [],
-  locks: string[] = [];
+  locks: string[] = [],
+  searches: { all?: boolean; uid?: string }[] = [];
 let lastFetchEnd = 0;
 let modseq = 10n,
   changed: number[] = [],
@@ -68,7 +69,8 @@ class FakeImap {
     };
     return { release() {} };
   }
-  async search() {
+  async search(q: { all?: boolean; uid?: string }) {
+    searches.push(q);
     return [...(boxes[this.box] || [])];
   }
   async *fetch(range: string, q: { bodyParts?: { key: string }[] }, opts?: { changedSince?: bigint }) {
@@ -345,16 +347,31 @@ await ix.stop();
 boxes.Archive = [];
 
 // one big batch is written in slices of at most 50, in order
+// and each slice comes after an FTS5 merge step of its own (automerge is off), with a wait in between
 const dbS = new SearchDb(':memory:');
-const putS = dbS.put.bind(dbS);
+const putS = dbS.put.bind(dbS),
+  mergeS = dbS.merge.bind(dbS),
+  steps: string[] = [];
 dbS.put = (rows) => {
+  steps.push('p');
   puts.push(rows.map((r) => r.uid));
   putS(rows);
+};
+dbS.merge = (pages) => {
+  steps.push('m');
+  mergeS(pages);
 };
 const keepS = boxes.INBOX;
 boxes.INBOX = Array.from({ length: 120 }, (_, i) => i + 1);
 puts.length = 0;
-ix = startIndexer(acct, dbS, log, { ...o, batch: 120 });
+ix = startIndexer(acct, dbS, log, {
+  ...o,
+  batch: 120,
+  sleep: () => {
+    steps.push('s');
+    return sleep();
+  },
+});
 await until(() => ix.progress().done);
 await ix.stop();
 assert.deepStrictEqual(
@@ -362,6 +379,8 @@ assert.deepStrictEqual(
   [50, 50, 20],
 );
 assert.deepStrictEqual(puts.flat(), boxes.INBOX);
+assert.strictEqual(steps.filter((x) => x !== 's').join(''), 'mpmpmp');
+assert.ok(!/mp|pm/.test(steps.join('')), steps.join(''));
 boxes.INBOX = keepS;
 
 // Gmail: done = \Inbox label off the All Mail copy. changedSince flags + labels pass
@@ -554,6 +573,74 @@ shift = 3 * 3600e3;
 await until(() => dbR.uids('Archive').length === 2);
 Date.now = real;
 await ix.stop();
+boxes.Archive = [];
+
+// Gmail: the whole All Mail UID list only when mail can be gone (first pass, a count that is off), not every poke
+listed = ['INBOX', '[Gmail]/All Mail'];
+const dbA = new SearchDb(':memory:');
+ix = startIndexer(gacct, dbA, log, o);
+await until(() => ix.progress().done);
+const passesA = () => locks.filter((l) => l === '[Gmail]/All Mail').length,
+  fulls = () => searches.filter((q) => q.all).length;
+for (let i = 0; i < 4; i++) {
+  const was = passesA();
+  ix.poke('INBOX');
+  await until(() => passesA() > was);
+  await settle();
+  if (!i) {
+    searches.length = 0; // the first pass of the session compares
+  }
+}
+assert.strictEqual(fulls(), 0, 'pokes with nothing gone listed All Mail');
+assert.ok(searches.length >= 3);
+boxes['[Gmail]/All Mail'] = [1, 3]; // trashed in dude: gone from All Mail at once
+ix.poke('INBOX');
+await until(() => !dbA.uids('[Gmail]/All Mail').includes(2));
+assert.strictEqual(fulls(), 1);
+await ix.stop();
+listed = ['INBOX', 'Archive'];
+
+// gone mail in a folder that is not the main one goes at its first scheduled pass, not an hour in
+const dbI = new SearchDb(':memory:');
+boxes.Archive = [1, 2, 3];
+ix = startIndexer(acct, dbI, log, o);
+await until(() => ix.progress().done);
+boxes.Archive = [1, 2];
+Date.now = () => real() + 16 * 60e3;
+await until(() => dbI.uids('Archive').length === 2);
+Date.now = real;
+await ix.stop();
+
+// a mass move: paced batches, a poke served in between, at most 10 batches a pass
+const dbM = new SearchDb(':memory:'),
+  waitsM: number[] = [];
+let armed = false;
+boxes.Archive = [1];
+ix = startIndexer(acct, dbM, log, {
+  batch: 2,
+  paceMs: 7,
+  sleep: (ms) => {
+    waitsM.push(ms);
+    if (ms === 7 && armed) {
+      armed = false;
+      ix.poke('INBOX');
+    }
+    return sleep();
+  },
+});
+await until(() => ix.progress().done);
+boxes.Archive = Array.from({ length: 30 }, (_, i) => i + 1); // 29 new: 15 batches
+locks.length = 0;
+waitsM.length = 0;
+armed = true;
+ix.poke('Archive');
+await until(() => dbM.uids('Archive').length === 30);
+await ix.stop();
+assert.ok(waitsM.filter((w) => w === 7).length >= 13, 'batches not paced');
+assert.deepStrictEqual(
+  locks.filter((l) => l === 'Archive' || l === 'INBOX'),
+  ['Archive', 'INBOX', 'Archive', 'Archive'],
+);
 boxes.Archive = [];
 
 // stop() never hangs: during a pending connect, and right after start or poke (real timers)

@@ -12,7 +12,8 @@ export interface Indexer {
   progress(): { mails: number; pct: number; done: boolean };
 }
 
-const THROTTLE = /THROTTL|BYE|Too many/i;
+const THROTTLE = /THROTTL|BYE|Too many/i,
+  MERGE = 300; // FTS5 pages per merge step: at 100k mails ~10 ms (p99 ~35), and enough to keep up with the fill
 const HEADERS = [
   'list-id',
   'list-unsubscribe',
@@ -38,7 +39,8 @@ export function startIndexer(
           setTimeout(r, ms).unref();
         })),
     gmail = acct.provider === 'google',
-    lists = new Map<string, number[]>(), // per folder, this session: every UID, ascending
+    lists = new Map<string, number[]>(), // per folder, from this session's last gone-mail compare: every UID, ascending
+    fills = new Map<string, number[]>(), // per folder, this session: the UIDs the first fill works down
     pend = new Set<string>(), // pokes that came while the loop was busy
     born = Date.now(),
     last = new Map<string, number>(), // schedule clocks live across reconnects
@@ -132,17 +134,21 @@ export function startIndexer(
         const t = texts.get(m.uid) ?? '';
         return { ...itemOf(m, t.slice(0, 200)), folder, labels: [...(m.labels ?? [])].map(gLabel), text: t };
       });
-    // a big put in one transaction would block the main process: slices of 50, longest one is logged
+    // a big put in one transaction would block the main process: slices of 50, each after a merge step of its own
     let slowest = 0;
     for (let i = 0; i < rows.length; i += 50) {
-      const t = Date.now();
+      let t = Date.now();
+      db.merge(MERGE);
+      slowest = Math.max(slowest, Date.now() - t);
+      await sleep(0);
+      if (stopped) {
+        return false;
+      }
+      t = Date.now();
       db.put(rows.slice(i, i + 50));
       slowest = Math.max(slowest, Date.now() - t);
       if (i + 50 < rows.length) {
         await sleep(0);
-        if (stopped) {
-          return false;
-        }
       }
     }
     db.spent(today(), bytes);
@@ -159,6 +165,7 @@ export function startIndexer(
       if (st && st.validity !== validity) {
         await dropAll(folder);
         lists.delete(folder);
+        fills.delete(folder);
         st = null;
       }
       if (verify) {
@@ -170,10 +177,10 @@ export function startIndexer(
       st ??= { folder, validity, low: null, high: 0, modseq: null, done: false, total: 0 };
       st.total = mb.exists;
       st.modseq ??= mb.highestModseq ? String(mb.highestModseq) : null; // changes after this are the flags pass's
-      let all = lists.get(folder);
+      let all = fills.get(folder);
       if (!all) {
         all = ((await c.search({ all: true }, { uid: true })) || []).sort((a, b) => a - b);
-        lists.set(folder, all);
+        fills.set(folder, all);
       }
       const low = st.low,
         uids = all.filter((u) => low === null || u < low).slice(-batch);
@@ -196,7 +203,7 @@ export function startIndexer(
   }
 
   // keep one finished folder in step: new mail, gone mail, flags and labels
-  async function pass(c: ImapFlow, folder: string, main: boolean) {
+  async function pass(c: ImapFlow, folder: string) {
     const lock = await c.getMailboxLock(folder);
     try {
       const mb = c.mailbox as MailboxObject,
@@ -207,6 +214,7 @@ export function startIndexer(
       if (st.validity !== String(mb.uidValidity)) {
         await dropAll(folder);
         lists.delete(folder);
+        fills.delete(folder);
         return;
       }
       const hourly = Date.now() - (full.get(folder) ?? born) >= 3600e3,
@@ -214,11 +222,19 @@ export function startIndexer(
       if (hourly) {
         full.set(folder, Date.now());
       }
-      let fresh: number[];
-      if (main || hourly) {
+      const known = hourly ? undefined : lists.get(folder);
+      let fresh = known
+        ? ((await c.search({ uid: `${st.high + 1}:*` }, { uid: true })) || [])
+            .filter((u) => u > st.high)
+            .sort((a, b) => a - b)
+        : [];
+      const added = fresh.filter((u) => u > (known?.at(-1) ?? 0));
+      // the whole UID list (big on Gmail's All Mail) only when mail can be gone: the first pass of the session,
+      // hourly, and when the server counts other than known + new
+      if (!known || mb.exists !== known.length + added.length) {
         const all = ((await c.search({ all: true }, { uid: true })) || []).sort((a, b) => a - b),
           have = new Set(all);
-        // the rows are a subset of last session list, so no slow db.uids once we have it
+        // the rows are a subset of the last compare's list, so no slow db.uids once we have it
         const prev = lists.get(folder) ?? db.uids(folder);
         lists.set(folder, all);
         await dropSome(
@@ -227,23 +243,24 @@ export function startIndexer(
         );
         fresh = all.filter((u) => u > st.high);
       } else {
-        fresh = ((await c.search({ uid: `${st.high + 1}:*` }, { uid: true })) || [])
-          .filter((u) => u > st.high)
-          .sort((a, b) => a - b);
-        const all = lists.get(folder);
-        if (all) {
-          lists.set(folder, [...all, ...fresh]);
-        }
+        lists.set(folder, [...known, ...added]);
       }
       st.total = mb.exists;
       for (let i = 0; i < fresh.length && !stopped; i += batch) {
+        if (i) {
+          await nap(paceMs);
+          // a mass move: pokes first, and at most 10 batches a pass; the rest comes on the next
+          if (pendAll || pend.size || i >= 10 * batch) {
+            pend.add(folder);
+            break;
+          }
+        }
         const us = fresh.slice(i, i + batch);
         if (!(await ingest(c, folder, us))) {
           return;
         }
         st.high = us[us.length - 1];
         db.setState(st);
-        await sleep(0);
       }
       // flags and labels
       const q = { uid: true, flags: true, labels: gmail },
@@ -295,6 +312,7 @@ export function startIndexer(
     for (const f of db.folders()) {
       if (!names.includes(f) && !stopped) {
         lists.delete(f);
+        fills.delete(f);
         await dropAll(f); // renamed or deleted on the server
       }
     }
@@ -339,7 +357,7 @@ export function startIndexer(
         }
         if (!bad.has(f)) {
           last.set(f, now);
-          await safe(f, () => pass(c, f, main(f)));
+          await safe(f, () => pass(c, f));
         }
       }
       const open = names.filter((f) => !bad.has(f) && !db.state(f)?.done);
@@ -427,4 +445,4 @@ export function startIndexer(
   };
 }
 
-const today = () => new Date().toISOString().slice(0, 10);
+export const today = () => new Date().toISOString().slice(0, 10);
