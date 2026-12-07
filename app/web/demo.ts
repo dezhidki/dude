@@ -1,6 +1,7 @@
 // Demo mailbox used when the app runs in a plain browser (no desktop mail engine).
 // Same interface as the desktop bridge in desktop/preload.js.
 import type { Action, Attachment, Backend, CalEvent, Guest, Invite, OutMsg, Person, Thread } from './api.ts';
+import { edOf } from './editor.ts';
 import { matchQuery } from './search.ts';
 
 const now = Date.now(),
@@ -323,6 +324,7 @@ const FOLDER: Record<string, string> = {
 export const DemoBackend: Backend = {
   demo: true,
   async accounts() {
+    (window as { __ed?: typeof edOf }).__ed = edOf; // smoke finds a writing box's editor with it
     return [{ email: me.address, provider: 'demo', name: me.name }];
   },
   async signIn() {

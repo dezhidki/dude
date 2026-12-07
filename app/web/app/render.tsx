@@ -3,9 +3,19 @@
 // the day beside an invitation), loads the calendar's days and puts the calendar's scroll back.
 
 import type { JSX } from '@solidjs/web';
-import { createEffect, createMemo, createSignal, For, onSettled, Show } from 'solid-js';
+import {
+  createEffect,
+  createMemo,
+  createRenderEffect,
+  createSignal,
+  For,
+  onCleanup,
+  onSettled,
+  Show,
+  untrack,
+} from 'solid-js';
 import type { Answer, Invite as Inv, Person } from '../api.ts';
-import { tint } from '../markdown.ts';
+import { type Ed, mountEditor } from '../editor.ts';
 import { dayWord } from '../todos.ts';
 import { runSearch } from './actions.ts';
 import { Board, TodoPane } from './board.tsx';
@@ -267,6 +277,39 @@ export function fit(text: () => unknown, min: () => number = () => 200) {
   );
   return (e: HTMLTextAreaElement) => {
     el = e;
+  };
+}
+
+// A writing box (editor.ts) as a directive: ref={editor({ … })}. The view lives as long as its element, so a
+// redraw keeps its caret and undo; a change to text() made elsewhere is pushed in, and a new key() (another
+// composer) starts afresh. The placeholder is read once, when it mounts. Pushed in while drawing, as the
+// textarea's value was: an onSettled after a change (a snippet's caret) finds the text in.
+export function editor(o: {
+  attrs: Record<string, string>;
+  placeholder?: () => string;
+  text: () => string;
+  key?: () => unknown;
+  set: (t: string) => void; // called inside change()
+}) {
+  let ed: Ed | undefined;
+  createRenderEffect(
+    () => [o.text(), o.key?.()] as const,
+    ([text, key], prev) => {
+      if (prev && key !== prev[1]) {
+        ed?.reset(text);
+      } else if (ed && text !== ed.text()) {
+        ed.setText(text);
+      }
+    },
+  );
+  onCleanup(() => ed?.destroy());
+  return (el: HTMLDivElement) => {
+    ed = mountEditor(el, {
+      doc: untrack(o.text),
+      attrs: o.attrs,
+      placeholder: untrack(() => o.placeholder?.()),
+      onChange: (t) => change(() => o.set(t)),
+    });
   };
 }
 
@@ -1171,16 +1214,19 @@ function Composer() {
       ) : null}
       <input class="csubj" data-c="subject" value={c().subject ?? ''} placeholder="subject" aria-label="Subject" />
       <div class={['editor', { q: c().showQuote }]}>
-        <div class="tint" aria-hidden="true" innerHTML={tint(c().text ?? '')} />
-        <textarea
-          ref={fit(
-            () => c().text,
-            () => (c().showQuote ? 0 : 200),
-          )}
-          data-c="text"
-          placeholder={c().mode === 'new' ? 'write.' : 'reply.'}
-          aria-label="Message"
-          value={c().text ?? ''}
+        <div
+          ref={editor({
+            attrs: { 'data-c': 'text', 'aria-label': 'Message' },
+            placeholder: () => (c().mode === 'new' ? 'write.' : 'reply.'),
+            text: () => c().text ?? '',
+            key: () => S.composer,
+            set: (t) => {
+              if (S.composer) {
+                S.composer.text = t;
+                scheduleDraftSave();
+              }
+            },
+          })}
         />
       </div>
       {c().quoteOf ? (

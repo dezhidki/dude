@@ -1,0 +1,176 @@
+// The writing box: a CodeMirror view showing markdown source, marks kept and dimmed. Framework-free:
+// render.tsx's editor() mounts it in Solid; notes can mount it too. dude's data-* attributes sit on the
+// content element, so the app's key handler and lookups find it as they found the textarea.
+import { history, historyKeymap, insertNewline, isolateHistory, standardKeymap } from '@codemirror/commands';
+import { markdown, markdownLanguage } from '@codemirror/lang-markdown';
+import { HighlightStyle, syntaxHighlighting, syntaxTree } from '@codemirror/language';
+import { Annotation, EditorState, type Range } from '@codemirror/state';
+import {
+  Decoration,
+  type DecorationSet,
+  EditorView,
+  keymap,
+  placeholder,
+  ViewPlugin,
+  type ViewUpdate,
+} from '@codemirror/view';
+import { tags } from '@lezer/highlight';
+import { langFor } from './langs.ts';
+
+export interface EdOpts {
+  doc: string;
+  attrs: Record<string, string>; // on the content element, e.g. { 'data-c': 'text', 'aria-label': 'Message' }
+  placeholder?: string;
+  onChange: (text: string) => void; // user edits only, never for setText/reset
+}
+export interface Ed {
+  view: EditorView;
+  text(): string;
+  setText(t: string): void; // an outside change: the minimal diff(), undoable, no onChange
+  reset(t: string): void; // a new EditorState: fresh undo history, caret at 0
+  focus(pos?: number): void; // focus, optionally put the caret at pos and scroll it into view
+  caret(): number; // the main selection's head
+  destroy(): void;
+}
+
+// What changed from a to b: the common prefix and suffix trimmed (the suffix never overlaps the prefix).
+export function diff(a: string, b: string) {
+  const n = Math.min(a.length, b.length);
+  let s = 0,
+    e = 0;
+  while (s < n && a[s] === b[s]) {
+    s++;
+  }
+  while (e < n - s && a[a.length - 1 - e] === b[b.length - 1 - e]) {
+    e++;
+  }
+  return { from: s, to: a.length - e, insert: b.slice(s, b.length - e) };
+}
+
+const outside = Annotation.define<boolean>(); // setText's changes: not the user's, so no onChange
+
+const style = HighlightStyle.define([
+  { tag: [tags.processingInstruction, tags.meta], color: 'var(--text-3)' },
+  { tag: tags.emphasis, fontStyle: 'italic' },
+  { tag: tags.strong, fontWeight: 'bold' },
+  { tag: tags.heading, fontWeight: 'bold' },
+  { tag: tags.heading1, fontWeight: 'bold', fontSize: '20px' },
+  { tag: tags.heading2, fontWeight: 'bold', fontSize: '17px' },
+  { tag: tags.monospace, fontFamily: 'var(--mono)' },
+  {
+    tag: [
+      tags.keyword,
+      tags.controlKeyword,
+      tags.definitionKeyword,
+      tags.moduleKeyword,
+      tags.operatorKeyword,
+      tags.bool,
+      tags.null,
+      tags.self,
+    ],
+    color: 'var(--hl-kw)',
+  },
+  { tag: [tags.string, tags.special(tags.string), tags.regexp, tags.character], color: 'var(--hl-str)' },
+  { tag: [tags.number, tags.integer, tags.float], color: 'var(--hl-num)' },
+  { tag: [tags.comment, tags.lineComment, tags.blockComment, tags.docComment], color: 'var(--hl-com)' },
+  {
+    tag: [
+      tags.function(tags.variableName),
+      tags.function(tags.propertyName),
+      tags.function(tags.definition(tags.variableName)),
+    ],
+    color: 'var(--hl-fn)',
+  },
+  { tag: [tags.typeName, tags.className, tags.namespace], color: 'var(--hl-type)' },
+  { tag: [tags.tagName, tags.propertyName, tags.attributeName], color: 'var(--hl-tag)' },
+]);
+
+// Whole-line looks: a quote's bar, a code block's background.
+const LINE: Record<string, Decoration> = {
+  Blockquote: Decoration.line({ class: 'cm-q' }),
+  FencedCode: Decoration.line({ class: 'cm-code' }),
+};
+function lineDeco(v: EditorView): DecorationSet {
+  const out: Range<Decoration>[] = [];
+  for (const { from, to } of v.visibleRanges) {
+    syntaxTree(v.state).iterate({
+      from,
+      to,
+      enter: (n) => {
+        const d = LINE[n.name];
+        for (let p = Math.max(n.from, from); d && p <= Math.min(n.to, to); ) {
+          const l = v.state.doc.lineAt(p);
+          out.push(d.range(l.from));
+          p = l.to + 1;
+        }
+      },
+    });
+  }
+  return Decoration.set(out, true); // sorted: a code block inside a quote is entered after the quote's lines
+}
+const lines = ViewPlugin.fromClass(
+  class {
+    decorations: DecorationSet;
+    constructor(v: EditorView) {
+      this.decorations = lineDeco(v);
+    }
+    update(u: ViewUpdate) {
+      if (u.docChanged || u.viewportChanged || syntaxTree(u.startState) !== syntaxTree(u.state)) {
+        this.decorations = lineDeco(u.view);
+      }
+    }
+  },
+  { decorations: (p) => p.decorations },
+);
+
+const eds = new WeakMap<Element, Ed>();
+
+export function mountEditor(parent: HTMLElement, o: EdOpts): Ed {
+  const extensions = [
+    history(),
+    keymap.of([
+      ...historyKeymap,
+      { key: 'Enter', run: insertNewline },
+      ...standardKeymap.filter((b) => b.key !== 'Enter'),
+    ]),
+    // no list continuation, and a pasted link stays the text pasted
+    markdown({ base: markdownLanguage, codeLanguages: langFor, addKeymap: false, pasteURLAsLink: false }),
+    EditorView.lineWrapping,
+    o.placeholder ? placeholder(o.placeholder) : [],
+    EditorView.contentAttributes.of({ spellcheck: 'true', ...o.attrs }),
+    EditorView.updateListener.of((u) => {
+      if (u.docChanged && !u.transactions.some((t) => t.annotation(outside))) {
+        o.onChange(u.state.doc.toString());
+      }
+    }),
+    syntaxHighlighting(style),
+    lines,
+  ];
+  const fresh = (doc: string) => EditorState.create({ doc, extensions });
+  const view = new EditorView({ state: fresh(o.doc), parent });
+  const text = () => view.state.doc.toString();
+  const ed: Ed = {
+    view,
+    text,
+    // an undo step of its own: never merged with the typing just before it
+    setText: (t) =>
+      view.dispatch({ changes: diff(text(), t), annotations: [outside.of(true), isolateHistory.of('full')] }),
+    reset: (t) => view.setState(fresh(t)),
+    focus: (pos) => {
+      view.focus();
+      if (pos !== undefined) {
+        view.dispatch({ selection: { anchor: Math.min(pos, view.state.doc.length) }, scrollIntoView: true });
+      }
+    },
+    caret: () => view.state.selection.main.head,
+    destroy: () => view.destroy(),
+  };
+  eds.set(view.dom, ed);
+  return ed;
+}
+
+// The editor an element belongs to: its content element, or anything inside its .cm-editor.
+export function edOf(el: Element | null | undefined): Ed | undefined {
+  const dom = el?.closest('.cm-editor');
+  return dom ? eds.get(dom) : undefined;
+}

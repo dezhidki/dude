@@ -17,7 +17,67 @@ const STEPS: [string, string, string?, number?][] = [
   ['open', `__key('Enter')`, '.msg', 500],
   ['reply', `__key('r')`, '[data-c="text"]', 300],
   ['write', `__type('[data-c="text"]', 'Thursday works.')`],
-  ['send', `__key('Enter', { ctrlKey: true })`, undefined, 3800],
+  // the writing box is a CodeMirror editor (editor.ts) with the box's data-c on its content element
+  [
+    'editor mounted',
+    `const t = document.querySelector('[data-c="text"]'); if (!document.querySelector('.composer .cm-editor') || !t.classList.contains('cm-content') || t.getAttribute('spellcheck') !== 'true') throw new Error('message box is no editor')`,
+  ],
+  // a redraw (Show Cc) keeps the editor and its caret
+  [
+    'editor no remount',
+    `const e = document.querySelector('.composer .cm-editor'); e.__k = 1; __ed(e).view.dispatch({ selection: { anchor: 3 } }); __key('C', { ctrlKey: true, shiftKey: true })`,
+    '[data-c="cc"]',
+    600, // also past CodeMirror's 500 ms: the next typing is an undo step of its own
+  ],
+  [
+    'editor no remount kept',
+    `const e = document.querySelector('.composer .cm-editor'); if (e.__k !== 1) throw new Error('editor remounted'); if (__ed(e).caret() !== 3) throw new Error('caret at ' + __ed(e).caret())`,
+  ],
+  [
+    'editor undo',
+    `__type('[data-c="text"]', 'undo me'); __key('z', { ctrlKey: true }); if (__val('[data-c="text"]') !== 'Thursday works.') throw new Error('undo gave ' + __val('[data-c="text"]'))`,
+  ],
+  // what goes out is what was typed: a tab, trailing spaces, a blank line, marks
+  [
+    'editor send key',
+    `__type('[data-c="text"]', 'a\\tb  \\n\\n*c* \`d\`'); document.querySelector('[data-c="text"]').focus(); __key('Enter', { ctrlKey: true })`,
+    undefined,
+    3800,
+  ],
+  [
+    'editor sends as typed',
+    `if (!window.__lastSent?.text.startsWith('a\\tb  \\n\\n*c* \`d\`')) throw new Error('sent ' + JSON.stringify(window.__lastSent?.text))`,
+  ],
+  // a forward in place of a reply: the box starts afresh, and undo never brings back the reply's text
+  ['editor swap reply', `__key('r')`, '[data-c="text"]', 300],
+  ['editor swap type', `__type('[data-c="text"]', 'old text'); __key('Escape')`],
+  ['editor swap forward', `__key('f')`, '[data-c="quote"]', 300],
+  [
+    'editor swap',
+    `document.querySelector('[data-c="text"]').focus(); for (let i = 1; i <= 2; i++) { __key('z', { ctrlKey: true }); if (__val('[data-c="text"]').includes('old text')) throw new Error('undo ' + i + ' brought back the reply'); }`,
+  ],
+  ['editor swap discard', `__key('D', { ctrlKey: true, shiftKey: true })`, undefined, 300],
+  // the reply the forward set aside is kept with the conversation: opened again, R brings it back
+  ['editor kept list', `__key('Escape')`, '.row', 300],
+  ['editor kept open', `__key('Enter')`, '.msg', 500],
+  [
+    'editor kept reply',
+    `localStorage.setItem('dude:snippets', JSON.stringify([{ id: 's1', name: 'sig', text: 'XY' }])); __key('r')`,
+    '[data-c="text"]',
+    300,
+  ],
+  // a snippet lands at the caret of a box that isn't focused (Esc, then ;), and the caret ends after it
+  [
+    'editor snippet type',
+    `if (__val('[data-c="text"]') !== 'old text') throw new Error('kept reply not in the box'); __type('[data-c="text"]', 'ab'); __ed(document.activeElement).view.dispatch({ selection: { anchor: 1 } }); __key('Escape')`,
+  ],
+  ['editor snippet pick', `__key(';')`, '.cmd li', 300],
+  ['editor snippet use', `__enter()`, undefined, 300],
+  [
+    'editor snippet at caret',
+    `const v = __val('[data-c="text"]'), at = __ed(document.querySelector('[data-c="text"]')).caret(); if (v !== 'aXYb' || at !== 3) throw new Error(v + ', caret at ' + at)`,
+  ],
+  ['editor snippet discard', `__key('D', { ctrlKey: true, shiftKey: true })`, undefined, 300],
   ['back to list', `__key('Escape')`, '.row', 300],
   ['palette', `__key('k', { ctrlKey: true })`, '.cmd input'],
   ['palette search', `__type('.cmd input', 'star')`, '.cmd li'],
@@ -47,10 +107,7 @@ const STEPS: [string, string, string?, number?][] = [
   ['jump back', `__key('g'); __key('i')`, '.row .dr', 600],
   ['jump reopen', `__click('.row:has(.dr)')`, '.msg', 500],
   ['jump resume', `__key('r')`, '[data-c="text"]', 300],
-  [
-    'jump kept',
-    `if (document.querySelector('[data-c="text"]')?.value !== 'kept reply') throw new Error('reply text lost')`,
-  ],
+  ['jump kept', `if (__val('[data-c="text"]') !== 'kept reply') throw new Error('reply text lost')`],
   ['jump discard', `__key('D', { ctrlKey: true, shiftKey: true }); __key('Escape')`, '.row', 300],
   ['search', `__key('/')`, '.sq', 300],
   [
@@ -78,7 +135,7 @@ const STEPS: [string, string, string?, number?][] = [
   ['compose tab', `__key('Tab')`, undefined, 100],
   [
     'tab lands at start',
-    `const t = document.activeElement; if (t?.dataset.c !== 'text' || t.selectionStart !== 0) throw new Error('caret not at start')`,
+    `const t = document.activeElement; if (t?.dataset.c !== 'text' || __ed(t).caret() !== 0) throw new Error('caret not at start')`,
   ],
   // a long draft: Tab from the subject shows the start of the text, not its end
   ['compose long', `__type('[data-c="text"]', 'line\\n'.repeat(200))`, undefined, 200],
@@ -94,9 +151,23 @@ const STEPS: [string, string, string?, number?][] = [
   ['compose again go', `__key('Enter')`, '[data-c="text"]', 300],
   [
     'compose again kept',
-    `if (!document.querySelector('[data-c="text"]').value.includes('bye')) throw new Error('C replaced the open message')`,
+    `if (!__val('[data-c="text"]').includes('bye')) throw new Error('C replaced the open message')`,
   ],
   ['discard', `__key('D', { ctrlKey: true, shiftKey: true })`, '.row', 300],
+  // Esc in the box leaves a new message, and the editor goes with it
+  ['editor esc compose', `__key('c')`, '[data-c="text"]', 300],
+  [
+    'editor esc',
+    `window.__old = __ed(document.querySelector('[data-c="text"]')); document.querySelector('[data-c="text"]').focus(); __key('Escape')`,
+    '.row',
+    300,
+  ],
+  ['editor esc again', `__key('c')`, '[data-c="text"]', 300],
+  [
+    'editor esc destroyed',
+    `const n = document.querySelectorAll('.cm-editor').length; if (n !== 1 || !window.__old.view.destroyed) throw new Error(n + ' editors, old one ' + (window.__old.view.destroyed ? '' : 'not ') + 'destroyed')`,
+  ],
+  ['editor esc leave', `__key('Escape')`, '.row', 300],
   // RTA: Mod Shift E turns it on, and what goes out has Reply-To = you, To, then the Cc as it is at send time
   ['rta compose', `__key('c')`, '[data-c="to"]', 300],
   [
@@ -489,12 +560,23 @@ window.__enter = () => {
   const el = document.activeElement || document.body;
   if (el.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true })) && el.tagName === 'BUTTON') el.click();
 };
+// a writing box (editor.ts) takes the text as one typed edit, as a user's typing reaches it
 window.__type = (sel, value) => {
   const el = document.querySelector(sel);
   if (!el) throw new Error('no ' + sel);
   el.focus();
+  const ed = window.__ed?.(el);
+  if (ed) {
+    ed.view.dispatch({ changes: { from: 0, to: ed.view.state.doc.length, insert: value }, userEvent: 'input.type' });
+    return;
+  }
   el.value = value;
   el.dispatchEvent(new Event('input', { bubbles: true }));
+};
+window.__val = (sel) => {
+  const el = document.querySelector(sel);
+  const ed = window.__ed?.(el);
+  return ed ? ed.text() : el?.value;
 };
 window.__click = (sel) => {
   const el = document.querySelector(sel);

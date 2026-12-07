@@ -3,6 +3,7 @@
 import { onSettled } from 'solid-js';
 import type { Backend, OutFile, OutMsg, Person } from '../api.ts';
 import { draftDelay, lateFileSave } from '../draft.ts';
+import { edOf } from '../editor.ts';
 import { toHtml } from '../markdown.ts';
 import { quoteTail } from '../quote.ts';
 import { replyRecipients, rtaOf, rtaReplyTo } from '../reply.ts';
@@ -311,11 +312,11 @@ export function leaveCompose(discard?: boolean) {
 export function focusNow(f: string) {
   const el =
     root.querySelector<HTMLInputElement>(`[data-c="${f}"]`) || layer.querySelector<HTMLInputElement>(`[data-c="${f}"]`);
-  if (el) {
-    if (f === 'text') {
-      el.setSelectionRange(0, 0); // first: focus scrolls the pane to the caret
-    }
-    el.focus();
+  const ed = edOf(el);
+  if (ed) {
+    ed.focus(f === 'text' ? 0 : undefined); // the message from its start, scrolled into view
+  } else {
+    el?.focus();
   }
 }
 

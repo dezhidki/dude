@@ -298,6 +298,9 @@ export const ACTIONS = {
 
 function onInput(e: Event) {
   const el = e.target as HTMLInputElement;
+  if (el.isContentEditable) {
+    return; // a writing box (editor.ts): it reports its edits itself
+  }
   if (el.dataset.set) {
     if (el.dataset.set === 'name') {
       if (S.account) {

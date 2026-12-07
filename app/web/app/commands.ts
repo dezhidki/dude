@@ -2,6 +2,7 @@
 
 import { onSettled } from 'solid-js';
 import type { Action, Answer, Folder, Thread } from '../api.ts';
+import { edOf } from '../editor.ts';
 import { dayKey } from '../todos.ts';
 import { parseWhen } from '../when.ts';
 import { act, openSearch, pick, switchSplit, targets, toggle, undo } from './actions.ts';
@@ -1123,12 +1124,12 @@ interface Snippet {
 
 const snippets = () => LS.get<Snippet[]>('snippets', []);
 
+const textBox = () => edOf(root.querySelector('[data-c="text"]') || layer.querySelector('[data-c="text"]'));
+
 function rememberCaret() {
-  const ta =
-    root.querySelector<HTMLTextAreaElement>('[data-c="text"]') ||
-    layer.querySelector<HTMLTextAreaElement>('[data-c="text"]');
-  if (S.composer && ta) {
-    S.composer.caret = ta.selectionStart;
+  const at = textBox()?.caret();
+  if (S.composer && at !== undefined) {
+    S.composer.caret = at;
   }
 }
 
@@ -1180,12 +1181,9 @@ function useSnippet(sn: Snippet) {
   render();
   scheduleDraftSave();
   onSettled(() => {
-    const ta =
-      root.querySelector<HTMLTextAreaElement>('[data-c="text"]') ||
-      layer.querySelector<HTMLTextAreaElement>('[data-c="text"]');
-    if (ta) {
-      ta.focus();
-      ta.setSelectionRange(at + body.length, at + body.length);
+    const ed = textBox();
+    if (ed) {
+      ed.focus(at + body.length); // the box has the text: editor() pushes it in while drawing
       change(() => {
         c.caret = at + body.length;
       });

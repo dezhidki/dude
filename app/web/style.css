@@ -27,6 +27,14 @@
   --ev: #dbe8f8;
   --ev-bar: #3b7ddd;
   --now: #e5534b;
+  /* code in the writing box; AA (4.85:1 or more) on --card */
+  --hl-kw: #a626a4;
+  --hl-str: #3d7a1f;
+  --hl-num: #8a5d00;
+  --hl-com: #6b6863;
+  --hl-fn: #2f5fb3;
+  --hl-type: #0f6e78;
+  --hl-tag: #b8262d;
   --r-s: 2px;
   --r-m: 3px;
   color-scheme: light;
@@ -53,6 +61,13 @@
   --key: #1f1f1f;
   --ev: #1d2a0b;
   --ev-bar: #c8f135;
+  --hl-kw: #c678dd;
+  --hl-str: #98c379;
+  --hl-num: #d19a66;
+  --hl-com: #7f848e;
+  --hl-fn: #61afef;
+  --hl-type: #e5c07b;
+  --hl-tag: #e06c75;
   color-scheme: dark;
 }
 * {
@@ -1505,6 +1520,46 @@ textarea {
   overflow-wrap: anywhere;
   word-break: normal;
   tab-size: 4;
+}
+
+/* the CodeMirror writing box (editor.ts): markdown source, its marks dimmed */
+.editor .cm-editor .cm-content {
+  font: 16px / 24px var(--sans);
+  padding: 10px 0;
+  caret-color: var(--text);
+}
+.editor .cm-editor.cm-focused {
+  outline: none;
+}
+.editor .cm-line {
+  padding: 0;
+}
+.editor .cm-placeholder {
+  color: var(--text-3);
+}
+.composer .editor .cm-content {
+  min-height: 200px;
+}
+.composer .editor.q .cm-content {
+  min-height: 0; /* open quote: no gap between message and quote */
+  padding-bottom: 0;
+}
+.cm-line.cm-q {
+  border-left: 2px solid var(--line-2);
+  padding-left: 1ex;
+  color: var(--text-2);
+}
+.cm-line.cm-code {
+  font-family: var(--mono);
+  font-size: 14px;
+  background: rgba(0, 0, 0, 0.04);
+}
+:root.carbon .cm-line.cm-code {
+  background: rgba(255, 255, 255, 0.05);
+}
+.cm-content ::selection,
+.cm-content::selection {
+  background: rgba(110, 160, 230, 0.35);
 }
 
 /* ---------- Drafts inside a conversation and in the list ---------- */
