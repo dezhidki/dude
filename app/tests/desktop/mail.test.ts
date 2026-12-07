@@ -292,6 +292,15 @@ boxes.INBOX.push(alt2);
 const both = (await mail.search(outlook, 'Both parts')).find((t) => t.subject === 'Both parts') as Thread;
 const [bm] = await mail.thread(outlook, both, { peek: true });
 assert.strictEqual(bm.text.trim(), 'From: A\nSent: today');
+// HTML with no words (a picture): the plain part stays
+reset();
+const pic = msg(43, 'Pic mail', maya, NOW - DAY);
+pic.source = Buffer.from(
+  'From: a@x\r\nTo: b@x\r\nSubject: t\r\nMIME-Version: 1.0\r\nContent-Type: multipart/alternative; boundary=B\r\n\r\n--B\r\nContent-Type: text/plain; charset=utf-8\r\n\r\nsee picture\r\n--B\r\nContent-Type: text/html; charset=utf-8\r\n\r\n<img src="cid:x">\r\n--B--\r\n',
+);
+boxes.INBOX.push(pic);
+const picT = (await mail.search(outlook, 'Pic mail')).find((t) => t.subject === 'Pic mail') as Thread;
+assert.strictEqual((await mail.thread(outlook, picT, { peek: true }))[0].text.trim(), 'see picture');
 
 // Reply-To: kept on received mail (only when the header is there), and set on sent mail and drafts
 reset();

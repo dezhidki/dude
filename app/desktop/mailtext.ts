@@ -74,37 +74,121 @@ function cut(s: string, tag: string): string {
   return closer.exec(s) ? s.slice(0, open) + s.slice(closer.lastIndex) : s;
 }
 
-/** html to text: block tags become newlines, other tags go, entities decode; a <blockquote> line starts with "> " (nested: "> > ") */
+const blocks = new Set([
+  'p',
+  'div',
+  'tr',
+  'td',
+  'th',
+  'li',
+  'ul',
+  'ol',
+  'table',
+  'h1',
+  'h2',
+  'h3',
+  'h4',
+  'h5',
+  'h6',
+  'pre',
+  'hr',
+]);
+
+const decode = (t: string) =>
+  t.replace(/&(#\d+|#x[0-9a-f]+|amp|lt|gt|quot|apos|nbsp);/gi, (_, e: string) => {
+    if (e[0] !== '#') {
+      return e.toLowerCase() === 'nbsp' ? ' ' : entities[e.toLowerCase()];
+    }
+    const cp = e[1].toLowerCase() === 'x' ? Number.parseInt(e.slice(2), 16) : Number(e.slice(1));
+    return cp <= 0x10ffff && (cp < 0xd800 || cp > 0xdfff) ? String.fromCodePoint(cp) : ' ';
+  });
+
+const sameLink = (a: string, b: string) => {
+  const n = (x: string) => x.replace(/^(https?:\/\/|mailto:)/i, '').replace(/\/$/, '');
+  return n(a) === n(b);
+};
+
+/**
+ * html to text, one pass: a block tag ends the line if it has text (so touching blocks give one newline),
+ * <br> always ends it (so <div><br></div> is a blank line), entities decode, a link keeps its address
+ * as "text <url>", a list item starts "- " (or "1. "), and a <blockquote> line starts "> " (nested "> > ").
+ */
 export function htmlText(html: string): string {
+  const lines: string[] = [];
+  const lists: { n: number; ol: boolean }[] = [];
   let depth = 0; // the "> " prefix stops at 8 levels, so a deep pile of tags cannot grow the text without bound
-  const text = cut(cut(html.replace(/<(style|script)\b[\s\S]*?(<\/\1>|$)/gi, ''), 'head'), 'title')
+  let cur = '';
+  let start = true; // nothing yet on this line: source whitespace is dropped
+  let href: { url: string; text: string; line: number } | null = null;
+  const push = (blankOk: boolean) => {
+    const pre = '> '.repeat(Math.min(depth, 8));
+    const blank = cur.replace(/[\s ]/g, '') === '';
+    const line = blank ? pre.trimEnd() : pre + cur;
+    if (blank ? blankOk && lines.length > 0 && lines[lines.length - 1] !== line : true) {
+      lines.push(line);
+    }
+    cur = '';
+    start = true;
+  };
+  const end = () => {
+    if (cur !== '') {
+      push(true);
+    }
+  };
+  const src = cut(cut(html.replace(/<(style|script)\b[\s\S]*?(<\/\1>|$)/gi, ''), 'head'), 'title')
     .slice(0, 1e6) // a cap on the work; [^<>] below is what stops the slow scan on broken tags
-    .replace(/<[^<>]*$/, '')
-    .replace(
-      /<(\/?)(p|div|br|tr|td|th|li|ul|ol|table|h[1-6]|pre|hr|blockquote)\b[^<>]*>/gi,
-      (_, close: string, tag: string) => {
-        if (tag.toLowerCase() === 'blockquote') {
-          depth = Math.max(0, depth + (close ? -1 : 1));
-        }
-        return `\n${'> '.repeat(Math.min(depth, 8))}`;
-      },
-    )
-    .replace(/<[^<>]*>/g, '')
-    .replace(/&(#\d+|#x[0-9a-f]+|amp|lt|gt|quot|apos|nbsp);/gi, (_, e: string) => {
-      if (e[0] !== '#') {
-        return entities[e.toLowerCase()];
+    .replace(/<[^<>]*$/, '');
+  for (const [tok] of src.matchAll(/<[^<>]*>|[^<]+|</g)) {
+    if (tok[0] !== '<' || tok.length === 1) {
+      let t = tok.replace(/[ \t\r\n\f]+/g, ' ');
+      if (start) {
+        t = t.replace(/^ /, '');
       }
-      const cp = e[1].toLowerCase() === 'x' ? Number.parseInt(e.slice(2), 16) : Number(e.slice(1));
-      return cp <= 0x10ffff && (cp < 0xd800 || cp > 0xdfff) ? String.fromCodePoint(cp) : ' ';
-    });
-  // a run of empty lines (or bare "> ") shrinks to one empty line, and none stays right above a quote
-  return text
-    .split('\n')
-    .filter(
-      (l, i, a) => l.replace(/[>\s]/g, '') || (i > 0 && a[i - 1].replace(/[>\s]/g, '') && !a[i + 1]?.startsWith('>')),
-    )
-    .map((l) => (l.replace(/[>\s]/g, '') ? l : ''))
-    .join('\n');
+      if (t) {
+        t = decode(t);
+        cur += t;
+        if (href) {
+          href.text += t;
+        }
+        start = false;
+      }
+      continue;
+    }
+    const m = /^<(\/?)([a-z][a-z0-9]*)/i.exec(tok);
+    if (!m) {
+      continue;
+    }
+    const close = !!m[1];
+    const tag = m[2].toLowerCase();
+    if (tag === 'br') {
+      push(true);
+    } else if (tag === 'a') {
+      if (close) {
+        const text = href?.text.trim();
+        if (href && text && href.line === lines.length && !sameLink(text, href.url)) {
+          cur += ` <${href.url}>`;
+        }
+        href = null;
+      } else {
+        const h = /\bhref\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s>]+))/i.exec(tok);
+        const url = decode(h?.[1] ?? h?.[2] ?? h?.[3] ?? '').trim();
+        href = /^(https?:|mailto:)/i.test(url) ? { url, text: '', line: lines.length } : null;
+      }
+    } else if (tag === 'blockquote') {
+      end();
+      depth = Math.max(0, depth + (close ? -1 : 1));
+    } else if (blocks.has(tag)) {
+      end();
+      if (tag === 'ul' || tag === 'ol') {
+        close ? lists.pop() : lists.push({ n: 0, ol: tag === 'ol' });
+      } else if (tag === 'li' && !close) {
+        const l = lists[lists.length - 1];
+        cur = l?.ol ? `${++l.n}. ` : '- ';
+      }
+    }
+  }
+  end();
+  return lines.join('\n').replace(/ /g, ' ');
 }
 
 const quoteStart = /^\s*(on\b.*\bwrote:|.*\bkirjoitti:|-+\s*original message\s*-+)\s*$/i;

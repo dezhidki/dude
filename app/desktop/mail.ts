@@ -430,7 +430,7 @@ async function parseMsg(m: FetchMessageObject): Promise<Msg> {
       .trim();
   }
   // quoted and forwarded as shown: Outlook's text/plain part is double-spaced, its HTML is not
-  const text = owa ? p.text : p.html ? htmlText(p.html) : p.text;
+  const text = owa || !p.html ? p.text : htmlText(p.html).trim() || p.text; // image-only HTML: the plain part stays
   const un = (p as { list?: { unsubscribe?: Unsub } }).list?.unsubscribe;
   return {
     invite: inv,

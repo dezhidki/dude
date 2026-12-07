@@ -60,12 +60,12 @@ assert.strictEqual(ownText(h('<p>Hello there</p><p>second line</p>Line<br>two'))
 assert.strictEqual(ownText(h('<p>Thanks.</p><p>On Tue, Maya wrote:</p><blockquote>old</blockquote>')), 'Thanks.');
 assert.strictEqual(ownText(h('<p>Ok</p><blockquote>old</blockquote><p>more</p>')), 'Ok more');
 assert.strictEqual(h('a&#99999999;b&#55357;c').replace(/\s/g, ''), 'abc');
-assert.strictEqual(htmlText('<blockquote>old</blockquote><p>new</p>').trim(), '> old\n\nnew');
+assert.strictEqual(htmlText('<blockquote>old</blockquote><p>new</p>').trim(), '> old\nnew');
 assert.strictEqual(
   htmlText(
     '<div class=WordSection1><p class=MsoNormal>Hi,<o:p></o:p></p><p class=MsoNormal><o:p>&nbsp;</o:p></p><p class=MsoNormal>sorry about that.</p><div style="border-top:solid #E1E1E1 1.0pt"><p class=MsoNormal><b>From:</b> A &lt;a@x.fi&gt;<br><b>Sent:</b> 07 December 2026 11:07<br><b>To:</b> B &lt;b@x.fi&gt;</p></div></div>',
   ).trim(),
-  'Hi,\n\nsorry about that.\n\nFrom: A <a@x.fi>\nSent: 07 December 2026 11:07\nTo: B <b@x.fi>',
+  'Hi,\n\nsorry about that.\nFrom: A <a@x.fi>\nSent: 07 December 2026 11:07\nTo: B <b@x.fi>',
 );
 assert.strictEqual(
   htmlText(
@@ -73,6 +73,33 @@ assert.strictEqual(
   ).trim(),
   'Thanks\n\nOn Mon, A wrote:\n> Hi\n> there\n> > older',
 );
+// touching blocks give one newline; an empty block gives one blank line
+const T = (x: string) => htmlText(x);
+assert.strictEqual(T('<div>a</div><div>b</div>'), 'a\nb');
+assert.strictEqual(
+  T('<p class=MsoNormal>a</p>\n<p class=MsoNormal><o:p>&nbsp;</o:p></p>\n<p class=MsoNormal>b</p>'),
+  'a\n\nb',
+);
+assert.strictEqual(
+  T('<div>a</div><div><br></div><div>b</div><div><br></div><div><br></div><div>c</div>'),
+  'a\n\nb\n\nc',
+);
+// a quoted mail keeps its paragraph break as a bare > line
+assert.strictEqual(T('<blockquote>Hi<br><br>Second</blockquote>'), '> Hi\n>\n> Second');
+assert.strictEqual(
+  T('x<blockquote>a<blockquote>b<br><br>c</blockquote></blockquote>y'),
+  'x\n> a\n> > b\n> >\n> > c\ny',
+);
+// links keep their address unless the text is the address; lists keep bullets
+assert.strictEqual(
+  T('<p>See <a href="https://x.fi/a?b=1&amp;c=2">the page</a> now</p>'),
+  'See the page <https://x.fi/a?b=1&c=2> now',
+);
+assert.strictEqual(
+  T('<a href="https://x.fi/">https://x.fi</a> <a href="#top">up</a> <a href="mailto:a@x.fi">a@x.fi</a>'),
+  'https://x.fi up a@x.fi',
+);
+assert.strictEqual(T('<ul><li>one</li><li>two</li></ul><ol><li>x</li><li>y</li></ol>'), '- one\n- two\n1. x\n2. y');
 for (const bad of [
   `</title>${'<title '.repeat(100000)}`,
   `</head>${'<head '.repeat(100000)}`,
@@ -83,6 +110,10 @@ for (const bad of [
   '<blockquote>a</blockquote>'.repeat(100000),
   '</blockquote>'.repeat(100000),
   `${'<blockquote>'.repeat(2000)}x<br>y`,
+  '<a href="x">'.repeat(100000),
+  '<li>'.repeat(100000),
+  '<a href="http://x">t</a>'.repeat(50000),
+  '<div><br></div>'.repeat(100000),
 ]) {
   const t0 = Date.now();
   htmlText(bad);
