@@ -92,7 +92,7 @@ function toHtml(text: unknown): string {
         q.push(lines[i++].replace(/^> ?/, ''));
       }
       out.push(
-        `<blockquote type="cite" style="margin:0 0 0 .8ex;border-left:2px solid #ccc;padding-left:1ex;color:#555">${toHtml(q.join('\n'))}</blockquote>`,
+        `<blockquote style="margin:0 0 0 .8ex;border-left:2px solid #ccc;padding-left:1ex;color:#555">${toHtml(q.join('\n'))}</blockquote>`,
       );
       continue;
     }

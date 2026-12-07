@@ -36,10 +36,18 @@ import { closeThread, lastRealIndex } from './thread.ts';
 
 export const meAddr = () => (S.account?.email || '').toLowerCase();
 
+// A composer that r, f or C replaces goes the way Esc takes a reply: kept as a draft, or dropped if blank.
+function leaveOld() {
+  if (S.composer && S.screen !== 'compose') {
+    stashReply();
+  }
+}
+
 export function startCompose(mode: Composer['mode']) {
   if (mode === 'new') {
     M.back = S.screen === 'compose' ? M.back : { screen: S.screen, open: S.open, msgs: S.msgs };
     const c = M.draft || { mode, to: '', cc: '', subject: '', text: sigBlock() };
+    leaveOld();
     S.composer = c;
     M.draft = null;
     S.screen = 'compose';
@@ -49,6 +57,7 @@ export function startCompose(mode: Composer['mode']) {
   }
   const di = S.msgs.findIndex((x) => x.draft);
   if (di >= 0 && mode !== 'forward') {
+    leaveOld();
     return resumeDraft(di); // a reply is already drafted here
   }
   const f = S.msgs[S.focus];
@@ -86,6 +95,7 @@ export function startCompose(mode: Composer['mode']) {
     showQuote: mode === 'forward',
   };
   c.quote = quoteText(c);
+  leaveOld();
   S.composer = c;
   if (mode === 'forward') {
     forwardFiles(S.composer as Composer, m); // the store's copy: writes to `c` would not draw
@@ -172,15 +182,13 @@ async function saveDraftNow(c: Composer | null) {
     c.savedAt = Date.now();
   });
   try {
-    const body = c.text + quoted(c);
     const r = await B.saveDraft({
       to: c.to,
       cc: c.cc || '',
       bcc: c.bcc || '',
       files: (c.files || []).filter((f) => !f.loading),
       subject: c.subject,
-      text: body,
-      html: toHtml(body),
+      ...outgoing(c),
       inReplyTo: c.inReplyTo,
       references: c.references,
       fromName: S.account?.name || '',
@@ -340,6 +348,16 @@ function quoteText(c: Composer) {
 
 export const quoted = (c: Composer) => quoteTail(c.quote);
 
+// The mail as it goes out. A reply's quote is wrapped as Gmail wraps it, so mail apps fold it; your own > lines and a forward's part stay in view.
+const outgoing = (c: Composer) => {
+  const q = quoted(c),
+    qh = q ? toHtml(q) : '';
+  return {
+    text: c.text + q,
+    html: toHtml(c.text) + (qh && c.mode !== 'forward' ? `<div class="gmail_quote">${qh}</div>` : qh),
+  };
+};
+
 const filesLoading = (c: Composer) => (c.files || []).some((f) => f.loading);
 
 export function sendComposer(done?: boolean) {
@@ -359,15 +377,14 @@ export function sendComposer(done?: boolean) {
   const domain = meAddr().split('@')[1] || 'dude.local';
   const messageId = `<dude.${Date.now().toString(36)}.${Math.random().toString(36).slice(2, 10)}@${domain}>`;
   learnMyName(S.msgs.map((m) => ({ from: m.from, to: [...(m.to || []), ...(m.cc || [])] })));
-  const body = c.text + quoted(c);
+  const out = outgoing(c);
   const msg: OutMsg = {
     to: c.to,
     cc: c.cc || '',
     bcc: c.bcc || '',
     files: c.files || [],
     subject: c.subject,
-    text: body,
-    html: toHtml(body),
+    ...out,
     inReplyTo: c.inReplyTo,
     references: c.references,
     messageId,
@@ -394,8 +411,8 @@ export function sendComposer(done?: boolean) {
     cc: parse(c.cc),
     date: Date.now(),
     subject: c.subject,
-    text: body,
-    html: msg.html,
+    text: out.text,
+    html: out.html,
     references: [c.references, c.inReplyTo].filter(Boolean).join(' '),
     attachments: (c.files || []).map((f) => ({ filename: f.name, size: f.size as number, type: f.type })),
   };
@@ -504,7 +521,7 @@ export function sendLater(at: number) {
         cc: c.cc || '',
         bcc: c.bcc || '',
         subject: c.subject,
-        text: c.text + quoted(c),
+        ...outgoing(c),
         inReplyTo: c.inReplyTo,
         references: c.references,
       },

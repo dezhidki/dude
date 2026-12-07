@@ -358,6 +358,16 @@ const STEPS: [string, string, string?, number?][] = [
   ['quote fold', `__click('.composer .dots')`, undefined, 200],
   ['quote folded', `if (document.querySelector('[data-c="quote"]')) throw new Error('quote not folded')`],
   ['quote discard', `__click('[data-a="discard"]')`, undefined, 300],
+  // your own > lines stay in view in the sent copy; only the reply's quote is the folded part
+  ['mine reply', `__click('.msg.open[data-m="0"] [data-a="reply"]')`, '[data-c="text"]', 300],
+  ['mine write', `__type('[data-c="text"]', 'see below\\n> mine')`],
+  ['mine send', `__key('Enter', { ctrlKey: true })`, undefined, 300],
+  [
+    'mine shown',
+    `const b = [...document.querySelectorAll('.msg.open .body')].pop(), s = b?.querySelector('iframe')?.srcdoc ?? ''; const d = new DOMParser().parseFromString(s, 'text/html'), bq = [...d.querySelectorAll('blockquote')].find((x) => x.textContent.includes('mine')), gq = d.querySelector('.gmail_quote'); if (!bq) throw new Error('own quote lost'); if (bq.closest('.gmail_quote, [type=cite]')) throw new Error('own quote under the fold'); if (!gq?.textContent.includes('wrote:')) throw new Error('reply quote not marked for the fold')`,
+    undefined,
+    3500,
+  ],
   // a forward starts with the quote open, in a box you can edit
   ['forward list', `__key('Escape')`, '.row', 300],
   [
