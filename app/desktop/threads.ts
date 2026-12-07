@@ -120,7 +120,9 @@ export function groupAcross(rows: (Item & { folder: string })[], rank: (folder: 
   const root = roots(rows, (m) => `${m.folder}|${m.uid}`);
   const map = new Map<string, (Item & { folder: string })[]>();
   for (const m of rows) {
-    map.set(root(m), [...(map.get(root(m)) || []), m]);
+    const k = root(m);
+    map.set(k, map.get(k) || []);
+    map.get(k)?.push(m);
   }
   return [...map.values()]
     .map((ms) => {
