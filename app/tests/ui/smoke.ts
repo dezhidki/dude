@@ -469,7 +469,7 @@ const STEPS: [string, string, string?, number?][] = [
   ['quote older', `__click('.msg.mrow[data-m="0"]')`, '.msg.open[data-m="0"]', 300],
   ['quote older reply', `__click('.msg.open[data-m="0"] [data-a="reply"]')`, '.composer .dots', 300],
   // a reply's quote starts folded; Tab from the message box opens it and goes in, Shift Tab comes back
-  ['quote tab', `document.querySelector('[data-c="text"]').focus(); __key('Tab')`, '[data-c="quote"]', 200],
+  ['quote tab', `document.querySelector('[data-c="text"]').focus(); __key('Tab')`, '[data-c="quote"].cm-content', 200],
   [
     'quote focused',
     `if (document.activeElement?.dataset.c !== 'quote') throw new Error('Tab did not focus the quote'); __key('Tab', { shiftKey: true })`,
@@ -479,7 +479,11 @@ const STEPS: [string, string, string?, number?][] = [
   ['quote shift tab', `if (document.activeElement?.dataset.c !== 'text') throw new Error('Shift Tab did not go back')`],
   [
     'quote is older',
-    `const b = document.querySelector('.msg.open[data-m="0"] .body').textContent.trim().slice(0, 20); if (!b || !document.querySelector('[data-c="quote"]').value.includes(b)) throw new Error('reply quotes the wrong mail')`,
+    `const b = document.querySelector('.msg.open[data-m="0"] .body').textContent.trim().slice(0, 20); if (!b || !__val('[data-c="quote"]').includes(b)) throw new Error('reply quotes the wrong mail')`,
+  ],
+  [
+    'quote looks quoted',
+    `if (!document.querySelector('.cquote .cm-q')) throw new Error('reply quote has no quoted line')`,
   ],
   [
     'quote seamless',
@@ -509,7 +513,7 @@ const STEPS: [string, string, string?, number?][] = [
   ['forward quote', `__key('f')`, '[data-c="quote"]', 300],
   [
     'forward is forward',
-    `if (!/Forwarded message/.test(document.querySelector('[data-c="quote"]').value)) throw new Error('forward shows no quote')`,
+    `if (!/Forwarded message/.test(__val('[data-c="quote"]'))) throw new Error('forward shows no quote')`,
   ],
   ['forward edit', `__type('[data-c="quote"]', 'only this part.')`],
   ['forward text', `__type('[data-c="text"]', 'one short line.')`, undefined, 100],
@@ -519,10 +523,7 @@ const STEPS: [string, string, string?, number?][] = [
   ],
   ['forward fold', `__click('.composer .dots')`, undefined, 100],
   ['forward reopen', `__click('.composer .dots')`, '[data-c="quote"]', 100],
-  [
-    'forward edit kept',
-    `if (document.querySelector('[data-c="quote"]').value !== 'only this part.') throw new Error('fold lost the edit')`,
-  ],
+  ['forward edit kept', `if (__val('[data-c="quote"]') !== 'only this part.') throw new Error('fold lost the edit')`],
   [
     'forward file listed',
     `if (!document.querySelector('.cfile')?.textContent.includes('ridge.jpg') || document.querySelectorAll('.cfile').length !== 3) throw new Error('forward carries not all files')`,

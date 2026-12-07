@@ -1245,15 +1245,19 @@ function Composer() {
             …
           </button>
           {c().showQuote ? (
-            <textarea
-              ref={fit(
-                () => c().quote,
-                () => 0,
-              )}
+            <div
               class="cquote"
-              data-c="quote"
-              aria-label="Quoted text"
-              value={c().quote ?? ''}
+              ref={editor({
+                attrs: { 'data-c': 'quote', 'aria-label': 'Quoted text' },
+                text: () => c().quote ?? '',
+                key: () => S.composer,
+                set: (t) => {
+                  if (S.composer) {
+                    S.composer.quote = t;
+                    scheduleDraftSave();
+                  }
+                },
+              })}
             />
           ) : null}
         </>
