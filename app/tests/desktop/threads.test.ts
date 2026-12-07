@@ -1,6 +1,6 @@
 // Run: node tests/desktop/threads.test.ts
 import assert from 'node:assert';
-import { chainIds, group, type Item } from '../../desktop/threads.ts';
+import { chainIds, group, groupAcross, type Item } from '../../desktop/threads.ts';
 
 const m = (uid: number, messageId: string, headers: string, subject = 'Same subject', date = uid) =>
   ({
@@ -34,5 +34,21 @@ assert.strictEqual(
     .join(),
   '1,2,3',
 );
+
+const rank = (f: string) => ({ INBOX: 0, Archive: 2, Sent: 3 })[f] ?? 9;
+const across = groupAcross(
+  [
+    { ...m(5, '<a@x>', ''), folder: 'INBOX', date: 5 },
+    { ...m(5, '<b@x>', 'In-Reply-To: <a@x>'), folder: 'Sent', date: 6 },
+    { ...m(9, '<c@x>', ''), folder: 'Archive', date: 3 },
+  ],
+  rank,
+);
+assert.strictEqual(across.length, 2);
+assert.strictEqual(across[0].folder, 'INBOX');
+assert.deepStrictEqual(across[0].uids, [5]);
+assert.strictEqual(across[0].count, 2); // same uid, other folder: not the same message
+assert.strictEqual(across[0].id, 'INBOX:5');
+assert.strictEqual(across[1].folder, 'Archive');
 
 console.log('threads ok');

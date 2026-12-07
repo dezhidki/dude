@@ -42,9 +42,10 @@ export function chainIds(raw: Buffer | string | undefined): string[] {
   return ids;
 }
 
-// Conversations: Gmail's thread id when there is one, else messages joined through their reply
-// chains (union-find). Unrelated mails that only share a subject stay separate.
-export function group(msgs: Item[], folder: string): Thread[] {
+// Union-find over messages: returns each message's conversation root. `idOf` names a message
+// (uid within one folder, folder|uid across folders). Gmail's thread id when there is one, else
+// Message-ID plus reply chain.
+function roots<T extends Item>(msgs: T[], idOf: (m: T) => string): (m: T) => string {
   const parent = new Map<string, string>();
   const find = (x: string) => {
     while (parent.get(x) !== x) {
@@ -67,7 +68,7 @@ export function group(msgs: Item[], folder: string): Thread[] {
     }
   };
   for (const m of msgs) {
-    const self = add(`uid:${m.uid}`);
+    const self = add(idOf(m));
     if (m.threadId) {
       union(self, `gm:${m.threadId}`);
     } else {
@@ -79,9 +80,16 @@ export function group(msgs: Item[], folder: string): Thread[] {
       }
     }
   }
+  return (m) => find(idOf(m));
+}
+
+// Conversations: Gmail's thread id when there is one, else messages joined through their reply
+// chains. Unrelated mails that only share a subject stay separate.
+export function group(msgs: Item[], folder: string): Thread[] {
+  const root = roots(msgs, (m) => `uid:${m.uid}`);
   const map = new Map<string, Item & { folder: string; uids: number[]; count: number }>();
   for (const m of msgs) {
-    const k = find(`uid:${m.uid}`);
+    const k = root(m);
     const t = map.get(k);
     if (!t) {
       map.set(k, { ...m, folder, uids: [m.uid], count: 1 });
@@ -103,5 +111,39 @@ export function group(msgs: Item[], folder: string): Thread[] {
   }
   return [...map.values()]
     .map(({ chain, ...t }) => ({ ...t, id: `${folder}:${t.uids.join(',')}` }))
+    .sort((a, b) => b.date - a.date);
+}
+
+// Search results from many folders: one row per conversation, kept in its lowest-rank folder.
+// `count` is distinct Message-IDs, so a mail filed in two folders counts once.
+export function groupAcross(rows: (Item & { folder: string })[], rank: (folder: string) => number): Thread[] {
+  const root = roots(rows, (m) => `${m.folder}|${m.uid}`);
+  const map = new Map<string, (Item & { folder: string })[]>();
+  for (const m of rows) {
+    map.set(root(m), [...(map.get(root(m)) || []), m]);
+  }
+  return [...map.values()]
+    .map((ms) => {
+      const folder = ms.reduce((a, m) => (rank(m.folder) < rank(a) ? m.folder : a), ms[0].folder);
+      const newest = ms.reduce((a, m) => (m.date > a.date ? m : a));
+      const uids = ms.filter((m) => m.folder === folder).map((m) => m.uid);
+      const atts: FileInfo[] = [];
+      for (const x of ms.flatMap((m) => m.atts || [])) {
+        if (!atts.some((y) => y.name === x.name)) {
+          atts.push(x);
+        }
+      }
+      const { chain, ...t } = newest;
+      return {
+        ...t,
+        folder,
+        uids,
+        id: `${folder}:${uids.join(',')}`,
+        count: new Set(ms.map((m) => m.messageId || `${m.folder}|${m.uid}`)).size,
+        unread: ms.some((m) => m.unread),
+        starred: ms.some((m) => m.starred),
+        atts: atts.slice(0, 8),
+      };
+    })
     .sort((a, b) => b.date - a.date);
 }
