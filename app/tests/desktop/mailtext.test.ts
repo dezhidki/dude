@@ -61,4 +61,12 @@ assert.strictEqual(ownText(h('<p>Thanks.</p><p>On Tue, Maya wrote:</p><blockquot
 assert.strictEqual(ownText(h('<p>Ok</p><blockquote>old</blockquote><p>more</p>')), 'Ok more');
 assert.strictEqual(h('a&#99999999;b&#55357;c').replace(/\s/g, ''), 'abc');
 assert.strictEqual(htmlText('<blockquote>old</blockquote><p>new</p>').replace(/\s+/g, ' ').trim(), 'old new');
+for (const bad of ['<'.repeat(200000), '<p '.repeat(100000)]) {
+  const t0 = Date.now();
+  htmlText(bad);
+  assert.ok(Date.now() - t0 < 200, 'broken tags are fast');
+}
+assert.strictEqual(htmlText('<p>a</p>\n\n<table><tr><td>b</td></tr></table><p>c</p>').includes('\n\n\n'), false);
+assert.strictEqual(htmlText('<html><head><title>Page</title></head><body>Hi</body></html>').trim(), 'Hi');
+assert.strictEqual(htmlText('it&apos;s &#x27;ok&#x27; &#xD800;|&#x110000;'), "it's 'ok'  | ");
 console.log('ok');
