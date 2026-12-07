@@ -2,6 +2,9 @@
 // (with simple colouring), > quotes, - / * / 1. lists, # headings, [text](url) and bare links.
 // toHtml() gives email-safe HTML (inline styles only, as mail apps drop <style>); tint() gives the
 // writing box's live colouring. Also loaded by markdown.test.js.
+import { highlightTree, tagHighlighter, tags } from '@lezer/highlight';
+import { langFor } from './langs.ts';
+
 const ESC: Record<string, string> = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' };
 const esc = (s: unknown) => String(s).replace(/[&<>"]/g, (c) => ESC[c] as string);
 
@@ -65,6 +68,50 @@ function inline(s: string) {
   );
 }
 
+const hl = tagHighlighter([
+  {
+    tag: [
+      tags.keyword,
+      tags.controlKeyword,
+      tags.definitionKeyword,
+      tags.moduleKeyword,
+      tags.operatorKeyword,
+      tags.bool,
+      tags.null,
+      tags.self,
+    ],
+    class: C.kw,
+  },
+  { tag: [tags.string, tags.special(tags.string), tags.regexp, tags.character], class: C.str },
+  { tag: [tags.number, tags.integer, tags.float], class: C.num },
+  { tag: [tags.comment, tags.lineComment, tags.blockComment, tags.docComment], class: C.com },
+  {
+    tag: [
+      tags.function(tags.variableName),
+      tags.function(tags.propertyName),
+      tags.function(tags.definition(tags.variableName)),
+    ],
+    class: C.fn,
+  },
+  { tag: [tags.typeName, tags.className, tags.namespace], class: '#e5c07b' },
+  { tag: [tags.tagName, tags.propertyName, tags.attributeName], class: '#e06c75' },
+]);
+
+// Colours code of a known language with its Lezer parse; other languages get highlight().
+function colour(code: string, info: string) {
+  const lang = langFor(info);
+  if (!lang) {
+    return highlight(code);
+  }
+  let out = '',
+    at = 0;
+  highlightTree(lang.parser.parse(code), hl, (from, to, color) => {
+    out += `${esc(code.slice(at, from))}<span style="color:${color}">${esc(code.slice(from, to))}</span>`;
+    at = to;
+  });
+  return out + esc(code.slice(at));
+}
+
 function toHtml(text: unknown): string {
   const lines = String(text || '')
     .replace(/\r\n/g, '\n')
@@ -82,7 +129,7 @@ function toHtml(text: unknown): string {
       }
       i++;
       out.push(
-        `<pre style="font-family:Menlo,Consolas,monospace;font-size:13px;line-height:1.5;background:#282c34;color:#abb2bf;border-radius:6px;padding:12px 14px;overflow-x:auto;white-space:pre"><code>${highlight(body.join('\n'))}</code></pre>`,
+        `<pre style="font-family:Menlo,Consolas,monospace;font-size:13px;line-height:1.5;background:#282c34;color:#abb2bf;border-radius:6px;padding:12px 14px;overflow-x:auto;white-space:pre"><code>${colour(body.join('\n'), fence[1])}</code></pre>`,
       );
       continue;
     }

@@ -19,4 +19,28 @@ assert.match(h, /<a href="https:\/\/a.fi\/x">https:\/\/a.fi\/x<\/a>\./);
 assert.doesNotMatch(toHtml('<script>alert(1)</script>'), /<script/);
 assert.doesNotMatch(toHtml('2 * 3 * 4'), /<i>/);
 assert.ok(tint('a **b** c').replace(/<[^>]+>/g, '') === 'a **b** c\n', 'tint keeps the text');
+// known language: Lezer colours, One Dark on #282c34
+const js = toHtml('```js\nconst a = "s"; // c\nf(1)\n```');
+assert.match(js, /background:#282c34/);
+assert.match(js, /<span style="color:#c678dd">const<\/span>/);
+assert.match(js, /<span style="color:#98c379">&quot;s&quot;<\/span>/);
+assert.match(js, /<span style="color:#7f848e">\/\/ c<\/span>/);
+assert.match(js, /<span style="color:#d19a66">1<\/span>/);
+// escaping inside highlighted code
+const html = toHtml('```html\n<script>alert("x&y")</script>\n```');
+assert.doesNotMatch(html, /<script/);
+assert.match(html, /&lt;/);
+assert.match(html, /&amp;y/);
+// the text of the code is all there, in order, once tags are stripped
+const plain = (s: string) =>
+  s
+    .replace(/<[^>]+>/g, '')
+    .replace(/&lt;/g, '<')
+    .replace(/&gt;/g, '>')
+    .replace(/&quot;/g, '"')
+    .replace(/&amp;/g, '&');
+assert.ok(plain(html).includes('<script>alert("x&y")</script>'));
+// unknown or missing language: today's generic highlight()
+assert.match(toHtml('```nope\nif x\n```'), /<span style="color:#c678dd">if<\/span>/);
+assert.match(toHtml('```\nif x\n```'), /<span style="color:#c678dd">if<\/span>/);
 console.log('markdown ok');
