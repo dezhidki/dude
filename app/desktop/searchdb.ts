@@ -19,7 +19,7 @@ export interface FolderState {
   total: number;
 }
 
-export const SCHEMA = 1;
+export const SCHEMA = 2;
 
 // Same safe-name rule as `cacheFile` in mail.ts.
 export const dbFile = (dir: string, email: string) =>
@@ -40,6 +40,14 @@ export function gLabel(l: string): string {
   return s === 'draft' ? 'drafts' : s;
 }
 
+// ' maya isomottonen maya example edu': folded words, each led by a space, for word-start LIKE.
+const wordKey = (s: string) =>
+  ` ${s
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, ' ')
+    .trim()}`;
 const join = (ls: string[]) => (ls.length ? `|${ls.join('|')}|` : '');
 const who = (p: { name: string; address: string }) => `${p.name} ${p.address}`.trim();
 
@@ -74,7 +82,7 @@ export class SearchDb {
   }
 
   private reset() {
-    for (const t of ['meta', 'msgs', 'short', 'body', 'folders', 'spent']) {
+    for (const t of ['meta', 'msgs', 'short', 'body', 'folders', 'spent', 'people']) {
       this.db.exec(`DROP TABLE IF EXISTS ${t}`);
     }
   }
@@ -93,6 +101,7 @@ export class SearchDb {
         tokenize='unicode61 remove_diacritics 2');
       CREATE TABLE folders(
         folder TEXT PRIMARY KEY, validity TEXT, low INTEGER, high INTEGER, modseq TEXT, done INTEGER, total INTEGER);
+      CREATE TABLE people(address TEXT PRIMARY KEY, name TEXT, key TEXT, n INTEGER);
       CREATE TABLE spent(day TEXT PRIMARY KEY, bytes INTEGER);
       INSERT INTO meta VALUES('schema', '${SCHEMA}');
     `);
@@ -158,6 +167,18 @@ export class SearchDb {
           r.atts.map((a) => a.name).join(' '),
         );
         this.run('INSERT INTO body(rowid, text) VALUES(?,?)', id, r.text);
+        for (const p of [r.from, ...r.to]) {
+          if (p.address) {
+            this.run(
+              `INSERT INTO people(address, name, key, n) VALUES(?,?,?,1) ON CONFLICT(address) DO UPDATE SET n=n+1,
+                name=CASE WHEN excluded.name != '' THEN excluded.name ELSE name END,
+                key=CASE WHEN excluded.name != '' THEN excluded.key ELSE key END`,
+              p.address.toLowerCase(),
+              p.name,
+              wordKey(who(p)),
+            );
+          }
+        }
       }
     });
   }
@@ -259,7 +280,11 @@ export class SearchDb {
     // col: an FTS column of `short`, or '' for all of them and the mail text too.
     const words = (neg: boolean, v: string, col: string, likeCols: string[]) => {
       if (v.length < 3) {
-        const l = likeCols.map((c) => `${c} LIKE ? ESCAPE '\\'`);
+        const l = likeCols.map((c) =>
+          c.startsWith('short:')
+            ? `id IN (SELECT rowid FROM short WHERE ${c.slice(6)} LIKE ? ESCAPE '\\')`
+            : `${c} LIKE ? ESCAPE '\\'`,
+        );
         const hit = `(${l.join(' OR ')}`;
         if (col) {
           return add(neg, `${hit})`, ...l.map(() => `%${like(v)}%`));
@@ -297,20 +322,25 @@ export class SearchDb {
         continue;
       }
       if (!k) {
-        words(neg, v, '', ['subject', ...names, 'people']);
+        words(neg, v, '', ['subject', ...names, 'short:recips', 'short:files']);
       } else if (k === 'from') {
         words(neg, v, 'sender', names);
       } else if (k === 'to' || k === 'cc' || k === 'bcc') {
-        words(neg, v, 'recips', ['people']);
+        words(neg, v, 'recips', ['short:recips']);
       } else if (k === 'subject') {
         words(neg, v, 'subject', ['subject']);
       } else if (k === 'filename') {
-        words(neg, v, 'files', ['atts']);
+        words(neg, v, 'files', ['short:files']);
       } else if (k === 'domain') {
         const d = like(v.replace(/^@/, ''));
         add(neg, `(from_addr LIKE ? ESCAPE '\\' OR from_addr LIKE ? ESCAPE '\\')`, `%@${d}`, `%.${d}`);
       } else if (k === 'is') {
-        const f = { unread: 'unread=1', read: 'unread=0', starred: 'starred=1', list: 'list=1' }[v.toLowerCase()];
+        const f = new Map([
+          ['unread', 'unread=1'],
+          ['read', 'unread=0'],
+          ['starred', 'starred=1'],
+          ['list', 'list=1'],
+        ]).get(v.toLowerCase());
         if (f) {
           add(neg, f);
         }
@@ -396,22 +426,14 @@ export class SearchDb {
   }
 
   // Senders and recipients whose name or address has a word starting with q, most mails first.
+  // Counts only grow (a drop does not lower them): good enough for ranking.
   people(q: string, limit = 8): Person[] {
-    const fold = (s: string) => s.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
-    const k = fold(q.trim());
-    const start = (s: string) =>
-      fold(s)
-        .split(/[^a-z0-9]+/)
-        .some((w) => w.startsWith(k));
+    const k = wordKey(q).trim();
     return this.all<Person>(
-      `SELECT max(name) AS name, address FROM (
-         SELECT from_name AS name, from_addr AS address FROM msgs
-         UNION ALL SELECT json_extract(j.value, '$.name'), json_extract(j.value, '$.address')
-           FROM msgs, json_each(msgs.people) j)
-       WHERE address != '' GROUP BY lower(address) ORDER BY count(*) DESC`,
-    )
-      .filter((p) => start(`${p.name} ${p.address}`))
-      .slice(0, limit);
+      `SELECT name, address FROM people ${k ? "WHERE key LIKE ? ESCAPE '\\'" : ''} ORDER BY n DESC LIMIT ?`,
+      ...(k ? [`% ${k.replace(/[\\%_]/g, '\\$&')}%`] : []),
+      limit,
+    );
   }
 
   close() {

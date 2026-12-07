@@ -178,6 +178,11 @@ fs.rmSync(dir, { recursive: true });
   ]) {
     assert.doesNotThrow(() => q.query(odd, o), odd);
   }
+  for (const w of ['ad', 'na', 'to:ad', 'filename:ty', 'filename:si', 'ty']) {
+    assert.deepStrictEqual(ids(w), [], w);
+  }
+  assert.deepStrictEqual(ids('filename:po'), ['Poster v2']);
+  assert.deepStrictEqual(ids('to:ma'), ['Re: Poster v2']);
   assert.strictEqual(count(q), 6);
   const first = q.query('poster', o).rows.find((x) => x.folder === 'INBOX') as Row;
   assert.strictEqual(first.key, '<p@x>');
@@ -193,6 +198,9 @@ fs.rmSync(dir, { recursive: true });
   assert.strictEqual(q.people('ma')[0]?.address, 'maya@example.edu');
   assert.strictEqual(q.people('iso')[0]?.address, 'maya@example.edu');
   assert.strictEqual(q.people('xyz').length, 0);
+  assert.strictEqual(q.people('exa')[0]?.address, 'maya@example.edu');
+  assert.strictEqual(q.people('mple').length, 0);
+  assert.strictEqual(q.people('')[0]?.address, 'me@home.net');
   assert.ok(q.people('').length >= 3);
   q.close();
 }
