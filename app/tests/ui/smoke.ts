@@ -97,6 +97,35 @@ const STEPS: [string, string, string?, number?][] = [
     `if (!document.querySelector('[data-c="text"]').value.includes('bye')) throw new Error('C replaced the open message')`,
   ],
   ['discard', `__key('D', { ctrlKey: true, shiftKey: true })`, '.row', 300],
+  // RTA: Mod Shift E turns it on, and what goes out has Reply-To = you, To, then the Cc as it is at send time
+  ['rta compose', `__key('c')`, '[data-c="to"]', 300],
+  [
+    'rta to',
+    `__type('[data-c="to"]', 'sam@y.fi'); __key('C', { ctrlKey: true, shiftKey: true })`,
+    '[data-c="cc"]',
+    200,
+  ],
+  [
+    'rta cc',
+    `__type('[data-c="cc"]', 'kim@z.fi'); __type('[data-c="to"]', 'sam@y.fi'); __type('[data-c="subject"]', 'rta'); __key('E', { ctrlKey: true, shiftKey: true })`,
+    '[data-a="rta"].on',
+    200,
+  ],
+  [
+    'rta toast',
+    `if (!document.querySelector('#toast')?.textContent.includes('replies go to all.')) throw new Error('no rta toast')`,
+  ],
+  ['rta cc change', `__type('[data-c="cc"]', 'kim@z.fi, lee@z.fi')`],
+  ['rta send', `__key('Enter', { ctrlKey: true })`, undefined, 3800],
+  [
+    'rta sent',
+    `const r = window.__lastSent?.replyTo; if (r !== 'you@example.edu, sam@y.fi, kim@z.fi, lee@z.fi') throw new Error('Reply-To ' + r)`,
+  ],
+  ['rta back to list', `if (document.querySelector('[data-c="to"]')) __key('Escape')`, '.row', 300],
+  [
+    'rta no composer',
+    `const n = document.querySelectorAll('#toast > div').length; __key('E', { ctrlKey: true, shiftKey: true }); if (document.querySelectorAll('#toast > div').length !== n) throw new Error('toast with no composer')`,
+  ],
   ['day beside mail', `__key('0')`, '.cal-pane', 400],
   ['week', `__key('2')`, '.wk', 400],
   ['new event', `__key('b')`, '[data-e="title"]', 300],

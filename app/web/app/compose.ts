@@ -5,6 +5,7 @@ import type { Backend, OutFile, OutMsg, Person } from '../api.ts';
 import { draftDelay, lateFileSave } from '../draft.ts';
 import { toHtml } from '../markdown.ts';
 import { quoteTail } from '../quote.ts';
+import { replyAllOf, replyRecipients, rtaOf } from '../reply.ts';
 import { parseWhen } from '../when.ts';
 import { act, targets } from './actions.ts';
 import {
@@ -72,21 +73,9 @@ export function startCompose(mode: Composer['mode']) {
   const subj = S.open?.subject || m.subject || '';
   const base = /^(re|fwd?):/i.test(subj) ? subj.replace(/^(re|fwd?):\s*/i, '') : subj;
   const refs = [m.references, m.messageId].filter(Boolean).join(' ').trim();
-  const fromMe = (m.from.address || '').toLowerCase() === meAddr();
-  let to = '',
-    cc = '';
-  if (mode === 'reply') {
-    to = fromMe ? addrList(m.to) : addrList([m.from]);
-  }
-  if (mode === 'replyall') {
-    const others = [m.from, ...(m.to || []), ...(m.cc || [])].filter(
-      (p) => p && (p.address || '').toLowerCase() !== meAddr(),
-    );
-    const seen = new Set(),
-      uniq = others.filter((p) => !seen.has(p.address.toLowerCase()) && seen.add(p.address.toLowerCase()));
-    to = addrList(uniq.slice(0, 1));
-    cc = addrList(uniq.slice(1));
-  }
+  const r = mode === 'forward' ? { to: [], cc: [] } : replyRecipients(m, mode, meAddr());
+  const to = addrList(r.to),
+    cc = addrList(r.cc);
   const c: Composer = {
     mode,
     to,
@@ -284,6 +273,7 @@ export function resumeDraft(i: number) {
     inReplyTo: m.inReplyTo,
     references: m.references,
     draftUid: m.uid,
+    rta: rtaOf(m, meAddr()),
   };
   if (S.open) {
     S.replyDrafts = minus(S.replyDrafts, keyOf(S.open));
@@ -360,6 +350,7 @@ const outgoing = (c: Composer) => {
   return {
     text: c.text + q,
     html: toHtml(c.text) + (qh && c.mode !== 'forward' ? `<div class="gmail_quote">${qh}</div>` : qh),
+    replyTo: c.rta ? replyAllOf(meAddr(), c.to, c.cc || '') : undefined,
   };
 };
 

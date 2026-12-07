@@ -1,0 +1,39 @@
+// Run: node tests/web/reply.test.ts
+import assert from 'node:assert';
+
+const { replyAllOf, replyRecipients, rtaOf } = await import('../../web/reply.ts');
+
+const me = 'me@a.fi';
+const p = (address: string, name = '') => ({ name, address });
+const addrs = (l: { address: string }[]) => l.map((x) => x.address);
+const base = { from: p('f@x.fi'), to: [p(me), p('t@y.fi')], cc: [p('c@z.fi')] };
+
+// no Reply-To: as before
+let r = replyRecipients(base, 'reply', me);
+assert.deepStrictEqual(addrs(r.to), ['f@x.fi']);
+r = replyRecipients(base, 'replyall', me);
+assert.deepStrictEqual([addrs(r.to), addrs(r.cc)], [['f@x.fi'], ['t@y.fi', 'c@z.fi']]);
+r = replyRecipients({ ...base, from: p(me), to: [p('t@y.fi')] }, 'reply', me); // your own mail
+assert.deepStrictEqual(addrs(r.to), ['t@y.fi']);
+
+// Reply-To = From, other case: same
+const same = { ...base, replyTo: [p('F@X.fi')] };
+assert.deepStrictEqual(replyRecipients(same, 'reply', me), replyRecipients(base, 'reply', me));
+assert.deepStrictEqual(replyRecipients(same, 'replyall', me), replyRecipients(base, 'replyall', me));
+
+// a list
+const list = { ...base, replyTo: [p('list@x.fi')] };
+assert.deepStrictEqual(addrs(replyRecipients(list, 'reply', me).to), ['list@x.fi']);
+r = replyRecipients(list, 'replyall', me);
+assert.deepStrictEqual([addrs(r.to), addrs(r.cc)], [['list@x.fi'], ['t@y.fi', 'c@z.fi']]);
+
+// sent with RTA by someone else
+const rta = { from: p('f@x.fi'), to: [p('s@y.fi')], cc: [p('c@z.fi')], replyTo: [p(me), p('s@y.fi'), p('c@z.fi')] };
+assert.deepStrictEqual(addrs(replyRecipients(rta, 'reply', me).to), ['s@y.fi', 'c@z.fi']);
+
+assert.strictEqual(replyAllOf(me, 'S <s@y.fi>, me@a.fi', 'c@z.fi, S@Y.fi'), 'me@a.fi, S <s@y.fi>, c@z.fi');
+
+assert.strictEqual(rtaOf({ ...rta, to: [p('s@y.fi')], cc: [p('c@z.fi')] }, me), true);
+assert.strictEqual(rtaOf(base, me), false);
+assert.strictEqual(rtaOf(list, me), false);
+console.log('reply ok');

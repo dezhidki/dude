@@ -1143,6 +1143,14 @@ function Composer() {
             Bcc
           </button>
         )}
+        <button
+          class={c().rta ? 'ccbtn on' : 'ccbtn'}
+          data-a="rta"
+          onClick={press('rta')}
+          title={`Replies go to all (${MOD}+Shift+E)`}
+        >
+          RTA
+        </button>
         <Sugg field="to" />
       </div>
       {c().cc || c().showCc ? (
@@ -1477,6 +1485,7 @@ const keyGroups = (): [string, [string, string][]][] => [
       ['Cc', `${MOD} Shift C`],
       ['Discard draft', `${MOD} Shift D`],
       ['Bcc', `${MOD} Shift B`],
+      ['Replies to all', `${MOD} Shift E`],
       ['Attach', `${MOD} Shift A`],
       ['Snippet', ';'],
       ['Make todo', 'D'],

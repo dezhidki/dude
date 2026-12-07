@@ -2,7 +2,8 @@
 
 import { onSettled } from 'solid-js';
 import type { Msg } from '../api.ts';
-import { blankDraft, focusComposer, scheduled, stashReply } from './compose.ts';
+import { rtaOf } from '../reply.ts';
+import { blankDraft, focusComposer, meAddr, scheduled, stashReply } from './compose.ts';
 import { addrList, B, type Conv, change, keyOf, LS, M, type Mail1, minus, plus, root, S, toast } from './core.ts';
 import { current, prefetch, visible } from './data.ts';
 import { render } from './render.tsx';
@@ -226,6 +227,7 @@ async function openServerDraft(t: Conv) {
         inReplyTo: m.inReplyTo,
         references: m.references,
         draftUid: m.uid,
+        rta: rtaOf(m, meAddr()),
       };
       S.screen = 'compose';
       render();
@@ -252,6 +254,7 @@ function openScheduled(t: Conv) {
     text: m.text || '',
     inReplyTo: m.inReplyTo,
     references: m.references,
+    rta: !!m.replyTo,
   };
   S.screen = 'compose';
   render();

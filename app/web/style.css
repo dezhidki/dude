@@ -704,6 +704,9 @@ textarea {
 .ccbtn:hover {
   color: var(--text);
 }
+.ccbtn.on {
+  color: var(--brand);
+}
 .csubj {
   display: block;
   width: 100%;

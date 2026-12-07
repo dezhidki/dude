@@ -202,6 +202,14 @@ export const ACTIONS = {
     render();
     focusComposer('bcc');
   },
+  rta: () => {
+    if (!S.composer) {
+      return;
+    }
+    S.composer.rta = !S.composer.rta;
+    toast(S.composer.rta ? 'replies go to all.' : 'replies go to you.');
+    render();
+  },
   attach: () => attachFiles(),
   'cal-connect': () => connectCalendar(),
   'file-close': () => closeLayer(),
@@ -495,6 +503,9 @@ function onKey(e: KeyboardEvent) {
     } else if (mod && e.shiftKey && kl === 'b') {
       e.preventDefault();
       ACTIONS.showbcc();
+    } else if (mod && e.shiftKey && kl === 'e') {
+      e.preventDefault();
+      ACTIONS.rta();
     } else if (mod && e.shiftKey && kl === 'a') {
       e.preventDefault();
       attachFiles();

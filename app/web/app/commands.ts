@@ -528,6 +528,7 @@ export const COMMANDS: Command[] = [
     run: () => attachFiles(),
   },
   { t: 'Change To', k: [], a: ['edit recipients'], when: () => !!S.composer, run: () => focusComposer('to') },
+  { t: 'Replies To All', k: [MOD, 'Shift', 'E'], when: () => !!S.composer, run: () => ACTIONS.rta() },
   { t: 'Change CC', k: [MOD, 'Shift', 'C'], a: ['add cc'], when: () => !!S.composer, run: () => ACTIONS.showcc() },
   { t: 'Change BCC', k: [MOD, 'Shift', 'B'], a: ['add bcc'], when: () => !!S.composer, run: () => ACTIONS.showbcc() },
   { t: 'Change Subject', k: [], a: ['edit subject'], when: () => !!S.composer, run: () => focusComposer('subject') },

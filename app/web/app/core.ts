@@ -75,6 +75,8 @@ export interface Composer {
   files?: OutFile[];
   showCc?: boolean;
   showBcc?: boolean;
+  /** replies go to everyone on the mail: Reply-To is set when it goes out */
+  rta?: boolean;
   /** where the text cursor goes when the box is drawn */
   caret?: number;
   /** the saved copy in Drafts, and older copies to delete */
