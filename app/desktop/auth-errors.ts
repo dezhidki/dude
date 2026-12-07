@@ -13,13 +13,14 @@ type ErrLike =
       responseText?: string;
       response?: string;
       serverResponseCode?: string;
+      reason?: string;
       authenticationFailed?: boolean;
     }
   | null
   | undefined;
 
-const text = (e: ErrLike) =>
-  [e?.message, e?.code, e?.responseText, e?.response, e?.serverResponseCode].filter(Boolean).join(' ');
+export const text = (e: ErrLike) =>
+  [e?.message, e?.code, e?.responseText, e?.response, e?.serverResponseCode, e?.reason].filter(Boolean).join(' ');
 
 export function isAuthError(err: unknown): boolean {
   const e = err as ErrLike;

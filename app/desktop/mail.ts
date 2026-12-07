@@ -8,6 +8,7 @@ import {
   type FetchQueryObject,
   ImapFlow,
   type ImapFlowOptions,
+  type ListResponse,
   type MailboxObject,
   type MessageAddressObject,
   type MessageEnvelopeObject,
@@ -66,6 +67,37 @@ export const imapClient = async (acct: Acct, extra?: Partial<ImapFlowOptions>) =
     ...extra,
   });
 
+/** the folder roles, from a LIST answer */
+export function roleMap(list: ListResponse[], gmail: boolean) {
+  const use = (u: string) => list.find((f) => f.specialUse === u)?.path;
+  const byName = (re: RegExp) => list.find((f) => re.test(f.path))?.path;
+  return {
+    inbox: 'INBOX',
+    done: use('\\Archive') || (gmail ? use('\\All') : null) || byName(/^archive$/i) || 'Archive',
+    sent: use('\\Sent') || byName(/sent/i),
+    drafts: use('\\Drafts') || byName(/drafts/i),
+    trash: use('\\Trash') || byName(/trash|deleted/i),
+    spam: use('\\Junk') || byName(/junk|spam/i),
+    all: use('\\All') || 'INBOX',
+    starred: use('\\Flagged') || 'INBOX',
+  };
+}
+
+/** your own folders in a LIST answer: not special, not unselectable, not Exchange's calendar and friends */
+export function ownFolders(list: ListResponse[], special: Set<string | undefined>): ListResponse[] {
+  // Exchange also lists its calendar, contacts, notes and tasks stores: they hold no mail.
+  const notMail =
+    /^(Calendar|Contacts|Journal|Notes|Tasks|Outbox|Conversation History|Sync Issues|RSS Feeds|RSS Subscriptions|Suggested Contacts|Social Activity Notifications|Files|Yammer Root|ExternalContacts|PersonMetadata|Snoozed)(\/|$)/i;
+  return list.filter(
+    (f) =>
+      !f.specialUse &&
+      !special.has(f.path) &&
+      !f.flags?.has('\\Noselect') &&
+      f.path !== 'INBOX' &&
+      !notMail.test(f.path),
+  );
+}
+
 async function connect(acct: Acct): Promise<Conn> {
   const c = clients.get(acct.email);
   if (c?.client.usable) {
@@ -76,19 +108,8 @@ async function connect(acct: Acct): Promise<Conn> {
   client.on('close', () => clients.delete(acct.email));
   await client.connect();
   const list = await client.list();
-  const use = (u: string) => list.find((f) => f.specialUse === u)?.path;
-  const byName = (re: RegExp) => list.find((f) => re.test(f.path))?.path;
+  const paths = roleMap(list, acct.provider === 'google');
   const gmail = acct.provider === 'google';
-  const paths = {
-    inbox: 'INBOX',
-    done: use('\\Archive') || (gmail ? use('\\All') : null) || byName(/^archive$/i) || 'Archive',
-    sent: use('\\Sent') || byName(/sent/i),
-    drafts: use('\\Drafts') || byName(/drafts/i),
-    trash: use('\\Trash') || byName(/trash|deleted/i),
-    spam: use('\\Junk') || byName(/junk|spam/i),
-    all: use('\\All') || 'INBOX',
-    starred: use('\\Flagged') || 'INBOX',
-  };
   if (!list.some((f) => f.path === paths.done)) {
     await client.mailboxCreate(paths.done).catch(() => {});
   }
@@ -953,30 +974,12 @@ export async function deleteDraft(acct: Acct, uid: number): Promise<void> {
 /** The special folders by role, for the indexer. */
 export const roles = async (acct: Acct): Promise<Folders> => (await connect(acct)).folders;
 
-/** Every folder that holds mail: the special ones plus your own. */
-export async function mailFolders(acct: Acct): Promise<string[]> {
-  const r = await roles(acct);
-  const own = (await folders(acct)).map((f) => f.path);
-  return [...new Set([...Object.values(r).filter((f): f is string => !!f), ...own])];
-}
-
 // Your own folders/labels, for the side menu (special folders are shown by name already).
 export async function folders(acct: Acct): Promise<Folder[]> {
   const e = await connect(acct);
   const list = await e.client.list();
   const special = new Set(Object.values(e.folders));
-  // Exchange also lists its calendar, contacts, notes and tasks stores: they hold no mail.
-  const notMail =
-    /^(Calendar|Contacts|Journal|Notes|Tasks|Outbox|Conversation History|Sync Issues|RSS Feeds|RSS Subscriptions|Suggested Contacts|Social Activity Notifications|Files|Yammer Root|ExternalContacts|PersonMetadata|Snoozed)(\/|$)/i;
-  return list
-    .filter(
-      (f) =>
-        !f.specialUse &&
-        !special.has(f.path) &&
-        !f.flags?.has('\\Noselect') &&
-        f.path !== 'INBOX' &&
-        !notMail.test(f.path),
-    )
+  return ownFolders(list, special)
     .map((f) => ({ path: f.path, name: f.name || f.path }))
     .sort((a, b) => a.path.localeCompare(b.path));
 }

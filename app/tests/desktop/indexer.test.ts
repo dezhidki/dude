@@ -21,7 +21,12 @@ const mk = (uid: number) => ({
 });
 let validity = 1n,
   fetches = 0,
-  throwOnce = false;
+  throwOnce = false,
+  listed = ['INBOX', 'Archive'],
+  selectFails = '',
+  connects = 0,
+  gate: Promise<void> | null = null,
+  closeGate = () => {};
 const bodies = (uid: number) => Buffer.from(`hello number ${uid}\r\n\r\nOn Mon, Maya wrote:\r\n> quoted words`);
 
 class FakeImap {
@@ -29,15 +34,23 @@ class FakeImap {
   declare mailbox: { uidValidity: bigint; exists: number };
   usable = true;
   on() {}
-  async connect() {}
-  close() {}
+  async connect() {
+    connects++;
+    await gate;
+  }
+  close() {
+    closeGate();
+  }
   async logout() {}
   async list() {
-    return [{ path: 'INBOX', flags: new Set() }];
+    return listed.map((path) => ({ path, flags: new Set() }));
   }
   async mailboxCreate() {}
   async getMailboxLock(box: string) {
     this.box = box;
+    if (box === selectFails) {
+      throw new Error('select went wrong');
+    }
     this.mailbox = { uidValidity: validity, exists: box === 'INBOX' ? 5 : 0 };
     return { release() {} };
   }
@@ -48,7 +61,7 @@ class FakeImap {
     fetches++;
     if (throwOnce) {
       throwOnce = false;
-      throw new Error('NO [THROTTLED] slow down');
+      throw Object.assign(new Error('Command failed'), { responseStatus: 'NO', responseText: '[THROTTLED] slow down' });
     }
     for (const uid of range.split(',').map(Number)) {
       yield q.bodyParts ? { uid, bodyParts: new Map([['1', bodies(uid)]]) } : mk(uid);
@@ -90,6 +103,23 @@ db.drop = (f, u) => {
   drops.push(u);
   drop(f, u);
 };
+const mkRow = () => ({
+  uid: 1,
+  key: 'k',
+  messageId: '<1@x>',
+  chain: [],
+  subject: 's',
+  from: { name: 'a', address: 'a@b.c' },
+  to: [],
+  date: 1,
+  unread: false,
+  starred: false,
+  list: false,
+  snippet: '',
+  atts: [],
+  size: 1,
+  labels: [],
+});
 const o = { batch: 2, paceMs: 0, sleep };
 
 // first fill: newest first, text from the part, quote dropped
@@ -121,7 +151,7 @@ await until(() => ix.progress().done && puts.length === 3);
 await ix.stop();
 assert.deepStrictEqual(puts.flat(), [4, 5, 2, 3, 1]);
 assert.deepStrictEqual(drops[0], [1, 2, 3, 4, 5]);
-assert.strictEqual(drops[5], undefined);
+assert.deepStrictEqual(drops, [[1, 2, 3, 4, 5], undefined, undefined]);
 assert.strictEqual(db.state('INBOX')?.validity, '2');
 
 // a throttled fetch is retried
@@ -137,7 +167,9 @@ ix = startIndexer(acct, db2, log, {
 });
 await until(() => ix.progress().done);
 assert.ok(waits.includes(60e3));
+assert.ok(!waits.includes(10e3));
 assert.strictEqual(db2.stats().mails, 5);
+assert.ok(logs.some((l) => l.includes('THROTTLED')));
 
 // stop() resolves and nothing is written after it
 await ix.stop();
@@ -155,4 +187,67 @@ const after = count;
 await sleep();
 await sleep();
 assert.strictEqual(count, after);
+
+// a poke does not cut a throttle backoff short
+const db4 = new SearchDb(':memory:');
+throwOnce = true;
+connects = 0;
+let release = () => {};
+const sleep4 = (ms: number) =>
+  ms === 60e3
+    ? new Promise<void>((r) => {
+        release = r;
+      })
+    : sleep();
+ix = startIndexer(acct, db4, log, { ...o, sleep: sleep4 });
+await until(() => connects === 1 && fetches > 0 && !throwOnce);
+for (let i = 0; i < 20; i++) {
+  await sleep();
+}
+ix.poke();
+for (let i = 0; i < 20; i++) {
+  await sleep();
+}
+assert.strictEqual(connects, 1);
+assert.strictEqual(db4.stats().mails, 0);
+release();
+await until(() => ix.progress().done);
+assert.strictEqual(connects, 2);
+await ix.stop();
+
+// a folder that fails is logged and skipped, the others fill
+const db5 = new SearchDb(':memory:');
+selectFails = 'Archive';
+ix = startIndexer(acct, db5, log, o);
+await until(() => db5.stats().mails === 5);
+await ix.stop();
+assert.ok(logs.some((l) => l.startsWith('index Archive error select went wrong')));
+selectFails = '';
+
+// a folder gone from the server loses its rows and state
+const db6 = new SearchDb(':memory:');
+db6.put([{ ...mkRow(), folder: 'Old', text: 'x' }]);
+db6.setState({ folder: 'Old', validity: '1', low: 1, high: 1, modseq: null, done: true, total: 1 });
+ix = startIndexer(acct, db6, log, o);
+await until(() => ix.progress().done);
+await ix.stop();
+assert.deepStrictEqual(db6.uids('Old'), []);
+assert.ok(!db6.folders().includes('Old'));
+
+// stop() never hangs: during a pending connect, and right after start or poke (real timers)
+const quick = (x: { stop(): Promise<void> }) =>
+  Promise.race([x.stop(), new Promise((_, no) => setTimeout(() => no(new Error('stop hung')), 1000))]);
+gate = new Promise<void>((r) => {
+  closeGate = r;
+});
+connects = 0;
+ix = startIndexer(acct, new SearchDb(':memory:'), log);
+await until(() => connects === 1);
+await quick(ix);
+gate = null;
+ix = startIndexer(acct, new SearchDb(':memory:'), log);
+await quick(ix);
+ix = startIndexer(acct, new SearchDb(':memory:'), log);
+ix.poke();
+await quick(ix);
 console.log('ok');

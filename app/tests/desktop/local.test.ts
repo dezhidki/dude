@@ -13,7 +13,8 @@ fakeModules({
     export const cachedRoles = () => globalThis.cached;
     export const roles = async () => { if (globalThis.offline) throw new Error('offline'); return { inbox: 'INBOX', done: 'Archive', sent: 'Sent', spam: 'Junk', trash: 'Trash' }; };
     export const imapClient = async () => { throw new Error('offline'); };
-    export const mailFolders = async () => ['INBOX', 'Archive'];
+    export const ownFolders = () => [];
+    export const roleMap = () => ({});
     export const itemOf = () => ({});`,
 });
 const local = await import('../../desktop/local.ts');
@@ -90,7 +91,6 @@ assert.equal(asked, 2);
 assert.equal(local.status(acct.email).mails, 1);
 
 // sign-in again: the indexer restarts with the new account, rows stay
-await new Promise((r) => setTimeout(r, 20));
 await local.stop(acct.email);
 local.start(acct, log);
 assert.equal(local.status(acct.email).mails, 1);
@@ -119,7 +119,6 @@ assert.equal(asked, 3);
 await local.setOn(acct, true, log);
 assert.equal(local.status(acct.email).on, true);
 assert.equal(fs.existsSync(file), true);
-await new Promise((r) => setTimeout(r, 20)); // indexer.ts: a stop before its first nap is not woken
 await local.stop(acct.email);
 fs.rmSync(dir, { recursive: true });
 console.log('local ok');

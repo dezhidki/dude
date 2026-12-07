@@ -1,6 +1,7 @@
 // Fills the local search index from its own quiet IMAP connection, newest mail first. Tested by indexer.test.ts.
 import type { FetchMessageObject, ImapFlow, MailboxObject } from 'imapflow';
-import { imapClient, itemOf, mailFolders, roles } from './mail.ts';
+import { isAuthError, isConnError, text } from './auth-errors.ts';
+import { imapClient, itemOf, ownFolders, roleMap } from './mail.ts';
 import { decodePart, ownText, type TextPart, textPart } from './mailtext.ts';
 import type { Acct } from './oauth.ts';
 import { gLabel, type SearchDb } from './searchdb.ts';
@@ -42,14 +43,23 @@ export function startIndexer(
     names: string[] = [],
     client: ImapFlow | undefined,
     backoff = 60e3,
-    wake = () => {};
+    wake = () => {},
+    stopNow = () => {};
+  const stopP = new Promise<void>((r) => {
+    stopNow = r;
+  });
+  // the pacing and idle wait: poke() or stop() ends it
   const nap = (ms: number) =>
-    Promise.race([
-      sleep(ms),
-      new Promise<void>((r) => {
-        wake = r;
-      }),
-    ]);
+    stopped
+      ? Promise.resolve()
+      : Promise.race([
+          sleep(ms),
+          new Promise<void>((r) => {
+            wake = r;
+          }),
+        ]);
+  // backoff and retry waits: only stop() ends them
+  const hold = (ms: number) => Promise.race([sleep(ms), stopP]);
 
   // a whole-folder drop in one transaction would block the main process
   const dropAll = async (folder: string) => {
@@ -119,7 +129,7 @@ export function startIndexer(
           groups.set(tp.key, [...(groups.get(tp.key) || []), m.uid]);
         }
       }
-      const text = new Map<number, string>();
+      const texts = new Map<number, string>();
       let bytes = msgs.length * 1024;
       for (const [key, us] of groups) {
         for await (const m of c.fetch(
@@ -130,7 +140,7 @@ export function startIndexer(
           const buf = m.bodyParts?.get(key);
           if (buf) {
             bytes += buf.length;
-            text.set(m.uid, ownText(decodePart(buf, parts.get(m.uid) as TextPart)));
+            texts.set(m.uid, ownText(decodePart(buf, parts.get(m.uid) as TextPart)));
           }
         }
       }
@@ -140,7 +150,7 @@ export function startIndexer(
       const t1 = Date.now();
       db.put(
         msgs.map((m) => {
-          const t = text.get(m.uid) ?? '';
+          const t = texts.get(m.uid) ?? '';
           return { ...itemOf(m, t.slice(0, 200)), folder, labels: [...(m.labels ?? [])].map(gLabel), text: t };
         }),
       );
@@ -158,23 +168,46 @@ export function startIndexer(
   }
 
   async function fill(c: ImapFlow) {
-    if (gmail) {
-      const r = await roles(acct);
-      names = [...new Set([r.all, r.spam, r.trash].filter((f): f is string => !!f))];
-    } else {
-      names = await mailFolders(acct);
+    const list = await c.list(),
+      has = (f?: string): f is string => !!f && list.some((l) => l.path === f),
+      map = roleMap(list, gmail),
+      want = gmail
+        ? [map.all, map.spam, map.trash]
+        : [...Object.values(map), ...ownFolders(list, new Set(Object.values(map))).map((f) => f.path)];
+    names = [...new Set(want.filter(has))];
+    for (const f of db.folders()) {
+      if (!names.includes(f) && !stopped) {
+        lists.delete(f);
+        await dropAll(f); // renamed or deleted on the server
+      }
     }
+    const bad = new Set<string>();
+    // a folder that fails is logged and left out until the next connection
+    const safe = async (f: string, verify = false) => {
+      try {
+        await step(c, f, verify);
+      } catch (e) {
+        if (stopped || THROTTLE.test(text(e as Error)) || isConnError(e) || isAuthError(e)) {
+          throw e;
+        }
+        log(`index ${f} error ${text(e as Error)}`);
+        bad.add(f);
+      }
+    };
     for (const f of names) {
-      await step(c, f, true); // a UIDVALIDITY change on a finished folder
+      if (stopped) {
+        return;
+      }
+      await safe(f, true); // a UIDVALIDITY change on a finished folder
     }
     let turn = 0;
     while (!stopped) {
-      const open = names.filter((f) => !db.state(f)?.done);
+      const open = names.filter((f) => !bad.has(f) && !db.state(f)?.done);
       if (!open.length || (gmail && db.spent(today()) > 1e9)) {
         await nap(60e3);
         continue;
       }
-      await step(c, open[turn++ % open.length]);
+      await safe(open[turn++ % open.length]);
       backoff = 60e3;
       await nap(paceMs);
     }
@@ -185,23 +218,33 @@ export function startIndexer(
       let c: ImapFlow;
       try {
         c = await imapClient(acct);
+        if (stopped) {
+          break;
+        }
         c.on('error', () => {});
         client = c;
         await c.connect();
-      } catch {
-        await nap(60e3);
+      } catch (e) {
+        if (!stopped) {
+          log(`index error ${text(e as Error)}`);
+        }
+        await hold(60e3);
         continue;
+      }
+      if (stopped) {
+        break;
       }
       try {
         await fill(c);
       } catch (e) {
         if (!stopped) {
-          if (THROTTLE.test(String((e as Error)?.message ?? e))) {
+          log(`index error ${text(e as Error)}`);
+          if (THROTTLE.test(text(e as Error))) {
             const w = backoff;
             backoff = Math.min(backoff * 2, 15 * 60e3);
-            await nap(w);
+            await hold(w);
           } else {
-            await nap(10e3);
+            await hold(10e3);
           }
         }
       }
@@ -216,6 +259,7 @@ export function startIndexer(
     poke: () => wake(),
     async stop() {
       stopped = true;
+      stopNow();
       wake();
       try {
         client?.close();
