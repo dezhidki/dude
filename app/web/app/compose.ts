@@ -2,7 +2,7 @@
 
 import { onSettled } from 'solid-js';
 import type { Backend, OutFile, OutMsg, Person } from '../api.ts';
-import { draftDelay } from '../draft.ts';
+import { draftDelay, lateFileSave } from '../draft.ts';
 import { toHtml } from '../markdown.ts';
 import { quoteTail } from '../quote.ts';
 import { parseWhen } from '../when.ts';
@@ -115,8 +115,12 @@ function forwardFiles(c: Composer, m: Mail1) {
           f.type = r.type || f.type;
           f.loading = false;
         }
-        if (c.draftUid && S.composer === c) {
-          scheduleDraftSave(); // reads S.composer: only when it is still this mail's
+        if (S.composer === c) {
+          if (c.draftUid) {
+            scheduleDraftSave(); // reads S.composer: only when it is still this mail's
+          }
+        } else if (lateFileSave(false, c.sent, c.discarded)) {
+          void saveDraftNow(c); // left already: its saved copy lacks this file
         }
       });
     } catch {
@@ -241,6 +245,7 @@ export function stashReply() {
   } else {
     S.replyDrafts = plus(S.replyDrafts, keyOf(S.open), c);
     void saveDraftNow(c);
+    clearTimeout(draftTimer); // the save above is the last one for this composer
   }
 }
 
@@ -278,6 +283,7 @@ export function leaveCompose(discard?: boolean) {
   } else if (!blankDraft(S.composer)) {
     M.draft = S.composer;
     void saveDraftNow(S.composer);
+    clearTimeout(draftTimer);
     toast(['draft kept. ', 'C', ' resume.']);
   }
   S.composer = null;
