@@ -63,9 +63,15 @@ export function decodePart(buf: Buffer, p: TextPart): string {
   return htmlText(text.replace(/<blockquote\b[\s\S]*?(<\/blockquote>|$)/gi, ''));
 }
 
-/** drop the first closed <tag>…</tag>; unclosed: kept, so the body survives (and no slow scan) */
-const cut = (s: string, tag: string) =>
-  new RegExp(`</${tag}>`, 'i').test(s) ? s.replace(new RegExp(`<${tag}\\b[\\s\\S]*?</${tag}>`, 'i'), '') : s;
+/** drop the first <tag>…</tag> pair; no closer after the opener: kept, so the body survives. Linear */
+function cut(s: string, tag: string): string {
+  const open = s.search(new RegExp(`<${tag}\\b`, 'i'));
+  if (open < 0) {
+    return s;
+  }
+  const close = s.toLowerCase().indexOf(`</${tag}>`, open);
+  return close < 0 ? s : s.slice(0, open) + s.slice(close + tag.length + 3);
+}
 
 /** html to text: block tags become newlines, other tags go, entities decode; quotes stay */
 export function htmlText(html: string): string {
