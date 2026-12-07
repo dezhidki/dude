@@ -215,6 +215,15 @@ export interface AuthInfo {
   reason: string;
 }
 
+/** the local search index (pct is 0 to 100) */
+export interface IndexStatus {
+  on: boolean;
+  mails: number;
+  bytes: number;
+  pct: number;
+  done: boolean;
+}
+
 /** everything window.mail offers (desktop/preload.js) */
 export interface Mail {
   accounts(): Promise<Account[]>;
@@ -222,7 +231,12 @@ export interface Mail {
   signOut(email: string): Promise<void>;
   list(view: string): Promise<Thread[]>;
   listCached(view: string): Promise<Thread[]>;
-  search(q: string): Promise<Thread[]>;
+  /** server: today's server search, not the local index (desktop only) */
+  search(q: string, o?: { server?: boolean }): Promise<Thread[]>;
+  indexStatus(): Promise<IndexStatus>;
+  indexRebuild(): Promise<void>;
+  indexSet(on: boolean): Promise<void>;
+  indexPeople(q: string): Promise<Person[]>;
   thread(t: Thread, opts?: { peek?: boolean; unread?: boolean }): Promise<Msg[]>;
   related(t: Thread, have: Msg[]): Promise<Msg[]>;
   act(t: Thread, action: Action, folder?: string): Promise<Thread>;

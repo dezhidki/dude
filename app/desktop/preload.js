@@ -12,7 +12,11 @@ contextBridge.exposeInMainWorld(
     signIn: (provider, email) => call('signIn', provider, email),
     signOut: (email) => call('signOut', email),
     list: (view) => call('list', view),
-    search: (q) => call('search', q),
+    search: (q, o) => call('search', q, o),
+    indexStatus: () => call('indexStatus'),
+    indexRebuild: () => call('indexRebuild'),
+    indexSet: (on) => call('indexSet', on),
+    indexPeople: (q) => call('indexPeople', q),
     thread: (t, opts) => call('thread', t, opts || {}),
     related: (t, have) =>
       call(

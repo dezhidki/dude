@@ -15,6 +15,7 @@ import {
 import type { Mail, Msg, Note } from '../web/api.ts';
 import { isAuthError, isConnError } from './auth-errors.ts';
 import * as calendar from './calendar.ts';
+import * as local from './local.ts';
 import * as mail from './mail.ts';
 import type { Acct } from './oauth.ts';
 import * as oauth from './oauth.ts';
@@ -122,6 +123,7 @@ function notify({ title, body, id }: Note) {
 
 const store = () => path.join(app.getPath('userData'), 'accounts.json');
 mail.setCacheDir(path.join(app.getPath('userData'), 'mailcache'));
+local.setDir(path.join(app.getPath('userData'), 'search'));
 
 // Tokens are kept encrypted with the system keychain when one is available.
 function loadAccounts(): Acct[] {
@@ -167,10 +169,12 @@ const handlers = {
     mail.forget(a.email); // reconnect with the new sign-in
     accounts = [a, ...accounts.filter((x) => x.email !== a.email)];
     saveAccounts(accounts);
+    local.start(a, logLine);
     return { email: a.email, provider: a.provider };
   },
   listCached: (view) => mail.listCached(active(), view),
-  signOut: (email) => {
+  signOut: async (email) => {
+    await local.stop(email, true);
     mail.unwatch(email);
     mail.forget(email);
     mail.dropCache(email);
@@ -184,12 +188,21 @@ const handlers = {
     return r;
   },
   pushStatus: () => ({ live: !!accounts[0] && mail.pushLive(accounts[0].email) }),
-  search: (q) => persistAfter(mail.search(active(), q)),
+  search: (q, o) =>
+    persistAfter(o?.server ? mail.search(active(), q) : local.search(active(), q, () => mail.search(active(), q))),
+  indexStatus: () => local.status(active().email),
+  indexRebuild: () => local.rebuild(active(), logLine),
+  indexSet: (on) => local.setOn(active(), !!on, logLine),
+  indexPeople: (q) => local.people(active().email, String(q)),
   thread: (t, opts) => persistAfter(mail.thread(active(), t, opts)),
   // preload.js sends only the reply-chain fields of the messages
   related: (t, have: Pick<Msg, 'messageId' | 'inReplyTo' | 'references'>[]) =>
     persistAfter(mail.related(active(), t, have)),
-  act: (t, action, folder) => persistAfter(mail.act(active(), t, action, folder)),
+  act: async (t, action, folder) => {
+    const r = await persistAfter(mail.act(active(), t, action, folder));
+    local.afterAct(active(), t, action);
+    return r;
+  },
   contacts: () => persistAfter(mail.contacts(active())),
   people: async (q) => {
     try {
@@ -311,6 +324,10 @@ const LOCAL = new Set([
   'accounts',
   'signIn',
   'signOut',
+  'indexStatus',
+  'indexRebuild',
+  'indexSet',
+  'indexPeople',
   'notify',
   'unread',
   'calStatus',
@@ -334,22 +351,24 @@ function askToSignIn(a: Acct, e: unknown) {
   });
 }
 
-// Errors are kept in dude.log in the app's data folder (newest last, about 200 KB at most).
-function logError(where: string, e: unknown) {
+// Errors and index notes are kept in dude.log in the app's data folder (newest last, about 200 KB at most).
+function logLine(text: string) {
   try {
     const f = path.join(app.getPath('userData'), 'dude.log');
     if (fs.existsSync(f) && fs.statSync(f).size > 200e3) {
       fs.writeFileSync(f, fs.readFileSync(f, 'utf8').slice(-100e3), { mode: 0o600 });
     }
-    fs.appendFileSync(
-      f,
-      `${new Date().toISOString()} ${where}: ${String((e as Error | undefined)?.stack || e)
-        .split('\n')
-        .slice(0, 3)
-        .join(' | ')}\n`,
-      { mode: 0o600 },
-    );
+    fs.appendFileSync(f, `${new Date().toISOString()} ${text}\n`, { mode: 0o600 });
   } catch {}
+}
+
+function logError(where: string, e: unknown) {
+  logLine(
+    `${where}: ${String((e as Error | undefined)?.stack || e)
+      .split('\n')
+      .slice(0, 3)
+      .join(' | ')}`,
+  );
 }
 
 async function run(name: string, args: unknown[]) {
@@ -407,7 +426,12 @@ async function calendarCall<T>(fn: (a: Acct) => Promise<T>): Promise<T> {
 }
 
 // New mail is pushed by the server: tell the window to look now.
-const mailChanged = () => win?.webContents.send('dude:mail');
+const mailChanged = () => {
+  win?.webContents.send('dude:mail');
+  if (accounts[0]) {
+    local.poke(accounts[0].email);
+  }
+};
 
 function startPush() {
   const a = accounts[0];
@@ -516,6 +540,9 @@ app.on('before-quit', () => {
 
 app.whenReady().then(() => {
   accounts = loadAccounts();
+  if (accounts[0]) {
+    local.start(accounts[0], logLine);
+  }
   createWindow();
   try {
     createTray();
