@@ -39,7 +39,10 @@ export function startIndexer(
         })),
     gmail = acct.provider === 'google',
     lists = new Map<string, number[]>(), // per folder, this session: every UID, ascending
-    pend = new Set<string>(); // pokes that came while the loop was busy
+    pend = new Set<string>(), // pokes that came while the loop was busy
+    born = Date.now(),
+    last = new Map<string, number>(), // schedule clocks live across reconnects
+    full = new Map<string, number>();
   let stopped = false,
     names: string[] = [],
     client: ImapFlow | undefined,
@@ -181,7 +184,7 @@ export function startIndexer(
   }
 
   // keep one finished folder in step: new mail, gone mail, flags and labels
-  async function pass(c: ImapFlow, folder: string, main: boolean, t0: number, full: Map<string, number>) {
+  async function pass(c: ImapFlow, folder: string, main: boolean) {
     const lock = await c.getMailboxLock(folder);
     try {
       const mb = c.mailbox as MailboxObject,
@@ -194,7 +197,7 @@ export function startIndexer(
         lists.delete(folder);
         return;
       }
-      const hourly = Date.now() - (full.get(folder) ?? t0) >= 3600e3,
+      const hourly = Date.now() - (full.get(folder) ?? born) >= 3600e3,
         modseq = mb.highestModseq ? String(mb.highestModseq) : null;
       if (hourly) {
         full.set(folder, Date.now());
@@ -203,10 +206,12 @@ export function startIndexer(
       if (main || hourly) {
         const all = ((await c.search({ all: true }, { uid: true })) || []).sort((a, b) => a - b),
           have = new Set(all);
+        // the rows are a subset of last session list, so no slow db.uids once we have it
+        const prev = lists.get(folder) ?? db.uids(folder);
         lists.set(folder, all);
         await dropSome(
           folder,
-          db.uids(folder).filter((u) => !have.has(u)),
+          prev.filter((u) => !have.has(u)),
         );
         fresh = all.filter((u) => u > st.high);
       } else {
@@ -236,7 +241,7 @@ export function startIndexer(
           msgs.push(m);
         }
       } else {
-        const u = db.uids(folder);
+        const u = lists.get(folder) ?? db.uids(folder);
         for (let i = 0; i < u.length; i += 500) {
           if (!hourly && i + 500 < u.length - 2000) {
             continue; // only the newest 2,000, all of them hourly
@@ -250,7 +255,7 @@ export function startIndexer(
       for (const m of msgs) {
         const f = m.flags as Set<string>,
           k = JSON.stringify([!f.has('\\Seen'), f.has('\\Flagged'), gmail ? [...(m.labels ?? [])].map(gLabel) : null]);
-        same.set(k, [...(same.get(k) || []), m.uid]);
+        same.get(k)?.push(m.uid) ?? same.set(k, [m.uid]);
       }
       for (const [k, us] of same) {
         const [unread, starred, labels] = JSON.parse(k);
@@ -286,12 +291,14 @@ export function startIndexer(
     const safe = async (f: string, job: () => Promise<void>) => {
       try {
         await job();
+        return true;
       } catch (e) {
         if (stopped || THROTTLE.test(text(e as Error)) || isConnError(e) || isAuthError(e)) {
           throw e;
         }
         log(`index ${f} error ${text(e as Error)}`);
         bad.add(f);
+        return false;
       }
     };
     for (const f of names) {
@@ -300,10 +307,7 @@ export function startIndexer(
       }
       await safe(f, () => step(c, f, true)); // a UIDVALIDITY change on a finished folder
     }
-    const t0 = Date.now(),
-      last = new Map<string, number>(),
-      full = new Map<string, number>(),
-      main = (f: string) => f === (gmail ? map.all : 'INBOX');
+    const main = (f: string) => f === (gmail ? map.all : 'INBOX');
     let turn = 0;
     while (!stopped) {
       const all = pendAll,
@@ -312,17 +316,20 @@ export function startIndexer(
       pendAll = false;
       pend.clear();
       for (const f of names) {
-        const asked = all || poked.has(f) || (gmail && main(f) && poked.has('INBOX')),
-          due = now - (last.get(f) ?? t0) >= (main(f) ? 60e3 : 15 * 60e3);
+        const asked =
+            all || poked.has(f) || (gmail && main(f) && [...poked].some((n) => n !== map.spam && n !== map.trash)),
+          due = now - (last.get(f) ?? born) >= (main(f) ? 60e3 : 15 * 60e3);
         if (stopped || !(asked || due)) {
           continue;
         }
-        last.set(f, now);
         if (due) {
           bad.delete(f); // a scheduled pass retries a folder that failed
         }
         if (!bad.has(f)) {
-          await safe(f, () => pass(c, f, main(f), t0, full));
+          last.set(f, now);
+          if (await safe(f, () => pass(c, f, main(f)))) {
+            backoff = 60e3;
+          }
         }
       }
       const open = names.filter((f) => !bad.has(f) && !db.state(f)?.done);

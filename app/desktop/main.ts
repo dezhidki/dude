@@ -430,7 +430,7 @@ async function calendarCall<T>(fn: (a: Acct) => Promise<T>): Promise<T> {
 const mailChanged = () => {
   win?.webContents.send('dude:mail');
   if (accounts[0]) {
-    local.poke(accounts[0].email);
+    local.poke(accounts[0].email, 'INBOX');
   }
 };
 

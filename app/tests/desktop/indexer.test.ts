@@ -23,7 +23,9 @@ const mk = (uid: number) => ({
 const seen = new Set<number>(),
   labelsOf = new Map<number, string[]>(),
   boxes: Record<string, number[]> = { INBOX: [3, 1, 2, 5, 4], Archive: [], '[Gmail]/All Mail': [1, 2, 3] },
-  fetchOpts: unknown[] = [];
+  fetchOpts: unknown[] = [],
+  locks: string[] = [];
+let lastFetchEnd = 0;
 let modseq = 10n,
   changed: number[] = [],
   validity = 1n,
@@ -55,6 +57,7 @@ class FakeImap {
   async mailboxCreate() {}
   async getMailboxLock(box: string) {
     this.box = box;
+    locks.push(box);
     if (box === selectFails) {
       throw new Error('select went wrong');
     }
@@ -80,6 +83,13 @@ class FakeImap {
     if (throwOnce) {
       throwOnce = false;
       throw Object.assign(new Error('Command failed'), { responseStatus: 'NO', responseText: '[THROTTLED] slow down' });
+    }
+    if ((q as { flags?: boolean; envelope?: boolean }).flags && !(q as { envelope?: boolean }).envelope) {
+      for (const uid of range.split(',').map(Number)) {
+        yield { uid, flags: new Set(seen.has(uid) ? ['\\Seen'] : []), labels: new Set<string>() };
+      }
+      lastFetchEnd = performance.now();
+      return;
     }
     for (const uid of range.split(',').map(Number)) {
       yield q.bodyParts ? { uid, bodyParts: new Map([['1', bodies(uid)]]) } : mk(uid);
@@ -358,6 +368,168 @@ assert.deepStrictEqual(inbox(), [2]);
 assert.strictEqual((fetchOpts.at(-1) as { changedSince: bigint }).changedSince, 10n);
 await until(() => gdb.state('[Gmail]/All Mail')?.modseq === '12');
 await ix.stop();
+
+// a bad folder is retried on the scheduled pass even when pokes keep coming
+listed = ['INBOX', 'Archive'];
+const dbP = new SearchDb(':memory:'),
+  errs = logs.filter((l) => l.startsWith('index Archive error')).length;
+selectFails = 'Archive';
+boxes.Archive = [1];
+ix = startIndexer(acct, dbP, log, o);
+await until(() => logs.filter((l) => l.startsWith('index Archive error')).length > errs && dbP.stats().mails >= 5);
+selectFails = '';
+Date.now = () => real() + 16 * 60e3;
+await until(() => {
+  ix.poke();
+  return dbP.uids('Archive').length === 1;
+});
+Date.now = real;
+await ix.stop();
+boxes.Archive = [];
+
+// poke(folder) passes that folder only; on Gmail any folder but Spam and Trash means All Mail
+const onlyIn = (f: string) => locks.every((l: string) => l === f);
+const dbQ = new SearchDb(':memory:');
+ix = startIndexer(acct, dbQ, log, o);
+await until(() => ix.progress().done);
+locks.length = 0;
+ix.poke('Archive');
+await until(() => locks.includes('Archive'));
+for (let i = 0; i < 20; i++) {
+  await sleep();
+}
+assert.ok(onlyIn('Archive'), locks.join());
+await ix.stop();
+listed = ['INBOX', '[Gmail]/All Mail', '[Gmail]/Spam'];
+const dbG = new SearchDb(':memory:');
+ix = startIndexer(gacct, dbG, log, o);
+await until(() => ix.progress().done);
+locks.length = 0;
+ix.poke('[Gmail]/Spam');
+for (let i = 0; i < 20; i++) {
+  await sleep();
+}
+assert.ok(onlyIn('[Gmail]/Spam'), locks.join()); // not All Mail
+ix.poke('Work');
+await until(() => locks.includes('[Gmail]/All Mail'));
+await ix.stop();
+listed = ['INBOX', 'Archive'];
+
+// hourly all-flags pass on 50k read mails: grouping stays linear (the stretch between the last fetch and the first write)
+const dbF = new SearchDb(':memory:');
+const big = Array.from({ length: 50000 }, (_, i) => i + 1);
+for (const c of Array.from({ length: 100 }, (_, i) => big.slice(i * 500, i * 500 + 500))) {
+  dbF.put(c.map((uid) => ({ ...mkRow(), uid, key: `k${uid}`, folder: 'Archive', text: '' })));
+}
+dbF.setState({
+  folder: 'Archive',
+  validity: String(validity),
+  low: 1,
+  high: 50000,
+  modseq: null,
+  done: true,
+  total: 50000,
+});
+boxes.Archive = big;
+let firstWrite = 0,
+  gap = 0;
+const flagsF = dbF.flags.bind(dbF);
+dbF.flags = (f, u, x) => {
+  if (!firstWrite && f === 'Archive') {
+    firstWrite = performance.now();
+    gap = firstWrite - lastFetchEnd;
+  }
+  flagsF(f, u, x);
+};
+ix = startIndexer(acct, dbF, log, o);
+await until(() => ix.progress().done);
+Date.now = () => real() + 2 * 3600e3;
+ix.poke('Archive');
+await until(() => firstWrite > 0);
+Date.now = real;
+await ix.stop();
+assert.ok(gap < 50, `grouping took ${gap} ms`);
+boxes.Archive = [];
+
+// gone compare: with last pass list in hand, no db.uids (100k mails)
+const dbH = new SearchDb(':memory:');
+const huge = Array.from({ length: 100000 }, (_, i) => i + 1);
+for (let i = 0; i < 100; i++) {
+  dbH.put(
+    huge
+      .slice(i * 1000, i * 1000 + 1000)
+      .map((uid) => ({ ...mkRow(), uid, key: `k${uid}`, folder: 'INBOX', text: '' })),
+  );
+}
+dbH.setState({
+  folder: 'INBOX',
+  validity: String(validity),
+  low: 1,
+  high: 100000,
+  modseq: null,
+  done: true,
+  total: 100000,
+});
+const keep = boxes.INBOX;
+boxes.INBOX = huge.slice();
+let uidsCalls = 0;
+const uidsH = dbH.uids.bind(dbH);
+dbH.uids = (f) => {
+  uidsCalls++;
+  return uidsH(f);
+};
+ix = startIndexer(acct, dbH, log, o);
+await until(() => ix.progress().done);
+boxes.INBOX = huge.slice(0, -1);
+ix.poke('INBOX');
+await until(() => dbH.stats().mails === 99999);
+const first1 = uidsCalls;
+boxes.INBOX = huge.slice(0, -2);
+ix.poke('INBOX');
+await until(() => dbH.stats().mails === 99998);
+await ix.stop();
+assert.strictEqual(uidsCalls, first1, 'second pass read db.uids');
+boxes.INBOX = keep;
+
+// the hourly clock survives a reconnect; backoff resets after a good pass
+const dbR = new SearchDb(':memory:');
+boxes.Archive = [1, 2, 3];
+const waitsR: number[] = [];
+ix = startIndexer(acct, dbR, log, {
+  ...o,
+  sleep: (ms) => {
+    waitsR.push(ms);
+    return sleep();
+  },
+});
+await until(() => ix.progress().done);
+connects = 0;
+const settle = async () => {
+  for (let i = 0; i < 30; i++) {
+    await sleep();
+  }
+};
+Date.now = () => real() + 30 * 60e3;
+throwOnce = true;
+ix.poke('INBOX');
+await until(() => connects === 1);
+await settle();
+assert.ok(waitsR.includes(60e3));
+ix.poke('INBOX'); // a good pass: backoff back to 60 s
+await settle();
+const before = waitsR.filter((w) => w >= 60e3).length;
+throwOnce = true;
+ix.poke('INBOX');
+await until(() => waitsR.filter((w) => w >= 60e3).length > before);
+assert.strictEqual(waitsR.filter((w) => w >= 60e3).at(-1), 60e3, 'backoff was not reset');
+await until(() => connects === 2);
+await settle();
+boxes.Archive = [1, 2];
+Date.now = () => real() + 61 * 60e3;
+await until(() => dbR.uids('Archive').length === 2);
+Date.now = real;
+await ix.stop();
+boxes.Archive = [];
 
 // stop() never hangs: during a pending connect, and right after start or poke (real timers)
 const quick = (x: { stop(): Promise<void> }) =>

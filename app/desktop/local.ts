@@ -65,8 +65,8 @@ export async function search(acct: Acct, q: string, server: () => Promise<Thread
   return groupAcross(rows, rank).slice(0, 300);
 }
 
-export function poke(email: string): void {
-  open.get(email)?.ix.poke();
+export function poke(email: string, folder?: string): void {
+  open.get(email)?.ix.poke(folder);
 }
 
 // `moved`: what mail.act gave back; a mail the server did not move stays in the index.
@@ -86,7 +86,10 @@ export function afterAct(acct: Acct, t: Thread, action: Action, moved: Thread): 
   } else if (['done', 'undone', 'trash', 'spam', 'move'].includes(action) && moved.folder !== t.folder) {
     db.drop(t.folder, t.uids);
   }
-  poke(acct.email);
+  poke(acct.email, t.folder);
+  if (moved.folder !== t.folder) {
+    poke(acct.email, moved.folder);
+  }
 }
 
 export function status(email: string): IndexStatus {
