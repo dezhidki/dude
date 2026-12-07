@@ -318,4 +318,18 @@ await mail.saveDraft(outlook, { to: 'x@y.fi', subject: 's', text: 't', replyTo: 
 assert.match(appended.at(-1) as string, /^Reply-To: me@x\.fi, s@y\.fi$/m);
 await mail.send(outlook, { to: 'x@y.fi', subject: 's', text: 't', replyTo: 'me@x.fi, s@y.fi' });
 assert.deepStrictEqual(sent.at(-1)?.replyTo, ['me@x.fi', 's@y.fi']);
+// Bcc: a saved draft keeps the header, thread() reads it back, received mail without one gives undefined
+await mail.saveDraft(outlook, { to: 'x@y.fi', bcc: 'b@y.fi', subject: 's', text: 't' });
+assert.match(appended.at(-1) as string, /^Bcc: b@y\.fi$/m);
+reset();
+const bc = msg(52, 'Bcc mail', maya, NOW);
+bc.source = Buffer.from('From: a@x.fi\r\nBcc: b@y.fi, c@z.fi\r\nSubject: t\r\n\r\nhi');
+boxes.INBOX.push(bc);
+const bcThread = (await mail.search(outlook, 'Bcc mail')).find((t) => t.subject === 'Bcc mail') as Thread;
+const [bcm] = await mail.thread(outlook, bcThread, { peek: true });
+assert.deepStrictEqual(
+  bcm.bcc?.map((p) => p.address),
+  ['b@y.fi', 'c@z.fi'],
+);
+assert.strictEqual(rtm.bcc, undefined);
 console.log('mail search ok');

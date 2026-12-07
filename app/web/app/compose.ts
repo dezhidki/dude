@@ -268,6 +268,7 @@ export function resumeDraft(i: number) {
     mode: 'reply',
     to: addrList(m.to),
     cc: addrList(m.cc),
+    bcc: addrList(m.bcc),
     subject: m.subject,
     text: m.text || '',
     inReplyTo: m.inReplyTo,

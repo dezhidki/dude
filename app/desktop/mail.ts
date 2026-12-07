@@ -448,6 +448,7 @@ async function parseMsg(m: FetchMessageObject): Promise<Msg> {
     to: addr((p.to as AddressObject | undefined)?.value),
     cc: addr((p.cc as AddressObject | undefined)?.value),
     replyTo: p.replyTo ? addr(p.replyTo.value) : undefined,
+    bcc: p.bcc ? addr((p.bcc as AddressObject).value) : undefined,
     messageId: p.messageId,
     inReplyTo: p.inReplyTo,
     references: ([] as string[]).concat(p.references || []).join(' '),
@@ -945,7 +946,7 @@ export async function saveDraft(acct: Acct, msg: OutMsg): Promise<{ uid: number 
   if (!folder) {
     throw new Error('this mailbox has no Drafts folder');
   }
-  const raw = await new MailComposer({
+  const node = new MailComposer({
     from: msg.fromName ? { name: msg.fromName, address: acct.email } : acct.email,
     to: splitAddrs(msg.to),
     cc: splitAddrs(msg.cc),
@@ -958,9 +959,9 @@ export async function saveDraft(acct: Acct, msg: OutMsg): Promise<{ uid: number 
     references: msg.references,
     messageId: msg.messageId,
     attachments: files(msg),
-  })
-    .compile()
-    .build();
+  }).compile();
+  node.keepBcc = true; // a draft keeps its Bcc so a reopen restores it; send never does
+  const raw = await node.build();
   const res = (await e.client.append(folder, raw, ['\\Draft', '\\Seen'])) as AppendResponseObject | undefined; // false: as nothing
   if (msg.replaceUid) {
     await deleteDraft(acct, msg.replaceUid).catch(() => {});

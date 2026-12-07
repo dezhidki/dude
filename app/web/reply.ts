@@ -1,6 +1,6 @@
 import type { Msg, Person } from './api.ts';
 
-type M = Pick<Msg, 'from' | 'to' | 'cc' | 'replyTo'> & { bcc?: Person[] };
+type M = Pick<Msg, 'from' | 'to' | 'cc' | 'replyTo' | 'bcc'>;
 const low = (a: string | undefined) => (a || '').toLowerCase();
 const addrOf = (s: string) => low(/<([^>]+)>/.exec(s)?.[1] || s.trim());
 const uniq = <T>(xs: T[], key: (x: T) => string) => {

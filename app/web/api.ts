@@ -110,6 +110,8 @@ export interface Msg {
   cc?: Person[];
   /** only when the mail has a Reply-To header */
   replyTo?: Person[];
+  /** only when the mail has a Bcc header (drafts) */
+  bcc?: Person[];
   messageId?: string;
   inReplyTo?: string;
   references?: string;
