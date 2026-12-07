@@ -58,7 +58,7 @@ type Unsub = { url?: string | string[]; mail?: string | string[] };
 
 const clients = new Map<string, Conn>(); // email -> { client, folders }
 
-const imapClient = async (acct: Acct, extra?: Partial<ImapFlowOptions>) =>
+export const imapClient = async (acct: Acct, extra?: Partial<ImapFlowOptions>) =>
   new ImapFlow({
     ...PROVIDERS[acct.provider].imap,
     auth: { user: acct.email, accessToken: await freshToken(acct) },
@@ -271,6 +271,10 @@ async function toItem(m: FetchMessageObject): Promise<Item> {
     const p = await simpleParser(m.source as Buffer, { skipHtmlToText: false, skipImageLinks: true });
     snippet = (p.text || '').replace(/\s+/g, ' ').trim().slice(0, 200);
   } catch {}
+  return itemOf(m, snippet);
+}
+
+export function itemOf(m: FetchMessageObject, snippet: string): Item {
   const h = (m.headers || '').toString().toLowerCase();
   const env: Partial<MessageEnvelopeObject> = m.envelope || {};
   return {
@@ -938,6 +942,16 @@ export async function deleteDraft(acct: Acct, uid: number): Promise<void> {
   }
   await withBox(acct, e.folders.drafts, (c) => c.messageDelete(String(uid), { uid: true }));
   msgCache.delete(`${acct.email}|${e.folders.drafts}|${uid}`);
+}
+
+/** The special folders by role, for the indexer. */
+export const roles = async (acct: Acct): Promise<Folders> => (await connect(acct)).folders;
+
+/** Every folder that holds mail: the special ones plus your own. */
+export async function mailFolders(acct: Acct): Promise<string[]> {
+  const r = await roles(acct);
+  const own = (await folders(acct)).map((f) => f.path);
+  return [...new Set([...Object.values(r).filter((f): f is string => !!f), ...own])];
 }
 
 // Your own folders/labels, for the side menu (special folders are shown by name already).
