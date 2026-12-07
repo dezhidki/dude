@@ -7,9 +7,11 @@ import type { Acct } from '../../desktop/oauth.ts';
 import type { Thread } from '../../web/api.ts';
 import { fakeModules } from './fake-modules.ts';
 
+const g = globalThis as { cached?: unknown; offline?: boolean };
 fakeModules({
   './mail.ts': `
-    export const roles = async () => ({ inbox: 'INBOX', done: 'Archive', sent: 'Sent', spam: 'Junk', trash: 'Trash' });
+    export const cachedRoles = () => globalThis.cached;
+    export const roles = async () => { if (globalThis.offline) throw new Error('offline'); return { inbox: 'INBOX', done: 'Archive', sent: 'Sent', spam: 'Junk', trash: 'Trash' }; };
     export const imapClient = async () => { throw new Error('offline'); };
     export const mailFolders = async () => ['INBOX', 'Archive'];
     export const itemOf = () => ({});`,
@@ -65,17 +67,36 @@ assert.equal(found.length, 1);
 assert.equal(found[0]?.folder, 'INBOX');
 assert.equal(asked, 1);
 
+// offline: cached roles answer and the connection is not needed
+g.offline = true;
+await assert.rejects(local.search(acct, 'pelican', server), /offline/); // nothing cached: roles asked
+g.cached = { inbox: 'INBOX', done: 'Archive' };
+assert.equal((await local.search(acct, 'pelican', server)).length, 1);
+g.offline = false;
+
 // an unknown word goes to the server
 await local.search(acct, 'category:social', server);
 assert.equal(asked, 2);
 
 // dude's own actions
 const t = found[0] as Thread;
-local.afterAct(acct, t, 'read');
+local.afterAct(acct, t, 'read', t);
 assert.equal((await local.search(acct, 'pelican', server))[0]?.unread, false);
-local.afterAct(acct, t, 'move');
+local.afterAct(acct, t, 'done', t); // server did not move it: stays
+assert.equal(local.status(acct.email).mails, 2);
+local.afterAct(acct, t, 'move', { ...t, folder: 'Archive' });
 assert.deepEqual(await local.search(acct, 'pelican', server), []);
 assert.equal(asked, 2);
+assert.equal(local.status(acct.email).mails, 1);
+
+// sign-in again: the indexer restarts with the new account, rows stay
+await new Promise((r) => setTimeout(r, 20));
+await local.stop(acct.email);
+local.start(acct, log);
+assert.equal(local.status(acct.email).mails, 1);
+
+// on while on keeps the index
+await local.setOn(acct, true, log);
 assert.equal(local.status(acct.email).mails, 1);
 
 // sign-out: the file and its siblings go, and nothing is left
@@ -98,6 +119,7 @@ assert.equal(asked, 3);
 await local.setOn(acct, true, log);
 assert.equal(local.status(acct.email).on, true);
 assert.equal(fs.existsSync(file), true);
+await new Promise((r) => setTimeout(r, 20)); // indexer.ts: a stop before its first nap is not woken
 await local.stop(acct.email);
 fs.rmSync(dir, { recursive: true });
 console.log('local ok');

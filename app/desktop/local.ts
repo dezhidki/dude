@@ -52,7 +52,7 @@ export async function search(acct: Acct, q: string, server: () => Promise<Thread
   if (!o) {
     return server();
   }
-  const r = await mail.roles(acct);
+  const r = mail.cachedRoles(acct) ?? (await mail.roles(acct));
   const { rows, unknown } = o.db.query(q, { gmail: acct.provider === 'google', roles: r });
   if (unknown) {
     return server();
@@ -69,7 +69,8 @@ export function poke(email: string): void {
   open.get(email)?.ix.poke();
 }
 
-export function afterAct(acct: Acct, t: Thread, action: Action): void {
+// `moved`: what mail.act gave back; a mail the server did not move stays in the index.
+export function afterAct(acct: Acct, t: Thread, action: Action, moved: Thread): void {
   const db = open.get(acct.email)?.db;
   if (!db || !t.uids) {
     return;
@@ -82,7 +83,7 @@ export function afterAct(acct: Acct, t: Thread, action: Action): void {
   }[action as 'star'];
   if (flag) {
     db.flags(t.folder, t.uids, flag);
-  } else if (['done', 'undone', 'trash', 'spam', 'move'].includes(action)) {
+  } else if (['done', 'undone', 'trash', 'spam', 'move'].includes(action) && moved.folder !== t.folder) {
     db.drop(t.folder, t.uids);
   }
   poke(acct.email);
@@ -107,6 +108,12 @@ export async function rebuild(acct: Acct, log: (l: string) => void): Promise<voi
 }
 
 export async function setOn(acct: Acct, on: boolean, log: (l: string) => void): Promise<void> {
+  if (on === isOn(acct.email)) {
+    if (on) {
+      start(acct, log);
+    }
+    return;
+  }
   await stop(acct.email, true);
   if (on) {
     start(acct, log);

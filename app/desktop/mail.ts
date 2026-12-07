@@ -217,6 +217,12 @@ function persist(email: string) {
   );
 }
 
+/** the folder roles as remembered, so local search works offline */
+export function cachedRoles(acct: Acct): Folders | undefined {
+  restore(acct.email);
+  return savedFolders.get(acct.email);
+}
+
 // What a folder looked like last time, without asking the server.
 export function listCached(acct: Acct, view: string): Thread[] {
   restore(acct.email);

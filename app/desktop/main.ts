@@ -169,6 +169,7 @@ const handlers = {
     mail.forget(a.email); // reconnect with the new sign-in
     accounts = [a, ...accounts.filter((x) => x.email !== a.email)];
     saveAccounts(accounts);
+    await local.stop(a.email); // the running indexer holds the old sign-in
     local.start(a, logLine);
     return { email: a.email, provider: a.provider };
   },
@@ -200,7 +201,7 @@ const handlers = {
     persistAfter(mail.related(active(), t, have)),
   act: async (t, action, folder) => {
     const r = await persistAfter(mail.act(active(), t, action, folder));
-    local.afterAct(active(), t, action);
+    local.afterAct(active(), t, action, r);
     return r;
   },
   contacts: () => persistAfter(mail.contacts(active())),
