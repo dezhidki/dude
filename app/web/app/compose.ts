@@ -109,7 +109,7 @@ function forwardFiles(c: Composer, m: Mail1) {
     try {
       const r = await (B.attachmentData as NonNullable<Backend['attachmentData']>)(folder, uid, a.filename, i);
       change(() => {
-        const f = c.files?.find((x) => x.name === row.name && x.loading);
+        const f = c.files?.find((x) => x === row); // not by name: two files can share one
         if (f) {
           f.data = r.data;
           f.type = r.type || f.type;
@@ -125,7 +125,7 @@ function forwardFiles(c: Composer, m: Mail1) {
       });
     } catch {
       change(() => {
-        c.files = (c.files || []).filter((x) => !(x.name === row.name && x.loading));
+        c.files = (c.files || []).filter((x) => x !== row);
       });
       if (S.composer === c) {
         toast(`file not come: ${a.filename}.`);
@@ -229,9 +229,15 @@ function discardDraft(c: Composer | null) {
   if (c.draftUid && B.deleteDraft) {
     B.deleteDraft(c.draftUid).catch(() => {});
   }
-  if (S.open) {
-    S.replyDrafts = minus(S.replyDrafts, keyOf(S.open));
+  if (S.open && S.replyDrafts.get(keyOf(S.open)) === c) {
+    S.replyDrafts = minus(S.replyDrafts, keyOf(S.open)); // only its own: a forward's discard keeps the reply kept here
   }
+}
+
+// Throws the reply or forward away: no draft stays, and no file that comes later saves one.
+export function dropComposer() {
+  discardDraft(S.composer);
+  S.composer = null;
 }
 
 // A reply you leave behind stays with its conversation, as "Draft to …".
@@ -504,7 +510,7 @@ export function sendLater(at: number) {
       },
     },
   ]);
-  S.composer = null;
+  dropComposer(); // the mail waits here now, not in Drafts
   if (S.screen === 'compose') {
     leaveCompose(true);
   } else {

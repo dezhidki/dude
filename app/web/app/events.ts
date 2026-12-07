@@ -32,6 +32,7 @@ import {
   snippetPick,
 } from './commands.ts';
 import {
+  dropComposer,
   focusComposer,
   focusNow,
   leaveCompose,
@@ -226,7 +227,7 @@ export const ACTIONS = {
     if (S.screen === 'compose') {
       leaveCompose(true);
     } else {
-      S.composer = null;
+      dropComposer();
       render();
     }
   },
@@ -519,8 +520,7 @@ function onKey(e: KeyboardEvent) {
       if (S.screen === 'compose') {
         leaveCompose();
       } else if (!S.composer.text.trim()) {
-        S.composer = null;
-        render();
+        ACTIONS.discard();
       } else {
         tgt.blur?.();
       }
