@@ -91,6 +91,32 @@ export function searchSuggest(el: HTMLInputElement) {
     return closeSugg();
   }
   S.sugg = { el, start: r.start, end: r.end, items: r.items, i: -1 };
+  // people the index knows, after the local list (as suggest() does with B.people)
+  const m = /(?:^|\s)-?(from|to|cc|bcc):"?([^\s"]*)$/i.exec(el.value.slice(0, pos));
+  clearTimeout(suggTimer);
+  if (B.indexPeople && m?.[2]) {
+    const [, op, who] = m as unknown as [string, string, string];
+    suggTimer = setTimeout(async () => {
+      const more = await (B.indexPeople as NonNullable<typeof B.indexPeople>)(who).catch((): Person[] => []);
+      const sg = S.sugg;
+      if (document.activeElement !== el || !sg || sg.el !== el || sg.start !== r.start) {
+        return;
+      }
+      const have = new Set(sg.items.map((h) => ('insert' in h ? h.insert : '')));
+      const add = more
+        .map((p) => ({
+          label: p.name || p.address,
+          hint: p.address,
+          insert: `${op.toLowerCase()}:${/\s/.test(p.address) ? `"${p.address}"` : p.address} `,
+        }))
+        .filter((h) => !have.has(h.insert));
+      if (add.length) {
+        change(() => {
+          sg.items = [...sg.items, ...add].slice(0, 8);
+        });
+      }
+    }, 250);
+  }
 }
 
 export const niceName = (n0: unknown) => {

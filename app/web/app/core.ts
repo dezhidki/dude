@@ -11,6 +11,7 @@ import type {
   CalEvent,
   Folder,
   Guest,
+  IndexStatus,
   Mail,
   Msg,
   OutFile,
@@ -197,6 +198,8 @@ export interface State {
   todoFresh?: string | null;
   todoForm?: TodoForm | null;
   search: { q: string } | null;
+  /** the local search index, as last read (desktop only) */
+  index?: IndexStatus | null;
   overlay: Overlay | null;
   sugg?: Sugg | null;
   menu: { sel: number; fresh: boolean } | null;

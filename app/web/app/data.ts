@@ -180,7 +180,24 @@ export async function load(view = S.view, keepSel = false) {
             }) as Partial<Conv> as Conv, // a row to show, not a conversation on the server
         );
     } else if (view === 'search') {
-      list = await B.search(S.search?.q ?? '');
+      const q = S.search?.q ?? '';
+      list = await B.search(q);
+      // the index still fills: the server finds the old mail meanwhile, merged in under the local hits
+      void B.indexStatus?.()
+        .then(async (st) => {
+          if (!st.on || st.done) {
+            return;
+          }
+          const more = await B.search(q, { server: true });
+          if (S.view !== 'search' || S.search?.q !== q) {
+            return;
+          }
+          const have = new Set(S.threads.map(keyOf));
+          change(() => {
+            S.threads = [...S.threads, ...more.filter((t) => !have.has(keyOf(t)))];
+          });
+        })
+        .catch(() => {});
     } else {
       list = await B.list(view);
     }
@@ -249,4 +266,14 @@ export function prefetch(t: Thread | undefined) {
       );
     } catch {}
   }, 120);
+}
+
+/** read the index status into S.index (hint in settings, line in search tips) */
+export async function readIndex() {
+  const st = await B.indexStatus?.().catch(() => null);
+  if (st) {
+    change(() => {
+      S.index = st;
+    });
+  }
 }

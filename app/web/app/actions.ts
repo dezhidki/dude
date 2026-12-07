@@ -5,7 +5,7 @@ import type { Action } from '../api.ts';
 import { goto } from './commands.ts';
 import { leaveCompose } from './compose.ts';
 import { B, type Conv, change, LS, M, type Mail1, minus, plus, root, S, toast } from './core.ts';
-import { allSplits, current, load, snoozes, visible } from './data.ts';
+import { allSplits, current, load, readIndex, snoozes, visible } from './data.ts';
 import { searchSuggest } from './people.ts';
 import { render } from './render.tsx';
 import { closeThread, step } from './thread.ts';
@@ -175,6 +175,7 @@ export function openSearch() {
   S.screen = 'search';
   S.search = { q: S.search?.q || '' };
   render();
+  void readIndex();
   onSettled(() => {
     const i = root.querySelector<HTMLInputElement>('.sq');
     if (i) {

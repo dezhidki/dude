@@ -43,7 +43,7 @@ import {
   startCompose,
 } from './compose.ts';
 import { B, change, dayStart, errText, LS, M, now, openFile, root, S, setBackend, toast } from './core.ts';
-import { current, load } from './data.ts';
+import { current, load, readIndex } from './data.ts';
 import { closeSugg, searchSuggest, suggest, takeSugg } from './people.ts';
 import {
   closeLayer,
@@ -147,6 +147,11 @@ export const ACTIONS = {
   'close-settings': () => {
     S.screen = 'list';
     render();
+  },
+  'index-rebuild': () => {
+    void B.indexRebuild?.()
+      .then(readIndex)
+      .then(() => toast('index gone. fill again.'));
   },
   'new-split': () => {
     S.screen = 'list';

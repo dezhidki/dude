@@ -4,8 +4,8 @@ import { For } from 'solid-js';
 import { tint, toHtml } from '../markdown.ts';
 import { setCalOpt } from './calendar.ts';
 import { leaveCompose } from './compose.ts';
-import { B, carbon, LS, M, on, S, setTheme } from './core.ts';
-import { customSplits, removeSplit } from './data.ts';
+import { B, carbon, LS, M, on, S, setTheme, toast } from './core.ts';
+import { customSplits, readIndex, removeSplit } from './data.ts';
 import { press } from './events.ts';
 import { ic } from './icons.tsx';
 import { fit, render } from './render.tsx';
@@ -46,6 +46,7 @@ export function openSettings() {
   S.screen = 'settings';
   S.menu = null;
   render();
+  void readIndex();
 }
 
 // One choice of a few: the button for what's set is on. data-<attr>=<value> is what events.js reads.
@@ -247,6 +248,32 @@ export const Settings = () => (
           new split
         </button>
       </section>
+      {B.indexStatus ? (
+        <section>
+          <h3>search index</h3>
+          <p class="hint">
+            {S.index?.on
+              ? `${S.index.mails} mails · ${Math.round(S.index.bytes / 1e6)} MB${S.index.done ? '. all here.' : ` · ${S.index.pct}%. old mail come too.`}`
+              : 'off. search ask server.'}
+          </p>
+          <Seg
+            attr="index"
+            pick={(v) => {
+              void B.indexSet?.(v === 'on')
+                .then(readIndex)
+                .then(() => v === 'off' && toast('index off. file gone.'));
+            }}
+            opts={[
+              ['on', 'on'],
+              ['off', 'off'],
+            ]}
+            cur={S.index?.on ? 'on' : 'off'}
+          />
+          <button class="link" data-a="index-rebuild" onClick={press('index-rebuild')}>
+            rebuild
+          </button>
+        </section>
+      ) : null}
       <section>
         <h3>account</h3>
         <div class="setrow">

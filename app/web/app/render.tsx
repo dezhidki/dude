@@ -639,6 +639,11 @@ function Pane() {
                 )}
               </For>
             </div>
+            {S.index?.on ? (
+              <div class="note">
+                {`index: ${S.index.mails.toLocaleString()} mails. ${S.index.done ? 'all here.' : `${S.index.pct}%. old mail come too.`}`}
+              </div>
+            ) : null}
           </div>
         </aside>
       ) : S.screen === 'settings' ? (

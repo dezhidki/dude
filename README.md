@@ -47,7 +47,7 @@ Builds are unsigned. First run:
 - **Command palette**: every action, searchable by name.
 - **Themes**: dark (carbon) or light.
 
-Search words: `/` opens search. empty box lists the common words. completions show as you type. `Tab` takes one. `from:` `to:` `cc:` `bcc:` `subject:` `domain:` `"phrase"` `-word` `in:` `label:` `is:unread` `is:read` `is:starred` `has:attachment` `filename:` `larger:5M` `smaller:` `before:2025/06/01` `after:` `older_than:3d` `newer_than:`. Gmail: query passed as is. Microsoft 365 without `in:`: searches Inbox, Done and Sent.
+Search words: `/` opens search. empty box lists the common words. completions show as you type. `Tab` takes one. `from:` `to:` `cc:` `bcc:` `subject:` `domain:` `"phrase"` `-word` `in:` `label:` `is:unread` `is:read` `is:starred` `has:attachment` `filename:` `larger:5M` `smaller:` `before:2025/06/01` `after:` `older_than:3d` `newer_than:`. Search runs on a local index of all your mail. While it fills, the server helps: Gmail gets the query as is. Microsoft 365 without `in:` searches Inbox, Done and Sent.
 
 ## Keys
 
@@ -134,6 +134,7 @@ git tag v0.4.0 && git push --tags
 - No dude server. App talks only to Google or Microsoft: sign-in, IMAP, SMTP, calendar.
 - Tokens: encrypted with the OS keychain (Electron `safeStorage`). No keychain available? Stored unencrypted in a file only your user can read (mode `0600`).
 - Folder-list cache, reminders, snippets, todos, settings, `dude.log`: local, in the profile folder.
+- Search index: headers and the first words of each mail kept on this computer for fast search (profile folder, only your user can read it). Gone on logout. Off in settings.
 - HTML mail renders in a sandboxed frame. Remote images in it do load.
 
 ## License

@@ -202,6 +202,10 @@ const STEPS: [string, string, string?, number?][] = [
   ['stale open', `__click('[data-todo-id="stale"] .ml')`, undefined, 500],
   ['stale back', `__key('Escape')`, '.tb', 300],
   ['settings', `__key(',', { ctrlKey: true })`, '.thread', 300],
+  [
+    'settings no index in demo',
+    `if ([...document.querySelectorAll('h3')].some((h) => h.textContent === 'search index')) throw new Error('index section in the demo')`,
+  ],
   ['settings close', `__key('Escape')`, '.row', 300],
   ['keys', `__key('?')`, '.keys'],
   ['keys close', `__key('Escape')`],
