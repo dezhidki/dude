@@ -248,12 +248,12 @@ export const Settings = () => (
           new split
         </button>
       </section>
-      {B.indexStatus ? (
+      {B.indexStatus && S.index ? (
         <section>
           <h3>search index</h3>
           <p class="hint">
-            {S.index?.on
-              ? `${S.index.mails} mails · ${Math.round(S.index.bytes / 1e6)} MB${S.index.done ? '. all here.' : ` · ${S.index.pct}%. old mail come too.`}`
+            {S.index.on
+              ? `${S.index.mails.toLocaleString()} mails · ${Math.round(S.index.bytes / 1e6)} MB${S.index.done ? '. all here.' : ` · ${S.index.pct}%. old mail come too.`}`
               : 'off. search ask server.'}
           </p>
           <Seg
@@ -267,11 +267,13 @@ export const Settings = () => (
               ['on', 'on'],
               ['off', 'off'],
             ]}
-            cur={S.index?.on ? 'on' : 'off'}
+            cur={S.index.on ? 'on' : 'off'}
           />
-          <button class="link" data-a="index-rebuild" onClick={press('index-rebuild')}>
-            rebuild
-          </button>
+          {S.index.on ? (
+            <button class="link" data-a="index-rebuild" onClick={press('index-rebuild')}>
+              rebuild
+            </button>
+          ) : null}
         </section>
       ) : null}
       <section>
