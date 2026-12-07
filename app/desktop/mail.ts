@@ -407,7 +407,6 @@ async function fetchList(acct: Acct, view: string, criteria?: SearchObject): Pro
 
 async function parseMsg(m: FetchMessageObject): Promise<Msg> {
   const p = await simpleParser(m.source as Buffer);
-  p.text ||= p.html ? htmlText(p.html) : ''; // HTML-only mail with a picture: mailparser leaves text empty
   const cal = (p.attachments || []).find(
     (a) => /^text\/calendar|^application\/ics/i.test(a.contentType || '') || /\.ics$/i.test(a.filename || ''),
   );
@@ -430,6 +429,8 @@ async function parseMsg(m: FetchMessageObject): Promise<Msg> {
       .replace(/To receive meeting invitations as \.?iCalendar[\s\S]*?iCalendar format\.\s*/, '')
       .trim();
   }
+  // quoted and forwarded as shown: Outlook's text/plain part is double-spaced, its HTML is not
+  const text = owa ? p.text : p.html ? htmlText(p.html) : p.text;
   const un = (p as { list?: { unsubscribe?: Unsub } }).list?.unsubscribe;
   return {
     invite: inv,
@@ -450,7 +451,7 @@ async function parseMsg(m: FetchMessageObject): Promise<Msg> {
     messageId: p.messageId,
     inReplyTo: p.inReplyTo,
     references: ([] as string[]).concat(p.references || []).join(' '),
-    text: p.text || '',
+    text: text || '',
     html: p.html || null,
     attachments: (p.attachments || [])
       .filter((a) => !(inv && /calendar|ics/i.test(a.contentType || '')))

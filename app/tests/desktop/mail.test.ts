@@ -282,6 +282,16 @@ const logo = (await mail.search(outlook, 'logo')).find((t) => t.subject === 'Log
 assert.ok(logo?.snippet.includes('Hello there'), `snippet: ${logo?.snippet}`);
 const [lm] = await mail.thread(outlook, logo, { peek: true });
 assert.deepStrictEqual(lm.text.split('\n').filter(Boolean), ['Hello there', 'second']);
+// a mail with both parts quotes from the HTML: Outlook's text/plain part is double-spaced
+reset();
+const alt2 = msg(42, 'Both parts', maya, NOW - DAY);
+alt2.source = Buffer.from(
+  'From: a@x\r\nTo: b@x\r\nSubject: t\r\nMIME-Version: 1.0\r\nContent-Type: multipart/alternative; boundary=B\r\n\r\n--B\r\nContent-Type: text/plain; charset=utf-8\r\n\r\nFrom: A\r\n\r\nSent: today\r\n\r\n--B\r\nContent-Type: text/html; charset=utf-8\r\n\r\n<p>From: A<br>Sent: today</p>\r\n--B--\r\n',
+);
+boxes.INBOX.push(alt2);
+const both = (await mail.search(outlook, 'Both parts')).find((t) => t.subject === 'Both parts') as Thread;
+const [bm] = await mail.thread(outlook, both, { peek: true });
+assert.strictEqual(bm.text.trim(), 'From: A\nSent: today');
 
 // Reply-To: kept on received mail (only when the header is there), and set on sent mail and drafts
 reset();

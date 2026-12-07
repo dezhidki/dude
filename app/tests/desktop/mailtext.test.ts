@@ -60,13 +60,29 @@ assert.strictEqual(ownText(h('<p>Hello there</p><p>second line</p>Line<br>two'))
 assert.strictEqual(ownText(h('<p>Thanks.</p><p>On Tue, Maya wrote:</p><blockquote>old</blockquote>')), 'Thanks.');
 assert.strictEqual(ownText(h('<p>Ok</p><blockquote>old</blockquote><p>more</p>')), 'Ok more');
 assert.strictEqual(h('a&#99999999;b&#55357;c').replace(/\s/g, ''), 'abc');
-assert.strictEqual(htmlText('<blockquote>old</blockquote><p>new</p>').replace(/\s+/g, ' ').trim(), 'old new');
+assert.strictEqual(htmlText('<blockquote>old</blockquote><p>new</p>').trim(), '> old\n\nnew');
+assert.strictEqual(
+  htmlText(
+    '<div class=WordSection1><p class=MsoNormal>Hi,<o:p></o:p></p><p class=MsoNormal><o:p>&nbsp;</o:p></p><p class=MsoNormal>sorry about that.</p><div style="border-top:solid #E1E1E1 1.0pt"><p class=MsoNormal><b>From:</b> A &lt;a@x.fi&gt;<br><b>Sent:</b> 07 December 2026 11:07<br><b>To:</b> B &lt;b@x.fi&gt;</p></div></div>',
+  ).trim(),
+  'Hi,\n\nsorry about that.\n\nFrom: A <a@x.fi>\nSent: 07 December 2026 11:07\nTo: B <b@x.fi>',
+);
+assert.strictEqual(
+  htmlText(
+    '<div dir=ltr>Thanks<div><br></div><div class=gmail_quote><div class=gmail_attr>On Mon, A wrote:</div><blockquote class=gmail_quote>Hi<br>there<blockquote>older</blockquote></blockquote></div></div>',
+  ).trim(),
+  'Thanks\n\nOn Mon, A wrote:\n> Hi\n> there\n> > older',
+);
 for (const bad of [
   `</title>${'<title '.repeat(100000)}`,
   `</head>${'<head '.repeat(100000)}`,
   '<title '.repeat(100000),
   '<'.repeat(200000),
   '<p '.repeat(100000),
+  '<blockquote>'.repeat(100000),
+  '<blockquote>a</blockquote>'.repeat(100000),
+  '</blockquote>'.repeat(100000),
+  `${'<blockquote>'.repeat(2000)}x<br>y`,
 ]) {
   const t0 = Date.now();
   htmlText(bad);

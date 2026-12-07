@@ -74,12 +74,21 @@ function cut(s: string, tag: string): string {
   return closer.exec(s) ? s.slice(0, open) + s.slice(closer.lastIndex) : s;
 }
 
-/** html to text: block tags become newlines, other tags go, entities decode; quotes stay */
+/** html to text: block tags become newlines, other tags go, entities decode; a <blockquote> line starts with "> " (nested: "> > ") */
 export function htmlText(html: string): string {
-  return cut(cut(html.replace(/<(style|script)\b[\s\S]*?(<\/\1>|$)/gi, ''), 'head'), 'title')
+  let depth = 0; // the "> " prefix stops at 8 levels, so a deep pile of tags cannot grow the text without bound
+  const text = cut(cut(html.replace(/<(style|script)\b[\s\S]*?(<\/\1>|$)/gi, ''), 'head'), 'title')
     .slice(0, 1e6) // a cap on the work; [^<>] below is what stops the slow scan on broken tags
     .replace(/<[^<>]*$/, '')
-    .replace(/<\/?(p|div|br|tr|td|th|li|ul|ol|table|h[1-6]|pre|hr)\b[^<>]*>/gi, '\n')
+    .replace(
+      /<(\/?)(p|div|br|tr|td|th|li|ul|ol|table|h[1-6]|pre|hr|blockquote)\b[^<>]*>/gi,
+      (_, close: string, tag: string) => {
+        if (tag.toLowerCase() === 'blockquote') {
+          depth = Math.max(0, depth + (close ? -1 : 1));
+        }
+        return `\n${'> '.repeat(Math.min(depth, 8))}`;
+      },
+    )
     .replace(/<[^<>]*>/g, '')
     .replace(/&(#\d+|#x[0-9a-f]+|amp|lt|gt|quot|apos|nbsp);/gi, (_, e: string) => {
       if (e[0] !== '#') {
@@ -87,8 +96,15 @@ export function htmlText(html: string): string {
       }
       const cp = e[1].toLowerCase() === 'x' ? Number.parseInt(e.slice(2), 16) : Number(e.slice(1));
       return cp <= 0x10ffff && (cp < 0xd800 || cp > 0xdfff) ? String.fromCodePoint(cp) : ' ';
-    })
-    .replace(/\n(\s*\n)+/g, '\n\n');
+    });
+  // a run of empty lines (or bare "> ") shrinks to one empty line, and none stays right above a quote
+  return text
+    .split('\n')
+    .filter(
+      (l, i, a) => l.replace(/[>\s]/g, '') || (i > 0 && a[i - 1].replace(/[>\s]/g, '') && !a[i + 1]?.startsWith('>')),
+    )
+    .map((l) => (l.replace(/[>\s]/g, '') ? l : ''))
+    .join('\n');
 }
 
 const quoteStart = /^\s*(on\b.*\bwrote:|.*\bkirjoitti:|-+\s*original message\s*-+)\s*$/i;
