@@ -1479,12 +1479,28 @@ textarea {
   margin: 0;
 }
 /* the mail a reply or forward carries, unfolded under the writing box */
-.cquote {
-  margin: 4px 0 8px;
-  white-space: pre-wrap;
+.composer .editor.q textarea {
+  min-height: 24px; /* open quote: no gap between message and quote */
+  padding-bottom: 0;
+}
+textarea.cquote {
+  display: block;
+  width: 100%;
+  margin: 0;
+  padding: 0 0 10px;
+  border: 0;
+  outline: none;
+  box-shadow: none;
+  background: transparent;
+  resize: none;
+  overflow: hidden;
   font: 16px / 24px var(--sans);
-  color: var(--text-2);
+  letter-spacing: normal;
+  color: var(--text);
+  white-space: pre-wrap;
   overflow-wrap: anywhere;
+  word-break: normal;
+  tab-size: 4;
 }
 
 /* ---------- Drafts inside a conversation and in the list ---------- */

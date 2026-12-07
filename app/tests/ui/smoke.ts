@@ -334,19 +334,66 @@ const STEPS: [string, string, string?, number?][] = [
   ['quote thread', `document.querySelector('.row .cnt').closest('.row').click()`, '.msg.mrow[data-m="0"]', 600],
   ['quote older', `__click('.msg.mrow[data-m="0"]')`, '.msg.open[data-m="0"]', 300],
   ['quote older reply', `__click('.msg.open[data-m="0"] [data-a="reply"]')`, '.composer .dots', 300],
-  ['quote unfold', `__click('.composer .dots')`, '.cquote', 200],
+  // a reply's quote starts folded; Tab from the message box opens it and goes in, Shift Tab comes back
+  ['quote tab', `document.querySelector('[data-c="text"]').focus(); __key('Tab')`, '[data-c="quote"]', 200],
+  [
+    'quote focused',
+    `if (document.activeElement?.dataset.c !== 'quote') throw new Error('Tab did not focus the quote'); __key('Tab', { shiftKey: true })`,
+    undefined,
+    100,
+  ],
+  ['quote shift tab', `if (document.activeElement?.dataset.c !== 'text') throw new Error('Shift Tab did not go back')`],
   [
     'quote is older',
-    `const b = document.querySelector('.msg.open[data-m="0"] .body').textContent.trim().slice(0, 20); if (!b || !document.querySelector('.cquote').textContent.includes(b)) throw new Error('reply quotes the wrong mail')`,
+    `const b = document.querySelector('.msg.open[data-m="0"] .body').textContent.trim().slice(0, 20); if (!b || !document.querySelector('[data-c="quote"]').value.includes(b)) throw new Error('reply quotes the wrong mail')`,
   ],
+  [
+    'quote seamless',
+    `const q = getComputedStyle(document.querySelector('[data-c="quote"]')), t = getComputedStyle(document.querySelector('[data-c="text"]')); for (const k of ['fontSize', 'fontFamily', 'lineHeight']) if (q[k] !== t[k]) throw new Error('quote ' + k + ' differs'); if (q.borderTopWidth !== '0px' || q.backgroundColor !== 'rgba(0, 0, 0, 0)' || q.boxShadow !== 'none') throw new Error('quote has a box')`,
+  ],
+  ['quote fold', `__click('.composer .dots')`, undefined, 200],
+  ['quote folded', `if (document.querySelector('[data-c="quote"]')) throw new Error('quote not folded')`],
   ['quote discard', `__click('[data-a="discard"]')`, undefined, 300],
-  ['forward quote', `__key('f')`, '.composer .dots', 300],
-  ['forward unfold', `__click('.composer .dots')`, '.cquote', 200],
+  // a forward starts with the quote open, in a box you can edit
+  ['forward list', `__key('Escape')`, '.row', 300],
+  [
+    'forward open',
+    `[...document.querySelectorAll('.row')].find((r) => r.textContent.includes('Photos from the hike')).click()`,
+    '.msg',
+    500,
+  ],
+  ['forward quote', `__key('f')`, '[data-c="quote"]', 300],
   [
     'forward is forward',
-    `if (!/Forwarded message/.test(document.querySelector('.cquote').textContent)) throw new Error('forward shows no quote')`,
+    `if (!/Forwarded message/.test(document.querySelector('[data-c="quote"]').value)) throw new Error('forward shows no quote')`,
   ],
-  ['forward discard', `__click('[data-a="discard"]')`, undefined, 300],
+  ['forward edit', `__type('[data-c="quote"]', 'only this part.')`],
+  ['forward fold', `__click('.composer .dots')`, undefined, 100],
+  ['forward reopen', `__click('.composer .dots')`, '[data-c="quote"]', 100],
+  [
+    'forward edit kept',
+    `if (document.querySelector('[data-c="quote"]').value !== 'only this part.') throw new Error('fold lost the edit')`,
+  ],
+  [
+    'forward file listed',
+    `if (!document.querySelector('.cfile')?.textContent.includes('ridge.jpg') || document.querySelectorAll('.cfile').length !== 3) throw new Error('forward carries not all files')`,
+  ],
+  [
+    'forward file loaded',
+    `if (/…/.test(document.querySelector('.cfiles').textContent)) throw new Error('file still loading')`,
+  ],
+  ['forward file remove', `__click('[data-rmfile="0"]')`, undefined, 100],
+  [
+    'forward file gone',
+    `if (document.querySelectorAll('.cfile').length !== 2 || document.querySelector('.cfiles').textContent.includes('ridge.jpg')) throw new Error('✕ did not remove the file')`,
+  ],
+  ['forward to', `__type('[data-c="to"]', 'a@b.c')`],
+  ['forward send', `__key('Enter', { ctrlKey: true })`, undefined, 3800],
+  ['forward sent list', `__key('Escape'); __key('g'); __key('t')`, '.row', 500],
+  [
+    'forward sent body',
+    `const r = [...document.querySelectorAll('.row')].find((x) => x.textContent.includes('Fwd: Photos')); if (!r) throw new Error('forward not in Sent'); if (!r.textContent.includes('only this part.')) throw new Error('edit not sent: ' + r.textContent.slice(0, 80))`,
+  ],
 ];
 
 const HELPERS = `

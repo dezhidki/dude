@@ -126,6 +126,8 @@ export interface OutFile {
   type: string;
   size?: number;
   data: string; // base64
+  /** a forwarded file still coming: not sent yet */
+  loading?: boolean;
 }
 
 /** an email to send or keep as a draft */

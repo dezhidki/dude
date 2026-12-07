@@ -11,7 +11,7 @@ import { runSearch } from './actions.ts';
 import { Board, TodoPane } from './board.tsx';
 import { answerInvite, ensureCalDay, eventTimes, invOf, meetingOf, readInvites, rsvpOf } from './calendar.ts';
 import { type Command, ensureFolders, goto, gotoFolder, MOD, paletteItems } from './commands.ts';
-import { meAddr, quoted, resumeDraft, scheduleDraftSave, scheduled, startCompose } from './compose.ts';
+import { meAddr, resumeDraft, scheduleDraftSave, scheduled, startCompose } from './compose.ts';
 import {
   type Conv,
   carbon,
@@ -255,11 +255,11 @@ function enterClass() {
 }
 
 // The writing box grows with its text: ref={fit(() => text)} (a directive; the effect runs after drawing).
-export function fit(text: () => unknown) {
+export function fit(text: () => unknown, min = 200) {
   let el: HTMLTextAreaElement;
   createEffect(text, () => {
     el.style.height = 'auto';
-    el.style.height = `${Math.max(el.closest('.settings') ? 96 : 200, el.scrollHeight)}px`;
+    el.style.height = `${Math.max(el.closest('.settings') ? 96 : min, el.scrollHeight)}px`;
   });
   return (e: HTMLTextAreaElement) => {
     el = e;
@@ -1151,7 +1151,7 @@ function Composer() {
         </div>
       ) : null}
       <input class="csubj" data-c="subject" value={c().subject ?? ''} placeholder="subject" aria-label="Subject" />
-      <div class="editor">
+      <div class={['editor', { q: c().showQuote }]}>
         <div class="tint" aria-hidden="true" innerHTML={tint(c().text ?? '')} />
         <textarea
           ref={fit(() => c().text)}
@@ -1166,7 +1166,7 @@ function Composer() {
           <button
             class="dots"
             data-a="cquote"
-            title={c().showQuote ? 'Hide quoted text' : 'Show quoted text'}
+            title={c().showQuote ? 'Hide quoted text' : 'Show quoted text (Tab)'}
             onClick={on(() => {
               const d = S.composer;
               if (d) {
@@ -1176,7 +1176,15 @@ function Composer() {
           >
             …
           </button>
-          {c().showQuote ? <pre class="cquote">{quoted(S.composer as Draft).replace(/^\n+/, '')}</pre> : null}
+          {c().showQuote ? (
+            <textarea
+              ref={fit(() => c().quote, 24)}
+              class="cquote"
+              data-c="quote"
+              aria-label="Quoted text"
+              value={c().quote ?? ''}
+            />
+          ) : null}
         </>
       ) : null}
       {(c().files || []).length ? (
@@ -1184,7 +1192,7 @@ function Composer() {
           <For each={c().files}>
             {(f, j) => (
               <span class="cfile">
-                {`${f.name} `}
+                {`${f.name}${f.loading ? '…' : ''} `}
                 <small>{fileBits(f.name, f.type).size(f.size)}</small>
                 <button
                   data-rmfile={j()}
@@ -1448,6 +1456,7 @@ const keyGroups = (): [string, [string, string][]][] => [
       ['Reply', 'R'],
       ['Forward', 'F'],
       ['Compose', 'C'],
+      ['Quoted text', 'Tab'],
       ['Send', `${MOD} Enter`],
       ['Send later', `${MOD} Shift L`],
       ['Cc', `${MOD} Shift C`],

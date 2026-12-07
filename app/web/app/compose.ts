@@ -1,8 +1,9 @@
 // ---------- compose ----------
 
 import { onSettled } from 'solid-js';
-import type { OutMsg, Person } from '../api.ts';
+import type { Backend, OutFile, OutMsg, Person } from '../api.ts';
 import { toHtml } from '../markdown.ts';
+import { quoteTail } from '../quote.ts';
 import { parseWhen } from '../when.ts';
 import { act, targets } from './actions.ts';
 import {
@@ -72,7 +73,7 @@ export function startCompose(mode: Composer['mode']) {
     to = addrList(uniq.slice(0, 1));
     cc = addrList(uniq.slice(1));
   }
-  S.composer = {
+  const c: Composer = {
     mode,
     to,
     cc,
@@ -81,9 +82,49 @@ export function startCompose(mode: Composer['mode']) {
     inReplyTo: mode === 'forward' ? undefined : m.messageId,
     references: mode === 'forward' ? undefined : refs,
     quoteOf: m,
+    showQuote: mode === 'forward',
   };
+  c.quote = quoteText(c);
+  S.composer = c;
+  if (mode === 'forward') {
+    forwardFiles(S.composer as Composer, m); // the store's copy: writes to `c` would not draw
+  }
   render();
   focusComposer(mode === 'forward' ? 'to' : 'text');
+}
+
+// A forward carries the mail's files. Each shows in the file row at once and fills in when it arrives.
+function forwardFiles(c: Composer, m: Mail1) {
+  const atts = m.attachments || [];
+  if (!B.attachmentData || !atts.length) {
+    return;
+  }
+  const folder = m.folder || '',
+    uid = m.uid || 0; // the demo's mails have neither
+  c.files = atts.map((a) => ({ name: a.filename, type: a.type, size: a.size, data: '', loading: true }));
+  const rows = [...c.files];
+  atts.forEach(async (a, i) => {
+    const row = rows[i] as OutFile;
+    try {
+      const r = await (B.attachmentData as NonNullable<Backend['attachmentData']>)(folder, uid, a.filename, i);
+      change(() => {
+        const f = c.files?.find((x) => x.name === row.name && x.loading);
+        if (f) {
+          f.data = r.data;
+          f.type = r.type || f.type;
+          f.loading = false;
+        }
+        if (c.draftUid) {
+          scheduleDraftSave();
+        }
+      });
+    } catch {
+      change(() => {
+        c.files = (c.files || []).filter((x) => !(x.name === row.name && x.loading));
+      });
+      toast(`file not come: ${a.filename}.`);
+    }
+  });
 }
 
 export const blankDraft = (c: Composer | null | undefined) =>
@@ -127,7 +168,7 @@ async function saveDraftNow(c: Composer | null) {
       to: c.to,
       cc: c.cc || '',
       bcc: c.bcc || '',
-      files: c.files || [],
+      files: (c.files || []).filter((f) => !f.loading),
       subject: c.subject,
       text: body,
       html: toHtml(body),
@@ -261,23 +302,28 @@ export function focusComposer(f: string) {
   onSettled(() => focusNow(f));
 }
 
-export function quoted(c: Composer) {
+// the quote as it first stands in the box
+function quoteText(c: Composer) {
   const m = c.quoteOf;
   if (!m) {
     return '';
   }
   const body = (m.text || '').trim();
   if (c.mode === 'forward') {
-    return `\n\n---------- Forwarded message ----------\nFrom: ${addrList([m.from])}\nDate: ${fullDate(m.date)}\nSubject: ${m.subject || S.open?.subject || ''}\nTo: ${addrList(m.to)}\n\n${body}`;
+    return `---------- Forwarded message ----------\nFrom: ${addrList([m.from])}\nDate: ${fullDate(m.date)}\nSubject: ${m.subject || S.open?.subject || ''}\nTo: ${addrList(m.to)}\n\n${body}`;
   }
   return (
-    `\n\nOn ${fullDate(m.date)}, ${nameOf(m.from)} wrote:\n` +
+    `On ${fullDate(m.date)}, ${nameOf(m.from)} wrote:\n` +
     body
       .split('\n')
       .map((l) => `> ${l}`)
       .join('\n')
   );
 }
+
+export const quoted = (c: Composer) => quoteTail(c.quote);
+
+const filesLoading = (c: Composer) => (c.files || []).some((f) => f.loading);
 
 export function sendComposer(done?: boolean) {
   const c = S.composer;
@@ -287,6 +333,10 @@ export function sendComposer(done?: boolean) {
   if (!c.to.trim()) {
     toast('need who.');
     focusComposer('to');
+    return;
+  }
+  if (filesLoading(c)) {
+    toast('files still coming. wait.');
     return;
   }
   const domain = meAddr().split('@')[1] || 'dude.local';
@@ -418,6 +468,10 @@ export function sendLater(at: number) {
   if (!c.to.trim()) {
     toast('need who.');
     focusComposer('to');
+    return;
+  }
+  if (filesLoading(c)) {
+    toast('files still coming. wait.');
     return;
   }
   if ((c.files || []).length) {

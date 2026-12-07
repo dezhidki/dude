@@ -287,7 +287,7 @@ function onInput(e: Event) {
   }
   if (el.dataset.c && S.composer) {
     scheduleDraftSave();
-    S.composer[el.dataset.c as 'to' | 'cc' | 'bcc' | 'subject' | 'text'] = el.value;
+    S.composer[el.dataset.c as 'to' | 'cc' | 'bcc' | 'subject' | 'text' | 'quote'] = el.value;
   } else if (el.dataset.e && S.eventForm) {
     S.eventForm[el.dataset.e as 'title' | 'when' | 'where' | 'notes' | 'guests'] = el.value;
     S.eventForm.dirty = true;
@@ -498,6 +498,14 @@ function onKey(e: KeyboardEvent) {
     } else if (mod && e.shiftKey && kl === 'd') {
       e.preventDefault();
       ACTIONS.discard();
+    } else if (k === 'Tab' && !e.shiftKey && !mod && tgt.dataset?.c === 'text' && S.composer.quoteOf) {
+      e.preventDefault();
+      S.composer.showQuote = true;
+      render();
+      focusComposer('quote');
+    } else if (k === 'Tab' && e.shiftKey && !mod && tgt.dataset?.c === 'quote') {
+      e.preventDefault();
+      focusNow('text');
     } else if (k === 'Tab' && !e.shiftKey && !mod && tgt.dataset?.c === 'subject') {
       e.preventDefault();
       focusNow('text');

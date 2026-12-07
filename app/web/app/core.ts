@@ -67,7 +67,9 @@ export interface Composer {
   references?: string;
   messageId?: string;
   quoteOf?: Msg;
-  /** the quoted mail is unfolded under the writing box */
+  /** the quoted text, a box you can edit; what is in it goes out */
+  quote?: string;
+  /** the quote box is open under the writing box */
   showQuote?: boolean;
   files?: OutFile[];
   showCc?: boolean;

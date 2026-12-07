@@ -74,6 +74,7 @@ Search words: `/` opens search. empty box lists the common words. completions sh
 | `Shift N` | show new messages in thread |
 | `C` / `R` / `F` | compose / reply / forward |
 | `;` | insert snippet |
+| `Tab` / `Shift Tab` | in composer: into / out of quoted text (reply, forward) |
 | `Mod Enter` | send. In event form: save |
 | `Mod Shift L` | send later |
 | `Mod Shift C` / `Mod Shift B` | add Cc / Bcc |

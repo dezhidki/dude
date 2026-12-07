@@ -393,8 +393,15 @@ export const DemoBackend: Backend = {
   },
   async send(msg) {
     const to = (msg.to.split(',')[0] as string).trim();
-    threads.push(mk('sent', to ? P(to, to) : me, msg.subject || '(no subject)', msg.text, 0));
+    threads.push(
+      mk('sent', to ? P(to, to) : me, msg.subject || '(no subject)', msg.text, 0, {
+        files: (msg.files || []).map((f) => [f.name, f.type, f.size || 0]),
+      }),
+    );
     return { ok: true };
+  },
+  async attachmentData(_folder, _uid, name) {
+    return { name, type: 'application/pdf', data: btoa('demo file') };
   },
   async invite() {
     return { ok: true };
