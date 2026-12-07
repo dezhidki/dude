@@ -9,15 +9,26 @@ type Params = {
 };
 type Act = { open(url: string): void; copy(text: string): void; replace(word: string): void };
 
+/** what Copy Link copies: a mailto: link gives just the address(es), the rest gives the URL */
+function linkText(url: string): string {
+  if (!url.startsWith('mailto:')) {
+    return url;
+  }
+  const raw = url.slice(7).split(/[?#]/)[0];
+  let addr = raw;
+  try {
+    addr = decodeURIComponent(raw);
+  } catch {}
+  return addr || url;
+}
+
 /** right-click menu template: link actions, then edit actions, or Copy for a plain selection */
 export function menuFor(p: Params, act: Act): Item[] {
   const groups: Item[][] = [];
   if (/^(https?|mailto):/.test(p.linkURL)) {
-    const text = p.linkURL.replace(/^mailto:/, '').replace(/\?.*/, '');
-    const mail = p.linkURL.startsWith('mailto:');
     groups.push([
       { label: 'Open Link', click: () => act.open(p.linkURL) },
-      { label: 'Copy Link', click: () => act.copy(mail ? text : p.linkURL) },
+      { label: 'Copy Link', click: () => act.copy(linkText(p.linkURL)) },
     ]);
   }
   if (p.isEditable) {

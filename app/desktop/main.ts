@@ -522,13 +522,13 @@ function createWindow() {
   // Links open in the normal browser; the app window never navigates away.
   win.webContents.setWindowOpenHandler(({ url }) => {
     if (/^(https?|mailto):/.test(url)) {
-      shell.openExternal(url);
+      shell.openExternal(url).catch(() => {});
     }
     return { action: 'deny' };
   });
   win.webContents.on('context-menu', (_e, p) => {
     const t = menuFor(p, {
-      open: (url) => shell.openExternal(url),
+      open: (url) => shell.openExternal(url).catch(() => {}),
       copy: (text) => clipboard.writeText(text),
       replace: (word) => win.webContents.replaceMisspelling(word),
     });

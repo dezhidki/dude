@@ -23,6 +23,18 @@ assert.deepEqual(labels({ linkURL: 'https://x.y/a' }), ['Open Link', 'Copy Link'
 assert.equal(click({ linkURL: 'https://x.y/a' }, 'Copy Link'), 'copy https://x.y/a');
 assert.equal(click({ linkURL: 'https://x.y/a' }, 'Open Link'), 'open https://x.y/a');
 assert.equal(click({ linkURL: 'mailto:a@b.c?subject=hi' }, 'Copy Link'), 'copy a@b.c');
+const mailto: [string, string][] = [
+  ['mailto:j%C3%B6@x.fi', 'jö@x.fi'],
+  ['mailto:a%40b.c', 'a@b.c'],
+  ['mailto:a@b.c#x', 'a@b.c'],
+  ['mailto:?to=a@b.c', 'mailto:?to=a@b.c'],
+  ['mailto:', 'mailto:'],
+  ['mailto:a@b.c,d@e.f', 'a@b.c,d@e.f'],
+  ['mailto:a%ZZ@b.c', 'a%ZZ@b.c'],
+];
+for (const [url, want] of mailto) {
+  assert.equal(click({ linkURL: url }, 'Copy Link'), `copy ${want}`);
+}
 assert.deepEqual(labels({ linkURL: 'javascript:alert(1)' }), []);
 assert.deepEqual(labels({ linkURL: 'file:///etc/passwd' }), []);
 
