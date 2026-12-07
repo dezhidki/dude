@@ -54,9 +54,14 @@ assert.strictEqual(across[1].folder, 'Archive');
 // same mail in INBOX and a moved copy in Archive, plus a newer reply in Sent: one result
 const dup = groupAcross(
   [
-    { ...m(7, '<a@x>', '', 'Hello', 1), folder: 'INBOX', from: { name: 'A' }, snippet: 'first' },
-    { ...m(3, '<a@x>', '', 'Hello', 1), folder: 'Archive', from: { name: 'A' }, snippet: 'first' },
-    { ...m(4, '<b@x>', 'In-Reply-To: <a@x>', 'Re: Hello', 2), folder: 'Sent', from: { name: 'Me' }, snippet: 'reply' },
+    { ...m(7, '<a@x>', '', 'Hello', 1), folder: 'INBOX', from: { name: 'A', address: 'a@x' }, snippet: 'first' },
+    { ...m(3, '<a@x>', '', 'Hello', 1), folder: 'Archive', from: { name: 'A', address: 'a@x' }, snippet: 'first' },
+    {
+      ...m(4, '<b@x>', 'In-Reply-To: <a@x>', 'Re: Hello', 2),
+      folder: 'Sent',
+      from: { name: 'Me', address: 'me@x' },
+      snippet: 'reply',
+    },
   ],
   rank,
 );
