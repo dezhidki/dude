@@ -1,7 +1,7 @@
 // The local search index: one SQLite file per account (node:sqlite, FTS5). Tested by searchdb.test.ts.
 import fs from 'node:fs';
 import path from 'node:path';
-import { DatabaseSync, type SQLInputValue } from 'node:sqlite';
+import { DatabaseSync, type SQLInputValue, type StatementSync } from 'node:sqlite';
 import type { Person } from '../web/api.ts';
 import type { Item } from './threads.ts';
 
@@ -53,6 +53,7 @@ const who = (p: { name: string; address: string }) => `${p.name} ${p.address}`.t
 
 export class SearchDb {
   private db: DatabaseSync;
+  private st = new Map<string, StatementSync>(); // prepared once: put() runs a few per mail
 
   constructor(file: string) {
     if (file !== ':memory:') {
@@ -69,6 +70,10 @@ export class SearchDb {
         this.reset();
       }
       this.create();
+    }
+    // FTS5 merges its segments only in merge(), in small steps, so no write waits for a big merge (an old file too)
+    for (const t of ['short', 'body']) {
+      this.db.exec(`INSERT INTO ${t}(${t}, rank) VALUES('automerge', 0)`);
     }
   }
 
@@ -118,12 +123,21 @@ export class SearchDb {
     }
   }
 
+  private prep(sql: string) {
+    let s = this.st.get(sql);
+    if (!s) {
+      s = this.db.prepare(sql);
+      this.st.set(sql, s);
+    }
+    return s;
+  }
+
   private run(sql: string, ...a: SQLInputValue[]) {
-    return this.db.prepare(sql).run(...a);
+    return this.prep(sql).run(...a);
   }
 
   private all<T>(sql: string, ...a: SQLInputValue[]) {
-    return this.db.prepare(sql).all(...a) as T[];
+    return this.prep(sql).all(...a) as T[];
   }
 
   private del(where: string, ...a: SQLInputValue[]) {
@@ -194,6 +208,13 @@ export class SearchDb {
         this.del('folder=? AND uid=?', folder, u);
       }
     });
+  }
+
+  // One bounded step of FTS5 segment merging: about `pages` pages written per table. The indexer runs it between writes.
+  merge(pages: number) {
+    for (const t of ['short', 'body']) {
+      this.run(`INSERT INTO ${t}(${t}, rank) VALUES('merge', ?)`, pages);
+    }
   }
 
   flags(folder: string, uids: number[], f: { unread?: boolean; starred?: boolean; labels?: string[] }) {
@@ -306,10 +327,7 @@ export class SearchDb {
       const m = /^(\d+)([dwmy])$/.exec(v);
       return m ? Date.now() - ({ d: 1, w: 7, m: 30, y: 365 }[m[2] as 'd'] as number) * +(m[1] as string) * 864e5 : null;
     };
-    const day = (v: string) => {
-      const d = new Date(v.replace(/-/g, '/'));
-      return Date.UTC(d.getFullYear(), d.getMonth(), d.getDate());
-    };
+    const day = (v: string) => new Date(v.replace(/-/g, '/')).setHours(0, 0, 0, 0); // local midnight
     for (let tok of String(q).match(/-?\w+:"[^"]*"|-?\w+:\S+|-?"[^"]*"|\S+/g) || []) {
       const neg = tok.startsWith('-');
       if (neg) {
@@ -343,10 +361,14 @@ export class SearchDb {
         ]).get(v.toLowerCase());
         if (f) {
           add(neg, f);
+        } else {
+          unknown = true; // is:important and the like: the server knows
         }
       } else if (k === 'has') {
         if (/^attachments?$/i.test(v)) {
           add(neg, `atts != '[]'`);
+        } else {
+          unknown = true;
         }
       } else if (k === 'larger' || k === 'smaller') {
         const m = /^(\d+(?:\.\d+)?)([kmg]?)b?$/i.exec(v);
@@ -392,11 +414,11 @@ export class SearchDb {
         }
       }
     }
-    const rows = this.all<Record<string, string | number | null>>(
-      `SELECT * FROM msgs ${where.length ? `WHERE ${where.join(' AND ')}` : ''} ORDER BY date DESC LIMIT ?`,
-      ...args,
-      o.limit ?? 2000,
-    ).map((r): Row => {
+    // not kept prepared: the SQL changes with the words
+    const found = this.db
+      .prepare(`SELECT * FROM msgs ${where.length ? `WHERE ${where.join(' AND ')}` : ''} ORDER BY date DESC LIMIT ?`)
+      .all(...args, o.limit ?? 2000) as Record<string, string | number | null>[];
+    const rows = found.map((r): Row => {
       const x: Row = {
         uid: r.uid as number,
         key: (r.mid as string) || String(r.uid),

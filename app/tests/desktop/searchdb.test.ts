@@ -96,6 +96,24 @@ assert.strictEqual(fs.statSync(path.dirname(file)).mode & 0o777, 0o700);
 fd = new SearchDb(file);
 assert.deepStrictEqual(fd.uids('INBOX'), [1]);
 fd.close();
+// FTS5 merges only in merge() steps: automerge is off in a new file, and in an old one once opened
+const automerge = () => {
+  const x = new DatabaseSync(file),
+    v = ['short', 'body'].map(
+      (t) => (x.prepare(`SELECT v FROM ${t}_config WHERE k='automerge'`).get() as { v: number })?.v,
+    );
+  x.close();
+  return v;
+};
+assert.deepStrictEqual(automerge(), [0, 0]);
+const old = new DatabaseSync(file); // a file from before: FTS5's default
+old.exec("INSERT INTO short(short, rank) VALUES('automerge', 4); INSERT INTO body(body, rank) VALUES('automerge', 4)");
+old.close();
+assert.deepStrictEqual(automerge(), [4, 4]);
+fd = new SearchDb(file);
+fd.merge(300);
+fd.close();
+assert.deepStrictEqual(automerge(), [0, 0]);
 const r = new DatabaseSync(file);
 r.prepare("UPDATE meta SET v='0' WHERE k='schema'").run();
 r.close();
@@ -162,6 +180,9 @@ fs.rmSync(dir, { recursive: true });
   assert.deepStrictEqual(ids('-poster is:list'), ['Weekly news']);
   assert.strictEqual(ids('after:2026/01/01 newer_than:1d').length, 0);
   assert.strictEqual(q.query('category:social', o).unknown, true);
+  assert.strictEqual(q.query('is:important', o).unknown, true);
+  assert.strictEqual(q.query('has:drive', o).unknown, true);
+  assert.strictEqual(q.query('is:unread has:attachment', o).unknown, false);
   assert.strictEqual(q.query('poster', o).unknown, false);
   assert.strictEqual(q.query('', { ...o, limit: 2 }).rows.length, 2);
   for (const odd of [
@@ -203,6 +224,18 @@ fs.rmSync(dir, { recursive: true });
   assert.strictEqual(q.people('')[0]?.address, 'me@home.net');
   assert.ok(q.people('').length >= 3);
   q.close();
+}
+
+// before: and after: count local days (last: the time zone stays set)
+{
+  process.env.TZ = 'Europe/Helsinki';
+  const d = new SearchDb(':memory:');
+  d.put([row('INBOX', 1, 'Early', 'x', { date: new Date(2025, 5, 1, 0, 30).getTime() })]);
+  const n = (s: string) => d.query(s, { gmail: false, roles: {} }).rows.length;
+  assert.strictEqual(n('after:2025/06/01'), 1);
+  assert.strictEqual(n('before:2025/06/01'), 0);
+  assert.strictEqual(n('before:2025-06-02'), 1);
+  d.close();
 }
 
 console.log('searchdb ok');
