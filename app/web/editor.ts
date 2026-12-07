@@ -2,6 +2,7 @@
 // render.tsx's editor() mounts it in Solid; notes can mount it too. dude's data-* attributes sit on the
 // content element, so the app's key handler and lookups find it as they found the textarea.
 import { history, historyKeymap, insertNewline, isolateHistory, standardKeymap } from '@codemirror/commands';
+import { html } from '@codemirror/lang-html';
 import { markdown, markdownLanguage } from '@codemirror/lang-markdown';
 import { HighlightStyle, syntaxHighlighting, syntaxTree } from '@codemirror/language';
 import { Annotation, EditorState, type Range } from '@codemirror/state';
@@ -125,17 +126,30 @@ const lines = ViewPlugin.fromClass(
 
 const eds = new WeakMap<Element, Ed>();
 
+// What every box has, whatever it holds (editor.test.ts builds a state with it).
+export const setup = [
+  history(),
+  keymap.of([
+    ...historyKeymap,
+    { key: 'Enter', run: insertNewline },
+    ...standardKeymap.filter((b) => b.key !== 'Enter'),
+  ]),
+  // no list continuation, no closing tag added to typed HTML, and a pasted link stays the text pasted
+  markdown({
+    base: markdownLanguage,
+    codeLanguages: langFor,
+    addKeymap: false,
+    htmlTagLanguage: html({ matchClosingTags: false, autoCloseTags: false }),
+    pasteURLAsLink: false,
+  }),
+  EditorView.lineWrapping,
+  syntaxHighlighting(style),
+  lines,
+];
+
 export function mountEditor(parent: HTMLElement, o: EdOpts): Ed {
   const extensions = [
-    history(),
-    keymap.of([
-      ...historyKeymap,
-      { key: 'Enter', run: insertNewline },
-      ...standardKeymap.filter((b) => b.key !== 'Enter'),
-    ]),
-    // no list continuation, and a pasted link stays the text pasted
-    markdown({ base: markdownLanguage, codeLanguages: langFor, addKeymap: false, pasteURLAsLink: false }),
-    EditorView.lineWrapping,
+    setup,
     o.placeholder ? placeholder(o.placeholder) : [],
     EditorView.contentAttributes.of({ spellcheck: 'true', ...o.attrs }),
     EditorView.updateListener.of((u) => {
@@ -143,8 +157,6 @@ export function mountEditor(parent: HTMLElement, o: EdOpts): Ed {
         o.onChange(u.state.doc.toString());
       }
     }),
-    syntaxHighlighting(style),
-    lines,
   ];
   const fresh = (doc: string) => EditorState.create({ doc, extensions });
   const view = new EditorView({ state: fresh(o.doc), parent });
