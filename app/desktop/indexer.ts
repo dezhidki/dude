@@ -127,15 +127,26 @@ export function startIndexer(
     if (stopped) {
       return false;
     }
-    const t1 = Date.now();
-    db.put(
-      msgs.map((m) => {
+    const tw = Date.now(),
+      rows = msgs.map((m) => {
         const t = texts.get(m.uid) ?? '';
         return { ...itemOf(m, t.slice(0, 200)), folder, labels: [...(m.labels ?? [])].map(gLabel), text: t };
-      }),
-    );
+      });
+    // a big put in one transaction would block the main process: slices of 50, longest one is logged
+    let slowest = 0;
+    for (let i = 0; i < rows.length; i += 50) {
+      const t = Date.now();
+      db.put(rows.slice(i, i + 50));
+      slowest = Math.max(slowest, Date.now() - t);
+      if (i + 50 < rows.length) {
+        await sleep(0);
+        if (stopped) {
+          return false;
+        }
+      }
+    }
     db.spent(today(), bytes);
-    log(`index ${folder} +${msgs.length} ${Math.round(bytes / 1024)} KB ${t1 - t0} ms put ${Date.now() - t1} ms`);
+    log(`index ${folder} +${msgs.length} ${Math.round(bytes / 1024)} KB ${tw - t0} ms put ${slowest} ms`);
     return true;
   }
 

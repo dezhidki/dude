@@ -344,6 +344,26 @@ Date.now = real;
 await ix.stop();
 boxes.Archive = [];
 
+// one big batch is written in slices of at most 50, in order
+const dbS = new SearchDb(':memory:');
+const putS = dbS.put.bind(dbS);
+dbS.put = (rows) => {
+  puts.push(rows.map((r) => r.uid));
+  putS(rows);
+};
+const keepS = boxes.INBOX;
+boxes.INBOX = Array.from({ length: 120 }, (_, i) => i + 1);
+puts.length = 0;
+ix = startIndexer(acct, dbS, log, { ...o, batch: 120 });
+await until(() => ix.progress().done);
+await ix.stop();
+assert.deepStrictEqual(
+  puts.map((p) => p.length),
+  [50, 50, 20],
+);
+assert.deepStrictEqual(puts.flat(), boxes.INBOX);
+boxes.INBOX = keepS;
+
 // Gmail: done = \Inbox label off the All Mail copy. changedSince flags + labels pass
 const gacct = { email: 'me@gmail.com', provider: 'google' } as Acct;
 listed = ['INBOX', '[Gmail]/All Mail'];
