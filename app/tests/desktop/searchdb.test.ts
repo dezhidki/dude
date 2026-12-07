@@ -105,4 +105,96 @@ fd.put([row('INBOX', 2, 'New', 'new words')]);
 assert.deepStrictEqual(fd.uids('INBOX'), [2]);
 fd.close();
 fs.rmSync(dir, { recursive: true });
+// Search words -> query.
+{
+  const me = { name: 'Me', address: 'me@home.net' },
+    maya = { name: 'Maya Isomöttönen', address: 'maya@example.edu' },
+    news = { name: 'Weekly', address: 'news@shop.com' };
+  const q = new SearchDb(':memory:');
+  const m = (folder: string, uid: number, subject: string, text: string, extra: Partial<Row> = {}) =>
+    row(folder, uid, subject, text, {
+      from: maya,
+      to: [me],
+      date: Date.UTC(2026, 5, uid),
+      atts: [],
+      labels: [],
+      ...extra,
+    });
+  q.put([
+    m('INBOX', 1, 'Poster v2', 'the poster looks great, see you tomorrow', {
+      atts: [{ name: 'poster.pdf', type: 'application/pdf', size: 5 }],
+      labels: ['inbox'],
+      messageId: '<p@x>',
+      size: 3000,
+    }),
+    m('Sent', 2, 'Re: Poster v2', 'thanks', { from: me, to: [maya], unread: false }),
+    m('INBOX', 3, 'Weekly news', 'deals', { from: news, list: true, labels: ['inbox'] }),
+    m('Work/Keep Me', 4, 'Keep this', 'keep', { from: news, labels: ['work-keep-me'] }),
+    m('Spam', 5, 'Cheap pills', 'cheap', { from: news }),
+    m('INBOX', 6, 'Old one', 'ancient', { from: news, date: Date.UTC(2024, 4, 1) }),
+  ]);
+  const roles = { inbox: 'INBOX', sent: 'Sent', spam: 'Spam', trash: 'Trash' };
+  const o = { gmail: false, roles };
+  const ids = (s: string, x = o) =>
+    q
+      .query(s, x)
+      .rows.map((w) => w.subject)
+      .sort();
+  assert.deepStrictEqual(ids('mott'), ['Poster v2', 'Re: Poster v2']);
+  assert.deepStrictEqual(ids('isomött'), ['Poster v2', 'Re: Poster v2']);
+  assert.deepStrictEqual(ids('from:mott'), ['Poster v2']);
+  assert.deepStrictEqual(ids('tomor'), ['Poster v2']);
+  assert.deepStrictEqual(ids('morrow'), []);
+  assert.deepStrictEqual(ids('"looks great"'), ['Poster v2']);
+  assert.deepStrictEqual(ids('from:maya -has:attachment'), []);
+  assert.deepStrictEqual(ids('filename:pdf'), ['Poster v2']);
+  assert.deepStrictEqual(ids('is:unread is:list'), ['Weekly news']);
+  assert.deepStrictEqual(ids('in:"work/keep me"'), ['Keep this']);
+  assert.deepStrictEqual(ids('cheap'), []);
+  assert.deepStrictEqual(ids('in:spam cheap'), ['Cheap pills']);
+  assert.deepStrictEqual(ids('before:2025/01/01'), ['Old one']);
+  assert.deepStrictEqual(ids('domain:example.edu'), ['Poster v2']);
+  assert.deepStrictEqual(ids('domain:ample.edu'), []);
+  assert.deepStrictEqual(ids('larger:2k'), ['Poster v2']);
+  assert.deepStrictEqual(ids('to:maya'), ['Re: Poster v2']);
+  assert.deepStrictEqual(ids('subject:keep'), ['Keep this']);
+  assert.deepStrictEqual(ids('ma subject:poster'), ['Poster v2', 'Re: Poster v2']);
+  assert.deepStrictEqual(ids('-poster is:list'), ['Weekly news']);
+  assert.strictEqual(ids('after:2026/01/01 newer_than:1d').length, 0);
+  assert.strictEqual(q.query('category:social', o).unknown, true);
+  assert.strictEqual(q.query('poster', o).unknown, false);
+  assert.strictEqual(q.query('', { ...o, limit: 2 }).rows.length, 2);
+  for (const odd of [
+    '"',
+    'a"b',
+    'NEAR(x y)',
+    '(',
+    '*',
+    'poster*',
+    'AND OR NOT',
+    '-"',
+    'x:',
+    "'; drop table msgs; --",
+  ]) {
+    assert.doesNotThrow(() => q.query(odd, o), odd);
+  }
+  assert.strictEqual(count(q), 6);
+  const first = q.query('poster', o).rows.find((x) => x.folder === 'INBOX') as Row;
+  assert.strictEqual(first.key, '<p@x>');
+  assert.strictEqual(first.folder, 'INBOX');
+  assert.deepStrictEqual(first.to, [me]);
+  assert.strictEqual(q.query('cheap in:spam', o).rows[0]?.key, '5');
+
+  const g = { gmail: true, roles };
+  assert.deepStrictEqual(ids('in:inbox', g), ['Poster v2', 'Weekly news']);
+  assert.deepStrictEqual(ids('label:work-keep-me', g), ['Keep this']);
+  assert.deepStrictEqual(ids('in:anywhere cheap', g), ['Cheap pills']);
+
+  assert.strictEqual(q.people('ma')[0]?.address, 'maya@example.edu');
+  assert.strictEqual(q.people('iso')[0]?.address, 'maya@example.edu');
+  assert.strictEqual(q.people('xyz').length, 0);
+  assert.ok(q.people('').length >= 3);
+  q.close();
+}
+
 console.log('searchdb ok');

@@ -2,6 +2,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { DatabaseSync, type SQLInputValue } from 'node:sqlite';
+import type { Person } from '../web/api.ts';
 import type { Item } from './threads.ts';
 
 export interface Row extends Item {
@@ -237,6 +238,180 @@ export class SearchDb {
       c = this.all<{ page_count: number }>('PRAGMA page_count')[0].page_count,
       s = this.all<{ page_size: number }>('PRAGMA page_size')[0].page_size;
     return { mails: n, bytes: c * s };
+  }
+
+  // Search words -> one SELECT. User text reaches FTS5 only as a "quoted string" and SQL only as bound parameters.
+  query(
+    q: string,
+    o: { gmail: boolean; roles: Record<string, string | undefined>; limit?: number },
+  ): { rows: Row[]; unknown: boolean } {
+    const where: string[] = [],
+      args: SQLInputValue[] = [];
+    let unknown = false,
+      scoped = false;
+    const add = (neg: boolean, sql: string, ...a: SQLInputValue[]) => {
+      where.push(neg ? `NOT (${sql})` : `(${sql})`);
+      args.push(...a);
+    };
+    const fts = (s: string) => `"${s.replace(/"/g, '""')}"`;
+    const like = (s: string) => s.replace(/[\\%_]/g, '\\$&');
+    const names = ['from_name', 'from_addr'];
+    // col: an FTS column of `short`, or '' for all of them and the mail text too.
+    const words = (neg: boolean, v: string, col: string, likeCols: string[]) => {
+      if (v.length < 3) {
+        const l = likeCols.map((c) => `${c} LIKE ? ESCAPE '\\'`);
+        const hit = `(${l.join(' OR ')}`;
+        if (col) {
+          return add(neg, `${hit})`, ...l.map(() => `%${like(v)}%`));
+        }
+        return add(
+          neg,
+          `${hit} OR id IN (SELECT rowid FROM body WHERE body MATCH ?))`,
+          ...l.map(() => `%${like(v)}%`),
+          `${fts(v)}*`,
+        );
+      }
+      const s = `id IN (SELECT rowid FROM short WHERE short MATCH ?)`;
+      if (col) {
+        return add(neg, s, `${col} : ${fts(v)}`);
+      }
+      add(neg, `${s} OR id IN (SELECT rowid FROM body WHERE body MATCH ?)`, fts(v), `${fts(v)}*`);
+    };
+    const ago = (v: string) => {
+      const m = /^(\d+)([dwmy])$/.exec(v);
+      return m ? Date.now() - ({ d: 1, w: 7, m: 30, y: 365 }[m[2] as 'd'] as number) * +(m[1] as string) * 864e5 : null;
+    };
+    const day = (v: string) => {
+      const d = new Date(v.replace(/-/g, '/'));
+      return Date.UTC(d.getFullYear(), d.getMonth(), d.getDate());
+    };
+    for (let tok of String(q).match(/-?\w+:"[^"]*"|-?\w+:\S+|-?"[^"]*"|\S+/g) || []) {
+      const neg = tok.startsWith('-');
+      if (neg) {
+        tok = tok.slice(1);
+      }
+      const i = tok.indexOf(':');
+      const k = i > 0 ? tok.slice(0, i).toLowerCase() : '',
+        v = (i > 0 ? tok.slice(i + 1) : tok).replace(/^"|"$/g, '');
+      if (!v.trim()) {
+        continue;
+      }
+      if (!k) {
+        words(neg, v, '', ['subject', ...names, 'people']);
+      } else if (k === 'from') {
+        words(neg, v, 'sender', names);
+      } else if (k === 'to' || k === 'cc' || k === 'bcc') {
+        words(neg, v, 'recips', ['people']);
+      } else if (k === 'subject') {
+        words(neg, v, 'subject', ['subject']);
+      } else if (k === 'filename') {
+        words(neg, v, 'files', ['atts']);
+      } else if (k === 'domain') {
+        const d = like(v.replace(/^@/, ''));
+        add(neg, `(from_addr LIKE ? ESCAPE '\\' OR from_addr LIKE ? ESCAPE '\\')`, `%@${d}`, `%.${d}`);
+      } else if (k === 'is') {
+        const f = { unread: 'unread=1', read: 'unread=0', starred: 'starred=1', list: 'list=1' }[v.toLowerCase()];
+        if (f) {
+          add(neg, f);
+        }
+      } else if (k === 'has') {
+        if (/^attachments?$/i.test(v)) {
+          add(neg, `atts != '[]'`);
+        }
+      } else if (k === 'larger' || k === 'smaller') {
+        const m = /^(\d+(?:\.\d+)?)([kmg]?)b?$/i.exec(v);
+        if (m) {
+          const u = { '': 1, k: 1024, m: 1048576, g: 1073741824 }[(m[2] as string).toLowerCase() as ''];
+          add(false, `size ${k === 'larger' ? '>' : '<'} ?`, Math.round(+(m[1] as string) * u));
+        }
+      } else if (k === 'before' || k === 'after') {
+        add(false, `date ${k === 'before' ? '<' : '>='} ?`, day(v));
+      } else if (k === 'older_than' || k === 'newer_than') {
+        const t = ago(v);
+        if (t !== null) {
+          add(false, `date ${k === 'older_than' ? '<' : '>='} ?`, t);
+        }
+      } else if (k === 'in' || k === 'label') {
+        const lc = v.toLowerCase(),
+          f = o.roles[lc];
+        if (lc === 'starred') {
+          add(neg, 'starred=1');
+          continue;
+        }
+        scoped ||= !neg;
+        if (lc === 'anywhere' || lc === 'all') {
+          continue;
+        }
+        if (lc === 'spam' || lc === 'trash') {
+          add(neg, 'folder = ?', f ?? '');
+        } else if (o.gmail) {
+          add(neg, 'labels LIKE ? ESCAPE ?', `%|${like(gLabel(v))}|%`, '\\');
+        } else if (['inbox', 'done', 'sent', 'drafts'].includes(lc)) {
+          add(neg, 'folder = ?', f ?? '');
+        } else {
+          add(neg, `(folder = ? COLLATE NOCASE OR folder LIKE ? ESCAPE '\\')`, v, `%/${like(v)}`);
+        }
+      } else {
+        unknown = true;
+      }
+    }
+    if (!scoped) {
+      for (const r of ['spam', 'trash']) {
+        if (o.roles[r]) {
+          add(false, 'folder != ?', o.roles[r]);
+        }
+      }
+    }
+    const rows = this.all<Record<string, string | number | null>>(
+      `SELECT * FROM msgs ${where.length ? `WHERE ${where.join(' AND ')}` : ''} ORDER BY date DESC LIMIT ?`,
+      ...args,
+      o.limit ?? 2000,
+    ).map((r): Row => {
+      const x: Row = {
+        uid: r.uid as number,
+        key: (r.mid as string) || String(r.uid),
+        chain: JSON.parse(r.chain as string),
+        subject: r.subject as string,
+        from: { name: r.from_name as string, address: r.from_addr as string },
+        to: JSON.parse(r.people as string),
+        date: r.date as number,
+        unread: !!r.unread,
+        starred: !!r.starred,
+        list: !!r.list,
+        snippet: r.snippet as string,
+        atts: JSON.parse(r.atts as string),
+        size: r.size as number,
+        folder: r.folder as string,
+        labels: (r.labels as string).split('|').filter(Boolean),
+      };
+      if (r.mid) {
+        x.messageId = r.mid as string;
+      }
+      if (r.tid) {
+        x.threadId = r.tid as string;
+      }
+      return x;
+    });
+    return { rows, unknown };
+  }
+
+  // Senders and recipients whose name or address has a word starting with q, most mails first.
+  people(q: string, limit = 8): Person[] {
+    const fold = (s: string) => s.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
+    const k = fold(q.trim());
+    const start = (s: string) =>
+      fold(s)
+        .split(/[^a-z0-9]+/)
+        .some((w) => w.startsWith(k));
+    return this.all<Person>(
+      `SELECT max(name) AS name, address FROM (
+         SELECT from_name AS name, from_addr AS address FROM msgs
+         UNION ALL SELECT json_extract(j.value, '$.name'), json_extract(j.value, '$.address')
+           FROM msgs, json_each(msgs.people) j)
+       WHERE address != '' GROUP BY lower(address) ORDER BY count(*) DESC`,
+    )
+      .filter((p) => start(`${p.name} ${p.address}`))
+      .slice(0, limit);
   }
 
   close() {
