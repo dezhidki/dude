@@ -3,6 +3,7 @@ import path from 'node:path';
 import {
   app,
   BrowserWindow,
+  clipboard,
   ipcMain,
   Menu,
   Notification,
@@ -17,6 +18,7 @@ import { isAuthError, isConnError } from './auth-errors.ts';
 import * as calendar from './calendar.ts';
 import * as local from './local.ts';
 import * as mail from './mail.ts';
+import { menuFor } from './menu.ts';
 import type { Acct } from './oauth.ts';
 import * as oauth from './oauth.ts';
 
@@ -523,6 +525,16 @@ function createWindow() {
       shell.openExternal(url);
     }
     return { action: 'deny' };
+  });
+  win.webContents.on('context-menu', (_e, p) => {
+    const t = menuFor(p, {
+      open: (url) => shell.openExternal(url),
+      copy: (text) => clipboard.writeText(text),
+      replace: (word) => win.webContents.replaceMisspelling(word),
+    });
+    if (t.length) {
+      Menu.buildFromTemplate(t).popup({ window: win });
+    }
   });
   win.webContents.on('will-navigate', (e) => e.preventDefault());
   // Closing hides to the tray (if there is one); Quit in the tray menu really quits.
