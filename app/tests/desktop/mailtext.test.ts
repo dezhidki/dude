@@ -1,0 +1,58 @@
+// Run: node tests/desktop/mailtext.test.ts
+import assert from 'node:assert';
+import { decodePart, ownText, textPart } from '../../desktop/mailtext.ts';
+
+assert.deepStrictEqual(
+  textPart({
+    type: 'text/plain',
+    part: '1',
+    encoding: 'quoted-printable',
+    parameters: { charset: 'iso-8859-1' },
+  } as never),
+  { key: '1', encoding: 'quoted-printable', charset: 'iso-8859-1', html: false },
+);
+const alt = {
+  type: 'multipart/mixed',
+  childNodes: [
+    {
+      type: 'multipart/alternative',
+      part: '1',
+      childNodes: [
+        { type: 'text/plain', part: '1.1', encoding: 'base64', parameters: { charset: 'utf-8' } },
+        { type: 'text/html', part: '1.2', encoding: 'base64' },
+      ],
+    },
+    { type: 'text/plain', part: '2', disposition: 'attachment' },
+  ],
+};
+assert.strictEqual(textPart(alt as never)?.key, '1.1');
+assert.strictEqual(textPart({ type: 'image/png', part: '1' } as never), null);
+assert.strictEqual(textPart(undefined), null);
+const htmlOnly = {
+  type: 'multipart/mixed',
+  childNodes: [
+    { type: 'text/plain', part: '1', disposition: 'attachment' },
+    { type: 'text/html', part: '2' },
+  ],
+};
+assert.deepStrictEqual(textPart(htmlOnly as never), { key: '2', encoding: '7bit', charset: 'utf-8', html: true });
+
+const p = (encoding: string, charset = 'utf-8', html = false) => ({ key: '1', encoding, charset, html });
+assert.strictEqual(decodePart(Buffer.from('aGVsbG8gd8O2cmxk'), p('base64')), 'hello wörld');
+assert.strictEqual(decodePart(Buffer.from('aGVsbG8gd8O2cmxkIQ='), p('base64')), 'hello wörld'); // cut mid-group
+assert.strictEqual(decodePart(Buffer.from('caf=E9 =\r\nau lait'), p('quoted-printable', 'iso-8859-1')), 'café au lait');
+assert.strictEqual(
+  decodePart(Buffer.from('<style>p{}</style><p>Hi &amp; bye</p>'), p('7bit', 'utf-8', true)).trim(),
+  'Hi & bye',
+);
+assert.strictEqual(decodePart(Buffer.from('a&nbsp;&#65;&lt;b&gt;&quot;'), p('7bit', 'utf-8', true)), 'a A<b>"');
+assert.strictEqual(decodePart(Buffer.from('hi'), p('7bit', 'no-such-set')), 'hi');
+
+assert.strictEqual(ownText('Sounds good.\n\nOn Tue, 1 Dec 2026, Maya wrote:\n> old text\n> more'), 'Sounds good.');
+assert.strictEqual(ownText('Yes.\n> quoted\nAnd more.'), 'Yes. And more.');
+assert.strictEqual(ownText('Ok\r\n\r\nFrom: Maya L\r\nSent: Tuesday\r\nTo: me\r\nSubject: x\r\n\r\nold'), 'Ok');
+assert.strictEqual(ownText('Kiitos.\n\nti 1.12.2026 klo 10.00 Maya kirjoitti:\n> vanha'), 'Kiitos.');
+assert.strictEqual(ownText('Hi\n-----Original Message-----\nold'), 'Hi');
+assert.strictEqual(ownText('From: a\nnothing here\nmore'), 'From: a nothing here more');
+assert.strictEqual(ownText('x'.repeat(5000)).length, 4096);
+console.log('ok');
