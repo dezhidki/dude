@@ -265,4 +265,15 @@ assert.strictEqual(sent.at(-1)?.subject, `Invitation: Retreat @ ${day(9)}`);
 const at10 = new Date(2026, 11, 9, 10).getTime();
 await mail.invite(outlook, { title: 'Sync', guests: [], start: at10, end: at10 + 36e5 });
 assert.strictEqual(sent.at(-1)?.subject, `Invitation: Sync @ ${new Date(at10).toLocaleString()}`);
+// an HTML-only mail whose HTML isn't the root (a signature logo): text and snippet still come from the HTML
+reset();
+const rel = msg(41, 'Logo mail', maya, NOW - DAY);
+rel.source = Buffer.from(
+  'From: a@x\r\nTo: b@x\r\nSubject: t\r\nMIME-Version: 1.0\r\nContent-Type: multipart/related; boundary=B\r\n\r\n--B\r\nContent-Type: text/html; charset=utf-8\r\n\r\n<p>Hello <b>there</b></p><p>second</p>\r\n--B\r\nContent-Type: image/png\r\nContent-ID: <logo>\r\nContent-Transfer-Encoding: base64\r\n\r\niVBORw0KGgo=\r\n--B--\r\n',
+);
+boxes.INBOX.push(rel);
+const logo = (await mail.search(outlook, 'logo')).find((t) => t.subject === 'Logo mail') as Thread;
+assert.ok(logo?.snippet.includes('Hello there'), `snippet: ${logo?.snippet}`);
+const [lm] = await mail.thread(outlook, logo, { peek: true });
+assert.deepStrictEqual(lm.text.split('\n').filter(Boolean), ['Hello there', 'second']);
 console.log('mail search ok');

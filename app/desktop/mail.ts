@@ -21,6 +21,7 @@ import type { Action, Answer, Contact, EventInput, Folder, Invite, Msg, OutMsg, 
 import { filesIn } from './files.ts';
 import { buildInvite } from './ics.ts';
 import { buildReply, parseInvite } from './invite.ts';
+import { htmlText } from './mailtext.ts';
 import { type Acct, freshToken, PROVIDERS } from './oauth.ts';
 import { chainIds, group, type Item } from './threads.ts';
 
@@ -296,7 +297,7 @@ async function toItem(m: FetchMessageObject): Promise<Item> {
   let snippet = '';
   try {
     const p = await simpleParser(m.source as Buffer, { skipHtmlToText: false, skipImageLinks: true });
-    snippet = (p.text || '').replace(/\s+/g, ' ').trim().slice(0, 200);
+    snippet = (p.text || (p.html ? htmlText(p.html) : '')).replace(/\s+/g, ' ').trim().slice(0, 200);
   } catch {}
   return itemOf(m, snippet);
 }
@@ -406,6 +407,7 @@ async function fetchList(acct: Acct, view: string, criteria?: SearchObject): Pro
 
 async function parseMsg(m: FetchMessageObject): Promise<Msg> {
   const p = await simpleParser(m.source as Buffer);
+  p.text ||= p.html ? htmlText(p.html) : ''; // HTML-only mail with a picture: mailparser leaves text empty
   const cal = (p.attachments || []).find(
     (a) => /^text\/calendar|^application\/ics/i.test(a.contentType || '') || /\.ics$/i.test(a.filename || ''),
   );

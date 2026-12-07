@@ -1,6 +1,6 @@
 // Run: node tests/desktop/mailtext.test.ts
 import assert from 'node:assert';
-import { decodePart, ownText, textPart } from '../../desktop/mailtext.ts';
+import { decodePart, htmlText, ownText, textPart } from '../../desktop/mailtext.ts';
 
 assert.deepStrictEqual(
   textPart({
@@ -60,4 +60,5 @@ assert.strictEqual(ownText(h('<p>Hello there</p><p>second line</p>Line<br>two'))
 assert.strictEqual(ownText(h('<p>Thanks.</p><p>On Tue, Maya wrote:</p><blockquote>old</blockquote>')), 'Thanks.');
 assert.strictEqual(ownText(h('<p>Ok</p><blockquote>old</blockquote><p>more</p>')), 'Ok more');
 assert.strictEqual(h('a&#99999999;b&#55357;c').replace(/\s/g, ''), 'abc');
+assert.strictEqual(htmlText('<blockquote>old</blockquote><p>new</p>').replace(/\s+/g, ' ').trim(), 'old new');
 console.log('ok');

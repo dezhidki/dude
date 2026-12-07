@@ -60,9 +60,13 @@ export function decodePart(buf: Buffer, p: TextPart): string {
   if (!p.html) {
     return text;
   }
-  return text
+  return htmlText(text.replace(/<blockquote\b[\s\S]*?(<\/blockquote>|$)/gi, ''));
+}
+
+/** html to text: block tags become newlines, other tags go, entities decode; quotes stay */
+export function htmlText(html: string): string {
+  return html
     .replace(/<(style|script)\b[\s\S]*?(<\/\1>|$)/gi, '')
-    .replace(/<blockquote\b[\s\S]*?(<\/blockquote>|$)/gi, '')
     .replace(/<\/?(p|div|br|tr|td|th|li|ul|ol|table|h[1-6]|pre|hr)\b[^>]*>/gi, '\n')
     .replace(/<[^>]*>/g, '')
     .replace(/&(#\d+|amp|lt|gt|quot|nbsp);/g, (_, e: string) => {
