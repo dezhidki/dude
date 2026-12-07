@@ -62,10 +62,16 @@ export function decodePart(buf: Buffer, p: TextPart): string {
   }
   return text
     .replace(/<(style|script)\b[\s\S]*?(<\/\1>|$)/gi, '')
+    .replace(/<blockquote\b[\s\S]*?(<\/blockquote>|$)/gi, '')
+    .replace(/<\/?(p|div|br|tr|td|th|li|ul|ol|table|h[1-6]|pre|hr)\b[^>]*>/gi, '\n')
     .replace(/<[^>]*>/g, '')
-    .replace(/&(#\d+|amp|lt|gt|quot|nbsp);/g, (_, e: string) =>
-      e[0] === '#' ? String.fromCodePoint(Number(e.slice(1))) : entities[e],
-    );
+    .replace(/&(#\d+|amp|lt|gt|quot|nbsp);/g, (_, e: string) => {
+      if (e[0] !== '#') {
+        return entities[e];
+      }
+      const cp = Number(e.slice(1));
+      return cp <= 0x10ffff && (cp < 0xd800 || cp > 0xdfff) ? String.fromCodePoint(cp) : ' ';
+    });
 }
 
 const quoteStart = /^\s*(on\b.*\bwrote:|.*\bkirjoitti:|-+\s*original message\s*-+)\s*$/i;

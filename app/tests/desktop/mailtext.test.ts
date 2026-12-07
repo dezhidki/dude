@@ -55,4 +55,9 @@ assert.strictEqual(ownText('Kiitos.\n\nti 1.12.2026 klo 10.00 Maya kirjoitti:\n>
 assert.strictEqual(ownText('Hi\n-----Original Message-----\nold'), 'Hi');
 assert.strictEqual(ownText('From: a\nnothing here\nmore'), 'From: a nothing here more');
 assert.strictEqual(ownText('x'.repeat(5000)).length, 4096);
+const h = (x: string) => decodePart(Buffer.from(x), p('7bit', 'utf-8', true));
+assert.strictEqual(ownText(h('<p>Hello there</p><p>second line</p>Line<br>two')), 'Hello there second line Line two');
+assert.strictEqual(ownText(h('<p>Thanks.</p><p>On Tue, Maya wrote:</p><blockquote>old</blockquote>')), 'Thanks.');
+assert.strictEqual(ownText(h('<p>Ok</p><blockquote>old</blockquote><p>more</p>')), 'Ok more');
+assert.strictEqual(h('a&#99999999;b&#55357;c').replace(/\s/g, ''), 'abc');
 console.log('ok');
