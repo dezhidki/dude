@@ -80,7 +80,6 @@ export const isQuoteLine = (t: string) => /^\s{0,3}>/.test(t);
 const outside = Annotation.define<boolean>(); // setText's changes: not the user's, so no onChange
 
 const style = HighlightStyle.define([
-  { tag: [tags.processingInstruction, tags.meta], color: 'var(--text-3)' },
   { tag: tags.emphasis, fontStyle: 'italic' },
   { tag: tags.strong, fontWeight: 'bold' },
   { tag: tags.heading, fontWeight: 'bold' },
@@ -90,6 +89,7 @@ const style = HighlightStyle.define([
   { tag: tags.link, color: 'var(--link)' }, // a link's text, and a bare URL
   { tag: tags.url, color: 'var(--link)' },
   { tag: tags.special(tags.url), color: 'var(--text-3)' }, // the URL inside a link: a mark
+  { tag: [tags.processingInstruction, tags.meta], color: 'var(--text-3)' }, // marks: after link, so a link's [ ] ( ) dim too
   {
     tag: [
       tags.keyword,

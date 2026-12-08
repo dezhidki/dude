@@ -54,10 +54,15 @@ const STEPS: [string, string, string?, number?][] = [
     'paste plain made',
     `if (__val('[data-c="text"]') !== 'see https://a.fi') throw new Error('paste gave ' + __val('[data-c="text"]'))`,
   ],
-  // a bare URL is link-coloured; the URL inside a link is dimmed
+  // a bare URL is link-coloured; the URL and the brackets of a link are dimmed
   [
     'link colours',
-    `__type('[data-c="text"]', '[docs](https://a.fi) https://b.fi'); const l = document.querySelector('[data-c="text"] .cm-line'), sp = (x) => [...l.querySelectorAll('span')].find((e) => e.textContent === x); const a = sp('https://a.fi'), b = sp('https://b.fi'); if (!a || !b) throw new Error('no url spans'); const lk = getComputedStyle(l).getPropertyValue('--link').trim(), c = (e) => getComputedStyle(e).color; const probe = document.createElement('i'); probe.style.color = lk; l.append(probe); const want = c(probe); probe.remove(); if (c(b) !== want) throw new Error('bare url is ' + c(b) + ', want ' + want); if (c(a) === want) throw new Error('url in a link is link-coloured')`,
+    `__type('[data-c="text"]', '[docs](https://a.fi) https://b.fi'); const l = document.querySelector('[data-c="text"] .cm-line'), sp = (x) => [...l.querySelectorAll('span')].find((e) => e.textContent === x); const a = sp('https://a.fi'), b = sp('https://b.fi'); if (!a || !b) throw new Error('no url spans'); const lk = getComputedStyle(l).getPropertyValue('--link').trim(), c = (e) => getComputedStyle(e).color; const probe = document.createElement('i'); probe.style.color = lk; l.append(probe); const want = c(probe); probe.remove(); if (c(b) !== want) throw new Error('bare url is ' + c(b) + ', want ' + want); if (c(a) === want) throw new Error('url in a link is link-coloured'); const br = [...l.querySelectorAll('span')].find((e) => e.textContent.includes('(')); if (!br || c(br) === want) throw new Error('( of a link is link-coloured')`,
+  ],
+  // a format key in the real box: Ctrl+B on a selected word
+  [
+    'bold key',
+    `__type('[data-c="text"]', 'make bold'); __ed(document.querySelector('[data-c="text"]')).view.dispatch({ selection: { anchor: 5, head: 9 } }); __key('b', { ctrlKey: true }); if (__val('[data-c="text"]') !== 'make **bold**') throw new Error('Ctrl+B gave ' + __val('[data-c="text"]'))`,
   ],
   // what goes out is what was typed: a tab, trailing spaces, a blank line, marks
   [
@@ -101,6 +106,11 @@ const STEPS: [string, string, string?, number?][] = [
   ],
   ['editor snippet discard', `__key('D', { ctrlKey: true, shiftKey: true })`, undefined, 300],
   ['back to list', `__key('Escape')`, '.row', 300],
+  // Ctrl+Tab from a field not in the focus order (here hidden) moves nowhere
+  [
+    'ctrl tab lost',
+    `document.activeElement?.blur(); const x = document.createElement('input'); x.style.display = 'none'; document.body.append(x); x.dispatchEvent(new KeyboardEvent('keydown', { key: 'Tab', ctrlKey: true, bubbles: true, cancelable: true })); x.remove(); if (document.activeElement !== document.body) throw new Error('focus went to ' + document.activeElement?.outerHTML.slice(0, 60))`,
+  ],
   ['palette', `__key('k', { ctrlKey: true })`, '.cmd input'],
   ['palette search', `__type('.cmd input', 'star')`, '.cmd li'],
   ['palette close', `__key('Escape')`],

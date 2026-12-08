@@ -357,7 +357,9 @@ function stepFocus(from: HTMLElement, dir: 1 | -1) {
     ),
   ].filter((el) => !(el as HTMLInputElement).disabled && el.getClientRects().length);
   const i = all.findIndex((el) => el === from || el.contains(from));
-  all[i + dir]?.focus();
+  if (i >= 0) {
+    all[i + dir]?.focus();
+  }
 }
 
 function onKey(e: KeyboardEvent) {
