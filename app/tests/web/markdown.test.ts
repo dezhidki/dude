@@ -47,10 +47,10 @@ assert.match(toHtml('```html\n<div>x</div>\n```'), /<span style="color:#b8262d">
 assert.match(toHtml('```ts\nlet a: Foo\n```'), /<span style="color:#0f6e78">Foo<\/span>/);
 console.log('markdown ok');
 
-// sent HTML: 80ch column, light code, nested lists, task items
+// sent HTML: a 640px column (not ch: a mail app can size ch from a tiny inherited font, as Outlook did), light code, nested lists, task items
 const L = (s: string) => toHtml(s).replace(/ style="[^"]*"/g, ''); // structure only
-assert.match(toHtml('a'), /^<div style="max-width:80ch">[\s\S]*<\/div>$/);
-assert.strictEqual(toHtml('> q').match(/max-width:80ch/g)?.length, 1); // no column inside the quote
+assert.match(toHtml('a'), /^<div style="max-width:640px">[\s\S]*<\/div>$/);
+assert.strictEqual(toHtml('> q').match(/max-width:640px/g)?.length, 1); // no column inside the quote
 assert.match(toHtml('```\nx\n```'), /color:#141413/);
 assert.match(toHtml('```zz\nreturn 1\n```'), /<span style="color:#a626a4">return<\/span>/); // highlight() fallback, light
 assert.match(L('- a\n    - b\n    - c\n- d'), /<ul><li>a<ul><li>b<\/li><li>c<\/li><\/ul><\/li><li>d<\/li><\/ul>/);

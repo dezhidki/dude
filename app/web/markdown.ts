@@ -119,7 +119,7 @@ const LIST = /^([ \t]*)([-*+]|\d+[.)]) +(.*)$/;
 
 // One column: wraps the body in a readable width. The blockquote recursion uses render() so it adds none.
 function toHtml(text: unknown): string {
-  return `<div style="max-width:80ch">${render(text)}</div>`;
+  return `<div style="max-width:640px">${render(text)}</div>`;
 }
 
 function render(text: unknown): string {
