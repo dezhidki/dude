@@ -1976,11 +1976,16 @@ body.on-signin {
   text-overflow: ellipsis;
   white-space: nowrap;
 }
-/* show as: free outlined, maybe striped, away and elsewhere tinted (before local, pending, declined) */
+.cal-ev.local {
+  background: transparent;
+  border: 1px solid var(--ev-bar);
+  color: var(--text);
+}
+/* show as: free outlined, maybe striped, away and elsewhere tinted (after local, before pending, declined) */
 .cal-ev.free,
 .cal-chip.free {
   background: transparent;
-  border: 1px dashed var(--ev-bar);
+  border: 1px dotted var(--ev-bar);
 }
 .cal-ev.maybe,
 .cal-chip.maybe {
@@ -1998,18 +2003,17 @@ body.on-signin {
 .evshow {
   gap: 8px;
 }
-.evshow-l {
+.evrow > .evshow-l {
   width: auto;
+  flex-shrink: 0;
   margin-right: 4px;
+  white-space: nowrap;
 }
-.evshow:focus-visible {
-  outline: 1px solid var(--ev-bar);
-  outline-offset: 2px;
-}
-.cal-ev.local {
-  background: transparent;
-  border: 1px solid var(--ev-bar);
-  color: var(--text);
+.evshow-c {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 8px;
+  min-width: 0;
 }
 .cal-ev.declined {
   opacity: 0.55;

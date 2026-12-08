@@ -539,24 +539,26 @@ function EvForm() {
             </span>
             <input data-e="where" value={f().where ?? ''} placeholder="where" />
           </label>
-          {/* biome-ignore lint/a11y/useSemanticElements: one Tab stop for the row, as the brief says; a fieldset would not */}
+          {/* biome-ignore lint/a11y/useSemanticElements: one Tab stop for the row; a fieldset brings its own border and padding */}
           <div class="evrow evshow" tabindex="0" data-e="show" role="group" aria-label="Show as" title="Show As (← →)">
             <span>
-              <ic.clock />
+              <ic.cal />
             </span>
             <span class="evshow-l">show as</span>
-            <For each={showChoices()}>
-              {(x) => (
-                <button
-                  class={['inv-b', { on: f().showAs === x }]}
-                  tabindex="-1"
-                  aria-pressed={f().showAs === x ? 'true' : 'false'}
-                  onClick={on(() => setShowAs(x))}
-                >
-                  {x}
-                </button>
-              )}
-            </For>
+            <div class="evshow-c">
+              <For each={showChoices()}>
+                {(x) => (
+                  <button
+                    class={['inv-b', { on: f().showAs === x }]}
+                    tabindex="-1"
+                    aria-pressed={f().showAs === x ? 'true' : 'false'}
+                    onClick={on(() => setShowAs(x))}
+                  >
+                    {x}
+                  </button>
+                )}
+              </For>
+            </div>
           </div>
           <label class="evrow">
             <span>

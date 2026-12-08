@@ -307,6 +307,29 @@ const STEPS: [string, string, string?, number?][] = [
     'show as reopen away',
     `if (document.querySelector('.evshow [aria-pressed="true"]').textContent.trim() !== 'away') throw new Error('not away'); __key('Escape')`,
   ],
+  // a click lands focus on a choice: arrows still move the row
+  ['show as click', `__key('b')`, '.evshow [aria-pressed="true"]', 300],
+  [
+    'show as click choice',
+    `const b = [...document.querySelectorAll('.evshow button')].find((x) => x.textContent.trim() === 'elsewhere'); b.focus(); b.click(); __key('ArrowLeft')`,
+    '.evshow [aria-pressed="true"]',
+    100,
+  ],
+  [
+    'show as click moved',
+    `if (document.querySelector('.evshow [aria-pressed="true"]').textContent.trim() !== 'away') throw new Error('arrow not moved'); __key('Escape')`,
+  ],
+  // an event with no showAs: no choice is pressed
+  [
+    'show as none open',
+    `[...document.querySelectorAll('.cal-ev')].find((c) => c.textContent.includes('Grading')).click()`,
+    '.evshow',
+    300,
+  ],
+  [
+    'show as none',
+    `if (document.querySelector('.evshow [aria-pressed="true"]')) throw new Error('a choice is pressed'); __key('Escape')`,
+  ],
   ['mail again', `__key('1')`, '.row', 300],
   ['board', `__key('3')`, '.tb-col.today', 400],
   ['board todos', '0', '.tb-card'],

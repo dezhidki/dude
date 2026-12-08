@@ -511,7 +511,7 @@ function onKey(e: KeyboardEvent) {
     } else if (k === 'Escape') {
       e.preventDefault();
       closeEvent();
-    } else if (tgt.dataset?.e === 'show' && (k === 'ArrowLeft' || k === 'ArrowRight')) {
+    } else if (tgt.closest?.('[data-e="show"]') && (k === 'ArrowLeft' || k === 'ArrowRight')) {
       e.preventDefault();
       const c = showChoices();
       setShowAs(
