@@ -432,7 +432,8 @@ async function parseMsg(m: FetchMessageObject, draft = false): Promise<Msg> {
   }
   // a draft's plain part is the markdown dude saved, so it stays. quoted and forwarded as shown: Outlook's text/plain part is double-spaced, its HTML is not
   const text = owa || draft || !p.html ? p.text : htmlText(p.html).trim() || p.text; // image-only HTML: the plain part stays
-  const un = (p as { list?: { unsubscribe?: Unsub } }).list?.unsubscribe;
+  const lh = p.headers.get('list') as { unsubscribe?: Unsub; post?: { mail?: string } } | undefined; // List-* headers live only here
+  const un = lh?.unsubscribe;
   return {
     invite: inv,
     unsub: un
@@ -441,6 +442,7 @@ async function parseMsg(m: FetchMessageObject, draft = false): Promise<Msg> {
           mail: ([] as string[]).concat(un.mail || [])[0] || null,
         }
       : null,
+    list: lh?.post?.mail,
     id: String(m.uid),
     uid: m.uid,
     subject: p.subject || '',

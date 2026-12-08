@@ -306,7 +306,9 @@ assert.strictEqual((await mail.thread(outlook, picT, { peek: true }))[0].text.tr
 // Reply-To: kept on received mail (only when the header is there), and set on sent mail and drafts
 reset();
 const rt = msg(51, 'Reply-To mail', maya, NOW);
-rt.source = Buffer.from('From: a@x.fi\r\nReply-To: a@x.fi, b@y.fi\r\nSubject: t\r\n\r\nhi');
+rt.source = Buffer.from(
+  'From: a@x.fi\r\nReply-To: a@x.fi, b@y.fi\r\nList-Post: <mailto:dev@lists.x.fi>\r\nList-Unsubscribe: <https://x.fi/un>\r\nSubject: t\r\n\r\nhi',
+);
 boxes.INBOX.push(rt);
 const rtThread = (await mail.search(outlook, 'Reply-To mail')).find((t) => t.subject === 'Reply-To mail') as Thread;
 const [rtm] = await mail.thread(outlook, rtThread, { peek: true });
@@ -314,6 +316,8 @@ assert.deepStrictEqual(
   rtm.replyTo?.map((p) => p.address),
   ['a@x.fi', 'b@y.fi'],
 );
+assert.strictEqual(rtm.list, 'dev@lists.x.fi'); // List-Post: the list's address
+assert.deepStrictEqual(rtm.unsub, { url: 'https://x.fi/un', mail: null });
 assert.strictEqual(lm.replyTo, undefined);
 await mail.saveDraft(outlook, { to: 'x@y.fi', subject: 's', text: 't', replyTo: 'me@x.fi, s@y.fi' });
 assert.match(appended.at(-1) as string, /^Reply-To: me@x\.fi, s@y\.fi$/m);

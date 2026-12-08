@@ -1,7 +1,7 @@
 // Run: node tests/web/reply.test.ts
 import assert from 'node:assert';
 
-const { replyAllOf, replyRecipients, rtaOf, rtaReplyTo } = await import('../../web/reply.ts');
+const { keptList, replyAllOf, replyRecipients, rtaOf, rtaReplyTo } = await import('../../web/reply.ts');
 
 const me = 'me@a.fi';
 const p = (address: string, name = '') => ({ name, address });
@@ -57,6 +57,15 @@ assert.deepStrictEqual(
 assert.strictEqual(replyAllOf(me, 'S <s@y.fi>, me@a.fi', 'c@z.fi, S@Y.fi'), 'me@a.fi, c@z.fi, S@Y.fi');
 assert.strictEqual(replyAllOf(me, 'S <s@y.fi>, s@y.fi', ''), 'me@a.fi');
 assert.strictEqual(replyAllOf(me, 'S <s@y.fi>, t@y.fi', 'c@z.fi, S@Y.fi'), 'me@a.fi, S <s@y.fi>, t@y.fi, c@z.fi');
+
+// a lone To that is the mailing list stays in
+assert.strictEqual(replyAllOf(me, 'Dev <DEV@l.fi>', 'c@z.fi', 'dev@l.fi'), 'me@a.fi, Dev <DEV@l.fi>, c@z.fi');
+assert.strictEqual(replyAllOf(me, 's@y.fi', 'c@z.fi', 'dev@l.fi'), 'me@a.fi, c@z.fi');
+assert.strictEqual(rtaReplyTo(true, me, 'dev@l.fi', '', '', 'dev@l.fi'), 'me@a.fi, dev@l.fi');
+// a saved draft's list: its lone To, when its Reply-To kept it
+assert.strictEqual(keptList(me, 'Dev <dev@l.fi>, me@a.fi', 'me@a.fi, DEV@l.fi'), 'Dev <dev@l.fi>');
+assert.strictEqual(keptList(me, 'dev@l.fi', 'me@a.fi'), undefined);
+assert.strictEqual(keptList(me, 's@y.fi, dev@l.fi', 'me@a.fi, s@y.fi, dev@l.fi'), undefined);
 
 assert.strictEqual(rtaOf({ ...rta, to: [p('s@y.fi')], cc: [p('c@z.fi')] }, me), true); // before 0.5.4: lone To in
 assert.strictEqual(rtaOf({ ...rta, to: [p('s@y.fi')], cc: [p('c@z.fi')], replyTo: [p(me), p('c@z.fi')] }, me), true);

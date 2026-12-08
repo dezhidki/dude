@@ -6,7 +6,7 @@ import { draftDelay, lateFileSave } from '../draft.ts';
 import { edOf } from '../editor.ts';
 import { toHtml } from '../markdown.ts';
 import { quoteTail } from '../quote.ts';
-import { replyRecipients, rtaOf, rtaReplyTo } from '../reply.ts';
+import { keptList, replyRecipients, rtaOf, rtaReplyTo } from '../reply.ts';
 import { parseWhen } from '../when.ts';
 import { act, targets } from './actions.ts';
 import {
@@ -86,6 +86,7 @@ export function startCompose(mode: Composer['mode']) {
     inReplyTo: mode === 'forward' ? undefined : m.messageId,
     references: mode === 'forward' ? undefined : refs,
     quoteOf: m,
+    list: m.list,
     showQuote: mode === 'forward',
   };
   c.quote = quoteText(c);
@@ -276,6 +277,7 @@ export function resumeDraft(i: number) {
     references: m.references,
     draftUid: m.uid,
     rta: rtaOf(m, meAddr()),
+    list: keptList(meAddr(), addrList(m.to), addrList(m.replyTo)),
   };
   if (S.open) {
     S.replyDrafts = minus(S.replyDrafts, keyOf(S.open));
@@ -352,7 +354,7 @@ const outgoing = (c: Composer) => {
   return {
     text: c.text + q,
     html: toHtml(c.text) + (qh && c.mode !== 'forward' ? `<div class="gmail_quote">${qh}</div>` : qh),
-    replyTo: rtaReplyTo(c.rta, meAddr(), c.to, c.cc || '', c.bcc || ''),
+    replyTo: rtaReplyTo(c.rta, meAddr(), c.to, c.cc || '', c.bcc || '', c.list),
   };
 };
 

@@ -78,6 +78,8 @@ export interface Composer {
   showBcc?: boolean;
   /** replies go to everyone on the mail: Reply-To is set when it goes out */
   rta?: boolean;
+  /** the mailing list's address: RTA keeps it even as the lone To */
+  list?: string;
   /** where the text cursor goes when the box is drawn */
   caret?: number;
   /** the saved copy in Drafts, and older copies to delete */

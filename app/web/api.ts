@@ -119,6 +119,8 @@ export interface Msg {
   html?: string | null;
   invite?: Invite | null;
   unsub?: { url: string | null; mail: string | null } | null;
+  /** the mailing list's address (List-Post) */
+  list?: string;
   attachments: Attachment[];
   /** from the Drafts folder */
   draft?: boolean;

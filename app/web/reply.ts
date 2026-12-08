@@ -32,16 +32,25 @@ export function replyRecipients(m: M, mode: 'reply' | 'replyall', me: string) {
   return { to: everyone.slice(0, 1), cc: everyone.slice(1) };
 }
 
-/** The Reply-To the RTA switch sets: you, then To, then Cc, without repeats. A lone To is the one who replies, so it is left out. */
-export function replyAllOf(me: string, to: string, cc: string) {
-  const split = (s: string) => (s.match(/(?:"[^"]*"|<[^>]*>|[^,;])+/g) || []).map((x) => x.trim()).filter(Boolean);
-  const others = uniq(split(to), addrOf).filter((x) => addrOf(x) !== addrOf(me));
-  return uniq([me, ...(others.length > 1 ? others : []), ...split(cc)], addrOf).join(', ');
+const split = (s: string) => (s.match(/(?:"[^"]*"|<[^>]*>|[^,;])+/g) || []).map((x) => x.trim()).filter(Boolean);
+const othersIn = (me: string, to: string) => uniq(split(to), addrOf).filter((x) => addrOf(x) !== addrOf(me));
+
+/** The Reply-To the RTA switch sets: you, then To, then Cc, without repeats. A lone To is the one who replies, so it is left out, unless it is the mailing list. */
+export function replyAllOf(me: string, to: string, cc: string, list?: string) {
+  const others = othersIn(me, to);
+  const keep = others.length > 1 || (!!list && others.length === 1 && addrOf(others[0]) === addrOf(list));
+  return uniq([me, ...(keep ? others : []), ...split(cc)], addrOf).join(', ');
 }
 
 /** The RTA Reply-To, or nothing when there is a Bcc: RTA and Bcc never mix. */
-export const rtaReplyTo = (on: boolean | undefined, me: string, to: string, cc: string, bcc: string) =>
-  on && !bcc.trim() ? replyAllOf(me, to, cc) : undefined;
+export const rtaReplyTo = (on: boolean | undefined, me: string, to: string, cc: string, bcc: string, list?: string) =>
+  on && !bcc.trim() ? replyAllOf(me, to, cc, list) : undefined;
+
+/** A saved draft's list: its lone To, when its Reply-To kept it. */
+export function keptList(me: string, to: string, replyTo: string) {
+  const others = othersIn(me, to);
+  return others.length === 1 && split(replyTo).some((x) => addrOf(x) === addrOf(others[0])) ? others[0] : undefined;
+}
 
 /** True when the mail's Reply-To is what RTA sets (or set before 0.5.4: you plus all of To and Cc). */
 export function rtaOf(m: M, me: string) {
