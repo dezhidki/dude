@@ -13,7 +13,7 @@ const KW = new Set(
   ),
 );
 
-const C = { kw: '#c678dd', str: '#98c379', num: '#d19a66', com: '#7f848e', fn: '#61afef' };
+const C = { kw: '#a626a4', str: '#38721c', num: '#8a5d00', com: '#6b6863', fn: '#2f5fb3' };
 
 // Colours code with inline styles: comments, strings, numbers, keywords, function calls.
 function highlight(code: string) {
@@ -92,8 +92,8 @@ const hl = tagHighlighter([
     ],
     class: C.fn,
   },
-  { tag: [tags.typeName, tags.className, tags.namespace], class: '#e5c07b' },
-  { tag: [tags.tagName, tags.propertyName, tags.attributeName], class: '#e06c75' },
+  { tag: [tags.typeName, tags.className, tags.namespace], class: '#0f6e78' },
+  { tag: [tags.tagName, tags.propertyName, tags.attributeName], class: '#b8262d' },
 ]);
 
 // Colours code of a known language with its Lezer parse; other languages get highlight().
@@ -111,7 +111,14 @@ function colour(code: string, info: string) {
   return out + esc(code.slice(at));
 }
 
+const LIST = /^([ \t]*)([-*+]|\d+[.)]) +(.*)$/;
+
+// One column: wraps the body in a readable width. The blockquote recursion uses render() so it adds none.
 function toHtml(text: unknown): string {
+  return `<div style="max-width:80ch">${render(text)}</div>`;
+}
+
+function render(text: unknown): string {
   const lines = String(text || '')
     .replace(/\r\n/g, '\n')
     .split('\n');
@@ -128,7 +135,7 @@ function toHtml(text: unknown): string {
       }
       i++;
       out.push(
-        `<pre style="font-family:Menlo,Consolas,monospace;font-size:13px;line-height:1.5;background:#282c34;color:#abb2bf;border-radius:6px;padding:12px 14px;overflow-x:auto;white-space:pre"><code>${colour(body.join('\n'), fence[1])}</code></pre>`,
+        `<pre style="font-family:Menlo,Consolas,monospace;font-size:13px;line-height:1.5;background:#f2f0eb;color:#141413;border-radius:6px;padding:12px 14px;overflow-x:auto;white-space:pre"><code>${colour(body.join('\n'), fence[1])}</code></pre>`,
       );
       continue;
     }
@@ -138,20 +145,45 @@ function toHtml(text: unknown): string {
         q.push(lines[i++].replace(/^> ?/, ''));
       }
       out.push(
-        `<blockquote style="margin:0 0 0 .8ex;border-left:2px solid #ccc;padding-left:1ex;color:#555">${toHtml(q.join('\n'))}</blockquote>`,
+        `<blockquote style="margin:0 0 0 .8ex;border-left:2px solid #ccc;padding-left:1ex;color:#555">${render(q.join('\n'))}</blockquote>`,
       );
       continue;
     }
-    const ul = /^\s*[-*+] +/,
-      ol = /^\s*\d+[.)] +/;
-    if (ul.test(l) || ol.test(l)) {
-      const tag = ul.test(l) ? 'ul' : 'ol',
-        re = tag === 'ul' ? ul : ol,
-        items = [];
-      while (i < lines.length && re.test(lines[i])) {
-        items.push(`<li>${inline(lines[i++].replace(re, ''))}</li>`);
+    const item = LIST.exec(l);
+    if (item) {
+      // a run of list lines becomes nested lists: a stack of open lists, by indent column (tab = 4)
+      const stack: { indent: number; tag: string }[] = [];
+      let html = '';
+      for (; i < lines.length; i++) {
+        const m = LIST.exec(lines[i]);
+        if (!m) {
+          break;
+        }
+        const indent = m[1].replace(/\t/g, '    ').length,
+          tag = /\d/.test(m[2]) ? 'ol' : 'ul';
+        while (stack.length && stack[stack.length - 1].indent > indent) {
+          html += `</li></${stack.pop()?.tag}>`;
+        }
+        const top = stack[stack.length - 1];
+        if (top && top.indent === indent && top.tag === tag) {
+          html += '</li>';
+        } else {
+          if (top && top.indent === indent) {
+            html += `</li></${stack.pop()?.tag}>`;
+          }
+          const start = tag === 'ol' && parseInt(m[2], 10) !== 1 ? ` start="${parseInt(m[2], 10)}"` : '';
+          html += `<${tag}${start} style="margin:0 0 0 1.4em;padding:0">`;
+          stack.push({ indent, tag });
+        }
+        const task = /^\[([ xX])\] /.exec(m[3]);
+        html += task
+          ? `<li style="list-style:none">${task[1] === ' ' ? '☐' : '☑'} ${inline(m[3].slice(4))}`
+          : `<li>${inline(m[3])}`;
       }
-      out.push(`<${tag} style="margin:0 0 0 1.4em;padding:0">${items.join('')}</${tag}>`);
+      while (stack.length) {
+        html += `</li></${stack.pop()?.tag}>`;
+      }
+      out.push(html);
       continue;
     }
     const h = /^(#{1,3}) +(.*)$/.exec(l);
