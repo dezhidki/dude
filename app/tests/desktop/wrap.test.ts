@@ -42,4 +42,13 @@ assert.strictEqual(wrap(code), code); // fenced code untouched
 const url = `https://example.org/${'a'.repeat(100)}`;
 assert.ok(lines(wrap(`see ${url} ok`)).includes(url)); // a long word is never broken
 assert.strictEqual(wrap('-- \nMe'), '-- \nMe'); // the signature mark keeps its space
+const spaced = `${'ab '.repeat(40)}end`;
+const qcode = `> \`\`\`\n> ${spaced}\n> \`\`\``;
+assert.strictEqual(wrap(qcode), qcode); // quoted fence untouched
+const open = `\`\`\`\n${spaced}`;
+assert.strictEqual(wrap(open), open); // unclosed fence: the rest is code
+const crlf = wrap(`${long}\r\nnext`);
+assert.ok(!crlf.includes('\r') && fits(crlf));
+const trail = wrap(`> ${'a'.repeat(77)} `);
+assert.ok(lines(trail).every((l) => l.trim() !== '>' && l !== '> ')); // no prefix-only line
 console.log('wrap ok');

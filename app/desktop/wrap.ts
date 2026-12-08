@@ -2,9 +2,10 @@
 export function wrap(text: string, width = 78): string {
   let fenced = false;
   return text
+    .replace(/\r\n/g, '\n')
     .split('\n')
     .map((line) => {
-      if (/^\s*```/.test(line)) {
+      if (/^\s*```/.test(line.replace(/^(\s*>\s?)*/, ''))) {
         fenced = !fenced;
         return line;
       }
@@ -20,6 +21,9 @@ export function wrap(text: string, width = 78): string {
       let empty = true; // nothing but the prefix on this line yet
       for (const w of rest.slice(lead.length).split(' ')) {
         if (!empty && cur.length + 1 + w.length > width) {
+          if (!w) {
+            continue; // a trailing space must not leave a prefix-only line
+          }
           out.push(cur);
           cur = next;
           empty = true;
