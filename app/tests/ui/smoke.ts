@@ -289,7 +289,7 @@ const STEPS: [string, string, string?, number?][] = [
   ],
   [
     'show as save',
-    `__type('[data-e="title"]', 'Holiday'); __type('[data-e="when"]', 'dec 9 - dec 10'); __key('Enter', { ctrlKey: true })`,
+    `__type('[data-e="title"]', 'Holiday'); __type('[data-e="when"]', 'all day'); __key('Enter', { ctrlKey: true })`,
     '.cal-chip.away',
     400,
   ],
@@ -319,10 +319,10 @@ const STEPS: [string, string, string?, number?][] = [
     'show as click moved',
     `if (document.querySelector('.evshow [aria-pressed="true"]').textContent.trim() !== 'away') throw new Error('arrow not moved'); __key('Escape')`,
   ],
-  // an event with no showAs: no choice is pressed
+  // an event with no showAs (today, so always in view): no choice is pressed
   [
     'show as none open',
-    `[...document.querySelectorAll('.cal-ev')].find((c) => c.textContent.includes('Grading')).click()`,
+    `[...document.querySelectorAll('.cal-ev')].find((c) => c.textContent.includes('Lunch with Jun')).click()`,
     '.evshow',
     300,
   ],
