@@ -67,7 +67,7 @@ function inline(s: string) {
   return s.replace(
     marker,
     (_, i: string) =>
-      `<code style="font-family:Menlo,Consolas,monospace;font-size:90%;background:#f2f0eb;border-radius:3px;padding:1px 4px">${esc(codes[+i])}</code>`,
+      `<code style="font-family:Menlo,Consolas,monospace;font-size:13px;background:#f2f0eb;border-radius:3px;padding:1px 4px">${esc(codes[+i])}</code>`,
   );
 }
 
@@ -101,7 +101,10 @@ const hl = tagHighlighter([
 ]);
 
 // Colours code of a known language with its Lezer parse; other languages get highlight().
-function colour(code: string, info: string) {
+function colour(code: string, info: string, plain = false) {
+  if (plain) {
+    return esc(code);
+  }
   const lang = langFor(info);
   if (!lang) {
     return highlight(code);
@@ -117,12 +120,20 @@ function colour(code: string, info: string) {
 
 const LIST = /^([ \t]*)([-*+]|\d+[.)]) +(.*)$/;
 
+// Gmail clips mail whose HTML is over 102 KB ("[Message clipped]"); coloured code adds ~30 bytes a token.
+// Past CLIP the code goes uncoloured, which leaves room for the quote and the headers.
+const CLIP = 60_000;
+
 // One column: wraps the body in a readable width. The blockquote recursion uses render() so it adds none.
+// Word (classic Outlook) ignores max-width, so a ghost table, seen only by it, holds the same width.
 function toHtml(text: unknown): string {
-  return `<div style="max-width:640px">${render(text)}</div>`;
+  const wrapIt = (body: string) =>
+    `<!--[if mso]><table role="presentation" width="640" cellpadding="0" cellspacing="0" border="0"><tr><td><![endif]--><div style="max-width:640px">${body}</div><!--[if mso]></td></tr></table><![endif]-->`;
+  const html = wrapIt(render(text));
+  return html.length > CLIP ? wrapIt(render(text, true)) : html;
 }
 
-function render(text: unknown): string {
+function render(text: unknown, plain = false): string {
   const lines = String(text || '')
     .replace(/\r\n/g, '\n')
     .split('\n');
@@ -140,7 +151,7 @@ function render(text: unknown): string {
       }
       i++;
       out.push(
-        `<pre style="font-family:Menlo,Consolas,monospace;font-size:13px;line-height:1.5;background:#f2f0eb;color:#141413;border-radius:6px;padding:12px 14px;overflow-x:auto;white-space:pre"><code>${colour(body.join('\n'), fence[2])}</code></pre>`,
+        `<pre style="font-family:Menlo,Consolas,monospace;font-size:13px;line-height:1.5;background:#f2f0eb;color:#141413;border-radius:6px;padding:12px 14px;overflow-x:auto;white-space:pre"><code>${colour(body.join('\n'), fence[2], plain)}</code></pre>`,
       );
       continue;
     }
@@ -150,7 +161,7 @@ function render(text: unknown): string {
         q.push(lines[i++].replace(/^> ?/, ''));
       }
       out.push(
-        `<blockquote style="margin:0 0 0 .8ex;border-left:2px solid #ccc;padding-left:1ex;color:#555">${render(q.join('\n'))}</blockquote>`,
+        `<blockquote style="margin:0 0 0 6px;border-left:2px solid #ccc;padding-left:8px;color:#555">${render(q.join('\n'), plain)}</blockquote>`,
       );
       continue;
     }
@@ -177,12 +188,12 @@ function render(text: unknown): string {
             html += `</li></${stack.pop()?.tag}>`;
           }
           const start = tag === 'ol' && parseInt(m[2], 10) !== 1 ? ` start="${parseInt(m[2], 10)}"` : '';
-          html += `<${tag}${start} style="margin:0 0 0 1.4em;padding:0">`;
+          html += `<${tag}${start} style="margin:0 0 0 22px;padding:0">`;
           stack.push({ indent, tag });
         }
         const task = /^\[([ xX])\] /.exec(m[3]);
         html += task
-          ? `<li style="list-style:none">${task[1] === ' ' ? '☐' : '☑'} ${inline(m[3].slice(4))}`
+          ? `<li style="list-style-type:none">${task[1] === ' ' ? '☐' : '☑'} ${inline(m[3].slice(4))}`
           : `<li>${inline(m[3])}`;
       }
       while (stack.length) {

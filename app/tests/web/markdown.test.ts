@@ -49,7 +49,7 @@ console.log('markdown ok');
 
 // sent HTML: a 640px column (not ch: a mail app can size ch from a tiny inherited font, as Outlook did), light code, nested lists, task items
 const L = (s: string) => toHtml(s).replace(/ style="[^"]*"/g, ''); // structure only
-assert.match(toHtml('a'), /^<div style="max-width:640px">[\s\S]*<\/div>$/);
+assert.match(toHtml('a'), /<div style="max-width:640px">[\s\S]*<\/div>/);
 assert.strictEqual(toHtml('> q').match(/max-width:640px/g)?.length, 1); // no column inside the quote
 assert.match(toHtml('```\nx\n```'), /color:#141413/);
 assert.match(toHtml('```zz\nreturn 1\n```'), /<span style="color:#a626a4">return<\/span>/); // highlight() fallback, light
@@ -62,7 +62,7 @@ assert.match(toHtml('3. a\n4. b'), /<ol start="3"/);
 assert.doesNotMatch(toHtml('1. a\n2. b'), /start=/);
 assert.match(
   toHtml('- [ ] todo\n- [x] done'),
-  /<li style="list-style:none">☐ todo<\/li><li style="list-style:none">☑ done<\/li>/,
+  /<li style="list-style-type:none">☐ todo<\/li><li style="list-style-type:none">☑ done<\/li>/,
 );
 // an indented fence is code, as the editor shows it: nothing in it is styled or linked
 const ind = toHtml('    ```js\n    let a = *b* + 1; // https://x.fi\n    ```');
@@ -80,3 +80,23 @@ assert.match(
   /<a href="https:\/\/en.wikipedia.org\/wiki\/Foo_\(bar\)">https:\/\/en.wikipedia.org\/wiki\/Foo_\(bar\)<\/a> now/,
 );
 assert.match(toHtml('(see https://a.fi/x)'), /<a href="https:\/\/a.fi\/x">https:\/\/a.fi\/x<\/a>\)/); // a closing bracket outside stays out
+
+// no font-relative size in sent HTML: a mail app sizes ch/em/ex/% from its own font
+const all = toHtml(
+  'a `code` b\n```js\nconst a = 1;\n```\n```zzz\nfoo(1)\n```\n> quote\n- one\n  - two\n1. n\n- [x] done\n# Head\n[l](https://a.fi) https://b.fi\n-- ',
+);
+assert.ok(all.includes('<blockquote') && all.includes('<ol') && all.includes('<code'));
+assert.ok(!/style="[^"]*\d(?:\.\d+)?(?:ch|em|ex|rem|vw|vh|%)[;"]/.test(all), all);
+
+// classic Outlook (Word engine) ignores max-width: a ghost table only it sees
+const g = toHtml('Hi\n> q\n- [x] t');
+assert.ok(g.startsWith('<!--[if mso]>') && g.endsWith('<![endif]-->'));
+assert.ok(g.includes('<table role="presentation" width="640"'));
+assert.strictEqual(g.match(/<table/g)?.length, 1); // none in the quote
+assert.ok(g.includes('list-style-type:none') && !g.includes('list-style:none'));
+
+// Gmail clips at 102 KB of HTML: a huge fence is not coloured; a small one is
+const big = toHtml(`\`\`\`js\n${'const a = 1; // x\n'.repeat(5000)}\`\`\``);
+assert.ok(big.includes('<pre') && !big.includes('<span style="color'));
+assert.ok(big.length < 60_000 + 200_000);
+assert.ok(toHtml('```js\nconst a = 1;\n```').includes('<span style="color'));

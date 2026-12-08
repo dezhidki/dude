@@ -1,6 +1,7 @@
 // Run: node tests/desktop/mailtext.test.ts
 import assert from 'node:assert';
 import { decodePart, htmlText, ownText, textPart } from '../../desktop/mailtext.ts';
+import { toHtml } from '../../web/markdown.ts';
 
 assert.deepStrictEqual(
   textPart({
@@ -129,4 +130,6 @@ assert.strictEqual(htmlText('<HEAD><TITLE>T</TITLE></HEAD><header>a</header><tit
 assert.strictEqual(htmlText('Use <title> tags to set page titles, then <p>ok</p>').includes('ok'), true);
 assert.strictEqual(htmlText(`<style>${'x'.repeat(1.2e6)}</style><p>body</p>`).trim(), 'body');
 assert.strictEqual(htmlText(`${'a'.repeat(1e6 - 5)}<div class`).endsWith('class'), false);
+const mso = htmlText(toHtml('Hi\n- a'));
+assert.ok(!/\[if mso\]|endif/.test(mso) && mso.includes('Hi'), mso); // the ghost table's comment is not text
 console.log('ok');
