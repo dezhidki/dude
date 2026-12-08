@@ -51,4 +51,19 @@ const crlf = wrap(`${long}\r\nnext`);
 assert.ok(!crlf.includes('\r') && fits(crlf));
 const trail = wrap(`> ${'a'.repeat(77)} `);
 assert.ok(lines(trail).every((l) => l.trim() !== '>' && l !== '> ')); // no prefix-only line
+// a wrapped line never starts with something a plain-text reader takes for markup
+const risky = /^(>|[-*+]$|\d+[.)]$|#+$|From$)/;
+for (const w of ['-', '1.', '>x', 'From', '*', '#']) {
+  for (const pre of ['', '> ', '  - ']) {
+    for (let n = 60; n < 77; n++) {
+      const t = `${pre}aa ${'b'.repeat(n - pre.length - 3)} ${w} tail words here`;
+      const o = wrap(t);
+      const strip = (l: string) => l.replace(/^(\s*>\s?)*\s*/, '');
+      assert.strictEqual(lines(o).map(strip).join(' '), strip(t)); // only breaks change
+      for (const l of lines(o).slice(1)) {
+        assert.ok(!risky.test(strip(l).split(' ')[0]), `${w}: ${JSON.stringify(o)}`);
+      }
+    }
+  }
+}
 console.log('wrap ok');
