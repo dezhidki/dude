@@ -1,6 +1,7 @@
 // Run: node tests/desktop/mail.test.ts (no network: a fake mail server stands in for Outlook and Gmail)
 import assert from 'node:assert';
 import type { Acct } from '../../desktop/oauth.ts';
+import { wrap } from '../../desktop/wrap.ts';
 import type { Person, Thread } from '../../web/api.ts';
 import { fakeModules } from './fake-modules.ts';
 
@@ -348,4 +349,16 @@ const dT = { folder: 'Drafts', uids: [61] } as unknown as Thread;
 assert.strictEqual((await mail.thread(outlook, dT, { peek: true }))[0].text, '**bold** and *it*');
 const iT = (await mail.search(outlook, 'Md inbox')).find((t) => t.subject === 'Md inbox') as Thread;
 assert.strictEqual((await mail.thread(outlook, iT, { peek: true }))[0].text, 'bold and it');
+// send wraps the plain part at 78; a saved draft keeps its long lines
+reset();
+const longText = Array.from({ length: 40 }, (_, i) => `word${i}`).join(' ');
+await mail.send(outlook, { to: 'x@y.fi', subject: 's', text: longText });
+assert.strictEqual(sent.at(-1)?.text, wrap(longText));
+assert.notStrictEqual(wrap(longText), longText);
+await mail.saveDraft(outlook, { to: 'x@y.fi', subject: 's', text: longText });
+const dl = msg(71, 'Long draft', maya, NOW);
+dl.source = Buffer.from(appended.at(-1) as string);
+boxes.Drafts.push(dl);
+const dlT = { folder: 'Drafts', uids: [71] } as unknown as Thread;
+assert.strictEqual((await mail.thread(outlook, dlT, { peek: true }))[0].text.trim(), longText);
 console.log('mail search ok');

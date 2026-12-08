@@ -24,6 +24,7 @@ import { buildReply, parseInvite } from './invite.ts';
 import { htmlText } from './mailtext.ts';
 import { type Acct, freshToken, PROVIDERS } from './oauth.ts';
 import { chainIds, group, type Item } from './threads.ts';
+import { wrap } from './wrap.ts';
 
 /** the account's special folders by role (inbox, done, sent, drafts, trash, spam, all, starred) */
 type Folders = Record<string, string | undefined>;
@@ -710,7 +711,7 @@ export async function send(acct: Acct, msg: OutMsg): Promise<{ ok: boolean; id: 
     bcc: splitAddrs(msg.bcc),
     replyTo: splitAddrs(msg.replyTo),
     subject: msg.subject,
-    text: msg.text,
+    text: wrap(msg.text),
     html: msg.html || undefined,
     inReplyTo: msg.inReplyTo,
     references: msg.references,
