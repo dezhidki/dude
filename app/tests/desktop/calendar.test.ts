@@ -6,7 +6,9 @@ import type { Invite } from '../../web/api.ts';
 import { fakeModules } from './fake-modules.ts';
 
 fakeModules({ './oauth.ts': "export const freshToken = async () => 't';" }); // no Electron here
-const { parseEws, parseMeeting, soap, gWhen, ewsZone, create, update } = await import('../../desktop/calendar.ts');
+const { parseEws, parseMeeting, soap, gWhen, ewsZone, create, update, remove } = await import(
+  '../../desktop/calendar.ts'
+);
 
 const reply = `<m:FindItemResponseMessage ResponseClass="Success"><m:RootFolder><t:Items>
 <t:CalendarItem><t:ItemId Id="AAA=" ChangeKey="x"/><t:Subject>Thesis &amp; sync</t:Subject><t:Start>2026-11-18T12:00:00Z</t:Start><t:End>2026-11-18T12:45:00Z</t:End><t:Location>T2</t:Location><t:IsAllDayEvent>false</t:IsAllDayEvent><t:Organizer><t:Mailbox><t:Name>Maya L</t:Name></t:Mailbox></t:Organizer></t:CalendarItem>
@@ -84,4 +86,18 @@ await create(goog, { ...day, id: 'i', allDay: true } as never);
 assert.ok(sent.includes('"start":{"date":"2026-12-09","dateTime":null}'));
 await update(goog, 'X', day as never);
 assert.ok(sent.includes('"date":null'));
+
+// deleting an event cancels it for the guests
+let call: { url: string; method?: string } = { url: '' };
+const real = globalThis.fetch;
+globalThis.fetch = (async (u: unknown, o?: RequestInit) => {
+  call = { url: String(u), method: o?.method };
+  return real(u as string, o);
+}) as typeof fetch;
+await remove(ms365, 'AAMk=1');
+assert.match(sent, /<m:DeleteItem[^>]*SendMeetingCancellations="SendToAllAndSaveCopy"/);
+assert.ok(sent.includes('<t:ItemId Id="AAMk=1"/>'));
+await remove(goog, 'a/b');
+assert.strictEqual(call.method, 'DELETE');
+assert.ok(call.url.endsWith('/a%2Fb?sendUpdates=all'), call.url);
 console.log('calendar ok');
