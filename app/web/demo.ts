@@ -295,7 +295,7 @@ const cal: DemoEvent[] = [
     ],
     notes: 'Go through the evaluation section and the missing baseline.',
   },
-  { ...mine, id: 'cd', title: 'Writing day', start: at(2, 0), end: at(3, 0), allDay: true },
+  { ...mine, id: 'cd', title: 'Writing day', start: at(2, 0), end: at(3, 0), allDay: true, showAs: 'away' },
   { ...mine, id: 'cg', title: 'Grading', start: at(-1, 14), end: at(-1, 16, 30), notes: 'Exercise set 4.' },
 ];
 
@@ -450,7 +450,14 @@ export const DemoBackend: Backend = {
   async calUpdate(id, ev) {
     const e = cal.find((x) => x.id === id);
     if (e) {
-      Object.assign(e, { title: ev.title, start: ev.start, end: ev.end, where: ev.where, notes: ev.notes });
+      Object.assign(e, {
+        title: ev.title,
+        start: ev.start,
+        end: ev.end,
+        where: ev.where,
+        notes: ev.notes,
+        showAs: ev.showAs ?? e.showAs,
+      });
     }
     return { ok: true };
   },

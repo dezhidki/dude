@@ -17,6 +17,8 @@ import {
   goCal,
   goMail,
   saveEvent,
+  setShowAs,
+  showChoices,
   weekMove,
 } from './calendar.ts';
 import {
@@ -509,6 +511,12 @@ function onKey(e: KeyboardEvent) {
     } else if (k === 'Escape') {
       e.preventDefault();
       closeEvent();
+    } else if (tgt.dataset?.e === 'show' && (k === 'ArrowLeft' || k === 'ArrowRight')) {
+      e.preventDefault();
+      const c = showChoices();
+      setShowAs(
+        c[Math.max(0, Math.min(c.length - 1, c.indexOf(S.eventForm.showAs ?? 'busy') + (k === 'ArrowLeft' ? -1 : 1)))],
+      );
     } else if (S.eventForm.readOnly && !typing(tgt) && ['y', 'm', 'n'].includes(k)) {
       e.preventDefault();
       void answerEvent(({ y: 'yes', m: 'maybe', n: 'no' } as Record<string, Answer>)[k] as Answer);

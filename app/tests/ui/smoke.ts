@@ -266,6 +266,47 @@ const STEPS: [string, string, string?, number?][] = [
     `if (!/20\\d\\d/.test(document.querySelector('.evparsed').textContent)) throw new Error('no year'); __type('[data-e="when"]', '')`,
   ],
   ['event close', `__key('Escape')`],
+  ['show as default', `__key('b')`, '.evshow [aria-pressed="true"]', 300],
+  [
+    'show as busy',
+    `if (document.querySelector('.evshow [aria-pressed="true"]').textContent.trim() !== 'busy') throw new Error('not busy')`,
+  ],
+  [
+    'show as keys',
+    `document.querySelector('.evshow').focus(); __key('ArrowRight'); __key('ArrowRight')`,
+    '.evshow [aria-pressed="true"]',
+    100,
+  ],
+  [
+    'show as keys elsewhere',
+    `if (document.querySelector('.evshow [aria-pressed="true"]').textContent.trim() !== 'elsewhere') throw new Error('not elsewhere'); __key('ArrowLeft')`,
+    '.evshow [aria-pressed="true"]',
+    100,
+  ],
+  [
+    'show as keys away',
+    `if (document.querySelector('.evshow [aria-pressed="true"]').textContent.trim() !== 'away') throw new Error('not away')`,
+  ],
+  [
+    'show as save',
+    `__type('[data-e="title"]', 'Holiday'); __type('[data-e="when"]', 'dec 9 - dec 10'); __key('Enter', { ctrlKey: true })`,
+    '.cal-chip.away',
+    400,
+  ],
+  [
+    'show as chip',
+    `if (![...document.querySelectorAll('.cal-chip.away')].some((c) => c.textContent === 'Holiday')) throw new Error('no Holiday chip')`,
+  ],
+  [
+    'show as reopen',
+    `[...document.querySelectorAll('.cal-chip.away')].find((c) => c.textContent === 'Holiday').click()`,
+    '.evshow [aria-pressed="true"]',
+    300,
+  ],
+  [
+    'show as reopen away',
+    `if (document.querySelector('.evshow [aria-pressed="true"]').textContent.trim() !== 'away') throw new Error('not away'); __key('Escape')`,
+  ],
   ['mail again', `__key('1')`, '.row', 300],
   ['board', `__key('3')`, '.tb-col.today', 400],
   ['board todos', '0', '.tb-card'],

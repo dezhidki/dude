@@ -18,6 +18,7 @@ import type {
   OutMsg,
   Person,
   Provider,
+  ShowAs,
   Thread,
 } from '../api.ts';
 import { DemoBackend } from '../demo.ts';
@@ -110,6 +111,7 @@ export interface EventForm {
   start?: number;
   end?: number;
   allDay?: boolean;
+  showAs?: ShowAs;
   organizer?: string;
   response?: string;
   readOnly?: boolean;

@@ -27,6 +27,8 @@
   --key: #f2f0eb;
   --ev: #dbe8f8;
   --ev-bar: #3b7ddd;
+  --ev-away: #e2d3f3;
+  --ev-elsewhere: #c9e8e2;
   --now: #e5534b;
   /* code in the writing box; AA (4.85:1 or more) on --card */
   --hl-kw: #a626a4;
@@ -63,6 +65,8 @@
   --key: #1f1f1f;
   --ev: #1d2a0b;
   --ev-bar: #c8f135;
+  --ev-away: #35254a;
+  --ev-elsewhere: #143a35;
   --hl-kw: #c678dd;
   --hl-str: #98c379;
   --hl-num: #d19a66;
@@ -1971,6 +1975,36 @@ body.on-signin {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+/* show as: free outlined, maybe striped, away and elsewhere tinted (before local, pending, declined) */
+.cal-ev.free,
+.cal-chip.free {
+  background: transparent;
+  border: 1px dashed var(--ev-bar);
+}
+.cal-ev.maybe,
+.cal-chip.maybe {
+  background: repeating-linear-gradient(135deg, var(--ev) 0 6px, transparent 6px 12px);
+  border: 1px solid var(--ev-bar);
+}
+.cal-ev.away,
+.cal-chip.away {
+  background: var(--ev-away);
+}
+.cal-ev.elsewhere,
+.cal-chip.elsewhere {
+  background: var(--ev-elsewhere);
+}
+.evshow {
+  gap: 8px;
+}
+.evshow-l {
+  width: auto;
+  margin-right: 4px;
+}
+.evshow:focus-visible {
+  outline: 1px solid var(--ev-bar);
+  outline-offset: 2px;
 }
 .cal-ev.local {
   background: transparent;

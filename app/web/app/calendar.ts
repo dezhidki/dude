@@ -3,9 +3,10 @@
 // refreshed when older than 5 minutes; your local events show too.
 
 import { onSettled } from 'solid-js';
-import type { Answer, Backend, EventInput, Invite } from '../api.ts';
+import type { Answer, Backend, EventInput, Invite, ShowAs } from '../api.ts';
 import { parseWhen, snapDay } from '../when.ts';
 import { act } from './actions.ts';
+import { isGmail } from './commands.ts';
 import { leaveCompose, meAddr, stashReply } from './compose.ts';
 import {
   B,
@@ -161,6 +162,7 @@ export function eventDialog(at: { start?: number; end?: number } = {}) {
     notes: '',
     start: at.start,
     end: at.end,
+    showAs: 'busy',
     fresh: true,
   };
   M.paneBefore = S.pane;
@@ -225,6 +227,7 @@ export async function saveEvent() {
     start: tm.start,
     end: tm.end,
     allDay: tm.allDay,
+    ...(f.showAs ? { showAs: f.showAs } : {}),
     where: f.where,
     notes: f.notes,
     guests: f.guests.match(/[^\s<>,;"]+@[^\s<>,;"]+/g) || [],
@@ -312,6 +315,17 @@ function findEvent(id: string): CalItem | null {
 
 const RESP: Record<string, Answer> = { Accept: 'yes', Tentative: 'maybe', Decline: 'no' };
 
+// The show-as choices the form offers: Google has free and busy only.
+export const showChoices = (): ShowAs[] =>
+  isGmail() ? ['free', 'busy'] : ['free', 'maybe', 'busy', 'away', 'elsewhere'];
+
+export function setShowAs(x: ShowAs) {
+  if (S.eventForm) {
+    S.eventForm.showAs = x;
+    S.eventForm.dirty = true;
+  }
+}
+
 // An event you click: yours open to change; other people's meetings show what they are, to answer.
 export async function openEvent(id: string) {
   if (id === 'inv') {
@@ -331,6 +345,7 @@ export async function openEvent(id: string) {
     start: x.start,
     end: x.end,
     allDay: !!x.allDay,
+    showAs: x.showAs,
     where: x.where || '',
     notes: x.notes || '',
     guests: (x.guests || []).join(', '),

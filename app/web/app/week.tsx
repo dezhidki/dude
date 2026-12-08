@@ -2,7 +2,17 @@
 
 import { For } from 'solid-js';
 import type { Answer } from '../api.ts';
-import { answerEvent, calKey, events, eventTimes, invOf, openEvent, startDrag } from './calendar.ts';
+import {
+  answerEvent,
+  calKey,
+  events,
+  eventTimes,
+  invOf,
+  openEvent,
+  setShowAs,
+  showChoices,
+  startDrag,
+} from './calendar.ts';
 import { MOD } from './commands.ts';
 import { type CalItem, DAY, dayStart, type EventForm, fmtTime, fullDate, LS, linkify, M, now, on, S } from './core.ts';
 import { press } from './events.ts';
@@ -80,7 +90,7 @@ export function dayEvents(t: number): CalItem[] {
 
 const Chip = (props: { x: CalItem }) => (
   <span
-    class={['cal-chip', { inv: props.x.invite }]}
+    class={['cal-chip', evCls(props.x)]}
     data-ev={String(props.x.id || '')}
     title={props.x.title}
     onClick={on(() => openEvent(String(props.x.id || '')))}
@@ -97,6 +107,10 @@ export function evCls(x: CalItem) {
     local: !x.invite && !x.server,
     pending: !x.invite && x.server && pend,
     declined: x.response === 'Decline',
+    free: x.showAs === 'free',
+    maybe: x.showAs === 'maybe',
+    away: x.showAs === 'away',
+    elsewhere: x.showAs === 'elsewhere',
   };
 }
 
@@ -525,6 +539,25 @@ function EvForm() {
             </span>
             <input data-e="where" value={f().where ?? ''} placeholder="where" />
           </label>
+          {/* biome-ignore lint/a11y/useSemanticElements: one Tab stop for the row, as the brief says; a fieldset would not */}
+          <div class="evrow evshow" tabindex="0" data-e="show" role="group" aria-label="Show as" title="Show As (← →)">
+            <span>
+              <ic.clock />
+            </span>
+            <span class="evshow-l">show as</span>
+            <For each={showChoices()}>
+              {(x) => (
+                <button
+                  class={['inv-b', { on: f().showAs === x }]}
+                  tabindex="-1"
+                  aria-pressed={f().showAs === x ? 'true' : 'false'}
+                  onClick={on(() => setShowAs(x))}
+                >
+                  {x}
+                </button>
+              )}
+            </For>
+          </div>
           <label class="evrow">
             <span>
               <ic.lines />
