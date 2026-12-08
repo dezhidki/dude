@@ -37,6 +37,28 @@ const STEPS: [string, string, string?, number?][] = [
     'editor undo',
     `__type('[data-c="text"]', 'undo me'); __key('z', { ctrlKey: true }); if (__val('[data-c="text"]') !== 'Thursday works.') throw new Error('undo gave ' + __val('[data-c="text"]'))`,
   ],
+  // a pasted URL over a selection makes a link; with nothing selected it is pasted as is
+  [
+    'paste link',
+    `__type('[data-c="text"]', 'see docs'); const t = document.querySelector('[data-c="text"]'); __ed(t).view.dispatch({ selection: { anchor: 4, head: 8 } }); const dt = new DataTransfer(); dt.setData('text/plain', 'https://a.fi'); t.dispatchEvent(new ClipboardEvent('paste', { clipboardData: dt, bubbles: true, cancelable: true }))`,
+  ],
+  [
+    'paste link made',
+    `if (__val('[data-c="text"]') !== 'see [docs](https://a.fi)') throw new Error('paste gave ' + __val('[data-c="text"]'))`,
+  ],
+  [
+    'paste plain',
+    `__type('[data-c="text"]', 'see '); const t = document.querySelector('[data-c="text"]'); __ed(t).view.dispatch({ selection: { anchor: 4 } }); const dt = new DataTransfer(); dt.setData('text/plain', 'https://a.fi'); t.dispatchEvent(new ClipboardEvent('paste', { clipboardData: dt, bubbles: true, cancelable: true }))`,
+  ],
+  [
+    'paste plain made',
+    `if (__val('[data-c="text"]') !== 'see https://a.fi') throw new Error('paste gave ' + __val('[data-c="text"]'))`,
+  ],
+  // a bare URL is link-coloured; the URL inside a link is dimmed
+  [
+    'link colours',
+    `__type('[data-c="text"]', '[docs](https://a.fi) https://b.fi'); const l = document.querySelector('[data-c="text"] .cm-line'), sp = (x) => [...l.querySelectorAll('span')].find((e) => e.textContent === x); const a = sp('https://a.fi'), b = sp('https://b.fi'); if (!a || !b) throw new Error('no url spans'); const lk = getComputedStyle(l).getPropertyValue('--link').trim(), c = (e) => getComputedStyle(e).color; const probe = document.createElement('i'); probe.style.color = lk; l.append(probe); const want = c(probe); probe.remove(); if (c(b) !== want) throw new Error('bare url is ' + c(b) + ', want ' + want); if (c(a) === want) throw new Error('url in a link is link-coloured')`,
+  ],
   // what goes out is what was typed: a tab, trailing spaces, a blank line, marks
   [
     'editor send key',
@@ -349,6 +371,10 @@ const STEPS: [string, string, string?, number?][] = [
   ['keys', `__key('?')`, '.keys'],
   ['keys close', `__key('Escape')`],
   ['keys board', `__key('?')`, '.keys h5'],
+  [
+    'keys next field',
+    `if (!document.querySelector('.keys').textContent.includes('Next field')) throw new Error('no Next field row')`,
+  ],
   [
     'keys has board',
     `if (![...document.querySelectorAll('.keys h5')].some((h) => h.textContent === 'Board')) throw new Error('no Board keys')`,

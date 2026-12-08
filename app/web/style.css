@@ -16,6 +16,7 @@
   --text: #141413;
   --text-2: #57554f;
   --text-3: #6b6863;
+  --link: #1a5fa8;
   --text-m: #57554f;
   --text-h: #141413;
   --bar: #4d7c0f;
@@ -51,6 +52,7 @@
   --text: rgba(255, 255, 255, 0.92);
   --text-2: rgba(255, 255, 255, 0.66);
   --text-3: rgba(255, 255, 255, 0.52);
+  --link: #7cc0ff;
   --text-m: rgba(255, 255, 255, 0.7);
   --text-h: rgba(255, 255, 255, 0.96);
   --bar: #c8f135;
@@ -1438,6 +1440,7 @@ textarea {
   caret-color: var(--text);
   min-height: 0;
   padding: 0 0 10px;
+  max-width: 80ch;
 }
 
 /* the CodeMirror writing box (editor.ts): markdown source, its marks dimmed */
@@ -1445,6 +1448,7 @@ textarea {
   font: 16px / 24px var(--sans);
   padding: 10px 0;
   caret-color: var(--text);
+  max-width: 80ch;
 }
 .editor .cm-editor.cm-focused,
 .cquote .cm-editor.cm-focused {
@@ -1754,10 +1758,7 @@ body.on-signin {
   color: var(--text-3);
 }
 .body a {
-  color: #7cc0ff;
-}
-:root:not(.carbon) .body a {
-  color: #1a5fa8;
+  color: var(--link);
 }
 /* keyboard focus is always visible */
 :focus-visible {

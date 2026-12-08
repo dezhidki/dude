@@ -42,6 +42,16 @@ const press = (doc: string, key: string, anchor = doc.length, head = anchor) => 
     .some((b) => b.run?.({ state, dispatch } as unknown as EditorView));
   return { text: state.doc.toString(), done };
 };
+// where the caret ends up after a key
+const caret = (doc: string, key: string, anchor = doc.length, head = anchor) => {
+  let state = EditorState.create({ doc, selection: { anchor, head }, extensions: setup });
+  state
+    .facet(keymap)
+    .flat()
+    .filter((b) => b.key === key)
+    .some((b) => b.run?.({ state, dispatch: (tr: Transaction) => (state = tr.state) } as unknown as EditorView));
+  return state.selection.main.head;
+};
 assert.strictEqual(press('- a', 'Enter').text, '- a\n- ');
 assert.strictEqual(press('1. a', 'Enter').text, '1. a\n2. ');
 assert.strictEqual(press('- [ ] a', 'Enter').text, '- [ ] a\n- [ ] ');
@@ -57,3 +67,18 @@ assert.strictEqual(press('```\nx\n```', 'Tab', 5).text, '```\n    x\n```'); // c
 assert.strictEqual(press('- a\n- b', 'Tab', 0, 7).text, '    - a\n    - b'); // every selected line
 assert.deepStrictEqual(press('hello', 'Tab'), { text: 'hello', done: false }); // plain line: left to the app
 assert.deepStrictEqual(press('- a\n\nb', 'Tab', 4), { text: '- a\n\nb', done: false }); // blank line too
+
+// format keys
+const sel = (doc: string, key: string, a: number, b: number) => press(doc, key, a, b).text;
+assert.strictEqual(press('abc', 'Mod-b', 2).text, 'ab****c'); // empty: the pair, caret between
+assert.strictEqual(caret('abc', 'Mod-b', 2), 4);
+assert.strictEqual(sel('abc', 'Mod-b', 1, 2), 'a**b**c');
+assert.strictEqual(sel('a**b**c', 'Mod-b', 3, 4), 'abc'); // marks outside the selection
+assert.strictEqual(sel('a**b**c', 'Mod-b', 1, 6), 'abc'); // marks inside the selection
+assert.strictEqual(sel('abc', 'Mod-i', 1, 2), 'a*b*c');
+assert.strictEqual(sel('a*b*c', 'Mod-i', 2, 3), 'abc');
+assert.strictEqual(sel('a**b**c', 'Mod-i', 3, 4), 'a***b***c'); // italic on bold
+assert.strictEqual(sel('a***b***c', 'Mod-i', 4, 5), 'a**b**c');
+assert.strictEqual(sel('abc', 'Mod-e', 1, 2), 'a`b`c');
+assert.strictEqual(sel('x\n\ny', 'Mod-b', 0, 4), '**x**\n\n**y**'); // each non-empty line
+assert.strictEqual(sel('**x**\n**y**', 'Mod-b', 0, 11), 'x\ny');

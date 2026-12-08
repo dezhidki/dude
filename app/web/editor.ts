@@ -19,7 +19,15 @@ import {
   markdownLanguage,
 } from '@codemirror/lang-markdown';
 import { HighlightStyle, indentUnit, syntaxHighlighting, syntaxTree } from '@codemirror/language';
-import { Annotation, EditorState, type Range } from '@codemirror/state';
+import {
+  Annotation,
+  ChangeSet,
+  type ChangeSpec,
+  EditorSelection,
+  EditorState,
+  type Range,
+  type StateCommand,
+} from '@codemirror/state';
 import {
   type Command,
   Decoration,
@@ -31,7 +39,7 @@ import {
   type ViewUpdate,
 } from '@codemirror/view';
 import type { SyntaxNode } from '@lezer/common';
-import { tags } from '@lezer/highlight';
+import { styleTags, tags } from '@lezer/highlight';
 import { langFor } from './langs.ts';
 
 export interface EdOpts {
@@ -79,6 +87,9 @@ const style = HighlightStyle.define([
   { tag: tags.heading1, fontWeight: 'bold', fontSize: '20px' },
   { tag: tags.heading2, fontWeight: 'bold', fontSize: '17px' },
   { tag: tags.monospace, fontFamily: 'var(--mono)' },
+  { tag: tags.link, color: 'var(--link)' }, // a link's text, and a bare URL
+  { tag: tags.url, color: 'var(--link)' },
+  { tag: tags.special(tags.url), color: 'var(--text-3)' }, // the URL inside a link: a mark
   {
     tag: [
       tags.keyword,
@@ -174,6 +185,56 @@ const tab =
   (v) =>
     listOrCode(v.state) && run(v);
 
+// Wrap the selection in a mark, or unwrap it when it already is: **, * (a run of 1 or 3) or ` (a run of 1).
+// Each non-empty line of a range toggles; all unwrap only when every one is wrapped.
+export const toggleMark =
+  (mark: string): StateCommand =>
+  ({ state, dispatch }) => {
+    const c = mark[0];
+    const n = mark.length;
+    const text = state.doc.toString();
+    const runs = (from: number, to: number) => {
+      const count = (p: number, step: number) => {
+        let k = 0;
+        while (text[p + step * k - (step < 0 ? 1 : 0)] === c) {
+          k++;
+        }
+        return k;
+      };
+      const out = Math.min(count(from, -1), count(to, 1));
+      return out || Math.min(count(from, 1), count(to, -1), (to - from) >> 1);
+    };
+    const wrapped = (k: number) => (c === '`' ? k === 1 : k === 3 || k === n);
+    const tr = state.changeByRange((r) => {
+      if (r.empty) {
+        return { changes: { from: r.head, insert: mark + mark }, range: EditorSelection.cursor(r.head + n) };
+      }
+      const segs: [number, number][] = [];
+      for (let l = state.doc.lineAt(r.from).number; l <= state.doc.lineAt(r.to).number; l++) {
+        const line = state.doc.line(l);
+        const [f, t] = [Math.max(r.from, line.from), Math.min(r.to, line.to)];
+        if (f < t) {
+          segs.push([f, t]);
+        }
+      }
+      const out: ChangeSpec[] = [];
+      const off = segs.every(([f, t]) => wrapped(runs(f, t)));
+      for (const [f, t] of segs) {
+        if (!off) {
+          out.push({ from: f, insert: mark }, { from: t, insert: mark });
+        } else if (text[f - 1] === c && text[t] === c) {
+          out.push({ from: f - n, to: f }, { from: t, to: t + n }); // marks outside the selection
+        } else {
+          out.push({ from: f, to: f + n }, { from: t - n, to: t }); // marks inside it
+        }
+      }
+      const cs = ChangeSet.of(out, text.length);
+      return { changes: cs, range: EditorSelection.range(cs.mapPos(r.from, 1), cs.mapPos(r.to, -1)) };
+    });
+    dispatch(state.update(tr, { userEvent: 'input' }));
+    return true;
+  };
+
 // What every box has, whatever it holds (editor.test.ts builds a state with it).
 export const setup = [
   history(),
@@ -186,16 +247,22 @@ export const setup = [
     { key: 'Backspace', run: deleteCharBackwardStrict }, // one character, as the textarea did
     { key: 'Tab', run: tab(indentMore) }, // other lines: false, so the app moves focus
     { key: 'Shift-Tab', run: tab(indentLess) },
+    { key: 'Mod-b', run: toggleMark('**') },
+    { key: 'Mod-i', run: toggleMark('*') },
+    { key: 'Mod-e', run: toggleMark('`') },
     ...standardKeymap.filter((b) => b.key !== 'Enter'),
   ]),
-  // the keymap above continues lists; no closing tag added to typed HTML, and a pasted link stays the text pasted
+  // the keymap above continues lists; no closing tag added to typed HTML, and a pasted URL over a selection makes a link
   markdown({
     base: markdownLanguage,
     codeLanguages: langFor,
     addKeymap: false,
     htmlTagLanguage: html({ matchClosingTags: false, autoCloseTags: false }),
-    pasteURLAsLink: false,
-    extensions: { remove: ['SetextHeading', 'IndentedCode'] }, // not sent as a heading or code
+    pasteURLAsLink: true,
+    extensions: [
+      { remove: ['SetextHeading', 'IndentedCode'] }, // not sent as a heading or code
+      { props: [styleTags({ 'Link/URL': tags.special(tags.url) })] }, // a link's own URL is dimmed, not link-coloured
+    ],
   }),
   EditorView.lineWrapping,
   syntaxHighlighting(style),
