@@ -1,7 +1,6 @@
 import assert from 'node:assert';
-import { deleteCharBackwardStrict } from '@codemirror/commands';
 import { syntaxTree } from '@codemirror/language';
-import { EditorState } from '@codemirror/state';
+import { EditorState, type Transaction } from '@codemirror/state';
 import { EditorView, keymap } from '@codemirror/view';
 import { diff, isQuoteLine, nl, setup } from '../../web/editor.ts';
 
@@ -30,9 +29,31 @@ assert.ok(!names('a\n\n    code').includes('CodeBlock'));
 // CR and CRLF from outside become \n
 assert.strictEqual(nl('a\r\nb\rc\n'), 'a\nb\nc\n');
 
-// Backspace deletes one character, as the textarea did
-const bs = EditorState.create({ extensions: setup })
-  .facet(keymap)
-  .flat()
-  .find((b) => b.key === 'Backspace');
-assert.strictEqual(bs?.run, deleteCharBackwardStrict);
+// Run the box's bindings for a key in order, as CodeMirror does.
+const press = (doc: string, key: string, anchor = doc.length, head = anchor) => {
+  let state = EditorState.create({ doc, selection: { anchor, head }, extensions: setup });
+  const dispatch = (tr: Transaction) => {
+    state = tr.state;
+  };
+  const done = state
+    .facet(keymap)
+    .flat()
+    .filter((b) => b.key === key)
+    .some((b) => b.run?.({ state, dispatch } as unknown as EditorView));
+  return { text: state.doc.toString(), done };
+};
+assert.strictEqual(press('- a', 'Enter').text, '- a\n- ');
+assert.strictEqual(press('1. a', 'Enter').text, '1. a\n2. ');
+assert.strictEqual(press('- [ ] a', 'Enter').text, '- [ ] a\n- [ ] ');
+assert.strictEqual(press('> a', 'Enter').text, '> a\n> ');
+assert.ok(!/^\s*- $/m.test(press('- a\n- ', 'Enter').text)); // Enter on an empty item ends the list
+assert.strictEqual(press('- a\n    - ', 'Enter').text, '- a\n- '); // a nested empty item moves out one level
+assert.strictEqual(press('```\nx', 'Enter').text, '```\nx\n'); // no markup in code
+assert.ok(!/-/.test(press('- a\n- ', 'Backspace').text.split('\n')[1])); // Backspace drops an empty marker
+assert.strictEqual(press('a  ', 'Backspace').text, 'a '); // still one character elsewhere
+assert.strictEqual(press('- a', 'Tab').text, '    - a');
+assert.strictEqual(press('    - a', 'Shift-Tab').text, '- a');
+assert.strictEqual(press('```\nx\n```', 'Tab', 5).text, '```\n    x\n```'); // code indents
+assert.strictEqual(press('- a\n- b', 'Tab', 0, 7).text, '    - a\n    - b'); // every selected line
+assert.deepStrictEqual(press('hello', 'Tab'), { text: 'hello', done: false }); // plain line: left to the app
+assert.deepStrictEqual(press('- a\n\nb', 'Tab', 4), { text: '- a\n\nb', done: false }); // blank line too

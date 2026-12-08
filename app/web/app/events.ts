@@ -349,6 +349,17 @@ document.addEventListener('input', (e) => change(() => onInput(e)));
 const typing = (el: HTMLElement | null) =>
   el && (el.tagName === 'INPUT' || el.tagName === 'TEXTAREA' || el.isContentEditable);
 
+// Focus the next or previous field or button in page order, no wrap.
+function stepFocus(from: HTMLElement, dir: 1 | -1) {
+  const all = [
+    ...document.querySelectorAll<HTMLElement>(
+      'input, textarea, select, button, a[href], [contenteditable="true"], [tabindex]:not([tabindex="-1"])',
+    ),
+  ].filter((el) => !(el as HTMLInputElement).disabled && el.getClientRects().length);
+  const i = all.findIndex((el) => el === from || el.contains(from));
+  all[i + dir]?.focus();
+}
+
 function onKey(e: KeyboardEvent) {
   const mod = e.metaKey || e.ctrlKey,
     k = e.key,
@@ -406,6 +417,11 @@ function onKey(e: KeyboardEvent) {
       return;
     }
     e.preventDefault();
+    return;
+  }
+  if (k === 'Tab' && mod && typing(tgt) && !tgt.closest('.composer')) {
+    e.preventDefault();
+    stepFocus(tgt, e.shiftKey ? -1 : 1);
     return;
   }
   if (S.screen === 'settings' && !o) {
@@ -527,17 +543,20 @@ function onKey(e: KeyboardEvent) {
     } else if (mod && e.shiftKey && kl === 'd') {
       e.preventDefault();
       ACTIONS.discard();
-    } else if (k === 'Tab' && !e.shiftKey && !mod && tgt.dataset?.c === 'text' && S.composer.quoteOf) {
+    } else if (k === 'Tab' && !e.shiftKey && !e.defaultPrevented && tgt.dataset?.c === 'text' && S.composer.quoteOf) {
       e.preventDefault();
       S.composer.showQuote = true;
       render();
       focusComposer('quote');
-    } else if (k === 'Tab' && e.shiftKey && !mod && tgt.dataset?.c === 'quote') {
+    } else if (k === 'Tab' && e.shiftKey && !e.defaultPrevented && tgt.dataset?.c === 'quote') {
       e.preventDefault();
       focusNow('text');
-    } else if (k === 'Tab' && !e.shiftKey && !mod && tgt.dataset?.c === 'subject') {
+    } else if (k === 'Tab' && !e.shiftKey && !e.defaultPrevented && tgt.dataset?.c === 'subject') {
       e.preventDefault();
       focusNow('text');
+    } else if (k === 'Tab' && mod) {
+      e.preventDefault();
+      stepFocus(tgt, e.shiftKey ? -1 : 1);
     } else if (k === 'Escape') {
       e.preventDefault();
       if (S.screen === 'compose') {

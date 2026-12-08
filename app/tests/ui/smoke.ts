@@ -340,6 +340,10 @@ const STEPS: [string, string, string?, number?][] = [
     'settings signature',
     `__type('[data-set="signature"]', 'Bye,\\n*Me*'); if (!document.querySelector('.settings .cm-editor')) throw new Error('no editor'); const g = JSON.parse(localStorage.getItem('dude:settings')).signature; if (g !== 'Bye,\\n*Me*') throw new Error('stored ' + JSON.stringify(g))`,
   ],
+  [
+    'settings signature ctrl tab',
+    `document.querySelector('[data-set="signature"]').focus(); __key('Tab', { ctrlKey: true }); if (document.activeElement?.closest('.settings .cm-editor')) throw new Error('Ctrl Tab stayed in the signature box')`,
+  ],
   ['settings signature blur', `__key('Escape')`],
   ['settings close', `__key('Escape')`, '.row', 300],
   ['keys', `__key('?')`, '.keys'],
@@ -482,6 +486,35 @@ const STEPS: [string, string, string?, number?][] = [
     100,
   ],
   ['quote shift tab', `if (document.activeElement?.dataset.c !== 'text') throw new Error('Shift Tab did not go back')`],
+  // lists: Tab indents a list line and stays in the box; Ctrl Tab moves fields instead
+  [
+    'list tab',
+    `__type('[data-c="text"]', '- a'); const e = document.querySelector('[data-c="text"]'); __ed(e).view.dispatch({ selection: { anchor: 3 } }); __key('Enter'); __key('Tab')`,
+    undefined,
+    100,
+  ],
+  [
+    'list tab indented',
+    `if (__val('[data-c="text"]') !== '- a\\n    - ' || document.activeElement?.dataset.c !== 'text') throw new Error('Tab on a list: ' + JSON.stringify(__val('[data-c="text"]'))); __key('Tab', { shiftKey: true })`,
+    undefined,
+    100,
+  ],
+  [
+    'list shift tab',
+    `if (__val('[data-c="text"]') !== '- a\\n- ' || document.activeElement?.dataset.c !== 'text') throw new Error('Shift Tab on a list: ' + JSON.stringify(__val('[data-c="text"]'))); __key('Tab', { ctrlKey: true })`,
+    undefined,
+    200,
+  ],
+  [
+    'ctrl tab to quote',
+    `if (document.activeElement?.dataset.c !== 'quote') throw new Error('Ctrl Tab did not focus the quote'); __key('Tab', { ctrlKey: true, shiftKey: true })`,
+    undefined,
+    100,
+  ],
+  [
+    'ctrl shift tab back',
+    `if (document.activeElement?.dataset.c !== 'text') throw new Error('Ctrl Shift Tab did not go back'); __type('[data-c="text"]', '')`,
+  ],
   [
     'quote is older',
     `const b = document.querySelector('.msg.open[data-m="0"] .body').textContent.trim().slice(0, 20); if (!b || !__val('[data-c="quote"]').includes(b)) throw new Error('reply quotes the wrong mail')`,

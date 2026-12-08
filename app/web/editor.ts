@@ -5,15 +5,23 @@ import {
   deleteCharBackwardStrict,
   history,
   historyKeymap,
+  indentLess,
+  indentMore,
   insertNewline,
   isolateHistory,
   standardKeymap,
 } from '@codemirror/commands';
 import { html } from '@codemirror/lang-html';
-import { markdown, markdownLanguage } from '@codemirror/lang-markdown';
-import { HighlightStyle, syntaxHighlighting, syntaxTree } from '@codemirror/language';
+import {
+  deleteMarkupBackward,
+  insertNewlineContinueMarkupCommand,
+  markdown,
+  markdownLanguage,
+} from '@codemirror/lang-markdown';
+import { HighlightStyle, indentUnit, syntaxHighlighting, syntaxTree } from '@codemirror/language';
 import { Annotation, EditorState, type Range } from '@codemirror/state';
 import {
+  type Command,
   Decoration,
   type DecorationSet,
   EditorView,
@@ -22,6 +30,7 @@ import {
   ViewPlugin,
   type ViewUpdate,
 } from '@codemirror/view';
+import type { SyntaxNode } from '@lezer/common';
 import { tags } from '@lezer/highlight';
 import { langFor } from './langs.ts';
 
@@ -140,16 +149,46 @@ const lines = ViewPlugin.fromClass(
 
 const eds = new WeakMap<Element, Ed>();
 
+// True when a line under any selection is a list item or inside a fenced code block: the lines Tab indents.
+export function listOrCode(state: EditorState): boolean {
+  const tree = syntaxTree(state);
+  return state.selection.ranges.some((r) => {
+    for (let n = state.doc.lineAt(r.from).number; n <= state.doc.lineAt(r.to).number; n++) {
+      const l = state.doc.line(n);
+      if (/^\s*([-*+]|\d+[.)])\s/.test(l.text)) {
+        return true;
+      }
+      for (let t = tree.resolveInner(l.from, 1) as SyntaxNode | null; t; t = t.parent) {
+        if (t.name === 'FencedCode') {
+          return true;
+        }
+      }
+    }
+    return false;
+  });
+}
+// an empty item ends the list, even the second one (the default makes a two-item list loose)
+const continueList = insertNewlineContinueMarkupCommand({ nonTightLists: false });
+const tab =
+  (run: Command): Command =>
+  (v) =>
+    listOrCode(v.state) && run(v);
+
 // What every box has, whatever it holds (editor.test.ts builds a state with it).
 export const setup = [
   history(),
+  indentUnit.of('    '),
   keymap.of([
     ...historyKeymap,
+    { key: 'Enter', run: continueList },
     { key: 'Enter', run: insertNewline },
+    { key: 'Backspace', run: deleteMarkupBackward },
     { key: 'Backspace', run: deleteCharBackwardStrict }, // one character, as the textarea did
+    { key: 'Tab', run: tab(indentMore) }, // other lines: false, so the app moves focus
+    { key: 'Shift-Tab', run: tab(indentLess) },
     ...standardKeymap.filter((b) => b.key !== 'Enter'),
   ]),
-  // no list continuation, no closing tag added to typed HTML, and a pasted link stays the text pasted
+  // the keymap above continues lists; no closing tag added to typed HTML, and a pasted link stays the text pasted
   markdown({
     base: markdownLanguage,
     codeLanguages: langFor,
