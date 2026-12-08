@@ -160,13 +160,20 @@ const lines = ViewPlugin.fromClass(
 
 const eds = new WeakMap<Element, Ed>();
 
+const LIST = /^\s*([-*+]|\d+[.)])\s/; // a list item's line
+// the quote, list and task marks a line starts with: the format keys wrap only what comes after (as wrap.ts keeps them)
+const LEAD = /^(?:\s*>\s?)*\s*(?:(?:[-*+]|\d+[.)])\s+(?:\[[ xX]\]\s+)?)?/;
 // True when a line under any selection is a list item or inside a fenced code block: the lines Tab indents.
+// Quoted lines are not: an indent would break the quote.
 export function listOrCode(state: EditorState): boolean {
   const tree = syntaxTree(state);
   return state.selection.ranges.some((r) => {
     for (let n = state.doc.lineAt(r.from).number; n <= state.doc.lineAt(r.to).number; n++) {
       const l = state.doc.line(n);
-      if (/^\s*([-*+]|\d+[.)])\s/.test(l.text)) {
+      if (isQuoteLine(l.text)) {
+        continue;
+      }
+      if (LIST.test(l.text)) {
         return true;
       }
       for (let t = tree.resolveInner(l.from, 1) as SyntaxNode | null; t; t = t.parent) {
@@ -179,40 +186,68 @@ export function listOrCode(state: EditorState): boolean {
   });
 }
 // an empty item ends the list, even the second one (the default makes a two-item list loose)
-const continueList = insertNewlineContinueMarkupCommand({ nonTightLists: false });
+const continueMarkup = insertNewlineContinueMarkupCommand({ nonTightLists: false });
+// Enter continues only list and quote lines (a lazy line under a quote is not quoted), and on a line
+// of only quote marks it takes one > off, as an empty item ends a list.
+const continueList: StateCommand = ({ state, dispatch }) => {
+  const r = state.selection.main;
+  const line = state.doc.lineAt(r.head);
+  const empty = /^(\s*(?:>\s?)*)>\s?$/.exec(line.text);
+  if (empty && r.empty) {
+    const at = line.from + empty[1].length;
+    dispatch(state.update({ changes: { from: at, to: line.to }, selection: { anchor: at }, userEvent: 'delete' }));
+    return true;
+  }
+  return (LIST.test(line.text) || isQuoteLine(line.text)) && continueMarkup({ state, dispatch });
+};
 const tab =
   (run: Command): Command =>
   (v) =>
     listOrCode(v.state) && run(v);
 
 // Wrap the selection in a mark, or unwrap it when it already is: **, * (a run of 1 or 3) or ` (a run of 1).
-// Each non-empty line of a range toggles; all unwrap only when every one is wrapped.
+// Each non-empty line of a range toggles, inside its quote, list and task marks; all unwrap only when every
+// one is wrapped. With nothing selected: a pair to type in, or a second press closes it.
 export const toggleMark =
   (mark: string): StateCommand =>
   ({ state, dispatch }) => {
     const c = mark[0];
     const n = mark.length;
     const text = state.doc.toString();
+    const count = (p: number, step: number) => {
+      let k = 0;
+      while (text[p + step * k - (step < 0 ? 1 : 0)] === c) {
+        k++;
+      }
+      return k;
+    };
     const runs = (from: number, to: number) => {
-      const count = (p: number, step: number) => {
-        let k = 0;
-        while (text[p + step * k - (step < 0 ? 1 : 0)] === c) {
-          k++;
-        }
-        return k;
-      };
       const out = Math.min(count(from, -1), count(to, 1));
       return out || Math.min(count(from, 1), count(to, -1), (to - from) >> 1);
     };
     const wrapped = (k: number) => (c === '`' ? k === 1 : k === 3 || k === n);
     const tr = state.changeByRange((r) => {
       if (r.empty) {
-        return { changes: { from: r.head, insert: mark + mark }, range: EditorSelection.cursor(r.head + n) };
+        const p = r.head;
+        if (wrapped(count(p, -1)) && wrapped(count(p, 1))) {
+          return { changes: { from: p - n, to: p + n }, range: EditorSelection.cursor(p - n) }; // an empty pair: dropped
+        }
+        if (wrapped(count(p, 1)) && /\S/.test(text[p - 1] ?? '')) {
+          return { range: EditorSelection.cursor(p + count(p, 1)) }; // closing marks: step past them
+        }
+        return { changes: { from: p, insert: mark + mark }, range: EditorSelection.cursor(p + n) };
       }
       const segs: [number, number][] = [];
       for (let l = state.doc.lineAt(r.from).number; l <= state.doc.lineAt(r.to).number; l++) {
         const line = state.doc.line(l);
-        const [f, t] = [Math.max(r.from, line.from), Math.min(r.to, line.to)];
+        const lead = (LEAD.exec(line.text) as RegExpExecArray)[0].length;
+        let [f, t] = [Math.max(r.from, line.from + lead), Math.min(r.to, line.to)];
+        while (f < t && /\s/.test(text[f])) {
+          f++;
+        }
+        while (f < t && /\s/.test(text[t - 1])) {
+          t--;
+        }
         if (f < t) {
           segs.push([f, t]);
         }
@@ -221,7 +256,9 @@ export const toggleMark =
       const off = segs.every(([f, t]) => wrapped(runs(f, t)));
       for (const [f, t] of segs) {
         if (!off) {
-          out.push({ from: f, insert: mark }, { from: t, insert: mark });
+          if (!wrapped(runs(f, t))) {
+            out.push({ from: f, insert: mark }, { from: t, insert: mark }); // a wrapped one is left as is
+          }
         } else if (text[f - 1] === c && text[t] === c) {
           out.push({ from: f - n, to: f }, { from: t, to: t + n }); // marks outside the selection
         } else {
@@ -229,9 +266,10 @@ export const toggleMark =
         }
       }
       const cs = ChangeSet.of(out, text.length);
-      return { changes: cs, range: EditorSelection.range(cs.mapPos(r.from, 1), cs.mapPos(r.to, -1)) };
+      const map = (p: number) => cs.mapPos(p, p === r.from ? 1 : -1);
+      return { changes: cs, range: EditorSelection.range(map(r.anchor), map(r.head)) }; // same direction
     });
-    dispatch(state.update(tr, { userEvent: 'input' }));
+    dispatch(state.update(tr, { userEvent: 'input', scrollIntoView: true }));
     return true;
   };
 
