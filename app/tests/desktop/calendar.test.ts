@@ -87,6 +87,16 @@ assert.ok(sent.includes('"start":{"date":"2026-12-09","dateTime":null}'));
 await update(goog, 'X', day as never);
 assert.ok(sent.includes('"date":null'));
 
+// notes the form never loaded (undefined) are left alone; empty notes clear them
+await update(ms365, 'X', day as never);
+assert.ok(!sent.includes('item:Body'));
+await update(ms365, 'X', { ...day, notes: '' } as never);
+assert.match(sent, /<t:DeleteItemField><t:FieldURI FieldURI="item:Body"\/>/);
+await update(goog, 'X', day as never);
+assert.ok(!sent.includes('description'));
+await update(goog, 'X', { ...day, notes: '' } as never);
+assert.ok(sent.includes('"description":""'));
+
 // show as: read and write
 const sa = parseEws(
   `<t:Items><t:CalendarItem><t:ItemId Id="S1"/><t:Subject>a</t:Subject><t:Start>2026-11-18T10:00:00Z</t:Start><t:End>2026-11-18T11:00:00Z</t:End><t:LegacyFreeBusyStatus>OOF</t:LegacyFreeBusyStatus></t:CalendarItem><t:CalendarItem><t:ItemId Id="S2"/><t:Subject>b</t:Subject><t:Start>2026-11-18T12:00:00Z</t:Start><t:End>2026-11-18T13:00:00Z</t:End><t:LegacyFreeBusyStatus>NoData</t:LegacyFreeBusyStatus></t:CalendarItem></t:Items>`,

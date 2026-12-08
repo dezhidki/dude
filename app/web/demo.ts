@@ -276,7 +276,7 @@ const cal: DemoEvent[] = [
       end: at(o, 9, 45),
       where: 'Room B204',
     })),
-  { ...mine, id: 'cl', title: 'Lunch with Jun', start: at(0, 12, 15), end: at(0, 13), where: 'Noodle place' },
+  { ...mine, id: 'cl', title: 'Lunch with Jun', start: at(0, 12, 15), end: at(0, 13), where: 'Noodle place', notes: 'Bring the receipts.' },
   {
     id: 'cm',
     server: true,
@@ -429,7 +429,7 @@ export const DemoBackend: Backend = {
     return { connected: true, canConnect: false };
   },
   async calEvents(from, to) {
-    return cal.filter((e) => e.start < to && e.end > from).map((e) => ({ ...e }));
+    return cal.filter((e) => e.start < to && e.end > from).map(({ notes: _, ...e }) => ({ ...e })); // like the real lists: notes come with calDetail
   },
   async calCreate(ev) {
     const e: DemoEvent = {
@@ -455,7 +455,7 @@ export const DemoBackend: Backend = {
         start: ev.start,
         end: ev.end,
         where: ev.where,
-        notes: ev.notes,
+        notes: ev.notes ?? e.notes,
         showAs: ev.showAs ?? e.showAs,
       });
     }

@@ -120,6 +120,9 @@ export interface EventForm {
   fresh?: boolean | 'drawn';
   dirty?: boolean;
   guestsTouched?: boolean;
+  notesTouched?: boolean;
+  /** notes and guests came from the server */
+  loaded?: boolean;
   orgBox?: { name: string; email: string } | null;
   attendees?: Guest[];
 }

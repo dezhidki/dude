@@ -322,6 +322,9 @@ function onInput(e: Event) {
     if (el.dataset.e === 'guests') {
       S.eventForm.guestsTouched = true;
     }
+    if (el.dataset.e === 'notes') {
+      S.eventForm.notesTouched = true;
+    }
     if (el.dataset.e === 'when' || el.dataset.e === 'title') {
       refreshCal();
     }

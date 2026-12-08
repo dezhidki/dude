@@ -456,7 +456,7 @@ export async function update(acct: Acct, id: string, ev: Parameters<Mail['calUpd
       body: JSON.stringify({
         summary: ev.title,
         location: ev.where || '',
-        description: ev.notes || '',
+        ...(ev.notes === undefined ? {} : { description: ev.notes }), // undefined: never loaded, leave it
         ...gWhen(ev),
         ...transp(ev),
         ...(ev.guests
@@ -490,7 +490,9 @@ export async function update(acct: Acct, id: string, ev: Parameters<Mail['calUpd
   const del = (uri: string) => `<t:DeleteItemField><t:FieldURI FieldURI="${uri}"/></t:DeleteItemField>`;
   const changes = [
     set('item:Subject', `<t:Subject>${x(ev.title)}</t:Subject>`),
-    ev.notes ? set('item:Body', `<t:Body BodyType="Text">${x(ev.notes)}</t:Body>`) : del('item:Body'),
+    ...(ev.notes === undefined
+      ? [] // never loaded: leave it
+      : [ev.notes ? set('item:Body', `<t:Body BodyType="Text">${x(ev.notes)}</t:Body>`) : del('item:Body')]),
     set('calendar:Start', `<t:Start>${iso(ev.start)}</t:Start>`),
     set('calendar:End', `<t:End>${iso(ev.end)}</t:End>`),
     set('calendar:IsAllDayEvent', `<t:IsAllDayEvent>${!!ev.allDay}</t:IsAllDayEvent>`),

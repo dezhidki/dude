@@ -251,7 +251,12 @@ export async function saveEvent() {
     }
     render();
     try {
-      await B.calUpdate(f.id, { ...ev, guests: f.guestsTouched ? ev.guests : undefined, attendees: f.attendees });
+      await B.calUpdate(f.id, {
+        ...ev,
+        notes: f.loaded || f.notesTouched ? ev.notes : undefined, // never loaded (slow or failed): the server keeps its notes
+        guests: f.guestsTouched ? ev.guests : undefined,
+        attendees: f.attendees,
+      });
       toast('event changed.');
     } catch (e) {
       toast(`change fail: ${errText(e)}`, 8000);
@@ -366,7 +371,7 @@ export async function openEvent(id: string) {
   }
   try {
     const d = await B.calDetail(f.id as string);
-    if (S.eventForm !== f || !d || f.dirty) {
+    if (S.eventForm !== f || !d) {
       return;
     }
     const orgMail = String(d.organizer?.email || '').toLowerCase();
@@ -374,9 +379,14 @@ export async function openEvent(id: string) {
       (a) => String(a.email).toLowerCase() !== meAddr() && (!readOnly || String(a.email).toLowerCase() !== orgMail),
     );
     change(() => {
-      f.notes = d.notes || '';
+      if (!f.notesTouched) {
+        f.notes = d.notes || ''; // a change elsewhere (say show as) keeps the server's notes
+      }
       f.attendees = d.attendees;
-      f.guests = readOnly ? others.map((a) => a.name || a.email).join(', ') : others.map((a) => a.email).join(', ');
+      f.loaded = true;
+      if (!f.guestsTouched) {
+        f.guests = readOnly ? others.map((a) => a.name || a.email).join(', ') : others.map((a) => a.email).join(', ');
+      }
       if (d.organizer) {
         f.organizer = d.organizer.name || d.organizer.email;
       }

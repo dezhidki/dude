@@ -330,6 +330,27 @@ const STEPS: [string, string, string?, number?][] = [
     'show as none',
     `if (document.querySelector('.evshow [aria-pressed="true"]')) throw new Error('a choice is pressed'); __key('Escape')`,
   ],
+  // a change before the details load keeps the server's notes, and saving doesn't wipe them
+  [
+    'notes kept open',
+    `[...document.querySelectorAll('.cal-ev')].find((c) => c.textContent.includes('Lunch with Jun')).click(); __type('[data-e="title"]', 'Lunch with Jun.')`,
+    '[data-e="notes"]',
+    300,
+  ],
+  [
+    'notes kept',
+    `if (__val('[data-e="notes"]') !== 'Bring the receipts.') throw new Error('notes: ' + __val('[data-e="notes"]')); __key('Enter', { ctrlKey: true })`,
+  ],
+  [
+    'notes kept reopen',
+    `[...document.querySelectorAll('.cal-ev')].find((c) => c.textContent.includes('Lunch with Jun.')).click()`,
+    '[data-e="notes"]',
+    300,
+  ],
+  [
+    'notes kept saved',
+    `if (__val('[data-e="notes"]') !== 'Bring the receipts.') throw new Error('saved notes: ' + __val('[data-e="notes"]')); __key('Escape')`,
+  ],
   ['mail again', `__key('1')`, '.row', 300],
   ['board', `__key('3')`, '.tb-col.today', 400],
   ['board todos', '0', '.tb-card'],
