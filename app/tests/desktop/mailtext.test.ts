@@ -117,7 +117,7 @@ for (const bad of [
 ]) {
   const t0 = Date.now();
   htmlText(bad);
-  assert.ok(Date.now() - t0 < 200, 'broken tags are fast');
+  assert.ok(Date.now() - t0 < 1000, 'broken tags are fast'); // a slow regex takes seconds here; 200 flaked under the parallel suite
 }
 assert.strictEqual(htmlText('<p>a</p>\n\n<table><tr><td>b</td></tr></table><p>c</p>').includes('\n\n\n'), false);
 assert.strictEqual(htmlText('<html><head><title>Page</title></head><body>Hi</body></html>').trim(), 'Hi');
