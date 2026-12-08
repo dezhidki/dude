@@ -276,7 +276,15 @@ const cal: DemoEvent[] = [
       end: at(o, 9, 45),
       where: 'Room B204',
     })),
-  { ...mine, id: 'cl', title: 'Lunch with Jun', start: at(0, 12, 15), end: at(0, 13), where: 'Noodle place', notes: 'Bring the receipts.' },
+  {
+    ...mine,
+    id: 'cl',
+    title: 'Lunch with Jun',
+    start: at(0, 12, 15),
+    end: at(0, 13),
+    where: 'Noodle place',
+    notes: 'Bring the receipts.',
+  },
   {
     id: 'cm',
     server: true,
