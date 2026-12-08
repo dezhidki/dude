@@ -51,8 +51,12 @@ function inline(s: string) {
     return `\u0000${codes.length - 1}\u0000`;
   });
   s = esc(s)
-    .replace(/\[([^\]]+)\]\((https?:\/\/[^\s)]+|mailto:[^\s)]+)\)/g, '<a href="$2">$1</a>')
-    .replace(/(^|[\s(])(https?:\/\/[^\s<]+[^\s<.,;:!?)])/g, '$1<a href="$2">$2</a>')
+    // a URL may hold one level of brackets: wiki/Foo_(bar)
+    .replace(/\[([^\]]+)\]\((https?:\/\/(?:[^\s()]|\([^\s()]*\))+|mailto:[^\s)]+)\)/g, '<a href="$2">$1</a>')
+    .replace(
+      /(^|[\s(])(https?:\/\/(?:[^\s<()]|\([^\s<()]*\))*(?:[^\s<.,;:!?()]|\([^\s<()]*\)))/g,
+      '$1<a href="$2">$2</a>',
+    )
     .replace(/\*\*(?=\S)([\s\S]*?\S)\*\*/g, '<b>$1</b>')
     .replace(/__(?=\S)([\s\S]*?\S)__/g, '<b>$1</b>')
     .replace(/(^|[^*\w])\*(?=\S)([^*\n]*?\S)\*(?!\*)/g, '$1<i>$2</i>')
@@ -126,16 +130,17 @@ function render(text: unknown): string {
   let i = 0;
   while (i < lines.length) {
     const l = lines[i];
-    const fence = /^```\s*([\w+-]*)\s*$/.exec(l);
+    // a fence may be indented (Tab, or under a list item), as the editor and wrap() take it: its indent is not code
+    const fence = /^(\s*)```\s*([\w+-]*)\s*$/.exec(l);
     if (fence) {
       const body = [];
       i++;
-      while (i < lines.length && !/^```\s*$/.test(lines[i])) {
-        body.push(lines[i++]);
+      while (i < lines.length && !/^\s*```\s*$/.test(lines[i])) {
+        body.push(lines[i++].replace(/^ +/, (sp) => sp.slice(fence[1].length)));
       }
       i++;
       out.push(
-        `<pre style="font-family:Menlo,Consolas,monospace;font-size:13px;line-height:1.5;background:#f2f0eb;color:#141413;border-radius:6px;padding:12px 14px;overflow-x:auto;white-space:pre"><code>${colour(body.join('\n'), fence[1])}</code></pre>`,
+        `<pre style="font-family:Menlo,Consolas,monospace;font-size:13px;line-height:1.5;background:#f2f0eb;color:#141413;border-radius:6px;padding:12px 14px;overflow-x:auto;white-space:pre"><code>${colour(body.join('\n'), fence[2])}</code></pre>`,
       );
       continue;
     }

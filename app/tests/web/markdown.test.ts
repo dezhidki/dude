@@ -64,3 +64,19 @@ assert.match(
   toHtml('- [ ] todo\n- [x] done'),
   /<li style="list-style:none">☐ todo<\/li><li style="list-style:none">☑ done<\/li>/,
 );
+// an indented fence is code, as the editor shows it: nothing in it is styled or linked
+const ind = toHtml('    ```js\n    let a = *b* + 1; // https://x.fi\n    ```');
+assert.match(ind, /<pre/);
+assert.doesNotMatch(ind, /<a |<i>/);
+assert.ok(plain(ind).includes('let a = *b* + 1;') && !plain(ind).includes('    let')); // the fence's indent is not code
+assert.match(toHtml('- a\n    ```\n    x\n    ```'), /<pre/); // a fence under a list item
+// a URL may hold one level of brackets, in a link or bare
+assert.match(
+  toHtml('[spec](https://en.wikipedia.org/wiki/Foo_(bar))'),
+  /<a href="https:\/\/en.wikipedia.org\/wiki\/Foo_\(bar\)">spec<\/a><\/div>/,
+);
+assert.match(
+  toHtml('see https://en.wikipedia.org/wiki/Foo_(bar) now'),
+  /<a href="https:\/\/en.wikipedia.org\/wiki\/Foo_\(bar\)">https:\/\/en.wikipedia.org\/wiki\/Foo_\(bar\)<\/a> now/,
+);
+assert.match(toHtml('(see https://a.fi/x)'), /<a href="https:\/\/a.fi\/x">https:\/\/a.fi\/x<\/a>\)/); // a closing bracket outside stays out
