@@ -53,14 +53,19 @@ assert.deepStrictEqual(
   replyRecipients(base, 'replyall', me),
 );
 
-assert.strictEqual(replyAllOf(me, 'S <s@y.fi>, me@a.fi', 'c@z.fi, S@Y.fi'), 'me@a.fi, S <s@y.fi>, c@z.fi');
+// a lone To (you don't count) is the one who replies: left out; two or more stay in
+assert.strictEqual(replyAllOf(me, 'S <s@y.fi>, me@a.fi', 'c@z.fi, S@Y.fi'), 'me@a.fi, c@z.fi, S@Y.fi');
+assert.strictEqual(replyAllOf(me, 'S <s@y.fi>, s@y.fi', ''), 'me@a.fi');
+assert.strictEqual(replyAllOf(me, 'S <s@y.fi>, t@y.fi', 'c@z.fi, S@Y.fi'), 'me@a.fi, S <s@y.fi>, t@y.fi, c@z.fi');
 
-assert.strictEqual(rtaOf({ ...rta, to: [p('s@y.fi')], cc: [p('c@z.fi')] }, me), true);
+assert.strictEqual(rtaOf({ ...rta, to: [p('s@y.fi')], cc: [p('c@z.fi')] }, me), true); // before 0.5.4: lone To in
+assert.strictEqual(rtaOf({ ...rta, to: [p('s@y.fi')], cc: [p('c@z.fi')], replyTo: [p(me), p('c@z.fi')] }, me), true);
+assert.strictEqual(rtaOf({ ...rta, to: [p('s@y.fi'), p('t@y.fi')], cc: [], replyTo: [p(me)] }, me), false);
 assert.strictEqual(rtaOf(base, me), false);
 assert.strictEqual(rtaOf(list, me), false);
 
 // RTA and Bcc never mix
-assert.strictEqual(rtaReplyTo(true, me, 's@y.fi', '', ''), 'me@a.fi, s@y.fi');
+assert.strictEqual(rtaReplyTo(true, me, 's@y.fi', '', ''), 'me@a.fi');
 assert.strictEqual(rtaReplyTo(true, me, 's@y.fi', '', ' b@z.fi '), undefined);
 assert.strictEqual(rtaReplyTo(false, me, 's@y.fi', '', ''), undefined);
 assert.strictEqual(rtaOf({ ...rta, bcc: [p('b@z.fi')] }, me), false);

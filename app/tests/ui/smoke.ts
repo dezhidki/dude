@@ -200,7 +200,7 @@ const STEPS: [string, string, string?, number?][] = [
     `const n = document.querySelectorAll('.cm-editor').length; if (n !== 1 || !window.__old.view.destroyed) throw new Error(n + ' editors, old one ' + (window.__old.view.destroyed ? '' : 'not ') + 'destroyed')`,
   ],
   ['editor esc leave', `__key('Escape')`, '.row', 300],
-  // RTA: Mod Shift E turns it on, and what goes out has Reply-To = you, To, then the Cc as it is at send time
+  // RTA: Mod Shift E turns it on, and what goes out has Reply-To = you, then the Cc as it is at send time (a lone To is left out)
   ['rta compose', `__key('c')`, '[data-c="to"]', 300],
   [
     'rta to',
@@ -244,7 +244,7 @@ const STEPS: [string, string, string?, number?][] = [
   ['rta send', `__key('Enter', { ctrlKey: true })`, undefined, 3800],
   [
     'rta sent',
-    `const r = window.__lastSent?.replyTo; if (r !== 'you@example.edu, sam@y.fi, kim@z.fi, lee@z.fi') throw new Error('Reply-To ' + r)`,
+    `const r = window.__lastSent?.replyTo; if (r !== 'you@example.edu, kim@z.fi, lee@z.fi') throw new Error('Reply-To ' + r)`,
   ],
   ['rta back to list', `if (document.querySelector('[data-c="to"]')) __key('Escape')`, '.row', 300],
   [

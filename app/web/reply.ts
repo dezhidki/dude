@@ -32,22 +32,25 @@ export function replyRecipients(m: M, mode: 'reply' | 'replyall', me: string) {
   return { to: everyone.slice(0, 1), cc: everyone.slice(1) };
 }
 
-/** The Reply-To the RTA switch sets: you, then To, then Cc, without repeats. */
+/** The Reply-To the RTA switch sets: you, then To, then Cc, without repeats. A lone To is the one who replies, so it is left out. */
 export function replyAllOf(me: string, to: string, cc: string) {
   const split = (s: string) => (s.match(/(?:"[^"]*"|<[^>]*>|[^,;])+/g) || []).map((x) => x.trim()).filter(Boolean);
-  return uniq([me, ...split(to), ...split(cc)], addrOf).join(', ');
+  const others = uniq(split(to), addrOf).filter((x) => addrOf(x) !== addrOf(me));
+  return uniq([me, ...(others.length > 1 ? others : []), ...split(cc)], addrOf).join(', ');
 }
 
 /** The RTA Reply-To, or nothing when there is a Bcc: RTA and Bcc never mix. */
 export const rtaReplyTo = (on: boolean | undefined, me: string, to: string, cc: string, bcc: string) =>
   on && !bcc.trim() ? replyAllOf(me, to, cc) : undefined;
 
-/** True when the mail's Reply-To is you plus its To and Cc, i.e. it was sent with RTA. */
+/** True when the mail's Reply-To is what RTA sets (or set before 0.5.4: you plus all of To and Cc). */
 export function rtaOf(m: M, me: string) {
   if (!m.replyTo?.length || m.bcc?.length) {
     return false; // RTA and Bcc never mix
   }
-  const want = new Set([me, ...(m.to || []).map(addr), ...(m.cc || []).map(addr)]);
+  const to = [...new Set((m.to || []).map(addr))].filter((a) => a !== me);
+  const cc = (m.cc || []).map(addr);
   const got = new Set(m.replyTo.map(addr));
-  return got.size === want.size && [...got].every((a) => want.has(a));
+  const is = (want: Set<string>) => got.size === want.size && [...got].every((a) => want.has(a));
+  return is(new Set([me, ...(to.length > 1 ? to : []), ...cc])) || is(new Set([me, ...to, ...cc]));
 }
