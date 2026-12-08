@@ -156,6 +156,9 @@ export interface OutMsg {
   replaceUid?: number | null;
 }
 
+/** how an event shows on your calendar */
+export type ShowAs = 'free' | 'maybe' | 'busy' | 'away' | 'elsewhere';
+
 /** an event you create or change */
 export interface EventInput {
   id?: string;
@@ -169,6 +172,7 @@ export interface EventInput {
   allDay?: boolean;
   /** update(): who was invited before, with their answers */
   attendees?: Guest[];
+  showAs?: ShowAs;
 }
 
 /** an event in the week view */
@@ -186,6 +190,7 @@ export interface CalEvent {
   isOrganizer?: boolean;
   cancelled?: boolean;
   notes?: string;
+  showAs?: ShowAs;
 }
 
 export interface CalDetail {

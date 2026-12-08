@@ -6,7 +6,7 @@ import type { Invite } from '../../web/api.ts';
 import { fakeModules } from './fake-modules.ts';
 
 fakeModules({ './oauth.ts': "export const freshToken = async () => 't';" }); // no Electron here
-const { parseEws, parseMeeting, soap, gWhen, ewsZone, create, update, remove } = await import(
+const { parseEws, parseMeeting, soap, gWhen, ewsZone, create, update, remove, events } = await import(
   '../../desktop/calendar.ts'
 );
 
@@ -86,6 +86,38 @@ await create(goog, { ...day, id: 'i', allDay: true } as never);
 assert.ok(sent.includes('"start":{"date":"2026-12-09","dateTime":null}'));
 await update(goog, 'X', day as never);
 assert.ok(sent.includes('"date":null'));
+
+// show as: read and write
+const sa = parseEws(
+  `<t:Items><t:CalendarItem><t:ItemId Id="S1"/><t:Subject>a</t:Subject><t:Start>2026-11-18T10:00:00Z</t:Start><t:End>2026-11-18T11:00:00Z</t:End><t:LegacyFreeBusyStatus>OOF</t:LegacyFreeBusyStatus></t:CalendarItem><t:CalendarItem><t:ItemId Id="S2"/><t:Subject>b</t:Subject><t:Start>2026-11-18T12:00:00Z</t:Start><t:End>2026-11-18T13:00:00Z</t:End><t:LegacyFreeBusyStatus>NoData</t:LegacyFreeBusyStatus></t:CalendarItem></t:Items>`,
+);
+assert.strictEqual(sa[0].showAs, 'away');
+assert.strictEqual(sa[1].showAs, undefined);
+assert.strictEqual(ev[1].showAs, undefined);
+await events(ms365, s0, e0);
+assert.match(sent, /FieldURI="calendar:LegacyFreeBusyStatus"/);
+await create(ms365, { ...day, id: 'i', showAs: 'elsewhere' } as never);
+assert.match(sent, /<\/t:IsAllDayEvent><t:LegacyFreeBusyStatus>WorkingElsewhere<\/t:LegacyFreeBusyStatus>/);
+await update(ms365, 'X', { ...day, showAs: 'maybe' } as never);
+assert.match(sent, /FieldURI="calendar:LegacyFreeBusyStatus"\/><t:CalendarItem><t:LegacyFreeBusyStatus>Tentative</);
+await update(ms365, 'X', day as never);
+assert.ok(!sent.includes('LegacyFreeBusyStatus'));
+await create(goog, { ...day, id: 'i', showAs: 'free' } as never);
+assert.ok(sent.includes('"transparency":"transparent"'));
+await create(goog, { ...day, id: 'i', showAs: 'away' } as never);
+assert.ok(sent.includes('"transparency":"opaque"'));
+await update(goog, 'X', day as never);
+assert.ok(!sent.includes('transparency'));
+{
+  const f = globalThis.fetch;
+  globalThis.fetch = (async () =>
+    new Response(
+      '{"items":[{"id":"g","transparency":"transparent","start":{"dateTime":"2026-11-18T10:00:00Z"},"end":{"dateTime":"2026-11-18T11:00:00Z"}}]}',
+      { status: 200 },
+    )) as typeof fetch;
+  assert.strictEqual((await events(goog, s0, e0))[0].showAs, 'free');
+  globalThis.fetch = f;
+}
 
 // deleting an event cancels it for the guests
 let call: { url: string; method?: string } = { url: '' };

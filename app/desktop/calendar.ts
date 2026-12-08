@@ -1,7 +1,7 @@
 // Your real calendar. Microsoft 365: Exchange Web Services with Thunderbird's own client and its EWS
 // scope (a separate "connect calendar" sign-in). Google: Calendar API with the calendar scope that
 // Thunderbird's Google sign-in already asks for.
-import type { Answer, CalDetail, CalEvent, EventInput, Guest, Invite, Mail, Ok, Person } from '../web/api.ts';
+import type { Answer, CalDetail, CalEvent, EventInput, Guest, Invite, Mail, Ok, Person, ShowAs } from '../web/api.ts';
 import { localDate } from './ics.ts';
 import { type Acct, freshToken, type Login } from './oauth.ts';
 
@@ -28,6 +28,7 @@ interface GEvent {
   attendees?: GAttendee[];
   start?: GTime;
   end?: GTime;
+  transparency?: string;
 }
 
 interface GReply {
@@ -35,6 +36,18 @@ interface GReply {
   items?: GEvent[];
   error?: { message?: string };
 }
+
+// Show-as in EWS words, read back by inverting.
+const SHOW: Record<ShowAs, string> = {
+  free: 'Free',
+  maybe: 'Tentative',
+  busy: 'Busy',
+  away: 'OOF',
+  elsewhere: 'WorkingElsewhere',
+};
+const showOf = (s: string) => (Object.keys(SHOW) as ShowAs[]).find((k) => SHOW[k] === s);
+const transp = (ev: { showAs?: ShowAs }) =>
+  ev.showAs ? { transparency: ev.showAs === 'free' ? 'transparent' : 'opaque' } : {};
 
 const EWS = 'https://outlook.office365.com/EWS/Exchange.asmx';
 const GCAL = 'https://www.googleapis.com/calendar/v3/calendars/primary/events';
@@ -133,6 +146,7 @@ export function parseEws(xml: string): CalEvent[] {
       isMeeting: tag(it, 'IsMeeting') === 'true',
       isOrganizer: tag(it, 'MyResponseType') === 'Organizer' || tag(it, 'IsMeeting') !== 'true',
       cancelled: tag(it, 'IsCancelled') === 'true',
+      showAs: showOf(tag(it, 'LegacyFreeBusyStatus')),
     });
   }
   return out.sort((a, b) => a.start - b.start);
@@ -168,6 +182,7 @@ export async function events(acct: Acct, from: number, to: number): Promise<CalE
         organizer: (e.organizer && (e.organizer.displayName || e.organizer.email)) || '',
         allDay: !!e.start?.date,
         server: true,
+        showAs: (e.transparency === 'transparent' ? 'free' : 'busy') as ShowAs,
         isMeeting: (e.attendees || []).length > 0,
         isOrganizer: !e.organizer || !!e.organizer.self,
         response: (() => {
@@ -194,7 +209,7 @@ export async function events(acct: Acct, from: number, to: number): Promise<CalE
     acct,
     `<m:FindItem Traversal="Shallow"><m:ItemShape><t:BaseShape>IdOnly</t:BaseShape><t:AdditionalProperties>
     <t:FieldURI FieldURI="item:Subject"/><t:FieldURI FieldURI="calendar:Start"/><t:FieldURI FieldURI="calendar:End"/><t:FieldURI FieldURI="calendar:Location"/>
-    <t:FieldURI FieldURI="calendar:IsAllDayEvent"/><t:FieldURI FieldURI="calendar:Organizer"/><t:FieldURI FieldURI="calendar:MyResponseType"/><t:FieldURI FieldURI="calendar:IsMeeting"/><t:FieldURI FieldURI="calendar:IsCancelled"/></t:AdditionalProperties></m:ItemShape>
+    <t:FieldURI FieldURI="calendar:IsAllDayEvent"/><t:FieldURI FieldURI="calendar:Organizer"/><t:FieldURI FieldURI="calendar:MyResponseType"/><t:FieldURI FieldURI="calendar:IsMeeting"/><t:FieldURI FieldURI="calendar:IsCancelled"/><t:FieldURI FieldURI="calendar:LegacyFreeBusyStatus"/></t:AdditionalProperties></m:ItemShape>
     <m:CalendarView MaxEntriesReturned="250" StartDate="${iso(from)}" EndDate="${iso(to)}"/>
     <m:ParentFolderIds><t:DistinguishedFolderId Id="calendar"/></m:ParentFolderIds></m:FindItem>`,
   );
@@ -213,6 +228,7 @@ export async function create(acct: Acct, ev: EventInput): Promise<{ id: string }
         location: ev.where || undefined,
         description: ev.notes || undefined,
         ...gWhen(ev),
+        ...transp(ev),
         attendees: ev.guests.map((email) => ({ email })),
       }),
     });
@@ -229,7 +245,7 @@ export async function create(acct: Acct, ev: EventInput): Promise<{ id: string }
   const xml = await ews(
     acct,
     `<m:CreateItem SendMeetingInvitations="${ev.guests.length ? 'SendToAllAndSaveCopy' : 'SendToNone'}"><m:SavedItemFolderId><t:DistinguishedFolderId Id="calendar"/></m:SavedItemFolderId><m:Items>
-    <t:CalendarItem><t:Subject>${x(ev.title)}</t:Subject><t:Body BodyType="Text">${x(ev.notes || '')}</t:Body><t:Start>${iso(ev.start)}</t:Start><t:End>${iso(ev.end)}</t:End><t:IsAllDayEvent>${!!ev.allDay}</t:IsAllDayEvent>${ev.where ? `<t:Location>${x(ev.where)}</t:Location>` : ''}${att}${ev.allDay ? ewsZone('StartTimeZone', ev.start) + ewsZone('EndTimeZone', ev.end) : ''}</t:CalendarItem>
+    <t:CalendarItem><t:Subject>${x(ev.title)}</t:Subject><t:Body BodyType="Text">${x(ev.notes || '')}</t:Body><t:Start>${iso(ev.start)}</t:Start><t:End>${iso(ev.end)}</t:End><t:IsAllDayEvent>${!!ev.allDay}</t:IsAllDayEvent>${ev.showAs ? `<t:LegacyFreeBusyStatus>${SHOW[ev.showAs]}</t:LegacyFreeBusyStatus>` : ''}${ev.where ? `<t:Location>${x(ev.where)}</t:Location>` : ''}${att}${ev.allDay ? ewsZone('StartTimeZone', ev.start) + ewsZone('EndTimeZone', ev.end) : ''}</t:CalendarItem>
     </m:Items></m:CreateItem>`,
   );
   return { id: (/<t:ItemId Id="([^"]+)"/.exec(xml) || [])[1] };
@@ -442,6 +458,7 @@ export async function update(acct: Acct, id: string, ev: Parameters<Mail['calUpd
         location: ev.where || '',
         description: ev.notes || '',
         ...gWhen(ev),
+        ...transp(ev),
         ...(ev.guests
           ? {
               attendees: guests.map((g) => {
@@ -482,6 +499,9 @@ export async function update(acct: Acct, id: string, ev: Parameters<Mail['calUpd
           set('calendar:StartTimeZone', ewsZone('StartTimeZone', ev.start)),
           set('calendar:EndTimeZone', ewsZone('EndTimeZone', ev.end)),
         ]
+      : []),
+    ...(ev.showAs
+      ? [set('calendar:LegacyFreeBusyStatus', `<t:LegacyFreeBusyStatus>${SHOW[ev.showAs]}</t:LegacyFreeBusyStatus>`)]
       : []),
     ev.where ? set('calendar:Location', `<t:Location>${x(ev.where)}</t:Location>`) : del('calendar:Location'),
     ...(ev.guests
