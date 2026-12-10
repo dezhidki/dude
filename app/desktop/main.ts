@@ -216,6 +216,7 @@ const handlers = {
     }
   },
   calRooms: async () => calendarCall((a) => calendar.rooms(a)),
+  calRoomsFree: async (addr, s, e) => calendarCall((a) => calendar.roomsFree(a, addr, s, e)),
   send: (msg) => persistAfter(mail.send(active(), msg)),
   invite: (ev) => persistAfter(mail.invite(active(), ev)),
   saveDraft: (msg) => persistAfter(mail.saveDraft(active(), msg)),
@@ -345,6 +346,7 @@ const LOCAL = new Set([
   'meeting',
   'people',
   'calRooms',
+  'calRoomsFree',
 ]);
 
 const NO_RESEND = new Set(['send', 'invite', 'saveDraft', 'rsvp']); // never risk sending twice after a dropped line

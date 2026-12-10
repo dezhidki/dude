@@ -259,6 +259,8 @@ export interface Mail {
   people(q: string): Promise<Person[]>;
   /** your organisation's rooms (Microsoft 365, calendar connected), else none */
   calRooms(): Promise<Person[]>;
+  /** which of up to 8 rooms are free or busy over start..end, keyed by lowercased address; a room left out is unknown */
+  calRoomsFree(addresses: string[], start: number, end: number): Promise<Record<string, 'free' | 'busy'>>;
   send(msg: OutMsg): Promise<Ok>;
   invite(ev: EventInput): Promise<Ok>;
   saveDraft(msg: OutMsg): Promise<{ uid: number | null }>;

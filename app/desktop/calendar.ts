@@ -508,6 +508,64 @@ export function dropRooms(email: string): void {
   }
 }
 
+// Which rooms are busy over [start, end)? The reply has no prefixes, so tag() does not apply.
+const fbTag = (n: string, flags = 'g') =>
+  new RegExp(`<(?:\\w+:)?${n}(?:\\s[^>]*)?>([\\s\\S]*?)</(?:\\w+:)?${n}>`, flags);
+const utc = (s: string) => Date.parse(/(Z|[+-]\d\d:?\d\d)$/.test(s) ? s : `${s}Z`);
+
+export function parseFreeBusy(
+  xml: string,
+  addresses: string[],
+  start: number,
+  end: number,
+): Record<string, 'free' | 'busy'> {
+  const out: Record<string, 'free' | 'busy'> = {};
+  [...xml.matchAll(fbTag('FreeBusyResponse'))].forEach((m, i) => {
+    if (!addresses[i] || !/ResponseClass="Success"/.test(m[1])) {
+      return; // an error for one room leaves only that room out
+    }
+    out[addresses[i].toLowerCase()] = [...m[1].matchAll(fbTag('CalendarEvent'))].some((e) => {
+      const g = (n: string) => fbTag(n, '').exec(e[1])?.[1] ?? '';
+      return /^(Busy|Tentative|OOF)$/.test(g('BusyType')) && utc(g('StartTime')) < end && utc(g('EndTime')) > start;
+    })
+      ? 'busy'
+      : 'free';
+  });
+  return out;
+}
+
+const UTC_ZONE =
+  '<t:TimeZone><t:Bias>0</t:Bias><t:StandardTime><t:Bias>0</t:Bias><t:Time>00:00:00</t:Time><t:DayOrder>1</t:DayOrder><t:Month>1</t:Month><t:DayOfWeek>Sunday</t:DayOfWeek></t:StandardTime><t:DaylightTime><t:Bias>0</t:Bias><t:Time>00:00:00</t:Time><t:DayOrder>1</t:DayOrder><t:Month>1</t:Month><t:DayOfWeek>Sunday</t:DayOfWeek></t:DaylightTime></t:TimeZone>';
+const DAY = 86400e3;
+const naive = (t: number) => new Date(t).toISOString().slice(0, 19);
+
+// Free or busy for up to 8 rooms (Microsoft, calendar connected); {} otherwise.
+export async function roomsFree(
+  acct: Acct,
+  addresses: string[],
+  start: number,
+  end: number,
+): Promise<Record<string, 'free' | 'busy'>> {
+  const asked = addresses.slice(0, 8);
+  if (acct.provider !== 'microsoft' || !acct.cal || !asked.length) {
+    return {};
+  }
+  const from = Math.floor(start / DAY) * DAY,
+    to = Math.max(Math.ceil(end / DAY) * DAY, from + DAY);
+  const xml = await ews(
+    acct,
+    `<m:GetUserAvailabilityRequest>${UTC_ZONE}<m:MailboxDataArray>${asked
+      .map(
+        (a) =>
+          `<t:MailboxData><t:Email><t:Address>${x(a)}</t:Address></t:Email><t:AttendeeType>Room</t:AttendeeType><t:ExcludeConflicts>false</t:ExcludeConflicts></t:MailboxData>`,
+      )
+      .join(
+        '',
+      )}</m:MailboxDataArray><t:FreeBusyViewOptions><t:TimeWindow><t:StartTime>${naive(from)}</t:StartTime><t:EndTime>${naive(to)}</t:EndTime></t:TimeWindow><t:MergedFreeBusyIntervalInMinutes>30</t:MergedFreeBusyIntervalInMinutes><t:RequestedView>FreeBusy</t:RequestedView></t:FreeBusyViewOptions></m:GetUserAvailabilityRequest>`,
+  );
+  return parseFreeBusy(xml, asked, start, end);
+}
+
 // ---------- one event: read, change, delete ----------
 async function gfetch(acct: Acct, url: string, opts: RequestInit = {}): Promise<unknown> {
   const r = await fetch(url, {

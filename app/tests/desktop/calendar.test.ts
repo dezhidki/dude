@@ -23,6 +23,8 @@ const {
   setRoomsDir,
   rooms,
   dropRooms,
+  parseFreeBusy,
+  roomsFree,
 } = await import('../../desktop/calendar.ts');
 
 const reply = `<m:FindItemResponseMessage ResponseClass="Success"><m:RootFolder><t:Items>
@@ -284,6 +286,84 @@ assert.deepStrictEqual(
   calls = 0;
   await rooms(acct('out@example.edu'));
   assert.strictEqual(calls, 3); // asked again: no memory entry was left
+  globalThis.fetch = keep;
+}
+
+// room free/busy: the real reply has no prefixes; Exchange answers in request order
+{
+  const MSG = 'http://schemas.microsoft.com/exchange/services/2006/messages';
+  const TYP = 'http://schemas.microsoft.com/exchange/services/2006/types';
+  // per room, per block: [start, end, busyType]
+  const fb = (each: string[][][], pre = '', cls: string[] = []) =>
+    `<s:Envelope xmlns:s="http://schemas.xmlsoap.org/soap/envelope/"><s:Body><${pre}GetUserAvailabilityResponse xmlns${pre ? `:${pre.slice(0, -1)}` : ''}="${MSG}"><${pre}FreeBusyResponseArray>` +
+    each
+      .map(
+        (blocks, i) =>
+          `<${pre}FreeBusyResponse><${pre}ResponseMessage ResponseClass="${cls[i] || 'Success'}"><${pre}ResponseCode>NoError</${pre}ResponseCode></${pre}ResponseMessage><${pre}FreeBusyView><${pre}FreeBusyViewType>Detailed</${pre}FreeBusyViewType><${pre}CalendarEventArray xmlns="${TYP}">` +
+          blocks
+            .map(
+              ([a, b, k]) =>
+                `<${pre}CalendarEvent><${pre}StartTime>${a}</${pre}StartTime><${pre}EndTime>${b}</${pre}EndTime><${pre}BusyType>${k}</${pre}BusyType></${pre}CalendarEvent>`,
+            )
+            .join('') +
+          `</${pre}CalendarEventArray></${pre}FreeBusyView></${pre}FreeBusyResponse>`,
+      )
+      .join('') +
+    `</${pre}FreeBusyResponseArray></${pre}GetUserAvailabilityResponse></s:Body></s:Envelope>`;
+  const start = Date.UTC(2026, 11, 10, 11, 0),
+    end = Date.UTC(2026, 11, 10, 12, 0);
+  const two = [
+    [['2026-12-10T10:30:00', '2026-12-10T11:30:00', 'Busy']],
+    [
+      ['2026-12-10T10:00:00', '2026-12-10T11:00:00', 'Busy'],
+      ['2026-12-10T11:00:00', '2026-12-10T12:00:00', 'Free'],
+    ],
+  ];
+  assert.deepStrictEqual(parseFreeBusy(fb(two), ['A@x.fi', 'b@x.fi'], start, end), {
+    'a@x.fi': 'busy',
+    'b@x.fi': 'free',
+  });
+  assert.deepStrictEqual(parseFreeBusy(fb(two, 'm:'), ['A@x.fi', 'b@x.fi'], start, end), {
+    'a@x.fi': 'busy',
+    'b@x.fi': 'free',
+  });
+  const kinds = ['Tentative', 'OOF', 'WorkingElsewhere', 'Free', 'NoData'].map((k) => [
+    ['2026-12-10T11:00:00', '2026-12-10T12:00:00', k],
+  ]);
+  assert.deepStrictEqual(Object.values(parseFreeBusy(fb(kinds), ['1@x', '2@x', '3@x', '4@x', '5@x'], start, end)), [
+    'busy',
+    'busy',
+    'free',
+    'free',
+    'free',
+  ]);
+  assert.deepStrictEqual(parseFreeBusy(fb(two, '', ['Error', 'Success']), ['a@x.fi', 'b@x.fi'], start, end), {
+    'b@x.fi': 'free',
+  });
+  const keep = globalThis.fetch;
+  let body = '',
+    n = 0;
+  globalThis.fetch = (async (_u: unknown, o?: RequestInit) => {
+    n++;
+    body = String(o?.body);
+    return new Response(fb(two));
+  }) as never;
+  const nine = Array.from({ length: 9 }, (_, i) => `r${i}@x.fi`);
+  await roomsFree(ms365, nine, start, end);
+  assert.strictEqual(body.split('<t:MailboxData>').length - 1, 8);
+  assert.ok(!body.includes('r8@x.fi'));
+  for (const s of [
+    '<t:AttendeeType>Room</t:AttendeeType>',
+    '<t:RequestedView>FreeBusy</t:RequestedView>',
+    '<t:TimeZone><t:Bias>0</t:Bias>',
+    '<t:StartTime>2026-12-10T00:00:00</t:StartTime><t:EndTime>2026-12-11T00:00:00</t:EndTime>',
+  ]) {
+    assert.ok(body.includes(s), s);
+  }
+  n = 0;
+  assert.deepStrictEqual(await roomsFree(ms365, [], start, end), {});
+  assert.deepStrictEqual(await roomsFree(goog, ['a@x.fi'], start, end), {});
+  assert.strictEqual(n, 0);
   globalThis.fetch = keep;
 }
 
