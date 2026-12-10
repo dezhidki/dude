@@ -3,6 +3,7 @@
 import { onSettled } from 'solid-js';
 import type { Answer, Provider } from '../api.ts';
 import { DemoBackend } from '../demo.ts';
+import { keepsRoom } from '../search.ts';
 import { dayKey } from '../todos.ts';
 import { act, closeSearch, openSearch, pick, runSearch, switchSplit, toggle, undo } from './actions.ts';
 import {
@@ -47,7 +48,7 @@ import {
 } from './compose.ts';
 import { B, change, dayStart, errText, LS, M, now, openFile, root, S, setBackend, toast } from './core.ts';
 import { current, load, readIndex } from './data.ts';
-import { closeSugg, searchSuggest, suggest, takeSugg } from './people.ts';
+import { closeSugg, roomSuggest, searchSuggest, suggest, takeSugg } from './people.ts';
 import {
   closeLayer,
   closeMenu,
@@ -347,6 +348,11 @@ function onInput(e: Event) {
     suggest(el);
   } else if (el.dataset.a === 'sq') {
     searchSuggest(el as HTMLInputElement);
+  } else if (el.dataset.e === 'where' && S.eventForm) {
+    if (S.eventForm.room && !keepsRoom(el.value, S.eventForm.room)) {
+      S.eventForm.room = null; // the where no longer names it
+    }
+    roomSuggest(el);
   }
 }
 document.addEventListener('input', (e) => change(() => onInput(e)));

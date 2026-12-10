@@ -538,6 +538,7 @@ function EvForm() {
               <ic.pin />
             </span>
             <input data-e="where" value={f().where ?? ''} placeholder="where" />
+            <Sugg field="where" />
           </label>
           {/* biome-ignore lint/a11y/useSemanticElements: one Tab stop for the row; a fieldset brings its own border and padding */}
           <div class="evrow evshow" tabindex="0" data-e="show" role="group" aria-label="Show as" title="Show As (← →)">

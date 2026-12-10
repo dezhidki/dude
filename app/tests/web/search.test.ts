@@ -2,7 +2,7 @@
 import assert from 'node:assert';
 import type { Thread } from '../../web/api.ts';
 import { DemoBackend } from '../../web/demo.ts';
-import { completions, matchQuery } from '../../web/search.ts';
+import { completions, keepsRoom, matchQuery, matchRooms } from '../../web/search.ts';
 
 const maya = {
   from: { name: 'Maya Lindqvist', address: 'maya@cs.example.edu' },
@@ -169,4 +169,22 @@ const doms = (t: string) =>
   completions(t, t.length, { ...ctx, people: (_q: string, max = 6) => many.slice(0, max) })?.items.map((i) => i.insert);
 assert.deepStrictEqual(doms('domain:d7'), ['domain:d7.example ']);
 assert.strictEqual(doms('domain:')?.length, 6); // a short list, as for people
+// rooms for an event's where: every typed word, any order, accents folded; the list's order kept
+const rs = [
+  { name: 'Main, U356 (Seminar) [24]', address: 'u356@x.fi' },
+  { name: 'Dipoli, 0.041 (Järvinen) [6]', address: 'j@x.fi' },
+];
+assert.deepStrictEqual(
+  matchRooms(rs, 'u356').map((r) => r.address),
+  ['u356@x.fi'],
+);
+assert.deepStrictEqual(
+  matchRooms(rs, 'jarvinen dipoli').map((r) => r.address),
+  ['j@x.fi'],
+); // accents fold, every word, any order
+assert.deepStrictEqual(matchRooms(rs, 'dipoli u356'), []);
+assert.strictEqual(keepsRoom('Main, U356 (Seminar) [24] – bring laptop', rs[0]), true);
+assert.strictEqual(keepsRoom('main, u356 (seminar) [24]', rs[0]), true);
+assert.strictEqual(keepsRoom('Zoom', rs[0]), false);
+assert.strictEqual(keepsRoom('', rs[0]), false);
 console.log('search ok');

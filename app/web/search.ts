@@ -59,6 +59,8 @@ export interface Hint {
   label: string;
   hint: string;
   insert: string;
+  /** a room for an event's where: taking it picks the room */
+  room?: Person;
 }
 
 const OPS: [string, string][] = [
@@ -142,4 +144,20 @@ function completions(
   return items.length ? { start, end, items } : null;
 }
 
-export { completions, matchQuery };
+// no DOM here, so not core.ts's fold
+const fold = (s: string) =>
+  s
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .toLowerCase();
+
+/** the rooms whose name has every typed word, in any order; the list's order kept */
+function matchRooms(rooms: Person[], q: string, max = 8): Person[] {
+  const words = fold(q).split(/\s+/).filter(Boolean);
+  return rooms.filter((r) => words.every((w) => fold(r.name).includes(w))).slice(0, max);
+}
+
+/** the where text still names the room */
+const keepsRoom = (where: string, room: Person) => !!room.name && fold(where).includes(fold(room.name));
+
+export { completions, keepsRoom, matchQuery, matchRooms };

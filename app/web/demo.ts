@@ -436,6 +436,18 @@ export const DemoBackend: Backend = {
   async calStatus() {
     return { connected: true, canConnect: false };
   },
+  async calRooms() {
+    return [
+      { name: 'Main building, U356 (Seminar) [24]', address: 'u356@example.edu' },
+      { name: 'Main building, U357 (Studio) [8]', address: 'u357@example.edu' },
+    ];
+  },
+  // U356 is always busy, U357 always free
+  async calRoomsFree(addresses) {
+    return Object.fromEntries(
+      addresses.map((a) => [a.toLowerCase(), a.toLowerCase() === 'u356@example.edu' ? 'busy' : 'free'] as const),
+    );
+  },
   async calEvents(from, to) {
     return cal.filter((e) => e.start < to && e.end > from).map(({ notes: _, ...e }) => ({ ...e })); // like the real lists: notes come with calDetail
   },

@@ -3,14 +3,19 @@
 // Outlook calendar is linked. The list sits under the field; ↑ ↓ pick, Enter or Tab take it.
 
 import type { Contact, Person } from '../api.ts';
-import { completions } from '../search.ts';
+import { completions, type Hint, matchRooms } from '../search.ts';
+import { eventTimes } from './calendar.ts';
 import { ensureFolders, isGmail } from './commands.ts';
 import { meAddr } from './compose.ts';
 import { B, change, fold, M, S } from './core.ts';
 
 let contactList: Contact[] | null = null,
   contactsAsked = false,
+  rooms: { for: string; list: Person[] } | null = null, // for an account: sign-out keeps the window
+  roomsAsked: string | null = null,
   suggTimer: ReturnType<typeof setTimeout> | undefined;
+/** the rooms' free/busy answers, by `address|start|end` */
+const roomFree = new Map<string, 'free' | 'busy'>();
 
 export function loadContacts() {
   if (contactsAsked || !B.contacts) {
@@ -158,6 +163,88 @@ export function suggest(el: HTMLInputElement | HTMLTextAreaElement) {
   }
 }
 
+/** An event's where: the organisation's rooms its text names, free first, busy last. */
+export function roomSuggest(el: HTMLInputElement) {
+  const f = S.eventForm,
+    q = el.value.trim();
+  if (!B.calRooms || !f || q.length < 3 || (f.room && el.value === f.room.name)) {
+    return closeSugg(); // a room just taken: its name is the text, nothing more to offer
+  }
+  const me = S.account?.email ?? '';
+  if (rooms?.for !== me) {
+    if (roomsAsked !== me) {
+      roomsAsked = me;
+      B.calRooms()
+        .then((list) => {
+          rooms = { for: me, list };
+          if (document.activeElement === el) {
+            change(() => roomSuggest(el));
+          }
+        })
+        .catch(() => {
+          if (roomsAsked === me) {
+            roomsAsked = null; // the next keystroke asks again
+          }
+        });
+    }
+    return closeSugg();
+  }
+  const shown = matchRooms(rooms.list, q);
+  if (!shown.length || document.activeElement !== el) {
+    return closeSugg();
+  }
+  const tm = eventTimes(f),
+    was = f.roomWas?.email.toLowerCase(), // booked by this event: it would read busy, so it's never asked
+    key = (r: Person) => `${r.address.toLowerCase()}|${tm.start}|${tm.end}`,
+    rank = (h: Hint) => (h.hint === 'free.' ? 0 : h.hint === 'busy.' ? 2 : 1);
+  // what's known now: free, unknown, busy; by name within each
+  const rows = () =>
+    shown
+      .map((r) => {
+        const v = tm.ok && r.address.toLowerCase() !== was ? roomFree.get(key(r)) : undefined;
+        return { label: r.name, hint: v ? `${v}.` : '', insert: r.name, room: r };
+      })
+      .sort((a, b) => rank(a) - rank(b));
+  const items = rows();
+  const i = S.sugg && S.sugg.el === el ? Math.min(S.sugg.i, items.length - 1) : 0;
+  S.sugg = { el, start: 0, end: el.value.length, items, i };
+  clearTimeout(suggTimer);
+  const ask = shown.filter((r) => r.address.toLowerCase() !== was && !roomFree.has(key(r))),
+    free = B.calRoomsFree;
+  if (!free || !tm.ok || !ask.length) {
+    return;
+  }
+  const addrs = (l: (Person | Hint)[]) =>
+    l
+      .map((h) => ('insert' in h ? h.room?.address : h.address))
+      .sort()
+      .join();
+  suggTimer = setTimeout(async () => {
+    const got = await free(
+      ask.map((r) => r.address),
+      tm.start,
+      tm.end,
+    ).catch((): Record<string, 'free' | 'busy'> => ({}));
+    ask.forEach((r) => {
+      const v = got[r.address.toLowerCase()];
+      if (v) {
+        roomFree.set(key(r), v);
+      }
+    });
+    const sg = S.sugg;
+    if (document.activeElement !== el || !sg || sg.el !== el || addrs(sg.items) !== addrs(shown)) {
+      return; // late: the rows changed
+    }
+    const on = sg.items[sg.i],
+      at = on && 'insert' in on ? on.room?.address : undefined,
+      again = rows();
+    change(() => {
+      sg.items = again;
+      sg.i = at ? again.findIndex((h) => h.room.address === at) : sg.i; // the same room stays picked
+    });
+  }, 300);
+}
+
 export function closeSugg() {
   S.sugg = null;
   clearTimeout(suggTimer);
@@ -175,6 +262,9 @@ export function takeSugg(i?: number) {
   const v = sg.el.value;
   if ('insert' in p) {
     closeSugg();
+    if (p.room && S.eventForm) {
+      S.eventForm.room = { name: p.room.name, address: p.room.address }; // before the input event: it keeps the room
+    }
     sg.el.value = v.slice(0, sg.start) + p.insert + v.slice(sg.end);
     const at = sg.start + p.insert.length;
     sg.el.setSelectionRange(at, at);

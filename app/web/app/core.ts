@@ -127,6 +127,10 @@ export interface EventForm {
   loaded?: boolean;
   orgBox?: { name: string; email: string } | null;
   attendees?: Guest[];
+  /** the room picked or booked: saving books it (null: none, a booked one is freed) */
+  room?: Person | null;
+  /** the room the server has booked, with its answer */
+  roomWas?: Guest;
 }
 
 /** a todo open in the right pane: what's typed, and the day it had (orig) when it was opened */
