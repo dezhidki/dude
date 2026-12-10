@@ -13,6 +13,7 @@ let contactList: Contact[] | null = null,
   contactsAsked = false,
   rooms: { for: string; list: Person[] } | null = null, // for an account: sign-out keeps the window
   roomsAsked: string | null = null,
+  lastAsk = '', // the rooms and time free/busy was last asked for
   suggTimer: ReturnType<typeof setTimeout> | undefined;
 /** the rooms' free/busy answers, by `address|start|end` */
 const roomFree = new Map<string, 'free' | 'busy'>();
@@ -206,20 +207,24 @@ export function roomSuggest(el: HTMLInputElement) {
       })
       .sort((a, b) => rank(a) - rank(b));
   const items = rows();
-  const i = S.sugg && S.sugg.el === el ? Math.min(S.sugg.i, items.length - 1) : 0;
+  // nothing highlighted at first: Enter or Tab take a room only once ↑ ↓ pick it
+  const i = S.sugg && S.sugg.el === el ? Math.min(S.sugg.i, items.length - 1) : -1;
   S.sugg = { el, start: 0, end: el.value.length, items, i };
   clearTimeout(suggTimer);
-  const ask = shown.filter((r) => r.address.toLowerCase() !== was && !roomFree.has(key(r))),
-    free = B.calRoomsFree;
-  if (!free || !tm.ok || !ask.length) {
-    return;
-  }
   const addrs = (l: (Person | Hint)[]) =>
     l
       .map((h) => ('insert' in h ? h.room?.address : h.address))
       .sort()
       .join();
+  const asking = shown.filter((r) => r.address.toLowerCase() !== was),
+    ask = asking.filter((r) => !roomFree.has(key(r))),
+    sig = `${addrs(asking)}|${tm.start}|${tm.end}`,
+    free = B.calRoomsFree;
+  if (!free || !tm.ok || !ask.length || sig === lastAsk) {
+    return; // asked already for these rooms and time, even if still waiting, failed or answered in part
+  }
   suggTimer = setTimeout(async () => {
+    lastAsk = sig;
     const got = await free(
       ask.map((r) => r.address),
       tm.start,

@@ -386,7 +386,9 @@ function onKey(e: KeyboardEvent) {
       sg.i = sg.i < 0 && k === 'ArrowUp' ? n - 1 : (sg.i + (k === 'ArrowDown' ? 1 : -1) + n) % n;
       return;
     }
-    if ((k === 'Enter' && !mod && sg.i >= 0) || (k === 'Tab' && !e.shiftKey)) {
+    // a room is taken only when highlighted: Tab past a typed place just leaves the field
+    const room = sg.el.dataset.e === 'where';
+    if ((k === 'Enter' && !mod && sg.i >= 0) || (k === 'Tab' && !e.shiftKey && (sg.i >= 0 || !room))) {
       e.preventDefault();
       takeSugg(Math.max(sg.i, 0));
       return;

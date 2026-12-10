@@ -440,12 +440,19 @@ export const DemoBackend: Backend = {
     return [
       { name: 'Main building, U356 (Seminar) [24]', address: 'u356@example.edu' },
       { name: 'Main building, U357 (Studio) [8]', address: 'u357@example.edu' },
+      { name: 'Dipoli, 0.041 (Lab) [6]', address: 'dipoli041@example.edu' },
     ];
   },
-  // U356 is always busy, U357 always free
+  // U356 is always busy, U357 always free; Dipoli's can't be read, so it's left out, as a server does
   async calRoomsFree(addresses) {
+    const w = window as { __roomAsks?: number };
+    w.__roomAsks = (w.__roomAsks || 0) + 1; // smoke counts the asks
+    const known = { 'u356@example.edu': 'busy', 'u357@example.edu': 'free' } as const;
     return Object.fromEntries(
-      addresses.map((a) => [a.toLowerCase(), a.toLowerCase() === 'u356@example.edu' ? 'busy' : 'free'] as const),
+      addresses.flatMap((a) => {
+        const v = known[a.toLowerCase() as keyof typeof known];
+        return v ? [[a.toLowerCase(), v] as const] : [];
+      }),
     );
   },
   async calEvents(from, to) {

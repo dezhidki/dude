@@ -353,16 +353,34 @@ const STEPS: [string, string, string?, number?][] = [
   ],
   // where: the organisation's rooms, free first; ↑ ↓ and Enter take one
   ['room new event', `__key('b')`, '[data-e="title"]', 300],
-  ['room list', `__type('[data-e="when"]', 'all day'); __type('[data-e="where"]', 'u35')`, '.evform .sugg .sg', 700],
+  ['room list', `__type('[data-e="when"]', 'all day'); __type('[data-e="where"]', 'u35')`, '.evform .sugg .sg', 100],
+  [
+    'room none highlighted',
+    `if (document.querySelector('.evform .sugg .sg.on')) throw new Error('a room is highlighted before any key'); __key('Tab'); if (__val('[data-e="where"]') !== 'u35') throw new Error('tab took a room: ' + __val('[data-e="where"]')); __key('ArrowDown')`,
+    '.evform .sugg .sg.on',
+    700,
+  ],
   [
     'room tags',
     `const r = [...document.querySelectorAll('.evform .sugg .sg')]; if (!r[0].textContent.includes('U357') || !r[0].textContent.includes('free.') || !r[1].textContent.includes('busy.') || !r[1].classList.contains('on')) throw new Error('rooms: ' + r.map((x) => x.textContent).join(' | '))`,
-    undefined,
-    500,
-  ], // U356 was highlighted first and stays so
+  ],
   [
     'room pick',
     `__key('ArrowUp'); __key('Enter'); if (__val('[data-e="where"]') !== 'Main building, U357 (Studio) [8]') throw new Error('where: ' + __val('[data-e="where"]'))`,
+  ],
+  ['room list closed', `if (document.querySelector('.evform .sugg')) throw new Error('list open after a pick')`],
+  // the same rooms and time are asked once, even when the answer left a room out
+  ['room ask', `window.__roomAsks = 0; __type('[data-e="where"]', 'dipoli')`, '.evform .sugg .sg', 700],
+  [
+    'room ask same rows',
+    `if (window.__roomAsks !== 1) throw new Error('asks: ' + window.__roomAsks); __type('[data-e="where"]', 'dipoli ')`,
+    '.evform .sugg .sg',
+    700,
+  ],
+  [
+    'room asked once',
+    `if (window.__roomAsks !== 1) throw new Error('asked again: ' + window.__roomAsks); __key('Escape')`,
+    '.evform:not(:has(.sugg))',
   ],
   ['room close', `__key('Escape')`],
   ['mail again', `__key('1')`, '.row', 300],
