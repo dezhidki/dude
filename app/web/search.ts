@@ -151,10 +151,33 @@ const fold = (s: string) =>
     .replace(/[\u0300-\u036f]/g, '')
     .toLowerCase();
 
-/** the rooms whose name has every typed word, in any order; the list's order kept */
+const roomWords = (q: string) => fold(q).split(/\s+/).filter(Boolean);
+
+/** the folded name has w at the start of a word: "a1" in "konemiehentie 2, a106" */
+function atWordStart(n: string, w: string) {
+  for (let i = n.indexOf(w); i >= 0; i = n.indexOf(w, i + 1)) {
+    if (!i || !/[a-z0-9]/.test(n[i - 1] as string)) {
+      return true;
+    }
+  }
+  return false;
+}
+
+/** how many typed words start a word of the room's name */
+const roomLead = (name: string, q: string) => {
+  const n = fold(name);
+  return roomWords(q).filter((w) => atWordStart(n, w)).length;
+};
+
+/** the rooms whose name has every typed word, in any order; those with more words starting one first, else the list's order */
 function matchRooms(rooms: Person[], q: string, max = 8): Person[] {
-  const words = fold(q).split(/\s+/).filter(Boolean);
-  return rooms.filter((r) => words.every((w) => fold(r.name).includes(w))).slice(0, max);
+  const words = roomWords(q);
+  return rooms
+    .filter((r) => words.every((w) => fold(r.name).includes(w)))
+    .map((r) => ({ r, lead: roomLead(r.name, q) }))
+    .sort((a, b) => b.lead - a.lead)
+    .slice(0, max)
+    .map((x) => x.r);
 }
 
 /** the where text still names the room */
@@ -164,4 +187,4 @@ const keepsRoom = (where: string, room: Person) => !!room.name && fold(where).in
 const dropsRoom = (was: string, now: string, room: Person) =>
   !now.trim() || (keepsRoom(was, room) && !keepsRoom(now, room));
 
-export { completions, dropsRoom, keepsRoom, matchQuery, matchRooms };
+export { completions, dropsRoom, keepsRoom, matchQuery, matchRooms, roomLead };

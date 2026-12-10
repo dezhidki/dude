@@ -3,8 +3,8 @@
 // Outlook calendar is linked. The list sits under the field; ↑ ↓ pick, Enter or Tab take it.
 
 import type { Contact, Person } from '../api.ts';
-import { completions, type Hint, matchRooms } from '../search.ts';
-import { eventTimes } from './calendar.ts';
+import { completions, type Hint, matchRooms, roomLead } from '../search.ts';
+import { eventTimes, recentRooms } from './calendar.ts';
 import { ensureFolders, isGmail } from './commands.ts';
 import { meAddr } from './compose.ts';
 import { B, change, fold, M, S } from './core.ts';
@@ -165,7 +165,7 @@ export function suggest(el: HTMLInputElement | HTMLTextAreaElement) {
   }
 }
 
-/** An event's where: the organisation's rooms its text names, free first, busy last. */
+/** An event's where: the organisation's rooms its text names (empty: the rooms booked before), free first, busy last. */
 export function roomSuggest(el: HTMLInputElement) {
   const f = S.eventForm,
     q = el.value.trim();
@@ -174,7 +174,7 @@ export function roomSuggest(el: HTMLInputElement) {
     roomFree.clear();
     lastAsk = '';
   }
-  if (!B.calRooms || !f || (f.id && !f.server) || q.length < 3 || (f.room && el.value === f.room.name)) {
+  if (!B.calRooms || !f || (f.id && !f.server) || (f.room && el.value === f.room.name)) {
     return closeSugg(); // an event kept here books nothing; a room just taken: its name is the text
   }
   // per account and calendar link: a list asked before Connect Calendar is empty
@@ -200,7 +200,12 @@ export function roomSuggest(el: HTMLInputElement) {
     }
     return closeSugg();
   }
-  const shown = matchRooms(rooms.list, q);
+  const byAddr = new Map(rooms.list.map((r) => [r.address.toLowerCase(), r]));
+  const shown = q
+    ? matchRooms(rooms.list, q)
+    : recentRooms() // still in the organisation's list, by its name now
+        .map((r) => byAddr.get(r.address.toLowerCase()))
+        .filter((r): r is Person => !!r);
   if (!shown.length || document.activeElement !== el) {
     return closeSugg();
   }
@@ -208,14 +213,15 @@ export function roomSuggest(el: HTMLInputElement) {
     was = f.roomWas?.email.toLowerCase(), // booked by this event: it would read busy, so it's never asked
     key = (r: Person) => `${r.address.toLowerCase()}|${tm.start}|${tm.end}`,
     rank = (h: Hint) => (h.hint === 'free.' ? 0 : h.hint === 'busy.' ? 2 : 1);
-  // what's known now: free, unknown, busy; by name within each
+  // rooms with more typed words starting a word first; then what's known: free, unknown, busy; by name within each
+  const lead = (h: { room: Person }) => roomLead(h.room.name, q);
   const rows = () =>
     shown
       .map((r) => {
         const v = tm.ok && r.address.toLowerCase() !== was ? roomFree.get(key(r)) : undefined;
         return { label: r.name, hint: v ? `${v}.` : '', insert: r.name, room: r };
       })
-      .sort((a, b) => rank(a) - rank(b));
+      .sort((a, b) => lead(b) - lead(a) || rank(a) - rank(b));
   // the highlighted room, by address: never another room by place
   const follow = (l: { room: Person }[]) => {
     const h = S.sugg?.el === el ? S.sugg.items[S.sugg.i] : undefined,
@@ -303,6 +309,14 @@ export function takeSugg(i?: number) {
   sg.el.setSelectionRange(at, at);
   sg.el.dispatchEvent(new Event('input', { bubbles: true }));
 }
+
+// an empty where offers the rooms booked before as soon as it has the cursor
+document.addEventListener('focusin', (e) => {
+  const el = e.target as HTMLInputElement;
+  if (el.dataset?.e === 'where' && S.eventForm) {
+    change(() => roomSuggest(el));
+  }
+});
 
 document.addEventListener('focusout', (e) => {
   if (S.sugg && e.target === S.sugg.el) {

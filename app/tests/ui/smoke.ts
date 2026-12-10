@@ -461,6 +461,12 @@ const STEPS: [string, string, string?, number?][] = [
     '[data-e="title"]',
     300,
   ],
+  // an empty where offers the rooms booked before: U357, booked above
+  ['room recent', `document.querySelector('[data-e="where"]').focus()`, '.evform .sugg .sg', 700],
+  [
+    'room recent rows',
+    `const r = [...document.querySelectorAll('.evform .sugg .sg')]; if (r.length !== 1 || !r[0].textContent.includes('U357') || document.querySelector('.evform .sugg .sg.on')) throw new Error('recent: ' + r.map((x) => x.textContent).join(' | '))`,
+  ],
   [
     'room fresh ask',
     `window.__roomAsks = 0; __type('[data-e="when"]', 'all day'); __type('[data-e="where"]', 'u35')`,
@@ -483,6 +489,15 @@ const STEPS: [string, string, string?, number?][] = [
   [
     'room local done',
     `__key('Escape'); localStorage.setItem('dude:events', JSON.stringify(JSON.parse(localStorage.getItem('dude:events')).filter((x) => x.id !== 'evlocal')))`,
+    undefined,
+    300,
+  ],
+  // one letter is enough; a room with a word starting with it comes first, before a free one that only holds it
+  ['room letter form', `__key('b')`, '[data-e="title"]', 300],
+  ['room letter', `__type('[data-e="when"]', 'all day'); __type('[data-e="where"]', 'd')`, '.evform .sugg .sg', 700],
+  [
+    'room letter first',
+    `const r = [...document.querySelectorAll('.evform .sugg .sg')].map((x) => x.textContent); if (r.length !== 3 || !r[0].includes('Dipoli') || !r[1].includes('U357') || !r[1].includes('free.') || !r[2].includes('busy.')) throw new Error('rows: ' + r.join(' | ')); __key('Escape'); __key('Escape')`,
     undefined,
     300,
   ],

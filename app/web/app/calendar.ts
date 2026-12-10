@@ -3,7 +3,7 @@
 // refreshed when older than 5 minutes; your local events show too.
 
 import { onSettled } from 'solid-js';
-import type { Answer, Backend, EventInput, Invite, ShowAs } from '../api.ts';
+import type { Answer, Backend, EventInput, Invite, Person, ShowAs } from '../api.ts';
 import { dropsRoom } from '../search.ts';
 import { parseWhen, snapDay } from '../when.ts';
 import { act } from './actions.ts';
@@ -142,6 +142,14 @@ export async function connectCalendar() {
 /** events kept here (when no calendar is linked) */
 export const events = () => LS.get<CalItem[]>('events', []);
 
+/** rooms booked from here, newest first, per account: an empty where offers them */
+export const recentRooms = () => LS.get<Person[]>(`rooms:${meAddr()}`, []);
+
+function rememberRoom(r: Person) {
+  const a = r.address.toLowerCase();
+  LS.set(`rooms:${meAddr()}`, [r, ...recentRooms().filter((x) => x.address.toLowerCase() !== a)].slice(0, 8));
+}
+
 export function eventDialog(at: { start?: number; end?: number } = {}) {
   const t = S.screen === 'thread' ? S.open : null;
   const guests = new Set<string>();
@@ -234,6 +242,9 @@ export async function saveEvent() {
     guests: f.guests.match(/[^\s<>,;"]+@[^\s<>,;"]+/g) || [],
   };
   const roomChanged = (f.room?.address || '').toLowerCase() !== (f.roomWas?.email || '').toLowerCase();
+  if (f.room) {
+    rememberRoom(f.room);
+  }
   S.eventForm = null;
   S.calDay = dayStart(ev.start);
   M.calScroll = undefined;
