@@ -384,7 +384,7 @@ async function run(name: string, args: unknown[]) {
   try {
     return await h(...args);
   } catch (e) {
-    if (!['calEvents', 'meeting', 'people', 'contacts'].includes(name)) {
+    if (!['calEvents', 'meeting', 'people', 'contacts', 'calRooms', 'calRoomsFree'].includes(name)) {
       logError(name, e);
     }
     const a = accounts[0];

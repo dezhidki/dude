@@ -287,6 +287,10 @@ assert.deepStrictEqual(
   calls = 0;
   await rooms(acct('out@example.edu'));
   assert.strictEqual(calls, 3); // asked again: no memory entry was left
+
+  // a file that can't be removed never stops a sign-out
+  fs.mkdirSync(fileOf('stuck@example.edu'));
+  assert.doesNotThrow(() => dropRooms('stuck@example.edu'));
   globalThis.fetch = keep;
 }
 

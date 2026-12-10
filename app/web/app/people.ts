@@ -11,9 +11,10 @@ import { B, change, fold, M, S } from './core.ts';
 
 let contactList: Contact[] | null = null,
   contactsAsked = false,
-  rooms: { for: string; list: Person[] } | null = null, // for an account: sign-out keeps the window
+  rooms: { for: string; list: Person[] } | null = null, // for an account and calendar link: sign-out keeps the window
   roomsAsked: string | null = null,
   lastAsk = '', // the rooms and time free/busy was last asked for
+  lastForm: typeof S.eventForm = null, // the event form the free/busy answers are for
   suggTimer: ReturnType<typeof setTimeout> | undefined;
 /** the rooms' free/busy answers, by `address|start|end` */
 const roomFree = new Map<string, 'free' | 'busy'>();
@@ -168,15 +169,24 @@ export function suggest(el: HTMLInputElement | HTMLTextAreaElement) {
 export function roomSuggest(el: HTMLInputElement) {
   const f = S.eventForm,
     q = el.value.trim();
-  if (!B.calRooms || !f || q.length < 3 || (f.room && el.value === f.room.name)) {
-    return closeSugg(); // a room just taken: its name is the text, nothing more to offer
+  if (f !== lastForm) {
+    lastForm = f; // a new form asks afresh: a room booked since then reads busy
+    roomFree.clear();
+    lastAsk = '';
   }
-  const me = S.account?.email ?? '';
+  if (!B.calRooms || !f || (f.id && !f.server) || q.length < 3 || (f.room && el.value === f.room.name)) {
+    return closeSugg(); // an event kept here books nothing; a room just taken: its name is the text
+  }
+  // per account and calendar link: a list asked before Connect Calendar is empty
+  const me = `${S.account?.email ?? ''}|${!!S.cal.status?.connected}`;
   if (rooms?.for !== me) {
     if (roomsAsked !== me) {
       roomsAsked = me;
       B.calRooms()
         .then((list) => {
+          if (roomsAsked !== me) {
+            return; // another account or calendar link since: its own ask is under way
+          }
           rooms = { for: me, list };
           if (document.activeElement === el) {
             change(() => roomSuggest(el));

@@ -3,7 +3,7 @@
 import { onSettled } from 'solid-js';
 import type { Answer, Provider } from '../api.ts';
 import { DemoBackend } from '../demo.ts';
-import { keepsRoom } from '../search.ts';
+import { dropsRoom } from '../search.ts';
 import { dayKey } from '../todos.ts';
 import { act, closeSearch, openSearch, pick, runSearch, switchSplit, toggle, undo } from './actions.ts';
 import {
@@ -318,7 +318,11 @@ function onInput(e: Event) {
     scheduleDraftSave();
     S.composer[el.dataset.c as 'to' | 'cc' | 'bcc' | 'subject' | 'text' | 'quote'] = el.value;
   } else if (el.dataset.e && S.eventForm) {
+    const was = S.eventForm.where;
     S.eventForm[el.dataset.e as 'title' | 'when' | 'where' | 'notes' | 'guests'] = el.value;
+    if (el.dataset.e === 'where' && S.eventForm.room && dropsRoom(was, el.value, S.eventForm.room)) {
+      S.eventForm.room = null; // the where no longer names it, or is empty
+    }
     S.eventForm.dirty = true;
     if (el.dataset.e === 'guests') {
       S.eventForm.guestsTouched = true;
@@ -349,9 +353,6 @@ function onInput(e: Event) {
   } else if (el.dataset.a === 'sq') {
     searchSuggest(el as HTMLInputElement);
   } else if (el.dataset.e === 'where' && S.eventForm) {
-    if (S.eventForm.room && !keepsRoom(el.value, S.eventForm.room)) {
-      S.eventForm.room = null; // the where no longer names it
-    }
     roomSuggest(el);
   }
 }

@@ -2,7 +2,7 @@
 import assert from 'node:assert';
 import type { Thread } from '../../web/api.ts';
 import { DemoBackend } from '../../web/demo.ts';
-import { completions, keepsRoom, matchQuery, matchRooms } from '../../web/search.ts';
+import { completions, dropsRoom, keepsRoom, matchQuery, matchRooms } from '../../web/search.ts';
 
 const maya = {
   from: { name: 'Maya Lindqvist', address: 'maya@cs.example.edu' },
@@ -187,4 +187,11 @@ assert.strictEqual(keepsRoom('Main, U356 (Seminar) [24] – bring laptop', rs[0]
 assert.strictEqual(keepsRoom('main, u356 (seminar) [24]', rs[0]), true);
 assert.strictEqual(keepsRoom('Zoom', rs[0]), false);
 assert.strictEqual(keepsRoom('', rs[0]), false);
+// an edit of where frees the room only when the text named it and no longer does, or is empty
+const u356 = 'Main, U356 (Seminar) [24]';
+assert.strictEqual(dropsRoom(u356, 'Zoom', rs[0]), true); // another place
+assert.strictEqual(dropsRoom(u356, 'Main, U356 (Seminar) [2', rs[0]), true); // mid-name
+assert.strictEqual(dropsRoom(u356, `${u356} – laptop`, rs[0]), false);
+assert.strictEqual(dropsRoom('Room B204', 'Room B204, 2nd floor', rs[0]), false); // never named: an Outlook booking stays
+assert.strictEqual(dropsRoom('Room B204', '  ', rs[0]), true); // cleared
 console.log('search ok');

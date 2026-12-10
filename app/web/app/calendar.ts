@@ -4,6 +4,7 @@
 
 import { onSettled } from 'solid-js';
 import type { Answer, Backend, EventInput, Invite, ShowAs } from '../api.ts';
+import { dropsRoom } from '../search.ts';
 import { parseWhen, snapDay } from '../when.ts';
 import { act } from './actions.ts';
 import { isGmail } from './commands.ts';
@@ -367,7 +368,8 @@ export async function openEvent(id: string) {
     S.pane = 'calendar';
   }
   render();
-  const f = S.eventForm;
+  const f = S.eventForm,
+    whereAt = f.where;
   if (!x.server || !B.calDetail) {
     return;
   }
@@ -377,7 +379,8 @@ export async function openEvent(id: string) {
       return;
     }
     const orgMail = String(d.organizer?.email || '').toLowerCase();
-    const roomWas = (d.attendees || []).find((a) => a.room);
+    const roomWas = (d.attendees || []).find((a) => a.room),
+      room = roomWas && { name: roomWas.name, address: roomWas.email };
     const others = (d.attendees || []).filter(
       (a) =>
         !a.room &&
@@ -391,8 +394,9 @@ export async function openEvent(id: string) {
       f.attendees = d.attendees;
       f.loaded = true;
       f.roomWas = roomWas;
-      if (f.room === undefined && roomWas) {
-        f.room = { name: roomWas.name, address: roomWas.email };
+      // where typed in before this came: keep the room only as an edit then would have
+      if (f.room === undefined && room && (f.where === whereAt || !dropsRoom(whereAt, f.where, room))) {
+        f.room = room;
       }
       if (!f.guestsTouched) {
         f.guests = readOnly ? others.map((a) => a.name || a.email).join(', ') : others.map((a) => a.email).join(', ');

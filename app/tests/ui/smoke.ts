@@ -369,6 +369,10 @@ const STEPS: [string, string, string?, number?][] = [
     `__key('ArrowUp'); __key('Enter'); if (__val('[data-e="where"]') !== 'Main building, U357 (Studio) [8]') throw new Error('where: ' + __val('[data-e="where"]'))`,
   ],
   ['room list closed', `if (document.querySelector('.evform .sugg')) throw new Error('list open after a pick')`],
+  [
+    'room other place',
+    `if (!document.querySelector('.evroom')) throw new Error('no room line'); __type('[data-e="where"]', 'Zoom'); if (document.querySelector('.evroom')) throw new Error('room kept for another place')`,
+  ],
   // the same rooms and time are asked once, even when the answer left a room out
   ['room ask', `window.__roomAsks = 0; __type('[data-e="where"]', 'dipoli')`, '.evform .sugg .sg', 700],
   [
@@ -405,6 +409,19 @@ const STEPS: [string, string, string?, number?][] = [
     undefined,
     500,
   ],
+  // where changed before the event's details came: the room no longer named is not put back
+  [
+    'room race',
+    `[...document.querySelectorAll('.cal-chip')].find((c) => c.textContent === 'Room test').click(); __type('[data-e="where"]', 'Zoom')`,
+    '[data-e="where"]',
+    500,
+  ],
+  [
+    'room race none',
+    `if (document.querySelector('.evroom')) throw new Error('room back: ' + document.querySelector('.evroom').textContent); __key('Escape')`,
+    undefined,
+    300,
+  ],
   [
     'room reopen',
     `[...document.querySelectorAll('.cal-chip')].find((c) => c.textContent === 'Room test').click()`,
@@ -434,6 +451,38 @@ const STEPS: [string, string, string?, number?][] = [
   [
     'room gone',
     `if (document.querySelector('.evroom')) throw new Error('room still booked'); __key('Escape')`,
+    undefined,
+    300,
+  ],
+  // a new form asks free/busy afresh (a room booked since reads busy); an event kept here offers no rooms
+  [
+    'room fresh form',
+    `const d = new Date(); d.setHours(0, 0, 0, 0); localStorage.setItem('dude:events', JSON.stringify([...JSON.parse(localStorage.getItem('dude:events') || '[]'), { id: 'evlocal', title: 'Local room', start: d.getTime(), end: d.getTime() + 864e5, allDay: true, where: '', notes: '', guests: [] }])); __key('b')`,
+    '[data-e="title"]',
+    300,
+  ],
+  [
+    'room fresh ask',
+    `window.__roomAsks = 0; __type('[data-e="when"]', 'all day'); __type('[data-e="where"]', 'u35')`,
+    '.evform .sugg .sg',
+    700,
+  ],
+  [
+    'room fresh asked',
+    `if (window.__roomAsks !== 1) throw new Error('asks: ' + window.__roomAsks); __key('Escape'); __key('Escape')`,
+    undefined,
+    300,
+  ],
+  [
+    'room local',
+    `[...document.querySelectorAll('.cal-chip')].find((c) => c.textContent === 'Local room').click()`,
+    '[data-e="where"]',
+    300,
+  ],
+  ['room local none', `__type('[data-e="where"]', 'u35')`, '.evform:not(:has(.sugg))', 700],
+  [
+    'room local done',
+    `__key('Escape'); localStorage.setItem('dude:events', JSON.stringify(JSON.parse(localStorage.getItem('dude:events')).filter((x) => x.id !== 'evlocal')))`,
     undefined,
     300,
   ],

@@ -160,4 +160,8 @@ function matchRooms(rooms: Person[], q: string, max = 8): Person[] {
 /** the where text still names the room */
 const keepsRoom = (where: string, room: Person) => !!room.name && fold(where).includes(fold(room.name));
 
-export { completions, keepsRoom, matchQuery, matchRooms };
+/** an edit of where frees the room: the text named it and no longer does, or is empty */
+const dropsRoom = (was: string, now: string, room: Person) =>
+  !now.trim() || (keepsRoom(was, room) && !keepsRoom(now, room));
+
+export { completions, dropsRoom, keepsRoom, matchQuery, matchRooms };

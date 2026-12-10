@@ -506,9 +506,11 @@ export function dropRooms(email: string): void {
   roomsMem.delete(key);
   roomsBusy.delete(key);
   const f = roomsFile(key);
-  if (f) {
-    fs.rmSync(f, { force: true });
-  }
+  try {
+    if (f) {
+      fs.rmSync(f, { force: true });
+    }
+  } catch {} // as mail.dropCache: a file that won't go never stops a sign-out
 }
 
 // Which rooms are busy over [start, end)? The reply has no prefixes, so tag() does not apply.
