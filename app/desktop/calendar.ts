@@ -96,6 +96,9 @@ const refused = (msg: string) => Object.assign(new Error(msg), { authenticationF
 const attendeesXml = (guests: string[]) =>
   `<t:RequiredAttendees>${guests.map((g) => `<t:Attendee><t:Mailbox><t:EmailAddress>${x(g)}</t:EmailAddress></t:Mailbox></t:Attendee>`).join('')}</t:RequiredAttendees>`;
 
+const resourcesXml = (room: { address: string }) =>
+  `<t:Resources><t:Attendee><t:Mailbox><t:EmailAddress>${x(room.address)}</t:EmailAddress></t:Mailbox></t:Attendee></t:Resources>`;
+
 const tag = (xml: string, name: string) => {
   const m = new RegExp(`<t:${name}(?:\\s[^>]*)?>([\\s\\S]*?)</t:${name}>`).exec(xml);
   return m ? unx(m[1]) : '';
@@ -243,10 +246,10 @@ export async function create(acct: Acct, ev: EventInput): Promise<{ id: string }
   if (!acct.cal) {
     throw new Error('CAL_NOT_CONNECTED');
   }
-  const att = ev.guests.length ? attendeesXml(ev.guests) : '';
+  const att = (ev.guests.length ? attendeesXml(ev.guests) : '') + (ev.room ? resourcesXml(ev.room) : '');
   const xml = await ews(
     acct,
-    `<m:CreateItem SendMeetingInvitations="${ev.guests.length ? 'SendToAllAndSaveCopy' : 'SendToNone'}"><m:SavedItemFolderId><t:DistinguishedFolderId Id="calendar"/></m:SavedItemFolderId><m:Items>
+    `<m:CreateItem SendMeetingInvitations="${ev.guests.length || ev.room ? 'SendToAllAndSaveCopy' : 'SendToNone'}"><m:SavedItemFolderId><t:DistinguishedFolderId Id="calendar"/></m:SavedItemFolderId><m:Items>
     <t:CalendarItem><t:Subject>${x(ev.title)}</t:Subject><t:Body BodyType="Text">${x(ev.notes || '')}</t:Body><t:Start>${iso(ev.start)}</t:Start><t:End>${iso(ev.end)}</t:End><t:IsAllDayEvent>${!!ev.allDay}</t:IsAllDayEvent>${ev.showAs ? `<t:LegacyFreeBusyStatus>${SHOW[ev.showAs]}</t:LegacyFreeBusyStatus>` : ''}${ev.where ? `<t:Location>${x(ev.where)}</t:Location>` : ''}${att}${ev.allDay ? ewsZone('StartTimeZone', ev.start) + ewsZone('EndTimeZone', ev.end) : ''}</t:CalendarItem>
     </m:Items></m:CreateItem>`,
   );
@@ -613,11 +616,16 @@ export async function detail(acct: Acct, id: string): Promise<CalDetail | null> 
   if (!m) {
     return null;
   }
+  const inRooms = [...tag(xml, 'Resources').matchAll(/<t:EmailAddress>([^<]*)<\/t:EmailAddress>/g)].map((a) =>
+    unx(a[1]).toLowerCase(),
+  );
   // parseMeeting always fills both
   return {
     notes: tag(xml, 'Body').trim(),
     organizer: m.organizer as CalDetail['organizer'],
-    attendees: m.attendees as Guest[],
+    attendees: (m.attendees as Guest[]).map((a) =>
+      inRooms.includes(a.email.toLowerCase()) ? { ...a, room: true } : a,
+    ),
   };
 }
 
@@ -684,6 +692,9 @@ export async function update(acct: Acct, id: string, ev: Parameters<Mail['calUpd
     ...(ev.guests
       ? [guests.length ? set('calendar:RequiredAttendees', attendeesXml(guests)) : del('calendar:RequiredAttendees')]
       : []),
+    ...(ev.room === undefined
+      ? []
+      : [ev.room ? set('calendar:Resources', resourcesXml(ev.room)) : del('calendar:Resources')]),
   ];
   await ews(
     acct,

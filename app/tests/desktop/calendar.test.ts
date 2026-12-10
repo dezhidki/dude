@@ -16,6 +16,7 @@ const {
   gWhen,
   ewsZone,
   create,
+  detail,
   update,
   remove,
   events,
@@ -364,6 +365,44 @@ assert.deepStrictEqual(
   assert.deepStrictEqual(await roomsFree(ms365, [], start, end), {});
   assert.deepStrictEqual(await roomsFree(goog, ['a@x.fi'], start, end), {});
   assert.strictEqual(n, 0);
+  globalThis.fetch = keep;
+}
+
+// a room: booked on create, set or freed on update; Google ignores it
+{
+  const room = { name: 'U356', address: 'u356@example.edu' };
+  const keep = globalThis.fetch;
+  globalThis.fetch = (async (_u: unknown, o?: RequestInit) => {
+    sent = String(o?.body);
+    return new Response(sent.includes('soap:') ? '<t:ItemId Id="X" ChangeKey="Y"/>' : '{"id":"X"}');
+  }) as never;
+  await create(ms365, { title: 'R', guests: [], start: s0, end: e0, room } as never);
+  assert.match(sent, /SendMeetingInvitations="SendToAllAndSaveCopy"/);
+  assert.match(
+    sent,
+    /<t:Resources><t:Attendee><t:Mailbox><t:EmailAddress>u356@example\.edu<\/t:EmailAddress><\/t:Mailbox><\/t:Attendee><\/t:Resources>/,
+  );
+  await create(ms365, { title: 'R', guests: [], start: s0, end: e0 } as never);
+  assert.match(sent, /SendToNone/);
+  assert.ok(!sent.includes('Resources'));
+  await update(ms365, 'X', { ...day, room } as never);
+  assert.match(sent, /<t:SetItemField><t:FieldURI FieldURI="calendar:Resources"\/><t:CalendarItem><t:Resources>/);
+  await update(ms365, 'X', { ...day, room: null } as never);
+  assert.match(sent, /<t:DeleteItemField><t:FieldURI FieldURI="calendar:Resources"\/>/);
+  await update(ms365, 'X', day as never);
+  assert.ok(!sent.includes('calendar:Resources'));
+  await create(goog, { ...day, room } as never);
+  assert.ok(!sent.includes('u356'));
+  // detail marks the attendees that sit in Resources
+  globalThis.fetch = (async () =>
+    new Response(
+      `<m:Items><t:CalendarItem><t:ItemId Id="D1"/><t:Subject>S</t:Subject><t:Start>2026-11-24T09:00:00Z</t:Start><t:End>2026-11-24T10:00:00Z</t:End><t:Organizer><t:Mailbox><t:Name>Me</t:Name><t:EmailAddress>me@example.edu</t:EmailAddress></t:Mailbox></t:Organizer><t:RequiredAttendees><t:Attendee><t:Mailbox><t:Name>Nieminen Oskari</t:Name><t:EmailAddress>oskari@example.edu</t:EmailAddress></t:Mailbox><t:ResponseType>Accept</t:ResponseType></t:Attendee></t:RequiredAttendees><t:Resources><t:Attendee><t:Mailbox><t:Name>U356</t:Name><t:EmailAddress>u356@example.edu</t:EmailAddress></t:Mailbox><t:ResponseType>Decline</t:ResponseType></t:Attendee></t:Resources></t:CalendarItem></m:Items>`,
+    )) as never;
+  const d = await detail(ms365, 'D1');
+  assert.deepStrictEqual(d?.attendees, [
+    { name: 'Nieminen Oskari', email: 'oskari@example.edu', status: 'ACCEPTED' },
+    { name: 'U356', email: 'u356@example.edu', status: 'DECLINED', room: true },
+  ]);
   globalThis.fetch = keep;
 }
 

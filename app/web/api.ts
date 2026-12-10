@@ -28,6 +28,8 @@ export interface Guest {
   name: string;
   email: string;
   status: string;
+  /** a room (Resources), not a person */
+  room?: boolean;
 }
 
 export interface Account {
@@ -175,6 +177,8 @@ export interface EventInput {
   /** update(): who was invited before, with their answers */
   attendees?: Guest[];
   showAs?: ShowAs;
+  /** a room to book: create books it; update: undefined leaves it, null frees it */
+  room?: Person | null;
 }
 
 /** an event in the week view */
