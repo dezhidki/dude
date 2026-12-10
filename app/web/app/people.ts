@@ -206,10 +206,15 @@ export function roomSuggest(el: HTMLInputElement) {
         return { label: r.name, hint: v ? `${v}.` : '', insert: r.name, room: r };
       })
       .sort((a, b) => rank(a) - rank(b));
+  // the highlighted room, by address: never another room by place
+  const follow = (l: { room: Person }[]) => {
+    const h = S.sugg?.el === el ? S.sugg.items[S.sugg.i] : undefined,
+      at = h && 'insert' in h ? h.room?.address : undefined;
+    return at ? l.findIndex((x) => x.room.address === at) : -1;
+  };
   const items = rows();
-  // nothing highlighted at first: Enter or Tab take a room only once ↑ ↓ pick it
-  const i = S.sugg && S.sugg.el === el ? Math.min(S.sugg.i, items.length - 1) : -1;
-  S.sugg = { el, start: 0, end: el.value.length, items, i };
+  // nothing highlighted at first, nor once the room is gone: Enter or Tab take a room only once ↑ ↓ pick it
+  S.sugg = { el, start: 0, end: el.value.length, items, i: follow(items) };
   clearTimeout(suggTimer);
   const addrs = (l: (Person | Hint)[]) =>
     l
@@ -240,12 +245,11 @@ export function roomSuggest(el: HTMLInputElement) {
     if (document.activeElement !== el || !sg || sg.el !== el || addrs(sg.items) !== addrs(shown)) {
       return; // late: the rows changed
     }
-    const on = sg.items[sg.i],
-      at = on && 'insert' in on ? on.room?.address : undefined,
-      again = rows();
+    const again = rows(),
+      i = follow(again);
     change(() => {
       sg.items = again;
-      sg.i = at ? again.findIndex((h) => h.room.address === at) : sg.i; // the same room stays picked
+      sg.i = i;
     });
   }, 300);
 }

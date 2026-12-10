@@ -382,6 +382,18 @@ const STEPS: [string, string, string?, number?][] = [
     `if (window.__roomAsks !== 1) throw new Error('asked again: ' + window.__roomAsks); __key('Escape')`,
     '.evform:not(:has(.sugg))',
   ],
+  // typing on: the highlight stays on its room, and is gone when that room is
+  ['room follow', `__type('[data-e="where"]', 'main'); __key('ArrowDown')`, '.evform .sugg .sg.on'],
+  [
+    'room follow gone',
+    `if (!document.querySelector('.evform .sugg .sg.on').textContent.includes('U357')) throw new Error('not U357'); __type('[data-e="where"]', 'main seminar')`,
+    '.evform .sugg .sg',
+  ],
+  [
+    'room follow none',
+    `const on = document.querySelector('.evform .sugg .sg.on'); if (on) throw new Error('highlight moved to ' + on.textContent); __key('Escape')`,
+    '.evform:not(:has(.sugg))',
+  ],
   ['room close', `__key('Escape')`],
   ['mail again', `__key('1')`, '.row', 300],
   ['board', `__key('3')`, '.tb-col.today', 400],
