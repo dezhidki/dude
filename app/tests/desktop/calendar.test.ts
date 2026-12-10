@@ -176,18 +176,24 @@ assert.deepStrictEqual(
   setRoomsDir(dir);
   const file = path.join(dir, 'rooms-me@example.edu.json');
   let calls = 0,
-    failLists = false;
+    failLists = false,
+    failB = false,
+    gate: Promise<void> | null = null;
   const room = (n: string, a: string) =>
     `<t:Room><t:Id><t:Name>${n}</t:Name><t:EmailAddress>${a}</t:EmailAddress></t:Id></t:Room>`;
   globalThis.fetch = (async (_u: unknown, o?: RequestInit) => {
     calls++;
     const b = String(o?.body);
+    await gate;
     if (b.includes('GetRoomLists')) {
       return failLists
         ? new Response('', { status: 500 })
         : new Response(
             '<t:Address><t:Name>A</t:Name><t:EmailAddress>a@example.edu</t:EmailAddress></t:Address><t:Address><t:Name>B</t:Name><t:EmailAddress>b@example.edu</t:EmailAddress></t:Address>',
           );
+    }
+    if (failB && b.includes('>b@example.edu<')) {
+      return new Response('', { status: 500 });
     }
     return new Response(
       b.includes('>a@example.edu<')
@@ -214,6 +220,70 @@ assert.deepStrictEqual(
   assert.deepStrictEqual(await rooms(goog), []);
   assert.deepStrictEqual(await rooms({ ...(ms365 as object), cal: null } as never), []);
   assert.strictEqual(calls, 0);
+  // other accounts, so memory from the run above is not shared
+  const acct = (email: string) => ({ ...(ms365 as object), email }) as never;
+  const fileOf = (email: string) => path.join(dir, `rooms-${email}.json`);
+  const names = async (a: never) => (await rooms(a)).map((r) => r.address);
+
+  // a cold start reads a fresh file, no call
+  fs.writeFileSync(
+    fileOf('cold@example.edu'),
+    JSON.stringify({ at: Date.now(), rooms: [{ name: 'X', address: 'x@e.edu' }] }),
+  );
+  calls = 0;
+  assert.deepStrictEqual(await names(acct('cold@example.edu')), ['x@e.edu']);
+  assert.strictEqual(calls, 0);
+
+  // a day-old file is answered at once and refreshed behind
+  const old = { at: Date.now() - 25 * 3600e3, rooms: [{ name: 'Old', address: 'old@e.edu' }] };
+  fs.writeFileSync(fileOf('stale@example.edu'), JSON.stringify(old));
+  calls = 0;
+  assert.deepStrictEqual(await names(acct('stale@example.edu')), ['old@e.edu']);
+  for (let i = 0; i < 50 && calls < 3; i++) {
+    await new Promise((r) => setTimeout(r, 10));
+  }
+  await new Promise((r) => setTimeout(r, 20));
+  assert.strictEqual(calls, 3);
+  assert.deepStrictEqual(await names(acct('stale@example.edu')), [
+    'u356@example.edu',
+    'u357@example.edu',
+    'u358@example.edu',
+  ]);
+  assert.ok(JSON.parse(fs.readFileSync(fileOf('stale@example.edu'), 'utf8')).at > old.at);
+
+  // one list failing: the rest is kept in memory only
+  failB = true;
+  calls = 0;
+  assert.deepStrictEqual(await names(acct('part@example.edu')), ['u356@example.edu', 'u357@example.edu']);
+  assert.ok(!fs.existsSync(fileOf('part@example.edu')));
+  await rooms(acct('part@example.edu'));
+  assert.strictEqual(calls, 3);
+  failB = false;
+
+  // callers at the same time share one load
+  calls = 0;
+  await Promise.all([
+    rooms(acct('same@example.edu')),
+    rooms(acct('same@example.edu')),
+    rooms(acct('same@example.edu')),
+  ]);
+  assert.strictEqual(calls, 3);
+
+  // signing out during a load: nothing cached, no file
+  let open!: () => void;
+  gate = new Promise<void>((r) => {
+    open = r;
+  });
+  const slow = rooms(acct('out@example.edu'));
+  await new Promise((r) => setTimeout(r, 10));
+  dropRooms('out@example.edu');
+  open();
+  gate = null;
+  await slow;
+  assert.ok(!fs.existsSync(fileOf('out@example.edu')));
+  calls = 0;
+  await rooms(acct('out@example.edu'));
+  assert.strictEqual(calls, 3); // asked again: no memory entry was left
   globalThis.fetch = keep;
 }
 

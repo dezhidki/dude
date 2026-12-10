@@ -408,6 +408,7 @@ const ROOMS_FRESH = 24 * 3600e3;
 let roomsDir = '';
 const roomsMem = new Map<string, Rooms>();
 const roomsBusy = new Map<string, Promise<Rooms>>();
+const roomsGen = new Map<string, number>(); // bumped by dropRooms: a load started before it caches nothing
 
 export function setRoomsDir(dir: string): void {
   roomsDir = dir;
@@ -417,6 +418,7 @@ const roomsFile = (email: string) =>
   roomsDir && path.join(roomsDir, `rooms-${email.replace(/[^a-z0-9@._-]/g, '_')}.json`);
 
 async function loadRooms(acct: Acct, key: string): Promise<Rooms> {
+  const gen = roomsGen.get(key) || 0;
   const lists = parseRooms(await ews(acct, '<m:GetRoomLists/>'));
   const byAddr = new Map<string, Person>();
   let whole = true,
@@ -443,6 +445,9 @@ async function loadRooms(acct: Acct, key: string): Promise<Rooms> {
   };
   await Promise.all(Array.from({ length: Math.min(6, lists.length) }, worker));
   const got: Rooms = { at: Date.now(), rooms: [...byAddr.values()].sort((a, b) => a.name.localeCompare(b.name)) };
+  if ((roomsGen.get(key) || 0) !== gen) {
+    return got; // signed out meanwhile
+  }
   roomsMem.set(key, got);
   const f = roomsFile(key);
   if (whole && f) {
@@ -477,8 +482,13 @@ export async function rooms(acct: Acct): Promise<Person[]> {
     return have.rooms;
   }
   if (!busy) {
-    busy = loadRooms(acct, key).finally(() => roomsBusy.delete(key));
-    roomsBusy.set(key, busy);
+    const mine: Promise<Rooms> = loadRooms(acct, key).finally(() => {
+      if (roomsBusy.get(key) === mine) {
+        roomsBusy.delete(key);
+      }
+    });
+    busy = mine;
+    roomsBusy.set(key, mine);
   }
   if (have) {
     busy.catch(() => {}); // stale: answer now, refresh behind
@@ -489,6 +499,7 @@ export async function rooms(acct: Acct): Promise<Person[]> {
 
 export function dropRooms(email: string): void {
   const key = email.toLowerCase();
+  roomsGen.set(key, (roomsGen.get(key) || 0) + 1);
   roomsMem.delete(key);
   roomsBusy.delete(key);
   const f = roomsFile(key);
