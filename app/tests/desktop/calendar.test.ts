@@ -2,13 +2,28 @@
 process.env.TZ = 'Europe/Helsinki'; // before any Date use: the zone asserts are exact
 
 import assert from 'node:assert';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
 import type { Invite } from '../../web/api.ts';
 import { fakeModules } from './fake-modules.ts';
 
 fakeModules({ './oauth.ts': "export const freshToken = async () => 't';" }); // no Electron here
-const { parseEws, parseMeeting, soap, gWhen, ewsZone, create, update, remove, events } = await import(
-  '../../desktop/calendar.ts'
-);
+const {
+  parseEws,
+  parseMeeting,
+  soap,
+  gWhen,
+  ewsZone,
+  create,
+  update,
+  remove,
+  events,
+  parseRooms,
+  setRoomsDir,
+  rooms,
+  dropRooms,
+} = await import('../../desktop/calendar.ts');
 
 const reply = `<m:FindItemResponseMessage ResponseClass="Success"><m:RootFolder><t:Items>
 <t:CalendarItem><t:ItemId Id="AAA=" ChangeKey="x"/><t:Subject>Thesis &amp; sync</t:Subject><t:Start>2026-11-18T12:00:00Z</t:Start><t:End>2026-11-18T12:45:00Z</t:End><t:Location>T2</t:Location><t:IsAllDayEvent>false</t:IsAllDayEvent><t:Organizer><t:Mailbox><t:Name>Maya L</t:Name></t:Mailbox></t:Organizer></t:CalendarItem>
@@ -142,4 +157,64 @@ assert.ok(sent.includes('<t:ItemId Id="AAMk=1"/>'));
 await remove(goog, 'a/b');
 assert.strictEqual(call.method, 'DELETE');
 assert.ok(call.url.endsWith('/a%2Fb?sendUpdates=all'), call.url);
+// rooms: parsed from both replies; listed in parallel, deduplicated, sorted, kept a day in memory and on disk
+assert.deepStrictEqual(
+  parseRooms(
+    '<m:RoomLists><t:Address><t:Name>Main</t:Name><t:EmailAddress>main@example.edu</t:EmailAddress><t:MailboxType>PublicDL</t:MailboxType></t:Address></m:RoomLists>',
+  ),
+  [{ name: 'Main', address: 'main@example.edu' }],
+);
+assert.deepStrictEqual(
+  parseRooms(
+    '<m:Rooms><t:Room><t:Id><t:Name>Main, U356 (Seminar) [24]</t:Name><t:EmailAddress>u356@example.edu</t:EmailAddress></t:Id></t:Room></m:Rooms>',
+  ),
+  [{ name: 'Main, U356 (Seminar) [24]', address: 'u356@example.edu' }],
+);
+{
+  const keep = globalThis.fetch;
+  const dir = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'rooms-')), 'cache');
+  setRoomsDir(dir);
+  const file = path.join(dir, 'rooms-me@example.edu.json');
+  let calls = 0,
+    failLists = false;
+  const room = (n: string, a: string) =>
+    `<t:Room><t:Id><t:Name>${n}</t:Name><t:EmailAddress>${a}</t:EmailAddress></t:Id></t:Room>`;
+  globalThis.fetch = (async (_u: unknown, o?: RequestInit) => {
+    calls++;
+    const b = String(o?.body);
+    if (b.includes('GetRoomLists')) {
+      return failLists
+        ? new Response('', { status: 500 })
+        : new Response(
+            '<t:Address><t:Name>A</t:Name><t:EmailAddress>a@example.edu</t:EmailAddress></t:Address><t:Address><t:Name>B</t:Name><t:EmailAddress>b@example.edu</t:EmailAddress></t:Address>',
+          );
+    }
+    return new Response(
+      b.includes('>a@example.edu<')
+        ? room('U357', 'u357@example.edu') + room('U356', 'u356@example.edu')
+        : room('U356', 'U356@EXAMPLE.EDU') + room('U358', 'u358@example.edu'),
+    );
+  }) as typeof fetch;
+  failLists = true;
+  await assert.rejects(rooms(ms365));
+  assert.ok(!fs.existsSync(file));
+  failLists = false;
+  calls = 0;
+  assert.deepStrictEqual(
+    (await rooms(ms365)).map((r) => r.address.toLowerCase()),
+    ['u356@example.edu', 'u357@example.edu', 'u358@example.edu'],
+  );
+  assert.strictEqual(calls, 3);
+  await rooms(ms365);
+  assert.strictEqual(calls, 3); // cached
+  assert.strictEqual(fs.statSync(file).mode & 0o777, 0o600);
+  dropRooms('me@example.edu');
+  assert.ok(!fs.existsSync(file));
+  calls = 0;
+  assert.deepStrictEqual(await rooms(goog), []);
+  assert.deepStrictEqual(await rooms({ ...(ms365 as object), cal: null } as never), []);
+  assert.strictEqual(calls, 0);
+  globalThis.fetch = keep;
+}
+
 console.log('calendar ok');

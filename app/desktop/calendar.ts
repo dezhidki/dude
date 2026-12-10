@@ -1,6 +1,8 @@
 // Your real calendar. Microsoft 365: Exchange Web Services with Thunderbird's own client and its EWS
 // scope (a separate "connect calendar" sign-in). Google: Calendar API with the calendar scope that
 // Thunderbird's Google sign-in already asks for.
+import fs from 'node:fs';
+import path from 'node:path';
 import type { Answer, CalDetail, CalEvent, EventInput, Guest, Invite, Mail, Ok, Person, ShowAs } from '../web/api.ts';
 import { localDate } from './ics.ts';
 import { type Acct, freshToken, type Login } from './oauth.ts';
@@ -389,6 +391,110 @@ export async function people(acct: Acct, q: string): Promise<Person[]> {
     .map((m) => ({ name: tag(m[1], 'Name'), address: tag(m[1], 'EmailAddress') }))
     .filter((p) => /@/.test(p.address))
     .slice(0, 8);
+}
+
+// ---------- rooms: your organisation's bookable rooms, kept a day (memory and disk) ----------
+export function parseRooms(xml: string): Person[] {
+  return [...xml.matchAll(/<t:(?:Address|Id)>([\s\S]*?)<\/t:(?:Address|Id)>/g)]
+    .map((m) => ({ name: tag(m[1], 'Name'), address: tag(m[1], 'EmailAddress') }))
+    .filter((p) => /@/.test(p.address));
+}
+
+interface Rooms {
+  at: number;
+  rooms: Person[];
+}
+const ROOMS_FRESH = 24 * 3600e3;
+let roomsDir = '';
+const roomsMem = new Map<string, Rooms>();
+const roomsBusy = new Map<string, Promise<Rooms>>();
+
+export function setRoomsDir(dir: string): void {
+  roomsDir = dir;
+}
+
+const roomsFile = (email: string) =>
+  roomsDir && path.join(roomsDir, `rooms-${email.replace(/[^a-z0-9@._-]/g, '_')}.json`);
+
+async function loadRooms(acct: Acct, key: string): Promise<Rooms> {
+  const lists = parseRooms(await ews(acct, '<m:GetRoomLists/>'));
+  const byAddr = new Map<string, Person>();
+  let whole = true,
+    next = 0;
+  const worker = async () => {
+    while (next < lists.length) {
+      const l = lists[next++];
+      try {
+        const got = parseRooms(
+          await ews(
+            acct,
+            `<m:GetRooms><m:RoomList><t:EmailAddress>${x(l.address)}</t:EmailAddress></m:RoomList></m:GetRooms>`,
+          ),
+        );
+        for (const r of got) {
+          if (!byAddr.has(r.address.toLowerCase())) {
+            byAddr.set(r.address.toLowerCase(), r);
+          }
+        }
+      } catch {
+        whole = false;
+      }
+    }
+  };
+  await Promise.all(Array.from({ length: Math.min(6, lists.length) }, worker));
+  const got: Rooms = { at: Date.now(), rooms: [...byAddr.values()].sort((a, b) => a.name.localeCompare(b.name)) };
+  roomsMem.set(key, got);
+  const f = roomsFile(key);
+  if (whole && f) {
+    try {
+      fs.mkdirSync(roomsDir, { recursive: true, mode: 0o700 });
+      fs.writeFileSync(`${f}.tmp`, JSON.stringify(got), { mode: 0o600 });
+      fs.renameSync(`${f}.tmp`, f);
+    } catch {}
+  }
+  return got;
+}
+
+// Every room of every room list, by name (Microsoft, calendar connected); [] otherwise.
+export async function rooms(acct: Acct): Promise<Person[]> {
+  if (acct.provider !== 'microsoft' || !acct.cal) {
+    return [];
+  }
+  const key = acct.email.toLowerCase();
+  let have = roomsMem.get(key);
+  if (!have) {
+    const f = roomsFile(key);
+    try {
+      const j = JSON.parse(fs.readFileSync(f as string, 'utf8')) as Rooms;
+      if (typeof j.at === 'number' && Array.isArray(j.rooms)) {
+        have = j;
+        roomsMem.set(key, j);
+      }
+    } catch {}
+  }
+  let busy = roomsBusy.get(key);
+  if (have && Date.now() - have.at < ROOMS_FRESH) {
+    return have.rooms;
+  }
+  if (!busy) {
+    busy = loadRooms(acct, key).finally(() => roomsBusy.delete(key));
+    roomsBusy.set(key, busy);
+  }
+  if (have) {
+    busy.catch(() => {}); // stale: answer now, refresh behind
+    return have.rooms;
+  }
+  return (await busy).rooms;
+}
+
+export function dropRooms(email: string): void {
+  const key = email.toLowerCase();
+  roomsMem.delete(key);
+  roomsBusy.delete(key);
+  const f = roomsFile(key);
+  if (f) {
+    fs.rmSync(f, { force: true });
+  }
 }
 
 // ---------- one event: read, change, delete ----------

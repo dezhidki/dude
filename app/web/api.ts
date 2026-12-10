@@ -257,6 +257,8 @@ export interface Mail {
   act(t: Thread, action: Action, folder?: string): Promise<Thread>;
   contacts(): Promise<Contact[]>;
   people(q: string): Promise<Person[]>;
+  /** your organisation's rooms (Microsoft 365, calendar connected), else none */
+  calRooms(): Promise<Person[]>;
   send(msg: OutMsg): Promise<Ok>;
   invite(ev: EventInput): Promise<Ok>;
   saveDraft(msg: OutMsg): Promise<{ uid: number | null }>;

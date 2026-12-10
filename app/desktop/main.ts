@@ -125,6 +125,7 @@ function notify({ title, body, id }: Note) {
 
 const store = () => path.join(app.getPath('userData'), 'accounts.json');
 mail.setCacheDir(path.join(app.getPath('userData'), 'mailcache'));
+calendar.setRoomsDir(path.join(app.getPath('userData'), 'mailcache'));
 local.setDir(path.join(app.getPath('userData'), 'search'));
 
 // Tokens are kept encrypted with the system keychain when one is available.
@@ -181,6 +182,7 @@ const handlers = {
     mail.unwatch(email);
     mail.forget(email);
     mail.dropCache(email);
+    calendar.dropRooms(email);
     accounts = accounts.filter((a) => a.email !== email);
     saveAccounts(accounts);
   },
@@ -213,6 +215,7 @@ const handlers = {
       return [];
     }
   },
+  calRooms: async () => calendarCall((a) => calendar.rooms(a)),
   send: (msg) => persistAfter(mail.send(active(), msg)),
   invite: (ev) => persistAfter(mail.invite(active(), ev)),
   saveDraft: (msg) => persistAfter(mail.saveDraft(active(), msg)),
@@ -341,6 +344,7 @@ const LOCAL = new Set([
   'calDelete',
   'meeting',
   'people',
+  'calRooms',
 ]);
 
 const NO_RESEND = new Set(['send', 'invite', 'saveDraft', 'rsvp']); // never risk sending twice after a dropped line

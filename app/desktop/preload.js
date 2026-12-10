@@ -28,6 +28,7 @@ contextBridge.exposeInMainWorld(
     contacts: () => call('contacts'),
     listCached: (view) => call('listCached', view),
     people: (q) => call('people', q),
+    calRooms: () => call('calRooms'),
     send: (msg) => call('send', msg),
     invite: (ev) => call('invite', ev),
     saveDraft: (msg) => call('saveDraft', msg),
