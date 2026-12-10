@@ -19,6 +19,12 @@ import { press } from './events.ts';
 import { ic } from './icons.tsx';
 import { render, Sugg } from './render.tsx';
 
+const ROOM_SAID: Record<string, string> = {
+  ACCEPTED: 'room accepted.',
+  DECLINED: 'room declined.',
+  TENTATIVE: 'room maybe.',
+};
+
 export const HPX = 44; // one hour, in pixels
 
 export const addDays = (t: number, n: number) => {
@@ -540,6 +546,13 @@ function EvForm() {
             <input data-e="where" value={f().where ?? ''} placeholder="where" />
             <Sugg field="where" />
           </label>
+          {f().room ? (
+            <div class="evparsed evroom">
+              {f().roomWas && f().roomWas?.email.toLowerCase() === f().room?.address.toLowerCase()
+                ? ROOM_SAID[f().roomWas?.status ?? ''] || 'room no answer yet.'
+                : 'room books on save.'}
+            </div>
+          ) : null}
           {/* biome-ignore lint/a11y/useSemanticElements: one Tab stop for the row; a fieldset brings its own border and padding */}
           <div class="evrow evshow" tabindex="0" data-e="show" role="group" aria-label="Show as" title="Show As (← →)">
             <span>

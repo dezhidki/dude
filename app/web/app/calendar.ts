@@ -232,6 +232,7 @@ export async function saveEvent() {
     notes: f.notes,
     guests: f.guests.match(/[^\s<>,;"]+@[^\s<>,;"]+/g) || [],
   };
+  const roomChanged = (f.room?.address || '').toLowerCase() !== (f.roomWas?.email || '').toLowerCase();
   S.eventForm = null;
   S.calDay = dayStart(ev.start);
   M.calScroll = undefined;
@@ -256,6 +257,7 @@ export async function saveEvent() {
         notes: f.loaded || f.notesTouched ? ev.notes : undefined, // never loaded (slow or failed): the server keeps its notes
         guests: f.guestsTouched ? ev.guests : undefined,
         attendees: f.attendees,
+        room: roomChanged ? (f.room ?? null) : undefined,
       });
       toast('event changed.');
     } catch (e) {
@@ -272,7 +274,7 @@ export async function saveEvent() {
     // straight into your real calendar; the calendar service sends the invitations
     render();
     try {
-      await B.calCreate(ev);
+      await B.calCreate(f.room ? { ...ev, room: f.room } : ev);
       void ensureCalDay(true);
       toast(
         ev.guests.length
@@ -375,8 +377,12 @@ export async function openEvent(id: string) {
       return;
     }
     const orgMail = String(d.organizer?.email || '').toLowerCase();
+    const roomWas = (d.attendees || []).find((a) => a.room);
     const others = (d.attendees || []).filter(
-      (a) => String(a.email).toLowerCase() !== meAddr() && (!readOnly || String(a.email).toLowerCase() !== orgMail),
+      (a) =>
+        !a.room &&
+        String(a.email).toLowerCase() !== meAddr() &&
+        (!readOnly || String(a.email).toLowerCase() !== orgMail),
     );
     change(() => {
       if (!f.notesTouched) {
@@ -384,6 +390,10 @@ export async function openEvent(id: string) {
       }
       f.attendees = d.attendees;
       f.loaded = true;
+      f.roomWas = roomWas;
+      if (f.room === undefined && roomWas) {
+        f.room = { name: roomWas.name, address: roomWas.email };
+      }
       if (!f.guestsTouched) {
         f.guests = readOnly ? others.map((a) => a.name || a.email).join(', ') : others.map((a) => a.email).join(', ');
       }

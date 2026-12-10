@@ -260,7 +260,12 @@ const at = (dayOffset: number, h: number, m = 0) => {
 const mine = { server: true, isOrganizer: true, isMeeting: false, response: 'Organizer' };
 
 /** a demo event, with what calDetail() tells */
-type DemoEvent = CalEvent & { org?: { name: string; email: string }; att?: Guest[]; guests?: string[] };
+type DemoEvent = CalEvent & {
+  org?: { name: string; email: string };
+  att?: Guest[];
+  guests?: string[];
+  room?: Person | null;
+};
 
 const cal: DemoEvent[] = [
   ...[-3, -2, -1, 0, 1, 2, 3]
@@ -472,7 +477,16 @@ export const DemoBackend: Backend = {
   },
   async calDetail(id) {
     const e = cal.find((x) => x.id === id);
-    return e ? { notes: e.notes || '', organizer: e.org || null, attendees: e.att || [] } : null;
+    return e
+      ? {
+          notes: e.notes || '',
+          organizer: e.org || null,
+          attendees: [
+            ...(e.att || []),
+            ...(e.room ? [{ name: e.room.name, email: e.room.address, status: 'ACCEPTED', room: true }] : []),
+          ],
+        }
+      : null;
   },
   async calUpdate(id, ev) {
     const e = cal.find((x) => x.id === id);
@@ -484,6 +498,7 @@ export const DemoBackend: Backend = {
         where: ev.where,
         notes: ev.notes ?? e.notes,
         showAs: ev.showAs ?? e.showAs,
+        ...(ev.room !== undefined ? { room: ev.room } : {}),
       });
     }
     return { ok: true };
