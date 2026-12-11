@@ -214,6 +214,8 @@ export interface CalEvent {
   cancelled?: boolean;
   notes?: string;
   showAs?: ShowAs;
+  /** the series this occurrence belongs to (EWS: its UID; Google: recurringEventId) */
+  series?: string;
 }
 
 export interface CalDetail {

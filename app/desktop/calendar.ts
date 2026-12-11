@@ -3,7 +3,20 @@
 // Thunderbird's Google sign-in already asks for.
 import fs from 'node:fs';
 import path from 'node:path';
-import type { Answer, CalDetail, CalEvent, EventInput, Guest, Invite, Mail, Ok, Person, ShowAs } from '../web/api.ts';
+import type {
+  Answer,
+  CalDetail,
+  CalEvent,
+  EventInput,
+  Guest,
+  Invite,
+  Mail,
+  Ok,
+  Person,
+  Repeat,
+  ShowAs,
+  Weekday,
+} from '../web/api.ts';
 import { localDate } from './ics.ts';
 import { type Acct, freshToken, type Login } from './oauth.ts';
 
@@ -79,14 +92,95 @@ export function gWhen(ev: Pick<EventInput, 'start' | 'end' | 'allDay'>): { start
   return { start: f(ev.start), end: f(ev.end) };
 }
 
+const offsetAt = (t: number) => -new Date(t).getTimezoneOffset(); // minutes east of UTC
+const bias = (off: number) => (off ? `${off > 0 ? '-' : ''}PT${Math.abs(off)}M` : 'PT0M');
+const zoneXml = (el: string, name: string, periods: string, group: string) =>
+  `<t:${el} Id="dude/${name}" Name="${name}"><t:Periods>${periods}</t:Periods><t:TransitionsGroups><t:TransitionsGroup Id="0">${group}</t:TransitionsGroup></t:TransitionsGroups><t:Transitions><t:Transition><t:To Kind="Group">0</t:To></t:Transition></t:Transitions></t:${el}>`;
+
 // All-day EWS items carry a fixed-offset zone (this computer's offset on that date), so midnight lands on the right day.
 export function ewsZone(el: 'StartTimeZone' | 'EndTimeZone', t: number): string {
-  const off = -new Date(t).getTimezoneOffset(); // minutes east of UTC
+  const off = offsetAt(t);
   const hh = String(Math.floor(Math.abs(off) / 60)).padStart(2, '0'),
     mm = String(Math.abs(off) % 60).padStart(2, '0');
-  const N = `UTC${off < 0 ? '-' : '+'}${hh}:${mm}`,
-    B = off ? `${off > 0 ? '-' : ''}PT${Math.abs(off)}M` : 'PT0M';
-  return `<t:${el} Id="dude/${N}" Name="${N}"><t:Periods><t:Period Bias="${B}" Name="Standard" Id="dude/${N}/std"/></t:Periods><t:TransitionsGroups><t:TransitionsGroup Id="0"><t:Transition><t:To Kind="Period">dude/${N}/std</t:To></t:Transition></t:TransitionsGroup></t:TransitionsGroups><t:Transitions><t:Transition><t:To Kind="Group">0</t:To></t:Transition></t:Transitions></t:${el}>`;
+  const N = `UTC${off < 0 ? '-' : '+'}${hh}:${mm}`;
+  return zoneXml(
+    el,
+    N,
+    `<t:Period Bias="${bias(off)}" Name="Standard" Id="dude/${N}/std"/>`,
+    `<t:Transition><t:To Kind="Period">dude/${N}/std</t:To></t:Transition>`,
+  );
+}
+
+const WD = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
+
+// A series' zone with its clock changes, so 13:30 stays 13:30 on both sides of them: each change in the
+// start's year, as "the nth (or last) weekday of a month, at this local time".
+// ponytail: rules read from this computer's offsets in the start's year; zones whose changes aren't "nth weekday" (Morocco, Iran) come out wrong. An IANA→Windows id map if anyone there uses dude.
+export function ewsZoneRules(el: 'StartTimeZone' | 'EndTimeZone', t: number): string {
+  const y = new Date(t).getFullYear();
+  const changes: { at: number; from: number; to: number }[] = [];
+  for (let d = new Date(y, 0, 1); d.getFullYear() === y; d = new Date(y, d.getMonth(), d.getDate() + 1)) {
+    let at = d.getTime();
+    const from = offsetAt(at);
+    if (offsetAt(new Date(y, d.getMonth(), d.getDate() + 1).getTime()) === from) {
+      continue;
+    }
+    while (offsetAt(at) === from) {
+      at += 15 * 60e3;
+    }
+    changes.push({ at, from, to: offsetAt(at) });
+  }
+  if (!changes.length) {
+    return ewsZone(el, t);
+  }
+  const name = Intl.DateTimeFormat().resolvedOptions().timeZone,
+    id = `dude/${name}`;
+  const std = Math.min(changes[0].from, changes[0].to),
+    dst = Math.max(changes[0].from, changes[0].to);
+  const rules = changes.map((c) => {
+    const w = new Date(c.at + c.from * 60e3); // the local time just before the change, read with the UTC getters
+    const last = new Date(w.getTime() + 7 * DAY).getUTCMonth() !== w.getUTCMonth();
+    return `<t:RecurringDayTransition><t:To Kind="Period">${id}/${c.to === dst ? 'dst' : 'std'}</t:To><t:TimeOffset>PT${w.getUTCHours() * 60 + w.getUTCMinutes()}M</t:TimeOffset><t:Month>${w.getUTCMonth() + 1}</t:Month><t:DayOfWeek>${WD[w.getUTCDay()]}</t:DayOfWeek><t:Occurrence>${last ? -1 : Math.ceil(w.getUTCDate() / 7)}</t:Occurrence></t:RecurringDayTransition>`;
+  });
+  return zoneXml(
+    el,
+    name,
+    `<t:Period Bias="${bias(std)}" Name="Standard" Id="${id}/std"/><t:Period Bias="${bias(dst)}" Name="Daylight" Id="${id}/dst"/>`,
+    rules.join(''),
+  );
+}
+
+const NTH: Record<number, string> = { 1: 'First', 2: 'Second', 3: 'Third', 4: 'Fourth', [-1]: 'Last' };
+const dayName = (d: Weekday) => WD.find((w) => w.slice(0, 3).toLowerCase() === d) as string;
+
+// The whole <t:Recurrence> of a series: its pattern, then its range.
+export function recurrenceXml(r: Repeat, start: number): string {
+  if (r.every === 'year' && r.interval > 1) {
+    throw new Error('calendar: outlook repeats yearly only every 1 year.');
+  }
+  const d = new Date(start),
+    n = `<t:Interval>${r.interval}</t:Interval>`,
+    month = `<t:Month>${d.toLocaleString('en', { month: 'long' })}</t:Month>`,
+    nth =
+      r.nth && `<t:DaysOfWeek>${dayName(r.nth.day)}</t:DaysOfWeek><t:DayOfWeekIndex>${NTH[r.nth.n]}</t:DayOfWeekIndex>`;
+  const pattern = {
+    day: `<t:DailyRecurrence>${n}</t:DailyRecurrence>`,
+    week: `<t:WeeklyRecurrence>${n}<t:DaysOfWeek>${r.days?.map(dayName).join(' ') ?? WD[d.getDay()]}</t:DaysOfWeek><t:FirstDayOfWeek>Monday</t:FirstDayOfWeek></t:WeeklyRecurrence>`,
+    month: nth
+      ? `<t:RelativeMonthlyRecurrence>${n}${nth}</t:RelativeMonthlyRecurrence>`
+      : `<t:AbsoluteMonthlyRecurrence>${n}<t:DayOfMonth>${r.monthDay ?? d.getDate()}</t:DayOfMonth></t:AbsoluteMonthlyRecurrence>`,
+    year: nth
+      ? `<t:RelativeYearlyRecurrence>${nth}${month}</t:RelativeYearlyRecurrence>`
+      : `<t:AbsoluteYearlyRecurrence><t:DayOfMonth>${d.getDate()}</t:DayOfMonth>${month}</t:AbsoluteYearlyRecurrence>`,
+  }[r.every];
+  const from = `<t:StartDate>${localDate(start)}</t:StartDate>`;
+  const range =
+    r.until != null
+      ? `<t:EndDateRecurrence>${from}<t:EndDate>${localDate(r.until)}</t:EndDate></t:EndDateRecurrence>`
+      : r.count != null
+        ? `<t:NumberedRecurrence>${from}<t:NumberOfOccurrences>${r.count}</t:NumberOfOccurrences></t:NumberedRecurrence>`
+        : `<t:NoEndRecurrence>${from}</t:NoEndRecurrence>`;
+  return `<t:Recurrence>${pattern}${range}</t:Recurrence>`;
 }
 
 const iso = (t: number) => new Date(t).toISOString().replace(/\.\d{3}Z$/, 'Z');
@@ -98,6 +192,18 @@ const attendeesXml = (guests: string[]) =>
 
 const resourcesXml = (room: { address: string }) =>
   `<t:Resources><t:Attendee><t:Mailbox><t:EmailAddress>${x(room.address)}</t:EmailAddress></t:Mailbox></t:Attendee></t:Resources>`;
+
+// UpdateItem pieces: set or clear one field; one request with one ItemChange per item.
+const set = (uri: string, inner: string) =>
+  `<t:SetItemField><t:FieldURI FieldURI="${uri}"/><t:CalendarItem>${inner}</t:CalendarItem></t:SetItemField>`;
+const del = (uri: string) => `<t:DeleteItemField><t:FieldURI FieldURI="${uri}"/></t:DeleteItemField>`;
+const setTimes = (ev: { start: number; end: number }) =>
+  set('calendar:Start', `<t:Start>${iso(ev.start)}</t:Start>`) + set('calendar:End', `<t:End>${iso(ev.end)}</t:End>`);
+const updateXml = (changes: [id: string, updates: string][]) =>
+  `<m:UpdateItem ConflictResolution="AlwaysOverwrite" SendMeetingInvitationsOrCancellations="SendToChangedAndSaveCopy"><m:ItemChanges>${changes.map(([id, u]) => `<t:ItemChange><t:ItemId Id="${x(id)}"/><t:Updates>${u}</t:Updates></t:ItemChange>`).join('')}</m:ItemChanges></m:UpdateItem>`;
+// Delete items you own; guests get a cancellation.
+const deleteXml = (ids: string[]) =>
+  `<m:DeleteItem DeleteType="MoveToDeletedItems" SendMeetingCancellations="SendToAllAndSaveCopy"><m:ItemIds>${ids.map((id) => `<t:ItemId Id="${x(id)}"/>`).join('')}</m:ItemIds></m:DeleteItem>`;
 
 const tag = (xml: string, name: string) => {
   const m = new RegExp(`<t:${name}(?:\\s[^>]*)?>([\\s\\S]*?)</t:${name}>`).exec(xml);
@@ -152,6 +258,7 @@ export function parseEws(xml: string): CalEvent[] {
       isOrganizer: tag(it, 'MyResponseType') === 'Organizer' || tag(it, 'IsMeeting') !== 'true',
       cancelled: tag(it, 'IsCancelled') === 'true',
       showAs: showOf(tag(it, 'LegacyFreeBusyStatus')),
+      ...(/^(Occurrence|Exception)$/.test(tag(it, 'CalendarItemType')) ? { series: tag(it, 'UID') } : {}),
     });
   }
   return out.sort((a, b) => a.start - b.start);
@@ -214,7 +321,8 @@ export async function events(acct: Acct, from: number, to: number): Promise<CalE
     acct,
     `<m:FindItem Traversal="Shallow"><m:ItemShape><t:BaseShape>IdOnly</t:BaseShape><t:AdditionalProperties>
     <t:FieldURI FieldURI="item:Subject"/><t:FieldURI FieldURI="calendar:Start"/><t:FieldURI FieldURI="calendar:End"/><t:FieldURI FieldURI="calendar:Location"/>
-    <t:FieldURI FieldURI="calendar:IsAllDayEvent"/><t:FieldURI FieldURI="calendar:Organizer"/><t:FieldURI FieldURI="calendar:MyResponseType"/><t:FieldURI FieldURI="calendar:IsMeeting"/><t:FieldURI FieldURI="calendar:IsCancelled"/><t:FieldURI FieldURI="calendar:LegacyFreeBusyStatus"/></t:AdditionalProperties></m:ItemShape>
+    <t:FieldURI FieldURI="calendar:IsAllDayEvent"/><t:FieldURI FieldURI="calendar:Organizer"/><t:FieldURI FieldURI="calendar:MyResponseType"/><t:FieldURI FieldURI="calendar:IsMeeting"/><t:FieldURI FieldURI="calendar:IsCancelled"/><t:FieldURI FieldURI="calendar:LegacyFreeBusyStatus"/>
+    <t:FieldURI FieldURI="calendar:UID"/><t:FieldURI FieldURI="calendar:CalendarItemType"/></t:AdditionalProperties></m:ItemShape>
     <m:CalendarView MaxEntriesReturned="250" StartDate="${iso(from)}" EndDate="${iso(to)}"/>
     <m:ParentFolderIds><t:DistinguishedFolderId Id="calendar"/></m:ParentFolderIds></m:FindItem>`,
   );
@@ -247,13 +355,68 @@ export async function create(acct: Acct, ev: EventInput): Promise<{ id: string }
     throw new Error('CAL_NOT_CONNECTED');
   }
   const att = (ev.guests.length ? attendeesXml(ev.guests) : '') + (ev.room ? resourcesXml(ev.room) : '');
+  const rep = ev.repeat;
+  const zones = rep
+    ? ewsZoneRules('StartTimeZone', ev.start) + ewsZoneRules('EndTimeZone', ev.end)
+    : ev.allDay
+      ? ewsZone('StartTimeZone', ev.start) + ewsZone('EndTimeZone', ev.end)
+      : '';
   const xml = await ews(
     acct,
     `<m:CreateItem SendMeetingInvitations="${ev.guests.length || ev.room ? 'SendToAllAndSaveCopy' : 'SendToNone'}"><m:SavedItemFolderId><t:DistinguishedFolderId Id="calendar"/></m:SavedItemFolderId><m:Items>
-    <t:CalendarItem><t:Subject>${x(ev.title)}</t:Subject><t:Body BodyType="Text">${x(ev.notes || '')}</t:Body><t:Start>${iso(ev.start)}</t:Start><t:End>${iso(ev.end)}</t:End><t:IsAllDayEvent>${!!ev.allDay}</t:IsAllDayEvent>${ev.showAs ? `<t:LegacyFreeBusyStatus>${SHOW[ev.showAs]}</t:LegacyFreeBusyStatus>` : ''}${ev.where ? `<t:Location>${x(ev.where)}</t:Location>` : ''}${att}${ev.allDay ? ewsZone('StartTimeZone', ev.start) + ewsZone('EndTimeZone', ev.end) : ''}</t:CalendarItem>
+    <t:CalendarItem><t:Subject>${x(ev.title)}</t:Subject><t:Body BodyType="Text">${x(ev.notes || '')}</t:Body><t:Start>${iso(ev.start)}</t:Start><t:End>${iso(ev.end)}</t:End><t:IsAllDayEvent>${!!ev.allDay}</t:IsAllDayEvent>${ev.showAs ? `<t:LegacyFreeBusyStatus>${SHOW[ev.showAs]}</t:LegacyFreeBusyStatus>` : ''}${ev.where ? `<t:Location>${x(ev.where)}</t:Location>` : ''}${att}${rep ? recurrenceXml(rep, ev.start) : ''}${zones}</t:CalendarItem>
     </m:Items></m:CreateItem>`,
   );
-  return { id: (/<t:ItemId Id="([^"]+)"/.exec(xml) || [])[1] };
+  const id = (/<t:ItemId Id="([^"]+)"/.exec(xml) || [])[1];
+  if (rep?.skip?.length || rep?.move?.length) {
+    await ewsExceptions(acct, id, rep);
+  }
+  return { id };
+}
+
+// A series' skipped and moved dates, applied to the occurrences Exchange made. id: the series or any occurrence.
+// The desktop can't load web/repeat.ts, and Exchange's own expansion is the truth: each date's occurrence is
+// looked up by the series' UID, not worked out as an InstanceIndex.
+// ponytail: one CalendarView from the first date to the last, capped at 250 items; a busy calendar between
+// far-apart dates can hide one ("series has no …"). Ask per date if that bites.
+async function ewsExceptions(acct: Acct, id: string, r: Repeat): Promise<void> {
+  const uid = tag(
+    await ews(
+      acct,
+      `<m:GetItem><m:ItemShape><t:BaseShape>IdOnly</t:BaseShape><t:AdditionalProperties><t:FieldURI FieldURI="calendar:UID"/></t:AdditionalProperties></m:ItemShape><m:ItemIds><t:ItemId Id="${x(id)}"/></m:ItemIds></m:GetItem>`,
+    ),
+    'UID',
+  );
+  const skip = r.skip ?? [],
+    move = r.move ?? [],
+    dates = [...skip, ...move.map((m) => m.date)];
+  const last = new Date(Math.max(...dates));
+  const mine = new Map(
+    (
+      await events(
+        acct,
+        Math.min(...dates),
+        new Date(last.getFullYear(), last.getMonth(), last.getDate() + 1).getTime(),
+      )
+    )
+      .filter((e) => e.series === uid)
+      .map((e) => [localDate(e.start), e.id]),
+  );
+  const at = (d: number) => {
+    const o = mine.get(localDate(d));
+    if (!o) {
+      throw new Error(`calendar: series has no ${localDate(d)}.`);
+    }
+    return o;
+  };
+  const gone = skip.map(at),
+    moved = move.map((m): [string, string] => [at(m.date), setTimes(m)]);
+  if (gone.length) {
+    await ews(acct, deleteXml(gone));
+  }
+  if (moved.length) {
+    await ews(acct, updateXml(moved));
+  }
 }
 
 // An Outlook meeting request by its item id: what the invitation says, as parseInvite gives it.
@@ -670,16 +833,12 @@ export async function update(acct: Acct, id: string, ev: Parameters<Mail['calUpd
   if (!acct.cal) {
     throw new Error('CAL_NOT_CONNECTED');
   }
-  const set = (uri: string, inner: string) =>
-    `<t:SetItemField><t:FieldURI FieldURI="${uri}"/><t:CalendarItem>${inner}</t:CalendarItem></t:SetItemField>`;
-  const del = (uri: string) => `<t:DeleteItemField><t:FieldURI FieldURI="${uri}"/></t:DeleteItemField>`;
   const changes = [
     set('item:Subject', `<t:Subject>${x(ev.title)}</t:Subject>`),
     ...(ev.notes === undefined
       ? [] // never loaded: leave it
       : [ev.notes ? set('item:Body', `<t:Body BodyType="Text">${x(ev.notes)}</t:Body>`) : del('item:Body')]),
-    set('calendar:Start', `<t:Start>${iso(ev.start)}</t:Start>`),
-    set('calendar:End', `<t:End>${iso(ev.end)}</t:End>`),
+    setTimes(ev),
     set('calendar:IsAllDayEvent', `<t:IsAllDayEvent>${!!ev.allDay}</t:IsAllDayEvent>`),
     ...(ev.allDay
       ? [
@@ -698,10 +857,7 @@ export async function update(acct: Acct, id: string, ev: Parameters<Mail['calUpd
       ? []
       : [ev.room ? set('calendar:Resources', resourcesXml(ev.room)) : del('calendar:Resources')]),
   ];
-  await ews(
-    acct,
-    `<m:UpdateItem ConflictResolution="AlwaysOverwrite" SendMeetingInvitationsOrCancellations="SendToChangedAndSaveCopy"><m:ItemChanges><t:ItemChange><t:ItemId Id="${x(id)}"/><t:Updates>${changes.join('')}</t:Updates></t:ItemChange></m:ItemChanges></m:UpdateItem>`,
-  );
+  await ews(acct, updateXml([[id, changes.join('')]]));
   return { ok: true };
 }
 
@@ -714,9 +870,6 @@ export async function remove(acct: Acct, id: string): Promise<Ok> {
   if (!acct.cal) {
     throw new Error('CAL_NOT_CONNECTED');
   }
-  await ews(
-    acct,
-    `<m:DeleteItem DeleteType="MoveToDeletedItems" SendMeetingCancellations="SendToAllAndSaveCopy"><m:ItemIds><t:ItemId Id="${x(id)}"/></m:ItemIds></m:DeleteItem>`,
-  );
+  await ews(acct, deleteXml([id]));
   return { ok: true };
 }

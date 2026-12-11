@@ -15,6 +15,8 @@ const {
   soap,
   gWhen,
   ewsZone,
+  ewsZoneRules,
+  recurrenceXml,
   create,
   detail,
   update,
@@ -407,6 +409,152 @@ assert.deepStrictEqual(
     { name: 'Nieminen Oskari', email: 'oskari@example.edu', status: 'ACCEPTED' },
     { name: 'U356', email: 'u356@example.edu', status: 'DECLINED', room: true },
   ]);
+  globalThis.fetch = keep;
+}
+
+// ---------- series (EWS) ----------
+const tue = new Date(2027, 2, 23, 13, 30).getTime(); // Tue 23 Mar 2027, five days before the clocks go forward
+const weekly = { every: 'week', interval: 1, days: ['tue'], until: new Date(2027, 10, 2).getTime() }; // to 2 Nov, past the 31 Oct change back
+const seminar = { title: 'Seminar', guests: ['a@example.edu'], start: tue, end: tue + 3600e3, repeat: weekly };
+
+// the computer's zone with its clock changes: last Sunday of March 03:00, last Sunday of October 04:00
+const zr = ewsZoneRules('StartTimeZone', tue);
+assert.match(zr, /^<t:StartTimeZone Id="dude\/Europe\/Helsinki" Name="Europe\/Helsinki"><t:Periods>/);
+for (const s of [
+  '<t:Period Bias="-PT120M" Name="Standard" Id="dude/Europe/Helsinki/std"/>',
+  '<t:Period Bias="-PT180M" Name="Daylight" Id="dude/Europe/Helsinki/dst"/>',
+  '<t:RecurringDayTransition><t:To Kind="Period">dude/Europe/Helsinki/dst</t:To><t:TimeOffset>PT180M</t:TimeOffset><t:Month>3</t:Month><t:DayOfWeek>Sunday</t:DayOfWeek><t:Occurrence>-1</t:Occurrence></t:RecurringDayTransition>',
+  '<t:RecurringDayTransition><t:To Kind="Period">dude/Europe/Helsinki/std</t:To><t:TimeOffset>PT240M</t:TimeOffset><t:Month>10</t:Month><t:DayOfWeek>Sunday</t:DayOfWeek><t:Occurrence>-1</t:Occurrence></t:RecurringDayTransition>',
+  '<t:Transitions><t:Transition><t:To Kind="Group">0</t:To></t:Transition></t:Transitions></t:StartTimeZone>',
+]) {
+  assert.ok(zr.includes(s), s);
+}
+// another rule shape (2nd Sunday of March, 1st of November, at 02:00); a zone with no clock change stays fixed
+process.env.TZ = 'America/New_York';
+const ny = ewsZoneRules('EndTimeZone', new Date(2027, 0, 5).getTime());
+for (const s of [
+  'Bias="PT300M" Name="Standard"',
+  'Bias="PT240M" Name="Daylight"',
+  '<t:TimeOffset>PT120M</t:TimeOffset><t:Month>3</t:Month><t:DayOfWeek>Sunday</t:DayOfWeek><t:Occurrence>2</t:Occurrence>',
+  '<t:TimeOffset>PT120M</t:TimeOffset><t:Month>11</t:Month><t:DayOfWeek>Sunday</t:DayOfWeek><t:Occurrence>1</t:Occurrence>',
+]) {
+  assert.ok(ny.includes(s), s);
+}
+process.env.TZ = 'Asia/Kolkata';
+assert.match(ewsZoneRules('StartTimeZone', new Date(2027, 0, 5).getTime()), /^<t:StartTimeZone Id="dude\/UTC\+05:30"/);
+process.env.TZ = 'Europe/Helsinki';
+
+// patterns and ranges
+const t0 = new Date(2027, 0, 5, 13, 30).getTime(); // Tue 5 Jan 2027
+assert.strictEqual(
+  recurrenceXml({ every: 'day', interval: 2, count: 10 }, t0),
+  '<t:Recurrence><t:DailyRecurrence><t:Interval>2</t:Interval></t:DailyRecurrence><t:NumberedRecurrence><t:StartDate>2027-01-05</t:StartDate><t:NumberOfOccurrences>10</t:NumberOfOccurrences></t:NumberedRecurrence></t:Recurrence>',
+);
+for (const [r, s] of [
+  [{ every: 'week', interval: 1 }, '<t:DaysOfWeek>Tuesday</t:DaysOfWeek>'], // the start's weekday
+  [{ every: 'week', interval: 1 }, '<t:NoEndRecurrence><t:StartDate>2027-01-05</t:StartDate></t:NoEndRecurrence>'],
+  [
+    { every: 'week', interval: 2, days: ['tue', 'thu'] },
+    '<t:WeeklyRecurrence><t:Interval>2</t:Interval><t:DaysOfWeek>Tuesday Thursday</t:DaysOfWeek><t:FirstDayOfWeek>Monday</t:FirstDayOfWeek></t:WeeklyRecurrence>',
+  ],
+  [
+    { every: 'week', interval: 1, until: new Date(2027, 1, 2).getTime() },
+    '<t:EndDateRecurrence><t:StartDate>2027-01-05</t:StartDate><t:EndDate>2027-02-02</t:EndDate></t:EndDateRecurrence>',
+  ],
+  [
+    { every: 'month', interval: 1, monthDay: 9 },
+    '<t:AbsoluteMonthlyRecurrence><t:Interval>1</t:Interval><t:DayOfMonth>9</t:DayOfMonth></t:AbsoluteMonthlyRecurrence>',
+  ],
+  // every month: the start's day of month
+  [
+    { every: 'month', interval: 1 },
+    '<t:AbsoluteMonthlyRecurrence><t:Interval>1</t:Interval><t:DayOfMonth>5</t:DayOfMonth></t:AbsoluteMonthlyRecurrence>',
+  ],
+  [
+    { every: 'month', interval: 1, nth: { n: 2, day: 'tue' } },
+    '<t:RelativeMonthlyRecurrence><t:Interval>1</t:Interval><t:DaysOfWeek>Tuesday</t:DaysOfWeek><t:DayOfWeekIndex>Second</t:DayOfWeekIndex></t:RelativeMonthlyRecurrence>',
+  ],
+  [{ every: 'month', interval: 1, nth: { n: -1, day: 'fri' } }, '<t:DayOfWeekIndex>Last</t:DayOfWeekIndex>'],
+  [
+    { every: 'year', interval: 1 },
+    '<t:AbsoluteYearlyRecurrence><t:DayOfMonth>5</t:DayOfMonth><t:Month>January</t:Month></t:AbsoluteYearlyRecurrence>',
+  ],
+  [
+    { every: 'year', interval: 1, nth: { n: 1, day: 'tue' } },
+    '<t:RelativeYearlyRecurrence><t:DaysOfWeek>Tuesday</t:DaysOfWeek><t:DayOfWeekIndex>First</t:DayOfWeekIndex><t:Month>January</t:Month></t:RelativeYearlyRecurrence>',
+  ],
+] as [never, string][]) {
+  assert.ok(recurrenceXml(r, t0).includes(s), s);
+}
+assert.throws(() => recurrenceXml({ every: 'year', interval: 2 } as never, t0), /every 1 year/);
+
+// create: UTC start, the rule after the guests, the zone with its clock changes on both ends
+await create(ms365, seminar as never);
+assert.match(sent, /<t:Start>2027-03-23T11:30:00Z<\/t:Start>/);
+assert.ok(
+  sent.includes(
+    '</t:RequiredAttendees><t:Recurrence><t:WeeklyRecurrence><t:Interval>1</t:Interval><t:DaysOfWeek>Tuesday</t:DaysOfWeek><t:FirstDayOfWeek>Monday</t:FirstDayOfWeek></t:WeeklyRecurrence><t:EndDateRecurrence><t:StartDate>2027-03-23</t:StartDate><t:EndDate>2027-11-02</t:EndDate></t:EndDateRecurrence></t:Recurrence><t:StartTimeZone Id="dude/Europe/Helsinki"',
+  ),
+);
+assert.ok(sent.includes('<t:EndTimeZone Id="dude/Europe/Helsinki"'));
+await create(ms365, {
+  ...seminar,
+  allDay: true,
+  start: new Date(2027, 2, 23).getTime(),
+  end: new Date(2027, 2, 24).getTime(),
+} as never);
+assert.ok(sent.includes('<t:StartTimeZone Id="dude/Europe/Helsinki"') && !sent.includes('dude/UTC+'));
+
+// occurrences and changed occurrences carry their series (the UID); a single event doesn't
+const it = (id: string, s: string, uid: string, type: string) =>
+  `<t:CalendarItem><t:ItemId Id="${id}"/><t:Subject>a</t:Subject><t:Start>${s}</t:Start><t:End>${s}</t:End><t:UID>${uid}</t:UID><t:CalendarItemType>${type}</t:CalendarItemType></t:CalendarItem>`;
+assert.deepStrictEqual(
+  parseEws(
+    `<t:Items>${it('O1', '2027-03-23T11:30:00Z', 'U1', 'Occurrence')}${it('O2', '2027-03-30T11:30:00Z', 'U1', 'Exception')}${it('S', '2027-03-31T11:30:00Z', 'U2', 'Single')}</t:Items>`,
+  ).map((e) => e.series),
+  ['U1', 'U1', undefined],
+);
+assert.ok(!('series' in ev[0])); // left out, not undefined
+await events(ms365, s0, e0);
+assert.match(sent, /FieldURI="calendar:UID"/);
+assert.match(sent, /FieldURI="calendar:CalendarItemType"/);
+
+// skipped and moved dates: found through the server's own occurrences of the new series
+{
+  const keep = globalThis.fetch;
+  const bodies: string[] = [];
+  globalThis.fetch = (async (_u: unknown, o?: RequestInit) => {
+    const b = String(o?.body);
+    bodies.push(b);
+    return new Response(
+      b.includes('<m:CreateItem')
+        ? '<t:ItemId Id="M" ChangeKey="Y"/>'
+        : b.includes('<m:GetItem')
+          ? '<t:CalendarItem><t:ItemId Id="M"/><t:UID>U1</t:UID></t:CalendarItem>'
+          : b.includes('<m:FindItem')
+            ? it('O2', '2027-03-30T10:30:00Z', 'U1', 'Occurrence') +
+              it('Z', '2027-03-30T09:00:00Z', 'U9', 'Single') +
+              it('O3', '2027-04-06T10:30:00Z', 'U1', 'Occurrence')
+            : '<m:ResponseMessage ResponseClass="Success"/>',
+    );
+  }) as typeof fetch;
+  const skip = new Date(2027, 2, 30).getTime(),
+    move = {
+      date: new Date(2027, 3, 6).getTime(),
+      start: new Date(2027, 3, 7, 13, 30).getTime(),
+      end: new Date(2027, 3, 7, 14, 30).getTime(),
+    };
+  await create(ms365, { ...seminar, repeat: { ...weekly, skip: [skip], move: [move] } } as never);
+  const del = bodies.find((b) => b.includes('<m:DeleteItem')) ?? '',
+    upd = bodies.find((b) => b.includes('<m:UpdateItem')) ?? '';
+  assert.ok(del.includes('<t:ItemId Id="O2"/>') && !del.includes('"Z"'));
+  assert.match(del, /SendMeetingCancellations="SendToAllAndSaveCopy"/);
+  assert.ok(upd.includes('<t:ItemId Id="O3"/>') && upd.includes('<t:Start>2027-04-07T10:30:00Z</t:Start>'));
+  // a date the series doesn't have fails, naming it (the series itself is made)
+  await assert.rejects(
+    create(ms365, { ...seminar, repeat: { ...weekly, skip: [new Date(2027, 4, 5).getTime()] } } as never),
+    /2027-05-05/,
+  );
   globalThis.fetch = keep;
 }
 
