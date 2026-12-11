@@ -2,17 +2,7 @@
 
 import { For } from 'solid-js';
 import type { Answer } from '../api.ts';
-import {
-  answerEvent,
-  calKey,
-  events,
-  eventTimes,
-  invOf,
-  openEvent,
-  setShowAs,
-  showChoices,
-  startDrag,
-} from './calendar.ts';
+import { answerEvent, calKey, events, eventTimes, invOf, openEvent, startDrag } from './calendar.ts';
 import { MOD } from './commands.ts';
 import { type CalItem, DAY, dayStart, type EventForm, fmtTime, fullDate, LS, linkify, M, now, on, S } from './core.ts';
 import { press } from './events.ts';
@@ -553,27 +543,14 @@ function EvForm() {
                 : 'room books on save.'}
             </div>
           ) : null}
-          {/* biome-ignore lint/a11y/useSemanticElements: one Tab stop for the row; a fieldset brings its own border and padding */}
-          <div class="evrow evshow" tabindex="0" data-e="show" role="group" aria-label="Show as" title="Show As (← →)">
+          <label class="evrow evshow">
             <span>
               <ic.cal />
             </span>
             <span class="evshow-l">show as</span>
-            <div class="evshow-c">
-              <For each={showChoices()}>
-                {(x) => (
-                  <button
-                    class={['inv-b', { on: f().showAs === x }]}
-                    tabindex="-1"
-                    aria-pressed={f().showAs === x ? 'true' : 'false'}
-                    onClick={on(() => setShowAs(x))}
-                  >
-                    {x}
-                  </button>
-                )}
-              </For>
-            </div>
-          </div>
+            <input data-e="show" value={f().showAs ?? ''} spellcheck={false} />
+            <Sugg field="show" />
+          </label>
           <label class="evrow">
             <span>
               <ic.lines />

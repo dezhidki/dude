@@ -266,26 +266,19 @@ const STEPS: [string, string, string?, number?][] = [
     `if (!/20\\d\\d/.test(document.querySelector('.evparsed').textContent)) throw new Error('no year'); __type('[data-e="when"]', '')`,
   ],
   ['event close', `__key('Escape')`],
-  ['show as default', `__key('b')`, '.evshow [aria-pressed="true"]', 300],
+  ['show as default', `__key('b')`, '[data-e="show"]', 300],
+  ['show as busy', `if (__val('[data-e="show"]') !== 'busy') throw new Error('not busy: ' + __val('[data-e="show"]'))`],
+  // a field that lists its choices: all of them on focus, the one it shows highlighted
+  ['show as list', `__focus('[data-e="show"]')`, '.evform .sugg .sg', 100],
   [
-    'show as busy',
-    `if (document.querySelector('.evshow [aria-pressed="true"]').textContent.trim() !== 'busy') throw new Error('not busy')`,
+    'show as list all',
+    `const r = [...document.querySelectorAll('.evform .sugg .sg')].map((x) => x.textContent); if (r.join() !== 'free,maybe,busy,away,elsewhere' || document.querySelector('.evform .sugg .sg.on').textContent !== 'busy') throw new Error('rows: ' + r.join())`,
   ],
+  // typing narrows it; Enter takes the highlighted one
+  ['show as type', `__type('[data-e="show"]', 'a')`, '.evform .sugg .sg.on', 100],
   [
-    'show as keys',
-    `document.querySelector('.evshow').focus(); __key('ArrowRight'); __key('ArrowRight')`,
-    '.evshow [aria-pressed="true"]',
-    100,
-  ],
-  [
-    'show as keys elsewhere',
-    `if (document.querySelector('.evshow [aria-pressed="true"]').textContent.trim() !== 'elsewhere') throw new Error('not elsewhere'); __key('ArrowLeft')`,
-    '.evshow [aria-pressed="true"]',
-    100,
-  ],
-  [
-    'show as keys away',
-    `if (document.querySelector('.evshow [aria-pressed="true"]').textContent.trim() !== 'away') throw new Error('not away')`,
+    'show as type away',
+    `const r = [...document.querySelectorAll('.evform .sugg .sg')].map((x) => x.textContent); if (r.join() !== 'away') throw new Error('rows: ' + r.join()); __key('Enter'); if (__val('[data-e="show"]') !== 'away' || document.querySelector('.evform .sugg')) throw new Error('not taken: ' + __val('[data-e="show"]'))`,
   ],
   [
     'show as save',
@@ -300,26 +293,32 @@ const STEPS: [string, string, string?, number?][] = [
   [
     'show as reopen',
     `[...document.querySelectorAll('.cal-chip.away')].find((c) => c.textContent === 'Holiday').click()`,
-    '.evshow [aria-pressed="true"]',
+    '[data-e="show"]',
     300,
   ],
   [
     'show as reopen away',
-    `if (document.querySelector('.evshow [aria-pressed="true"]').textContent.trim() !== 'away') throw new Error('not away'); __key('Escape')`,
+    `if (__val('[data-e="show"]') !== 'away') throw new Error('not away: ' + __val('[data-e="show"]')); __key('Escape')`,
+    undefined,
+    300,
   ],
-  // a click lands focus on a choice: arrows still move the row
-  ['show as click', `__key('b')`, '.evshow [aria-pressed="true"]', 300],
+  // ↓ then Tab takes the next choice; typing after the shown choice replaces it; half-typed goes back on leaving
+  ['show as tab', `__key('b')`, '[data-e="show"]', 300],
   [
-    'show as click choice',
-    `const b = [...document.querySelectorAll('.evshow button')].find((x) => x.textContent.trim() === 'elsewhere'); b.focus(); b.click(); __key('ArrowLeft')`,
-    '.evshow [aria-pressed="true"]',
-    100,
+    'show as tab takes',
+    `__focus('[data-e="show"]'); __key('ArrowDown'); __key('Tab'); if (__val('[data-e="show"]') !== 'away' || document.querySelector('.evform .sugg')) throw new Error('tab gave ' + __val('[data-e="show"]'))`,
   ],
   [
-    'show as click moved',
-    `if (document.querySelector('.evshow [aria-pressed="true"]').textContent.trim() !== 'away') throw new Error('arrow not moved'); __key('Escape')`,
+    'show as typed after',
+    `const el = document.querySelector('[data-e="show"]'); el.value = 'awayf'; el.dispatchEvent(new Event('input', { bubbles: true })); const r = [...document.querySelectorAll('.evform .sugg .sg')].map((x) => x.textContent); if (el.value !== 'f' || r.join() !== 'free') throw new Error(el.value + ' rows: ' + r.join())`,
   ],
-  // an event with no showAs (today, so always in view): no choice is pressed
+  [
+    'show as half back',
+    `__type('[data-e="show"]', 'zz'); __focus('[data-e="title"]'); if (__val('[data-e="show"]') !== 'away') throw new Error('left as ' + __val('[data-e="show"]')); __key('Escape')`,
+    undefined,
+    300,
+  ],
+  // an event with no showAs (today, so always in view): the field is empty
   [
     'show as none open',
     `[...document.querySelectorAll('.cal-ev')].find((c) => c.textContent.includes('Lunch with Jun')).click()`,
@@ -328,7 +327,7 @@ const STEPS: [string, string, string?, number?][] = [
   ],
   [
     'show as none',
-    `if (document.querySelector('.evshow [aria-pressed="true"]')) throw new Error('a choice is pressed'); __key('Escape')`,
+    `if (__val('[data-e="show"]') !== '') throw new Error('shows ' + __val('[data-e="show"]')); __key('Escape')`,
   ],
   // a change before the details load keeps the server's notes, and saving doesn't wipe them
   [
@@ -896,6 +895,16 @@ window.__type = (sel, value) => {
   }
   el.value = value;
   el.dispatchEvent(new Event('input', { bubbles: true }));
+};
+// a window without the system's focus gets no focus events: send them as a focused one would
+window.__focus = (sel) => {
+  const el = document.querySelector(sel), was = document.activeElement;
+  if (!el) throw new Error('no ' + sel);
+  el.focus();
+  if (!document.hasFocus() && was !== el) {
+    was?.dispatchEvent(new FocusEvent('focusout', { bubbles: true, relatedTarget: el }));
+    el.dispatchEvent(new FocusEvent('focusin', { bubbles: true, relatedTarget: was }));
+  }
 };
 window.__val = (sel) => {
   const el = document.querySelector(sel);

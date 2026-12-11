@@ -2009,12 +2009,6 @@ body.on-signin {
   margin-right: 4px;
   white-space: nowrap;
 }
-.evshow-c {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 4px 8px;
-  min-width: 0;
-}
 .cal-ev.declined {
   opacity: 0.55;
   text-decoration: line-through;

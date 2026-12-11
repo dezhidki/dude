@@ -2,9 +2,9 @@
 // Everyone in your recent mail (Sent counts most), plus the organisation's address book when the
 // Outlook calendar is linked. The list sits under the field; ↑ ↓ pick, Enter or Tab take it.
 
-import type { Contact, Person } from '../api.ts';
+import type { Contact, Person, ShowAs } from '../api.ts';
 import { completions, type Hint, matchRooms, roomLead } from '../search.ts';
-import { eventTimes, recentRooms } from './calendar.ts';
+import { eventTimes, recentRooms, showChoices } from './calendar.ts';
 import { ensureFolders, isGmail } from './commands.ts';
 import { meAddr } from './compose.ts';
 import { B, change, fold, M, S } from './core.ts';
@@ -270,6 +270,22 @@ export function roomSuggest(el: HTMLInputElement) {
   }, 300);
 }
 
+/** An event's show as: every choice while the field shows the current one (or none), else those starting with the text. */
+export function showSuggest(el: HTMLInputElement) {
+  const f = S.eventForm,
+    cur = f?.showAs ?? '',
+    q = el.value.trim().toLowerCase(),
+    typed = q !== cur,
+    all = showChoices(),
+    list = typed ? all.filter((x) => x.startsWith(q)) : all;
+  if (!f || !list.length || document.activeElement !== el) {
+    return closeSugg();
+  }
+  const items = list.map((x) => ({ label: x, hint: '', insert: x }));
+  // the current one highlighted; none when it was never set, so Enter and Tab change nothing
+  S.sugg = { el, start: 0, end: el.value.length, items, i: typed ? 0 : list.indexOf(cur as ShowAs) };
+}
+
 export function closeSugg() {
   S.sugg = null;
   clearTimeout(suggTimer);
@@ -310,11 +326,21 @@ export function takeSugg(i?: number) {
   sg.el.dispatchEvent(new Event('input', { bubbles: true }));
 }
 
-// an empty where offers the rooms booked before as soon as it has the cursor
+// an empty where offers the rooms booked before as soon as it has the cursor; show as, its choices
 document.addEventListener('focusin', (e) => {
   const el = e.target as HTMLInputElement;
   if (el.dataset?.e === 'where' && S.eventForm) {
     change(() => roomSuggest(el));
+  } else if (el.dataset?.e === 'show' && S.eventForm) {
+    change(() => showSuggest(el));
+  }
+});
+
+// show as left half-typed: it shows the choice again
+document.addEventListener('focusout', (e) => {
+  const el = e.target as HTMLInputElement;
+  if (el.dataset?.e === 'show' && S.eventForm) {
+    el.value = S.eventForm.showAs ?? '';
   }
 });
 

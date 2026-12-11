@@ -1,7 +1,7 @@
 // ---------- events ----------
 
 import { onSettled } from 'solid-js';
-import type { Answer, Provider } from '../api.ts';
+import type { Answer, Provider, ShowAs } from '../api.ts';
 import { DemoBackend } from '../demo.ts';
 import { dropsRoom } from '../search.ts';
 import { dayKey } from '../todos.ts';
@@ -48,7 +48,7 @@ import {
 } from './compose.ts';
 import { B, change, dayStart, errText, LS, M, now, openFile, root, S, setBackend, toast } from './core.ts';
 import { current, load, readIndex } from './data.ts';
-import { closeSugg, roomSuggest, searchSuggest, suggest, takeSugg } from './people.ts';
+import { closeSugg, roomSuggest, searchSuggest, showSuggest, suggest, takeSugg } from './people.ts';
 import {
   closeLayer,
   closeMenu,
@@ -317,6 +317,15 @@ function onInput(e: Event) {
   if (el.dataset.c && S.composer) {
     scheduleDraftSave();
     S.composer[el.dataset.c as 'to' | 'cc' | 'bcc' | 'subject' | 'text' | 'quote'] = el.value;
+  } else if (el.dataset.e === 'show' && S.eventForm) {
+    const cur = S.eventForm.showAs ?? '';
+    if (cur && el.value.length > cur.length && el.value.startsWith(cur)) {
+      el.value = el.value.slice(cur.length); // typed after the choice it showed: the typing replaces it
+    }
+    const x = el.value.trim().toLowerCase() as ShowAs;
+    if (showChoices().includes(x)) {
+      setShowAs(x); // typed in full, or taken from the list
+    }
   } else if (el.dataset.e && S.eventForm) {
     const was = S.eventForm.where;
     S.eventForm[el.dataset.e as 'title' | 'when' | 'where' | 'notes' | 'guests'] = el.value;
@@ -354,6 +363,11 @@ function onInput(e: Event) {
     searchSuggest(el as HTMLInputElement);
   } else if (el.dataset.e === 'where' && S.eventForm) {
     roomSuggest(el);
+  } else if (el.dataset.e === 'show' && S.eventForm) {
+    if (S.eventForm.showAs === el.value.trim().toLowerCase() && !S.sugg) {
+      return; // just taken: the list stays shut
+    }
+    showSuggest(el);
   }
 }
 document.addEventListener('input', (e) => change(() => onInput(e)));
@@ -385,6 +399,10 @@ function onKey(e: KeyboardEvent) {
       e.preventDefault();
       const n = sg.items.length;
       sg.i = sg.i < 0 && k === 'ArrowUp' ? n - 1 : (sg.i + (k === 'ArrowDown' ? 1 : -1) + n) % n;
+      return;
+    }
+    if (k === 'Tab' && !e.shiftKey && sg.el.dataset.e === 'show') {
+      takeSugg(); // show as: Tab takes the highlighted choice and moves on
       return;
     }
     // a room is taken only when highlighted: Tab past a typed place just leaves the field
@@ -523,12 +541,6 @@ function onKey(e: KeyboardEvent) {
     } else if (k === 'Escape') {
       e.preventDefault();
       closeEvent();
-    } else if (tgt.closest?.('[data-e="show"]') && (k === 'ArrowLeft' || k === 'ArrowRight')) {
-      e.preventDefault();
-      const c = showChoices();
-      setShowAs(
-        c[Math.max(0, Math.min(c.length - 1, c.indexOf(S.eventForm.showAs ?? 'busy') + (k === 'ArrowLeft' ? -1 : 1)))],
-      );
     } else if (S.eventForm.readOnly && !typing(tgt) && ['y', 'm', 'n'].includes(k)) {
       e.preventDefault();
       void answerEvent(({ y: 'yes', m: 'maybe', n: 'no' } as Record<string, Answer>)[k] as Answer);
