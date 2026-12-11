@@ -163,6 +163,21 @@ export interface OutMsg {
 /** how an event shows on your calendar */
 export type ShowAs = 'free' | 'maybe' | 'busy' | 'away' | 'elsewhere';
 
+export type Weekday = 'sun' | 'mon' | 'tue' | 'wed' | 'thu' | 'fri' | 'sat';
+
+/** how a series repeats; its first date is the event's own start/end */
+export interface Repeat {
+  every: 'day' | 'week' | 'month' | 'year';
+  interval: number; // every 2 weeks: 2
+  days?: Weekday[]; // week: which weekdays (default: the start's weekday)
+  monthDay?: number; // month: on the 9th
+  nth?: { n: 1 | 2 | 3 | 4 | -1; day: Weekday }; // month: the 2nd tuesday, the last friday
+  until?: number; // last day (local midnight), inclusive
+  count?: number; // or: this many times
+  skip?: number[]; // occurrence dates left out (local midnight of the day)
+  move?: { date: number; start: number; end: number }[]; // one occurrence at another time
+}
+
 /** an event you create or change */
 export interface EventInput {
   id?: string;
@@ -179,6 +194,8 @@ export interface EventInput {
   showAs?: ShowAs;
   /** a room to book: create books it; update: undefined leaves it, null frees it */
   room?: Person | null;
+  /** a series: its rule; start/end are the first date */
+  repeat?: Repeat;
 }
 
 /** an event in the week view */

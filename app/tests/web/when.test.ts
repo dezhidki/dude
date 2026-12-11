@@ -151,4 +151,8 @@ assert.strictEqual(span('dec 9 23'), '12/9 23:00 → -'); // under 24: an hour
 // snapDay: the nearest local midnight
 assert.strictEqual(md(snapDay(new Date(2026, 11, 9, 2, 0).getTime())), '12/9 0:00');
 assert.strictEqual(md(snapDay(new Date(2026, 11, 8, 19, 0).getTime())), '12/9 0:00');
+// "every …" means something only in an event's when: remind, send later, jump to date and todos don't read it
+for (const q of ['every tue 13.30', 'every day', 'every month on the 9th', 'every tue from jan 1 until feb 2']) {
+  assert.strictEqual(parseWhen(q, now2), null, q);
+}
 console.log('when ok');
