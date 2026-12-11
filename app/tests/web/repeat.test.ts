@@ -148,6 +148,22 @@ assert.strictEqual(early({ every: 'year', interval: 1, monthDay: 3, count: 2 }),
 assert.strictEqual(early({ every: 'month', interval: 1, monthDay: 3, count: 2 }), at(2027, 2, 3, 9));
 assert.strictEqual(early({ every: 'week', interval: 1, days: ['mon', 'tue'], count: 2 }), at(2027, 1, 5, 9));
 
+// a step below 1 lists nothing (and does not hang)
+for (const interval of [0, -1]) {
+  assert.deepStrictEqual(
+    occurrences({
+      start: at(2027, 1, 5, 9),
+      end: at(2027, 1, 5, 10),
+      allDay: false,
+      repeat: { every: 'week', interval, days: ['mon'] },
+    }),
+    [],
+  );
+}
+// "to" between two times is a range; before a date it is the end date
+assert.deepStrictEqual(pe('every tue 13.30 to 14.30'), pe('every tue 13.30-14.30'));
+assert.deepStrictEqual(pe('every tue 13.30-14.30 to feb 2'), ['12/15 13:30 → 12/15 14:30', spec[1]]);
+
 // every … text: what Edit Series puts in when; read again on a later day (another year), it is the same series
 const s1 = {
   start: at(2027, 1, 5, 13, 30),

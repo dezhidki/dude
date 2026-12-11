@@ -50,6 +50,9 @@ function nthDate(y: number, mo: number, n: number, day: Weekday): number {
  */
 export function occurrences(s: Series, max = 1000): { start: number; end: number }[] {
   const r = s.repeat;
+  if (!(r.interval >= 1)) {
+    return []; // a step of 0 would never end
+  }
   const a = new Date(s.start);
   const [ay, am, ad] = [a.getFullYear(), a.getMonth(), a.getDate()];
   const anchor = new Date(ay, am, ad).getTime();
@@ -169,7 +172,7 @@ export function seriesLine(s: Series, now = new Date()): string {
 
 // words and marks a time may hold; parseWhen reads the rest
 const TIME_WORDS =
-  /(?<![a-z])(am|pm|noon|midday|midnight|all day|allday|whole day|for|at|h|hr|hrs|hour|hours|m|min|mins|minute|minutes)(?![a-z])/g;
+  /(?<![a-z])(am|pm|noon|midday|midnight|all day|allday|whole day|for|at|to|h|hr|hrs|hour|hours|m|min|mins|minute|minutes)(?![a-z])/g;
 
 /** a series from "every …" text, or null: not "every …", or not understood, or no date fits */
 export function parseEvery(text: string, now = new Date()): Series | null {
