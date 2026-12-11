@@ -502,6 +502,20 @@ const STEPS: [string, string, string?, number?][] = [
     300,
   ],
   ['mail again', `__key('1')`, '.row', 300],
+  // a mail that fails to open (a dropped connection) tries again by itself while it's open
+  [
+    'open fails',
+    `window.__threadFails = 1; [...document.querySelectorAll('.row')].find((r) => r.textContent.includes('Dataset access')).click()`,
+    '.thread',
+    300,
+  ],
+  [
+    'open fails says',
+    `if (document.querySelector('.msg')) throw new Error('opened at once'); if (!document.querySelector('#toast')?.textContent.includes('trying again.')) throw new Error('toast: ' + document.querySelector('#toast')?.textContent)`,
+    '.msg',
+    5500,
+  ],
+  ['open fails back', `__key('Escape')`, '.row', 300],
   ['board', `__key('3')`, '.tb-col.today', 400],
   ['board todos', '0', '.tb-card'],
   ['board events', '0', '.tb-ev'],
@@ -906,7 +920,7 @@ let step = 'load';
 setTimeout(() => {
   console.error(`smoke: stuck at "${step}"`);
   app.exit(1);
-}, 120e3);
+}, 180e3); // the whole run; a retried open alone waits 5 s
 
 process.env.ELECTRON_DISABLE_SECURITY_WARNINGS = 'true'; // about running unpackaged, not about the app
 

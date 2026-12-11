@@ -68,11 +68,22 @@ export async function openThread(t0: Conv | undefined, plain = false) {
     });
   }
   let got: Msg[] | undefined;
-  try {
-    got = await B.thread(t, { unread: wasUnread });
-  } catch (e) {
-    if (!early) {
-      toast(`no open: ${(e as Error).message || e}`);
+  // nothing to show yet (say a dropped connection): try again while it's open, 5 s, 10 s … then every minute
+  for (let wait = 5e3; ; wait = Math.min(wait * 2, 60e3)) {
+    try {
+      got = await B.thread(t, { unread: wasUnread });
+      break;
+    } catch (e) {
+      if (early) {
+        break; // the copy from before shows
+      }
+      if (wait === 5e3) {
+        toast(`no open: ${(e as Error).message || e}. trying again.`);
+      }
+    }
+    await new Promise((r) => setTimeout(r, wait));
+    if (S.open !== t) {
+      return; // left it
     }
   }
   if (got) {

@@ -105,7 +105,10 @@ async function connect(acct: Acct): Promise<Conn> {
   if (c?.client.usable) {
     return c;
   }
-  const client = await imapClient(acct);
+  // A connection dropped mid-way (network gone) still reads usable, and every open waits behind it
+  // until the socket times out: 30 s of no reply to a command, not imapflow's 5 min. Quiet while idle is fine.
+  // ponytail: a server-side search quiet for 30 s fails too; raise this if one ever needs longer
+  const client = await imapClient(acct, { socketTimeout: 30e3 });
   client.on('error', () => clients.delete(acct.email));
   client.on('close', () => clients.delete(acct.email));
   await client.connect();

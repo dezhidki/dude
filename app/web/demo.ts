@@ -365,6 +365,11 @@ export const DemoBackend: Backend = {
       .map(pub);
   },
   async thread(t) {
+    const w = window as { __threadFails?: number };
+    if (w.__threadFails) {
+      w.__threadFails--; // smoke makes an open fail, as a dropped connection does
+      throw new Error('Connection not available');
+    }
     const x = byId(t.id);
     x.unread = false;
     return x.messages.map((m, i) => ({
