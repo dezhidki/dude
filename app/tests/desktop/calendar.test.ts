@@ -519,22 +519,39 @@ await events(ms365, s0, e0);
 assert.match(sent, /FieldURI="calendar:UID"/);
 assert.match(sent, /FieldURI="calendar:CalendarItemType"/);
 
-// skipped and moved dates: found through the server's own occurrences of the new series
+// skipped and moved dates: found through the server's own occurrences of the new series, one day at a time
 {
   const keep = globalThis.fetch;
   const bodies: string[] = [];
+  // the calendar: the series' dates around a busy spring and summer (300 other items between them)
+  const cal: [number, string][] = [
+    ['O2', '2027-03-30T10:30:00Z', 'U1', 'Occurrence'],
+    ['Z', '2027-03-30T09:00:00Z', 'U9', 'Single'],
+    ['O3', '2027-04-06T10:30:00Z', 'U1', 'Occurrence'],
+    ...Array.from({ length: 300 }, (_, i) => [
+      `F${i}`,
+      new Date(Date.UTC(2027, 3, 8) + i * 12 * 3600e3).toISOString(),
+      'U9',
+      'Single',
+    ]),
+    ['O4', '2027-10-26T10:30:00Z', 'U1', 'Occurrence'],
+  ].map(([id, at, uid, type]): [number, string] => [Date.parse(at), it(id, at, uid, type)]);
   globalThis.fetch = (async (_u: unknown, o?: RequestInit) => {
     const b = String(o?.body);
     bodies.push(b);
+    // FindItem: what starts in the asked window, at most 250 items, as CalendarView does
+    const w = /StartDate="([^"]+)" EndDate="([^"]+)"/.exec(b) ?? [];
     return new Response(
       b.includes('<m:CreateItem')
         ? '<t:ItemId Id="M" ChangeKey="Y"/>'
         : b.includes('<m:GetItem')
           ? '<t:CalendarItem><t:ItemId Id="M"/><t:UID>U1</t:UID></t:CalendarItem>'
           : b.includes('<m:FindItem')
-            ? it('O2', '2027-03-30T10:30:00Z', 'U1', 'Occurrence') +
-              it('Z', '2027-03-30T09:00:00Z', 'U9', 'Single') +
-              it('O3', '2027-04-06T10:30:00Z', 'U1', 'Occurrence')
+            ? cal
+                .filter(([t]) => t >= Date.parse(w[1]) && t < Date.parse(w[2]))
+                .slice(0, 250)
+                .map(([, xml]) => xml)
+                .join('')
             : '<m:ResponseMessage ResponseClass="Success"/>',
     );
   }) as typeof fetch;
@@ -550,11 +567,21 @@ assert.match(sent, /FieldURI="calendar:CalendarItemType"/);
   assert.ok(del.includes('<t:ItemId Id="O2"/>') && !del.includes('"Z"'));
   assert.match(del, /SendMeetingCancellations="SendToAllAndSaveCopy"/);
   assert.ok(upd.includes('<t:ItemId Id="O3"/>') && upd.includes('<t:Start>2027-04-07T10:30:00Z</t:Start>'));
-  // a date the series doesn't have fails, naming it (the series itself is made)
+  // dates months apart with a busy calendar between them: each found in its own day
+  bodies.length = 0;
+  await create(ms365, { ...seminar, repeat: { ...weekly, skip: [skip, new Date(2027, 9, 26).getTime()] } } as never);
+  assert.ok(bodies.some((b) => b.includes('<m:DeleteItem') && b.includes('"O2"') && b.includes('"O4"')));
+  // a date the series doesn't have fails, naming it and saying the series is made; nothing is skipped or moved
+  bodies.length = 0;
   await assert.rejects(
-    create(ms365, { ...seminar, repeat: { ...weekly, skip: [new Date(2027, 4, 5).getTime()] } } as never),
-    /2027-05-05/,
+    create(ms365, {
+      ...seminar,
+      repeat: { ...weekly, skip: [skip, new Date(2027, 4, 5).getTime()], move: [move] },
+    } as never),
+    { message: 'series made. skip or move fail: series has no 2027-05-05.' },
   );
+  assert.ok(bodies[0].includes('<m:CreateItem'));
+  assert.ok(!bodies.some((b) => b.includes('<m:DeleteItem') || b.includes('<m:UpdateItem')));
   globalThis.fetch = keep;
 }
 

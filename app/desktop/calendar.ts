@@ -369,16 +369,19 @@ export async function create(acct: Acct, ev: EventInput): Promise<{ id: string }
   );
   const id = (/<t:ItemId Id="([^"]+)"/.exec(xml) || [])[1];
   if (rep?.skip?.length || rep?.move?.length) {
-    await ewsExceptions(acct, id, rep);
+    // the series and its invitations exist now: say so, so a retry doesn't make it twice
+    await ewsExceptions(acct, id, rep).catch((e: Error) => {
+      e.message = `series made. skip or move fail: ${e.message.replace(/^calendar: /, '')}`;
+      throw e;
+    });
   }
   return { id };
 }
 
 // A series' skipped and moved dates, applied to the occurrences Exchange made. id: the series or any occurrence.
 // The desktop can't load web/repeat.ts, and Exchange's own expansion is the truth: each date's occurrence is
-// looked up by the series' UID, not worked out as an InstanceIndex.
-// ponytail: one CalendarView from the first date to the last, capped at 250 items; a busy calendar between
-// far-apart dates can hide one ("series has no …"). Ask per date if that bites.
+// looked up by the series' UID, not worked out as an InstanceIndex. One day per request: a view across months
+// of a busy calendar passes CalendarView's 250 items. Every date is found before anything changes.
 async function ewsExceptions(acct: Acct, id: string, r: Repeat): Promise<void> {
   const uid = tag(
     await ews(
@@ -390,18 +393,15 @@ async function ewsExceptions(acct: Acct, id: string, r: Repeat): Promise<void> {
   const skip = r.skip ?? [],
     move = r.move ?? [],
     dates = [...skip, ...move.map((m) => m.date)];
-  const last = new Date(Math.max(...dates));
-  const mine = new Map(
-    (
-      await events(
-        acct,
-        Math.min(...dates),
-        new Date(last.getFullYear(), last.getMonth(), last.getDate() + 1).getTime(),
-      )
-    )
-      .filter((e) => e.series === uid)
-      .map((e) => [localDate(e.start), e.id]),
-  );
+  const mine = new Map<string, string>();
+  for (const d of new Map(dates.map((t) => [localDate(t), new Date(t)])).values()) {
+    const from = new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime();
+    for (const e of await events(acct, from, new Date(d.getFullYear(), d.getMonth(), d.getDate() + 1).getTime())) {
+      if (e.series === uid) {
+        mine.set(localDate(e.start), e.id);
+      }
+    }
+  }
   const at = (d: number) => {
     const o = mine.get(localDate(d));
     if (!o) {
