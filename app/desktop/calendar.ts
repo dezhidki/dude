@@ -378,6 +378,12 @@ export async function events(acct: Acct, from: number, to: number): Promise<CalE
   return parseEws(xml);
 }
 
+// The series and its invitations exist when its skips or moves fail: say so, so a retry doesn't make it twice.
+const seriesMade = (e: Error): never => {
+  e.message = `series made. skip or move fail: ${e.message.replace(/^calendar: /, '')}`;
+  throw e;
+};
+
 // A new event in your calendar; guests get real invitations from the calendar service.
 export async function create(acct: Acct, ev: EventInput): Promise<{ id: string }> {
   if (acct.provider === 'google') {
@@ -402,11 +408,7 @@ export async function create(acct: Acct, ev: EventInput): Promise<{ id: string }
     }
     const id = j.id as string;
     if (rep?.move?.length) {
-      // the series and its invitations exist now: say so, so a retry doesn't make it twice
-      await gMoves(acct, id, rep.move, !!ev.allDay).catch((e: Error) => {
-        e.message = `series made. skip or move fail: ${e.message.replace(/^calendar: /, '')}`;
-        throw e;
-      });
+      await gMoves(acct, id, rep.move, !!ev.allDay).catch(seriesMade);
     }
     return { id };
   }
@@ -428,11 +430,7 @@ export async function create(acct: Acct, ev: EventInput): Promise<{ id: string }
   );
   const id = (/<t:ItemId Id="([^"]+)"/.exec(xml) || [])[1];
   if (rep?.skip?.length || rep?.move?.length) {
-    // the series and its invitations exist now: say so, so a retry doesn't make it twice
-    await ewsExceptions(acct, id, rep).catch((e: Error) => {
-      e.message = `series made. skip or move fail: ${e.message.replace(/^calendar: /, '')}`;
-      throw e;
-    });
+    await ewsExceptions(acct, id, rep).catch(seriesMade);
   }
   return { id };
 }
