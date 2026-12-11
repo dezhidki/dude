@@ -14,6 +14,7 @@ const {
   parseMeeting,
   soap,
   gWhen,
+  gRecurrence,
   ewsZone,
   ewsZoneRules,
   recurrenceXml,
@@ -582,6 +583,124 @@ assert.match(sent, /FieldURI="calendar:CalendarItemType"/);
   );
   assert.ok(bodies[0].includes('<m:CreateItem'));
   assert.ok(!bodies.some((b) => b.includes('<m:DeleteItem') || b.includes('<m:UpdateItem')));
+  globalThis.fetch = keep;
+}
+
+// ---------- series (Google) ----------
+const Z = 'Europe/Helsinki';
+assert.deepStrictEqual(gRecurrence({ every: 'week', interval: 1, days: ['tue'], count: 3 } as never, tue, false, Z), [
+  'RRULE:FREQ=WEEKLY;INTERVAL=1;BYDAY=TU;COUNT=3',
+]);
+assert.deepStrictEqual(gRecurrence({ ...weekly, days: ['tue', 'thu'], interval: 2 } as never, tue, false, Z), [
+  'RRULE:FREQ=WEEKLY;INTERVAL=2;BYDAY=TU,TH;UNTIL=20271102T215959Z',
+]); // end of 2 Nov, local
+assert.deepStrictEqual(
+  gRecurrence({ every: 'month', interval: 1, nth: { n: -1, day: 'fri' } } as never, tue, false, Z),
+  ['RRULE:FREQ=MONTHLY;INTERVAL=1;BYDAY=-1FR'],
+);
+assert.deepStrictEqual(gRecurrence({ every: 'month', interval: 1, monthDay: 9 } as never, tue, false, Z), [
+  'RRULE:FREQ=MONTHLY;INTERVAL=1;BYMONTHDAY=9',
+]);
+assert.deepStrictEqual(gRecurrence({ every: 'month', interval: 1 } as never, tue, false, Z), [
+  'RRULE:FREQ=MONTHLY;INTERVAL=1;BYMONTHDAY=23',
+]); // P7
+assert.deepStrictEqual(gRecurrence({ every: 'year', interval: 1, monthDay: 23 } as never, tue, false, Z), [
+  'RRULE:FREQ=YEARLY;INTERVAL=1;BYMONTH=3;BYMONTHDAY=23',
+]);
+// skips: at the series' local time, also after the clock change
+assert.deepStrictEqual(
+  gRecurrence(
+    { every: 'day', interval: 1, skip: [new Date(2027, 2, 30).getTime(), new Date(2027, 3, 13).getTime()] } as never,
+    tue,
+    false,
+    Z,
+  ),
+  ['RRULE:FREQ=DAILY;INTERVAL=1', 'EXDATE;TZID=Europe/Helsinki:20270330T133000,20270413T133000'],
+);
+const j5 = new Date(2027, 0, 5).getTime();
+assert.deepStrictEqual(
+  gRecurrence(
+    {
+      every: 'week',
+      interval: 1,
+      until: new Date(2027, 1, 2).getTime(),
+      skip: [new Date(2027, 0, 12).getTime()],
+    } as never,
+    j5,
+    true,
+    Z,
+  ),
+  ['RRULE:FREQ=WEEKLY;INTERVAL=1;UNTIL=20270202', 'EXDATE;VALUE=DATE:20270112'],
+);
+assert.deepStrictEqual(gWhen({ start: tue, end: tue + 3600e3 }, Z).end, {
+  dateTime: '2027-03-23T12:30:00Z',
+  date: null,
+  timeZone: Z,
+});
+{
+  const keep = globalThis.fetch;
+  const calls: { url: string; method?: string; body?: string }[] = [];
+  globalThis.fetch = (async (u: unknown, o?: RequestInit) => {
+    calls.push({ url: String(u), method: o?.method, body: o?.body as string });
+    return new Response(
+      String(u).includes('/instances')
+        ? '{"items":[{"id":"X_1","originalStartTime":{"dateTime":"2027-04-06T13:30:00+03:00","timeZone":"Europe/Helsinki"}}]}'
+        : '{"id":"X"}',
+    );
+  }) as typeof fetch;
+  const move = {
+    date: new Date(2027, 3, 6).getTime(),
+    start: new Date(2027, 3, 7, 13, 30).getTime(),
+    end: new Date(2027, 3, 7, 14, 30).getTime(),
+  };
+  await create(goog, {
+    ...seminar,
+    repeat: { ...weekly, skip: [new Date(2027, 2, 30).getTime()], move: [move] },
+  } as never);
+  const post = JSON.parse(calls[0].body as string);
+  assert.deepStrictEqual(post.start, { dateTime: '2027-03-23T11:30:00Z', date: null, timeZone: Z });
+  assert.strictEqual(post.end.timeZone, Z);
+  assert.deepStrictEqual(post.recurrence, [
+    'RRULE:FREQ=WEEKLY;INTERVAL=1;BYDAY=TU;UNTIL=20271102T215959Z',
+    'EXDATE;TZID=Europe/Helsinki:20270330T133000',
+  ]);
+  assert.ok(calls[1].url.includes('/X/instances?'));
+  assert.strictEqual(calls[2].method, 'PATCH');
+  assert.ok(calls[2].url.endsWith('/X_1?sendUpdates=all'));
+  assert.strictEqual(JSON.parse(calls[2].body as string).start.dateTime, '2027-04-07T10:30:00Z');
+  // each moved date is looked up in its own one-day window
+  calls.length = 0;
+  await create(goog, {
+    ...seminar,
+    repeat: { ...weekly, move: [move, { ...move, date: new Date(2027, 3, 13).getTime() }] },
+  } as never).catch(() => {});
+  const inst = calls.filter((c) => c.url.includes('/instances?'));
+  assert.strictEqual(inst.length, 2);
+  assert.ok(
+    inst[0].url.includes(`timeMin=${encodeURIComponent('2027-04-05T21:00:00Z')}`) &&
+      inst[0].url.includes(`timeMax=${encodeURIComponent('2027-04-06T21:00:00Z')}`),
+  );
+  // a date the series doesn't have: the series is made, and the error says so
+  calls.length = 0;
+  await assert.rejects(
+    create(goog, {
+      ...seminar,
+      repeat: { ...weekly, move: [{ ...move, date: new Date(2027, 4, 5).getTime() }] },
+    } as never),
+    { message: 'series made. skip or move fail: series has no 2027-05-05.' },
+  );
+  assert.ok(!calls.some((c) => c.method === 'PATCH'));
+  // without a repeat: no zone, no recurrence, as before
+  await create(goog, { ...day, id: 'i' } as never);
+  assert.ok(!calls.at(-1)?.body?.includes('timeZone') && !calls.at(-1)?.body?.includes('recurrence'));
+  // events: a series' occurrence knows its series
+  globalThis.fetch = (async () =>
+    new Response(
+      '{"items":[{"id":"a","recurringEventId":"R1","start":{"dateTime":"2026-11-18T10:00:00Z"},"end":{"dateTime":"2026-11-18T11:00:00Z"}},{"id":"b","start":{"dateTime":"2026-11-18T12:00:00Z"},"end":{"dateTime":"2026-11-18T13:00:00Z"}}]}',
+    )) as typeof fetch;
+  const ge = await events(goog, s0, e0);
+  assert.strictEqual(ge[0].series, 'R1');
+  assert.ok(!('series' in ge[1]));
   globalThis.fetch = keep;
 }
 

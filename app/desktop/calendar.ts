@@ -17,13 +17,14 @@ import type {
   ShowAs,
   Weekday,
 } from '../web/api.ts';
-import { localDate } from './ics.ts';
+import { localDate, stamp } from './ics.ts';
 import { type Acct, freshToken, type Login } from './oauth.ts';
 
 // What Google Calendar's API answers (only the fields read here).
 interface GTime {
   dateTime?: string;
   date?: string;
+  timeZone?: string;
 }
 
 interface GAttendee {
@@ -44,6 +45,9 @@ interface GEvent {
   start?: GTime;
   end?: GTime;
   transparency?: string;
+  recurringEventId?: string;
+  recurrence?: string[];
+  originalStartTime?: GTime;
 }
 
 interface GReply {
@@ -85,11 +89,55 @@ const unx = (s: string | undefined) =>
     .replace(/&amp;/g, '&');
 
 // Google's start/end: date-only for all-day, explicit nulls so a PATCH can switch between the two.
-type GWhen = { date: string; dateTime: null } | { dateTime: string; date: null };
-export function gWhen(ev: Pick<EventInput, 'start' | 'end' | 'allDay'>): { start: GWhen; end: GWhen } {
-  const f = (t: number): GWhen =>
-    ev.allDay ? { date: localDate(t), dateTime: null } : { dateTime: iso(t), date: null };
+type GWhen = ({ date: string; dateTime: null } | { dateTime: string; date: null }) & { timeZone?: string };
+export function gWhen(ev: Pick<EventInput, 'start' | 'end' | 'allDay'>, zone?: string): { start: GWhen; end: GWhen } {
+  const f = (t: number): GWhen => ({
+    ...(ev.allDay ? { date: localDate(t), dateTime: null } : { dateTime: iso(t), date: null }),
+    ...(zone ? { timeZone: zone } : {}),
+  });
   return { start: f(ev.start), end: f(ev.end) };
+}
+
+// Start, end and show-as as Google wants them, for a new event and for a change.
+const gTimes = (ev: Pick<EventInput, 'start' | 'end' | 'allDay' | 'showAs'>, zone?: string) => ({
+  ...gWhen(ev, zone),
+  ...transp(ev),
+});
+
+const ical = (d: Weekday) => d.slice(0, 2).toUpperCase();
+const ymd = (t: number) => localDate(t).replace(/-/g, '');
+// local midnight after the day of t
+const nextDay = (t: number) =>
+  new Date(new Date(t).getFullYear(), new Date(t).getMonth(), new Date(t).getDate() + 1).getTime();
+const hms = (t: number) => new Date(t).toTimeString().slice(0, 8).replace(/:/g, '');
+
+// A series as Google's recurrence lines: the RRULE, then its skipped dates as EXDATE at the start's local time.
+export function gRecurrence(r: Repeat, start: number, allDay: boolean, zone: string): string[] {
+  const d = new Date(start);
+  const rule = [
+    `FREQ=${{ day: 'DAILY', week: 'WEEKLY', month: 'MONTHLY', year: 'YEARLY' }[r.every]}`,
+    `INTERVAL=${r.interval}`,
+    ...(r.every === 'week' && r.days ? [`BYDAY=${r.days.map(ical).join(',')}`] : []), // none: the start's weekday
+    ...(r.nth && (r.every === 'month' || r.every === 'year') ? [`BYDAY=${r.nth.n}${ical(r.nth.day)}`] : []),
+    ...(r.every === 'year' ? [`BYMONTH=${d.getMonth() + 1}`] : []),
+    ...(!r.nth && (r.every === 'month' || r.every === 'year') ? [`BYMONTHDAY=${r.monthDay ?? d.getDate()}`] : []),
+    ...(r.until != null
+      ? [`UNTIL=${allDay ? ymd(r.until) : stamp(nextDay(r.until) - 1000)}`]
+      : r.count != null
+        ? [`COUNT=${r.count}`]
+        : []),
+  ];
+  const skip = r.skip ?? [];
+  return [
+    `RRULE:${rule.join(';')}`,
+    ...(skip.length
+      ? [
+          allDay
+            ? `EXDATE;VALUE=DATE:${skip.map(ymd).join(',')}`
+            : `EXDATE;TZID=${zone}:${skip.map((t) => `${ymd(t)}T${hms(start)}`).join(',')}`,
+        ]
+      : []),
+  ];
 }
 
 const offsetAt = (t: number) => -new Date(t).getTimezoneOffset(); // minutes east of UTC
@@ -295,6 +343,7 @@ export async function events(acct: Acct, from: number, to: number): Promise<CalE
         allDay: !!e.start?.date,
         server: true,
         showAs: (e.transparency === 'transparent' ? 'free' : 'busy') as ShowAs,
+        ...(e.recurringEventId ? { series: e.recurringEventId } : {}),
         isMeeting: (e.attendees || []).length > 0,
         isOrganizer: !e.organizer || !!e.organizer.self,
         response: (() => {
@@ -333,6 +382,8 @@ export async function events(acct: Acct, from: number, to: number): Promise<CalE
 export async function create(acct: Acct, ev: EventInput): Promise<{ id: string }> {
   if (acct.provider === 'google') {
     const token = await freshToken(acct);
+    const rep = ev.repeat,
+      zone = Intl.DateTimeFormat().resolvedOptions().timeZone;
     const r = await fetch(`${GCAL}?sendUpdates=all`, {
       method: 'POST',
       headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
@@ -340,8 +391,8 @@ export async function create(acct: Acct, ev: EventInput): Promise<{ id: string }
         summary: ev.title,
         location: ev.where || undefined,
         description: ev.notes || undefined,
-        ...gWhen(ev),
-        ...transp(ev),
+        ...gTimes(ev, rep && zone),
+        ...(rep ? { recurrence: gRecurrence(rep, ev.start, !!ev.allDay, zone) } : {}),
         attendees: ev.guests.map((email) => ({ email })),
       }),
     });
@@ -349,7 +400,15 @@ export async function create(acct: Acct, ev: EventInput): Promise<{ id: string }
     if (!r.ok) {
       throw new Error(`calendar: ${j.error?.message || r.status}`);
     }
-    return { id: j.id as string };
+    const id = j.id as string;
+    if (rep?.move?.length) {
+      // the series and its invitations exist now: say so, so a retry doesn't make it twice
+      await gMoves(acct, id, rep.move, !!ev.allDay).catch((e: Error) => {
+        e.message = `series made. skip or move fail: ${e.message.replace(/^calendar: /, '')}`;
+        throw e;
+      });
+    }
+    return { id };
   }
   if (!acct.cal) {
     throw new Error('CAL_NOT_CONNECTED');
@@ -734,6 +793,38 @@ export async function roomsFree(
   return parseFreeBusy(xml, asked, start, end);
 }
 
+// Each moved date of a series, set to its new time. One day per request, so a busy calendar can't hide a date;
+// every date is found before anything changes. id: the series.
+async function gMoves(
+  acct: Acct,
+  seriesId: string,
+  moves: NonNullable<Repeat['move']>,
+  allDay: boolean,
+): Promise<void> {
+  const found: [string, (typeof moves)[number]][] = [];
+  for (const m of moves) {
+    const from = new Date(m.date).setHours(0, 0, 0, 0);
+    const j = (await gfetch(
+      acct,
+      `${GCAL}/${encodeURIComponent(seriesId)}/instances?timeMin=${encodeURIComponent(iso(from))}&timeMax=${encodeURIComponent(iso(nextDay(m.date)))}`,
+    )) as GReply;
+    const hit = (j.items ?? []).find((e) => {
+      const o = e.originalStartTime;
+      return o && (o.date ?? localDate(Date.parse(o.dateTime as string))) === localDate(m.date);
+    });
+    if (!hit) {
+      throw new Error(`calendar: series has no ${localDate(m.date)}.`);
+    }
+    found.push([hit.id, m]);
+  }
+  for (const [id, m] of found) {
+    await gfetch(acct, `${GCAL}/${encodeURIComponent(id)}?sendUpdates=all`, {
+      method: 'PATCH',
+      body: JSON.stringify(gWhen({ start: m.start, end: m.end, allDay })),
+    });
+  }
+}
+
 // ---------- one event: read, change, delete ----------
 async function gfetch(acct: Acct, url: string, opts: RequestInit = {}): Promise<unknown> {
   const r = await fetch(url, {
@@ -805,8 +896,7 @@ export async function update(acct: Acct, id: string, ev: Parameters<Mail['calUpd
         summary: ev.title,
         location: ev.where || '',
         ...(ev.notes === undefined ? {} : { description: ev.notes }), // undefined: never loaded, leave it
-        ...gWhen(ev),
-        ...transp(ev),
+        ...gTimes(ev),
         ...(ev.guests
           ? {
               attendees: guests.map((g) => {
