@@ -533,21 +533,22 @@ const STEPS: [string, string, string?, number?][] = [
     'board tab back',
     `if (document.querySelector('.tb-card.sel, .tb-ev.sel')?.textContent !== window.__s) throw new Error('shift tab did not come back')`,
   ],
+  // a past event starts done (the tabbed card depends on today's date), so E must flip it, not set it
   [
     'board tab e',
-    `__key('Tab'); __key('Tab'); window.__c = document.querySelector('.tb-card.sel, .tb-ev.sel')?.textContent; __key('e')`,
+    `__key('Tab'); __key('Tab'); window.__c = document.querySelector('.tb-card.sel, .tb-ev.sel')?.textContent; window.__d = !!document.querySelector('.tb-card.sel.done, .tb-ev.sel.done'); __key('e')`,
     undefined,
     200,
   ],
   [
     'board tab e done',
-    `if (!document.querySelector('.tb-card.sel.done, .tb-ev.sel.done')) throw new Error('e did not mark the tabbed card done'); __key('e')`,
+    `if (!!document.querySelector('.tb-card.sel.done, .tb-ev.sel.done') === window.__d) throw new Error('e did not flip the tabbed card'); __key('e')`,
     undefined,
     200,
   ],
   [
     'board tab e undone',
-    `if (document.querySelector('.tb-card.sel.done, .tb-ev.sel.done')) throw new Error('e did not undo'); if (document.querySelector('.tb-card.sel, .tb-ev.sel')?.textContent !== window.__c) throw new Error('sel moved'); __key('Tab', { shiftKey: true }); __key('Tab', { shiftKey: true })`,
+    `if (!!document.querySelector('.tb-card.sel.done, .tb-ev.sel.done') !== window.__d) throw new Error('e did not undo'); if (document.querySelector('.tb-card.sel, .tb-ev.sel')?.textContent !== window.__c) throw new Error('sel moved'); __key('Tab', { shiftKey: true }); __key('Tab', { shiftKey: true })`,
   ],
   ['board filter', `__click('.tb-filter')`, '.tb-filter.on'],
   ['board filter off', `__click('.tb-filter.on')`, '.tb-card.sel'],
