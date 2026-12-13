@@ -1,6 +1,7 @@
 // What a command takes when it runs directly (a plan step): a small JSON-schema subset, and its checks.
 // Pure, no DOM: the tests load it under node.
 
+import type { Repeat, Weekday } from './api.ts';
 import { dayKey } from './todos.ts';
 
 /** what a `ref` input names: one of the things the view shows */
@@ -218,4 +219,75 @@ export function spanOf(v: Values, was?: Span): Span {
     throw new Error('ends before it starts.');
   }
   return { start, end, allDay };
+}
+
+const WEEK: Weekday[] = ['mon', 'tue', 'wed', 'thu', 'fri', 'sat', 'sun'];
+
+/** a series' rule: Create Event's and Edit Series' input. Yearly stays the form's own: everyText can't say it */
+export const REPEAT = obj(
+  {
+    every: oneOf(['day', 'week', 'month'], 'how often'),
+    interval: num('every 2 weeks: 2'),
+    days: strs('week: the weekdays, like mon, thu'),
+    monthDay: num('month: on this day'),
+    nth: num('month: the nth weekday, 1 to 4, or -1 for the last'),
+    nthDay: oneOf(WEEK, 'month: the weekday for nth'),
+    until: time('the last day, inclusive'),
+    count: num('this many times'),
+  },
+  'makes it a series; leave out for one event',
+  ['every'],
+);
+
+/** REPEAT's values as a series' rule: interval 1 unless given, until that day's local midnight */
+export function repeatOf(v: Values): Repeat {
+  const {
+    every,
+    interval = 1,
+    days,
+    monthDay,
+    nth,
+    nthDay,
+    until,
+    count,
+  } = v as {
+    every: Repeat['every'];
+    interval?: number;
+    days?: string[];
+    monthDay?: number;
+    nth?: number;
+    nthDay?: Weekday;
+    until?: string;
+    count?: number;
+  };
+  const whole = (n: number | undefined, lo: number, hi = Infinity) =>
+    n === undefined || (Number.isInteger(n) && n >= lo && n <= hi);
+  if (!whole(interval, 1)) {
+    throw new Error('repeat.interval: 1 or more.');
+  }
+  if (!whole(count, 1)) {
+    throw new Error('repeat.count: 1 or more.');
+  }
+  // an empty list too: Outlook and Google refuse a week with no day, and only once asked to make it
+  if (days && !(days.length && days.every((d) => WEEK.includes(d as Weekday)))) {
+    throw new Error('repeat.days: mon, tue, wed, thu, fri, sat or sun.');
+  }
+  if (!whole(monthDay, 1, 31)) {
+    throw new Error('repeat.monthDay: 1 to 31.');
+  }
+  if (nth !== undefined && ![1, 2, 3, 4, -1].includes(nth)) {
+    throw new Error('repeat.nth: 1, 2, 3, 4 or -1.');
+  }
+  if (nth !== undefined && !nthDay) {
+    throw new Error('need repeat.nthDay.');
+  }
+  return {
+    every,
+    interval,
+    ...(days && { days: days as Weekday[] }),
+    ...(monthDay !== undefined && { monthDay }),
+    ...(nth !== undefined && { nth: { n: nth as 1 | 2 | 3 | 4 | -1, day: nthDay as Weekday } }),
+    ...(until !== undefined && { until: midnight(toTime(until)) }),
+    ...(count !== undefined && { count }),
+  };
 }

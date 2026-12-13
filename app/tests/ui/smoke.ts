@@ -1248,6 +1248,48 @@ const STEPS: [string, string, string?, number?][] = [
     'cmd board close',
     `if (__val('[data-todo="title"]') !== 'Lunch with Jun.') throw new Error('title: ' + __val('[data-todo="title"]')); __click('[data-a="close-todo"]')`,
   ],
+  // a series from create-event's repeat; changed and deleted by one date's id
+  [
+    'cmd series',
+    `return __run('create-event', { title: 'Cmd series', start: __day(1) + 'T08:00', end: __day(1) + 'T08:30', repeat: { every: 'day', count: 3 } })`,
+    undefined,
+    400,
+  ],
+  [
+    'cmd series edit',
+    `if (__toast() !== 'series in calendar. 3 times.') throw new Error('toast: ' + __toast()); if (!__evId('Cmd series')) throw new Error('no date shown'); return __run('edit-series', { target: __evId('Cmd series'), title: 'Cmd series.' })`,
+    undefined,
+    400,
+  ],
+  [
+    'cmd series delete',
+    `const u = window.__seriesUpdate; if (u?.title !== 'Cmd series.' || u.repeat !== undefined || __toast() !== 'series changed.') throw new Error('sent: ' + JSON.stringify(u)); return __fails('edit-series', { target: __evId('Cmd series.'), start: __day(2) + 'T08:00' }, 'series time change needs repeat too.').then(() => __run('delete-series', { target: __evId('Cmd series.') }))`,
+    undefined,
+    400,
+  ],
+  [
+    'cmd series gone',
+    `if (__toast() !== 'series gone.' || __evId('Cmd series.')) throw new Error('toast: ' + __toast())`,
+  ],
+  // refused before anything is made; with repeat and only start, Edit Series keeps the series' length
+  [
+    'cmd series hour',
+    `const one = [...__S.cal.days.values()].flatMap((d) => d.list || []).find((x) => !x.series); if (!one) throw new Error('no event shown'); return __fails('delete-series', { target: one.id }, 'not a series.').then(() => __fails('create-event', { title: 'x', start: __day(1), end: __day(2), repeat: { every: 'week' } }, 'series of long events no go.')).then(() => __fails('create-event', { title: 'x', start: __day(1) + 'T10:00', repeat: { every: 'day', until: __day(0) } }, 'every? “every tue 13.30 until feb 2”')).then(() => __run('create-event', { title: 'Cmd hour', start: __day(1) + 'T10:00', end: __day(1) + 'T11:00', repeat: { every: 'week', count: 2 } }))`,
+    undefined,
+    400,
+  ],
+  [
+    'cmd series hour edit',
+    `if (__toast() !== 'series in calendar. 2 times.') throw new Error('toast: ' + __toast()); return __run('edit-series', { target: __evId('Cmd hour'), start: __day(2) + 'T12:00', repeat: { every: 'week', count: 2 } })`,
+    undefined,
+    400,
+  ],
+  [
+    'cmd series hour kept',
+    `const u = window.__seriesUpdate; if (u?.end - u?.start !== 3600e3 || u.repeat?.count !== 2 || __toast() !== 'series changed.') throw new Error('sent: ' + JSON.stringify(u)); return __run('delete-series', { target: __evId('Cmd hour') })`,
+    undefined,
+    400,
+  ],
 ];
 
 const HELPERS = `

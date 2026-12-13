@@ -8,6 +8,7 @@ import {
   obj,
   oneOf,
   ref,
+  repeatOf,
   schema,
   schemaError,
   spanOf,
@@ -108,3 +109,35 @@ assert.strictEqual(todoDay('2026-12-14'), '2026-12-14');
 assert.strictEqual(todoDay('2026-12-14T23:30'), '2026-12-14');
 assert.strictEqual(todoDay('someday'), null);
 assert.throws(() => todoDay('fri'), { message: 'day? “fri”.' });
+
+// a series' rule from a plan step's repeat: interval 1 unless given, until a day's local midnight
+assert.deepStrictEqual(repeatOf({ every: 'week', days: ['tue', 'thu'], until: '2027-02-02' }), {
+  every: 'week',
+  interval: 1,
+  days: ['tue', 'thu'],
+  until: at('2027-02-02T00:00'),
+});
+assert.deepStrictEqual(repeatOf({ every: 'month', interval: 2, nth: -1, nthDay: 'fri', count: 5 }), {
+  every: 'month',
+  interval: 2,
+  nth: { n: -1, day: 'fri' },
+  count: 5,
+});
+assert.deepStrictEqual(repeatOf({ every: 'day', until: '2027-02-02T15:00' }), {
+  every: 'day',
+  interval: 1,
+  until: at('2027-02-02T00:00'),
+});
+assert.throws(() => repeatOf({ every: 'week', days: ['tues'] }), {
+  message: 'repeat.days: mon, tue, wed, thu, fri, sat or sun.',
+});
+// no weekday at all: Outlook and Google refuse it, and only once made
+assert.throws(() => repeatOf({ every: 'week', days: [] }), {
+  message: 'repeat.days: mon, tue, wed, thu, fri, sat or sun.',
+});
+assert.throws(() => repeatOf({ every: 'day', interval: 0 }), { message: 'repeat.interval: 1 or more.' });
+assert.throws(() => repeatOf({ every: 'day', interval: 1.5 }), { message: 'repeat.interval: 1 or more.' });
+assert.throws(() => repeatOf({ every: 'day', count: 0 }), { message: 'repeat.count: 1 or more.' });
+assert.throws(() => repeatOf({ every: 'month', monthDay: 32 }), { message: 'repeat.monthDay: 1 to 31.' });
+assert.throws(() => repeatOf({ every: 'month', nth: 5, nthDay: 'fri' }), { message: 'repeat.nth: 1, 2, 3, 4 or -1.' });
+assert.throws(() => repeatOf({ every: 'month', nth: 2 }), { message: 'need repeat.nthDay.' });
