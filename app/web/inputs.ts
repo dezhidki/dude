@@ -1,0 +1,156 @@
+// What a command takes when it runs directly (a plan step): a small JSON-schema subset, and its checks.
+// Pure, no DOM: the tests load it under node.
+
+/** what a `ref` input names: one of the things the view shows */
+export type Kind = 'mail' | 'message' | 'event' | 'todo';
+/** one input. `ref` is dude's own keyword: phase 3 maps its short ids by it */
+export interface Input {
+  type: 'string' | 'number' | 'boolean' | 'array' | 'object';
+  description: string;
+  enum?: string[];
+  format?: 'date-time';
+  ref?: Kind;
+  items?: { type: 'string' };
+  properties?: Record<string, Input>;
+  required?: string[];
+}
+export interface Schema {
+  type: 'object';
+  properties: Record<string, Input>;
+  required: string[];
+}
+export type Values = Record<string, unknown>;
+
+export const str = (description: string): Input => ({ type: 'string', description });
+export const num = (description: string): Input => ({ type: 'number', description });
+export const bool = (description: string): Input => ({ type: 'boolean', description });
+export const time = (description: string): Input => ({ type: 'string', format: 'date-time', description });
+export const oneOf = (values: string[], description: string): Input => ({ type: 'string', enum: values, description });
+export const strs = (description: string): Input => ({ type: 'array', items: { type: 'string' }, description });
+export const ref = (kind: Kind, description: string): Input => ({ type: 'string', ref: kind, description });
+/** one level only: no object inside it */
+export const obj = (properties: Record<string, Input>, description: string, required: string[] = []): Input => ({
+  type: 'object',
+  properties,
+  required,
+  description,
+});
+export const schema = (properties: Record<string, Input>, required: string[] = []): Schema => ({
+  type: 'object',
+  properties,
+  required,
+});
+
+/** an ISO time: a day alone is its local midnight, a time without zone is local */
+export function toTime(s: string): number {
+  const d = /^(\d{4})-(\d{2})-(\d{2})$/.exec(s);
+  if (d) {
+    return new Date(+(d[1] as string), +(d[2] as string) - 1, +(d[3] as string)).getTime();
+  }
+  // only ISO shapes: Date.parse alone takes '1' or 'x 1' as days in 2001
+  const t = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(:\d{2})?(Z|[+-]\d{2}:\d{2})?$/.test(s) ? Date.parse(s) : Number.NaN;
+  if (Number.isNaN(t)) {
+    throw new Error(`time? “${s}”.`);
+  }
+  return t;
+}
+
+const KEYS = new Set(['type', 'description', 'enum', 'format', 'ref', 'items', 'properties', 'required']);
+const isObj = (x: unknown): x is Values => typeof x === 'object' && x !== null && !Array.isArray(x);
+
+function propsError(props: Record<string, Input>, required: string[], pre: string): string | null {
+  for (const [k, p] of Object.entries(props)) {
+    const n = pre + k,
+      bad = Object.keys(p).find((x) => !KEYS.has(x));
+    if (bad) {
+      return `${n}: unknown key ${bad}.`;
+    }
+    if (!p.description) {
+      return `${n}: need description.`;
+    }
+    if (p.description.includes('\n')) {
+      return `${n}: description on one line.`;
+    }
+    if (p.description.length > 120) {
+      return `${n}: description over 120.`;
+    }
+    if (p.type !== 'string' && (p.enum || p.format || p.ref)) {
+      return `${n}: enum, format and ref only on string.`;
+    }
+    if (p.format && p.format !== 'date-time') {
+      return `${n}: format only date-time.`;
+    }
+    if (p.type === 'array' && p.items?.type !== 'string') {
+      return `${n}: array needs items {type: string}.`;
+    }
+    if (p.type === 'object') {
+      if (pre) {
+        return `${n}: no object in object.`;
+      }
+      if (!p.properties) {
+        return `${n}: object needs properties.`;
+      }
+      const e = propsError(p.properties, p.required ?? [], `${n}.`);
+      if (e) {
+        return e;
+      }
+    }
+  }
+  const lost = required.find((k) => !props[k]);
+  return lost ? `required ${pre}${lost}: no such input.` : null;
+}
+
+/** what is wrong with a command's inputs as written, or null */
+export const schemaError = (s: Schema): string | null => propsError(s.properties, s.required, '');
+
+function fieldsError(props: Record<string, Input>, required: string[], v: Values, pre: string): string | null {
+  const extra = Object.keys(v).find((k) => !props[k]);
+  if (extra) {
+    return `no input ${pre}${extra}.`;
+  }
+  const lost = required.find((k) => v[k] === undefined || (typeof v[k] === 'string' && !v[k].trim()));
+  if (lost) {
+    return `need ${pre}${lost}.`;
+  }
+  for (const [k, p] of Object.entries(props)) {
+    const x = v[k],
+      n = pre + k;
+    if (x === undefined) {
+      continue;
+    }
+    if (p.type === 'string') {
+      if (typeof x !== 'string') {
+        return `${n}: want text.`;
+      }
+      if (p.enum && !p.enum.includes(x)) {
+        return `${n}: one of ${p.enum.join(', ')}.`;
+      }
+      if (p.format) {
+        try {
+          toTime(x);
+        } catch (e) {
+          return `${n}: ${(e as Error).message}`;
+        }
+      }
+    } else if (p.type === 'number' && typeof x !== 'number') {
+      return `${n}: want number.`;
+    } else if (p.type === 'boolean' && typeof x !== 'boolean') {
+      return `${n}: want true or false.`;
+    } else if (p.type === 'array' && !(Array.isArray(x) && x.every((y) => typeof y === 'string'))) {
+      return `${n}: want list of text.`;
+    } else if (p.type === 'object') {
+      if (!isObj(x)) {
+        return `${n}: want object.`;
+      }
+      const e = fieldsError(p.properties ?? {}, p.required ?? [], x, `${n}.`);
+      if (e) {
+        return e;
+      }
+    }
+  }
+  return null;
+}
+
+/** what is wrong with the inputs given to a command, or null */
+export const valuesError = (s: Schema, v: unknown): string | null =>
+  isObj(v) ? fieldsError(s.properties, s.required, v, '') : 'inputs: want object.';

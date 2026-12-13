@@ -874,6 +874,12 @@ const STEPS: [string, string, string?, number?][] = [
     'forward sent body',
     `const r = [...document.querySelectorAll('.row')].find((x) => x.textContent.includes('Fwd: Photos')); if (!r) throw new Error('forward not in Sent'); if (!r.textContent.includes('only this part.')) throw new Error('edit not sent: ' + r.textContent.slice(0, 80))`,
   ],
+  // every command has a stable id; inputs are well formed; a never-offered one takes none
+  [
+    'commands registry',
+    `const l = __commands(), ids = l.map((c) => c.id), bad = l.filter((c, i) => ids.indexOf(c.id) !== i || !/^[a-z]+(-[a-z0-9]+)*$/.test(c.id) || c.err || (c.never && (c.inputs || c.creates)) || (c.creates && c.target)); if (bad.length) throw new Error('bad: ' + bad.map((c) => c.id + ' ' + (c.err || '')).join(', ')); if (l.length < 103) throw new Error(l.length + ' commands')`,
+  ],
+  ['commands unknown', `return __fails('nope', {}, 'no command “nope”.')`],
 ];
 
 const HELPERS = `
@@ -916,6 +922,17 @@ window.__click = (sel) => {
   const el = document.querySelector(sel);
   if (!el) throw new Error('no ' + sel);
   el.click();
+};
+window.__toast = () => [...document.querySelectorAll('#toast > div')].at(-1)?.textContent ?? '';
+// a command that must refuse with exactly this error, thrown or rejected
+window.__fails = async (id, v, msg) => {
+  try {
+    await __run(id, v);
+  } catch (e) {
+    if (e.message === msg) return;
+    throw new Error(id + ': ' + e.message);
+  }
+  throw new Error(id + ' ran');
 };`;
 
 const problems: string[] = [];

@@ -1,0 +1,68 @@
+// Run: node tests/web/inputs.test.ts
+process.env.TZ = 'Europe/Helsinki'; // before any Date use: the date-only rows need a zone east of UTC
+
+import assert from 'node:assert';
+import {
+  bool,
+  num,
+  obj,
+  oneOf,
+  ref,
+  schema,
+  schemaError,
+  str,
+  strs,
+  time,
+  toTime,
+  valuesError,
+} from '../../web/inputs.ts';
+
+const at = (d: string) => new Date(d).getTime(); // a date-time without zone is local
+// a day alone is that local day, not UTC midnight
+assert.strictEqual(toTime('2026-12-14'), at('2026-12-14T00:00'));
+assert.strictEqual(toTime('2026-12-14T13:30'), at('2026-12-14T13:30'));
+assert.strictEqual(toTime('2026-12-14T13:30:00Z'), Date.UTC(2026, 11, 14, 13, 30));
+assert.throws(() => toTime('fri 2 pm'), { message: 'time? “fri 2 pm”.' });
+assert.throws(() => toTime('1'), { message: 'time? “1”.' }); // only ISO shapes: Date.parse alone takes it as 2001
+
+const s = schema(
+  {
+    target: ref('mail', 'the conversation'),
+    at: time('when'),
+    n: num('how many'),
+    on: bool('on or off'),
+    show: oneOf(['free', 'busy'], 'show as'),
+    to: strs('addresses'),
+    r: obj({ every: oneOf(['day', 'week'], 'how often'), count: num('times') }, 'a repeat', ['every']),
+  },
+  ['target'],
+);
+assert.strictEqual(schemaError(s), null);
+assert.strictEqual(schemaError(schema({ a: str('') })), 'a: need description.');
+assert.strictEqual(schemaError(schema({ a: str('two\nlines') })), 'a: description on one line.');
+assert.strictEqual(schemaError(schema({ a: str('x'.repeat(121)) })), 'a: description over 120.');
+assert.strictEqual(schemaError(schema({ a: { ...num('n'), enum: ['1'] } })), 'a: enum, format and ref only on string.');
+assert.strictEqual(
+  schemaError(schema({ a: { type: 'array', description: 'x' } })),
+  'a: array needs items {type: string}.',
+);
+assert.strictEqual(schemaError(schema({ a: obj({ b: obj({}, 'deep') }, 'x') })), 'a.b: no object in object.');
+assert.strictEqual(schemaError(schema({ a: str('x') }, ['b'])), 'required b: no such input.');
+assert.strictEqual(schemaError(schema({ a: { ...str('x'), default: 1 } as never })), 'a: unknown key default.');
+
+assert.strictEqual(valuesError(s, { target: 'd1' }), null);
+assert.strictEqual(valuesError(s, { target: 'd1', to: [], r: { every: 'day', count: 3 } }), null);
+assert.strictEqual(valuesError(s, {}), 'need target.');
+assert.strictEqual(valuesError(s, { target: ' ' }), 'need target.');
+assert.strictEqual(valuesError(s, []), 'inputs: want object.');
+assert.strictEqual(valuesError(s, { target: 'd1', x: 1 }), 'no input x.');
+assert.strictEqual(valuesError(s, { target: 3 }), 'target: want text.');
+assert.strictEqual(valuesError(s, { target: 'd1', at: 'soon' }), 'at: time? “soon”.');
+assert.strictEqual(valuesError(s, { target: 'd1', n: '2' }), 'n: want number.');
+assert.strictEqual(valuesError(s, { target: 'd1', on: 'yes' }), 'on: want true or false.');
+assert.strictEqual(valuesError(s, { target: 'd1', show: 'away' }), 'show: one of free, busy.');
+assert.strictEqual(valuesError(s, { target: 'd1', to: 'a@b.c' }), 'to: want list of text.');
+assert.strictEqual(valuesError(s, { target: 'd1', to: null }), 'to: want list of text.');
+assert.strictEqual(valuesError(s, { target: 'd1', r: 'daily' }), 'r: want object.');
+assert.strictEqual(valuesError(s, { target: 'd1', r: { count: 3 } }), 'need r.every.');
+assert.strictEqual(valuesError(s, { target: 'd1', r: { every: 'day', x: 1 } }), 'no input r.x.');

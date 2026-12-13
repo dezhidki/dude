@@ -10,7 +10,7 @@ import { dayWord } from '../todos.ts';
 import { runSearch } from './actions.ts';
 import { Board, TodoPane } from './board.tsx';
 import { answerInvite, ensureCalDay, eventTimes, invOf, meetingOf, readInvites, rsvpOf } from './calendar.ts';
-import { type Command, ensureFolders, goto, gotoFolder, MOD, paletteItems } from './commands.ts';
+import { ensureFolders, goto, gotoFolder, MOD, type Row as PaletteRow, paletteItems } from './commands.ts';
 import { meAddr, resumeDraft, scheduleDraftSave, scheduled, startCompose } from './compose.ts';
 import {
   type Conv,
@@ -1358,7 +1358,7 @@ export function closeLayer() {
   S.overlay = null;
   renderLayer();
 }
-export function runCmd(c: Command | undefined) {
+export function runCmd(c: PaletteRow | undefined) {
   closeLayer();
   c?.run();
 }
