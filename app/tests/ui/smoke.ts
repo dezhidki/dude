@@ -16,6 +16,9 @@ const editSeries = (n: string, find: string): [string, string, string?, number?]
   [`${n} go`, `__key('Enter')`, undefined, 300],
 ];
 const SERIES = `[...document.querySelectorAll('.cal-ev')].find((c) => c.textContent.includes('Series test'))`;
+const TEAM = `[...document.querySelectorAll('.cal-chip')].find((c) => c.textContent === 'Team day')`;
+// the week shown isn't today's: Edit Series didn't send it to the series' first date
+const AWAY = `if (document.querySelector('.wk-dh.today')) throw new Error('week went to the first date')`;
 
 // [what, js run in the page, a selector that must then be there, ms to wait first]
 const STEPS: [string, string, string?, number?][] = [
@@ -580,20 +583,35 @@ const STEPS: [string, string, string?, number?][] = [
     'series gone',
     `if (${SERIES}) throw new Error('a date is left'); if (!document.querySelector('#toast')?.textContent.includes('series gone.')) throw new Error('no toast')`,
   ],
-  // a series every … can't say (the demo's yearly Team day): its first time in when, and a line saying so; saved as it is, its rule stays
-  ...editSeries(
-    'series elsewhere',
-    `[...document.querySelectorAll('.cal-chip')].find((c) => c.textContent === 'Team day')`,
-  ),
+  // a series every … can't say (the demo's yearly Team day), opened a year on: its first time in when, and a line
+  // saying so; saved as it is, its rule stays. The week stays a year on, open, closed and saved (not the first date's)
   [
-    'series elsewhere line',
-    `if (!/^[a-z]{3} \\d{1,2} \\d{4} all day$/.test(__val('[data-e="when"]')) || !document.querySelector('.evparsed').textContent.endsWith(' · repeats as set elsewhere.')) throw new Error('when: ' + __val('[data-e="when"]') + ', line: ' + document.querySelector('.evparsed').textContent); __key('Enter', { ctrlKey: true })`,
-    undefined,
-    400,
+    'series later',
+    `__key('k', { ctrlKey: true }); __type('.cmd input', 'jump to date'); __key('Enter')`,
+    '.cmd[aria-label="jump to date"] input',
+    200,
   ],
   [
+    'series later date',
+    `const d = new Date(); __type('.cmd input', ['jan', 'feb', 'mar', 'apr', 'may', 'jun', 'jul', 'aug', 'sep', 'oct', 'nov', 'dec'][d.getMonth()] + ' ' + d.getDate() + ' ' + (d.getFullYear() + 1)); __key('Enter')`,
+    '.wk:not(:has(.wk-dh.today)) .cal-chip',
+    400,
+  ],
+  ...editSeries('series elsewhere', TEAM),
+  [
+    'series elsewhere line',
+    `${AWAY}; if (!/^[a-z]{3} \\d{1,2} \\d{4} all day$/.test(__val('[data-e="when"]')) || !document.querySelector('.evparsed').textContent.endsWith(' · repeats as set elsewhere.')) throw new Error('when: ' + __val('[data-e="when"]') + ', line: ' + document.querySelector('.evparsed').textContent); __key('Escape')`,
+    undefined,
+    300,
+  ],
+  ['series elsewhere closed', AWAY],
+  ...editSeries('series elsewhere again', TEAM),
+  ['series elsewhere save', `__key('Enter', { ctrlKey: true })`, undefined, 400],
+  [
     'series elsewhere kept',
-    `const u = window.__seriesUpdate; if (u?.title !== 'Team day' || u.repeat !== undefined || u.start !== undefined) throw new Error('sent: ' + JSON.stringify(u))`,
+    `${AWAY}; const u = window.__seriesUpdate; if (u?.title !== 'Team day' || u.repeat !== undefined || u.start !== undefined) throw new Error('sent: ' + JSON.stringify(u)); __key('t')`,
+    '.wk-dh.today',
+    300,
   ],
   ['mail again', `__key('1')`, '.row', 300],
   // a mail that fails to open (a dropped connection) tries again by itself while it's open

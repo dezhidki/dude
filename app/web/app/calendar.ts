@@ -225,6 +225,15 @@ export const NEED_EVERY = 'series need “every …”.';
 /** Edit Series with when no longer as loaded: the time and rule go out, and single-date changes are lost */
 export const whenChanged = (f: EventForm) => !!f.whole && f.when.trim() !== f.whole.whenWas.trim();
 
+/** the day the view follows while the form is open: what's typed, or null to stay */
+export function formDay(f: EventForm): number | null {
+  if (f.whole && !whenChanged(f)) {
+    return null; // Edit Series as loaded: the date it was opened from stays, not the series' first
+  }
+  const t = eventTimes(f);
+  return t.ok ? dayStart(t.start) : null;
+}
+
 /** why the form's "every …" can't be saved as a series, or '': the line under when and the toast on save */
 export function seriesRefusal(f: EventForm): string {
   if (f.whole) {
@@ -317,7 +326,7 @@ export async function saveEvent() {
     rememberRoom(f.room);
   }
   S.eventForm = null;
-  S.calDay = dayStart(ev.start);
+  S.calDay = formDay(f) ?? S.calDay;
   M.calScroll = undefined;
   if (S.screen !== 'calendar') {
     S.pane = 'calendar';
