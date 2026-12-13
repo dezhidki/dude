@@ -2,7 +2,18 @@
 
 import { For } from 'solid-js';
 import type { Answer } from '../api.ts';
-import { answerEvent, calKey, events, eventTimes, invOf, openEvent, startDrag } from './calendar.ts';
+import { isEvery, type Series, seriesLine } from '../repeat.ts';
+import {
+  answerEvent,
+  calKey,
+  events,
+  eventTimes,
+  invOf,
+  openEvent,
+  seriesRefusal,
+  startDrag,
+  whenChanged,
+} from './calendar.ts';
 import { MOD } from './commands.ts';
 import { type CalItem, DAY, dayStart, type EventForm, fmtTime, fullDate, LS, linkify, M, now, on, S } from './core.ts';
 import { press } from './events.ts';
@@ -447,6 +458,18 @@ export function DayPane() {
 }
 
 function evParsed(f: EventForm) {
+  const no = seriesRefusal(f);
+  if (no) {
+    return no;
+  }
+  if (isEvery(f.when) && eventTimes(f).repeat) {
+    const lost = whenChanged(f) ? ' moved or skipped dates lost on save.' : '';
+    return seriesLine(eventTimes(f) as Series, new Date(now())) + lost;
+  }
+  return f.whole?.elsewhere ? `${timeLine(f)} · repeats as set elsewhere.` : timeLine(f);
+}
+
+function timeLine(f: EventForm) {
   const ft = eventTimes(f);
   if (!ft.ok) {
     return 'time? “fri 2 pm 1 h” or “dec 9 - 11”';

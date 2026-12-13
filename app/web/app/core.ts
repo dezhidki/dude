@@ -131,6 +131,10 @@ export interface EventForm {
   room?: Person | null;
   /** the room the server has booked, with its answer */
   roomWas?: Guest;
+  /** the series this occurrence belongs to */
+  series?: string;
+  /** the form changes the whole series: when as loaded; elsewhere: a rule every … can't say */
+  whole?: { whenWas: string; elsewhere: boolean };
 }
 
 /** a todo open in the right pane: what's typed, and the day it had (orig) when it was opened */

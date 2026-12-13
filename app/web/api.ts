@@ -163,6 +163,21 @@ export interface OutMsg {
 /** how an event shows on your calendar */
 export type ShowAs = 'free' | 'maybe' | 'busy' | 'away' | 'elsewhere';
 
+export type Weekday = 'sun' | 'mon' | 'tue' | 'wed' | 'thu' | 'fri' | 'sat';
+
+/** how a series repeats; its first date is the event's own start/end */
+export interface Repeat {
+  every: 'day' | 'week' | 'month' | 'year';
+  interval: number; // every 2 weeks: 2
+  days?: Weekday[]; // week: which weekdays (default: the start's weekday)
+  monthDay?: number; // month: on the 9th
+  nth?: { n: 1 | 2 | 3 | 4 | -1; day: Weekday }; // month: the 2nd tuesday, the last friday
+  until?: number; // last day (local midnight), inclusive
+  count?: number; // or: this many times
+  skip?: number[]; // occurrence dates left out (local midnight of the day)
+  move?: { date: number; start: number; end: number }[]; // one occurrence at another time
+}
+
 /** an event you create or change */
 export interface EventInput {
   id?: string;
@@ -179,6 +194,8 @@ export interface EventInput {
   showAs?: ShowAs;
   /** a room to book: create books it; update: undefined leaves it, null frees it */
   room?: Person | null;
+  /** a series: its rule; start/end are the first date */
+  repeat?: Repeat;
 }
 
 /** an event in the week view */
@@ -197,12 +214,27 @@ export interface CalEvent {
   cancelled?: boolean;
   notes?: string;
   showAs?: ShowAs;
+  /** the series this occurrence belongs to (EWS: its UID; Google: recurringEventId) */
+  series?: string;
+}
+
+/** a whole series; repeat null: a rule dude can't read */
+export interface CalSeries {
+  title: string;
+  start: number;
+  end: number;
+  allDay: boolean;
+  where: string;
+  showAs?: ShowAs;
+  repeat: Repeat | null;
 }
 
 export interface CalDetail {
   notes: string;
   organizer: { name: string; email: string } | null;
   attendees: Guest[];
+  /** calSeries() only */
+  series?: CalSeries;
 }
 
 export interface Folder {
@@ -263,8 +295,14 @@ export interface Mail {
   people(q: string): Promise<Person[]>;
   /** your organisation's rooms (Microsoft 365, calendar connected), else none */
   calRooms(): Promise<Person[]>;
-  /** which of up to 8 rooms are free or busy over start..end, keyed by lowercased address; a room left out is unknown */
-  calRoomsFree(addresses: string[], start: number, end: number): Promise<Record<string, 'free' | 'busy'>>;
+  /** which of up to 8 rooms are free or busy over start..end, keyed by lowercased address; a room left out is unknown.
+   * With spans, every date of a series is checked: busy if any clashes */
+  calRoomsFree(
+    addresses: string[],
+    start: number,
+    end: number,
+    spans?: { start: number; end: number }[],
+  ): Promise<Record<string, 'free' | 'busy'>>;
   send(msg: OutMsg): Promise<Ok>;
   invite(ev: EventInput): Promise<Ok>;
   saveDraft(msg: OutMsg): Promise<{ uid: number | null }>;
@@ -279,6 +317,11 @@ export interface Mail {
   /** guests left out: the guest list stays as it is */
   calUpdate(id: string, ev: Omit<EventInput, 'guests'> & { guests?: string[] }): Promise<Ok>;
   calDelete(id: string): Promise<Ok>;
+  /** the series an occurrence belongs to: its notes, organizer, guests and `series` */
+  calSeries(id: string): Promise<CalDetail | null>;
+  /** changes the whole series; start, end and allDay go only with repeat */
+  calUpdateSeries(id: string, ev: Partial<EventInput>): Promise<Ok>;
+  calDeleteSeries(id: string): Promise<Ok>;
   rsvp(inv: Invite, answer: Answer, fromName?: string): Promise<{ via: 'calendar' | 'mail' }>;
   meeting(id: string): Promise<Invite | null>;
   attachmentData(

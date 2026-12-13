@@ -1,7 +1,21 @@
 // Demo mailbox used when the app runs in a plain browser (no desktop mail engine).
 // Same interface as the desktop bridge in desktop/preload.js.
-import type { Action, Attachment, Backend, CalEvent, Guest, Invite, OutMsg, Person, Thread } from './api.ts';
+import type {
+  Action,
+  Attachment,
+  Backend,
+  CalEvent,
+  EventInput,
+  Guest,
+  Invite,
+  OutMsg,
+  Person,
+  Repeat,
+  ShowAs,
+  Thread,
+} from './api.ts';
 import { edOf } from './editor.ts';
+import { occurrences } from './repeat.ts';
 import { matchQuery } from './search.ts';
 
 const now = Date.now(),
@@ -312,6 +326,51 @@ const cal: DemoEvent[] = [
   { ...mine, id: 'cg', title: 'Grading', start: at(-1, 14), end: at(-1, 16, 30), notes: 'Exercise set 4.' },
 ];
 
+type Master = EventInput & { repeat: Repeat };
+/** series id → its master (its first date and rule); its dates are in cal, with ids `<sid>_<n>` */
+const seriesOf = new Map<string, Master>();
+
+/** puts a series' dates in cal, from its master, in place of the ones it had (none once the master is gone) */
+function seriesDates(sid: string) {
+  cal.splice(0, cal.length, ...cal.filter((e) => e.series !== sid));
+  const m = seriesOf.get(sid);
+  if (!m) {
+    return;
+  }
+  const { repeat, ...ev } = m;
+  // ponytail: a series with no end shows 60 dates in the demo
+  occurrences({ ...ev, allDay: !!ev.allDay, repeat }, 60).forEach((o, i) => {
+    cal.push({ ...mine, ...ev, isMeeting: ev.guests.length > 0, id: `${sid}_${i}`, series: sid, ...o });
+  });
+}
+
+/** the series a date of cal belongs to */
+const seriesAt = (id: string) => cal.find((x) => x.id === id)?.series ?? '';
+
+// a yearly series, every … can't say it: today, all day
+seriesOf.set('ty', {
+  title: 'Team day',
+  guests: [],
+  start: at(0, 0),
+  end: at(1, 0),
+  allDay: true,
+  repeat: { every: 'year', interval: 1 },
+});
+seriesDates('ty');
+
+/** the room as calDetail tells it: one of the attendees */
+const roomGuest = (r?: Person | null): Guest[] =>
+  r ? [{ name: r.name, email: r.address, status: 'ACCEPTED', room: true }] : [];
+
+/** a change to an event or a series, besides its time; a key left out stays as it was */
+const kept = (e: { title: string; where?: string; notes?: string; showAs?: ShowAs }, ev: Partial<EventInput>) => ({
+  title: ev.title ?? e.title,
+  where: ev.where ?? e.where,
+  notes: ev.notes ?? e.notes,
+  showAs: ev.showAs ?? e.showAs,
+  ...(ev.room !== undefined ? { room: ev.room } : {}),
+});
+
 const byId = (id: string) => threads.find((t) => t.id === id) as DemoThread;
 
 const pub = (t: DemoThread): Thread => {
@@ -453,11 +512,14 @@ export const DemoBackend: Backend = {
       { name: 'Dipoli, 0.041 (Lab) [6]', address: 'dipoli041@example.edu' },
     ];
   },
-  // U356 is always busy, U357 always free; Dipoli's can't be read, so it's left out, as a server does
-  async calRoomsFree(addresses) {
+  // U356 is always busy, U357 free but taken on a series; Dipoli's can't be read, so it's left out, as a server does
+  async calRoomsFree(addresses, _start, _end, spans) {
     const w = window as { __roomAsks?: number };
     w.__roomAsks = (w.__roomAsks || 0) + 1; // smoke counts the asks
-    const known = { 'u356@example.edu': 'busy', 'u357@example.edu': 'free' } as const;
+    const known = {
+      'u356@example.edu': 'busy',
+      'u357@example.edu': spans && spans.length > 1 ? 'busy' : 'free',
+    } as const;
     return Object.fromEntries(
       addresses.flatMap((a) => {
         const v = known[a.toLowerCase() as keyof typeof known];
@@ -469,6 +531,12 @@ export const DemoBackend: Backend = {
     return cal.filter((e) => e.start < to && e.end > from).map(({ notes: _, ...e }) => ({ ...e })); // like the real lists: notes come with calDetail
   },
   async calCreate(ev) {
+    if (ev.repeat) {
+      const sid = `s${++seq}`;
+      seriesOf.set(sid, { ...ev, repeat: ev.repeat });
+      seriesDates(sid);
+      return { id: sid };
+    }
     const e: DemoEvent = {
       ...ev,
       id: `c${++seq}`,
@@ -486,26 +554,52 @@ export const DemoBackend: Backend = {
       ? {
           notes: e.notes || '',
           organizer: e.org || null,
-          attendees: [
-            ...(e.att || []),
-            ...(e.room ? [{ name: e.room.name, email: e.room.address, status: 'ACCEPTED', room: true }] : []),
-          ],
+          attendees: [...(e.att || []), ...roomGuest(e.room)],
         }
       : null;
   },
   async calUpdate(id, ev) {
     const e = cal.find((x) => x.id === id);
     if (e) {
-      Object.assign(e, {
-        title: ev.title,
-        start: ev.start,
-        end: ev.end,
-        where: ev.where,
-        notes: ev.notes ?? e.notes,
-        showAs: ev.showAs ?? e.showAs,
-        ...(ev.room !== undefined ? { room: ev.room } : {}),
-      });
+      Object.assign(e, { ...kept(e, ev), start: ev.start, end: ev.end });
     }
+    return { ok: true };
+  },
+  async calSeries(id) {
+    const m = seriesOf.get(seriesAt(id));
+    return m
+      ? {
+          notes: m.notes ?? '',
+          organizer: null,
+          attendees: roomGuest(m.room),
+          series: {
+            title: m.title,
+            start: m.start,
+            end: m.end,
+            allDay: !!m.allDay,
+            where: m.where ?? '',
+            showAs: m.showAs,
+            repeat: m.repeat,
+          },
+        }
+      : null;
+  },
+  async calUpdateSeries(id, ev) {
+    (window as { __seriesUpdate?: unknown }).__seriesUpdate = ev; // smoke reads what was sent
+    const sid = seriesAt(id),
+      m = seriesOf.get(sid);
+    if (m) {
+      // the time and rule only with repeat, as the desktop does
+      const { start, end, allDay, repeat } = ev;
+      Object.assign(m, kept(m, ev), repeat ? { start, end, allDay, repeat } : {});
+      seriesDates(sid);
+    }
+    return { ok: true };
+  },
+  async calDeleteSeries(id) {
+    const sid = seriesAt(id);
+    seriesOf.delete(sid);
+    seriesDates(sid);
     return { ok: true };
   },
   async calDelete(id) {

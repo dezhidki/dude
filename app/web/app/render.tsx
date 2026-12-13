@@ -9,7 +9,7 @@ import { type Ed, mountEditor, nl } from '../editor.ts';
 import { dayWord } from '../todos.ts';
 import { runSearch } from './actions.ts';
 import { Board, TodoPane } from './board.tsx';
-import { answerInvite, ensureCalDay, eventTimes, invOf, meetingOf, readInvites, rsvpOf } from './calendar.ts';
+import { answerInvite, ensureCalDay, formDay, invOf, meetingOf, readInvites, rsvpOf } from './calendar.ts';
 import { ensureFolders, goto, gotoFolder, MOD, type Row as PaletteRow, paletteItems } from './commands.ts';
 import { meAddr, resumeDraft, scheduleDraftSave, scheduled, startCompose } from './compose.ts';
 import {
@@ -293,10 +293,7 @@ export function render() {
   }
   change(() => {
     if (S.eventForm) {
-      const t = eventTimes(S.eventForm);
-      if (t.ok) {
-        S.calDay = dayStart(t.start);
-      }
+      S.calDay = formDay(S.eventForm) ?? S.calDay;
     } else if (S.screen === 'thread' && S.open && M.invFor !== S.open.id) {
       const v = invOf();
       if (v) {
@@ -341,10 +338,7 @@ export function refreshCal() {
     return render();
   }
   change(() => {
-    const t = S.eventForm && eventTimes(S.eventForm);
-    if (t?.ok) {
-      S.calDay = dayStart(t.start);
-    }
+    S.calDay = (S.eventForm && formDay(S.eventForm)) ?? S.calDay;
   });
   void ensureCalDay();
 }

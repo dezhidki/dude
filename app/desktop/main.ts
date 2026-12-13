@@ -216,7 +216,7 @@ const handlers = {
     }
   },
   calRooms: async () => calendarCall((a) => calendar.rooms(a)),
-  calRoomsFree: async (addr, s, e) => calendarCall((a) => calendar.roomsFree(a, addr, s, e)),
+  calRoomsFree: async (addr, s, e, sp) => calendarCall((a) => calendar.roomsFree(a, addr, s, e, sp)),
   send: (msg) => persistAfter(mail.send(active(), msg)),
   invite: (ev) => persistAfter(mail.invite(active(), ev)),
   saveDraft: (msg) => persistAfter(mail.saveDraft(active(), msg)),
@@ -279,6 +279,9 @@ const handlers = {
   calDetail: async (id) => calendarCall((a) => calendar.detail(a, id)),
   calUpdate: async (id, ev) => calendarCall((a) => calendar.update(a, id, ev)),
   calDelete: async (id) => calendarCall((a) => calendar.remove(a, id)),
+  calSeries: async (id) => calendarCall((a) => calendar.detail(a, id, true)),
+  calUpdateSeries: async (id, ev) => calendarCall((a) => calendar.update(a, id, ev, true)),
+  calDeleteSeries: async (id) => calendarCall((a) => calendar.remove(a, id, true)),
   meeting: async (id) => calendarCall((a) => calendar.meeting(a, id)),
   // Answering an invitation: in your calendar when it's connected (so it's marked there too), else by mail.
   rsvp: async (inv, answer, fromName) => {
@@ -343,6 +346,9 @@ const LOCAL = new Set([
   'calDetail',
   'calUpdate',
   'calDelete',
+  'calSeries',
+  'calUpdateSeries',
+  'calDeleteSeries',
   'meeting',
   'people',
   'calRooms',
