@@ -1010,21 +1010,23 @@ const STEPS: [string, string, string?, number?][] = [
   [
     'commands registry',
     `const l = __commands(), ids = l.map((c) => c.id), bad = l.filter((c, i) => ids.indexOf(c.id) !== i || !/^[a-z]+(-[a-z0-9]+)*$/.test(c.id) || c.err || (c.never && (c.inputs || c.creates)) || (c.creates && c.target)); if (bad.length) throw new Error('bad: ' + bad.map((c) => c.id + ' ' + (c.err || '')).join(', ')); if (l.length < 103) throw new Error(l.length + ' commands')`,
+    undefined,
+    0,
   ],
-  ['commands unknown', `return __fails('nope', {}, 'no command “nope”.')`],
+  ['commands unknown', `return __fails('nope', {}, 'no command “nope”.')`, undefined, 0],
   // mail commands with inputs act on the mail named, never on the selection: __t is a row that isn't selected
   ['cmd inbox', `__key('g'); __key('i')`, '.row', 400],
   [
     'cmd star',
     `const sel = document.querySelector('.row.sel').textContent; window.__t = __S.threads.find((t) => !t.list && !t.starred && !t.unread && !/Invitation|Poster/.test(t.subject) && !sel.includes(t.subject)); return __run('star', { target: __t.id, starred: true })`,
     undefined,
-    300,
+    0,
   ],
   [
     'cmd read',
     `if (!__t.starred) throw new Error('not starred'); return __run('mark-read', { target: __t.id, read: false })`,
     undefined,
-    300,
+    0,
   ],
   [
     'cmd done trash spam',
@@ -1041,6 +1043,8 @@ const STEPS: [string, string, string?, number?][] = [
   [
     'cmd not here',
     `if (!__toast().startsWith('back in inbox.')) throw new Error('toast: ' + __toast()); if (!__t.unread) throw new Error('not unread'); const n = document.querySelectorAll('.row').length; return __fails('trash', { target: 'nope' }, 'no such mail here.').then(() => __fails('trash', { target: 'cl' }, 'no such mail here.')).then(() => { if (document.querySelectorAll('.row').length !== n) throw new Error('the selection went'); })`,
+    undefined,
+    0,
   ],
   [
     'cmd remind',
@@ -1092,13 +1096,20 @@ const STEPS: [string, string, string?, number?][] = [
     '.msg',
     500,
   ],
-  // unsubscribe and intro take only the open conversation (this one has nothing to unsubscribe from)
+  // unsubscribe and intro take only the open conversation; this one has nothing to unsubscribe from, so both refuse
   [
     'cmd open only',
-    `const other = __S.threads.find((t) => t.id !== __S.open.id).id; return __fails('rsvp-yes', { target: __S.msgs[0].id }, 'no invite in that mail.').then(() => __fails('instant-intro', { target: other }, 'no mail open.')).then(() => __run('unsubscribe', { target: __S.open.id }))`,
+    `const other = __S.threads.find((t) => t.id !== __S.open.id).id; return __fails('rsvp-yes', { target: __S.msgs[0].id }, 'no invite in that mail.').then(() => __fails('instant-intro', { target: other }, 'no mail open.')).then(() => __fails('unsubscribe', { target: __S.open.id }, 'no unsubscribe in that mail.')).then(() => __fails('unsubscribe-and-mark-done', { target: __S.open.id }, 'no unsubscribe in that mail.'))`,
+    undefined,
+    0,
   ],
   ['cmd save file', `return __cmd('Save Attachment')`, undefined, 300],
-  ['cmd save file toast', `if (__toast() !== 'demo. no real file.') throw new Error('toast: ' + __toast())`],
+  [
+    'cmd save file toast',
+    `if (__toast() !== 'demo. no real file.') throw new Error('toast: ' + __toast())`,
+    undefined,
+    0,
+  ],
   // writing commands: the text goes in the box; a reply open already keeps its words
   ['cmd reply', `return __run('reply-all', { text: 'Looks good.' })`, '[data-c="text"]', 300],
   [
@@ -1134,6 +1145,15 @@ const STEPS: [string, string, string?, number?][] = [
   [
     'cmd compose fields',
     `if (__val('[data-c="subject"]') !== 'Hi' || !__val('[data-c="text"]').startsWith('Hello.')) throw new Error('compose: ' + __val('[data-c="subject"]')); return __fails('send', {}, 'need who.').then(() => __fails('compose', { to: ['q@r.s'] }, 'mail open already. send or leave it first.')).then(() => __fails('replies-to-all', { on: true }, 'rta no go with bcc. empty bcc first.'))`,
+    undefined,
+    0,
+  ],
+  // the new rows come after the old ones: here "now" and "no" + Enter still run what they ran before Send came
+  [
+    'cmd palette words',
+    `const first = (q) => { __type('.cmd input', q); return new Promise((r) => setTimeout(r, 50)).then(() => document.querySelector('.cmd li .t')?.textContent); }; __key('k', { ctrlKey: true }); return new Promise((r) => setTimeout(r, 100)).then(() => first('now')).then((a) => first('no').then((b) => { __key('Escape'); if (a !== 'Set Theme: Light' || b !== 'Go to Reminders') throw new Error('first rows: ' + a + ', ' + b); }))`,
+    '[data-c="text"]',
+    0,
   ],
   [
     'cmd change',
@@ -1150,6 +1170,8 @@ const STEPS: [string, string, string?, number?][] = [
   [
     'cmd later gone',
     `if (__S.composer || !__toast().startsWith('send ')) throw new Error('not scheduled: ' + __toast())`,
+    undefined,
+    0,
   ],
   // event commands: made, changed and deleted without the form; from a thread, no guests unless given
   [
@@ -1167,6 +1189,8 @@ const STEPS: [string, string, string?, number?][] = [
   [
     'cmd event moved',
     `const e = [...__S.cal.days.values()].flatMap((d) => d.list || []).find((x) => x.id === __ev); if (__toast() !== 'event changed.' || new Date(e?.start).getHours() !== 17 || new Date(e?.end).getHours() !== 18) throw new Error(__toast() + ' ' + new Date(e?.start)); return __fails('edit-event', { target: 'cm', title: 'x' }, 'not your event. rsvp instead.').then(() => __fails('rsvp-event-yes', { target: __ev }, 'own event. no rsvp.')).then(() => __fails('create-event', { title: 'x', start: __day(1) + 'T10:00', end: __day(1) + 'T09:00' }, 'ends before it starts.'))`,
+    undefined,
+    0,
   ],
   ['cmd event rsvp', `return __run('rsvp-event-yes', { target: 'cm' })`, undefined, 400],
   [
@@ -1188,23 +1212,30 @@ const STEPS: [string, string, string?, number?][] = [
     300,
   ],
   ['cmd save event', `__type('[data-e="title"]', 'Palette event'); return __cmd('Save Event')`, undefined, 400],
-  ['cmd save event saved', `if (!__toast().startsWith('event in calendar.')) throw new Error('toast: ' + __toast())`],
+  [
+    'cmd save event saved',
+    `if (!__toast().startsWith('event in calendar.')) throw new Error('toast: ' + __toast())`,
+    undefined,
+    0,
+  ],
   // todo commands: the todo named, ticks kept, then the board's new palette rows
   [
     'cmd todo',
     `return __run('create-todo', { title: 'Cmd todo', tasks: ['one', 'two'], labels: ['Work'], mail: __S.threads[0].id })`,
     undefined,
-    300,
+    0,
   ],
   [
     'cmd todo edit',
     `window.__td = JSON.parse(localStorage.getItem('dude:todos')).find((t) => t.title === 'Cmd todo'); if (__td?.day !== __day(0) || __td.tasks.length !== 2 || __td.labels.join() !== 'work' || __td.mails.length !== 1) throw new Error(JSON.stringify(__td)); return __run('edit-todo', { target: __td.id, title: 'Cmd todo 2', day: __day(1), tasks: ['one', 'three'] })`,
     undefined,
-    300,
+    0,
   ],
   [
     'cmd todo done',
     `const t = __todo(__td.id); if (t.title !== 'Cmd todo 2' || t.day !== __day(1) || t.tasks.map((x) => x.t).join() !== 'one,three' || t.mails.length !== 1) throw new Error(JSON.stringify(t)); __run('mark-todo-done', { target: __td.id, done: true }); __run('mark-todo-done', { target: __td.id, done: true }); if (!__todo(__td.id).done) throw new Error('not done')`,
+    undefined,
+    50,
   ],
   // refusals throw before anything is written: no todo, no new label
   [
@@ -1216,6 +1247,8 @@ const STEPS: [string, string, string?, number?][] = [
   [
     'cmd todo gone',
     `__run('move-todo-to-someday', { target: __td.id }); if (__todo(__td.id).day !== null) throw new Error('not someday'); __run('move-todo-to-tomorrow', { target: __td.id }); if (__todo(__td.id).day !== __day(1)) throw new Error('not tomorrow'); __run('delete-todo', { target: __td.id }); return __fails('delete-todo', { target: __td.id }, 'no such todo here.')`,
+    undefined,
+    50,
   ],
   ['cmd board', `document.activeElement?.blur(); __key('3')`, '.tb-col', 400],
   [
@@ -1270,6 +1303,8 @@ const STEPS: [string, string, string?, number?][] = [
   [
     'cmd series gone',
     `if (__toast() !== 'series gone.' || __evId('Cmd series.')) throw new Error('toast: ' + __toast())`,
+    undefined,
+    0,
   ],
   // refused before anything is made; with repeat and only start, Edit Series keeps the series' length
   [
@@ -1289,6 +1324,28 @@ const STEPS: [string, string, string?, number?][] = [
     `const u = window.__seriesUpdate; if (u?.end - u?.start !== 3600e3 || u.repeat?.count !== 2 || __toast() !== 'series changed.') throw new Error('sent: ' + JSON.stringify(u)); return __run('delete-series', { target: __evId('Cmd hour') })`,
     undefined,
     400,
+  ],
+  // a plan step's intro refuses a conversation holding a reply draft: the palette resumes the draft and stops there.
+  // 1 goes back to the conversation the board came from.
+  ['cmd intro mail', `document.activeElement?.blur(); __key('1')`, '.msg', 300],
+  [
+    'cmd intro reply',
+    `window.__it = __S.open.subject; return __run('reply', { text: 'Sure.' })`,
+    '[data-c="text"]',
+    300,
+  ],
+  ['cmd intro leave', `document.activeElement?.blur(); __key('Escape')`, '.row', 300],
+  [
+    'cmd intro back',
+    `[...document.querySelectorAll('.row')].find((r) => r.textContent.includes(__it)).click()`,
+    '.msg',
+    500,
+  ],
+  [
+    'cmd intro draft',
+    `if (!__S.msgs.some((m) => m.draft)) throw new Error('no draft kept'); return __fails('instant-intro', { target: __S.open.id }, 'reply draft here already. send or discard it first.')`,
+    undefined,
+    0,
   ],
 ];
 

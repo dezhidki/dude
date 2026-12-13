@@ -423,6 +423,8 @@ export interface Command extends Row {
   never?: true;
   /** outward or destructive; a function decides it from the inputs */
   marked?: true | ((v: Values) => boolean);
+  /** new to the palette: it lists this after every other row, folders too, so a typed word + Enter runs what it ran before */
+  late?: true;
   run: (v?: Values) => unknown;
 }
 
@@ -823,9 +825,10 @@ export const COMMANDS: Command[] = [
       return deleteEventSeries();
     },
   },
-  // after Open Week, Edit Series and Delete Series: Enter on a typed "open", "edit" or "change" takes the same row as before. Its key is a hint: Enter is the board's own (todo.ts).
+  // its key is a hint: Enter is the board's own (todo.ts)
   {
     id: 'edit-event',
+    late: true,
     marked: guestsMarked,
     t: 'Edit Event',
     k: ['Enter'],
@@ -904,9 +907,10 @@ export const COMMANDS: Command[] = [
       return sendLater(future(v.at));
     },
   },
-  // after Send Later: Enter on a typed "send" takes the same row as before. Its key is a hint: Mod+Enter is the composer's own (events.ts).
+  // its key is a hint: Mod+Enter is the composer's own (events.ts)
   {
     id: 'send',
+    late: true,
     marked: true,
     t: 'Send',
     k: [MOD, 'Enter'],
@@ -1000,9 +1004,13 @@ export const COMMANDS: Command[] = [
       if (!v) {
         return answerInvite(invIdx(), x);
       }
-      const i = msgOf(v.target);
-      if (!S.msgs[i]?.invite) {
+      const i = msgOf(v.target),
+        inv = S.msgs[i]?.invite;
+      if (!inv) {
         throw new Error('no invite in that mail.');
+      }
+      if (inv.cancelled) {
+        throw new Error('event cancelled. nothing to answer.'); // answerInvite's toast, as a refusal
       }
       return answerInvite(i, x);
     },
@@ -1020,9 +1028,10 @@ export const COMMANDS: Command[] = [
       toast(SET().rsvpAndDone ? 'rsvp then done.' : 'rsvp only.');
     },
   },
-  // after RSVP and its toggle: Enter on a typed "rsvp", "yes" or "invite" takes the same row as before. The keys are hints: Y, M and N are the event form's own (events.ts).
+  // the keys are hints: Y, M and N are the event form's own (events.ts)
   ...ANSWERS.map(([x, w, al]) => ({
     id: `rsvp-event-${x}`,
+    late: true as const,
     marked: true as const,
     t: `RSVP Event: ${w}`,
     k: [w.charAt(0)],
@@ -1129,7 +1138,9 @@ export const COMMANDS: Command[] = [
     when: () => S.screen === 'thread' && S.msgs.some((m) => m.unsub),
     inputs: OPEN,
     run: (v) => {
-      needOpen(v);
+      if (v) {
+        needUnsub(v);
+      }
       return unsubscribe(false);
     },
   },
@@ -1142,7 +1153,9 @@ export const COMMANDS: Command[] = [
     when: () => S.screen === 'thread' && S.msgs.some((m) => m.unsub),
     inputs: OPEN,
     run: (v) => {
-      needOpen(v);
+      if (v) {
+        needUnsub(v); // before it is marked done
+      }
       return unsubscribe(true);
     },
   },
@@ -1293,9 +1306,9 @@ export const COMMANDS: Command[] = [
     when: () => S.screen === 'thread',
     run: () => setTimeout(() => window.print(), 50),
   },
-  // after Print and Open Attachment: Enter on a typed "save" or "download" takes the same row as before
   {
     id: 'save-attachment',
+    late: true,
     never: true,
     t: 'Save Attachment',
     k: [],
@@ -1324,6 +1337,10 @@ export const COMMANDS: Command[] = [
     inputs: OPEN,
     run: (v) => {
       needOpen(v);
+      if (v && S.msgs.some((m) => m.draft)) {
+        // the palette resumes the draft as it was written, and stops there
+        throw new Error('reply draft here already. send or discard it first.');
+      }
       return instantIntro();
     },
   },
@@ -1425,9 +1442,9 @@ export const COMMANDS: Command[] = [
     inputs: schema({ subject: str('the new subject') }, ['subject']),
     run: (v) => (v ? setField('subject', v.subject as string) : focusComposer('subject')),
   },
-  // after Change To and Change Subject: Enter on a typed "edit" takes the same row as before
   {
     id: 'change-text',
+    late: true,
     t: 'Change Text',
     k: [],
     a: ['edit text', 'body'],
@@ -1454,9 +1471,10 @@ export const COMMANDS: Command[] = [
       openCmd('snipname');
     },
   },
-  // after Print, Save Attachment and Create Snippet: Enter on a typed "save" takes the same row as before. Its key is a hint: Mod+Enter is the event form's own (events.ts).
+  // its key is a hint: Mod+Enter is the event form's own (events.ts)
   {
     id: 'save-event',
+    late: true,
     never: true,
     t: 'Save Event',
     k: [MOD, 'Enter'],
@@ -1473,11 +1491,10 @@ export const COMMANDS: Command[] = [
       openCmd('date');
     },
   },
-  // after every row that shares their words (Edit Series, Edit Event, Change Text, Save Event, Jump to Date's "open
-  // day"): Enter on a typed word takes the same row as before. The keys are hints: Enter and E are the board's own
-  // (todo.ts), Mod+Enter the todo form's.
+  // the keys are hints: Enter and E are the board's own (todo.ts), Mod+Enter the todo form's
   {
     id: 'edit-todo',
+    late: true,
     t: 'Edit Todo',
     k: ['Enter'],
     a: ['open todo', 'change todo'],
@@ -1509,6 +1526,7 @@ export const COMMANDS: Command[] = [
   },
   {
     id: 'mark-event-done',
+    late: true,
     t: 'Mark Event Done',
     k: ['E'],
     a: ['tick event'],
@@ -1532,6 +1550,7 @@ export const COMMANDS: Command[] = [
   },
   {
     id: 'todo-from-event',
+    late: true,
     never: true,
     t: 'Make Todo from Event',
     k: [],
@@ -1541,6 +1560,7 @@ export const COMMANDS: Command[] = [
   },
   {
     id: 'save-todo',
+    late: true,
     never: true,
     t: 'Save Todo',
     k: [MOD, 'Enter'],
@@ -1854,7 +1874,9 @@ export function paletteItems(q0: string | undefined): Row[] {
       });
     }
   }
-  const ok = [...COMMANDS, ...dyn].filter((c) => !c.when || c.when());
+  const ok = [...COMMANDS.filter((c) => !c.late), ...dyn, ...COMMANDS.filter((c) => c.late)].filter(
+    (c) => !c.when || c.when(),
+  );
   if (!q) {
     return ok;
   }
@@ -2073,13 +2095,28 @@ function composeNew(p: Partial<Pick<Composer, 'to' | 'cc' | 'bcc' | 'subject' | 
   startCompose('new');
 }
 
+/** the open conversation's newest List-Unsubscribe */
+const lastUnsub = () => [...S.msgs].reverse().find((x) => x.unsub)?.unsub;
+const MAILTO = /^(?:mailto:)?([^?]+)(?:\?(.*))?$/i;
+
+/** a plan step's unsubscribe: the open conversation has one that can be followed */
+function needUnsub(v: Values) {
+  needOpen(v);
+  const u = lastUnsub();
+  if (!u) {
+    throw new Error('no unsubscribe in that mail.');
+  }
+  if (!u.url && !MAILTO.test(u.mail || '')) {
+    throw new Error('unsubscribe link no read.');
+  }
+}
+
 function unsubscribe(andDone: boolean) {
-  const m = [...S.msgs].reverse().find((x) => x.unsub),
+  const u = lastUnsub(),
     t = S.open;
-  if (!m) {
+  if (!u) {
     return;
   }
-  const u = m.unsub as NonNullable<Mail1['unsub']>;
   if (andDone && t) {
     void act('done', [t], true);
   }
@@ -2088,7 +2125,7 @@ function unsubscribe(andDone: boolean) {
     toast('unsubscribe page open in browser.');
     return;
   }
-  const mm = /^(?:mailto:)?([^?]+)(?:\?(.*))?$/i.exec(u.mail || '');
+  const mm = MAILTO.exec(u.mail || '');
   if (!mm) {
     return;
   }
