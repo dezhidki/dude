@@ -2,7 +2,8 @@
 
 import { For } from 'solid-js';
 import type { Answer } from '../api.ts';
-import { answerEvent, calKey, events, eventTimes, invOf, openEvent, startDrag } from './calendar.ts';
+import { isEvery, type Series, seriesLine } from '../repeat.ts';
+import { answerEvent, calKey, events, eventTimes, invOf, openEvent, seriesRefusal, startDrag } from './calendar.ts';
 import { MOD } from './commands.ts';
 import { type CalItem, DAY, dayStart, type EventForm, fmtTime, fullDate, LS, linkify, M, now, on, S } from './core.ts';
 import { press } from './events.ts';
@@ -447,6 +448,9 @@ export function DayPane() {
 }
 
 function evParsed(f: EventForm) {
+  if (isEvery(f.when)) {
+    return seriesRefusal(f) || seriesLine(eventTimes(f) as Series, new Date(now()));
+  }
   const ft = eventTimes(f);
   if (!ft.ok) {
     return 'time? “fri 2 pm 1 h” or “dec 9 - 11”';

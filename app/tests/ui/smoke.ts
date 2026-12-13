@@ -500,6 +500,36 @@ const STEPS: [string, string, string?, number?][] = [
     undefined,
     300,
   ],
+  // every …: the line says what repeats and how often; saving makes one series
+  ['series form', `__key('b')`, '[data-e="title"]', 300],
+  [
+    'series line',
+    `__type('[data-e="title"]', 'Series test'); __type('[data-e="when"]', 'every day 13.30 1 h 3 times')`,
+    '.evparsed',
+    100,
+  ],
+  [
+    'series line says',
+    `const t = document.querySelector('.evparsed').textContent; if (!t.startsWith('every day 13:30–14:30, ') || !t.endsWith('. 3 times.')) throw new Error('line: ' + t)`,
+  ],
+  ['series save', `__key('Enter', { ctrlKey: true })`, undefined, 400],
+  [
+    'series made',
+    `if (![...document.querySelectorAll('.cal-ev')].some((c) => c.textContent.includes('Series test'))) throw new Error('no date shown'); if (!document.querySelector('#toast')?.textContent.includes('series in calendar. 3 times.')) throw new Error('toast: ' + document.querySelector('#toast')?.textContent)`,
+  ],
+  // every … in one date's form: refused, the form stays
+  [
+    'series one date',
+    `[...document.querySelectorAll('.cal-ev')].find((c) => c.textContent.includes('Series test')).click()`,
+    '[data-e="when"]',
+    300,
+  ],
+  [
+    'series one date refused',
+    `__type('[data-e="when"]', 'every day 15.00'); if (document.querySelector('.evparsed').textContent !== '“every …” only on new event or Edit Series.') throw new Error('line: ' + document.querySelector('.evparsed').textContent); __key('Enter', { ctrlKey: true }); if (!document.querySelector('#toast')?.textContent.includes('“every …” only on new event or Edit Series.')) throw new Error('no refusal'); if (!document.querySelector('[data-e="when"]')) throw new Error('form closed'); __key('Escape')`,
+    undefined,
+    300,
+  ],
   ['mail again', `__key('1')`, '.row', 300],
   // a mail that fails to open (a dropped connection) tries again by itself while it's open
   [

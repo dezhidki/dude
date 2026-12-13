@@ -107,6 +107,17 @@ export function occurrences(s: Series, max = 1000): { start: number; end: number
   return out.sort((x, y) => x.start - y.start).slice(0, max);
 }
 
+/** the first skip or move date that isn't one of the rule's dates, or null */
+export function strayDate(s: Series): number | null {
+  const { skip = [], move = [], ...rule } = s.repeat;
+  const asked = [...skip, ...move.map((m) => m.date)];
+  if (!asked.length) {
+    return null;
+  }
+  const have = new Set(occurrences({ ...s, repeat: rule }, Infinity).map((o) => midnight(o.start)));
+  return asked.find((t) => !have.has(midnight(t))) ?? null;
+}
+
 const ORD = (n: number) =>
   `${n}${n % 100 >= 11 && n % 100 <= 13 ? 'th' : ['th', 'st', 'nd', 'rd'][n % 10 > 3 ? 0 : n % 10]}`;
 

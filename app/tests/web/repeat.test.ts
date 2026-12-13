@@ -5,7 +5,7 @@ import assert from 'node:assert';
 import type { Repeat, Weekday } from '../../web/api.ts';
 import type { Series } from '../../web/repeat.ts';
 
-const { isEvery, parseEvery, occurrences, everyText, seriesLine } = await import('../../web/repeat.ts');
+const { isEvery, parseEvery, occurrences, everyText, seriesLine, strayDate } = await import('../../web/repeat.ts');
 
 const now = new Date(2026, 11, 11, 10, 0); // Fri 11 Dec 2026 10:00
 const day = (y: number, m: number, d: number) => new Date(y, m - 1, d).getTime();
@@ -136,6 +136,21 @@ assert.deepStrictEqual(
   }),
   ['1/5 13:30', '1/20 10:00', '1/26 13:30'],
 );
+// a skip or move date the rule doesn't have is found before anything is made
+const four = (r: Partial<Repeat>) =>
+  strayDate({
+    start: at(2027, 1, 5, 13, 30),
+    end: at(2027, 1, 5, 14, 30),
+    allDay: false,
+    repeat: { ...TUE, count: 4, ...r },
+  });
+assert.strictEqual(four({}), null);
+assert.strictEqual(
+  four({ skip: [day(2027, 1, 12)], move: [{ date: at(2027, 1, 26, 13, 30), start: 0, end: 0 }] }),
+  null,
+);
+assert.strictEqual(four({ skip: [day(2027, 1, 12), day(2027, 1, 13)] }), day(2027, 1, 13)); // a wednesday
+assert.strictEqual(four({ move: [{ date: day(2027, 2, 2), start: 0, end: 0 }] }), day(2027, 2, 2)); // after the 4th
 assert.strictEqual(
   occurrences({ start: day(2027, 1, 5), end: day(2027, 1, 6), allDay: true, repeat: { every: 'day', interval: 1 } }, 50)
     .length,

@@ -1,7 +1,20 @@
 // Demo mailbox used when the app runs in a plain browser (no desktop mail engine).
 // Same interface as the desktop bridge in desktop/preload.js.
-import type { Action, Attachment, Backend, CalEvent, Guest, Invite, OutMsg, Person, Thread } from './api.ts';
+import type {
+  Action,
+  Attachment,
+  Backend,
+  CalEvent,
+  EventInput,
+  Guest,
+  Invite,
+  OutMsg,
+  Person,
+  Repeat,
+  Thread,
+} from './api.ts';
 import { edOf } from './editor.ts';
+import { occurrences } from './repeat.ts';
 import { matchQuery } from './search.ts';
 
 const now = Date.now(),
@@ -312,6 +325,19 @@ const cal: DemoEvent[] = [
   { ...mine, id: 'cg', title: 'Grading', start: at(-1, 14), end: at(-1, 16, 30), notes: 'Exercise set 4.' },
 ];
 
+type Master = EventInput & { repeat: Repeat };
+/** series id → its master (its first date and rule); its dates are in cal, with ids `<sid>_<n>` */
+const seriesOf = new Map<string, Master>();
+
+/** puts a series' dates in cal, from its master */
+function seriesDates(sid: string) {
+  const { repeat, ...ev } = seriesOf.get(sid) as Master;
+  // ponytail: a series with no end shows 60 dates in the demo
+  occurrences({ ...ev, allDay: !!ev.allDay, repeat }, 60).forEach((o, i) => {
+    cal.push({ ...mine, ...ev, isMeeting: ev.guests.length > 0, id: `${sid}_${i}`, series: sid, ...o });
+  });
+}
+
 const byId = (id: string) => threads.find((t) => t.id === id) as DemoThread;
 
 const pub = (t: DemoThread): Thread => {
@@ -469,6 +495,12 @@ export const DemoBackend: Backend = {
     return cal.filter((e) => e.start < to && e.end > from).map(({ notes: _, ...e }) => ({ ...e })); // like the real lists: notes come with calDetail
   },
   async calCreate(ev) {
+    if (ev.repeat) {
+      const sid = `s${++seq}`;
+      seriesOf.set(sid, { ...ev, repeat: ev.repeat });
+      seriesDates(sid);
+      return { id: sid };
+    }
     const e: DemoEvent = {
       ...ev,
       id: `c${++seq}`,

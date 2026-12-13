@@ -3,8 +3,10 @@
 // refreshed when older than 5 minutes; your local events show too.
 
 import { onSettled } from 'solid-js';
-import type { Answer, Backend, EventInput, Invite, Person, ShowAs } from '../api.ts';
+import type { Answer, Backend, EventInput, Invite, Person, Repeat, ShowAs } from '../api.ts';
+import { isEvery, occurrences, parseEvery, type Series, strayDate } from '../repeat.ts';
 import { dropsRoom } from '../search.ts';
+import { dayKey } from '../todos.ts';
 import { parseWhen, snapDay } from '../when.ts';
 import { act } from './actions.ts';
 import { isGmail } from './commands.ts';
@@ -185,7 +187,18 @@ export function eventDialog(at: { start?: number; end?: number } = {}) {
 }
 
 // When the event is: the typed time, else the next half hour; 30 minutes unless a length is typed.
-export function eventTimes(f: EventForm): { ok: boolean; start: number; end: number; allDay: boolean } {
+// "every …" is a series: its first time, and repeat.
+export function eventTimes(f: EventForm): {
+  ok: boolean;
+  start: number;
+  end: number;
+  allDay: boolean;
+  repeat?: Repeat;
+} {
+  if (isEvery(f.when)) {
+    const s = parseEvery(f.when, new Date(now()));
+    return s ? { ok: true, ...s } : { ...eventTimes({ ...f, when: '' }), ok: false };
+  }
   if (!f.when.trim() && f.start) {
     return { ok: true, start: f.start, end: f.end || f.start + 30 * 60e3, allDay: !!f.allDay };
   }
@@ -206,6 +219,28 @@ export function eventTimes(f: EventForm): { ok: boolean; start: number; end: num
   return { ok: !f.when.trim() || !!p, start, end: start + (p?.minutes || 30) * 60e3, allDay: false };
 }
 
+/** why the form's "every …" can't be saved as a series, or '': the line under when and the toast on save */
+export function seriesRefusal(f: EventForm): string {
+  if (f.id) {
+    return '“every …” only on new event or Edit Series.'; // before parsing: one date, or an event that exists
+  }
+  if (!eventTimes(f).ok) {
+    return 'every? “every tue 13.30 until feb 2”';
+  }
+  return S.cal.status?.connected === true ? '' : 'repeat need calendar linked.';
+}
+
+/** makes a series in the linked calendar: the action (typed input, no UI) the form calls, and later the palette and the LLM */
+export async function createSeries(ev: EventInput & { repeat: Repeat }): Promise<{ id: string }> {
+  const stray = strayDate({ ...ev, allDay: !!ev.allDay });
+  if (stray != null) {
+    throw new Error(`series has no ${dayKey(stray)}.`); // before anything is made: no series, no invites
+  }
+  return B.calCreate(ev);
+}
+
+const sent = (n: number) => (n ? ` ${n} invite${n > 1 ? 's' : ''} sent.` : '');
+
 export function closeEvent() {
   S.eventForm = null;
   M.invFor = null;
@@ -224,6 +259,11 @@ export async function saveEvent() {
   if (!f.title.trim()) {
     toast('event need name.');
     root.querySelector<HTMLInputElement>('[data-e="title"]')?.focus();
+    return;
+  }
+  const no = isEvery(f.when) ? seriesRefusal(f) : '';
+  if (no) {
+    toast(no);
     return;
   }
   if (!tm.ok) {
@@ -251,6 +291,24 @@ export async function saveEvent() {
   if (S.screen !== 'calendar') {
     S.pane = 'calendar';
     LS.set('pane', S.pane);
+  }
+  if (tm.repeat) {
+    render();
+    try {
+      await createSeries({ ...ev, repeat: tm.repeat, ...(f.room ? { room: f.room } : {}) });
+      void ensureCalDay(true);
+      const r = tm.repeat,
+        n = occurrences(tm as Series).length;
+      toast(
+        `series in calendar. ${r.until == null && r.count == null ? 'no end.' : `${n} ${n === 1 ? 'time' : 'times'}.`}${sent(ev.guests.length)}`,
+      );
+    } catch (e) {
+      toast(`series fail: ${errText(e)}`, 8000);
+      change(() => {
+        S.eventForm = { ...f }; // back as typed
+      });
+    }
+    return;
   }
   if (f.id) {
     // a change to an event that exists
@@ -288,11 +346,7 @@ export async function saveEvent() {
     try {
       await B.calCreate(f.room ? { ...ev, room: f.room } : ev);
       void ensureCalDay(true);
-      toast(
-        ev.guests.length
-          ? `event in calendar. ${ev.guests.length} invite${ev.guests.length > 1 ? 's' : ''} sent.`
-          : 'event in calendar.',
-      );
+      toast(`event in calendar.${sent(ev.guests.length)}`);
       return;
     } catch (e) {
       if (/CAL_SIGNIN_NEEDED/.test(String((e as Error).message))) {
