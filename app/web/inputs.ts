@@ -41,18 +41,29 @@ export const schema = (properties: Record<string, Input>, required: string[] = [
   required,
 });
 
+// groups: the time, Z, or an offset: its sign, hours and minutes
+const ISO = /^\d{4}-\d{2}-\d{2}(?:(T\d{2}:\d{2})(?::\d{2})?(?:(Z)|([+-])(\d{2}):(\d{2}))?)?$/;
+
 /** an ISO time: a day alone is its local midnight, a time without zone is local */
 export function toTime(s: string): number {
-  const d = /^(\d{4})-(\d{2})-(\d{2})$/.exec(s);
-  if (d) {
-    return new Date(+(d[1] as string), +(d[2] as string) - 1, +(d[3] as string)).getTime();
+  const m = ISO.exec(s);
+  // only ISO shapes: Date.parse alone takes '1' or 'x 1' as days in 2001, and a day alone as UTC midnight
+  const t = m ? Date.parse(m[1] ? s : `${s}T00:00`) : Number.NaN;
+  if (m && !Number.isNaN(t)) {
+    const [, hm, z, sign, hh, mm] = m;
+    // minutes the zone typed is ahead of UTC; with no zone, the computer's own at that time
+    const ahead = z
+      ? 0
+      : sign
+        ? (sign === '-' ? -1 : 1) * (Number(hh) * 60 + Number(mm))
+        : -new Date(t).getTimezoneOffset();
+    // read back in that zone, the day (and time) must be as typed: Date.parse rolls 02-30 over to March
+    const n = hm ? 16 : 10;
+    if (new Date(t + ahead * 60e3).toISOString().slice(0, n) === s.slice(0, n)) {
+      return t;
+    }
   }
-  // only ISO shapes: Date.parse alone takes '1' or 'x 1' as days in 2001
-  const t = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(:\d{2})?(Z|[+-]\d{2}:\d{2})?$/.test(s) ? Date.parse(s) : Number.NaN;
-  if (Number.isNaN(t)) {
-    throw new Error(`time? “${s}”.`);
-  }
-  return t;
+  throw new Error(`time? “${s}”.`);
 }
 
 const KEYS = new Set(['type', 'description', 'enum', 'format', 'ref', 'items', 'properties', 'required']);
@@ -96,7 +107,7 @@ function propsError(props: Record<string, Input>, required: string[], pre: strin
       }
     }
   }
-  const lost = required.find((k) => !props[k]);
+  const lost = required.find((k) => !Object.hasOwn(props, k));
   return lost ? `required ${pre}${lost}: no such input.` : null;
 }
 
@@ -104,7 +115,7 @@ function propsError(props: Record<string, Input>, required: string[], pre: strin
 export const schemaError = (s: Schema): string | null => propsError(s.properties, s.required, '');
 
 function fieldsError(props: Record<string, Input>, required: string[], v: Values, pre: string): string | null {
-  const extra = Object.keys(v).find((k) => !props[k]);
+  const extra = Object.keys(v).find((k) => !Object.hasOwn(props, k));
   if (extra) {
     return `no input ${pre}${extra}.`;
   }

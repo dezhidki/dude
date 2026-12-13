@@ -24,6 +24,12 @@ assert.strictEqual(toTime('2026-12-14T13:30'), at('2026-12-14T13:30'));
 assert.strictEqual(toTime('2026-12-14T13:30:00Z'), Date.UTC(2026, 11, 14, 13, 30));
 assert.throws(() => toTime('fri 2 pm'), { message: 'time? “fri 2 pm”.' });
 assert.throws(() => toTime('1'), { message: 'time? “1”.' }); // only ISO shapes: Date.parse alone takes it as 2001
+assert.strictEqual(toTime('2026-12-14T13:30+02:00'), Date.UTC(2026, 11, 14, 11, 30));
+// a day that doesn't exist throws, never rolls over to another
+assert.strictEqual(toTime('2028-02-29'), at('2028-02-29T00:00'));
+for (const x of ['2026-02-30', '2026-02-30T10:00', '2026-13-01']) {
+  assert.throws(() => toTime(x), { message: `time? “${x}”.` });
+}
 
 const s = schema(
   {
@@ -49,6 +55,7 @@ assert.strictEqual(
 assert.strictEqual(schemaError(schema({ a: obj({ b: obj({}, 'deep') }, 'x') })), 'a.b: no object in object.');
 assert.strictEqual(schemaError(schema({ a: str('x') }, ['b'])), 'required b: no such input.');
 assert.strictEqual(schemaError(schema({ a: { ...str('x'), default: 1 } as never })), 'a: unknown key default.');
+assert.strictEqual(schemaError(schema({ a: str('x') }, ['toString'])), 'required toString: no such input.');
 
 assert.strictEqual(valuesError(s, { target: 'd1' }), null);
 assert.strictEqual(valuesError(s, { target: 'd1', to: [], r: { every: 'day', count: 3 } }), null);
@@ -56,6 +63,9 @@ assert.strictEqual(valuesError(s, {}), 'need target.');
 assert.strictEqual(valuesError(s, { target: ' ' }), 'need target.');
 assert.strictEqual(valuesError(s, []), 'inputs: want object.');
 assert.strictEqual(valuesError(s, { target: 'd1', x: 1 }), 'no input x.');
+// a key named like an Object.prototype member is still a stray key
+assert.strictEqual(valuesError(s, { target: 'd1', constructor: 1 }), 'no input constructor.');
+assert.strictEqual(valuesError(s, JSON.parse('{"target":"d1","__proto__":{"x":1}}')), 'no input __proto__.');
 assert.strictEqual(valuesError(s, { target: 3 }), 'target: want text.');
 assert.strictEqual(valuesError(s, { target: 'd1', at: 'soon' }), 'at: time? “soon”.');
 assert.strictEqual(valuesError(s, { target: 'd1', n: '2' }), 'n: want number.');
