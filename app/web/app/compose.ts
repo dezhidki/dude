@@ -587,8 +587,7 @@ export function whenOptions(q0: string | undefined): WhenOption[] {
   return list;
 }
 
-export function remind(until: number) {
-  const list = targets();
+export function remind(until: number, list = targets()) {
   if (!list.length) {
     return;
   }

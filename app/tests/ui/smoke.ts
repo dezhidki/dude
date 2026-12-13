@@ -880,6 +880,93 @@ const STEPS: [string, string, string?, number?][] = [
     `const l = __commands(), ids = l.map((c) => c.id), bad = l.filter((c, i) => ids.indexOf(c.id) !== i || !/^[a-z]+(-[a-z0-9]+)*$/.test(c.id) || c.err || (c.never && (c.inputs || c.creates)) || (c.creates && c.target)); if (bad.length) throw new Error('bad: ' + bad.map((c) => c.id + ' ' + (c.err || '')).join(', ')); if (l.length < 103) throw new Error(l.length + ' commands')`,
   ],
   ['commands unknown', `return __fails('nope', {}, 'no command “nope”.')`],
+  // mail commands with inputs act on the mail named, never on the selection: __t is a row that isn't selected
+  ['cmd inbox', `__key('g'); __key('i')`, '.row', 400],
+  [
+    'cmd star',
+    `const sel = document.querySelector('.row.sel').textContent; window.__t = __S.threads.find((t) => !t.list && !t.starred && !t.unread && !/Invitation|Poster/.test(t.subject) && !sel.includes(t.subject)); return __run('star', { target: __t.id, starred: true })`,
+    undefined,
+    300,
+  ],
+  [
+    'cmd read',
+    `if (!__t.starred) throw new Error('not starred'); return __run('mark-read', { target: __t.id, read: false })`,
+    undefined,
+    300,
+  ],
+  [
+    'cmd done trash spam',
+    `const [a, b, c] = __S.threads.filter((t) => t.id !== __t.id && !/Invitation|Poster/.test(t.subject)); window.__gone = [a.id, b.id, c.id]; return Promise.all([__run('mark-done', { target: a.id }), __run('trash', { target: b.id }), __run('mark-spam', { target: c.id })])`,
+    undefined,
+    300,
+  ],
+  [
+    'cmd not done',
+    `if (__S.threads.some((t) => __gone.includes(t.id))) throw new Error('not gone'); return __run('mark-not-done', { target: __t.id })`,
+    undefined,
+    300,
+  ],
+  [
+    'cmd not here',
+    `if (!__toast().startsWith('back in inbox.')) throw new Error('toast: ' + __toast()); if (!__t.unread) throw new Error('not unread'); const n = document.querySelectorAll('.row').length; return __fails('trash', { target: 'nope' }, 'no such mail here.').then(() => __fails('trash', { target: 'cl' }, 'no such mail here.')).then(() => { if (document.querySelectorAll('.row').length !== n) throw new Error('the selection went'); })`,
+  ],
+  [
+    'cmd remind',
+    `return __fails('remind-me', { target: __t.id, at: '2020-01-01' }, 'time gone. pick later.').then(() => __run('remind-me', { target: __t.id, at: __day(1) + 'T08:00' }))`,
+    undefined,
+    300,
+  ],
+  [
+    'cmd unremind',
+    `if (!__toast().startsWith('remind')) throw new Error('toast: ' + __toast()); if ([...document.querySelectorAll('.row')].some((r) => r.textContent.includes(__t.subject))) throw new Error('not reminded'); __run('remove-reminder', { target: __t.id })`,
+    undefined,
+    300,
+  ],
+  [
+    'cmd move',
+    `if (__toast() !== 'remind gone.') throw new Error('toast: ' + __toast()); if (![...document.querySelectorAll('.row')].some((r) => r.textContent.includes(__t.subject))) throw new Error('not back'); return __fails('move', { target: __t.id, folder: 'Nope' }, 'no folder “Nope”.').then(() => __fails('label', { target: __t.id, label: 'Nope' }, 'label only on gmail.')).then(() => __run('move', { target: __t.id, folder: 'projects' }))`,
+    undefined,
+    300,
+  ],
+  // the invitation is in Keepers: move row put it there
+  [
+    'cmd keepers',
+    `if (!__toast().startsWith('moved to Projects.')) throw new Error('toast: ' + __toast()); if (__S.threads.some((t) => t.id === __t.id)) throw new Error('not moved'); return __cmd('Go to Keepers')`,
+    '.row',
+    400,
+  ],
+  [
+    'cmd invite',
+    `[...document.querySelectorAll('.row')].find((r) => r.textContent.includes('Invitation: Research seminar')).click()`,
+    '.msg',
+    500,
+  ],
+  [
+    'cmd rsvp',
+    `return __fails('rsvp-yes', { target: 'nope' }, 'no such message here.').then(() => __run('rsvp-maybe', { target: __S.msgs.find((m) => m.invite).id }))`,
+    undefined,
+    300,
+  ],
+  [
+    'cmd files',
+    `if (!__toast().startsWith('maybe.')) throw new Error('toast: ' + __toast()); __key('Escape')`,
+    '.row',
+    300,
+  ],
+  ['cmd files inbox', `__key('g'); __key('i')`, '.row', 400],
+  [
+    'cmd files open',
+    `[...document.querySelectorAll('.row')].find((r) => r.textContent.includes('Re: Poster layout')).click()`,
+    '.msg',
+    500,
+  ],
+  // unsubscribe and intro take only the open conversation (this one has nothing to unsubscribe from)
+  [
+    'cmd open only',
+    `const other = __S.threads.find((t) => t.id !== __S.open.id).id; return __fails('rsvp-yes', { target: __S.msgs[0].id }, 'no invite in that mail.').then(() => __fails('instant-intro', { target: other }, 'no mail open.')).then(() => __run('unsubscribe', { target: __S.open.id }))`,
+  ],
+  ['cmd save file', `return __cmd('Save Attachment')`, undefined, 300],
+  ['cmd save file toast', `if (__toast() !== 'demo. no real file.') throw new Error('toast: ' + __toast())`],
 ];
 
 const HELPERS = `
@@ -933,6 +1020,22 @@ window.__fails = async (id, v, msg) => {
     throw new Error(id + ': ' + e.message);
   }
   throw new Error(id + ' ran');
+};
+// a palette command by its exact name, as a click on its row
+window.__cmd = async (t) => {
+  __key('k', { ctrlKey: true });
+  await new Promise((r) => setTimeout(r, 100));
+  __type('.cmd input', t);
+  await new Promise((r) => setTimeout(r, 50));
+  const li = [...document.querySelectorAll('.cmd li')].find((l) => l.querySelector('.t')?.textContent === t);
+  if (!li) throw new Error('no palette row ' + t);
+  li.click();
+};
+// a local YYYY-MM-DD, n days from today
+window.__day = (n) => {
+  const d = new Date();
+  d.setDate(d.getDate() + n);
+  return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
 };`;
 
 const problems: string[] = [];

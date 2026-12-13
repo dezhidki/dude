@@ -3,7 +3,19 @@
 import { onSettled } from 'solid-js';
 import type { Action, Answer, Folder, Thread } from '../api.ts';
 import { edOf } from '../editor.ts';
-import { type Schema, schema, schemaError, type Values, valuesError } from '../inputs.ts';
+import {
+  bool,
+  type Input,
+  ref,
+  type Schema,
+  schema,
+  schemaError,
+  str,
+  time,
+  toTime,
+  type Values,
+  valuesError,
+} from '../inputs.ts';
 import { dayKey } from '../todos.ts';
 import { parseWhen } from '../when.ts';
 import { act, openSearch, pick, switchSplit, targets, toggle, undo } from './actions.ts';
@@ -86,6 +98,49 @@ const anyThread = () => (S.screen === 'thread' && !!S.open) || inList();
 // a todo on screen: on the week shown, and through the filter
 const onTodo = () =>
   S.screen === 'board' && todos().some((t) => t.id === S.todoSel && boardCols().includes(t.day) && shown(t));
+const hasFiles = () => S.screen === 'thread' && S.msgs.some((m) => (m.attachments || []).length);
+
+/** a plan step's mail, by id: the open one, then the loaded list. Never the selection. */
+function mailOf(id: unknown): Conv {
+  const t = S.open?.id === id ? S.open : S.threads.find((x) => x.id === id);
+  if (!t) {
+    throw new Error('no such mail here.');
+  }
+  return t;
+}
+
+/** what a mail command acts on: the mail a plan step names, or (from keys and the palette) the selection */
+const mails = (v?: Values): Conv[] => (v ? [mailOf(v.target)] : targets());
+
+/** a plan step's message in the open conversation, by id: its index in S.msgs */
+function msgOf(id: unknown): number {
+  const i = S.screen === 'thread' ? S.msgs.findIndex((m) => m.id === id && !m.draft) : -1;
+  if (i < 0) {
+    throw new Error('no such message here.');
+  }
+  return i;
+}
+
+/** a mail command's inputs: the conversation, then these; all of them needed */
+const onMail = (more: Record<string, Input> = {}) =>
+  schema({ target: ref('mail', 'the conversation'), ...more }, ['target', ...Object.keys(more)]);
+
+/** unsubscribe and intro read the open conversation's messages: a plan step must name that one */
+const OPEN = schema({ target: ref('mail', 'the open conversation') }, ['target']);
+function needOpen(v?: Values) {
+  if (v && (mailOf(v.target).id !== S.open?.id || S.screen !== 'thread')) {
+    throw new Error('no mail open.');
+  }
+}
+
+/** the folders every account has, as Move offers them */
+const BOXES: [string, Action][] = [
+  ['Inbox', 'undone'],
+  ['Done', 'done'],
+  ['Spam', 'spam'],
+  ['Trash', 'trash'],
+];
+const boxOf = (name: unknown) => BOXES.find(([l]) => fold(l) === fold(name))?.[1];
 
 /** jump to one of your own folders: the side menu's entry and the palette's `Go to` */
 export function gotoFolder(f: Folder) {
@@ -141,27 +196,84 @@ export interface Command extends Row {
 }
 
 export const COMMANDS: Command[] = [
-  { id: 'mark-done', t: 'Mark Done', k: ['E'], a: ['archive'], when: anyThread, run: () => act('done') },
+  {
+    id: 'mark-done',
+    t: 'Mark Done',
+    k: ['E'],
+    a: ['archive'],
+    when: anyThread,
+    inputs: onMail(),
+    run: (v) => {
+      const list = mails(v);
+      // a plan step in the Done view: it is done already, and act would flip it back
+      return v && S.view === 'done' ? undefined : act('done', list);
+    },
+  },
   {
     id: 'remind-me',
     t: 'Remind Me',
     k: ['H'],
     a: ['snooze', 'later', 'boomerang'],
     when: anyThread,
-    run: () => openWhen('remind'),
+    inputs: onMail({ at: time('when it comes back to the inbox') }),
+    run: (v) => {
+      if (!v) {
+        return openWhen('remind');
+      }
+      const list = mails(v),
+        at = toTime(v.at as string);
+      if (at <= now()) {
+        throw new Error('time gone. pick later.');
+      }
+      return remind(at, list);
+    },
   },
-  { id: 'star', t: 'Star or Unstar', k: ['S'], a: ['flag'], when: anyThread, run: () => toggle('star') },
-  { id: 'mark-read', t: 'Mark Read or Unread', k: ['U'], when: anyThread, run: () => toggle('read') },
+  {
+    id: 'star',
+    t: 'Star or Unstar',
+    k: ['S'],
+    a: ['flag'],
+    when: anyThread,
+    inputs: onMail({ starred: bool('true to star, false to unstar') }),
+    run: (v) => (v ? act(v.starred ? 'star' : 'unstar', mails(v)) : toggle('star')),
+  },
+  {
+    id: 'mark-read',
+    t: 'Mark Read or Unread',
+    k: ['U'],
+    when: anyThread,
+    inputs: onMail({ read: bool('true for read, false for unread') }),
+    run: (v) => (v ? act(v.read ? 'read' : 'unread', mails(v)) : toggle('read')),
+  },
   {
     id: 'mark-not-done',
     t: 'Mark not Done',
     k: ['Shift', 'E'],
     a: ['move to inbox', 'unarchive'],
     when: anyThread,
-    run: () => act('undone'),
+    inputs: onMail(),
+    run: (v) => act('undone', mails(v)),
   },
-  { id: 'trash', marked: true, t: 'Trash', k: ['#'], a: ['delete'], when: anyThread, run: () => act('trash') },
-  { id: 'mark-spam', marked: true, t: 'Mark as Spam', k: ['!'], a: ['junk'], when: anyThread, run: () => act('spam') },
+  {
+    id: 'trash',
+    marked: true,
+    t: 'Trash',
+    k: ['#'],
+    a: ['delete'],
+    when: anyThread,
+    inputs: onMail(),
+    run: (v) => act('trash', mails(v)),
+  },
+  {
+    id: 'mark-spam',
+    marked: true,
+    t: 'Mark as Spam',
+    k: ['!'],
+    a: ['junk'],
+    when: anyThread,
+    inputs: onMail(),
+    run: (v) => act('spam', mails(v)),
+  },
   {
     id: 'reply-all',
     t: 'Reply All',
@@ -443,7 +555,17 @@ export const COMMANDS: Command[] = [
     k: [],
     a: ['invite', ...al],
     when: () => invIdx() >= 0 && !!B.rsvp,
-    run: () => answerInvite(invIdx(), x),
+    inputs: schema({ target: ref('message', 'the invitation mail in the open conversation') }, ['target']),
+    run: (v?: Values) => {
+      if (!v) {
+        return answerInvite(invIdx(), x);
+      }
+      const i = msgOf(v.target);
+      if (!S.msgs[i]?.invite) {
+        throw new Error('no invite in that mail.');
+      }
+      return answerInvite(i, x);
+    },
   })),
   {
     id: 'toggle-rsvp-and-done',
@@ -464,7 +586,19 @@ export const COMMANDS: Command[] = [
     k: ['V'],
     a: ['folder', 'file', 'move to folder'],
     when: anyThread,
-    run: () => openFolderPick('move'),
+    inputs: onMail({ folder: str('Inbox, Done, Spam, Trash, or one of your folders by name') }),
+    marked: (v) => ['spam', 'trash'].includes(boxOf(v.folder) ?? ''),
+    run: (v) => {
+      if (!v) {
+        return openFolderPick('move');
+      }
+      const list = mails(v),
+        a = boxOf(v.folder);
+      if (!a) {
+        return fileTo(list, v.folder as string, 'move');
+      }
+      return a === 'done' && S.view === 'done' ? undefined : act(a, list); // as Mark Done
+    },
   },
   {
     id: 'label',
@@ -472,7 +606,16 @@ export const COMMANDS: Command[] = [
     k: ['L'],
     a: ['add label', 'tag', 'copy to folder'],
     when: () => anyThread() && isGmail(),
-    run: () => openFolderPick('copy'),
+    inputs: onMail({ label: str('one of your labels, by name') }),
+    run: (v) => {
+      if (!v) {
+        return openFolderPick('copy');
+      }
+      if (!isGmail()) {
+        throw new Error('label only on gmail.');
+      }
+      return fileTo(mails(v), v.label as string, 'copy');
+    },
   },
   {
     id: 'mute',
@@ -514,15 +657,8 @@ export const COMMANDS: Command[] = [
     k: [],
     a: ['unsnooze', 'snooze'],
     when: () => anyThread() && targets().some((t) => snoozes()[keyOf(t)] > now()),
-    run: () => {
-      const sn = snoozes();
-      targets().forEach((t) => {
-        delete sn[keyOf(t)];
-      });
-      LS.set('snooze', sn);
-      toast('remind gone.');
-      void load(S.view, true);
-    },
+    inputs: onMail(),
+    run: (v) => unRemind(mails(v)),
   },
   {
     id: 'unsubscribe',
@@ -531,7 +667,11 @@ export const COMMANDS: Command[] = [
     k: [],
     a: ['newsletter', 'mailing list'],
     when: () => S.screen === 'thread' && S.msgs.some((m) => m.unsub),
-    run: () => unsubscribe(false),
+    inputs: OPEN,
+    run: (v) => {
+      needOpen(v);
+      return unsubscribe(false);
+    },
   },
   {
     id: 'unsubscribe-and-mark-done',
@@ -540,7 +680,11 @@ export const COMMANDS: Command[] = [
     k: [],
     a: ['newsletter', 'mailing list'],
     when: () => S.screen === 'thread' && S.msgs.some((m) => m.unsub),
-    run: () => unsubscribe(true),
+    inputs: OPEN,
+    run: (v) => {
+      needOpen(v);
+      return unsubscribe(true);
+    },
   },
   {
     id: 'get-me-to-zero',
@@ -677,14 +821,8 @@ export const COMMANDS: Command[] = [
     t: 'Open Attachment',
     k: [],
     a: ['open file', 'download'],
-    when: () => S.screen === 'thread' && S.msgs.some((m) => (m.attachments || []).length),
-    run: () => {
-      const m = focusedMsg()?.attachments.length ? focusedMsg() : S.msgs.find((x) => (x.attachments || []).length);
-      const a = m?.attachments[0];
-      if (m && a) {
-        void openFile(m.folder, m.uid, a.filename, 0, 'open');
-      }
-    },
+    when: hasFiles,
+    run: () => firstFile('open'),
   },
   {
     id: 'print',
@@ -694,6 +832,16 @@ export const COMMANDS: Command[] = [
     a: ['save as pdf', 'print to pdf', 'export to pdf'],
     when: () => S.screen === 'thread',
     run: () => setTimeout(() => window.print(), 50),
+  },
+  // after Print and Open Attachment: Enter on a typed "save" or "download" takes the same row as before
+  {
+    id: 'save-attachment',
+    never: true,
+    t: 'Save Attachment',
+    k: [],
+    a: ['download', 'save file'],
+    when: hasFiles,
+    run: () => firstFile('save'),
   },
   {
     id: 'compose-to-sender',
@@ -713,7 +861,11 @@ export const COMMANDS: Command[] = [
     k: [],
     a: ['move sender to bcc', 'to bcc'],
     when: () => S.screen === 'thread' && S.msgs.length > 0,
-    run: () => instantIntro(),
+    inputs: OPEN,
+    run: (v) => {
+      needOpen(v);
+      return instantIntro();
+    },
   },
   {
     id: 'send-and-mark-done',
@@ -954,17 +1106,7 @@ export function paletteItems(q0: string | undefined): Row[] {
   }
   if (o.mode === 'move' || o.mode === 'copy') {
     const mode = o.mode;
-    const base: Row[] =
-      mode === 'copy'
-        ? []
-        : (
-            [
-              ['Inbox', 'undone'],
-              ['Done', 'done'],
-              ['Spam', 'spam'],
-              ['Trash', 'trash'],
-            ] as [string, Action][]
-          ).map(([l, a]) => ({ t: l, k: [], run: () => act(a) }));
+    const base: Row[] = mode === 'copy' ? [] : BOXES.map(([l, a]) => ({ t: l, k: [], run: () => act(a) }));
     const own = (S.folders || []).map((f) => ({
       t: f.name,
       lbl: f.path !== f.name ? f.path : '',
@@ -1167,6 +1309,15 @@ const focusedMsg = (): Mail1 | null | undefined =>
       : S.msgs[lastRealIndex(S.msgs)]
     : null;
 
+/** the focused message's first file, else the conversation's first */
+function firstFile(mode: 'open' | 'save') {
+  const m = focusedMsg()?.attachments.length ? focusedMsg() : S.msgs.find((x) => (x.attachments || []).length);
+  const a = m?.attachments[0];
+  if (m && a) {
+    void openFile(m.folder, m.uid, a.filename, 0, mode);
+  }
+}
+
 function copy(text: string, what: string) {
   navigator.clipboard.writeText(text).then(
     () => toast(`${what} copied.`),
@@ -1234,8 +1385,7 @@ async function makeFolder(path: string, mode: 'move' | 'copy') {
   }
 }
 
-async function moveTo(f: Folder, mode: string | undefined) {
-  const list = targets();
+async function moveTo(f: Folder, mode: string | undefined, list = targets()) {
   if (!list.length) {
     return;
   }
@@ -1253,6 +1403,26 @@ async function moveTo(f: Folder, mode: string | undefined) {
   }
   void act('move', list, true, f.path);
   toast([`moved to ${f.name}. `, 'Z', ' undo']);
+}
+
+/** a plan step's move or label: the folder by its name or path, once the folder list is known */
+async function fileTo(list: Conv[], name: string, mode: 'move' | 'copy') {
+  await ensureFolders();
+  const f = S.folders?.find((x) => fold(name) === fold(x.name) || fold(name) === fold(x.path));
+  if (!f) {
+    throw new Error(mode === 'copy' ? `no label “${name}”.` : `no folder “${name}”.`);
+  }
+  return change(() => moveTo(f, mode, list));
+}
+
+function unRemind(list: Conv[]) {
+  const sn = snoozes();
+  list.forEach((t) => {
+    delete sn[keyOf(t)];
+  });
+  LS.set('snooze', sn);
+  toast('remind gone.');
+  void load(S.view, true);
 }
 
 // Muted conversations and blocked senders are cleared out of the inbox whenever it loads.
