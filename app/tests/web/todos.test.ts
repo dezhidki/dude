@@ -153,3 +153,17 @@ assert.deepStrictEqual(
     { t: 'one', done: true },
   ],
 );
+// a name twice: each keeps its own tick, in order, not the first one's
+assert.deepStrictEqual(
+  keepTicks(
+    [
+      { t: 'a', done: true },
+      { t: 'a', done: false },
+    ],
+    ['a', 'a'],
+  ),
+  [
+    { t: 'a', done: true },
+    { t: 'a', done: false },
+  ],
+);
