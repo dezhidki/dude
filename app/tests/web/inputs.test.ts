@@ -14,6 +14,7 @@ import {
   str,
   strs,
   time,
+  todoDay,
   toTime,
   valuesError,
 } from '../../web/inputs.ts';
@@ -101,3 +102,9 @@ assert.throws(() => spanOf({ start: '2026-12-14T13:00', end: '2026-12-14T12:00' 
   message: 'ends before it starts.',
 });
 assert.throws(() => spanOf({}), { message: 'need start.' });
+
+// a todo's day: that local day, or someday
+assert.strictEqual(todoDay('2026-12-14'), '2026-12-14');
+assert.strictEqual(todoDay('2026-12-14T23:30'), '2026-12-14');
+assert.strictEqual(todoDay('someday'), null);
+assert.throws(() => todoDay('fri'), { message: 'day? “fri”.' });

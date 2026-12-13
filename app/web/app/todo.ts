@@ -126,7 +126,7 @@ export function quickAdd(day: string | null, title: string, open: boolean) {
 /** the day the form's "when" puts the todo on; an old todo keeps its day while "when" is as it was */
 export const formWhen = (f: TodoForm) => whenToDay(f.when, new Date(now()), f.orig);
 
-function openForm(f: TodoForm) {
+export function openForm(f: TodoForm) {
   if (S.eventForm) {
     closeEvent(); // one form in the pane at a time
   }
@@ -136,6 +136,15 @@ function openForm(f: TodoForm) {
   });
 }
 
+/** a todo as the pane's form shows it (a new one: no id); orig, its day, holds while "when" reads as that day */
+export function todoFormOf({
+  done: _done,
+  day,
+  ...rest
+}: Omit<Todo, 'id' | 'done'> & { id?: string; done?: boolean }): TodoForm {
+  return { ...rest, orig: day, when: whenText(day, new Date(now())), labelQ: '', taskQ: '', fresh: true };
+}
+
 export function openTodo(id: string) {
   const t = todos().find((x) => x.id === id);
   if (!t) {
@@ -143,25 +152,23 @@ export function openTodo(id: string) {
   }
   S.todoSel = id;
   S.boardDay = t.day;
-  const { done: _done, day, ...rest } = t;
-  openForm({ ...rest, orig: day, when: whenText(day, new Date(now())), labelQ: '', taskQ: '', fresh: true });
+  openForm(todoFormOf(t));
 }
 
 /** a new todo for that day (null: someday); one for a day gone by is for today */
 export function newTodo(day: string | null, extra: Partial<TodoForm> = {}) {
   const today = dayKey(now()),
-    d = day !== null && day < today ? today : day,
     f = S.screen === 'board' ? boardFilter() : null; // the filter only where it's seen
   openForm({
-    title: '',
-    when: whenText(d, new Date(now())),
-    labels: f ? [f] : [],
-    mails: [],
-    tasks: [],
-    notes: '',
-    labelQ: '',
-    taskQ: '',
-    fresh: true,
+    ...todoFormOf({
+      title: '',
+      day: day !== null && day < today ? today : day,
+      labels: f ? [f] : [],
+      mails: [],
+      tasks: [],
+      notes: '',
+    }),
+    orig: undefined, // no day of its own yet: the board draws it dashed on its "when"'s day
     ...extra,
   });
 }

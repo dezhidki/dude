@@ -1189,6 +1189,65 @@ const STEPS: [string, string, string?, number?][] = [
   ],
   ['cmd save event', `__type('[data-e="title"]', 'Palette event'); return __cmd('Save Event')`, undefined, 400],
   ['cmd save event saved', `if (!__toast().startsWith('event in calendar.')) throw new Error('toast: ' + __toast())`],
+  // todo commands: the todo named, ticks kept, then the board's new palette rows
+  [
+    'cmd todo',
+    `return __run('create-todo', { title: 'Cmd todo', tasks: ['one', 'two'], labels: ['Work'], mail: __S.threads[0].id })`,
+    undefined,
+    300,
+  ],
+  [
+    'cmd todo edit',
+    `window.__td = JSON.parse(localStorage.getItem('dude:todos')).find((t) => t.title === 'Cmd todo'); if (__td?.day !== __day(0) || __td.tasks.length !== 2 || __td.labels.join() !== 'work' || __td.mails.length !== 1) throw new Error(JSON.stringify(__td)); return __run('edit-todo', { target: __td.id, title: 'Cmd todo 2', day: __day(1), tasks: ['one', 'three'] })`,
+    undefined,
+    300,
+  ],
+  [
+    'cmd todo done',
+    `const t = __todo(__td.id); if (t.title !== 'Cmd todo 2' || t.day !== __day(1) || t.tasks.map((x) => x.t).join() !== 'one,three' || t.mails.length !== 1) throw new Error(JSON.stringify(t)); __run('mark-todo-done', { target: __td.id, done: true }); __run('mark-todo-done', { target: __td.id, done: true }); if (!__todo(__td.id).done) throw new Error('not done')`,
+  ],
+  // refusals throw before anything is written: no todo, no new label
+  [
+    'cmd todo refused',
+    `return __fails('edit-todo', { target: __td.id, title: ' ' }, 'todo need name.').then(() => __fails('create-todo', { title: 'Cmd x', labels: ['Fresh'], mail: 'nope' }, 'no such mail here.')).then(() => __fails('create-todo', { title: 'Cmd x', labels: ['#'] }, 'label? “#”.')).then(() => { if (__todo(__td.id).title !== 'Cmd todo 2' || localStorage.getItem('dude:todo:labels').includes('fresh') || JSON.parse(localStorage.getItem('dude:todos')).some((t) => t.title === 'Cmd x')) throw new Error('written'); })`,
+    undefined,
+    50,
+  ],
+  [
+    'cmd todo gone',
+    `__run('move-todo-to-someday', { target: __td.id }); if (__todo(__td.id).day !== null) throw new Error('not someday'); __run('move-todo-to-tomorrow', { target: __td.id }); if (__todo(__td.id).day !== __day(1)) throw new Error('not tomorrow'); __run('delete-todo', { target: __td.id }); return __fails('delete-todo', { target: __td.id }, 'no such todo here.')`,
+  ],
+  ['cmd board', `document.activeElement?.blur(); __key('3')`, '.tb-col', 400],
+  [
+    'cmd board lunch',
+    `__key('t'); for (let i = 0; i < 80 && !document.querySelector('.tb-ev.sel')?.title.startsWith('Lunch with Jun.'); i++) __key('Tab'); const c = document.querySelector('.tb-ev.sel'); if (!c?.title.startsWith('Lunch with Jun.')) throw new Error('no lunch card'); window.__was = c.classList.contains('done'); return __cmd('Mark Event Done')`,
+    undefined,
+    300,
+  ],
+  [
+    'cmd board ticked',
+    `if (document.querySelector('.tb-ev.sel').classList.contains('done') === __was) throw new Error('no flip'); __run('mark-event-done', { target: 'cl', done: __was })`,
+    undefined,
+    300,
+  ],
+  [
+    'cmd board edit event',
+    `if (document.querySelector('.tb-ev.sel').classList.contains('done') !== __was) throw new Error('not back'); return __cmd('Edit Event')`,
+    '[data-e="title"]',
+    300,
+  ],
+  ['cmd board event todo', `return __cmd('Make Todo from Event')`, '[data-todo="title"]', 300],
+  [
+    'cmd board save todo',
+    `if (__val('[data-todo="title"]') !== 'Lunch with Jun.') throw new Error('title: ' + __val('[data-todo="title"]')); return __cmd('Save Todo')`,
+    '.tb-card.sel',
+    300,
+  ],
+  ['cmd board edit todo', `return __cmd('Edit Todo')`, '[data-todo="title"]', 300],
+  [
+    'cmd board close',
+    `if (__val('[data-todo="title"]') !== 'Lunch with Jun.') throw new Error('title: ' + __val('[data-todo="title"]')); __click('[data-a="close-todo"]')`,
+  ],
 ];
 
 const HELPERS = `
@@ -1260,7 +1319,9 @@ window.__day = (n) => {
   return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
 };
 // a loaded event's id by its title
-window.__evId = (title) => [...__S.cal.days.values()].flatMap((d) => d.list || []).find((x) => x.title === title)?.id;`;
+window.__evId = (title) => [...__S.cal.days.values()].flatMap((d) => d.list || []).find((x) => x.title === title)?.id;
+// a kept todo by its id
+window.__todo = (id) => JSON.parse(localStorage.getItem('dude:todos')).find((t) => t.id === id);`;
 
 const problems: string[] = [];
 

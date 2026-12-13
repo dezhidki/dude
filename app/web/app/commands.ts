@@ -1,6 +1,6 @@
 // ---------- commands ----------
 
-import { onSettled } from 'solid-js';
+import { onSettled, snapshot } from 'solid-js';
 import type { Action, Answer, Folder, ShowAs, Thread } from '../api.ts';
 import { edOf } from '../editor.ts';
 import {
@@ -15,11 +15,12 @@ import {
   str,
   strs,
   time,
+  todoDay,
   toTime,
   type Values,
   valuesError,
 } from '../inputs.ts';
-import { dayKey } from '../todos.ts';
+import { addLabel, dayKey, keepTicks, mailRef, normLabel, type Todo } from '../todos.ts';
 import { parseWhen } from '../when.ts';
 import { act, openSearch, pick, switchSplit, targets, toggle, undo } from './actions.ts';
 import {
@@ -99,13 +100,20 @@ import {
   deleteTodo,
   evOf,
   goBoard,
+  isEvDone,
   labels,
   moveTodo,
+  newTodo,
+  openForm,
+  openTodo,
+  saveTodo,
   shown,
+  todoFormOf,
   todos,
+  toggleEvDone,
   toggleTodo,
 } from './todo.ts';
-import { addDays } from './week.tsx';
+import { addDays, isAllDay } from './week.tsx';
 
 export const MOD = /Mac|iPhone|iPad/.test(navigator.platform) ? '⌘' : 'Ctrl';
 const inList = () => S.screen === 'list' && !!current();
@@ -271,6 +279,39 @@ const EV = {
   guests: strs('guest addresses; each gets an invite'),
   showAs: oneOf(['free', 'maybe', 'busy', 'away', 'elsewhere'], 'how the time shows on your calendar'),
 };
+
+/** a plan step's todo, by id: one kept here. Never the selection. */
+function todoOf(id: unknown): Todo {
+  const t = todos().find((x) => x.id === id);
+  if (!t) {
+    throw new Error('no such todo here.');
+  }
+  return t;
+}
+
+/** what a todo command acts on: the todo a plan step names, or (from keys and the palette) the selected one */
+const todoId = (v?: Values) => (v ? todoOf(v.target).id : (S.todoSel as string));
+
+/** a plan step's label names as todos wear them; new ones join the labels kept. It writes: call it after every check. */
+function labelIds(names: string[]): string[] {
+  const bad = names.find((n) => !normLabel(n));
+  if (bad !== undefined) {
+    throw new Error(`label? “${bad}”.`);
+  }
+  LS.set('todo:labels', names.reduce(addLabel, labels()));
+  return [...new Set(names.map(normLabel))];
+}
+
+/** a todo's inputs: New Todo and Edit Todo */
+const TD = {
+  title: str('the todo'),
+  day: str('the day, or someday'),
+  notes: str('notes on the todo'),
+  tasks: strs('the steps, in order'),
+  labels: strs('labels, like work'),
+};
+const ON_TODO = { target: ref('todo', 'the todo') };
+const DONE = bool('true: done, false: not done');
 
 /** jump to one of your own folders: the side menu's entry and the palette's `Go to` */
 export function gotoFolder(f: Folder) {
@@ -518,7 +559,24 @@ export const COMMANDS: Command[] = [
     k: ['D'],
     a: ['add todo', 'task'],
     when: () => !anyThread(),
-    run: () => ACTIONS['new-todo'](),
+    inputs: schema({ ...TD, mail: ref('mail', 'a conversation to keep on the todo') }, ['title']),
+    run: (v) => {
+      if (!v) {
+        return ACTIONS['new-todo']();
+      }
+      const day = v.day ? todoDay(v.day as string) : dayKey(now()),
+        refs = v.mail === undefined ? [] : [mailRef(snapshot(mailOf(v.mail)))],
+        ids = labelIds((v.labels as string[] | undefined) ?? []); // the last check: it keeps new labels
+      newTodo(day, {
+        title: v.title as string,
+        mails: refs,
+        tasks: keepTicks([], (v.tasks as string[] | undefined) ?? []),
+        notes: (v.notes as string | undefined) ?? '',
+        labels: ids,
+        orig: day, // kept while "when" reads it ("dec 20" is any year's); a day gone by reads "today"
+      });
+      return saveTodo();
+    },
   },
   {
     id: 'todo-from-mail',
@@ -537,18 +595,33 @@ export const COMMANDS: Command[] = [
     when: () => !!S.todoForm,
     run: () => openCmd('attach'),
   },
-  { id: 'mark-todo-done', t: 'Mark Todo Done', k: ['E'], when: onTodo, run: () => toggleTodo(S.todoSel as string) },
+  {
+    id: 'mark-todo-done',
+    t: 'Mark Todo Done',
+    k: ['E'],
+    when: onTodo,
+    inputs: schema({ ...ON_TODO, done: DONE }, ['target', 'done']),
+    run: (v) => {
+      if (!v) {
+        return toggleTodo(S.todoSel as string);
+      }
+      const t = todoOf(v.target);
+      return t.done === v.done ? undefined : toggleTodo(t.id);
+    },
+  },
   {
     id: 'move-todo-to-tomorrow',
     t: 'Move Todo to Tomorrow',
     when: onTodo,
-    run: () => moveTodo(S.todoSel as string, dayKey(addDays(dayStart(now()), 1))),
+    inputs: schema(ON_TODO, ['target']),
+    run: (v) => moveTodo(todoId(v), dayKey(addDays(dayStart(now()), 1))),
   },
   {
     id: 'move-todo-to-someday',
     t: 'Move Todo to Someday',
     when: onTodo,
-    run: () => moveTodo(S.todoSel as string, null),
+    inputs: schema(ON_TODO, ['target']),
+    run: (v) => moveTodo(todoId(v), null),
   },
   {
     id: 'delete-todo',
@@ -556,7 +629,8 @@ export const COMMANDS: Command[] = [
     t: 'Delete Todo',
     k: ['#'],
     when: onTodo,
-    run: () => deleteTodo(S.todoSel as string),
+    inputs: schema(ON_TODO, ['target']),
+    run: (v) => deleteTodo(todoId(v)),
   },
   {
     id: 'today',
@@ -1311,6 +1385,80 @@ export const COMMANDS: Command[] = [
     run: () => {
       openCmd('date');
     },
+  },
+  // after every row that shares their words (Edit Series, Edit Event, Change Text, Save Event, Jump to Date's "open
+  // day"): Enter on a typed word takes the same row as before. The keys are hints: Enter and E are the board's own
+  // (todo.ts), Mod+Enter the todo form's.
+  {
+    id: 'edit-todo',
+    t: 'Edit Todo',
+    k: ['Enter'],
+    a: ['open todo', 'change todo'],
+    when: onTodo,
+    inputs: schema({ ...ON_TODO, ...TD }, ['target']),
+    run: (v) => {
+      if (!v) {
+        return openTodo(S.todoSel as string);
+      }
+      const t = todoOf(v.target),
+        title = (v.title as string | undefined) ?? t.title,
+        day = v.day === undefined ? t.day : todoDay(v.day as string),
+        names = v.labels as string[] | undefined;
+      if (!title.trim()) {
+        throw new Error('todo need name.'); // saveTodo's refusal, before anything is written
+      }
+      openForm(
+        todoFormOf({
+          ...t,
+          title,
+          day,
+          notes: (v.notes as string | undefined) ?? t.notes,
+          tasks: v.tasks ? keepTicks(t.tasks, v.tasks as string[]) : t.tasks,
+          labels: names ? labelIds(names) : t.labels, // the last check: it keeps new labels
+        }),
+      );
+      return saveTodo();
+    },
+  },
+  {
+    id: 'mark-event-done',
+    t: 'Mark Event Done',
+    k: ['E'],
+    a: ['tick event'],
+    when: () => {
+      const e = S.screen === 'board' && evOf(S.todoSel);
+      return !!e && !isAllDay(e.ev);
+    },
+    inputs: schema({ target: ref('event', 'a timed event'), done: DONE }, ['target', 'done']),
+    run: (v) => {
+      if (!v) {
+        const e = evOf(S.todoSel);
+        return e && toggleEvDone(e.day, e.ev);
+      }
+      const x = eventOf(v.target);
+      if (isAllDay(x)) {
+        throw new Error('all-day event no tick.');
+      }
+      const day = dayKey(x.start);
+      return isEvDone(day, x) === v.done ? undefined : toggleEvDone(day, x);
+    },
+  },
+  {
+    id: 'todo-from-event',
+    never: true,
+    t: 'Make Todo from Event',
+    k: [],
+    a: ['task'],
+    when: () => !!S.eventForm,
+    run: () => ACTIONS['event-todo'](),
+  },
+  {
+    id: 'save-todo',
+    never: true,
+    t: 'Save Todo',
+    k: [MOD, 'Enter'],
+    when: () => !!S.todoForm,
+    run: () => saveTodo(),
   },
   {
     id: 'close-calendar',

@@ -7,6 +7,7 @@ import {
   dayWord,
   evCard,
   evIsDone,
+  keepTicks,
   keyDay,
   labelChoices,
   mailRef,
@@ -137,3 +138,18 @@ console.log('todos ok');
   assert.strictEqual(stepCard([[], []], null, 1), null);
   assert.strictEqual(evCard('2026-12-09', 'x1'), 'ev:2026-12-09|x1');
 }
+
+// a plan step's steps: in its order, each ticked as the one of that name was
+assert.deepStrictEqual(
+  keepTicks(
+    [
+      { t: 'one', done: true },
+      { t: 'two', done: false },
+    ],
+    ['three', 'one'],
+  ),
+  [
+    { t: 'three', done: false },
+    { t: 'one', done: true },
+  ],
+);

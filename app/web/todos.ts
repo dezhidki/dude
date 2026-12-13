@@ -98,6 +98,11 @@ export function stepCard(days: string[][], sel: string | null | undefined, d: 1 
   return all[(i + d + all.length) % all.length];
 }
 
+/** steps by name, in the order given: each ticked when `old` has a ticked one of that name */
+export function keepTicks(old: TodoTask[], names: string[]): TodoTask[] {
+  return names.map((t) => ({ t, done: old.some((x) => x.t === t && x.done) }));
+}
+
 export function normLabel(s: string): string {
   return s.trim().replace(/^#/, '').toLowerCase().replace(/\s+/g, '-').slice(0, 24);
 }

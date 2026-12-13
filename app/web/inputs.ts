@@ -1,6 +1,8 @@
 // What a command takes when it runs directly (a plan step): a small JSON-schema subset, and its checks.
 // Pure, no DOM: the tests load it under node.
 
+import { dayKey } from './todos.ts';
+
 /** what a `ref` input names: one of the things the view shows */
 export type Kind = 'mail' | 'message' | 'event' | 'todo';
 /** one input. `ref` is dude's own keyword: phase 3 maps its short ids by it */
@@ -64,6 +66,18 @@ export function toTime(s: string): number {
     }
   }
   throw new Error(`time? “${s}”.`);
+}
+
+/** a todo's day: that local day, or null for someday */
+export function todoDay(s: string): string | null {
+  if (s === 'someday') {
+    return null;
+  }
+  try {
+    return dayKey(toTime(s));
+  } catch {
+    throw new Error(`day? “${s}”.`);
+  }
 }
 
 const KEYS = new Set(['type', 'description', 'enum', 'format', 'ref', 'items', 'properties', 'required']);
