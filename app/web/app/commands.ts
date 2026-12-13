@@ -551,6 +551,8 @@ export const COMMANDS: Command[] = [
     run: () => deleteEvent(),
   },
   {
+    id: 'edit-series',
+    marked: true,
     t: 'Edit Series',
     k: [],
     a: ['change series', 'repeat', 'recurring'],
@@ -558,6 +560,8 @@ export const COMMANDS: Command[] = [
     run: () => openSeries(),
   },
   {
+    id: 'delete-series',
+    marked: true,
     t: 'Delete Series',
     k: [],
     a: ['remove series', 'cancel series', 'recurring'],
