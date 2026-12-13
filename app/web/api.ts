@@ -218,10 +218,23 @@ export interface CalEvent {
   series?: string;
 }
 
+/** a whole series; repeat null: a rule dude can't read */
+export interface CalSeries {
+  title: string;
+  start: number;
+  end: number;
+  allDay: boolean;
+  where: string;
+  showAs?: ShowAs;
+  repeat: Repeat | null;
+}
+
 export interface CalDetail {
   notes: string;
   organizer: { name: string; email: string } | null;
   attendees: Guest[];
+  /** calSeries() only */
+  series?: CalSeries;
 }
 
 export interface Folder {
@@ -298,6 +311,11 @@ export interface Mail {
   /** guests left out: the guest list stays as it is */
   calUpdate(id: string, ev: Omit<EventInput, 'guests'> & { guests?: string[] }): Promise<Ok>;
   calDelete(id: string): Promise<Ok>;
+  /** the series an occurrence belongs to: its notes, organizer, guests and `series` */
+  calSeries(id: string): Promise<CalDetail | null>;
+  /** changes the whole series; start, end and allDay go only with repeat */
+  calUpdateSeries(id: string, ev: Partial<EventInput>): Promise<Ok>;
+  calDeleteSeries(id: string): Promise<Ok>;
   rsvp(inv: Invite, answer: Answer, fromName?: string): Promise<{ via: 'calendar' | 'mail' }>;
   meeting(id: string): Promise<Invite | null>;
   attachmentData(

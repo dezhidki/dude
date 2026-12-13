@@ -18,6 +18,8 @@ const {
   ewsZone,
   ewsZoneRules,
   recurrenceXml,
+  parseRecurrence,
+  parseRrule,
   create,
   detail,
   update,
@@ -701,6 +703,162 @@ assert.deepStrictEqual(gWhen({ start: tue, end: tue + 3600e3 }, Z).end, {
   const ge = await events(goog, s0, e0);
   assert.strictEqual(ge[0].series, 'R1');
   assert.ok(!('series' in ge[1]));
+  globalThis.fetch = keep;
+}
+
+// ---------- the whole series: its rule read back, changed and deleted from any occurrence ----------
+const L = (y: number, m: number, d: number) => new Date(y, m - 1, d).getTime();
+const master = `<t:CalendarItem><t:ItemId Id="M"/><t:Subject>Seminar</t:Subject><t:Body BodyType="Text">Bring slides</t:Body><t:Start>2027-03-23T11:30:00Z</t:Start><t:End>2027-03-23T12:30:00Z</t:End><t:IsAllDayEvent>false</t:IsAllDayEvent><t:LegacyFreeBusyStatus>Busy</t:LegacyFreeBusyStatus><t:Location>U356</t:Location><t:Recurrence><t:WeeklyRecurrence><t:Interval>2</t:Interval><t:DaysOfWeek>Tuesday Thursday</t:DaysOfWeek><t:FirstDayOfWeek>Monday</t:FirstDayOfWeek></t:WeeklyRecurrence><t:EndDateRecurrence><t:StartDate>2027-03-23+02:00</t:StartDate><t:EndDate>2027-11-02+02:00</t:EndDate></t:EndDateRecurrence></t:Recurrence><t:ModifiedOccurrences><t:Occurrence><t:ItemId Id="O3"/><t:Start>2027-04-07T10:30:00Z</t:Start><t:End>2027-04-07T11:30:00Z</t:End><t:OriginalStart>2027-04-06T10:30:00Z</t:OriginalStart></t:Occurrence></t:ModifiedOccurrences><t:DeletedOccurrences><t:DeletedOccurrence><t:Start>2027-03-30T10:30:00Z</t:Start></t:DeletedOccurrence></t:DeletedOccurrences></t:CalendarItem>`;
+const masterRule = {
+  every: 'week',
+  interval: 2,
+  days: ['tue', 'thu'],
+  until: L(2027, 11, 2),
+  skip: [L(2027, 3, 30)],
+  move: [{ date: L(2027, 4, 6), start: Date.parse('2027-04-07T10:30:00Z'), end: Date.parse('2027-04-07T11:30:00Z') }],
+};
+assert.deepStrictEqual(parseRecurrence(master), masterRule);
+assert.deepStrictEqual(
+  parseRecurrence(
+    '<t:Recurrence><t:WeeklyRecurrence><t:Interval>1</t:Interval><t:DaysOfWeek>Weekday</t:DaysOfWeek></t:WeeklyRecurrence><t:NumberedRecurrence><t:StartDate>2027-01-04</t:StartDate><t:NumberOfOccurrences>10</t:NumberOfOccurrences></t:NumberedRecurrence></t:Recurrence>',
+  ),
+  { every: 'week', interval: 1, days: ['mon', 'tue', 'wed', 'thu', 'fri'], count: 10 },
+);
+assert.strictEqual(parseRecurrence('<t:CalendarItem><t:Subject>x</t:Subject></t:CalendarItem>'), null);
+assert.strictEqual(
+  parseRecurrence(
+    '<t:Recurrence><t:DailyRegeneration><t:Interval>2</t:Interval></t:DailyRegeneration><t:NoEndRecurrence><t:StartDate>2027-01-05</t:StartDate></t:NoEndRecurrence></t:Recurrence>',
+  ),
+  null,
+);
+assert.deepStrictEqual(parseRrule(['RRULE:FREQ=WEEKLY;BYDAY=TU;UNTIL=20270202', 'EXDATE;VALUE=DATE:20270112']), {
+  every: 'week',
+  interval: 1,
+  days: ['tue'],
+  until: L(2027, 2, 2),
+  skip: [L(2027, 1, 12)],
+});
+assert.deepStrictEqual(parseRrule(['RRULE:FREQ=MONTHLY;INTERVAL=1;BYDAY=2TU', 'EXDATE:20270309T113000Z']), {
+  every: 'month',
+  interval: 1,
+  nth: { n: 2, day: 'tue' },
+  skip: [L(2027, 3, 9)],
+});
+for (const bad of [
+  ['RRULE:FREQ=MONTHLY;BYDAY=TU;BYSETPOS=2'],
+  ['RRULE:FREQ=HOURLY'],
+  ['RRULE:FREQ=DAILY', 'RDATE:20270101'],
+  [],
+]) {
+  assert.strictEqual(parseRrule(bad), null, bad.join());
+}
+// what dude writes reads back the same, on both services
+const t1 = new Date(2027, 0, 5, 13, 30).getTime();
+for (const r of [
+  { every: 'day', interval: 2, count: 10 },
+  { every: 'week', interval: 2, days: ['tue', 'thu'], until: L(2027, 2, 2) },
+  { every: 'month', interval: 1, monthDay: 9 },
+  { every: 'month', interval: 3, nth: { n: -1, day: 'fri' } },
+  { every: 'year', interval: 1, monthDay: 5 },
+  { every: 'year', interval: 1, nth: { n: 1, day: 'tue' } },
+]) {
+  assert.deepStrictEqual(parseRecurrence(recurrenceXml(r as never, t1)), r);
+  assert.deepStrictEqual(parseRrule(gRecurrence(r as never, t1, false, 'Europe/Helsinki')), r);
+}
+{
+  const keep = globalThis.fetch;
+  const bodies: string[] = [];
+  globalThis.fetch = (async (_u: unknown, o?: RequestInit) => {
+    sent = String(o?.body);
+    bodies.push(sent);
+    return new Response(
+      sent.includes('<m:GetItem') ? `<m:Items>${master}</m:Items>` : '<t:ItemId Id="X" ChangeKey="Y"/>',
+    );
+  }) as typeof fetch;
+  const d = await detail(ms365, 'O1', true);
+  assert.ok(sent.includes('<t:RecurringMasterItemId OccurrenceId="O1"/>'));
+  assert.strictEqual(d?.notes, 'Bring slides');
+  assert.deepStrictEqual(d?.series, {
+    title: 'Seminar',
+    start: Date.parse('2027-03-23T11:30:00Z'),
+    end: Date.parse('2027-03-23T12:30:00Z'),
+    allDay: false,
+    where: 'U356',
+    showAs: 'busy',
+    repeat: masterRule,
+  });
+  assert.ok(!('series' in ((await detail(ms365, 'O1')) as object))); // one occurrence: as before
+  // title only: the master's subject, nothing about time or rule (single-date changes stay)
+  await update(ms365, 'O1', { title: 'New' } as never, true);
+  assert.ok(sent.includes('<t:RecurringMasterItemId OccurrenceId="O1"/>') && sent.includes('FieldURI="item:Subject"'));
+  assert.doesNotMatch(sent, /calendar:(Start|End|IsAllDayEvent|Location|Recurrence|StartTimeZone)"/);
+  // with a repeat: times, the zone with its clock changes, and the rule, last
+  await update(ms365, 'O1', seminar as never, true);
+  assert.match(
+    sent,
+    /FieldURI="calendar:StartTimeZone"\/><t:CalendarItem><t:StartTimeZone Id="dude\/Europe\/Helsinki"/,
+  );
+  assert.match(sent, /FieldURI="calendar:Recurrence"\/><t:CalendarItem><t:Recurrence><t:WeeklyRecurrence>/);
+  assert.match(sent, /<\/t:Recurrence><\/t:CalendarItem><\/t:SetItemField><\/t:Updates>/); // the rule goes last
+  await remove(ms365, 'O1', true);
+  assert.ok(sent.includes('<t:RecurringMasterItemId OccurrenceId="O1"/>'));
+  await update(ms365, 'X', day as never); // one event: as before
+  assert.ok(sent.includes('<t:ItemId Id="X"/>') && sent.includes('calendar:Start"'));
+  // a skip or move with no new rule would add to what's there: not yet, and nothing goes out
+  bodies.length = 0;
+  await assert.rejects(update(ms365, 'O1', { repeat: { ...weekly, skip: [L(2027, 3, 30)] } } as never, true), {
+    message: 'series skip or move on change: not yet.',
+  });
+  assert.strictEqual(bodies.length, 0);
+  // with a new rule: its skips are found through the master the change answers with, not the opened occurrence
+  await assert.rejects(
+    update(ms365, 'O1', { ...seminar, repeat: { ...weekly, skip: [L(2027, 3, 30)] } } as never, true),
+    /series has no 2027-03-30/,
+  );
+  assert.ok(bodies[0].includes('<m:UpdateItem') && bodies[1].includes('<m:GetItem'));
+  assert.ok(bodies[1].includes('<t:ItemId Id="X"/>') && !bodies[1].includes('O1'));
+  globalThis.fetch = keep;
+}
+{
+  const keep = globalThis.fetch;
+  const calls: { url: string; method?: string; body?: string }[] = [];
+  globalThis.fetch = (async (u: unknown, o?: RequestInit) => {
+    calls.push({ url: String(u), method: o?.method, body: o?.body as string });
+    return new Response(
+      String(u).endsWith('/O1')
+        ? '{"id":"O1","recurringEventId":"R1"}'
+        : String(u).endsWith('/R1')
+          ? '{"id":"R1","summary":"Seminar","location":"U356","start":{"dateTime":"2027-03-23T13:30:00+02:00","timeZone":"Europe/Helsinki"},"end":{"dateTime":"2027-03-23T14:30:00+02:00"},"recurrence":["RRULE:FREQ=WEEKLY;BYDAY=TU;COUNT=5"]}'
+          : '{}',
+    );
+  }) as typeof fetch;
+  assert.deepStrictEqual((await detail(goog, 'O1', true))?.series, {
+    title: 'Seminar',
+    start: tue,
+    end: tue + 3600e3,
+    allDay: false,
+    where: 'U356',
+    showAs: 'busy',
+    repeat: { every: 'week', interval: 1, days: ['tue'], count: 5 },
+  });
+  await update(goog, 'O1', { title: 'New' } as never, true);
+  let p = calls.findLast((c) => c.method === 'PATCH');
+  assert.ok(p?.url.endsWith('/R1?sendUpdates=all'));
+  const b = JSON.parse(p?.body as string);
+  assert.ok(b.summary === 'New' && !('start' in b) && !('recurrence' in b) && !('location' in b));
+  await update(goog, 'O1', seminar as never, true);
+  p = calls.findLast((c) => c.method === 'PATCH');
+  assert.strictEqual(JSON.parse(p?.body as string).start.timeZone, 'Europe/Helsinki');
+  assert.match(JSON.parse(p?.body as string).recurrence[0], /^RRULE:FREQ=WEEKLY/);
+  // moved dates after a new rule: looked up in the series, not the opened occurrence
+  const mv = { date: L(2027, 4, 6), start: L(2027, 4, 7) + 13.5 * 3600e3, end: L(2027, 4, 7) + 14.5 * 3600e3 };
+  await assert.rejects(
+    update(goog, 'O1', { ...seminar, repeat: { ...weekly, move: [mv] } } as never, true),
+    /series has no 2027-04-06/,
+  );
+  assert.ok(calls.at(-1)?.url.includes('/R1/instances?'));
+  await remove(goog, 'O1', true);
+  assert.ok(calls.at(-1)?.method === 'DELETE' && calls.at(-1)?.url.endsWith('/R1?sendUpdates=all'));
   globalThis.fetch = keep;
 }
 
