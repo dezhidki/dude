@@ -11,6 +11,7 @@ import {
   schema,
   schemaError,
   str,
+  strs,
   time,
   toTime,
   type Values,
@@ -33,6 +34,7 @@ import {
   weekMove,
 } from './calendar.ts';
 import {
+  filesLoading,
   focusComposer,
   meAddr,
   openWhen,
@@ -120,6 +122,78 @@ function msgOf(id: unknown): number {
   }
   return i;
 }
+
+/** a time input that is still to come */
+function future(x: unknown): number {
+  const at = toTime(x as string);
+  if (at <= now()) {
+    throw new Error('time gone. pick later.');
+  }
+  return at;
+}
+
+/** a list input as the composer writes it */
+const addrs = (x: unknown) => ((x as string[] | undefined) ?? []).join(', ');
+
+/** the mail being written: the store's copy, which the boxes follow */
+function needComposer(): Composer {
+  if (!S.composer) {
+    throw new Error('no draft open.');
+  }
+  return S.composer;
+}
+
+/** the mail being written, ready to go out now: someone to send to, and its files all in */
+function needWho(): Composer {
+  const c = needComposer();
+  if (!c.to.trim()) {
+    throw new Error('need who.');
+  }
+  if (filesLoading(c)) {
+    throw new Error('files still coming. wait.');
+  }
+  return c;
+}
+
+/** one field of the mail being written, as typed there: the box shows it, and the draft saves a moment later */
+function setField(k: 'to' | 'cc' | 'bcc' | 'subject' | 'text', value: string) {
+  needComposer()[k] = value;
+  scheduleDraftSave();
+  render();
+}
+
+/** a plan step's reply, reply all or forward: its text goes above what's in the box. A reply open here already takes it, whatever the target. */
+function replyWith(mode: 'reply' | 'replyall' | 'forward', v: Values) {
+  if (S.screen !== 'thread' || !S.open) {
+    throw new Error('no mail open.');
+  }
+  const i = v.target === undefined ? -1 : msgOf(v.target),
+    was = S.composer?.mode;
+  if (mode === 'forward' || (was !== 'reply' && was !== 'replyall')) {
+    if (i >= 0) {
+      S.focus = i;
+    }
+    startCompose(mode);
+  }
+  const c = S.composer;
+  if (!c) {
+    throw new Error('no mail open.');
+  }
+  if (v.to) {
+    setField('to', addrs(v.to));
+  }
+  const text = v.text as string | undefined;
+  if (text) {
+    setField('text', c.text === sigBlock() ? text + c.text : `${text}\n\n${c.text}`);
+  }
+}
+
+const REPLY = schema({
+  text: str('what to write above the quote'),
+  target: ref('message', 'the mail to answer; default the one in focus'),
+});
+/** a field's new addresses */
+const ADDRS = strs('all the addresses it should have; an empty list empties it');
 
 /** a mail command's inputs: the conversation, then these; all of them needed */
 const onMail = (more: Record<string, Input> = {}) =>
@@ -220,12 +294,8 @@ export const COMMANDS: Command[] = [
       if (!v) {
         return openWhen('remind');
       }
-      const list = mails(v),
-        at = toTime(v.at as string);
-      if (at <= now()) {
-        throw new Error('time gone. pick later.');
-      }
-      return remind(at, list);
+      const list = mails(v);
+      return remind(future(v.at), list);
     },
   },
   {
@@ -279,11 +349,58 @@ export const COMMANDS: Command[] = [
     t: 'Reply All',
     k: ['Enter'],
     when: () => S.screen === 'thread',
-    run: () => startCompose('replyall'),
+    inputs: REPLY,
+    run: (v) => (v ? replyWith('replyall', v) : startCompose('replyall')),
   },
-  { id: 'reply', t: 'Reply', k: ['R'], when: () => S.screen === 'thread', run: () => startCompose('reply') },
-  { id: 'forward', t: 'Forward', k: ['F'], when: () => S.screen === 'thread', run: () => startCompose('forward') },
-  { id: 'compose', creates: true, t: 'Compose', k: ['C'], a: ['new message', 'write'], run: () => startCompose('new') },
+  {
+    id: 'reply',
+    t: 'Reply',
+    k: ['R'],
+    when: () => S.screen === 'thread',
+    inputs: REPLY,
+    run: (v) => (v ? replyWith('reply', v) : startCompose('reply')),
+  },
+  {
+    id: 'forward',
+    t: 'Forward',
+    k: ['F'],
+    when: () => S.screen === 'thread',
+    inputs: schema({
+      to: strs('addresses'),
+      text: str('what to write above the forwarded mail'),
+      target: ref('message', 'the mail to forward; default the one in focus'),
+    }),
+    run: (v) => (v ? replyWith('forward', v) : startCompose('forward')),
+  },
+  {
+    id: 'compose',
+    creates: true,
+    t: 'Compose',
+    k: ['C'],
+    a: ['new message', 'write'],
+    inputs: schema({
+      to: strs('addresses'),
+      cc: strs('addresses'),
+      bcc: strs('addresses'),
+      subject: str('the subject line'),
+      text: str('the message'),
+    }),
+    run: (v) => {
+      if (!v) {
+        return startCompose('new');
+      }
+      if (S.screen === 'compose' && S.composer) {
+        throw new Error('mail open already. send or leave it first.');
+      }
+      return composeNew({
+        to: addrs(v.to),
+        cc: addrs(v.cc),
+        bcc: addrs(v.bcc),
+        subject: v.subject as string | undefined,
+        text: v.text as string | undefined,
+      });
+    },
+  },
   { id: 'search', never: true, t: 'Search', k: ['/'], a: ['find'], run: () => openSearch() },
   {
     id: 'create-event',
@@ -476,7 +593,31 @@ export const COMMANDS: Command[] = [
     k: [MOD, 'Shift', 'L'],
     a: ['schedule send'],
     when: () => !!S.composer,
-    run: () => openWhen('later'),
+    inputs: schema({ at: time('when it goes out') }, ['at']),
+    run: (v) => {
+      if (!v) {
+        return openWhen('later');
+      }
+      if (needWho().files?.length) {
+        throw new Error('files + later no work. send now.');
+      }
+      return sendLater(future(v.at));
+    },
+  },
+  // after Send Later: Enter on a typed "send" takes the same row as before. Its key is a hint: Mod+Enter is the composer's own (events.ts).
+  {
+    id: 'send',
+    marked: true,
+    t: 'Send',
+    k: [MOD, 'Enter'],
+    a: ['send now'],
+    when: () => !!S.composer,
+    run: (v) => {
+      if (v) {
+        needWho();
+      }
+      return sendComposer();
+    },
   },
   {
     id: 'discard-draft',
@@ -484,7 +625,12 @@ export const COMMANDS: Command[] = [
     t: 'Discard Draft',
     k: [MOD, 'Shift', 'D'],
     when: () => !!S.composer,
-    run: () => ACTIONS.discard(),
+    run: (v) => {
+      if (v) {
+        needComposer();
+      }
+      return ACTIONS.discard();
+    },
   },
   {
     id: 'go-to-important',
@@ -874,7 +1020,12 @@ export const COMMANDS: Command[] = [
     k: [],
     a: ['send and archive'],
     when: () => !!S.composer && S.screen === 'thread',
-    run: () => sendComposer(true),
+    run: (v) => {
+      if (v) {
+        needWho();
+      }
+      return sendComposer(true);
+    },
   },
   {
     id: 'toggle-send-and-done',
@@ -904,14 +1055,25 @@ export const COMMANDS: Command[] = [
     k: [],
     a: ['edit recipients'],
     when: () => !!S.composer,
-    run: () => focusComposer('to'),
+    inputs: schema({ to: ADDRS }, ['to']),
+    run: (v) => (v ? setField('to', addrs(v.to)) : focusComposer('to')),
   },
   {
     id: 'replies-to-all',
     t: 'Replies To All',
     k: [MOD, 'Shift', 'E'],
     when: () => !!S.composer,
-    run: () => ACTIONS.rta(),
+    inputs: schema({ on: bool('true: replies go to everyone on the mail') }, ['on']),
+    run: (v) => {
+      if (!v) {
+        return ACTIONS.rta();
+      }
+      const c = needComposer();
+      if (v.on && !c.rta && c.bcc?.trim()) {
+        throw new Error('rta no go with bcc. empty bcc first.');
+      }
+      return !!c.rta === v.on ? undefined : ACTIONS.rta();
+    },
   },
   {
     id: 'change-cc',
@@ -919,7 +1081,8 @@ export const COMMANDS: Command[] = [
     k: [MOD, 'Shift', 'C'],
     a: ['add cc'],
     when: () => !!S.composer,
-    run: () => ACTIONS.showcc(),
+    inputs: schema({ cc: ADDRS }, ['cc']),
+    run: (v) => (v ? setField('cc', addrs(v.cc)) : ACTIONS.showcc()),
   },
   {
     id: 'change-bcc',
@@ -927,7 +1090,17 @@ export const COMMANDS: Command[] = [
     k: [MOD, 'Shift', 'B'],
     a: ['add bcc'],
     when: () => !!S.composer,
-    run: () => ACTIONS.showbcc(),
+    inputs: schema({ bcc: ADDRS }, ['bcc']),
+    run: (v) => {
+      if (!v) {
+        return ACTIONS.showbcc();
+      }
+      const bcc = addrs(v.bcc);
+      if (bcc && needComposer().rta) {
+        throw new Error('bcc no go with rta. rta off first.');
+      }
+      return setField('bcc', bcc);
+    },
   },
   {
     id: 'change-subject',
@@ -935,7 +1108,18 @@ export const COMMANDS: Command[] = [
     k: [],
     a: ['edit subject'],
     when: () => !!S.composer,
-    run: () => focusComposer('subject'),
+    inputs: schema({ subject: str('the new subject') }, ['subject']),
+    run: (v) => (v ? setField('subject', v.subject as string) : focusComposer('subject')),
+  },
+  // after Change To and Change Subject: Enter on a typed "edit" takes the same row as before
+  {
+    id: 'change-text',
+    t: 'Change Text',
+    k: [],
+    a: ['edit text', 'body'],
+    when: () => !!S.composer,
+    inputs: schema({ text: str('the whole new text of the mail being written') }, ['text']),
+    run: (v) => (v ? setField('text', v.text as string) : focusComposer('text')),
   },
   {
     id: 'use-snippet',
@@ -1480,11 +1664,12 @@ export function autoClear<T extends Thread>(list: T[]): T[] {
   });
 }
 
-function composeNew(p: Partial<Pick<Composer, 'to' | 'cc' | 'subject' | 'text'>>) {
+function composeNew(p: Partial<Pick<Composer, 'to' | 'cc' | 'bcc' | 'subject' | 'text'>>) {
   M.draft = {
     mode: 'new',
     to: p.to || '',
     cc: p.cc || '',
+    bcc: p.bcc || '',
     subject: p.subject || '',
     text: (p.text || '') + sigBlock(),
   };

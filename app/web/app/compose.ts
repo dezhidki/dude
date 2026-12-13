@@ -358,7 +358,7 @@ const outgoing = (c: Composer) => {
   };
 };
 
-const filesLoading = (c: Composer) => (c.files || []).some((f) => f.loading);
+export const filesLoading = (c: Composer) => (c.files || []).some((f) => f.loading);
 
 export function sendComposer(done?: boolean) {
   const c = S.composer;

@@ -967,6 +967,58 @@ const STEPS: [string, string, string?, number?][] = [
   ],
   ['cmd save file', `return __cmd('Save Attachment')`, undefined, 300],
   ['cmd save file toast', `if (__toast() !== 'demo. no real file.') throw new Error('toast: ' + __toast())`],
+  // writing commands: the text goes in the box; a reply open already keeps its words
+  ['cmd reply', `return __run('reply-all', { text: 'Looks good.' })`, '[data-c="text"]', 300],
+  [
+    'cmd reply leave',
+    `if (!__val('[data-c="text"]').startsWith('Looks good.')) throw new Error('reply: ' + __val('[data-c="text"]')); document.querySelector('[data-c="text"]').focus(); __key('Escape')`,
+  ],
+  ['cmd reply again', `return __run('reply', { text: 'One more thing.' })`, undefined, 300],
+  [
+    'cmd reply kept',
+    `const v = __val('[data-c="text"]'); if (!v.startsWith('One more thing.\\n\\nLooks good.')) throw new Error('draft lost: ' + v); __run('replies-to-all', { on: true }); return __fails('change-bcc', { bcc: ['x@z.fi'] }, 'bcc no go with rta. rta off first.')`,
+  ],
+  // undo off, so the send goes out at once; set back after
+  [
+    'cmd send',
+    `if (!__S.composer.rta) throw new Error('rta off'); const set = localStorage.getItem('dude:settings'); localStorage.setItem('dude:settings', JSON.stringify({ ...JSON.parse(set), undoSeconds: 0 })); __run('send'); return new Promise((r) => setTimeout(r, 100)).then(() => { const t = __toast(); localStorage.setItem('dude:settings', set); if (t !== 'sent.') throw new Error('toast: ' + t); })`,
+    undefined,
+    200,
+  ],
+  // the mail with the file, not the one in focus (the reply just sent); a file on its way or on board holds send later
+  [
+    'cmd forward',
+    `if (__S.composer) throw new Error('not sent: ' + __toast()); __run('forward', { to: ['a@b.c'], text: 'See this.', target: __S.msgs.find((m) => m.attachments.length).id }); return __fails('send-later', { at: __day(1) + 'T08:00' }, 'files still coming. wait.')`,
+    '[data-c="to"]',
+    300,
+  ],
+  [
+    'cmd forward fields',
+    `if (__val('[data-c="to"]') !== 'a@b.c' || !__val('[data-c="text"]').startsWith('See this.') || !document.querySelector('.cfile')) throw new Error('forward: ' + __val('[data-c="to"]')); return __fails('send-later', { at: __day(1) + 'T08:00' }, 'files + later no work. send now.').then(() => __run('discard-draft'))`,
+    '.msg',
+    300,
+  ],
+  ['cmd compose', `return __run('compose', { bcc: ['x@y.z'], subject: 'Hi', text: 'Hello.' })`, '[data-c="bcc"]', 300],
+  [
+    'cmd compose fields',
+    `if (__val('[data-c="subject"]') !== 'Hi' || !__val('[data-c="text"]').startsWith('Hello.')) throw new Error('compose: ' + __val('[data-c="subject"]')); return __fails('send', {}, 'need who.').then(() => __fails('compose', { to: ['q@r.s'] }, 'mail open already. send or leave it first.')).then(() => __fails('replies-to-all', { on: true }, 'rta no go with bcc. empty bcc first.'))`,
+  ],
+  [
+    'cmd change',
+    `__run('change-to', { to: ['a@b.c'] }); __run('change-cc', { cc: ['c@d.e'] }); __run('change-subject', { subject: 'Hi again' }); __run('change-text', { text: 'Bye.' }); return __fails('send-later', { at: '2020-01-01T08:00' }, 'time gone. pick later.')`,
+    undefined,
+    300,
+  ],
+  [
+    'cmd later',
+    `if (__val('[data-c="to"]') !== 'a@b.c' || __val('[data-c="cc"]') !== 'c@d.e' || __val('[data-c="subject"]') !== 'Hi again' || __val('[data-c="text"]') !== 'Bye.') throw new Error('change: ' + __val('[data-c="text"]')); return __run('send-later', { at: __day(1) + 'T08:00' })`,
+    undefined,
+    300,
+  ],
+  [
+    'cmd later gone',
+    `if (__S.composer || !__toast().startsWith('send ')) throw new Error('not scheduled: ' + __toast())`,
+  ],
 ];
 
 const HELPERS = `
