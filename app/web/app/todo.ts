@@ -329,7 +329,7 @@ export function dayCards(k: string | null): string[] {
 }
 
 // The event a card key names, with its day (undefined for a todo's key).
-function evOf(key: string | null | undefined) {
+export function evOf(key: string | null | undefined) {
   const m = key?.match(/^ev:([^|]*)\|(.*)$/);
   const ev = m && dayEvents(keyDay(m[1])).find((x) => String(x.id) === m[2]);
   return m && ev ? { day: m[1], ev } : undefined;

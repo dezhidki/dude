@@ -430,7 +430,7 @@ export function dayMove(d: number) {
   render();
 }
 
-function findEvent(id: string): CalItem | null {
+export function findEvent(id: string): CalItem | null {
   for (const d of S.cal.days.values()) {
     const x = (d.list || []).find((e) => String(e.id) === id);
     if (x) {
@@ -453,18 +453,12 @@ export function setShowAs(x: ShowAs) {
   }
 }
 
-// An event you click: yours open to change; other people's meetings show what they are, to answer.
-export async function openEvent(id: string) {
-  if (id === 'inv') {
-    return; // the invitation's own box answers it
-  }
-  const x = findEvent(id);
-  if (!x) {
-    return;
-  }
-  const readOnly = !!(x.server && x.isMeeting && !x.isOrganizer);
-  S.todoForm = null;
-  S.eventForm = {
+/** someone else's meeting: you answer it, not change it */
+export const theirs = (x: CalItem) => !!(x.server && x.isMeeting && !x.isOrganizer);
+
+/** the form for an event as the loaded list has it: what openEvent opens, and a plan step's change or delete */
+export function formFor(x: CalItem): EventForm {
+  return {
     id: String(x.id),
     server: !!x.server,
     series: x.series,
@@ -479,10 +473,24 @@ export async function openEvent(id: string) {
     guests: (x.guests || []).join(', '),
     organizer: x.organizer || '',
     response: x.response,
-    readOnly,
+    readOnly: theirs(x),
     said: RESP[x.response ?? ''] || '',
     fresh: true,
   };
+}
+
+// An event you click: yours open to change; other people's meetings show what they are, to answer.
+export async function openEvent(id: string) {
+  if (id === 'inv') {
+    return; // the invitation's own box answers it
+  }
+  const x = findEvent(id);
+  if (!x) {
+    return;
+  }
+  const readOnly = theirs(x);
+  S.todoForm = null;
+  S.eventForm = formFor(x);
   M.paneBefore = S.pane;
   if (S.screen !== 'calendar') {
     S.pane = 'calendar';

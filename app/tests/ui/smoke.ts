@@ -1151,6 +1151,44 @@ const STEPS: [string, string, string?, number?][] = [
     'cmd later gone',
     `if (__S.composer || !__toast().startsWith('send ')) throw new Error('not scheduled: ' + __toast())`,
   ],
+  // event commands: made, changed and deleted without the form; from a thread, no guests unless given
+  [
+    'cmd event',
+    `return __run('create-event', { title: 'Cmd event', start: __day(1) + 'T15:00', end: __day(1) + 'T16:00', where: 'U356' })`,
+    undefined,
+    400,
+  ],
+  [
+    'cmd event made',
+    `if (__toast() !== 'event in calendar.') throw new Error('toast: ' + __toast()); window.__ev = __evId('Cmd event'); if (!__ev) throw new Error('not in the calendar'); return __run('edit-event', { target: __ev, start: __day(1) + 'T17:00', notes: 'Bring slides.' })`,
+    undefined,
+    400,
+  ],
+  [
+    'cmd event moved',
+    `const e = [...__S.cal.days.values()].flatMap((d) => d.list || []).find((x) => x.id === __ev); if (__toast() !== 'event changed.' || new Date(e?.start).getHours() !== 17 || new Date(e?.end).getHours() !== 18) throw new Error(__toast() + ' ' + new Date(e?.start)); return __fails('edit-event', { target: 'cm', title: 'x' }, 'not your event. rsvp instead.').then(() => __fails('rsvp-event-yes', { target: __ev }, 'own event. no rsvp.')).then(() => __fails('create-event', { title: 'x', start: __day(1) + 'T10:00', end: __day(1) + 'T09:00' }, 'ends before it starts.'))`,
+  ],
+  ['cmd event rsvp', `return __run('rsvp-event-yes', { target: 'cm' })`, undefined, 400],
+  [
+    'cmd event rsvp pick',
+    `if (!__toast().startsWith('going.')) throw new Error('toast: ' + __toast()); return __cmd('RSVP Event: Maybe')`,
+    undefined,
+    400,
+  ],
+  [
+    'cmd event delete',
+    `if (!__toast().startsWith('maybe.')) throw new Error('toast: ' + __toast()); return __run('delete-event', { target: __ev })`,
+    undefined,
+    400,
+  ],
+  [
+    'cmd event gone',
+    `if (__toast() !== 'event gone.' || __evId('Cmd event')) throw new Error('toast: ' + __toast()); document.activeElement?.blur(); __key('b')`,
+    '[data-e="title"]',
+    300,
+  ],
+  ['cmd save event', `__type('[data-e="title"]', 'Palette event'); return __cmd('Save Event')`, undefined, 400],
+  ['cmd save event saved', `if (!__toast().startsWith('event in calendar.')) throw new Error('toast: ' + __toast())`],
 ];
 
 const HELPERS = `
@@ -1220,7 +1258,9 @@ window.__day = (n) => {
   const d = new Date();
   d.setDate(d.getDate() + n);
   return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
-};`;
+};
+// a loaded event's id by its title
+window.__evId = (title) => [...__S.cal.days.values()].flatMap((d) => d.list || []).find((x) => x.title === title)?.id;`;
 
 const problems: string[] = [];
 

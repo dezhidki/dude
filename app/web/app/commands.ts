@@ -1,15 +1,17 @@
 // ---------- commands ----------
 
 import { onSettled } from 'solid-js';
-import type { Action, Answer, Folder, Thread } from '../api.ts';
+import type { Action, Answer, Folder, ShowAs, Thread } from '../api.ts';
 import { edOf } from '../editor.ts';
 import {
   bool,
   type Input,
+  oneOf,
   ref,
   type Schema,
   schema,
   schemaError,
+  spanOf,
   str,
   strs,
   time,
@@ -21,6 +23,7 @@ import { dayKey } from '../todos.ts';
 import { parseWhen } from '../when.ts';
 import { act, openSearch, pick, switchSplit, targets, toggle, undo } from './actions.ts';
 import {
+  answerEvent,
   answerInvite,
   calToday,
   connectCalendar,
@@ -28,11 +31,17 @@ import {
   deleteEventSeries,
   ensureCalDay,
   eventDialog,
+  findEvent,
+  formFor,
   goCal,
   goMail,
   invIdx,
+  openEvent,
   openSeries,
+  saveEvent,
   setCalOpt,
+  showChoices,
+  theirs,
   weekMove,
 } from './calendar.ts';
 import {
@@ -50,6 +59,7 @@ import {
 import {
   addrList,
   B,
+  type CalItem,
   type Composer,
   type Conv,
   change,
@@ -87,6 +97,7 @@ import {
   boardCols,
   boardFilter,
   deleteTodo,
+  evOf,
   goBoard,
   labels,
   moveTodo,
@@ -217,6 +228,49 @@ const BOXES: [string, Action][] = [
   ['Trash', 'trash'],
 ];
 const boxOf = (name: unknown) => BOXES.find(([l]) => fold(l) === fold(name))?.[1];
+
+/** the three answers to an invitation: the palette's word, and other words it's found by */
+const ANSWERS: [Answer, string, string[]][] = [
+  ['yes', 'Yes', ['accept', 'going']],
+  ['maybe', 'Maybe', ['tentative']],
+  ['no', 'No', ['decline', 'not going']],
+];
+
+/** a plan step's event, by id: on the loaded days, or kept here. Never the selection. */
+function eventOf(id: unknown): CalItem {
+  const x = findEvent(String(id));
+  if (!x) {
+    throw new Error('no such event here.');
+  }
+  return x;
+}
+
+/** an event step that sends invites or cancellations: the event has guests, or guests are given */
+function guestsMarked(v: Values): boolean {
+  const x = typeof v.target === 'string' ? findEvent(v.target) : null;
+  return !!(x?.isMeeting || x?.guests?.length || (v.guests as string[] | undefined)?.length);
+}
+
+/** a plan step's show as, if given: one this account offers */
+function showAsOf(v: Values): ShowAs | undefined {
+  const x = v.showAs as ShowAs | undefined;
+  if (x && !showChoices().includes(x)) {
+    throw new Error(`show as: one of ${showChoices().join(', ')}.`);
+  }
+  return x;
+}
+
+/** an event's inputs: Create Event, Edit Event and Edit Series */
+const EV = {
+  title: str('the event name'),
+  start: time('when it starts; a day alone with no allDay makes an all-day event'),
+  end: time('when it ends; for all-day, the last day'),
+  allDay: bool('a whole-day event'),
+  where: str('the place or link'),
+  notes: str('notes on the event'),
+  guests: strs('guest addresses; each gets an invite'),
+  showAs: oneOf(['free', 'maybe', 'busy', 'away', 'elsewhere'], 'how the time shows on your calendar'),
+};
 
 /** jump to one of your own folders: the side menu's entry and the palette's `Go to` */
 export function gotoFolder(f: Folder) {
@@ -407,10 +461,28 @@ export const COMMANDS: Command[] = [
   {
     id: 'create-event',
     creates: true,
+    marked: guestsMarked,
     t: 'Create Event',
     k: ['B'],
     a: ['calendar', 'meeting', 'invite', 'schedule'],
-    run: () => eventDialog(),
+    inputs: schema(EV, ['title', 'start']),
+    run: (v) => {
+      if (!v) {
+        return eventDialog();
+      }
+      const s = spanOf(v),
+        showAs = showAsOf(v) ?? 'busy';
+      S.eventForm = {
+        title: v.title as string,
+        guests: addrs(v.guests),
+        when: '',
+        where: (v.where as string | undefined) ?? '',
+        notes: (v.notes as string | undefined) ?? '',
+        ...s,
+        showAs,
+      };
+      return saveEvent();
+    },
   },
   {
     id: 'open-week',
@@ -548,7 +620,17 @@ export const COMMANDS: Command[] = [
     k: [],
     a: ['remove event', 'cancel event'],
     when: () => !!(S.eventForm?.id && !S.eventForm.readOnly),
-    run: () => deleteEvent(),
+    inputs: schema({ target: ref('event', 'the event') }, ['target']),
+    run: (v) => {
+      if (v) {
+        const x = eventOf(v.target);
+        if (theirs(x)) {
+          throw new Error('not your event. rsvp instead.');
+        }
+        S.eventForm = formFor(x);
+      }
+      return deleteEvent();
+    },
   },
   {
     id: 'edit-series',
@@ -567,6 +649,43 @@ export const COMMANDS: Command[] = [
     a: ['remove series', 'cancel series', 'recurring'],
     when: () => !!(S.eventForm?.series && !S.eventForm.readOnly && B.calDeleteSeries),
     run: () => deleteEventSeries(),
+  },
+  // after Open Week, Edit Series and Delete Series: Enter on a typed "open", "edit" or "change" takes the same row as before. Its key is a hint: Enter is the board's own (todo.ts).
+  {
+    id: 'edit-event',
+    marked: guestsMarked,
+    t: 'Edit Event',
+    k: ['Enter'],
+    a: ['open event', 'change event'],
+    when: () => S.screen === 'board' && !!evOf(S.todoSel),
+    inputs: schema({ target: ref('event', 'the event'), ...EV }, ['target']),
+    run: (v) => {
+      if (!v) {
+        return void openEvent(String(evOf(S.todoSel)?.ev.id));
+      }
+      const x = eventOf(v.target);
+      if (theirs(x)) {
+        throw new Error('not your event. rsvp instead.');
+      }
+      const f = formFor(x),
+        showAs = showAsOf(v) ?? f.showAs,
+        s = spanOf(v, { start: x.start, end: x.end, allDay: !!x.allDay }),
+        notes = v.notes as string | undefined,
+        guests = v.guests as string[] | undefined;
+      S.eventForm = {
+        ...f,
+        title: (v.title as string | undefined) ?? f.title,
+        where: (v.where as string | undefined) ?? f.where,
+        notes: notes ?? f.notes,
+        guests: guests ? addrs(guests) : f.guests,
+        showAs,
+        ...s,
+        // not given: the server keeps its own (the loaded list has no notes, nor always the guests)
+        notesTouched: notes !== undefined,
+        guestsTouched: guests !== undefined,
+      };
+      return saveEvent();
+    },
   },
   {
     id: 'toggle-calendar',
@@ -706,13 +825,7 @@ export const COMMANDS: Command[] = [
     when: () => !!B.calConnect && !S.cal.status?.connected,
     run: () => connectCalendar(),
   },
-  ...(
-    [
-      ['yes', 'Yes', ['accept', 'going']],
-      ['maybe', 'Maybe', ['tentative']],
-      ['no', 'No', ['decline', 'not going']],
-    ] as [Answer, string, string[]][]
-  ).map(([x, w, al]) => ({
+  ...ANSWERS.map(([x, w, al]) => ({
     id: `rsvp-${x}`,
     marked: true as const,
     get t() {
@@ -746,6 +859,26 @@ export const COMMANDS: Command[] = [
       toast(SET().rsvpAndDone ? 'rsvp then done.' : 'rsvp only.');
     },
   },
+  // after RSVP and its toggle: Enter on a typed "rsvp", "yes" or "invite" takes the same row as before. The keys are hints: Y, M and N are the event form's own (events.ts).
+  ...ANSWERS.map(([x, w, al]) => ({
+    id: `rsvp-event-${x}`,
+    marked: true as const,
+    t: `RSVP Event: ${w}`,
+    k: [w.charAt(0)],
+    a: ['invite', ...al],
+    when: () => !!S.eventForm?.readOnly && !!B.rsvp,
+    inputs: schema({ target: ref('event', 'an event you are invited to') }, ['target']),
+    run: (v?: Values) => {
+      if (v) {
+        const e = eventOf(v.target);
+        if (!theirs(e)) {
+          throw new Error('own event. no rsvp.');
+        }
+        void openEvent(String(e.id)); // its form is set before it waits
+      }
+      return answerEvent(x);
+    },
+  })),
   {
     id: 'move',
     t: 'Move',
@@ -1159,6 +1292,15 @@ export const COMMANDS: Command[] = [
     run: () => {
       openCmd('snipname');
     },
+  },
+  // after Print, Save Attachment and Create Snippet: Enter on a typed "save" takes the same row as before. Its key is a hint: Mod+Enter is the event form's own (events.ts).
+  {
+    id: 'save-event',
+    never: true,
+    t: 'Save Event',
+    k: [MOD, 'Enter'],
+    when: () => !!S.eventForm && !S.eventForm.readOnly,
+    run: () => saveEvent(),
   },
   {
     id: 'jump-to-date',

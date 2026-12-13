@@ -165,3 +165,43 @@ function fieldsError(props: Record<string, Input>, required: string[], v: Values
 /** what is wrong with the inputs given to a command, or null */
 export const valuesError = (s: Schema, v: unknown): string | null =>
   isObj(v) ? fieldsError(s.properties, s.required, v, '') : 'inputs: want object.';
+
+/** when an event is, from its inputs */
+interface Span {
+  start: number;
+  end: number;
+  allDay: boolean;
+}
+
+// copies of core.ts's dayStart and week.tsx's addDays: inputs.ts must load under node, without the DOM
+const midnight = (t: number) => new Date(t).setHours(0, 0, 0, 0);
+/** n local days on: a DST night keeps whole days */
+const addDays = (t: number, n: number) => {
+  const d = new Date(t);
+  return d.setDate(d.getDate() + n);
+};
+
+/** an event's start, end and allDay from start, end and allDay given; was: the event being changed, else a new one */
+export function spanOf(v: Values, was?: Span): Span {
+  const s = v.start as string | undefined,
+    e = v.end as string | undefined;
+  const allDay = (v.allDay as boolean | undefined) ?? (s !== undefined ? !s.includes('T') : !!was?.allDay);
+  const at = s !== undefined ? toTime(s) : was?.start;
+  if (at === undefined) {
+    throw new Error('need start.');
+  }
+  const start = allDay ? midnight(at) : at,
+    long = was && allDay === was.allDay ? was.end - was.start : undefined; // as long as it was
+  let end: number;
+  if (e !== undefined) {
+    end = allDay ? addDays(midnight(toTime(e)), 1) : toTime(e); // all-day: the end day is inclusive
+  } else if (long !== undefined) {
+    end = allDay ? addDays(start, Math.round(long / 864e5)) : start + long;
+  } else {
+    end = allDay ? addDays(start, 1) : start + 30 * 60e3;
+  }
+  if (end <= start) {
+    throw new Error('ends before it starts.');
+  }
+  return { start, end, allDay };
+}

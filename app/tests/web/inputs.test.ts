@@ -10,6 +10,7 @@ import {
   ref,
   schema,
   schemaError,
+  spanOf,
   str,
   strs,
   time,
@@ -76,3 +77,27 @@ assert.strictEqual(valuesError(s, { target: 'd1', to: null }), 'to: want list of
 assert.strictEqual(valuesError(s, { target: 'd1', r: 'daily' }), 'r: want object.');
 assert.strictEqual(valuesError(s, { target: 'd1', r: { count: 3 } }), 'need r.every.');
 assert.strictEqual(valuesError(s, { target: 'd1', r: { every: 'day', x: 1 } }), 'no input r.x.');
+
+const span = (start: string, end: string, allDay: boolean) => ({ start: at(start), end: at(end), allDay });
+// a new timed event: 30 minutes unless an end is given
+assert.deepStrictEqual(spanOf({ start: '2026-12-14T13:00' }), span('2026-12-14T13:00', '2026-12-14T13:30', false));
+// a day alone is all-day; the end day is inclusive, across the spring-forward night
+assert.deepStrictEqual(
+  spanOf({ start: '2026-03-28', end: '2026-03-29' }),
+  span('2026-03-28T00:00', '2026-03-30T00:00', true),
+);
+assert.deepStrictEqual(spanOf({ start: '2026-03-29' }), span('2026-03-29T00:00', '2026-03-30T00:00', true));
+// a moved event keeps its length: two whole days over DST, an hour for a timed one
+const twoDays = span('2026-03-27T00:00', '2026-03-29T00:00', true);
+assert.deepStrictEqual(spanOf({ start: '2026-03-29' }, twoDays), span('2026-03-29T00:00', '2026-03-31T00:00', true));
+const hour = span('2026-12-14T15:00', '2026-12-14T16:00', false);
+assert.deepStrictEqual(
+  spanOf({ start: '2026-12-15T17:00' }, hour),
+  span('2026-12-15T17:00', '2026-12-15T18:00', false),
+);
+assert.deepStrictEqual(spanOf({ title: 'x' }, hour), hour); // nothing about time: as it was
+assert.deepStrictEqual(spanOf({ allDay: true }, hour), span('2026-12-14T00:00', '2026-12-15T00:00', true));
+assert.throws(() => spanOf({ start: '2026-12-14T13:00', end: '2026-12-14T12:00' }), {
+  message: 'ends before it starts.',
+});
+assert.throws(() => spanOf({}), { message: 'need start.' });
