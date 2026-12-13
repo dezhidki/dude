@@ -219,6 +219,9 @@ export function eventTimes(f: EventForm): {
   return { ok: !f.when.trim() || !!p, start, end: start + (p?.minutes || 30) * 60e3, allDay: false };
 }
 
+/** a rule with neither until nor a count */
+export const noEnd = (r?: Repeat) => !!r && r.until == null && r.count == null;
+
 /** Edit Series without every … in when: the line under it, and the start of the refusal on save */
 export const NEED_EVERY = 'series need “every …”.';
 
@@ -322,6 +325,10 @@ export async function saveEvent() {
     guests: f.guests.match(/[^\s<>,;"]+@[^\s<>,;"]+/g) || [],
   };
   const roomChanged = (f.room?.address || '').toLowerCase() !== (f.roomWas?.email || '').toLowerCase();
+  if (noEnd(tm.repeat) && f.room && roomChanged) {
+    toast('room no book a series with no end. give until or times.'); // a new series or Edit Series: the form stays
+    return;
+  }
   if (f.room) {
     rememberRoom(f.room);
   }
@@ -340,7 +347,7 @@ export async function saveEvent() {
       const r = tm.repeat,
         n = occurrences(tm as Series).length;
       toast(
-        `series in calendar. ${r.until == null && r.count == null ? 'no end.' : `${n} ${n === 1 ? 'time' : 'times'}.`}${sent(ev.guests.length)}`,
+        `series in calendar. ${noEnd(r) ? 'no end.' : `${n} ${n === 1 ? 'time' : 'times'}.`}${sent(ev.guests.length)}`,
       );
     } catch (e) {
       toast(`series fail: ${errText(e)}`, 8000);

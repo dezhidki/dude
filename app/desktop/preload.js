@@ -29,7 +29,7 @@ contextBridge.exposeInMainWorld(
     listCached: (view) => call('listCached', view),
     people: (q) => call('people', q),
     calRooms: () => call('calRooms'),
-    calRoomsFree: (a, s, e) => call('calRoomsFree', a, s, e),
+    calRoomsFree: (a, s, e, sp) => call('calRoomsFree', a, s, e, sp),
     send: (msg) => call('send', msg),
     invite: (ev) => call('invite', ev),
     saveDraft: (msg) => call('saveDraft', msg),

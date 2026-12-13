@@ -871,7 +871,7 @@ export function dropRooms(email: string): void {
   } catch {} // as mail.dropCache: a file that won't go never stops a sign-out
 }
 
-// Which rooms are busy over [start, end)? The reply has no prefixes, so tag() does not apply.
+// Which rooms are busy over any of the spans? The reply has no prefixes, so tag() does not apply.
 const fbTag = (n: string, flags = 'g') =>
   new RegExp(`<(?:\\w+:)?${n}(?:\\s[^>]*)?>([\\s\\S]*?)</(?:\\w+:)?${n}>`, flags);
 const utc = (s: string) => Date.parse(/(Z|[+-]\d\d:?\d\d)$/.test(s) ? s : `${s}Z`);
@@ -879,8 +879,7 @@ const utc = (s: string) => Date.parse(/(Z|[+-]\d\d:?\d\d)$/.test(s) ? s : `${s}Z
 export function parseFreeBusy(
   xml: string,
   addresses: string[],
-  start: number,
-  end: number,
+  spans: { start: number; end: number }[],
 ): Record<string, 'free' | 'busy'> {
   const out: Record<string, 'free' | 'busy'> = {};
   [...xml.matchAll(fbTag('FreeBusyResponse'))].forEach((m, i) => {
@@ -889,7 +888,9 @@ export function parseFreeBusy(
     }
     out[addresses[i].toLowerCase()] = [...m[1].matchAll(fbTag('CalendarEvent'))].some((e) => {
       const g = (n: string) => fbTag(n, '').exec(e[1])?.[1] ?? '';
-      return /^(Busy|Tentative|OOF)$/.test(g('BusyType')) && utc(g('StartTime')) < end && utc(g('EndTime')) > start;
+      const a = utc(g('StartTime')),
+        b = utc(g('EndTime'));
+      return /^(Busy|Tentative|OOF)$/.test(g('BusyType')) && spans.some((sp) => a < sp.end && b > sp.start);
     })
       ? 'busy'
       : 'free';
@@ -902,31 +903,58 @@ const UTC_ZONE =
 const DAY = 86400e3;
 const naive = (t: number) => new Date(t).toISOString().slice(0, 19);
 
-// Free or busy for up to 8 rooms (Microsoft, calendar connected); {} otherwise.
+// Free or busy for up to 8 rooms (Microsoft, calendar connected); {} otherwise. spans: every date of a series,
+// asked in windows of at most 42 days (the most Exchange answers for), every room in each.
 export async function roomsFree(
   acct: Acct,
   addresses: string[],
   start: number,
   end: number,
+  spans = [{ start, end }],
 ): Promise<Record<string, 'free' | 'busy'>> {
   const asked = addresses.slice(0, 8);
-  if (acct.provider !== 'microsoft' || !acct.cal || !asked.length) {
+  if (acct.provider !== 'microsoft' || !acct.cal || !asked.length || !spans.length) {
     return {};
   }
-  const from = Math.floor(start / DAY) * DAY,
-    to = Math.max(Math.ceil(end / DAY) * DAY, from + DAY);
-  const xml = await ews(
-    acct,
-    `<m:GetUserAvailabilityRequest>${UTC_ZONE}<m:MailboxDataArray>${asked
-      .map(
-        (a) =>
-          `<t:MailboxData><t:Email><t:Address>${x(a)}</t:Address></t:Email><t:AttendeeType>Room</t:AttendeeType><t:ExcludeConflicts>false</t:ExcludeConflicts></t:MailboxData>`,
-      )
-      .join(
-        '',
-      )}</m:MailboxDataArray><t:FreeBusyViewOptions><t:TimeWindow><t:StartTime>${naive(from)}</t:StartTime><t:EndTime>${naive(to)}</t:EndTime></t:TimeWindow><t:MergedFreeBusyIntervalInMinutes>30</t:MergedFreeBusyIntervalInMinutes><t:RequestedView>FreeBusy</t:RequestedView></t:FreeBusyViewOptions></m:GetUserAvailabilityRequest>`,
-  );
-  return parseFreeBusy(xml, asked, start, end);
+  const wins: { from: number; to: number }[] = [];
+  for (const sp of [...spans].sort((a, b) => a.start - b.start)) {
+    const w = wins.at(-1),
+      to = Math.ceil(sp.end / DAY) * DAY;
+    if (w && to - w.from <= 42 * DAY) {
+      w.to = Math.max(w.to, to);
+    } else {
+      const from = Math.floor(sp.start / DAY) * DAY;
+      wins.push({ from, to: Math.max(to, from + DAY) });
+    }
+  }
+  // ponytail: windows asked one by one; a long series waits a few seconds. In parallel if anyone minds.
+  const got: Record<string, 'free' | 'busy'>[] = [];
+  for (const w of wins) {
+    const xml = await ews(
+      acct,
+      `<m:GetUserAvailabilityRequest>${UTC_ZONE}<m:MailboxDataArray>${asked
+        .map(
+          (a) =>
+            `<t:MailboxData><t:Email><t:Address>${x(a)}</t:Address></t:Email><t:AttendeeType>Room</t:AttendeeType><t:ExcludeConflicts>false</t:ExcludeConflicts></t:MailboxData>`,
+        )
+        .join(
+          '',
+        )}</m:MailboxDataArray><t:FreeBusyViewOptions><t:TimeWindow><t:StartTime>${naive(w.from)}</t:StartTime><t:EndTime>${naive(w.to)}</t:EndTime></t:TimeWindow><t:MergedFreeBusyIntervalInMinutes>30</t:MergedFreeBusyIntervalInMinutes><t:RequestedView>FreeBusy</t:RequestedView></t:FreeBusyViewOptions></m:GetUserAvailabilityRequest>`,
+    );
+    got.push(parseFreeBusy(xml, asked, spans));
+  }
+  // busy if any window says so, free if every window does; else unknown, left out
+  const out: Record<string, 'free' | 'busy'> = {};
+  for (const a of asked) {
+    const k = a.toLowerCase(),
+      v = got.map((g) => g[k]);
+    if (v.includes('busy')) {
+      out[k] = 'busy';
+    } else if (v.every((y) => y === 'free')) {
+      out[k] = 'free';
+    }
+  }
+  return out;
 }
 
 // Each moved date of a series, set to its new time. One day per request, so a busy calendar can't hide a date;

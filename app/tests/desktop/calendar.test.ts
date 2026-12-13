@@ -329,25 +329,22 @@ assert.deepStrictEqual(
       ['2026-12-10T11:00:00', '2026-12-10T12:00:00', 'Free'],
     ],
   ];
-  assert.deepStrictEqual(parseFreeBusy(fb(two), ['A@x.fi', 'b@x.fi'], start, end), {
+  assert.deepStrictEqual(parseFreeBusy(fb(two), ['A@x.fi', 'b@x.fi'], [{ start, end }]), {
     'a@x.fi': 'busy',
     'b@x.fi': 'free',
   });
-  assert.deepStrictEqual(parseFreeBusy(fb(two, 'm:'), ['A@x.fi', 'b@x.fi'], start, end), {
+  assert.deepStrictEqual(parseFreeBusy(fb(two, 'm:'), ['A@x.fi', 'b@x.fi'], [{ start, end }]), {
     'a@x.fi': 'busy',
     'b@x.fi': 'free',
   });
   const kinds = ['Tentative', 'OOF', 'WorkingElsewhere', 'Free', 'NoData'].map((k) => [
     ['2026-12-10T11:00:00', '2026-12-10T12:00:00', k],
   ]);
-  assert.deepStrictEqual(Object.values(parseFreeBusy(fb(kinds), ['1@x', '2@x', '3@x', '4@x', '5@x'], start, end)), [
-    'busy',
-    'busy',
-    'free',
-    'free',
-    'free',
-  ]);
-  assert.deepStrictEqual(parseFreeBusy(fb(two, '', ['Error', 'Success']), ['a@x.fi', 'b@x.fi'], start, end), {
+  assert.deepStrictEqual(
+    Object.values(parseFreeBusy(fb(kinds), ['1@x', '2@x', '3@x', '4@x', '5@x'], [{ start, end }])),
+    ['busy', 'busy', 'free', 'free', 'free'],
+  );
+  assert.deepStrictEqual(parseFreeBusy(fb(two, '', ['Error', 'Success']), ['a@x.fi', 'b@x.fi'], [{ start, end }]), {
     'b@x.fi': 'free',
   });
   const keep = globalThis.fetch;
@@ -374,6 +371,40 @@ assert.deepStrictEqual(
   assert.deepStrictEqual(await roomsFree(ms365, [], start, end), {});
   assert.deepStrictEqual(await roomsFree(goog, ['a@x.fi'], start, end), {});
   assert.strictEqual(n, 0);
+  // a series: every date asked, in windows of at most 42 days, all rooms in each
+  {
+    const windows: string[] = [];
+    let errA = false;
+    globalThis.fetch = (async (_u: unknown, o?: RequestInit) => {
+      const w = /<t:StartTime>([^<]*)<\/t:StartTime><t:EndTime>([^<]*)</.exec(String(o?.body)) as RegExpExecArray;
+      windows.push(`${w[1]} ${w[2]}`);
+      if (errA) {
+        return new Response(fb([[], []], '', windows.length === 1 ? ['Error', 'Success'] : []));
+      }
+      return new Response(
+        fb(windows.length === 2 ? [[['2027-02-22T11:30:00', '2027-02-22T12:00:00', 'Busy']], []] : [[], []]),
+      );
+    }) as never;
+    const spans = Array.from({ length: 100 }, (_, i) => ({
+      start: Date.UTC(2027, 0, 4 + i, 11),
+      end: Date.UTC(2027, 0, 4 + i, 12),
+    }));
+    assert.deepStrictEqual(await roomsFree(ms365, ['a@x.fi', 'b@x.fi'], spans[0].start, spans[0].end, spans), {
+      'a@x.fi': 'busy',
+      'b@x.fi': 'free',
+    });
+    assert.deepStrictEqual(windows, [
+      '2027-01-04T00:00:00 2027-02-15T00:00:00',
+      '2027-02-15T00:00:00 2027-03-29T00:00:00',
+      '2027-03-29T00:00:00 2027-04-14T00:00:00',
+    ]);
+    // a room unread in one window and free in the rest is unknown: left out
+    windows.length = 0;
+    errA = true;
+    assert.deepStrictEqual(await roomsFree(ms365, ['a@x.fi', 'b@x.fi'], spans[0].start, spans[0].end, spans), {
+      'b@x.fi': 'free',
+    });
+  }
   globalThis.fetch = keep;
 }
 

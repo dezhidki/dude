@@ -613,6 +613,25 @@ const STEPS: [string, string, string?, number?][] = [
     '.wk-dh.today',
     300,
   ],
+  // a room on a series: free/busy over every date (the demo's U357 is taken on a series); a series with no end: refused
+  ['series room form', `__key('b')`, '[data-e="title"]', 300],
+  [
+    'series room',
+    `__type('[data-e="title"]', 'Series room'); __type('[data-e="when"]', 'every day 13.30 3 times'); __type('[data-e="where"]', 'u357')`,
+    '.evform .sugg .sg',
+    700,
+  ],
+  [
+    'series room busy',
+    `const r = document.querySelector('.evform .sugg .sg'); if (!r.textContent.includes('busy.')) throw new Error('row: ' + r.textContent); __key('ArrowDown'); __key('Enter')`,
+    '.evroom',
+  ],
+  [
+    'series room no end',
+    `__type('[data-e="when"]', 'every day 13.30'); __key('Enter', { ctrlKey: true }); if (!document.querySelector('#toast')?.textContent.includes('room no book a series with no end. give until or times.')) throw new Error('no refusal'); if (!document.querySelector('[data-e="when"]')) throw new Error('form closed'); __key('Escape')`,
+    undefined,
+    300,
+  ],
   ['mail again', `__key('1')`, '.row', 300],
   // a mail that fails to open (a dropped connection) tries again by itself while it's open
   [

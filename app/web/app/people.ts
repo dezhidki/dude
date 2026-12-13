@@ -3,8 +3,9 @@
 // Outlook calendar is linked. The list sits under the field; ↑ ↓ pick, Enter or Tab take it.
 
 import type { Contact, Person, ShowAs } from '../api.ts';
+import { occurrences } from '../repeat.ts';
 import { completions, type Hint, matchRooms, roomLead } from '../search.ts';
-import { eventTimes, recentRooms, showChoices } from './calendar.ts';
+import { eventTimes, noEnd, recentRooms, showChoices } from './calendar.ts';
 import { ensureFolders, isGmail } from './commands.ts';
 import { meAddr } from './compose.ts';
 import { B, change, fold, M, S } from './core.ts';
@@ -210,8 +211,9 @@ export function roomSuggest(el: HTMLInputElement) {
     return closeSugg();
   }
   const tm = eventTimes(f),
+    rule = JSON.stringify(tm.repeat ?? null),
     was = f.roomWas?.email.toLowerCase(), // booked by this event: it would read busy, so it's never asked
-    key = (r: Person) => `${r.address.toLowerCase()}|${tm.start}|${tm.end}`,
+    key = (r: Person) => `${r.address.toLowerCase()}|${tm.start}|${tm.end}|${rule}`,
     rank = (h: Hint) => (h.hint === 'free.' ? 0 : h.hint === 'busy.' ? 2 : 1);
   // rooms with more typed words starting a word first; then what's known: free, unknown, busy; by name within each
   const lead = (h: { room: Person }) => roomLead(h.room.name, q);
@@ -239,10 +241,10 @@ export function roomSuggest(el: HTMLInputElement) {
       .join();
   const asking = shown.filter((r) => r.address.toLowerCase() !== was),
     ask = asking.filter((r) => !roomFree.has(key(r))),
-    sig = `${addrs(asking)}|${tm.start}|${tm.end}`,
+    sig = `${addrs(asking)}|${tm.start}|${tm.end}|${rule}`,
     free = B.calRoomsFree;
-  if (!free || !tm.ok || !ask.length || sig === lastAsk) {
-    return; // asked already for these rooms and time, even if still waiting, failed or answered in part
+  if (!free || !tm.ok || !ask.length || sig === lastAsk || noEnd(tm.repeat)) {
+    return; // asked already for these rooms and time, even if still waiting, failed or answered in part; no end: save refuses
   }
   suggTimer = setTimeout(async () => {
     lastAsk = sig;
@@ -250,6 +252,7 @@ export function roomSuggest(el: HTMLInputElement) {
       ask.map((r) => r.address),
       tm.start,
       tm.end,
+      tm.repeat && occurrences({ start: tm.start, end: tm.end, allDay: tm.allDay, repeat: tm.repeat }), // every date
     ).catch((): Record<string, 'free' | 'busy'> => ({}));
     ask.forEach((r) => {
       const v = got[r.address.toLowerCase()];
