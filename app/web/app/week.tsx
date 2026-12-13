@@ -462,7 +462,7 @@ function evParsed(f: EventForm) {
   if (no) {
     return no;
   }
-  if (isEvery(f.when)) {
+  if (isEvery(f.when) && eventTimes(f).repeat) {
     const lost = whenChanged(f) ? ' moved or skipped dates lost on save.' : '';
     return seriesLine(eventTimes(f) as Series, new Date(now())) + lost;
   }

@@ -325,7 +325,7 @@ export async function saveEvent() {
     guests: f.guests.match(/[^\s<>,;"]+@[^\s<>,;"]+/g) || [],
   };
   const roomChanged = (f.room?.address || '').toLowerCase() !== (f.roomWas?.email || '').toLowerCase();
-  if (noEnd(tm.repeat) && f.room && roomChanged) {
+  if (noEnd(tm.repeat) && f.room && (roomChanged || (f.roomWas && whenChanged(f)))) {
     toast('room no book a series with no end. give until or times.'); // a new series or Edit Series: the form stays
     return;
   }
@@ -345,7 +345,7 @@ export async function saveEvent() {
       await createSeries({ ...ev, repeat: tm.repeat, ...(f.room ? { room: f.room } : {}) });
       void ensureCalDay(true);
       const r = tm.repeat,
-        n = occurrences(tm as Series).length;
+        n = noEnd(r) ? 0 : occurrences(tm as Series, Infinity).length;
       toast(
         `series in calendar. ${noEnd(r) ? 'no end.' : `${n} ${n === 1 ? 'time' : 'times'}.`}${sent(ev.guests.length)}`,
       );

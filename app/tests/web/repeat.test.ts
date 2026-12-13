@@ -284,4 +284,16 @@ assert.strictEqual(
   'every tue 13:30–14:30, jan 5. 1 time.',
 );
 assert.strictEqual(seriesLine(s1 as Series, now), 'every tue 13:30–14:30, jan 5 2027 – feb 2 2027. 5 times.');
+
+// counts past 1000 dates: the line and the toast count them all
+const p1 = parseEvery('every weekday 9-9.15 until dec 31 2031', now) as Series;
+assert.strictEqual(occurrences(p1, Infinity).length, 1319);
+assert.ok(seriesLine(p1, now).endsWith('dec 31 2031. 1319 times.'), seriesLine(p1, now));
+const p2 = parseEvery('every day 9-10 2000 times', now) as Series;
+assert.ok(seriesLine(p2, now).endsWith('. 2000 times.'), seriesLine(p2, now));
+assert.ok(seriesLine(p2, now).includes('jun 1 2032'), seriesLine(p2, now));
+// 1 time writes and reads back
+const one = { ...s1, repeat: { ...TUE, count: 1 } } as Series;
+assert.ok(everyText(one)?.endsWith(' 1 time'), String(everyText(one)));
+assert.strictEqual(parseEvery(everyText(one) as string, now)?.repeat.count, 1);
 console.log('repeat ok');

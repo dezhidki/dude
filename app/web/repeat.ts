@@ -161,7 +161,7 @@ export function everyText(s: Series): string | null {
   if (r.until != null) {
     text += ` until ${dateText(r.until, true)}`;
   }
-  return r.count != null ? `${text} ${r.count} times` : text;
+  return r.count != null ? `${text} ${r.count} ${r.count === 1 ? 'time' : 'times'}` : text;
 }
 
 /** one time as text for when, which parseWhen reads back: "jan 5 2027 13.30-14.30", "jan 5 2027 all day" */
@@ -177,10 +177,10 @@ export function whenText(s: Omit<Series, 'repeat'>): string {
 
 /** the line under when */
 export function seriesLine(s: Series, now = new Date()): string {
-  const dates = occurrences(s);
+  const open = s.repeat.until == null && s.repeat.count == null;
+  const dates = occurrences(s, open ? 1 : Infinity); // no end: only the first is shown; an end: all, to count them
   const first = s.start;
   const last = dates.length ? dates[dates.length - 1].start : first;
-  const open = s.repeat.until == null && s.repeat.count == null;
   const shown = open ? [first] : [first, last];
   const y = shown.some((t) => new Date(t).getFullYear() !== now.getFullYear());
   const time = s.allDay ? 'all day' : `${hmm(s.start, ':')}–${hmm(s.end, ':')}`;

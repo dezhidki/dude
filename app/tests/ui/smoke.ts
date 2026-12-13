@@ -593,7 +593,7 @@ const STEPS: [string, string, string?, number?][] = [
   ],
   [
     'series later date',
-    `const d = new Date(); __type('.cmd input', ['jan', 'feb', 'mar', 'apr', 'may', 'jun', 'jul', 'aug', 'sep', 'oct', 'nov', 'dec'][d.getMonth()] + ' ' + d.getDate() + ' ' + (d.getFullYear() + 1)); __key('Enter')`,
+    `const d = new Date(); __type('.cmd input', ['jan', 'feb', 'mar', 'apr', 'may', 'jun', 'jul', 'aug', 'sep', 'oct', 'nov', 'dec'][d.getMonth()] + ' ' + Math.min(d.getDate(), 28) + ' ' + (d.getFullYear() + 1)); __key('Enter')`,
     '.wk:not(:has(.wk-dh.today)) .cal-chip',
     400,
   ],

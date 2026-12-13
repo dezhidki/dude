@@ -8,7 +8,7 @@ import { completions, type Hint, matchRooms, roomLead } from '../search.ts';
 import { eventTimes, noEnd, recentRooms, showChoices } from './calendar.ts';
 import { ensureFolders, isGmail } from './commands.ts';
 import { meAddr } from './compose.ts';
-import { B, change, fold, M, S } from './core.ts';
+import { B, change, fold, M, now, S } from './core.ts';
 
 let contactList: Contact[] | null = null,
   contactsAsked = false,
@@ -239,11 +239,14 @@ export function roomSuggest(el: HTMLInputElement) {
       .map((h) => ('insert' in h ? h.room?.address : h.address))
       .sort()
       .join();
+  const spans = tm.repeat
+    ? occurrences({ start: tm.start, end: tm.end, allDay: tm.allDay, repeat: tm.repeat }).filter((o) => o.end > now())
+    : undefined; // every date still to come; past ones don't count
   const asking = shown.filter((r) => r.address.toLowerCase() !== was),
     ask = asking.filter((r) => !roomFree.has(key(r))),
     sig = `${addrs(asking)}|${tm.start}|${tm.end}|${rule}`,
     free = B.calRoomsFree;
-  if (!free || !tm.ok || !ask.length || sig === lastAsk || noEnd(tm.repeat)) {
+  if (!free || !tm.ok || !ask.length || sig === lastAsk || noEnd(tm.repeat) || (spans && !spans.length)) {
     return; // asked already for these rooms and time, even if still waiting, failed or answered in part; no end: save refuses
   }
   suggTimer = setTimeout(async () => {
@@ -252,7 +255,7 @@ export function roomSuggest(el: HTMLInputElement) {
       ask.map((r) => r.address),
       tm.start,
       tm.end,
-      tm.repeat && occurrences({ start: tm.start, end: tm.end, allDay: tm.allDay, repeat: tm.repeat }), // every date
+      spans, // every date to come
     ).catch((): Record<string, 'free' | 'busy'> => ({}));
     ask.forEach((r) => {
       const v = got[r.address.toLowerCase()];
