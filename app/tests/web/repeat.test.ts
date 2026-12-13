@@ -5,7 +5,10 @@ import assert from 'node:assert';
 import type { Repeat, Weekday } from '../../web/api.ts';
 import type { Series } from '../../web/repeat.ts';
 
-const { isEvery, parseEvery, occurrences, everyText, seriesLine, strayDate } = await import('../../web/repeat.ts');
+const { isEvery, parseEvery, occurrences, everyText, whenText, seriesLine, strayDate } = await import(
+  '../../web/repeat.ts'
+);
+const { parseWhen } = await import('../../web/when.ts');
 
 const now = new Date(2026, 11, 11, 10, 0); // Fri 11 Dec 2026 10:00
 const day = (y: number, m: number, d: number) => new Date(y, m - 1, d).getTime();
@@ -250,6 +253,17 @@ for (const repeat of [
   assert.strictEqual(everyText({ ...s1, repeat } as Series), null);
 }
 assert.strictEqual(everyText({ ...s1, end: s1.start + 25 * 3600e3 } as Series), null);
+// …and its first time in when instead, which parseWhen reads back
+for (const [s, t] of [
+  [{ start: at(2027, 1, 5, 13, 30), end: at(2027, 1, 5, 14, 30), allDay: false }, 'jan 5 2027 13.30-14.30'],
+  [{ start: day(2027, 1, 5), end: day(2027, 1, 6), allDay: true }, 'jan 5 2027 all day'],
+  [{ start: day(2027, 1, 5), end: day(2027, 1, 8), allDay: true }, 'jan 5 2027 - jan 7 2027'],
+  [{ start: at(2027, 1, 5, 22), end: at(2027, 1, 6, 1), allDay: false }, 'jan 5 2027 22.00 - jan 6 2027 1.00'],
+] as [Omit<Series, 'repeat'>, string][]) {
+  assert.strictEqual(whenText(s), t);
+  const p = parseWhen(t, now, 9);
+  assert.deepStrictEqual(p?.days ? [p.days.from, p.days.to] : [p?.start, p?.end], [s.start, s.end], t);
+}
 
 // the line under when; the year shows when a date isn't in this year
 const n27 = new Date(2027, 0, 2);

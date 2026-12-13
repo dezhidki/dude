@@ -8,6 +8,15 @@ import { app, BrowserWindow } from 'electron';
 
 const dist = path.resolve(process.argv.at(-1) ?? 'dist-dev');
 
+// Edit Series from the palette, on the date `find` gives
+const editSeries = (n: string, find: string): [string, string, string?, number?][] => [
+  [`${n} open`, `${find}.click()`, '[data-e="when"]', 300],
+  [`${n} cmd`, `__key('k', { ctrlKey: true })`, '.cmd input', 200],
+  [`${n} pick`, `__type('.cmd input', 'edit series')`, '.cmd li', 100],
+  [`${n} go`, `__key('Enter')`, undefined, 300],
+];
+const SERIES = `[...document.querySelectorAll('.cal-ev')].find((c) => c.textContent.includes('Series test'))`;
+
 // [what, js run in the page, a selector that must then be there, ms to wait first]
 const STEPS: [string, string, string?, number?][] = [
   ['sign-in screen', '0', '[data-a="start"]'],
@@ -529,6 +538,62 @@ const STEPS: [string, string, string?, number?][] = [
     `__type('[data-e="when"]', 'every day 15.00'); if (document.querySelector('.evparsed').textContent !== '“every …” only on new event or Edit Series.') throw new Error('line: ' + document.querySelector('.evparsed').textContent); __key('Enter', { ctrlKey: true }); if (!document.querySelector('#toast')?.textContent.includes('“every …” only on new event or Edit Series.')) throw new Error('no refusal'); if (!document.querySelector('[data-e="when"]')) throw new Error('form closed'); __key('Escape')`,
     undefined,
     300,
+  ],
+  // Edit Series: the whole series in the form, its rule as every … text
+  ...editSeries('series edit', SERIES),
+  [
+    'series edit when',
+    `window.__w = __val('[data-e="when"]'); if (!/^every day 13\\.30-14\\.30 from [a-z]{3} \\d{1,2} \\d{4} 3 times$/.test(window.__w)) throw new Error('when: ' + window.__w)`,
+  ],
+  // a title change alone sends no rule or time: single-date changes stay
+  [
+    'series title only',
+    `__type('[data-e="title"]', 'Series test.'); __key('Enter', { ctrlKey: true })`,
+    undefined,
+    400,
+  ],
+  [
+    'series title sent',
+    `const u = window.__seriesUpdate; if (u?.title !== 'Series test.' || u.repeat !== undefined || u.start !== undefined) throw new Error('sent: ' + JSON.stringify(u)); if (!document.querySelector('#toast')?.textContent.includes('series changed.')) throw new Error('no toast')`,
+  ],
+  ...editSeries('series again', SERIES),
+  [
+    'series refuse',
+    `__type('[data-e="when"]', '15.00-16.00'); if (document.querySelector('.evparsed').textContent !== 'series need “every …”.') throw new Error('line: ' + document.querySelector('.evparsed').textContent); __key('Enter', { ctrlKey: true }); if (!document.querySelector('#toast')?.textContent.includes('series need “every …”. to stop it: Delete Series, or until.')) throw new Error('no refusal')`,
+  ],
+  [
+    'series time',
+    `__type('[data-e="when"]', window.__w.replace('13.30-14.30', '15.00-16.00')); if (!document.querySelector('.evparsed').textContent.endsWith(' moved or skipped dates lost on save.')) throw new Error('no warning'); __key('Enter', { ctrlKey: true })`,
+    undefined,
+    400,
+  ],
+  [
+    'series time saved',
+    `if (!window.__seriesUpdate?.repeat || new Date(window.__seriesUpdate.start).getHours() !== 15) throw new Error('sent: ' + JSON.stringify(window.__seriesUpdate)); if (!/(3|15)[:.]00/.test(${SERIES}?.textContent ?? '')) throw new Error('block: ' + ${SERIES}?.textContent)`,
+  ],
+  // Delete Series from one date: every date goes
+  ['series delete open', `${SERIES}.click()`, '[data-e="when"]', 300],
+  ['series delete cmd', `__key('k', { ctrlKey: true })`, '.cmd input', 200],
+  ['series delete pick', `__type('.cmd input', 'delete series')`, '.cmd li', 100],
+  ['series delete go', `__key('Enter')`, undefined, 400],
+  [
+    'series gone',
+    `if (${SERIES}) throw new Error('a date is left'); if (!document.querySelector('#toast')?.textContent.includes('series gone.')) throw new Error('no toast')`,
+  ],
+  // a series every … can't say (the demo's yearly Team day): its first time in when, and a line saying so; saved as it is, its rule stays
+  ...editSeries(
+    'series elsewhere',
+    `[...document.querySelectorAll('.cal-chip')].find((c) => c.textContent === 'Team day')`,
+  ),
+  [
+    'series elsewhere line',
+    `if (!/^[a-z]{3} \\d{1,2} \\d{4} all day$/.test(__val('[data-e="when"]')) || !document.querySelector('.evparsed').textContent.endsWith(' · repeats as set elsewhere.')) throw new Error('when: ' + __val('[data-e="when"]') + ', line: ' + document.querySelector('.evparsed').textContent); __key('Enter', { ctrlKey: true })`,
+    undefined,
+    400,
+  ],
+  [
+    'series elsewhere kept',
+    `const u = window.__seriesUpdate; if (u?.title !== 'Team day' || u.repeat !== undefined || u.start !== undefined) throw new Error('sent: ' + JSON.stringify(u))`,
   ],
   ['mail again', `__key('1')`, '.row', 300],
   // a mail that fails to open (a dropped connection) tries again by itself while it's open

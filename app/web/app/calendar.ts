@@ -3,8 +3,8 @@
 // refreshed when older than 5 minutes; your local events show too.
 
 import { onSettled } from 'solid-js';
-import type { Answer, Backend, EventInput, Invite, Person, Repeat, ShowAs } from '../api.ts';
-import { isEvery, occurrences, parseEvery, type Series, strayDate } from '../repeat.ts';
+import type { Answer, Backend, CalDetail, EventInput, Invite, Ok, Person, Repeat, ShowAs } from '../api.ts';
+import { everyText, isEvery, occurrences, parseEvery, type Series, strayDate, whenText } from '../repeat.ts';
 import { dropsRoom } from '../search.ts';
 import { dayKey } from '../todos.ts';
 import { parseWhen, snapDay } from '../when.ts';
@@ -219,9 +219,24 @@ export function eventTimes(f: EventForm): {
   return { ok: !f.when.trim() || !!p, start, end: start + (p?.minutes || 30) * 60e3, allDay: false };
 }
 
+/** Edit Series without every … in when: the line under it, and the start of the refusal on save */
+export const NEED_EVERY = 'series need “every …”.';
+
+/** Edit Series with when no longer as loaded: the time and rule go out, and single-date changes are lost */
+export const whenChanged = (f: EventForm) => !!f.whole && f.when.trim() !== f.whole.whenWas.trim();
+
 /** why the form's "every …" can't be saved as a series, or '': the line under when and the toast on save */
 export function seriesRefusal(f: EventForm): string {
-  if (f.id) {
+  if (f.whole) {
+    if (!whenChanged(f)) {
+      return ''; // as loaded: the rule stays
+    }
+    if (!isEvery(f.when)) {
+      return NEED_EVERY;
+    }
+  } else if (!isEvery(f.when)) {
+    return '';
+  } else if (f.id) {
     return '“every …” only on new event or Edit Series.'; // before parsing: one date, or an event that exists
   }
   if (!eventTimes(f).ok) {
@@ -237,6 +252,22 @@ export async function createSeries(ev: EventInput & { repeat: Repeat }): Promise
     throw new Error(`series has no ${dayKey(stray)}.`); // before anything is made: no series, no invites
   }
   return B.calCreate(ev);
+}
+
+/** changes a whole series from any of its dates: the action (typed input, no UI); start, end and allDay go only with repeat */
+export async function updateSeries(occurrenceId: string, ev: Partial<EventInput>): Promise<Ok> {
+  if (!B.calUpdateSeries) {
+    throw new Error('no series here.');
+  }
+  return B.calUpdateSeries(occurrenceId, ev);
+}
+
+/** deletes a whole series from any of its dates: the action (typed input, no UI) */
+export async function deleteSeries(occurrenceId: string): Promise<Ok> {
+  if (!B.calDeleteSeries) {
+    throw new Error('no series here.');
+  }
+  return B.calDeleteSeries(occurrenceId);
 }
 
 const sent = (n: number) => (n ? ` ${n} invite${n > 1 ? 's' : ''} sent.` : '');
@@ -261,9 +292,9 @@ export async function saveEvent() {
     root.querySelector<HTMLInputElement>('[data-e="title"]')?.focus();
     return;
   }
-  const no = isEvery(f.when) ? seriesRefusal(f) : '';
+  const no = seriesRefusal(f);
   if (no) {
-    toast(no);
+    toast(no === NEED_EVERY ? `${no} to stop it: Delete Series, or until.` : no);
     return;
   }
   if (!tm.ok) {
@@ -292,7 +323,7 @@ export async function saveEvent() {
     S.pane = 'calendar';
     LS.set('pane', S.pane);
   }
-  if (tm.repeat) {
+  if (tm.repeat && !f.whole) {
     render();
     try {
       await createSeries({ ...ev, repeat: tm.repeat, ...(f.room ? { room: f.room } : {}) });
@@ -321,15 +352,22 @@ export async function saveEvent() {
       return render();
     }
     render();
+    const upd = {
+      ...ev,
+      notes: f.loaded || f.notesTouched ? ev.notes : undefined, // never loaded (slow or failed): the server keeps its notes
+      guests: f.guestsTouched ? ev.guests : undefined,
+      attendees: f.attendees,
+      room: roomChanged ? (f.room ?? null) : undefined,
+    };
     try {
-      await B.calUpdate(f.id, {
-        ...ev,
-        notes: f.loaded || f.notesTouched ? ev.notes : undefined, // never loaded (slow or failed): the server keeps its notes
-        guests: f.guestsTouched ? ev.guests : undefined,
-        attendees: f.attendees,
-        room: roomChanged ? (f.room ?? null) : undefined,
-      });
-      toast('event changed.');
+      if (f.whole) {
+        // its time and rule only when the when text changed: a title or the like keeps the single-date changes
+        const { id: _, start, end, allDay, ...keep } = upd;
+        await updateSeries(f.id, whenChanged(f) ? { ...keep, start, end, allDay, repeat: tm.repeat } : keep);
+      } else {
+        await B.calUpdate(f.id, upd);
+      }
+      toast(f.whole ? 'series changed.' : 'event changed.');
     } catch (e) {
       toast(`change fail: ${errText(e)}`, 8000);
     }
@@ -413,6 +451,7 @@ export async function openEvent(id: string) {
   S.eventForm = {
     id: String(x.id),
     server: !!x.server,
+    series: x.series,
     title: x.title,
     when: '',
     start: x.start,
@@ -443,40 +482,81 @@ export async function openEvent(id: string) {
     if (S.eventForm !== f || !d) {
       return;
     }
-    const orgMail = String(d.organizer?.email || '').toLowerCase();
-    const roomWas = (d.attendees || []).find((a) => a.room),
-      room = roomWas && { name: roomWas.name, address: roomWas.email };
-    const others = (d.attendees || []).filter(
-      (a) =>
-        !a.room &&
-        String(a.email).toLowerCase() !== meAddr() &&
-        (!readOnly || String(a.email).toLowerCase() !== orgMail),
-    );
-    change(() => {
-      if (!f.notesTouched) {
-        f.notes = d.notes || ''; // a change elsewhere (say show as) keeps the server's notes
-      }
-      f.attendees = d.attendees;
-      f.loaded = true;
-      f.roomWas = roomWas;
-      // where typed in before this came: keep the room only as an edit then would have
-      if (f.room === undefined && room && (f.where === whereAt || !dropsRoom(whereAt, f.where, room))) {
-        f.room = room;
-      }
-      if (!f.guestsTouched) {
-        f.guests = readOnly ? others.map((a) => a.name || a.email).join(', ') : others.map((a) => a.email).join(', ');
-      }
-      if (d.organizer) {
-        f.organizer = d.organizer.name || d.organizer.email;
-      }
-      f.fresh = false; // filled in: no sliding in again
-    });
+    change(() => fillDetail(f, d, readOnly, whereAt));
   } catch {}
 }
 
-export async function deleteEvent() {
+/** what calDetail (or calSeries) told, into the form; inside change() */
+function fillDetail(f: EventForm, d: CalDetail, readOnly: boolean, whereAt: string): void {
+  const orgMail = String(d.organizer?.email || '').toLowerCase();
+  const roomWas = (d.attendees || []).find((a) => a.room),
+    room = roomWas && { name: roomWas.name, address: roomWas.email };
+  const others = (d.attendees || []).filter(
+    (a) =>
+      !a.room && String(a.email).toLowerCase() !== meAddr() && (!readOnly || String(a.email).toLowerCase() !== orgMail),
+  );
+  if (!f.notesTouched) {
+    f.notes = d.notes || ''; // a change elsewhere (say show as) keeps the server's notes
+  }
+  f.attendees = d.attendees;
+  f.loaded = true;
+  f.roomWas = roomWas;
+  // where typed in before this came: keep the room only as an edit then would have
+  if (f.room === undefined && room && (f.where === whereAt || !dropsRoom(whereAt, f.where, room))) {
+    f.room = room;
+  }
+  if (!f.guestsTouched) {
+    f.guests = readOnly ? others.map((a) => a.name || a.email).join(', ') : others.map((a) => a.email).join(', ');
+  }
+  if (d.organizer) {
+    f.organizer = d.organizer.name || d.organizer.email;
+  }
+  f.fresh = false; // filled in: no sliding in again
+}
+
+// Edit Series: the form changes the whole series the open date belongs to, its rule as every … text.
+export async function openSeries() {
   const f = S.eventForm;
-  if (!f?.id || f.readOnly) {
+  if (!f?.id || !f.series || f.whole || f.readOnly || !B.calSeries) {
+    return;
+  }
+  const { id, series } = f,
+    d = await B.calSeries(id).catch(() => null),
+    s = d?.series;
+  if (S.eventForm !== f) {
+    return;
+  }
+  if (!d || !s) {
+    toast('series no load.');
+    return;
+  }
+  change(() => {
+    const every = s.repeat && everyText({ ...s, repeat: s.repeat });
+    const when = every || whenText(s); // a rule every … can't say: its first time, and the rule stays as it is
+    S.eventForm = {
+      id,
+      server: true,
+      series,
+      whole: { whenWas: when, elsewhere: !every },
+      title: s.title === '(no title)' ? '' : s.title, // the server's stand-in for none: never saved as the title
+      when,
+      start: s.start,
+      end: s.end,
+      allDay: s.allDay,
+      showAs: s.showAs,
+      where: s.where,
+      notes: '',
+      guests: '',
+    };
+    fillDetail(S.eventForm, d, false, s.where);
+  });
+  render();
+}
+
+// Delete Event; whole: Delete Series, every date of the open date's series (Edit Series' delete button too).
+export async function deleteEvent(whole = !!S.eventForm?.whole) {
+  const f = S.eventForm;
+  if (!f?.id || f.readOnly || (whole && !f.series)) {
     return;
   }
   S.eventForm = null;
@@ -488,13 +568,12 @@ export async function deleteEvent() {
     toast('event gone.');
     return render();
   }
-  S.cal.days = new Map(
-    [...S.cal.days].map(([k, d]) => [k, { ...d, list: (d.list || []).filter((x) => String(x.id) !== f.id) }]),
-  );
+  const gone = (x: CalItem) => (whole ? x.series === f.series : String(x.id) === f.id);
+  S.cal.days = new Map([...S.cal.days].map(([k, d]) => [k, { ...d, list: (d.list || []).filter((x) => !gone(x)) }]));
   render();
   try {
-    await B.calDelete(f.id);
-    toast('event gone.');
+    await (whole ? deleteSeries(f.id) : B.calDelete(f.id));
+    toast(whole ? 'series gone.' : 'event gone.');
   } catch (e) {
     toast(`delete fail: ${errText(e)}`, 8000);
   }
@@ -503,6 +582,8 @@ export async function deleteEvent() {
   });
   void ensureCalDay(true);
 }
+
+export const deleteEventSeries = () => deleteEvent(true);
 
 export async function answerEvent(ans: Answer) {
   const f = S.eventForm;

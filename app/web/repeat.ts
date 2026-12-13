@@ -164,6 +164,17 @@ export function everyText(s: Series): string | null {
   return r.count != null ? `${text} ${r.count} times` : text;
 }
 
+/** one time as text for when, which parseWhen reads back: "jan 5 2027 13.30-14.30", "jan 5 2027 all day" */
+export function whenText(s: Omit<Series, 'repeat'>): string {
+  const from = dateText(s.start, true),
+    to = dateText(s.allDay ? s.end - 1 : s.end, true); // all day: end is the midnight after the last day
+  if (s.allDay) {
+    return to === from ? `${from} all day` : `${from} - ${to}`;
+  }
+  const [a, b] = [hmm(s.start, '.'), hmm(s.end, '.')];
+  return to === from ? `${from} ${a}-${b}` : `${from} ${a} - ${to} ${b}`;
+}
+
 /** the line under when */
 export function seriesLine(s: Series, now = new Date()): string {
   const dates = occurrences(s);
