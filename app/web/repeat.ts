@@ -46,9 +46,10 @@ function nthDate(y: number, mo: number, n: number, day: Weekday): number {
 /**
  * The series' dates, in order, up to `max`. Steps by local date parts, never by adding milliseconds, so 13:30
  * stays 13:30 across a clock change. Dates before the first one are left out; `count` counts the rule's dates
- * before `skip` and `move` are applied.
+ * before `skip` and `move` are applied. A month without the day (the 31st, Feb 29) is left out as RFC 5545 and
+ * Google have it; lastDay: on that month's last day, as Exchange (Outlook) has it.
  */
-export function occurrences(s: Series, max = 1000): { start: number; end: number }[] {
+export function occurrences(s: Series, max = 1000, lastDay = false): { start: number; end: number }[] {
   const r = s.repeat;
   if (!(r.interval >= 1)) {
     return []; // a step of 0 would never end
@@ -82,7 +83,12 @@ export function occurrences(s: Series, max = 1000): { start: number; end: number
     } else {
       const [y, mo] = r.every === 'year' ? [ay + k, am] : [ay, am + k];
       const first = new Date(y, mo, 1);
-      const d = r.nth ? nthDate(first.getFullYear(), first.getMonth(), r.nth.n, r.nth.day) : monthDay;
+      const len = new Date(first.getFullYear(), first.getMonth() + 1, 0).getDate();
+      const d = r.nth
+        ? nthDate(first.getFullYear(), first.getMonth(), r.nth.n, r.nth.day)
+        : lastDay
+          ? Math.min(monthDay, len)
+          : monthDay;
       const dt = new Date(first.getFullYear(), first.getMonth(), d);
       if (dt.getMonth() === first.getMonth()) {
         add(dt); // a month without that day is left out
@@ -175,10 +181,10 @@ export function whenText(s: Omit<Series, 'repeat'>): string {
   return to === from ? `${from} ${a}-${b}` : `${from} ${a} - ${to} ${b}`;
 }
 
-/** the line under when */
-export function seriesLine(s: Series, now = new Date()): string {
+/** the line under when; lastDay as occurrences() */
+export function seriesLine(s: Series, now = new Date(), lastDay = false): string {
   const open = s.repeat.until == null && s.repeat.count == null;
-  const dates = occurrences(s, open ? 1 : Infinity); // no end: only the first is shown; an end: all, to count them
+  const dates = occurrences(s, open ? 1 : Infinity, lastDay); // no end: only the first is shown; an end: all, to count them
   const first = s.start;
   const last = dates.length ? dates[dates.length - 1].start : first;
   const shown = open ? [first] : [first, last];

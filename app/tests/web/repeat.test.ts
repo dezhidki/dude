@@ -124,6 +124,32 @@ assert.deepStrictEqual(
   }),
   ['1/31 10:00', '3/31 10:00', '5/31 10:00', '7/31 10:00'],
 );
+// Outlook (Exchange's DayOfMonth): those months on their last day; the line and its count follow
+const on31: Series = {
+  start: at(2027, 1, 31, 10),
+  end: at(2027, 1, 31, 11),
+  allDay: false,
+  repeat: { every: 'month', interval: 1, monthDay: 31, count: 12 },
+};
+assert.deepStrictEqual(
+  occurrences(on31, Infinity, true).map((o) => md(o.start)),
+  ['1/31', '2/28', '3/31', '4/30', '5/31', '6/30', '7/31', '8/31', '9/30', '10/31', '11/30', '12/31'].map(
+    (d) => `${d} 10:00`,
+  ),
+);
+assert.strictEqual(
+  seriesLine(on31, now, true),
+  'every month on the 31st 10:00–11:00, jan 31 2027 – dec 31 2027. 12 times.',
+);
+assert.strictEqual(seriesLine(on31, now), 'every month on the 31st 10:00–11:00, jan 31 2027 – aug 31 2028. 12 times.');
+assert.deepStrictEqual(
+  occurrences(
+    { start: day(2028, 2, 29), end: day(2028, 3, 1), allDay: true, repeat: { every: 'year', interval: 1, count: 3 } },
+    Infinity,
+    true,
+  ).map((o) => md(o.start)),
+  ['2/29 0:00', '2/28 0:00', '2/28 0:00'],
+);
 // skip drops a date, move puts one at another time; count counts the rule's dates
 assert.deepStrictEqual(
   hm({

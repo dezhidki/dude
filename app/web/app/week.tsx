@@ -9,6 +9,7 @@ import {
   events,
   eventTimes,
   invOf,
+  lastDay,
   openEvent,
   seriesRefusal,
   startDrag,
@@ -464,7 +465,7 @@ function evParsed(f: EventForm) {
   }
   if (isEvery(f.when) && eventTimes(f).repeat) {
     const lost = whenChanged(f) ? ' moved or skipped dates lost on save.' : '';
-    return seriesLine(eventTimes(f) as Series, new Date(now())) + lost;
+    return seriesLine(eventTimes(f) as Series, new Date(now()), lastDay()) + lost;
   }
   return f.whole?.elsewhere ? `${timeLine(f)} · repeats as set elsewhere.` : timeLine(f);
 }

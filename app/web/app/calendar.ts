@@ -227,6 +227,9 @@ export function eventTimes(f: EventForm): {
 /** a rule with neither until nor a count */
 export const noEnd = (r?: Repeat) => !!r && r.until == null && r.count == null;
 
+/** Outlook (Exchange) puts a month without the series' day on its last day; Google skips it (occurrences' lastDay) */
+export const lastDay = () => S.account?.provider === 'microsoft';
+
 /** Edit Series without every … in when: the line under it, and the start of the refusal on save */
 export const NEED_EVERY = 'series need “every …”.';
 
@@ -354,7 +357,7 @@ export async function saveEvent() {
       await createSeries({ ...ev, repeat: tm.repeat, ...(f.room ? { room: f.room } : {}) });
       void ensureCalDay(true);
       const r = tm.repeat,
-        n = noEnd(r) ? 0 : occurrences(tm as Series, Infinity).length;
+        n = noEnd(r) ? 0 : occurrences(tm as Series, Infinity, lastDay()).length;
       toast(
         `series in calendar. ${noEnd(r) ? 'no end.' : `${n} ${n === 1 ? 'time' : 'times'}.`}${sent(ev.guests.length)}`,
       );

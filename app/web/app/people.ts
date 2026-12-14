@@ -5,7 +5,7 @@
 import type { Contact, Person, ShowAs } from '../api.ts';
 import { occurrences } from '../repeat.ts';
 import { completions, type Hint, matchRooms, roomLead } from '../search.ts';
-import { eventTimes, noEnd, recentRooms, showChoices } from './calendar.ts';
+import { eventTimes, lastDay, noEnd, recentRooms, showChoices } from './calendar.ts';
 import { ensureFolders, isGmail } from './commands.ts';
 import { meAddr } from './compose.ts';
 import { B, change, fold, M, now, S, toast } from './core.ts';
@@ -241,7 +241,7 @@ export function roomSuggest(el: HTMLInputElement) {
       .join();
   const spans =
     tm.repeat && !noEnd(tm.repeat)
-      ? occurrences({ start: tm.start, end: tm.end, allDay: tm.allDay, repeat: tm.repeat }, Infinity).filter(
+      ? occurrences({ start: tm.start, end: tm.end, allDay: tm.allDay, repeat: tm.repeat }, Infinity, lastDay()).filter(
           (o) => o.end > now(),
         )
       : undefined; // every date still to come; past ones don't count
