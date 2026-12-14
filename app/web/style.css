@@ -3,7 +3,6 @@
   --sans:
     -apple-system, BlinkMacSystemFont, "Segoe UI", Inter, Roboto, "Helvetica Neue", sans-serif, "Apple Color Emoji",
     "Segoe UI Emoji", "Noto Color Emoji";
-  --serif: Georgia, serif;
   --mono: "JetBrains Mono", "DejaVu Sans Mono", ui-monospace, Menlo, Consolas, monospace;
   --page: #ffffff;
   --list: #ffffff;
@@ -152,31 +151,19 @@ textarea {
   border-radius: 4px;
   background: var(--brand);
   display: block;
-  place-items: center;
   color: #000;
   font: 800 24px / 34px var(--mono);
   text-align: center;
 }
 .logo-word {
   letter-spacing: -0.02em;
-  text-transform: none;
   font: 800 30px / 1 var(--mono);
-}
-.logo-word::after {
-  content: none;
-  text-transform: none;
-  letter-spacing: 0;
-  font-weight: 400;
-  margin-left: 8px;
-  padding-right: 6px;
 }
 .signin .prompt {
   font: 400 18px / 26px var(--mono);
   color: var(--text-2);
   text-align: center;
-  margin: 24px 0 0;
-  text-shadow: none;
-  margin-top: 18px;
+  margin: 18px 0 0;
 }
 .btn-main {
   margin-top: 28px;
@@ -191,7 +178,6 @@ textarea {
   text-transform: lowercase;
 }
 .btn-main:hover {
-  background: var(--brand);
   filter: brightness(1.08);
 }
 .signin-more {
@@ -219,7 +205,6 @@ textarea {
   background: transparent;
   color: var(--text);
   font: 600 14px / 1 var(--mono);
-  backdrop-filter: none;
   border: 1px solid var(--line-2);
   border-radius: 2px;
 }
@@ -249,7 +234,6 @@ textarea {
   flex-direction: column;
   align-items: center;
   gap: 8px;
-  border-right-color: var(--line);
 }
 .rail button {
   display: grid;
@@ -327,6 +311,9 @@ textarea {
 .ibtn:hover {
   color: var(--text);
   background: var(--hover);
+}
+.head-icons .ibtn.on {
+  color: var(--brand);
 }
 
 .list {
@@ -464,28 +451,21 @@ textarea {
 /* ---------- Inbox zero ---------- */
 .zero {
   flex: 1;
-  position: relative;
   display: flex;
   flex-direction: column;
   align-items: center;
   justify-content: center;
   color: var(--text);
-  margin: 0;
-  border-radius: 0;
   overflow: hidden;
   text-align: center;
-  background: none;
 }
 .zero h2 {
-  position: relative;
   font: 800 28px / 36px var(--mono);
   margin: 0;
   color: var(--text-h);
 }
 .zero p {
-  position: relative;
   margin: 8px 0 0;
-  opacity: 1;
   font: 14px / 20px var(--mono);
   color: var(--text-3);
 }
@@ -693,7 +673,6 @@ textarea {
   background: var(--hi);
   padding: 8px 12px 4px;
   border-radius: 2px;
-  box-shadow: none;
   font: 700 15px / 20px var(--sans);
   text-transform: uppercase;
   color: var(--brand);
@@ -708,7 +687,6 @@ textarea {
   border-radius: 4px;
   padding: 6px 36px 14px;
   margin-top: 8px;
-  box-shadow: none;
 }
 .thread .msg + .composer {
   box-shadow: inset 3px 0 0 var(--bar);
@@ -907,11 +885,10 @@ textarea {
   width: 398px;
   flex-shrink: 0;
   background: var(--pane);
-  border-left: 1px solid rgba(0, 0, 0, 0.09);
+  border-left: 1px solid var(--line);
   display: flex;
   flex-direction: column;
   min-height: 0;
-  border-left-color: var(--line);
 }
 .contact {
   flex: 1;
@@ -1025,7 +1002,6 @@ textarea {
   right: 6px;
   border-radius: 2px;
   background: var(--ev);
-  color: #fff;
   padding: 0 5px;
   font-size: 11px;
   line-height: 14px;
@@ -1068,9 +1044,6 @@ textarea {
   background: var(--pal);
   color: var(--text);
   overflow: hidden;
-}
-:root:not(.carbon) .cmd {
-  box-shadow: 0 15px 50px rgba(0, 0, 0, 0.25);
 }
 .cmd-h {
   display: flex;
@@ -1136,7 +1109,6 @@ textarea {
   flex-shrink: 0;
 }
 .dlg {
-  width: 560px;
   max-width: calc(100vw - 24px);
   background: var(--pal);
   padding: 24px 36px 28px;
@@ -1447,9 +1419,6 @@ textarea {
 .editor {
   position: relative;
 }
-.composer .editor {
-  margin: 0;
-}
 .composer .cquote {
   margin: 0 0 10px;
   color: var(--text-2);
@@ -1523,7 +1492,6 @@ textarea {
   width: 300px;
   z-index: 45;
   background: var(--pane);
-  box-shadow: none;
   padding: 20px 0;
   overflow-y: auto;
   border-right: 1px solid var(--line-2);
@@ -1709,7 +1677,6 @@ textarea {
 .cmd,
 .dlg,
 #toast div {
-  box-shadow: none !important;
   border: 1px solid var(--line-2);
   border-radius: 3px;
 }
@@ -1720,7 +1687,6 @@ textarea {
 .msg-h .dt,
 .mrow .dt,
 .key,
-.when,
 .sm-keys,
 .cal-hr span,
 .cal-tz,
@@ -1771,11 +1737,6 @@ body.on-signin {
   color: var(--text-3);
   opacity: 1;
 }
-.csubj::placeholder,
-.crow input::placeholder,
-.evrow input::placeholder {
-  color: var(--text-3);
-}
 .body a {
   color: var(--link);
 }
@@ -1793,9 +1754,6 @@ body.on-signin {
 }
 .setrow button,
 .settings .link {
-  color: var(--brand);
-}
-:root:not(.carbon) .newmsgs button {
   color: var(--brand);
 }
 
@@ -1946,18 +1904,9 @@ body.on-signin {
 }
 .row.with-atts .st {
   top: 11px;
-  margin-top: 0;
 }
 .att-size {
   white-space: nowrap;
-}
-
-/* ---------- no left sidebar ---------- */
-.main {
-  margin-left: 0;
-}
-.head-icons .ibtn.on {
-  color: var(--brand);
 }
 
 /* ---------- calendar: notes, all-day row, overlapping events ---------- */
@@ -2266,11 +2215,6 @@ body.on-signin {
 .rail {
   padding-top: 22px;
 }
-@media (min-width: 769px) {
-  .rail {
-    display: flex;
-  }
-}
 .rail button {
   width: 28px;
   height: 28px;
@@ -2340,7 +2284,6 @@ body.on-signin {
 .wk-days,
 .wk-all {
   padding-right: 14px;
-  margin-right: 0;
 }
 .wk-days {
   flex-shrink: 0;
@@ -2532,17 +2475,6 @@ body.on-signin {
 .cal-acct button {
   color: var(--brand);
   font: 700 12px var(--mono);
-}
-.cal-opt {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  font: 13px var(--sans);
-  color: var(--text);
-  cursor: pointer;
-}
-.cal-opt input {
-  accent-color: var(--brand);
 }
 /* one event */
 .evview {
