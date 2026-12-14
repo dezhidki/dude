@@ -698,15 +698,13 @@ textarea {
   padding: 38px 0 18px;
 }
 .newmsgs button {
-  background: var(--brand);
   padding: 8px 12px 4px;
-  border-radius: 2px;
   font: 700 15px / 20px var(--sans);
   text-transform: uppercase;
-  color: var(--page);
+  color: var(--brand);
 }
 .newmsgs button:hover {
-  filter: brightness(1.1);
+  text-decoration: underline;
 }
 
 /* ---------- Composer (new message page and inline replies) ---------- */
