@@ -99,9 +99,9 @@ export function dayEvents(t: number): CalItem[] {
 const Chip = (props: { x: CalItem }) => (
   <span
     class={['cal-chip', evCls(props.x)]}
-    data-ev={String(props.x.id || '')}
+    data-ev={props.x.id}
     title={props.x.title}
-    onClick={on(() => openEvent(String(props.x.id || '')))}
+    onClick={on(() => openEvent(props.x.id))}
   >
     {props.x.title}
   </span>
@@ -167,10 +167,10 @@ function Blocks(props: { t: number; list: CalItem[] }) {
         {(b) => (
           <div
             class={['cal-ev', b.cls]}
-            data-ev={String(b.x.id || '')}
+            data-ev={b.x.id}
             style={b.style}
             title={b.title}
-            onClick={on(() => openEvent(String(b.x.id || '')))}
+            onClick={on(() => openEvent(b.x.id))}
           >
             <b>{b.x.title}</b>
             {` ${fmtTime(b.x.start)} – ${fmtTime(b.x.end)}${b.x.where ? ` · ${b.x.where}` : ''}`}

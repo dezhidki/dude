@@ -126,11 +126,11 @@ function EventCard(props: { ev: CalItem; day: string; done: boolean }) {
         {
           allday: isAllDay(props.ev),
           done: props.done,
-          sel: S.todoSel === evCard(props.day, String(props.ev.id)) || S.eventForm?.id === String(props.ev.id),
+          sel: S.todoSel === evCard(props.day, props.ev.id) || S.eventForm?.id === props.ev.id,
         },
       ]}
       title={`${props.ev.title}${props.ev.where ? ` · ${props.ev.where}` : ''}`}
-      onClick={on(() => openEvent(String(props.ev.id || '')))}
+      onClick={on(() => openEvent(props.ev.id))}
     >
       {isAllDay(props.ev) ? null : (
         <Ring

@@ -444,12 +444,12 @@ export function dayMove(d: number) {
 
 export function findEvent(id: string): CalItem | null {
   for (const d of S.cal.days.values()) {
-    const x = (d.list || []).find((e) => String(e.id) === id);
+    const x = (d.list || []).find((e) => e.id === id);
     if (x) {
       return x;
     }
   }
-  return events().find((e) => String(e.id) === id) || null;
+  return events().find((e) => e.id === id) || null;
 }
 
 const RESP: Record<string, Answer> = { Accept: 'yes', Tentative: 'maybe', Decline: 'no' };
@@ -471,7 +471,7 @@ export const theirs = (x: CalItem) => !!(x.server && x.isMeeting && !x.isOrganiz
 /** the form for an event as the loaded list has it: what openEvent opens, and a plan step's change or delete */
 export function formFor(x: CalItem): EventForm {
   return {
-    id: String(x.id),
+    id: x.id,
     server: !!x.server,
     series: x.series,
     title: x.title,
@@ -604,7 +604,7 @@ export async function deleteEvent(whole = !!S.eventForm?.whole) {
     toast('event gone.');
     return render();
   }
-  const gone = (x: CalItem) => (whole ? x.series === f.series : String(x.id) === f.id);
+  const gone = (x: CalItem) => (whole ? x.series === f.series : x.id === f.id);
   S.cal.days = new Map([...S.cal.days].map(([k, d]) => [k, { ...d, list: (d.list || []).filter((x) => !gone(x)) }]));
   render();
   try {

@@ -261,7 +261,7 @@ const ANSWERS: [Answer, string, string[]][] = [
 
 /** a plan step's event, by id: on the loaded days, or kept here. Never the selection. */
 function eventOf(id: unknown): CalItem {
-  const x = findEvent(String(id));
+  const x = findEvent(id as string); // valuesError checked it is a string
   if (!x) {
     throw new Error('no such event here.');
   }
@@ -773,11 +773,11 @@ export const COMMANDS: Command[] = [
       }
       const rule = ruleOf(v),
         changes = eventChanges(v);
-      void openEvent(String(x.id));
+      void openEvent(x.id);
       return openSeries().then(() =>
         change(() => {
           const f = S.eventForm;
-          if (!f?.whole || f.id !== String(x.id)) {
+          if (!f?.whole || f.id !== x.id) {
             throw new Error('series no load.');
           }
           // from the series' own first date: given only a start, it keeps its length
@@ -805,7 +805,7 @@ export const COMMANDS: Command[] = [
     inputs: schema({ target: ref('event', 'any date of the series') }, ['target']),
     run: (v) => {
       if (v) {
-        void openEvent(String(seriesDate(v.target).id));
+        void openEvent(seriesDate(v.target).id);
       }
       return deleteEventSeries();
     },
@@ -1016,7 +1016,7 @@ export const COMMANDS: Command[] = [
         if (!theirs(e)) {
           throw new Error('own event. no rsvp.');
         }
-        void openEvent(String(e.id)); // its form is set before it waits
+        void openEvent(e.id); // its form is set before it waits
       }
       return answerEvent(x);
     },
