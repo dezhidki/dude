@@ -1131,7 +1131,9 @@ function srcdoc(m: Mail1, i: number) {
   const bg = paper ? '#fff' : 'transparent';
   const fg = paper ? '#141413' : dark ? 'rgba(255,255,255,.9)' : '#141413';
   // The frame's color-scheme must match the page's, or the browser paints it white under dark-theme text.
-  return `<!doctype html><html><head><meta charset="utf-8"><base target="_blank"><style>
+  // Its own CSP comes first: the page's 'self' is every file: URL, so a mail could show local files.
+  // Inline images are data: URLs (mailparser turns cid: into them).
+  return `<!doctype html><html><head><meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src data: https:; style-src 'unsafe-inline'"><meta charset="utf-8"><base target="_blank"><style>
         html{color-scheme:${dark && !paper ? 'dark' : 'light'}}html,body{background:${bg}!important;color:${fg}!important}body{margin:0;padding:${paper ? '16px' : '2px'};font:16px/24px -apple-system,"Segoe UI",sans-serif;overflow-wrap:anywhere}
         img{max-width:100%;height:auto}table{max-width:100%}a{color:${paper || !dark ? '#1a5fa8' : '#7cc0ff'}}${themed}${fold}</style></head><body>${m.html}</body></html>`;
 }

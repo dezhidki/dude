@@ -895,6 +895,28 @@ const STEPS: [string, string, string?, number?][] = [
     'board starts monday',
     `if (!/^Mon/.test(document.querySelector('.tb-col:first-child .tb-dh').textContent.trim())) throw new Error('board week does not start on monday')`,
   ],
+  // a mail can't reach local files: no file: image, no link that moves its frame to a file
+  ['frame list', `__key('1'); __key('g'); __key('o')`, '.row', 400],
+  [
+    'frame open',
+    `[...document.querySelectorAll('.row')].find((r) => r.textContent.includes('keyboard tricks')).click()`,
+    '.msg.open iframe',
+    500,
+  ],
+  [
+    'frame file image',
+    `const d = document.querySelector('.msg.open iframe').contentDocument, i = d.createElement('img'); i.id = 'local'; i.src = document.querySelector('link[rel=icon]').href; d.body.append(i)`,
+  ],
+  [
+    'frame file link',
+    `const d = document.querySelector('.msg.open iframe').contentDocument; if (d.getElementById('local').naturalWidth) throw new Error('a mail showed a local file'); const a = d.createElement('a'); a.href = location.href; a.target = '_self'; d.body.append(a); a.click()`,
+    undefined,
+    500,
+  ],
+  [
+    'frame no file',
+    `let u = ''; try { u = document.querySelector('.msg.open iframe').contentDocument?.URL ?? ''; } catch {} if (u.startsWith('file:')) throw new Error('a mail moved its frame to ' + u)`,
+  ],
   // a reply shows the mail it answers under the writing box, folded like quoted text in a message
   ['quote list', `__key('1'); __key('g'); __key('i')`, '.row .cnt', 400],
   ['quote thread', `document.querySelector('.row .cnt').closest('.row').click()`, '.msg.mrow[data-m="0"]', 600],
@@ -1439,6 +1461,8 @@ window.__evId = (title) => [...__S.cal.days.values()].flatMap((d) => d.list || [
 window.__todo = (id) => JSON.parse(localStorage.getItem('dude:todos')).find((t) => t.id === id);`;
 
 const problems: string[] = [];
+// what a mail's frame refuses by design ('frame …' steps): the browser logs each refusal as an error
+const REFUSED = /^(?:Loading the image|Framing) 'file:/;
 
 // Without Solid's development build nothing would warn and this test would pass whatever happens.
 const bundle = fs.readdirSync(path.join(dist, 'assets')).filter((f) => f.endsWith('.js'));
@@ -1464,7 +1488,7 @@ async function run() {
     webPreferences: { offscreen: true, partition: `smoke-${Date.now()}` },
   });
   w.webContents.on('console-message', (e) => {
-    if (e.level === 'warning' || e.level === 'error') {
+    if ((e.level === 'warning' || e.level === 'error') && !REFUSED.test(e.message)) {
       problems.push(`${step}: console ${e.level}: ${e.message.slice(0, 400)}`);
     }
   });
