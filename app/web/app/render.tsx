@@ -1402,6 +1402,10 @@ export function renderLayer(fresh?: boolean) {
     }
     M.layerFrom = null;
   }
+  if (o && o.kind !== 'cmd') {
+    // the keys sheet and the file viewer have no box: a key pressed under them must not land in a reply
+    (document.activeElement as HTMLElement | null)?.blur();
+  }
   if (o?.kind !== 'file' && M.fileUrl) {
     URL.revokeObjectURL(M.fileUrl);
     M.fileUrl = null;
