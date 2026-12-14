@@ -20,7 +20,7 @@ const TEAM = `[...document.querySelectorAll('.cal-chip')].find((c) => c.textCont
 // the week shown isn't today's: Edit Series didn't send it to the series' first date
 const AWAY = `if (document.querySelector('.wk-dh.today')) throw new Error('week went to the first date')`;
 
-// [what, js run in the page, a selector that must then be there, ms to wait first]
+// [what, js run in the page, a selector that must then be there, ms to wait first (or until the selector shows, if it wasn't there before)]
 const STEPS: [string, string, string?, number?][] = [
   ['sign-in screen', '0', '[data-a="start"]'],
   ['go', `__click('[data-a="start"]')`, '[data-a="demo"]'],
@@ -85,9 +85,7 @@ const STEPS: [string, string, string?, number?][] = [
   // what goes out is what was typed: a tab, trailing spaces, a blank line, marks
   [
     'editor send key',
-    `__type('[data-c="text"]', 'a\\tb  \\n\\n*c* \`d\`'); document.querySelector('[data-c="text"]').focus(); __key('Enter', { ctrlKey: true })`,
-    undefined,
-    3800,
+    `__type('[data-c="text"]', 'a\\tb  \\n\\n*c* \`d\`'); document.querySelector('[data-c="text"]').focus(); const was = window.__lastSent; __key('Enter', { ctrlKey: true }); return __until(() => window.__lastSent !== was, 5000)`,
   ],
   [
     'editor sends as typed',
@@ -259,7 +257,10 @@ const STEPS: [string, string, string?, number?][] = [
     200,
   ],
   ['rta cc change', `__type('[data-c="cc"]', 'kim@z.fi, lee@z.fi')`],
-  ['rta send', `__key('Enter', { ctrlKey: true })`, undefined, 3800],
+  [
+    'rta send',
+    `const was = window.__lastSent; __key('Enter', { ctrlKey: true }); return __until(() => window.__lastSent !== was, 5000)`,
+  ],
   [
     'rta sent',
     `const r = window.__lastSent?.replyTo; if (r !== 'you@example.edu, kim@z.fi, lee@z.fi') throw new Error('Reply-To ' + r)`,
@@ -374,7 +375,7 @@ const STEPS: [string, string, string?, number?][] = [
   [
     'room none highlighted',
     `if (document.querySelector('.evform .sugg .sg.on')) throw new Error('a room is highlighted before any key'); __key('Tab'); if (__val('[data-e="where"]') !== 'u35') throw new Error('tab took a room: ' + __val('[data-e="where"]')); __key('ArrowDown')`,
-    '.evform .sugg .sg.on',
+    '.evform .sugg .sg.on span:not(:empty)', // free/busy came
     700,
   ],
   [
@@ -391,7 +392,12 @@ const STEPS: [string, string, string?, number?][] = [
     `if (!document.querySelector('.evroom')) throw new Error('no room line'); __type('[data-e="where"]', 'Zoom'); if (document.querySelector('.evroom')) throw new Error('room kept for another place')`,
   ],
   // the same rooms and time are asked once, even when the answer left a room out
-  ['room ask', `window.__roomAsks = 0; __type('[data-e="where"]', 'dipoli')`, '.evform .sugg .sg', 700],
+  [
+    'room ask',
+    `window.__roomAsks = 0; __type('[data-e="where"]', 'dipoli'); return __until(() => window.__roomAsks === 1)`,
+    '.evform .sugg .sg',
+    700,
+  ],
   [
     'room ask same rows',
     `if (window.__roomAsks !== 1) throw new Error('asks: ' + window.__roomAsks); __type('[data-e="where"]', 'dipoli ')`,
@@ -511,7 +517,12 @@ const STEPS: [string, string, string?, number?][] = [
   ],
   // one letter is enough; a room with a word starting with it comes first, before a free one that only holds it
   ['room letter form', `__key('b')`, '[data-e="title"]', 300],
-  ['room letter', `__type('[data-e="when"]', 'all day'); __type('[data-e="where"]', 'd')`, '.evform .sugg .sg', 700],
+  [
+    'room letter',
+    `__type('[data-e="when"]', 'all day'); __type('[data-e="where"]', 'd')`,
+    '.evform .sugg .sg span:not(:empty)',
+    700,
+  ],
   [
     'room letter first',
     `const r = [...document.querySelectorAll('.evform .sugg .sg')].map((x) => x.textContent); if (r.length !== 3 || !r[0].includes('Dipoli') || !r[1].includes('U357') || !r[1].includes('free.') || !r[2].includes('busy.')) throw new Error('rows: ' + r.join(' | ')); __key('Escape'); __key('Escape')`,
@@ -624,7 +635,7 @@ const STEPS: [string, string, string?, number?][] = [
   [
     'series room',
     `__type('[data-e="title"]', 'Series room'); __type('[data-e="when"]', 'every day 13.30 3 times'); __type('[data-e="where"]', 'u357')`,
-    '.evform .sugg .sg',
+    '.evform .sugg .sg span:not(:empty)',
     700,
   ],
   [
@@ -1024,9 +1035,7 @@ const STEPS: [string, string, string?, number?][] = [
   ['mine send', `__key('Enter', { ctrlKey: true })`, undefined, 300],
   [
     'mine shown',
-    `const b = [...document.querySelectorAll('.msg.open .body')].pop(), s = b?.querySelector('iframe')?.srcdoc ?? ''; const d = new DOMParser().parseFromString(s, 'text/html'), bq = [...d.querySelectorAll('blockquote')].find((x) => x.textContent.includes('mine')), gq = d.querySelector('.gmail_quote'); if (!bq) throw new Error('own quote lost'); if (bq.closest('.gmail_quote, [type=cite]')) throw new Error('own quote under the fold'); if (!gq?.textContent.includes('wrote:')) throw new Error('reply quote not marked for the fold')`,
-    undefined,
-    3500,
+    `const b = [...document.querySelectorAll('.msg.open .body')].pop(), s = b?.querySelector('iframe')?.srcdoc ?? ''; const d = new DOMParser().parseFromString(s, 'text/html'), bq = [...d.querySelectorAll('blockquote')].find((x) => x.textContent.includes('mine')), gq = d.querySelector('.gmail_quote'); if (!bq) throw new Error('own quote lost'); if (bq.closest('.gmail_quote, [type=cite]')) throw new Error('own quote under the fold'); if (!gq?.textContent.includes('wrote:')) throw new Error('reply quote not marked for the fold'); return __until(() => window.__lastSent?.text.startsWith('see below'), 5000)`,
   ],
   // a forward starts with the quote open, in a box you can edit
   ['forward list', `__key('Escape')`, '.row', 300],
@@ -1068,9 +1077,7 @@ const STEPS: [string, string, string?, number?][] = [
   // the copy that shows in the thread is the whole mail that went out, quote and all
   [
     'forward shown',
-    `const b = [...document.querySelectorAll('.msg.open .body')].pop(), s = b?.querySelector('iframe')?.srcdoc ?? b?.textContent ?? ''; if (!s.includes('one short line.') || !s.includes('only this part.')) throw new Error('thread copy lost the forward')`,
-    undefined,
-    3500,
+    `const b = [...document.querySelectorAll('.msg.open .body')].pop(), s = b?.querySelector('iframe')?.srcdoc ?? b?.textContent ?? ''; if (!s.includes('one short line.') || !s.includes('only this part.')) throw new Error('thread copy lost the forward'); return __until(() => window.__lastSent?.text.startsWith('one short line.'), 5000)`,
   ],
   ['forward sent list', `__key('Escape'); __key('g'); __key('t')`, '.row', 500],
   [
@@ -1485,13 +1492,21 @@ window.__fails = async (id, v, msg) => {
 // a palette command by its exact name, as a click on its row
 window.__cmd = async (t) => {
   __key('k', { ctrlKey: true });
-  await new Promise((r) => setTimeout(r, 100));
+  await __until(() => document.querySelector('.cmd input'));
   __type('.cmd input', t);
-  await new Promise((r) => setTimeout(r, 50));
-  const li = [...document.querySelectorAll('.cmd li')].find((l) => l.querySelector('.t')?.textContent === t);
-  if (!li) throw new Error('no palette row ' + t);
-  li.click();
+  const row = () => [...document.querySelectorAll('.cmd li')].find((l) => l.querySelector('.t')?.textContent === t);
+  await __until(row).catch(() => {
+    throw new Error('no palette row ' + t);
+  });
+  row().click();
 };
+// resolves once f() is true, checked every 20 ms; rejects after ms
+window.__until = (f, ms = 1000) =>
+  new Promise((ok, no) => {
+    const end = Date.now() + ms;
+    const go = () => (f() ? ok() : Date.now() > end ? no(new Error('timed out: ' + f)) : setTimeout(go, 20));
+    go();
+  });
 // a local YYYY-MM-DD, n days from today
 window.__day = (n) => {
   const d = new Date();
@@ -1546,15 +1561,26 @@ async function run() {
   w.webContents.on('render-process-gone', (_, d) => problems.push(`${step}: page gone (${d.reason})`));
   await w.loadFile(path.join(dist, 'index.html'));
   await w.webContents.executeJavaScript(`${HELPERS}; 0`); // 0: a value that can come back
+  const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
   for (const [name, js, expect, wait = 250] of STEPS) {
     step = name;
+    const there = () => w.webContents.executeJavaScript(`!!document.querySelector(${JSON.stringify(expect)})`);
+    // a selector the step brings up ends the wait when it shows; one already on screen proves nothing
+    const poll = expect && !(await there());
     try {
       await w.webContents.executeJavaScript(`(() => { ${js}; })()`);
     } catch (e) {
       problems.push(`${name}: ${(e as Error).message}`);
     }
-    await new Promise((r) => setTimeout(r, wait));
-    if (expect && !(await w.webContents.executeJavaScript(`!!document.querySelector(${JSON.stringify(expect)})`))) {
+    const end = Date.now() + wait;
+    if (poll) {
+      while (Date.now() < end && !(await there())) {
+        await sleep(20);
+      }
+    } else {
+      await sleep(wait);
+    }
+    if (expect && !(await there())) {
       problems.push(`${name}: no ${expect} on screen`);
     }
   }
