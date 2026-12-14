@@ -1456,11 +1456,22 @@ const STEPS: [string, string, string?, number?][] = [
   ['done view mute', `window.__n = document.querySelectorAll('.row').length; return __cmd('Mute')`, undefined, 400],
   [
     'done view stays',
-    `if (document.querySelectorAll('.row').length !== __n) throw new Error('mute took it out of Done'); const id = __S.threads[0].id; return __run('mark-done', { target: id }).then(() => { if (!__S.threads.some((t) => t.id === id)) throw new Error('mark done took it out of Done'); __key('e'); })`,
+    `if (document.querySelectorAll('.row').length !== __n) throw new Error('mute took it out of Done'); const id = __S.threads[0].id; return __run('mark-done', { target: id }).then(() => { if (!__S.threads.some((t) => t.id === id)) throw new Error('mark done took it out of Done'); if (__toast() !== 'done already.') throw new Error('toast: ' + __toast()); __key('e'); })`,
     undefined,
     400,
   ],
   ['done view e', `if (document.querySelectorAll('.row').length !== __n - 1) throw new Error('e left it in Done')`],
+  [
+    'done view no zero',
+    `__key('k', { ctrlKey: true }); return __until(() => document.querySelector('.cmd input')).then(() => { __type('.cmd input', 'get me to zero'); const r = [...document.querySelectorAll('.cmd li .t')].map((x) => x.textContent); __key('Escape'); if (r.includes('Get Me To Zero')) throw new Error('Get Me To Zero offered in Done'); })`,
+  ],
+  // inbox mail opened in Done (a todo's, from the board) is not done: E marks it done
+  ['done view board', `__key('3')`, '.tb-card', 400],
+  ['done view board mail', `__click('.tb-card:not([data-todo-id="stale"]) .ml')`, '.msg', 600],
+  [
+    'done view board e',
+    `if (!/^inbox$/i.test(__S.open.folder)) throw new Error('not inbox mail: ' + __S.open.folder); __key('e'); if (!__toast().startsWith('done.')) throw new Error('toast: ' + __toast())`,
+  ],
 ];
 
 const HELPERS = `

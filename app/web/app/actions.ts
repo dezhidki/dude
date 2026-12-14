@@ -47,9 +47,19 @@ export function targets(): Conv[] {
   return v[S.sel] ? [v[S.sel]] : [];
 }
 
+// Done already: listed in Done and not in the inbox. Inbox mail opened in Done (from a notification or the board) isn't.
+// ponytail: Gmail's Done is All Mail, which holds inbox mail too; dude reads no Gmail labels, so there the view decides.
+const doneAlready = (t: Conv) => S.view === 'done' && !/^inbox$/i.test(t.folder);
+
 export async function act(action: Action, list = targets(), quiet = false, folder?: string) {
-  if (!list.length || (action === 'done' && S.view === 'done')) {
-    return; // done in Done: it is done already
+  if (action === 'done' && list.some(doneAlready)) {
+    list = list.filter((t) => !doneAlready(t));
+    if (!list.length && !quiet) {
+      toast('done already.');
+    }
+  }
+  if (!list.length) {
+    return;
   }
   const removes = REMOVES.has(action) && !(action === 'undone' && S.view === 'inbox');
   if (removes) {
@@ -149,8 +159,11 @@ export async function undo() {
   void load(S.view, true);
 }
 
-/** E, the done buttons and the palette's Mark Done: in the Done view it puts the mail back in the inbox */
-export const toggleDone = () => act(S.view === 'done' ? 'undone' : 'done');
+/** E, the done buttons and the palette's Mark Done: mail that is done already goes back to the inbox */
+export function toggleDone() {
+  const l = targets();
+  return act(l.length && l.every(doneAlready) ? 'undone' : 'done', l);
+}
 
 export function toggle(kind: 'star' | 'read') {
   const t = targets()[0];

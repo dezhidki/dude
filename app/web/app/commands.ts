@@ -1161,7 +1161,7 @@ export const COMMANDS: Command[] = [
     t: 'Get Me To Zero',
     k: [],
     a: ['bulk mark done', 'bulk archive', 'inbox zero', 'clean up my inbox'],
-    when: () => S.screen === 'list' && visible().length > 0,
+    when: () => S.screen === 'list' && S.view !== 'done' && visible().length > 0, // in Done all is done already
     run: () => {
       openCmd('zero');
     },
