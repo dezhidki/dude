@@ -128,3 +128,25 @@ assert.match(
   toHtml('[the _doc_](https://x.com/d/_a_/view)'),
   /<a href="https:\/\/x.com\/d\/_a_\/view">the <i>doc<\/i><\/a>/,
 );
+// a URL never takes in a kept link or code span (NUL markers), and a NUL in the text marks nothing
+for (const s of [
+  'see https://a.com[x](https://b.com) now',
+  '[see https://b.com](https://a.com)',
+  'see https://a.com<https://b.com>',
+  'https://x.com`code` x',
+  '[a](https://x.com/`c`)',
+  '<https://x.com/`c`>',
+  'nul \u00000\u0000 then [a](https://evil.example)',
+]) {
+  assert.ok(!toHtml(s).includes('\u0000'), s);
+}
+assert.match(
+  toHtml('see https://a.com[x](https://b.com) now'),
+  /see <a href="https:\/\/a.com">https:\/\/a.com<\/a><a href="https:\/\/b.com">x<\/a> now/,
+);
+assert.match(toHtml('nul \u00000\u0000 then [a](https://evil.example)'), /nul 0 then <a /);
+// a quoted line of 288 KB of <https:// with no >: well under a second (a lazy match took 13 s, on every save)
+const t0 = performance.now();
+toHtml(`> ${'<https://'.repeat(32000)}`);
+const ms = performance.now() - t0;
+assert.ok(ms < 500, `${Math.round(ms)} ms`);

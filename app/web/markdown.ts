@@ -48,21 +48,25 @@ function inline(s: string) {
   const kept: string[] = [];
   const keep = (html: string) => `\u0000${kept.push(html) - 1}\u0000`;
   const link = (url: string) => keep(`<a href="${url}">${url}</a>`);
-  s = s.replace(/`([^`\n]+)`/g, (_, c: string) =>
-    keep(
-      `<code style="font-family:Menlo,Consolas,monospace;font-size:13px;background:#f2f0eb;border-radius:3px;padding:1px 4px">${esc(c)}</code>`,
-    ),
-  );
+  // a NUL typed or quoted would pass for a marker
+  s = s
+    .replaceAll('\u0000', '')
+    .replace(/`([^`\n]+)`/g, (_, c: string) =>
+      keep(
+        `<code style="font-family:Menlo,Consolas,monospace;font-size:13px;background:#f2f0eb;border-radius:3px;padding:1px 4px">${esc(c)}</code>`,
+      ),
+    );
   s = esc(s)
-    // a URL may hold one level of brackets: wiki/Foo_(bar)
+    // a URL may hold one level of brackets: wiki/Foo_(bar). No URL takes in a marker (NUL), or it would carry it out raw
     .replace(
-      /\[([^\]]+)\]\((https?:\/\/(?:[^\s()]|\([^\s()]*\))+|mailto:[^\s)]+)\)/g,
+      /\[([^\]]+)\]\((https?:\/\/(?:[^\s()\0]|\([^\s()\0]*\))+|mailto:[^\s)\0]+)\)/g,
       (_, t: string, u: string) => keep(`<a href="${u}">`) + t + keep('</a>'),
     )
-    // <https://…>, as a quoted HTML mail writes a link's address after its text
-    .replace(/&lt;((?:https?:\/\/|mailto:)\S+?)&gt;/g, (_, u: string) => link(u))
+    // <https://…>, as a quoted HTML mail writes a link's address after its text. The address ends at the next
+    // &lt; or &gt;, so a run of &lt;https:// with no &gt; is read once, not rescanned to its end from each one
+    .replace(/&lt;((?:https?:\/\/|mailto:)(?:[^\s&\0]|&(?![lg]t;))+)&gt;/g, (_, u: string) => link(u))
     .replace(
-      /(^|[\s(])(https?:\/\/(?:[^\s<()]|\([^\s<()]*\))*(?:[^\s<.,;:!?()]|\([^\s<()]*\)))/g,
+      /(^|[\s(])(https?:\/\/(?:[^\s<()\0]|\([^\s<()\0]*\))*(?:[^\s<.,;:!?()\0]|\([^\s<()\0]*\)))/g,
       (_, b: string, u: string) => b + link(u),
     )
     .replace(/\*\*(?=\S)([\s\S]*?\S)\*\*/g, '<b>$1</b>')
