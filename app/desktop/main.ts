@@ -249,6 +249,7 @@ const handlers = {
     }
     if (!fs.existsSync(target)) {
       fs.writeFileSync(target, f.content, { mode: 0o600, flag: 'wx' });
+      // macOS marks it itself, so Gatekeeper checks it: LSFileQuarantineEnabled in electron-builder.json
       if (process.platform === 'win32') {
         try {
           // from the internet, as a browser marks a download: SmartScreen and Office's macro block see it
