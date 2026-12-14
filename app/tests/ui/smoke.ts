@@ -1014,11 +1014,18 @@ const STEPS: [string, string, string?, number?][] = [
   ['images odd list', `if (__S.screen === 'thread') __key('Escape')`, '.row', 300],
   [
     'images odd',
-    `window.__thr = __demo.thread; __demo.thread = async (t) => { const l = await __thr(t), m = l.find((x) => x.html?.includes('weeklybyte')); return m ? [m, { ...m, id: m.id + '.o', messageId: '<o@x>', date: m.date + 1, from: { name: 'Odd', address: 'evil@attacker.example@weeklybyte.example' } }, { ...m, id: m.id + '.h', messageId: '<h@x>', date: m.date + 2, html: '<p>old news.</p><img src="http://weeklybyte.example/p.gif">' }] : l; }; [...document.querySelectorAll('.row')].find((r) => r.textContent.includes('keyboard tricks')).click()`,
+    `window.__thr = __demo.thread; __demo.thread = async (t) => { const l = await __thr(t), m = l.find((x) => x.html?.includes('weeklybyte')); return m ? [{ ...m, messageId: '<w@x>' }, { ...m, id: m.id + '.o', messageId: '<o@x>', date: m.date + 1, from: { name: 'Odd', address: 'evil@attacker.example@weeklybyte.example' } }, { ...m, id: m.id + '.h', messageId: '<h@x>', date: m.date + 2, html: '<p>old news.</p><img src="http://weeklybyte.example/p.gif">' }, { ...m, id: m.id + '.t', messageId: '<w@x>', date: m.date + 3 }, { ...m, id: m.id + '.d', uid: 98, folder: 'drafts', draft: true, messageId: '<d98@x>', date: m.date + 4, html: null, text: 'a draft.' }] : l; }; [...document.querySelectorAll('.row')].find((r) => r.textContent.includes('keyboard tricks')).click()`,
     '[data-m="1"]',
     600,
   ],
   ['images odd all', `__key('O')`, '[data-m="0"] .imgbar', 300],
+  // I on a draft shows the last real mail, as Load Images does; not another mail with its Message-ID
+  ['images odd draft', `__key('ArrowDown')`, '.msg.draftrow.focus', 300],
+  ['images odd i', `__key('i')`, undefined, 300],
+  [
+    'images odd twin',
+    `if (document.querySelector('[data-m="3"] .imgbar')) throw new Error('I on a draft showed no mail'); if (!document.querySelector('[data-m="0"] .imgbar')) throw new Error('showing a mail showed another with its Message-ID')`,
+  ],
   [
     'images odd always',
     `const o = document.querySelector('[data-m="1"]'); if (!o.querySelector('.imgbar') || o.querySelector('[data-imgfrom]')) throw new Error('always offered for an odd From'); const h = document.querySelector('[data-m="2"]'); if (!h?.matches('.open')) throw new Error('http mail not open'); if (h.querySelector('.imgbar')) throw new Error('a bar for http images, which never load'); __click('[data-m="0"] [data-imgfrom="weeklybyte.example"]')`,

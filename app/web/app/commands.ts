@@ -84,7 +84,6 @@ import {
   layer,
   listDate,
   M,
-  type Mail1,
   now,
   openFile,
   plus,
@@ -99,7 +98,16 @@ import { addSplit, current, customSplits, load, removeSplit, snoozes, visible } 
 import { ACTIONS } from './events.ts';
 import { openCmd, openMenu, render, renderLayer } from './render.tsx';
 import { openSettings, SET, setSetting, sigBlock } from './settings.tsx';
-import { alwaysImages, closeThread, imagesFrom, imagesOff, lastRealIndex, showImages, toggleMsg } from './thread.ts';
+import {
+  alwaysImages,
+  closeThread,
+  focusedMsg,
+  imagesFrom,
+  imagesOff,
+  lastRealIndex,
+  showImages,
+  toggleMsg,
+} from './thread.ts';
 import {
   attachMail,
   boardCols,
@@ -1920,13 +1928,6 @@ export function openPalette() {
 
 // ---------- more commands ----------
 export const isGmail = () => !!(S.account && S.account.provider === 'google');
-
-const focusedMsg = (): Mail1 | null | undefined =>
-  S.screen === 'thread'
-    ? S.msgs[S.focus] && !S.msgs[S.focus]?.draft
-      ? S.msgs[S.focus]
-      : S.msgs[lastRealIndex(S.msgs)]
-    : null;
 
 /** the focused message's first file, else the conversation's first */
 function firstFile(mode: 'open' | 'save') {

@@ -133,6 +133,14 @@ export const lastRealIndex = (list: Mail1[]) => {
   return Math.max(0, list.length - 1);
 };
 
+/** the mail a key or command acts on: the focused one, or with a draft focused the last real one */
+export const focusedMsg = (): Mail1 | null | undefined =>
+  S.screen === 'thread'
+    ? S.msgs[S.focus] && !S.msgs[S.focus]?.draft
+      ? S.msgs[S.focus]
+      : S.msgs[lastRealIndex(S.msgs)]
+    : null;
+
 // Draft rows in a conversation: none while you're writing a reply in it; otherwise only one (yours
 // from this session, else the newest saved copy). Older copies are remembered and removed from
 // the Drafts folder the next time that draft is saved.
@@ -324,7 +332,8 @@ export function moveFocus(d: number) {
 // once (I), or always for its sender or domain, kept in settings. Inline images are data: URLs and show.
 // Only https: the frame never loads http.
 const REMOTE = /\b(?:src|srcset|background)\s*=\s*["']?https:|url\(\s*(?:["']|&quot;)?https:/i;
-const msgId = (m: Mail1) => m.messageId || m.id;
+// by where the server keeps it: the sender writes the Message-ID, and could copy one you showed
+const msgId = (m: Mail1) => `${m.folder}:${m.id}`;
 
 /** whom "always" can name for a mail: its sender and the sender's domain. Only a plain address counts: servers
  * read a@evil@x.com or "a@evil"@x.com their own ways, so neither is from x.com. */
@@ -339,7 +348,7 @@ export const imagesOn = (m: Mail1) =>
 /** the mail has remote images, and they are off */
 export const imagesOff = (m: Mail1 | null | undefined): m is Mail1 => !!m?.html && REMOTE.test(m.html) && !imagesOn(m);
 
-export function showImages(m: Mail1 | null | undefined = S.msgs[S.focus]) {
+export function showImages(m: Mail1 | null | undefined = focusedMsg()) {
   if (imagesOff(m)) {
     S.images = plus(S.images, msgId(m));
   }
