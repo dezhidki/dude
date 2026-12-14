@@ -2330,7 +2330,7 @@ textarea {
 }
 .cal-ev.draft {
   background: transparent;
-  border: 1px dashed var(--ev);
+  border: 1px dashed var(--ev-bar);
   color: var(--text);
   z-index: 2;
   pointer-events: none;
