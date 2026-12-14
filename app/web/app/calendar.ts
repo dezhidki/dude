@@ -251,8 +251,12 @@ export function seriesRefusal(f: EventForm): string {
   } else if (f.id) {
     return '“every …” only on new event or Edit Series.'; // before parsing: one date, or an event that exists
   }
-  if (!eventTimes(f).ok) {
+  const t = eventTimes(f);
+  if (!t.ok) {
     return 'every? “every tue 13.30 until feb 2”';
+  }
+  if (t.repeat?.until != null && t.repeat.count != null) {
+    return 'until or times. not both.'; // Outlook and Google keep only until, so the count would be lost
   }
   return S.cal.status?.connected === true ? '' : 'repeat need calendar linked.';
 }

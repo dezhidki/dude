@@ -1315,7 +1315,7 @@ const STEPS: [string, string, string?, number?][] = [
   // refused before anything is made; with repeat and only start, Edit Series keeps the series' length
   [
     'cmd series hour',
-    `const one = [...__S.cal.days.values()].flatMap((d) => d.list || []).find((x) => !x.series); if (!one) throw new Error('no event shown'); return __fails('delete-series', { target: one.id }, 'not a series.').then(() => __fails('create-event', { title: 'x', start: __day(1), end: __day(2), repeat: { every: 'week' } }, 'series of long events no go.')).then(() => __fails('create-event', { title: 'x', start: __day(1) + 'T10:00', repeat: { every: 'day', until: __day(0) } }, 'every? “every tue 13.30 until feb 2”')).then(() => __run('create-event', { title: 'Cmd hour', start: __day(1) + 'T10:00', end: __day(1) + 'T11:00', repeat: { every: 'week', count: 2 } }))`,
+    `const one = [...__S.cal.days.values()].flatMap((d) => d.list || []).find((x) => !x.series); if (!one) throw new Error('no event shown'); return __fails('delete-series', { target: one.id }, 'not a series.').then(() => __fails('create-event', { title: 'x', start: __day(1), end: __day(2), repeat: { every: 'week' } }, 'series of long events no go.')).then(() => __fails('create-event', { title: 'x', start: __day(1) + 'T10:00', repeat: { every: 'day', until: __day(0) } }, 'every? “every tue 13.30 until feb 2”')).then(() => __fails('create-event', { title: 'x', start: __day(1) + 'T10:00', repeat: { every: 'day', until: __day(3), count: 2 } }, 'until or times. not both.')).then(() => __run('create-event', { title: 'Cmd hour', start: __day(1) + 'T10:00', end: __day(1) + 'T11:00', repeat: { every: 'week', count: 2 } }))`,
     undefined,
     400,
   ],
