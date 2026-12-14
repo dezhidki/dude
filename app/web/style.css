@@ -1037,7 +1037,7 @@ textarea {
   cursor: pointer;
   color: var(--ev-text);
 }
-/* the bar marks a filled event; outlined ones (kept here, waiting, invitations, the one being written) have none */
+/* the bar marks an event on your calendar; local, pending, invitation and draft blocks have none */
 :root:not(.carbon) .cal-ev:not(.local, .pending, .inv, .draft) {
   box-shadow: inset 3px 0 0 var(--ev-bar);
 }
