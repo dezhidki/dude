@@ -1425,6 +1425,27 @@ const STEPS: [string, string, string?, number?][] = [
     undefined,
     0,
   ],
+  // a reply draft read back from the server brings its files, and leaving it saves over that copy only once they're in
+  [
+    'draft files list',
+    `document.activeElement?.blur(); __key('Escape'); const D = __demo, was = { thread: D.thread, data: D.attachmentData }; window.__saves = []; window.__was = was; D.saveDraft = async (m) => (__saves.push(m), { uid: 78 }); D.deleteDraft = async () => {}; D.attachmentData = (...a) => new Promise((r) => setTimeout(r, 300)).then(() => was.data(...a)); D.thread = async (t) => { const l = await was.thread(t), last = l.at(-1); return [...l, { ...last, id: t.id + '.d', uid: 77, folder: 'drafts', draft: true, messageId: '<d77@x>', inReplyTo: last.messageId, date: last.date + 1, text: 'here are the files', attachments: [{ filename: 'contract.pdf', type: 'application/pdf', size: 9 }] }]; }`,
+    '.row',
+  ],
+  [
+    'draft files open',
+    `[...document.querySelectorAll('.row')].find((r) => !r.textContent.includes(__it)).click()`,
+    '.msg',
+    500,
+  ],
+  ['draft files resume', `__key('r')`, '.cfile', 300],
+  [
+    'draft files leave',
+    `if (!document.querySelector('.cfile').textContent.includes('contract.pdf')) throw new Error('files: ' + document.querySelector('.cfiles').textContent); document.activeElement?.blur(); __key('Escape'); if (__saves.length) throw new Error('saved over it while its files came: ' + JSON.stringify(__saves[0].files)); return __until(() => __saves.length)`,
+  ],
+  [
+    'draft files saved',
+    `const s = __saves, D = __demo; Object.assign(D, { thread: __was.thread, attachmentData: __was.data }); delete D.saveDraft; delete D.deleteDraft; if (s.length !== 1 || s[0].replaceUid !== 77 || s[0].files.map((f) => f.name).join() !== 'contract.pdf' || !s[0].files[0].data) throw new Error('saved: ' + JSON.stringify(s.map((x) => [x.replaceUid, x.files.map((f) => f.name)])))`,
+  ],
   // in Done: Mute keeps a mail done, a plan step's Mark Done does nothing, and E puts it back in the inbox
   ['done view', `document.activeElement?.blur(); __key('Escape'); __key('g'); __key('e')`, '.row', 400],
   ['done view mute', `window.__n = document.querySelectorAll('.row').length; return __cmd('Mute')`, undefined, 400],

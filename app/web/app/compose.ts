@@ -1,7 +1,7 @@
 // ---------- compose ----------
 
 import { onSettled } from 'solid-js';
-import type { Backend, OutFile, OutMsg } from '../api.ts';
+import type { Backend, Msg, OutFile, OutMsg } from '../api.ts';
 import { draftDelay, lateFileSave } from '../draft.ts';
 import { edOf } from '../editor.ts';
 import { toHtml } from '../markdown.ts';
@@ -92,48 +92,53 @@ export function startCompose(mode: Composer['mode']) {
   leaveOld();
   S.composer = c;
   if (mode === 'forward') {
-    forwardFiles(S.composer as Composer, m); // the store's copy: writes to `c` would not draw
+    loadFiles(S.composer as Composer, m); // the store's copy: writes to `c` would not draw
   }
   render();
   focusComposer(mode === 'forward' ? 'to' : 'text');
 }
 
-// A forward carries the mail's files. Each shows in the file row at once and fills in when it arrives.
-function forwardFiles(c: Composer, m: Mail1) {
+// A forward, or a draft read back from the mailbox, carries the mail's files. Each shows in the file row at once
+// and fills in when it arrives.
+function loadFiles(c: Composer, m: Msg) {
   const atts = m.attachments || [];
   if (!B.attachmentData || !atts.length) {
     return;
   }
   const folder = m.folder || '',
-    uid = m.uid || 0; // the demo's mails have neither
+    uid = m.uid || 0, // the demo's mails have neither
+    own = !!uid && uid === c.draftUid; // the draft this composer saves over
   c.files = atts.map((a) => ({ name: a.filename, type: a.type, size: a.size, data: '', loading: true }));
   const rows = [...c.files];
   atts.forEach(async (a, i) => {
     const row = rows[i] as OutFile;
-    try {
-      const r = await (B.attachmentData as NonNullable<Backend['attachmentData']>)(folder, uid, a.filename, i);
-      change(() => {
+    const r = await (B.attachmentData as NonNullable<Backend['attachmentData']>)(folder, uid, a.filename, i).catch(
+      () => null,
+    );
+    change(() => {
+      if (r) {
         const f = c.files?.find((x) => x === row); // not by name: two files can share one
         if (f) {
           f.data = r.data;
           f.type = r.type || f.type;
           f.loading = false;
         }
-        if (S.composer === c) {
-          if (c.draftUid) {
-            scheduleDraftSave(); // reads S.composer: only when it is still this mail's
-          }
-        } else if (lateFileSave(false, c.sent, c.discarded)) {
-          void saveDraftNow(c); // left already: its saved copy lacks this file
-        }
-      });
-    } catch {
-      change(() => {
+      } else {
         c.files = (c.files || []).filter((x) => x !== row);
-      });
-      if (S.composer === c) {
-        toast(`file not come: ${a.filename}.`);
+        if (own && c.draftUid === uid) {
+          c.draftUid = null; // that copy keeps the file: saves go to a new draft, never over it
+        }
       }
+      if (S.composer === c) {
+        if (c.draftUid) {
+          scheduleDraftSave(); // reads S.composer: only when it is still this mail's
+        }
+      } else if (lateFileSave(false, c.sent, c.discarded)) {
+        void saveDraftNow(c); // left already: its saved copy lacks this file, or the save waited for it
+      }
+    });
+    if (!r && S.composer === c) {
+      toast(`file not come: ${a.filename}.`);
     }
   });
 }
@@ -164,6 +169,9 @@ export function scheduleDraftSave() {
 async function saveDraftNow(c: Composer | null) {
   if (!c || !B.saveDraft || c.sent || c.discarded || blankDraft(c)) {
     return;
+  }
+  if (c.draftUid && filesLoading(c)) {
+    return; // the copy it replaces may be where they come from: the last one in saves (loadFiles)
   }
   if (c.saving) {
     change(() => {
@@ -257,6 +265,25 @@ export function stashReply() {
   }
 }
 
+// A draft read back from the mailbox, as S.composer, with its files coming from it.
+export function takeDraft(m: Msg, mode: Composer['mode']) {
+  S.composer = {
+    mode,
+    to: addrList(m.to),
+    cc: addrList(m.cc),
+    bcc: addrList(m.bcc),
+    subject: m.subject || '',
+    text: m.text || '',
+    inReplyTo: m.inReplyTo,
+    references: m.references,
+    draftUid: m.uid,
+    rta: rtaOf(m, meAddr()),
+    list: keptList(meAddr(), addrList(m.to), addrList(m.replyTo)),
+  };
+  loadFiles(S.composer, m);
+  return S.composer;
+}
+
 export function resumeDraft(i: number) {
   const m = S.msgs[i];
   if (!m?.draft) {
@@ -265,24 +292,12 @@ export function resumeDraft(i: number) {
   S.msgs.splice(i, 1);
   S.expanded = new Set([...S.expanded].filter((x) => x !== i).map((x) => (x > i ? x - 1 : x)));
   S.focus = Math.max(0, S.msgs.length - 1);
-  const c: Composer = m.local || {
-    mode: 'reply',
-    to: addrList(m.to),
-    cc: addrList(m.cc),
-    bcc: addrList(m.bcc),
-    subject: m.subject,
-    text: m.text || '',
-    inReplyTo: m.inReplyTo,
-    references: m.references,
-    draftUid: m.uid,
-    rta: rtaOf(m, meAddr()),
-    list: keptList(meAddr(), addrList(m.to), addrList(m.replyTo)),
-  };
   if (S.open) {
     S.replyDrafts = minus(S.replyDrafts, keyOf(S.open));
   }
   leaveOld(); // after the line above: the composer it replaces is kept under the key, not removed again
-  S.composer = c;
+  S.composer = m.local || null;
+  const c = S.composer || takeDraft(m, 'reply');
   c.extraDrafts = [...(c.extraDrafts || []), ...(m.others || [])].filter((u) => u && u !== c.draftUid);
   render();
   focusComposer('text');

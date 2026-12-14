@@ -2,9 +2,9 @@
 
 import { onSettled } from 'solid-js';
 import type { Msg } from '../api.ts';
-import { keptList, rtaOf, toPeople } from '../reply.ts';
-import { blankDraft, focusComposer, meAddr, scheduled, stashReply } from './compose.ts';
-import { addrList, B, type Conv, change, keyOf, LS, M, type Mail1, minus, plus, root, S, toast } from './core.ts';
+import { keptList, toPeople } from '../reply.ts';
+import { blankDraft, focusComposer, meAddr, scheduled, stashReply, takeDraft } from './compose.ts';
+import { B, type Conv, change, keyOf, LS, M, type Mail1, minus, plus, root, S, toast } from './core.ts';
 import { current, prefetch, visible } from './data.ts';
 import { render } from './render.tsx';
 import { SET, setSetting } from './settings.tsx';
@@ -229,19 +229,7 @@ async function openServerDraft(t: Conv) {
     }
     M.back = { screen: 'list' };
     change(() => {
-      S.composer = {
-        mode: m.inReplyTo ? 'reply' : 'new',
-        to: addrList(m.to),
-        cc: addrList(m.cc),
-        bcc: addrList(m.bcc),
-        subject: m.subject || '',
-        text: m.text || '',
-        inReplyTo: m.inReplyTo,
-        references: m.references,
-        draftUid: m.uid,
-        rta: rtaOf(m, meAddr()),
-        list: keptList(meAddr(), addrList(m.to), addrList(m.replyTo)),
-      };
+      takeDraft(m, m.inReplyTo ? 'reply' : 'new');
       S.screen = 'compose';
       render();
       focusComposer('text');
