@@ -972,10 +972,15 @@ const STEPS: [string, string, string?, number?][] = [
     'frame grown',
     `const f = document.querySelector('.msg.open iframe'), h = f.contentDocument.body.scrollHeight; if (f.offsetHeight < h) throw new Error('frame ' + f.offsetHeight + 'px for ' + h + 'px of mail')`,
   ],
-  // remote images stay off until I shows them (the run's https answers with a picture); no <link> looks up a host
+  // no <link> looks up a host, nor one in a frame of the mail's own (the newsletter nests one, written &lt;link)
+  [
+    'images off nested',
+    `const n = document.querySelector('.msg.open iframe').contentDocument.querySelector('link, iframe, frame, object, embed'); if (n) throw new Error('a mail has a link or a frame: ' + n.outerHTML)`,
+  ],
+  // remote images stay off until I shows them (the run's https answers with a picture)
   [
     'images off',
-    `const d = document.querySelector('.msg.open iframe').contentDocument, logo = d.querySelector('img[src^="https:"]'); if (d.querySelector('link')) throw new Error('a mail has a link element: ' + d.querySelector('link').outerHTML); if (!document.querySelector('.imgbar')?.textContent.startsWith('images off.')) throw new Error('no images bar'); if (!logo || logo.naturalWidth) throw new Error('remote image loaded'); __key('i')`,
+    `const d = document.querySelector('.msg.open iframe').contentDocument, logo = d.querySelector('img[src^="https:"]'); if (!document.querySelector('.imgbar')?.textContent.startsWith('images off.')) throw new Error('no images bar'); if (!logo || logo.naturalWidth) throw new Error('remote image loaded'); __key('i')`,
     undefined,
     500,
   ],

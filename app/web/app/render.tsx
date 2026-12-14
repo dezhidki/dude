@@ -1160,9 +1160,10 @@ function srcdoc(m: Mail1, i: number) {
   // Its own CSP comes first: the page's 'self' is every file: URL, so a mail could show local files.
   // Inline images are data: URLs (mailparser turns cid: into them); remote ones only once shown.
   // No <link>: CSP refuses its loads, but not a dns-prefetch, which would tell the sender the mail was read.
+  // No frame either: a srcdoc frame is not fetched, so CSP lets it in, and its <link> is written &lt;link.
   return `<!doctype html><html><head><meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src data:${imagesOn(m) ? ' https:' : ''}; style-src 'unsafe-inline'"><meta charset="utf-8"><base target="_blank"><style>
         html{color-scheme:${dark && !paper ? 'dark' : 'light'}}html,body{background:${bg}!important;color:${fg}!important}body{margin:0;padding:${paper ? '16px' : '2px'};font:16px/24px -apple-system,"Segoe UI",sans-serif;overflow-wrap:anywhere}
-        img{max-width:100%;height:auto}table{max-width:100%}a{color:${paper || !dark ? '#1a5fa8' : '#7cc0ff'}}${themed}${fold}</style></head><body>${(m.html as string).replace(/<link\b/gi, '<x-link')}</body></html>`;
+        img{max-width:100%;height:auto}table{max-width:100%}a{color:${paper || !dark ? '#1a5fa8' : '#7cc0ff'}}${themed}${fold}</style></head><body>${(m.html as string).replace(/<(link|iframe|frame|object|embed)\b/gi, '<x-$1')}</body></html>`;
 }
 
 // ---------- writing: the reply under a conversation, or the compose page ----------

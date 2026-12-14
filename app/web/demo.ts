@@ -180,7 +180,7 @@ const threads = [
     25 * H,
     {
       list: true,
-      html: '<link rel="dns-prefetch" href="https://t.weeklybyte.example"><table width="100%" bgcolor="#f4efe6" style="font-family:Georgia"><tr><td style="padding:24px"><img src="https://weeklybyte.example/logo.png" width="120" height="32" alt="The Weekly Byte"><h2 style="color:#222">The Weekly Byte</h2><p style="color:#333">This week: modal editing everywhere, why command palettes won, and a tiny tool that renames 2,000 files.</p></td></tr></table>',
+      html: '<link rel="dns-prefetch" href="https://t.weeklybyte.example"><iframe srcdoc="&lt;link rel=&quot;dns-prefetch&quot; href=&quot;https://n.weeklybyte.example&quot;&gt;" width="1" height="1" frameborder="0"></iframe><table width="100%" bgcolor="#f4efe6" style="font-family:Georgia"><tr><td style="padding:24px"><img src="https://weeklybyte.example/logo.png" width="120" height="32" alt="The Weekly Byte"><h2 style="color:#222">The Weekly Byte</h2><p style="color:#333">This week: modal editing everywhere, why command palettes won, and a tiny tool that renames 2,000 files.</p></td></tr></table>',
     },
   ),
   mk('inbox', people.jun, 'Lunch on Friday?', 'There is a new noodle place next to the library. 12:15?', 27 * H, {
