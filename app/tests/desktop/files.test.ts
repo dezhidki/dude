@@ -40,6 +40,26 @@ assert.ok(runsCode(fileName('invoice.pdf.exe.')));
 assert.ok(runsCode('Budget.XLSM'));
 assert.ok(!runsCode('invoice.pdf'));
 assert.ok(!runsCode('notes.txt'));
+for (const n of [
+  'x.rdp',
+  'x.appinstaller',
+  'x.msix',
+  'x.application',
+  'x.searchConnector-ms',
+  'x.themepack',
+  'x.xll',
+  'x.xlsb',
+  'x.ppsm',
+  'x.pkg',
+  'x.dmg',
+  'x.tool',
+]) {
+  assert.ok(runsCode(n), n);
+}
+// letters that fold to a type's: a dotless i, a long s, full-width letters
+for (const n of ['setup.msı', 'x.ſcr', 'x.vbſ', 'x.ｅｘｅ']) {
+  assert.ok(runsCode(n), n);
+}
 // main opens for any mode but 'save', so only 'save' gets past the check
 assert.ok(openRefused('open', 'x.exe'));
 assert.ok(openRefused('Open', 'x.exe'));

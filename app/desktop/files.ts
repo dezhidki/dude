@@ -37,10 +37,11 @@ export function fileName(name: string): string {
   return (/^(con|prn|aux|nul|com[0-9¹²³]|lpt[0-9¹²³])(\.|$)/i.test(s) ? `_${s}` : s) || 'attachment';
 }
 
-/** types that run code when opened (Chromium's dangerous list, and Office files with macros): save only */
+/** types that run code when opened (Chromium's dangerous list, Office files with macros or add-ins, Windows and
+ * macOS installers): save only. Checked in NFKC upper case, so a ı, ſ or full-width letter can't hide the type. */
 export const runsCode = (name: string) =>
-  /\.(exe|com|scr|bat|cmd|ps1|vbs|vbe|js|jse|wsf|wsh|hta|msi|msp|lnk|url|reg|cpl|jar|scf|inf|pif|msc|appref-ms|library-ms|search-ms|settingcontent-ms|iso|img|vhd|vhdx|one|chm|terminal|command|fileloc|inetloc|desktop|appimage|sh|docm|xlsm|pptm)$/i.test(
-    name,
+  /\.(exe|com|scr|bat|cmd|ps1|vbs|vbe|js|jse|wsf|wsh|hta|msi|msp|lnk|url|reg|cpl|jar|scf|inf|pif|msc|appref-ms|library-ms|search-ms|settingcontent-ms|searchconnector-ms|iso|img|vhd|vhdx|one|chm|terminal|command|tool|fileloc|inetloc|desktop|appimage|sh|rdp|application|appinstaller|msix|msixbundle|appx|appxbundle|theme|themepack|deskthemepack|docm|dotm|xlsm|xltm|xlsb|xlam|xll|pptm|potm|ppsm|ppam|sldm|pkg|mpkg|dmg)$/i.test(
+    name.normalize('NFKC').toUpperCase(),
   );
 
 /** main opens a file for any mode but 'save' (the window says which, and isn't trusted): what runs code is refused */
