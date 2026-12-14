@@ -672,12 +672,6 @@ textarea {
 .body a {
   color: var(--link);
 }
-.atts span {
-  padding: 4px 10px;
-  border-radius: 4px;
-  background: var(--hi);
-  color: var(--text-2);
-}
 .replybar {
   display: flex;
   flex-wrap: wrap;
