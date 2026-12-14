@@ -85,7 +85,7 @@ export async function help(acct: Acct, q: string, server: () => Promise<Thread[]
   return o && !o.ix.progress().done && (await ask(acct, q, 0)) ? server() : [];
 }
 
-export function poke(email: string, folder?: string): void {
+export function poke(email: string, folder: string): void {
   open.get(email)?.ix.poke(folder);
 }
 

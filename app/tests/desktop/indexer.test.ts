@@ -234,7 +234,7 @@ await until(() => connects === 1 && fetches > 0 && !throwOnce);
 for (let i = 0; i < 20; i++) {
   await sleep();
 }
-ix.poke();
+ix.poke('INBOX');
 for (let i = 0; i < 20; i++) {
   await sleep();
 }
@@ -276,7 +276,7 @@ ix = startIndexer(acct, db7, log, o);
 await until(() => ix.progress().done);
 const unread = (u: number) => db7.query('', { gmail: false, roles: {} }).rows.find((r) => r.uid === u)?.unread;
 boxes.INBOX.push(6);
-ix.poke();
+ix.poke('INBOX');
 await until(() => db7.uids('INBOX').includes(6));
 assert.strictEqual(db7.state('INBOX')?.high, 6);
 boxes.INBOX = boxes.INBOX.filter((u) => u !== 1);
@@ -285,7 +285,7 @@ await until(() => !db7.uids('INBOX').includes(1));
 assert.ok(d7.every((u) => !u || u.length <= 500));
 assert.strictEqual(unread(2), true);
 seen.add(2);
-ix.poke();
+ix.poke('INBOX');
 await until(() => unread(2) === false);
 await ix.stop();
 
@@ -302,7 +302,7 @@ db8.drop = (f, u) => {
 };
 ix = startIndexer(acct, db8, log, o);
 await until(() => ix.progress().done);
-ix.poke();
+ix.poke('INBOX');
 await until(() => db8.uids('INBOX').length === 5);
 await ix.stop();
 assert.deepStrictEqual(
@@ -327,7 +327,7 @@ const fetch9 = (FakeImap.prototype as { fetch: unknown }).fetch as FakeImap['fet
   yield* fetch9.apply(this, a);
 };
 ix = startIndexer(acct, db9, log, { ...o, batch: 5 });
-poked = () => ix.poke();
+poked = () => ix.poke('INBOX');
 await until(() => db9.uids('INBOX').includes(7));
 (FakeImap.prototype as { fetch: unknown }).fetch = fetch9;
 await ix.stop();
@@ -419,7 +419,7 @@ await until(() => logs.filter((l) => l.startsWith('index Archive error')).length
 selectFails = '';
 Date.now = () => real() + 16 * 60e3;
 await until(() => {
-  ix.poke();
+  ix.poke('INBOX');
   return dbP.uids('Archive').length === 1;
 });
 Date.now = real;
@@ -657,6 +657,6 @@ gate = null;
 ix = startIndexer(acct, new SearchDb(':memory:'), log);
 await quick(ix);
 ix = startIndexer(acct, new SearchDb(':memory:'), log);
-ix.poke();
+ix.poke('INBOX');
 await quick(ix);
 console.log('ok');

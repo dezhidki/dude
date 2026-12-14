@@ -7,7 +7,7 @@ import type { Acct } from './oauth.ts';
 import { gLabel, type SearchDb } from './searchdb.ts';
 
 export interface Indexer {
-  poke(folder?: string): void;
+  poke(folder: string): void;
   stop(): Promise<void>;
   progress(): { mails: number; pct: number; done: boolean };
 }
@@ -50,7 +50,6 @@ export function startIndexer(
     client: ImapFlow | undefined,
     lastWait = 0,
     lastEnd = 0, // when the last throttle wait ended
-    pendAll = false,
     wake = () => {},
     stopNow = () => {};
   const stopP = new Promise<void>((r) => {
@@ -58,7 +57,7 @@ export function startIndexer(
   });
   // the pacing and idle wait: poke() or stop() ends it
   const nap = (ms: number) =>
-    stopped || pendAll || pend.size
+    stopped || pend.size
       ? Promise.resolve()
       : Promise.race([
           sleep(ms),
@@ -250,7 +249,7 @@ export function startIndexer(
         if (i) {
           await nap(paceMs);
           // a mass move: pokes first, and at most 10 batches a pass; the rest comes on the next
-          if (pendAll || pend.size || i >= 10 * batch) {
+          if (pend.size || i >= 10 * batch) {
             pend.add(folder);
             break;
           }
@@ -340,14 +339,11 @@ export function startIndexer(
     const main = (f: string) => f === (gmail ? map.all : 'INBOX');
     let turn = 0;
     while (!stopped) {
-      const all = pendAll,
-        poked = new Set(pend),
+      const poked = new Set(pend),
         now = Date.now();
-      pendAll = false;
       pend.clear();
       for (const f of names) {
-        const asked =
-            all || poked.has(f) || (gmail && main(f) && [...poked].some((n) => n !== map.spam && n !== map.trash)),
+        const asked = poked.has(f) || (gmail && main(f) && [...poked].some((n) => n !== map.spam && n !== map.trash)),
           due = now - (last.get(f) ?? born) >= (main(f) ? 60e3 : 15 * 60e3);
         if (stopped || !(asked || due)) {
           continue;
@@ -417,11 +413,7 @@ export function startIndexer(
 
   return {
     poke(folder) {
-      if (folder) {
-        pend.add(folder);
-      } else {
-        pendAll = true;
-      }
+      pend.add(folder);
       wake();
     },
     async stop() {
