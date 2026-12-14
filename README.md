@@ -42,7 +42,7 @@ Builds are unsigned. First run:
 - **Calendar**: day pane beside mail, week view, create/edit/delete events, all-day and multi-day events. Show as: free, maybe, busy, away, elsewhere. Google: free, busy only. Guests get real invites. Google: Calendar API, no extra step. Microsoft 365: run **Connect Calendar** once (Exchange Web Services). Microsoft 365: type a letter or digit in where for rooms. names with a word starting with it come first. empty where shows rooms you booked here. rooms show free or busy. `↓` then `Enter` picks one. saving books it. Repeats: a when that starts with every makes one series, one invite. `every tue 13.30 until feb 2`, `every weekday 9-10 10 times`, `every 2 weeks on mon`, `every month on the last fri`. open one date, then **Edit Series** or **Delete Series**. needs a linked calendar. a room on a series needs an end. Not connected: event kept locally, invite sent as iCalendar mail.
 - **Todo board**: week as columns, one per day, plus someday. Todos carry labels, tasks, notes and mail. `D` on a mail makes one. Drag a card to move it. Filter by label. Settings: weekends, declined events, week start, for week and board.
 - **Invites**: RSVP yes/maybe/no from the mail. Answered in your calendar when connected, else by iCalendar reply mail.
-- **Files**: PDF and image viewer inside the app. Open or save to Downloads.
+- **Files**: PDF and image viewer inside the app. Open or save to Downloads. A file that can run code (`.exe`, `.js`, `.lnk`, `.docm`…): save only.
 - **Desktop**: tray icon with unread count, new-mail notifications (important / all / off), close hides to tray, one instance only.
 - **Command palette**: every action, searchable by name.
 - **Themes**: dark (carbon) or light.

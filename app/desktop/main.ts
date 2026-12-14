@@ -16,6 +16,7 @@ import {
 import type { Mail, Msg, Note } from '../web/api.ts';
 import { isAuthError, isConnError } from './auth-errors.ts';
 import * as calendar from './calendar.ts';
+import { fileName, runsCode } from './files.ts';
 import * as local from './local.ts';
 import * as mail from './mail.ts';
 import { menuFor } from './menu.ts';
@@ -162,9 +163,6 @@ const persistAfter = async <T>(p: Promise<T>): Promise<T> => {
   return r;
 }; // refreshed tokens
 
-// biome-ignore lint/suspicious/noControlCharactersInRegex: control characters aren't allowed in file names
-const NOT_IN_FILE_NAMES = /[\\/:*?"<>|\x00-\x1f]/g;
-
 const handlers = {
   accounts: () => accounts.map((a) => ({ email: a.email, provider: a.provider })),
   signIn: async (provider, email) => {
@@ -225,7 +223,10 @@ const handlers = {
   folderCreate: (p) => persistAfter(mail.folderCreate(active(), p)),
   attachment: async (folder, uid, name, index, mode) => {
     const f = await mail.attachment(active(), folder, uid, name, index);
-    const safe = String(f.name).replace(NOT_IN_FILE_NAMES, '_').slice(0, 180) || 'attachment';
+    const safe = fileName(f.name);
+    if (mode === 'open' && runsCode(safe)) {
+      throw new Error('RUNS_CODE');
+    }
     const dir = app.getPath('downloads'); // apps installed as snaps can't read temporary or hidden folders
     fs.mkdirSync(dir, { recursive: true });
     let target = path.join(dir, safe);
@@ -244,7 +245,13 @@ const handlers = {
       }
     }
     if (!fs.existsSync(target)) {
-      fs.writeFileSync(target, f.content, { mode: 0o600 });
+      fs.writeFileSync(target, f.content, { mode: 0o600, flag: 'wx' });
+      if (process.platform === 'win32') {
+        try {
+          // from the internet, as a browser marks a download: SmartScreen and Office's macro block see it
+          fs.writeFileSync(`${target}:Zone.Identifier`, '[ZoneTransfer]\r\nZoneId=3\r\n');
+        } catch {} // a FAT drive keeps no marks
+      }
     }
     if (mode === 'save') {
       shell.showItemInFolder(target);

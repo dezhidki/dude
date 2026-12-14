@@ -644,6 +644,6 @@ export async function openFile(
       toast(`saved: ${r.name}`);
     }
   } catch (e) {
-    toast(`file no open: ${errText(e)}`);
+    toast(/RUNS_CODE/.test(errText(e)) ? 'save only. file can run code.' : `file no open: ${errText(e)}`);
   }
 }
