@@ -60,7 +60,7 @@ const h = (x: string) => decodePart(Buffer.from(x), p('7bit', 'utf-8', true));
 assert.strictEqual(ownText(h('<p>Hello there</p><p>second line</p>Line<br>two')), 'Hello there second line Line two');
 assert.strictEqual(ownText(h('<p>Thanks.</p><p>On Tue, Maya wrote:</p><blockquote>old</blockquote>')), 'Thanks.');
 assert.strictEqual(ownText(h('<p>Ok</p><blockquote>old</blockquote><p>more</p>')), 'Ok more');
-assert.strictEqual(h('a&#99999999;b&#55357;c').replace(/\s/g, ''), 'abc');
+assert.strictEqual(h('a&#99999999;b&#55357;c'), 'a�b�c'); // no throw: � as a browser shows it
 assert.strictEqual(htmlText('<blockquote>old</blockquote><p>new</p>').trim(), '> old\nnew');
 assert.strictEqual(
   htmlText(
@@ -122,7 +122,17 @@ for (const bad of [
 }
 assert.strictEqual(htmlText('<p>a</p>\n\n<table><tr><td>b</td></tr></table><p>c</p>').includes('\n\n\n'), false);
 assert.strictEqual(htmlText('<html><head><title>Page</title></head><body>Hi</body></html>').trim(), 'Hi');
-assert.strictEqual(htmlText('it&apos;s &#x27;ok&#x27; &#xD800;|&#x110000;'), "it's 'ok'  | ");
+assert.strictEqual(htmlText('it&apos;s &#x27;ok&#x27; &#xD800;|&#x110000;'), "it's 'ok' �|�");
+// every HTML name, decoded once as a browser does; an unknown name stays as written
+assert.strictEqual(
+  htmlText('<p>it&rsquo;s &mdash; caf&eacute; &hellip; &#65;&#x42; &amp;lt; &foo;</p>'),
+  'it’s — café … AB &lt; &foo;',
+);
+// in a link's address &copy= is a query part, not ©
+assert.strictEqual(
+  htmlText('<a href="https://x.com/?a=1&copy=2&amp;b=3">go</a>'),
+  'go <https://x.com/?a=1&copy=2&b=3>',
+);
 assert.strictEqual(htmlText('<head><meta charset=utf-8><p>Hello body').trim(), 'Hello body');
 assert.strictEqual(htmlText('<title>İİİ</title>Hi'), 'Hi');
 assert.strictEqual(htmlText('<head><title>İstanbul</title></head><body>Hello body</body>'), 'Hello body');

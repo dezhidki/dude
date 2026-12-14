@@ -12,6 +12,7 @@
     "package": "npm run ui && electron-builder --config electron-builder.json"
   },
   "dependencies": {
+    "he": "1.2.0",
     "imapflow": "^2.12.1",
     "mailparser": "^3.14.5",
     "nodemailer": "^10.6.0"

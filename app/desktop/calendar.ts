@@ -3,6 +3,7 @@
 // Thunderbird's Google sign-in already asks for.
 import fs from 'node:fs';
 import path from 'node:path';
+import he from 'he';
 import type {
   Answer,
   CalDetail,
@@ -76,16 +77,7 @@ const x = (s: string | null | undefined) =>
     (c) => (({ '<': '&lt;', '>': '&gt;', '&': '&amp;', "'": '&apos;', '"': '&quot;' }) as Record<string, string>)[c],
   );
 
-const unx = (s: string | undefined) =>
-  String(s || '')
-    .replace(/&#x([0-9a-f]+);/gi, (_, h) => String.fromCodePoint(parseInt(h, 16)))
-    .replace(/&#(\d+);/g, (_, n) => String.fromCodePoint(+n))
-    .replace(/\r/g, '')
-    .replace(/&lt;/g, '<')
-    .replace(/&gt;/g, '>')
-    .replace(/&quot;/g, '"')
-    .replace(/&apos;/g, "'")
-    .replace(/&amp;/g, '&');
+const unx = (s: string | undefined) => he.decode(String(s || '')).replace(/\r/g, '');
 
 // Google's start/end: date-only for all-day, explicit nulls so a PATCH can switch between the two.
 type GWhen = ({ date: string; dateTime: null } | { dateTime: string; date: null }) & { timeZone?: string };
@@ -1044,8 +1036,8 @@ export async function detail(acct: Acct, id: string, series = false): Promise<Ca
   if (!m) {
     return null;
   }
-  const inRooms = [...tag(xml, 'Resources').matchAll(/<t:EmailAddress>([^<]*)<\/t:EmailAddress>/g)].map((a) =>
-    unx(a[1]).toLowerCase(),
+  const inRooms = [...tag(xml, 'Resources').matchAll(/<t:EmailAddress>([^<]*)<\/t:EmailAddress>/g)].map(
+    (a) => a[1].toLowerCase(), // tag() decoded it already
   );
   // parseMeeting always fills both
   return {

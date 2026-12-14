@@ -62,6 +62,11 @@ assert.strictEqual(mt.organizer?.email, 'cs-inv@example.edu');
 assert.deepStrictEqual(mt.attendees, [{ name: 'Nieminen Oskari', email: 'oskari@example.edu', status: 'ACCEPTED' }]);
 assert.strictEqual((mt.end as number) - (mt.start as number), 90 * 60e3);
 assert.ok(!mt.cancelled);
+// a title is decoded once: &amp;lt; and &#38;lt; both stay &lt;
+assert.strictEqual(
+  parseMeeting('<t:CalendarItem><t:Subject>a &amp;lt; b &#38;lt; c</t:Subject></t:CalendarItem>', 'X')?.title,
+  'a &lt; b &lt; c',
+);
 
 // all-day: Google date-only body, EWS fixed-offset zone
 const s0 = new Date(2026, 11, 9).getTime(),
@@ -442,6 +447,14 @@ assert.deepStrictEqual(
   assert.deepStrictEqual(d?.attendees, [
     { name: 'Nieminen Oskari', email: 'oskari@example.edu', status: 'ACCEPTED' },
     { name: 'U356', email: 'u356@example.edu', status: 'DECLINED', room: true },
+  ]);
+  // a room address is decoded once, so r&deg@ still matches its attendee (twice: r°@)
+  globalThis.fetch = (async () =>
+    new Response(
+      '<t:CalendarItem><t:Resources><t:Attendee><t:Mailbox><t:Name>Lab</t:Name><t:EmailAddress>r&amp;deg@example.edu</t:EmailAddress></t:Mailbox></t:Attendee></t:Resources></t:CalendarItem>',
+    )) as never;
+  assert.deepStrictEqual((await detail(ms365, 'D1'))?.attendees, [
+    { name: 'Lab', email: 'r&deg@example.edu', status: '', room: true },
   ]);
   globalThis.fetch = keep;
 }

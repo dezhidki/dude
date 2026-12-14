@@ -1,3 +1,4 @@
+import he from 'he';
 import type { MessageStructureObject } from 'imapflow';
 
 export interface TextPart {
@@ -35,8 +36,6 @@ export function textPart(bs: MessageStructureObject | undefined): TextPart | nul
   };
   return bs ? (walk(bs) ?? html) : null;
 }
-
-const entities: Record<string, string> = { amp: '&', lt: '<', gt: '>', quot: '"', nbsp: ' ', apos: "'" };
 
 /** a possibly cut-off part: base64, quoted-printable, 7bit/8bit; any TextDecoder charset (unknown: utf-8); html to text */
 export function decodePart(buf: Buffer, p: TextPart): string {
@@ -94,15 +93,6 @@ const blocks = new Set([
   'hr',
 ]);
 
-const decode = (t: string) =>
-  t.replace(/&(#\d+|#x[0-9a-f]+|amp|lt|gt|quot|apos|nbsp);/gi, (_, e: string) => {
-    if (e[0] !== '#') {
-      return e.toLowerCase() === 'nbsp' ? ' ' : entities[e.toLowerCase()];
-    }
-    const cp = e[1].toLowerCase() === 'x' ? Number.parseInt(e.slice(2), 16) : Number(e.slice(1));
-    return cp <= 0x10ffff && (cp < 0xd800 || cp > 0xdfff) ? String.fromCodePoint(cp) : ' ';
-  });
-
 const sameLink = (a: string, b: string) => {
   const n = (x: string) => x.replace(/^(https?:\/\/|mailto:)/i, '').replace(/\/$/, '');
   return n(a) === n(b);
@@ -145,7 +135,7 @@ export function htmlText(html: string): string {
         t = t.replace(/^ /, '');
       }
       if (t) {
-        t = decode(t);
+        t = he.decode(t);
         cur += t;
         if (href) {
           href.text += t;
@@ -171,7 +161,7 @@ export function htmlText(html: string): string {
         href = null;
       } else {
         const h = /\bhref\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s>]+))/i.exec(tok);
-        const url = decode(h?.[1] ?? h?.[2] ?? h?.[3] ?? '').trim();
+        const url = he.decode(h?.[1] ?? h?.[2] ?? h?.[3] ?? '', { isAttributeValue: true }).trim(); // ?a=1&copy=2 keeps its &copy
         href = /^(https?:|mailto:)/i.test(url) ? { url, text: '', line: lines.length } : null;
       }
     } else if (tag === 'blockquote') {
