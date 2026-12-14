@@ -1464,9 +1464,10 @@ const STEPS: [string, string, string?, number?][] = [
     0,
   ],
   // a reply draft read back from the server brings its files, and leaving it saves over that copy only once they're in
+  // (they come when 'draft files leave' opens the gate, whatever the machine's speed)
   [
     'draft files list',
-    `document.activeElement?.blur(); __key('Escape'); const D = __demo, was = { thread: D.thread, data: D.attachmentData }; window.__saves = []; window.__was = was; D.saveDraft = async (m) => (__saves.push(m), { uid: 78 }); D.deleteDraft = async () => {}; D.attachmentData = (...a) => new Promise((r) => setTimeout(r, 300)).then(() => was.data(...a)); D.thread = async (t) => { const l = await was.thread(t), last = l.at(-1); return [...l, { ...last, id: t.id + '.d', uid: 77, folder: 'drafts', draft: true, messageId: '<d77@x>', inReplyTo: last.messageId, date: last.date + 1, text: 'here are the files', attachments: [{ filename: 'contract.pdf', type: 'application/pdf', size: 9 }] }]; }`,
+    `document.activeElement?.blur(); __key('Escape'); const D = __demo, was = { thread: D.thread, data: D.attachmentData }; window.__saves = []; window.__was = was; D.saveDraft = async (m) => (__saves.push(m), { uid: 78 }); D.deleteDraft = async () => {}; D.attachmentData = (...a) => new Promise((r) => (window.__gate = r)).then(() => was.data(...a)); D.thread = async (t) => { const l = await was.thread(t), last = l.at(-1); return [...l, { ...last, id: t.id + '.d', uid: 77, folder: 'drafts', draft: true, messageId: '<d77@x>', inReplyTo: last.messageId, date: last.date + 1, text: 'here are the files', attachments: [{ filename: 'contract.pdf', type: 'application/pdf', size: 9 }] }]; }`,
     '.row',
   ],
   [
@@ -1478,7 +1479,7 @@ const STEPS: [string, string, string?, number?][] = [
   ['draft files resume', `__key('r')`, '.cfile', 300],
   [
     'draft files leave',
-    `if (!document.querySelector('.cfile').textContent.includes('contract.pdf')) throw new Error('files: ' + document.querySelector('.cfiles').textContent); document.activeElement?.blur(); __key('Escape'); if (__saves.length) throw new Error('saved over it while its files came: ' + JSON.stringify(__saves[0].files)); return __until(() => __saves.length)`,
+    `if (!document.querySelector('.cfile').textContent.includes('contract.pdf')) throw new Error('files: ' + document.querySelector('.cfiles').textContent); document.activeElement?.blur(); __key('Escape'); if (__saves.length) throw new Error('saved over it while its files came: ' + JSON.stringify(__saves[0].files)); __gate(); return __until(() => __saves.length)`,
   ],
   [
     'draft files saved',
