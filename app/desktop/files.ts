@@ -42,3 +42,6 @@ export const runsCode = (name: string) =>
   /\.(exe|com|scr|bat|cmd|ps1|vbs|vbe|js|jse|wsf|wsh|hta|msi|msp|lnk|url|reg|cpl|jar|scf|inf|pif|msc|appref-ms|library-ms|search-ms|settingcontent-ms|iso|img|vhd|vhdx|one|chm|terminal|command|fileloc|inetloc|desktop|appimage|sh|docm|xlsm|pptm)$/i.test(
     name,
   );
+
+/** main opens a file for any mode but 'save' (the window says which, and isn't trusted): what runs code is refused */
+export const openRefused = (mode: string, name: string) => mode !== 'save' && runsCode(name);

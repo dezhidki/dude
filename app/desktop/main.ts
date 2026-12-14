@@ -16,7 +16,7 @@ import {
 import type { Mail, Msg, Note } from '../web/api.ts';
 import { isAuthError, isConnError } from './auth-errors.ts';
 import * as calendar from './calendar.ts';
-import { fileName, runsCode } from './files.ts';
+import { fileName, openRefused } from './files.ts';
 import * as local from './local.ts';
 import * as mail from './mail.ts';
 import { menuFor } from './menu.ts';
@@ -227,7 +227,7 @@ const handlers = {
   attachment: async (folder, uid, name, index, mode) => {
     const f = await mail.attachment(active(), folder, uid, name, index);
     const safe = fileName(f.name);
-    if (mode === 'open' && runsCode(safe)) {
+    if (openRefused(mode, safe)) {
       throw new Error('RUNS_CODE');
     }
     const dir = app.getPath('downloads'); // apps installed as snaps can't read temporary or hidden folders

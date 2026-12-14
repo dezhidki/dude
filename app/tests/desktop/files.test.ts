@@ -1,6 +1,6 @@
 // Run: node tests/desktop/files.test.ts
 import assert from 'node:assert';
-import { fileName, filesIn, runsCode } from '../../desktop/files.ts';
+import { fileName, filesIn, openRefused, runsCode } from '../../desktop/files.ts';
 
 type Part = NonNullable<Parameters<typeof filesIn>[0]>;
 
@@ -40,4 +40,9 @@ assert.ok(runsCode(fileName('invoice.pdf.exe.')));
 assert.ok(runsCode('Budget.XLSM'));
 assert.ok(!runsCode('invoice.pdf'));
 assert.ok(!runsCode('notes.txt'));
+// main opens for any mode but 'save', so only 'save' gets past the check
+assert.ok(openRefused('open', 'x.exe'));
+assert.ok(openRefused('Open', 'x.exe'));
+assert.ok(!openRefused('save', 'x.exe'));
+assert.ok(!openRefused('open', 'x.pdf'));
 console.log('files ok');
