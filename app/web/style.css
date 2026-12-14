@@ -415,7 +415,8 @@ textarea {
   white-space: nowrap;
   color: var(--text-2);
 }
-.row .ss {
+.row .ss,
+.tb-mail span {
   flex: 1;
   min-width: 0;
   overflow: hidden;
@@ -578,7 +579,8 @@ textarea {
   text-overflow: ellipsis;
   white-space: nowrap;
 }
-.mrow .snip {
+.mrow .snip,
+.msg-h .nm {
   flex: 1;
   min-width: 0;
   overflow: hidden;
@@ -599,13 +601,6 @@ textarea {
   gap: 8px;
   font: 700 15px / 20px var(--sans);
   color: var(--text-h);
-}
-.msg-h .nm {
-  flex: 1;
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
 }
 .msg-h .tolist {
   font-weight: 700;
@@ -2257,7 +2252,10 @@ textarea {
   padding: 1px 6px;
   border-radius: 3px;
 }
-.wk-dh.today span {
+/* today: a brand pill, in the week, the month and the board */
+.wk-dh.today span,
+.mm-d.today span,
+.tb-col.today .tb-dh .d {
   color: var(--page);
   background: var(--brand);
   font-weight: 700;
@@ -2390,11 +2388,6 @@ textarea {
   width: 24px;
   height: 24px;
   border-radius: 12px;
-}
-.mm-d.today span {
-  color: var(--page);
-  background: var(--brand);
-  font-weight: 700;
 }
 .mm-d:hover span {
   outline: 1px solid var(--line-2);
@@ -2537,11 +2530,6 @@ textarea {
   padding: 1px 6px;
   margin-left: -6px;
   border-radius: var(--r-m);
-}
-.tb-col.today .tb-dh .d {
-  color: var(--page);
-  background: var(--brand);
-  font-weight: 700;
 }
 .tb-col.past .tb-dh {
   color: var(--text-3);
@@ -2981,14 +2969,6 @@ textarea {
   font-weight: 700;
   color: var(--text);
   white-space: nowrap;
-}
-.tb-mail span {
-  color: var(--text-2);
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  flex: 1;
-  min-width: 0;
 }
 .tb-mail button {
   color: var(--text-2);
