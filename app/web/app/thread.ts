@@ -143,7 +143,8 @@ export const focusedMsg = (): Mail1 | null | undefined =>
 
 // Draft rows in a conversation: none while you're writing a reply in it; otherwise only one (yours
 // from this session, else the newest saved copy). Older copies are remembered and removed from
-// the Drafts folder the next time that draft is saved.
+// the Drafts folder the next time that draft is saved, except one holding a file the kept one lacks
+// (a file that never came): that copy stays in Drafts, so the file is not lost.
 export function tidyDrafts(t: Conv, list: Mail1[]): Mail1[] {
   const composing = !!S.composer && S.composer.mode !== 'new' && S.screen === 'thread';
   const real = list.filter((m) => !m.draft);
@@ -157,8 +158,12 @@ export function tidyDrafts(t: Conv, list: Mail1[]): Mail1[] {
   if (!keep) {
     return real;
   }
+  const files = (d: Mail1) =>
+    d.local ? (d.local.files || []).map((f) => f.name) : d.attachments.map((a) => a.filename);
+  const kept = new Set(files(keep));
   keep.others = drafts
     .slice(1)
+    .filter((d) => files(d).every((n) => kept.has(n)))
     .map((d) => d.uid)
     .filter((u): u is number => !!u);
   return [...real, keep];

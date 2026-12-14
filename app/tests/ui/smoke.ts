@@ -1537,6 +1537,32 @@ const STEPS: [string, string, string?, number?][] = [
     'draft files saved',
     `const s = __saves, D = __demo; Object.assign(D, { thread: __was.thread, attachmentData: __was.data }); delete D.saveDraft; delete D.deleteDraft; if (s.length !== 1 || s[0].replaceUid !== 77 || s[0].files.map((f) => f.name).join() !== 'contract.pdf' || !s[0].files[0].data) throw new Error('saved: ' + JSON.stringify(s.map((x) => [x.replaceUid, x.files.map((f) => f.name)])))`,
   ],
+  // a file that never comes: the copy holding it is kept, then and on every later resume of that reply
+  ['draft lost list', `if (__S.screen === 'thread') __key('Escape')`, '.row', 300],
+  [
+    'draft lost open',
+    `const D = __demo, was = { thread: D.thread, data: D.attachmentData }; window.__was = was; window.__saves = []; window.__dels = []; D.saveDraft = async (m) => (__saves.push(m), { uid: 78 + __saves.length }); D.deleteDraft = async (u) => { __dels.push(u); }; D.attachmentData = () => Promise.reject(new Error('gone')); D.thread = async (t) => { const l = await was.thread(t), last = l.at(-1); return [...l, { ...last, id: t.id + '.d', uid: 77, folder: 'drafts', draft: true, messageId: '<d77@x>', inReplyTo: last.messageId, date: last.date + 1, text: 'here are the files', attachments: [{ filename: 'contract.pdf', type: 'application/pdf', size: 9 }] }]; }; const r = [...document.querySelectorAll('.row')].find((r) => !r.querySelector('.dr') && !r.textContent.includes(__it)); window.__lost = r.querySelector('.subj').textContent; r.click()`,
+    '.msg.draftrow',
+    500,
+  ],
+  ['draft lost resume', `__key('r'); return __until(() => __toast() === 'file not come: contract.pdf.')`],
+  [
+    'draft lost leave',
+    `document.activeElement?.blur(); __key('Escape'); return __until(() => __saves.length === 1).then(() => { if (__saves[0].replaceUid || __saves[0].files.length) throw new Error('saved over 77: ' + JSON.stringify([__saves[0].replaceUid, __saves[0].files])); })`,
+  ],
+  ['draft lost out', `__key('Escape')`, '.row', 300],
+  [
+    'draft lost back',
+    `[...document.querySelectorAll('.row')].find((r) => r.querySelector('.subj').textContent === __lost).click()`,
+    '.msg.draftrow',
+    500,
+  ],
+  ['draft lost again', `__key('r')`, '[data-c="text"]', 300],
+  // its deletes run as soon as saveDraft answers: one turn later they are all in
+  [
+    'draft lost kept',
+    `document.activeElement?.blur(); __key('Escape'); return __until(() => __saves.length === 2).then(() => new Promise((r) => setTimeout(r))).then(() => { const D = __demo; Object.assign(D, { thread: __was.thread, attachmentData: __was.data }); delete D.saveDraft; delete D.deleteDraft; if (__dels.includes(77)) throw new Error('deleted 77, the copy holding contract.pdf'); })`,
+  ],
   // in Done: Mute keeps a mail done, a plan step's Mark Done does nothing, and E puts it back in the inbox
   ['done view', `document.activeElement?.blur(); __key('Escape'); __key('g'); __key('e')`, '.row', 400],
   ['done view mute', `window.__n = document.querySelectorAll('.row').length; return __cmd('Mute')`, undefined, 400],
