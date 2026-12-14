@@ -151,7 +151,7 @@ function mailOf(id: unknown): Conv {
 const mails = (v?: Values): Conv[] => (v ? [mailOf(v.target)] : targets());
 
 /** a plan step's message in the open conversation, by id: its index in S.msgs */
-function msgOf(id: unknown): number {
+function msgIndex(id: unknown): number {
   const i = S.screen === 'thread' ? S.msgs.findIndex((m) => m.id === id && !m.draft) : -1;
   if (i < 0) {
     throw new Error('no such message here.');
@@ -203,7 +203,7 @@ function replyWith(mode: 'reply' | 'replyall' | 'forward', v: Values) {
   if (S.screen !== 'thread' || !S.open) {
     throw new Error('no mail open.');
   }
-  const i = v.target === undefined ? -1 : msgOf(v.target),
+  const i = v.target === undefined ? -1 : msgIndex(v.target),
     was = S.composer?.mode;
   if (mode === 'forward' || (was !== 'reply' && was !== 'replyall')) {
     if (i >= 0) {
@@ -311,16 +311,21 @@ function eventChanges(v: Values): Partial<EventForm> {
   };
 }
 
+/** a plan step's event of yours: someone else's meeting is answered, not changed */
+function mine(x: CalItem): CalItem {
+  if (theirs(x)) {
+    throw new Error('not your event. rsvp instead.');
+  }
+  return x;
+}
+
 /** a plan step's date of a series of yours: Edit Series and Delete Series act on the whole series */
 function seriesDate(id: unknown): CalItem {
   const x = eventOf(id);
   if (!x.series) {
     throw new Error('not a series.');
   }
-  if (theirs(x)) {
-    throw new Error('not your event. rsvp instead.');
-  }
-  return x;
+  return mine(x);
 }
 
 /** a plan step's repeat as a series' rule; a series is made only in the linked calendar */
@@ -663,7 +668,7 @@ export const COMMANDS: Command[] = [
     inputs: schema({ ...ON_TODO, done: DONE }, ['target', 'done']),
     run: (v) => {
       if (!v) {
-        return toggleTodo(S.todoSel as string);
+        return toggleTodo(todoId());
       }
       const t = todoOf(v.target);
       return t.done === v.done ? undefined : toggleTodo(t.id);
@@ -747,11 +752,7 @@ export const COMMANDS: Command[] = [
     inputs: schema({ target: ref('event', 'the event') }, ['target']),
     run: (v) => {
       if (v) {
-        const x = eventOf(v.target);
-        if (theirs(x)) {
-          throw new Error('not your event. rsvp instead.');
-        }
-        S.eventForm = formFor(x);
+        S.eventForm = formFor(mine(eventOf(v.target)));
       }
       return deleteEvent();
     },
@@ -824,10 +825,7 @@ export const COMMANDS: Command[] = [
       if (!v) {
         return void openEvent(String(evOf(S.todoSel)?.ev.id));
       }
-      const x = eventOf(v.target);
-      if (theirs(x)) {
-        throw new Error('not your event. rsvp instead.');
-      }
+      const x = mine(eventOf(v.target));
       S.eventForm = {
         ...formFor(x),
         ...eventChanges(v),
@@ -978,7 +976,7 @@ export const COMMANDS: Command[] = [
       if (!v) {
         return answerInvite(invIdx(), x);
       }
-      const i = msgOf(v.target),
+      const i = msgIndex(v.target),
         inv = S.msgs[i]?.invite;
       if (!inv) {
         throw new Error('no invite in that mail.');
@@ -1443,7 +1441,7 @@ export const COMMANDS: Command[] = [
     inputs: schema({ ...ON_TODO, ...TD }, ['target']),
     run: (v) => {
       if (!v) {
-        return openTodo(S.todoSel as string);
+        return openTodo(todoId());
       }
       const t = todoOf(v.target),
         title = (v.title as string | undefined) ?? t.title,
