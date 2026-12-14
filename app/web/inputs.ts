@@ -6,7 +6,7 @@ import { dayKey } from './todos.ts';
 
 /** what a `ref` input names: one of the things the view shows */
 export type Kind = 'mail' | 'message' | 'event' | 'todo';
-/** one input. `ref` is dude's own keyword: phase 3 maps its short ids by it */
+/** one input. `ref` is dude's own keyword: the kind of thing the id names */
 export interface Input {
   type: 'string' | 'number' | 'boolean' | 'array' | 'object';
   description: string;

@@ -1177,7 +1177,7 @@ const STEPS: [string, string, string?, number?][] = [
   // every command has a stable id; inputs are well formed; a never-offered one takes none
   [
     'commands registry',
-    `const l = __commands(), ids = l.map((c) => c.id), bad = l.filter((c, i) => ids.indexOf(c.id) !== i || !/^[a-z]+(-[a-z0-9]+)*$/.test(c.id) || c.err || (c.never && (c.inputs || c.creates)) || (c.creates && c.target)); if (bad.length) throw new Error('bad: ' + bad.map((c) => c.id + ' ' + (c.err || '')).join(', ')); if (l.length < 103) throw new Error(l.length + ' commands')`,
+    `const l = __commands(), ids = l.map((c) => c.id), bad = l.filter((c, i) => ids.indexOf(c.id) !== i || !/^[a-z]+(-[a-z0-9]+)*$/.test(c.id) || c.err || (c.creates && !c.inputs) || (c.creates && c.target)); if (bad.length) throw new Error('bad: ' + bad.map((c) => c.id + ' ' + (c.err || '')).join(', ')); if (l.length < 103) throw new Error(l.length + ' commands')`,
     undefined,
     0,
   ],

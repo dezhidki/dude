@@ -420,15 +420,13 @@ export interface Row {
  * one of dude's actions, by a stable id. `run()` is the palette's path: it gathers what it needs as
  * before. `run(v)` runs it directly with these inputs (runCommand). An input named `target` with a
  * `ref` names the existing thing it acts on.
- * Phase 3 offers an LLM: `!never && (creates || when?.() !== false || a target shown in the view)`.
  */
 export interface Command extends Row {
   id: string;
+  /** none: never offered to an LLM, as it moves the view, reaches past it, is a setting or a picker */
   inputs?: Schema;
   /** makes something new, so it is offered in any view */
   creates?: true;
-  /** never offered to an LLM: it moves the view, reaches past it, is a setting or a picker. Takes no inputs. */
-  never?: true;
   /** outward or destructive; a function decides it from the inputs */
   marked?: true | ((v: Values) => boolean);
   /** new to the palette: it lists this after every other row, folders too, so a typed word + Enter runs what it ran before */
@@ -564,7 +562,7 @@ export const COMMANDS: Command[] = [
       });
     },
   },
-  { id: 'search', never: true, t: 'Search', k: ['/'], a: ['find'], run: () => openSearch() },
+  { id: 'search', t: 'Search', k: ['/'], a: ['find'], run: () => openSearch() },
   {
     id: 'create-event',
     creates: true,
@@ -594,7 +592,6 @@ export const COMMANDS: Command[] = [
   },
   {
     id: 'open-week',
-    never: true,
     t: 'Open Week',
     k: ['2'],
     a: ['calendar', 'see my week', 'week view', 'open calendar'],
@@ -603,7 +600,6 @@ export const COMMANDS: Command[] = [
   },
   {
     id: 'back-to-mail',
-    never: true,
     t: 'Back to Mail',
     k: ['1'],
     a: ['inbox', 'mail', 'close calendar'],
@@ -612,7 +608,6 @@ export const COMMANDS: Command[] = [
   },
   {
     id: 'open-board',
-    never: true,
     t: 'Open Board',
     k: ['3'],
     a: ['todo', 'tasks', 'kanban'],
@@ -647,7 +642,6 @@ export const COMMANDS: Command[] = [
   },
   {
     id: 'todo-from-mail',
-    never: true,
     t: 'Make Todo from Mail',
     k: ['D'],
     a: ['new todo', 'add todo', 'task'],
@@ -656,7 +650,6 @@ export const COMMANDS: Command[] = [
   },
   {
     id: 'attach-mail-to-todo',
-    never: true,
     t: 'Attach Mail to Todo',
     k: ['Ctrl', 'Shift', 'M'],
     when: () => !!S.todoForm,
@@ -701,7 +694,6 @@ export const COMMANDS: Command[] = [
   },
   {
     id: 'today',
-    never: true,
     t: 'Today',
     k: ['T'],
     a: ['calendar today'],
@@ -710,7 +702,6 @@ export const COMMANDS: Command[] = [
   },
   {
     id: 'next-week',
-    never: true,
     t: 'Next Week',
     k: ['='],
     when: () => S.screen === 'calendar',
@@ -718,7 +709,6 @@ export const COMMANDS: Command[] = [
   },
   {
     id: 'previous-week',
-    never: true,
     t: 'Previous Week',
     k: ['-'],
     when: () => S.screen === 'calendar',
@@ -726,7 +716,6 @@ export const COMMANDS: Command[] = [
   },
   {
     id: 'toggle-weekends',
-    never: true,
     get t() {
       return LS.get('cal:weekends', true) ? 'Hide Weekends' : 'Show Weekends';
     },
@@ -735,7 +724,6 @@ export const COMMANDS: Command[] = [
   },
   {
     id: 'toggle-declined',
-    never: true,
     get t() {
       return LS.get('cal:declined', false) ? 'Hide Declined Events' : 'Show Declined Events';
     },
@@ -744,7 +732,6 @@ export const COMMANDS: Command[] = [
   },
   {
     id: 'toggle-week-start',
-    never: true,
     get t() {
       return LS.get('cal:monday', false) ? 'Start Week on Sunday' : 'Start Week on Monday';
     },
@@ -851,7 +838,6 @@ export const COMMANDS: Command[] = [
   },
   {
     id: 'toggle-calendar',
-    never: true,
     t: 'Show or Hide Calendar',
     k: ['0'],
     a: ['calendar', 'agenda', 'open day', 'day view'],
@@ -863,7 +849,6 @@ export const COMMANDS: Command[] = [
   },
   {
     id: 'next-split',
-    never: true,
     t: 'Next Split Inbox',
     k: ['Tab'],
     when: () => S.view === 'inbox',
@@ -871,7 +856,6 @@ export const COMMANDS: Command[] = [
   },
   {
     id: 'previous-split',
-    never: true,
     t: 'Previous Split Inbox',
     k: ['Shift', 'Tab'],
     when: () => S.view === 'inbox',
@@ -879,7 +863,6 @@ export const COMMANDS: Command[] = [
   },
   {
     id: 'new-split',
-    never: true,
     t: 'New Split Inbox',
     a: ['add split', 'create split', 'filter'],
     run: () => {
@@ -913,6 +896,7 @@ export const COMMANDS: Command[] = [
     k: [MOD, 'Enter'],
     a: ['send now'],
     when: () => !!S.composer,
+    inputs: schema({}), // the open draft
     run: (v) => {
       if (v) {
         needWho();
@@ -926,6 +910,7 @@ export const COMMANDS: Command[] = [
     t: 'Discard Draft',
     k: [MOD, 'Shift', 'D'],
     when: () => !!S.composer,
+    inputs: schema({}), // the open draft
     run: (v) => {
       if (v) {
         needComposer();
@@ -935,34 +920,31 @@ export const COMMANDS: Command[] = [
   },
   {
     id: 'go-to-important',
-    never: true,
     t: 'Go to Important',
     k: ['G', 'I'],
     a: ['inbox'],
     run: goto('inbox', 'important'),
   },
-  { id: 'go-to-other', never: true, t: 'Go to Other', k: ['G', 'O'], run: goto('inbox', 'other') },
-  { id: 'go-to-starred', never: true, t: 'Go to Starred', k: ['G', 'S'], run: goto('starred') },
-  { id: 'go-to-drafts', never: true, t: 'Go to Drafts', k: ['G', 'D'], run: goto('drafts') },
-  { id: 'go-to-sent', never: true, t: 'Go to Sent', k: ['G', 'T'], run: goto('sent') },
-  { id: 'go-to-done', never: true, t: 'Go to Done', k: ['G', 'E'], a: ['archive'], run: goto('done') },
-  { id: 'go-to-reminders', never: true, t: 'Go to Reminders', k: ['G', 'H'], a: ['snoozed'], run: goto('reminders') },
-  { id: 'go-to-spam', never: true, t: 'Go to Spam', k: ['G', '!'], a: ['junk'], run: goto('spam') },
-  { id: 'go-to-trash', never: true, t: 'Go to Trash', k: ['G', '#'], a: ['deleted'], run: goto('trash') },
-  { id: 'go-to-all-mail', never: true, t: 'Go to All Mail', k: ['G', 'A'], run: goto('all') },
-  { id: 'select-conversation', never: true, t: 'Select Conversation', k: ['X'], when: inList, run: () => pick() },
-  { id: 'undo', never: true, t: 'Undo', k: ['Z'], run: () => undo() },
-  { id: 'refresh', never: true, t: 'Refresh', a: ['sync', 'reload'], run: () => load(S.view, true) },
+  { id: 'go-to-other', t: 'Go to Other', k: ['G', 'O'], run: goto('inbox', 'other') },
+  { id: 'go-to-starred', t: 'Go to Starred', k: ['G', 'S'], run: goto('starred') },
+  { id: 'go-to-drafts', t: 'Go to Drafts', k: ['G', 'D'], run: goto('drafts') },
+  { id: 'go-to-sent', t: 'Go to Sent', k: ['G', 'T'], run: goto('sent') },
+  { id: 'go-to-done', t: 'Go to Done', k: ['G', 'E'], a: ['archive'], run: goto('done') },
+  { id: 'go-to-reminders', t: 'Go to Reminders', k: ['G', 'H'], a: ['snoozed'], run: goto('reminders') },
+  { id: 'go-to-spam', t: 'Go to Spam', k: ['G', '!'], a: ['junk'], run: goto('spam') },
+  { id: 'go-to-trash', t: 'Go to Trash', k: ['G', '#'], a: ['deleted'], run: goto('trash') },
+  { id: 'go-to-all-mail', t: 'Go to All Mail', k: ['G', 'A'], run: goto('all') },
+  { id: 'select-conversation', t: 'Select Conversation', k: ['X'], when: inList, run: () => pick() },
+  { id: 'undo', t: 'Undo', k: ['Z'], run: () => undo() },
+  { id: 'refresh', t: 'Refresh', a: ['sync', 'reload'], run: () => load(S.view, true) },
   {
     id: 'switch-theme',
-    never: true,
     t: 'Switch Theme',
     a: ['dark', 'light', 'carbon', 'appearance'],
     run: () => setTheme(!document.documentElement.classList.contains('carbon')),
   },
   {
     id: 'settings',
-    never: true,
     t: 'Settings',
     k: [MOD, ','],
     a: ['preferences', 'signature', 'signatures', 'undo send', 'theme'],
@@ -970,16 +952,14 @@ export const COMMANDS: Command[] = [
   },
   {
     id: 'go-to-folder',
-    never: true,
     t: 'Go to Folder…',
     k: ['←'],
     a: ['folders', 'labels', 'menu'],
     run: () => openMenu(),
   },
-  { id: 'go-to-scheduled', never: true, t: 'Go to Scheduled', a: ['send later'], run: goto('scheduled') },
+  { id: 'go-to-scheduled', t: 'Go to Scheduled', a: ['send later'], run: goto('scheduled') },
   {
     id: 'connect-calendar',
-    never: true,
     t: 'Connect Calendar',
     a: ['calendar sync', 'link calendar', 'outlook calendar', 'exchange'],
     when: () => !!B.calConnect && !S.cal.status?.connected,
@@ -1011,7 +991,6 @@ export const COMMANDS: Command[] = [
   })),
   {
     id: 'toggle-rsvp-and-done',
-    never: true,
     get t() {
       return `RSVP + Mark Done: ${SET().rsvpAndDone ? 'turn off' : 'turn on'}`;
     },
@@ -1081,16 +1060,14 @@ export const COMMANDS: Command[] = [
   },
   {
     id: 'mute',
-    never: true,
     t: 'Mute',
     a: ['ignore conversation', 'silence'],
     when: () => anyThread() && !isMuted(),
     run: () => mute(true),
   },
-  { id: 'unmute', never: true, t: 'Unmute', when: () => anyThread() && isMuted(), run: () => mute(false) },
+  { id: 'unmute', t: 'Unmute', when: () => anyThread() && isMuted(), run: () => mute(false) },
   {
     id: 'block-sender',
-    never: true,
     marked: true,
     get t() {
       const t = targets()[0];
@@ -1102,7 +1079,6 @@ export const COMMANDS: Command[] = [
   },
   {
     id: 'unblock-sender',
-    never: true,
     get t() {
       const t = targets()[0];
       return `Unblock Sender: ${t?.from.address || ''}`;
@@ -1148,7 +1124,6 @@ export const COMMANDS: Command[] = [
   },
   {
     id: 'get-me-to-zero',
-    never: true,
     t: 'Get Me To Zero',
     a: ['bulk mark done', 'bulk archive', 'inbox zero', 'clean up my inbox'],
     when: () => S.screen === 'list' && S.view !== 'done' && visible().length > 0, // in Done all is done already
@@ -1158,7 +1133,6 @@ export const COMMANDS: Command[] = [
   },
   {
     id: 'toggle-unread-only',
-    never: true,
     get t() {
       return S.unreadOnly ? 'Show All Conversations' : 'Filter Unread Conversations';
     },
@@ -1173,7 +1147,6 @@ export const COMMANDS: Command[] = [
   },
   {
     id: 'select-all',
-    never: true,
     t: 'Select All',
     k: [MOD, 'A'],
     when: () => S.screen === 'list' && visible().length > 0,
@@ -1181,7 +1154,6 @@ export const COMMANDS: Command[] = [
   },
   {
     id: 'select-all-from-here',
-    never: true,
     t: 'Select All From Here',
     k: [MOD, 'Shift', 'A'],
     when: () => S.screen === 'list' && visible().length > 0,
@@ -1189,7 +1161,6 @@ export const COMMANDS: Command[] = [
   },
   {
     id: 'expand-all',
-    never: true,
     t: 'Expand / Collapse All Messages',
     k: ['Shift', 'O'],
     when: () => S.screen === 'thread',
@@ -1197,7 +1168,6 @@ export const COMMANDS: Command[] = [
   },
   {
     id: 'expand-message',
-    never: true,
     t: 'Expand / Collapse Message',
     k: ['O'],
     when: () => S.screen === 'thread',
@@ -1205,7 +1175,6 @@ export const COMMANDS: Command[] = [
   },
   {
     id: 'load-images',
-    never: true,
     late: true,
     t: 'Load Images',
     k: ['I'],
@@ -1215,7 +1184,6 @@ export const COMMANDS: Command[] = [
   },
   ...['Sender', 'Domain'].map((w, j) => ({
     id: `always-load-images-${w.toLowerCase()}`,
-    never: true as const,
     late: true as const,
     t: `Always Load Images from ${w}`,
     a: ['images', 'remote images', 'pictures'],
@@ -1224,14 +1192,12 @@ export const COMMANDS: Command[] = [
   })),
   {
     id: 'copy-subject',
-    never: true,
     t: 'Copy Subject',
     when: anyThread,
     run: () => copy(targets()[0]?.subject || '', 'subject'),
   },
   {
     id: 'copy-recipients',
-    never: true,
     t: 'Copy Recipients',
     when: () => S.screen === 'thread' && !!focusedMsg(),
     run: () => {
@@ -1249,14 +1215,12 @@ export const COMMANDS: Command[] = [
   },
   {
     id: 'copy-message',
-    never: true,
     t: 'Copy Message Contents',
     when: () => S.screen === 'thread' && !!focusedMsg(),
     run: () => copy(focusedMsg()?.text || '', 'message'),
   },
   {
     id: 'copy-conversation',
-    never: true,
     t: 'Copy Conversation Contents',
     when: () => S.screen === 'thread' && S.msgs.length > 0,
     run: () =>
@@ -1270,7 +1234,6 @@ export const COMMANDS: Command[] = [
   },
   {
     id: 'copy-to-new-draft',
-    never: true,
     t: 'Copy Message to New Draft',
     a: ['duplicate message', 'resend'],
     when: () => S.screen === 'thread' && !!focusedMsg(),
@@ -1289,7 +1252,6 @@ export const COMMANDS: Command[] = [
   },
   {
     id: 'open-attachment',
-    never: true,
     t: 'Open Attachment',
     a: ['open file', 'download'],
     when: hasFiles,
@@ -1297,7 +1259,6 @@ export const COMMANDS: Command[] = [
   },
   {
     id: 'print',
-    never: true,
     t: 'Print',
     a: ['save as pdf', 'print to pdf', 'export to pdf'],
     when: () => S.screen === 'thread',
@@ -1306,7 +1267,6 @@ export const COMMANDS: Command[] = [
   {
     id: 'save-attachment',
     late: true,
-    never: true,
     t: 'Save Attachment',
     a: ['download', 'save file'],
     when: hasFiles,
@@ -1314,7 +1274,6 @@ export const COMMANDS: Command[] = [
   },
   {
     id: 'compose-to-sender',
-    never: true,
     get t() {
       const t = targets()[0];
       return `Compose to ${t?.from.address || ''}`;
@@ -1344,6 +1303,7 @@ export const COMMANDS: Command[] = [
     t: 'Send & Mark Done',
     a: ['send and archive'],
     when: () => !!S.composer && S.screen === 'thread',
+    inputs: schema({}), // the open draft
     run: (v) => {
       if (v) {
         needWho();
@@ -1353,7 +1313,6 @@ export const COMMANDS: Command[] = [
   },
   {
     id: 'toggle-send-and-done',
-    never: true,
     get t() {
       return `Send + Mark Done always: ${SET().sendAndDone ? 'turn off' : 'turn on'}`;
     },
@@ -1365,7 +1324,6 @@ export const COMMANDS: Command[] = [
   },
   {
     id: 'attach-files',
-    never: true,
     t: 'Attach',
     k: [MOD, 'Shift', 'A'],
     a: ['add attachment', 'file'],
@@ -1443,7 +1401,6 @@ export const COMMANDS: Command[] = [
   },
   {
     id: 'use-snippet',
-    never: true,
     t: 'Use Snippet',
     k: [';'],
     a: ['template', 'canned response', 'insert snippet'],
@@ -1451,7 +1408,6 @@ export const COMMANDS: Command[] = [
   },
   {
     id: 'create-snippet',
-    never: true,
     t: 'Create Snippet from Draft',
     a: ['save template', 'new snippet'],
     when: () => !!S.composer && !!S.composer.text.trim(),
@@ -1463,7 +1419,6 @@ export const COMMANDS: Command[] = [
   {
     id: 'save-event',
     late: true,
-    never: true,
     t: 'Save Event',
     k: [MOD, 'Enter'],
     when: () => !!S.eventForm && !S.eventForm.readOnly,
@@ -1471,7 +1426,6 @@ export const COMMANDS: Command[] = [
   },
   {
     id: 'jump-to-date',
-    never: true,
     t: 'Jump to Date',
     a: ['go to date', 'calendar day', 'open day'],
     run: () => {
@@ -1538,7 +1492,6 @@ export const COMMANDS: Command[] = [
   {
     id: 'todo-from-event',
     late: true,
-    never: true,
     t: 'Make Todo from Event',
     a: ['task'],
     when: () => !!S.eventForm,
@@ -1547,7 +1500,6 @@ export const COMMANDS: Command[] = [
   {
     id: 'save-todo',
     late: true,
-    never: true,
     t: 'Save Todo',
     k: [MOD, 'Enter'],
     when: () => !!S.todoForm,
@@ -1555,7 +1507,6 @@ export const COMMANDS: Command[] = [
   },
   {
     id: 'close-calendar',
-    never: true,
     t: 'Close Calendar',
     k: ['0'],
     when: () => S.pane === 'calendar' && !S.eventForm,
@@ -1567,14 +1518,12 @@ export const COMMANDS: Command[] = [
   },
   {
     id: 'theme-carbon',
-    never: true,
     t: 'Set Theme: Carbon',
     a: ['dark theme', 'dark mode'],
     run: () => setTheme(true),
   },
   {
     id: 'theme-light',
-    never: true,
     t: 'Set Theme: Light',
     a: ['light theme', 'light mode', 'snow'],
     run: () => setTheme(false),
@@ -1587,7 +1536,6 @@ export const COMMANDS: Command[] = [
     ] as const
   ).map(([v, l]) => ({
     id: `notifications-${v}`,
-    never: true as const,
     t: `Notifications: ${l}`,
     a: ['notification settings', 'alerts'],
     when: () => (SET().notify || 'important') !== v,
@@ -1598,7 +1546,6 @@ export const COMMANDS: Command[] = [
   })),
   {
     id: 'refresh-calendar',
-    never: true,
     t: 'Refresh Calendar',
     a: ['calendar sync'],
     when: () => !!B.calEvents,
@@ -1609,7 +1556,6 @@ export const COMMANDS: Command[] = [
   },
   {
     id: 'keyboard-shortcuts',
-    never: true,
     t: 'Keyboard Shortcuts',
     k: ['?'],
     a: ['help', 'keys'],
@@ -1620,7 +1566,6 @@ export const COMMANDS: Command[] = [
   },
   {
     id: 'sign-out',
-    never: true,
     t: 'Sign Out',
     a: ['logout', 'account'],
     when: () => !B.demo,
@@ -1636,7 +1581,6 @@ export const COMMANDS: Command[] = [
   },
   {
     id: 'leave-demo',
-    never: true,
     t: 'Leave Demo',
     when: () => !!B.demo,
     run: () => {
@@ -2252,7 +2196,6 @@ if (!DESKTOP) {
         err: c.inputs ? schemaError(c.inputs) : null,
         inputs: !!c.inputs,
         creates: !!c.creates,
-        never: !!c.never,
         marked: !!c.marked,
         target: c.inputs?.properties.target?.ref ?? null,
       })),
