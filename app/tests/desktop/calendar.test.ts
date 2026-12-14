@@ -848,6 +848,8 @@ for (const r of [
   assert.ok(sent.includes('<t:RecurringMasterItemId OccurrenceId="O1"/>'));
   await update(ms365, 'X', day as never); // one event: as before
   assert.ok(sent.includes('<t:ItemId Id="X"/>') && sent.includes('calendar:Start"'));
+  // a new time goes to every guest and the room: "changed" only reaches guests added or removed
+  assert.match(sent, /<m:UpdateItem [^>]*SendMeetingInvitationsOrCancellations="SendToAllAndSaveCopy"/);
   // a skip or move with no new rule would add to what's there: not yet, and nothing goes out
   bodies.length = 0;
   await assert.rejects(update(ms365, 'O1', { repeat: { ...weekly, skip: [L(2027, 3, 30)] } } as never, true), {
