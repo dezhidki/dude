@@ -8,7 +8,7 @@ import { completions, type Hint, matchRooms, roomLead } from '../search.ts';
 import { eventTimes, lastDay, noEnd, recentRooms, showChoices } from './calendar.ts';
 import { ensureFolders, isGmail } from './commands.ts';
 import { meAddr } from './compose.ts';
-import { B, change, fold, M, now, S, toast } from './core.ts';
+import { B, change, errText, fold, M, now, S, toast } from './core.ts';
 
 let contactList: Contact[] | null = null,
   contactsAsked = false,
@@ -259,11 +259,11 @@ export function roomSuggest(el: HTMLInputElement) {
       tm.start,
       tm.end,
       spans, // every date to come
-    ).catch((): Record<string, 'free' | 'busy'> => {
+    ).catch((e): Record<string, 'free' | 'busy'> => {
       if (lastAsk === sig) {
         lastAsk = ''; // the next change asks again
       }
-      toast('room check failed. try again.');
+      toast(`room check fail: ${errText(e)}`);
       return {};
     });
     ask.forEach((r) => {

@@ -548,7 +548,7 @@ const STEPS: [string, string, string?, number?][] = [
   ],
   [
     'room refused',
-    `__type('[data-e="when"]', 'all day'); __type('[data-e="where"]', 'u35'); return __until(() => __toast() === 'room check failed. try again.')`,
+    `__type('[data-e="when"]', 'all day'); __type('[data-e="where"]', 'u35'); return __until(() => __toast() === 'room check fail: calendar: ErrorProxyRequestNotAllowed')`,
   ],
   [
     'room refused again',
