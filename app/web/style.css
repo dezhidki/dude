@@ -1124,6 +1124,7 @@ textarea {
 .cmd li.on {
   background: var(--pal-on);
   color: var(--text);
+  box-shadow: inset 3px 0 0 var(--brand);
 }
 .cmd li .t {
   flex: 1;
@@ -1573,9 +1574,12 @@ textarea {
   color: var(--text-3);
   margin-left: 6px;
 }
-.sm-item.on,
 .sm-item:hover {
   background: var(--hover);
+}
+.sm-item.on {
+  background: var(--hi);
+  box-shadow: inset 3px 0 0 var(--brand);
 }
 .sm-keys {
   display: flex;
@@ -2115,6 +2119,9 @@ textarea {
 .sg.on,
 .sg:hover {
   background: var(--pal-on);
+}
+.sg.on {
+  box-shadow: inset 3px 0 0 var(--brand);
 }
 /* files on a draft */
 .cfiles {
