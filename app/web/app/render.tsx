@@ -725,7 +725,7 @@ const QUOTE =
 
 function splitQuote(text: string) {
   const i = (text || '').search(QUOTE);
-  return i > 0 ? [text.slice(0, i).replace(/\s+$/, ''), text.slice(i)] : [text || '', ''];
+  return i > 0 ? [text.slice(0, i).trimEnd(), text.slice(i)] : [text || '', ''];
 }
 
 const HTML_QUOTE = /gmail_quote|type="?cite|divRplyFwdMsg|appendonsend|moz-cite-prefix/i;
@@ -1085,7 +1085,7 @@ function Invite(props: { i: number }) {
 // Emails designed with their own backgrounds keep them on a white sheet; plain ones take the
 // theme's colours so text an email sets to black stays readable in the dark theme.
 const DESIGNED =
-  /bgcolor\s*=|background(?:-color)?\s*:\s*(?!\s*(?:transparent|none|inherit|initial|#fff(?:fff)?\b|white|rgba?\(\s*255\s*,\s*255\s*,\s*255))[^;"']+|background\s*=/i;
+  /bgcolor\s*=|background(?:-color)?\s*:(?!\s*(?:transparent|none|inherit|initial|#fff(?:fff)?\b|white|rgba?\(\s*255\s*,\s*255\s*,\s*255))[^;"']+|background\s*=/i;
 
 // keys pressed in an email go to the app; the frame grows to fit the email
 function frame(f: HTMLIFrameElement) {

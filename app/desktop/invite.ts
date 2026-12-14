@@ -46,7 +46,10 @@ function lines(raw: string): Line[] {
     .split(/\r?\n/)
     .filter(Boolean)
     .map((l) => {
-      const i = l.search(/:(?=(?:[^"]*"[^"]*")*[^"]*$)/); // first ":" outside quotes
+      let i = 0; // the first ":" outside quotes, in one pass: a lookahead per ":" is quadratic
+      for (let quoted = false; i < l.length && (quoted || l[i] !== ':'); i++) {
+        quoted = l[i] === '"' ? !quoted : quoted;
+      }
       const head = l.slice(0, i),
         value = l.slice(i + 1);
       const [name, ...ps] = head.split(';');

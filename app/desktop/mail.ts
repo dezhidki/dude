@@ -432,10 +432,12 @@ async function parseMsg(m: FetchMessageObject, draft = false): Promise<Msg> {
       ews = decodeURIComponent(ews);
     } catch {} // a broken %-escape: the id as written, so the conversation still opens
     inv = { ews, pending: true };
-    p.text = (p.text as string)
-      .replace(/Microsoft Outlook Web Access:\s*\S+\s*/, '')
-      .replace(/To receive meeting invitations as \.?iCalendar[\s\S]*?iCalendar format\.\s*/, '')
-      .trim();
+    const t = (p.text as string).replace(/Microsoft Outlook Web Access:\s*\S+\s*/, '');
+    // the iCalendar note, cut by its ends: a lazy [\s\S]*? rescans to the end from every start
+    const end = 'iCalendar format.',
+      a = /To receive meeting invitations as \.?iCalendar/.exec(t),
+      b = a ? t.indexOf(end, a.index + a[0].length) : -1;
+    p.text = (a && b >= 0 ? t.slice(0, a.index) + t.slice(b + end.length).trimStart() : t).trim();
   }
   // a draft's plain part is the markdown dude saved, so it stays. quoted and forwarded as shown: Outlook's text/plain part is double-spaced, its HTML is not
   const text = owa || draft || !p.html ? p.text : htmlText(p.html).trim() || p.text; // image-only HTML: the plain part stays

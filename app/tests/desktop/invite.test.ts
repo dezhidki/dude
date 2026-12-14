@@ -69,6 +69,13 @@ assert.strictEqual(
     ?.organizer?.email,
   'alice@evil.example',
 );
+// a line of colons ending in a quote is read in one pass: one rescan per colon froze dude for minutes
+const t0 = performance.now();
+parseInvite(`BEGIN:VEVENT\nUID:f\nX-A:${':'.repeat(1e5)}"\nEND:VEVENT`);
+const took = performance.now() - t0;
+assert.ok(took < 500, `${Math.round(took)} ms`);
+const quoted = parseInvite('BEGIN:VEVENT\nUID:g\nORGANIZER;CN="Doe: Jane":mailto:j@x.fi\nEND:VEVENT')?.organizer;
+assert.deepStrictEqual([quoted?.name, quoted?.email], ['Doe: Jane', 'j@x.fi']); // a ":" in quotes is not the split
 // reply
 const r = buildReply(inv, 'mika@example.edu', 'Mika Rantanen', 'maybe');
 assert.match(r, /METHOD:REPLY\r\n/);
