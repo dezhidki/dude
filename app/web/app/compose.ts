@@ -2,10 +2,9 @@
 
 import { onSettled } from 'solid-js';
 import type { Backend, Msg, OutFile, OutMsg } from '../api.ts';
-import { draftDelay, lateFileSave } from '../draft.ts';
+import { draftDelay } from '../draft.ts';
 import { edOf } from '../editor.ts';
 import { toHtml } from '../markdown.ts';
-import { quoteTail } from '../quote.ts';
 import { keptList, replyRecipients, rtaOf, rtaReplyTo, toPeople } from '../reply.ts';
 import { parseWhen } from '../when.ts';
 import { act, targets } from './actions.ts';
@@ -133,8 +132,8 @@ function loadFiles(c: Composer, m: Msg) {
         if (c.draftUid) {
           scheduleDraftSave(); // reads S.composer: only when it is still this mail's
         }
-      } else if (lateFileSave(false, c.sent, c.discarded)) {
-        void saveDraftNow(c); // left already: its saved copy lacks this file, or the save waited for it
+      } else {
+        void saveDraftNow(c); // left already: its saved copy lacks this file, or the save waited for it (not once sent or discarded)
       }
     });
     if (!r && S.composer === c) {
@@ -359,11 +358,9 @@ function quoteText(c: Composer) {
   );
 }
 
-export const quoted = (c: Composer) => quoteTail(c.quote);
-
 // The mail as it goes out. A reply's quote is wrapped as Gmail wraps it, so mail apps fold it; your own > lines and a forward's part stay in view.
 const outgoing = (c: Composer) => {
-  const q = quoted(c),
+  const q = c.quote?.trim() ? `\n\n${c.quote}` : '', // the quote box as it is now: emptied, nothing
     qh = q ? toHtml(q) : '';
   return {
     text: c.text + q,
