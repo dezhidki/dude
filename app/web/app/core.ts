@@ -278,19 +278,6 @@ export const LS = {
   },
 };
 
-// Before the rename, settings were kept under "kestrel:": move them over (once).
-try {
-  for (const k of Object.keys(localStorage)) {
-    if (k.startsWith('kestrel:')) {
-      const to = `dude:${k.slice(8)}`;
-      if (localStorage.getItem(to) === null) {
-        localStorage.setItem(to, localStorage.getItem(k) as string);
-      }
-      localStorage.removeItem(k);
-    }
-  }
-} catch {}
-
 export const DAY = 864e5;
 
 export const dayStart = (t: number) => {
