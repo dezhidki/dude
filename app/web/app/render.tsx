@@ -1365,6 +1365,15 @@ export function openCmd(mode = '') {
 // its box; the same one again only updates its list.
 export function renderLayer(fresh?: boolean) {
   const o = S.overlay;
+  if (o && !M.layerFrom) {
+    M.layerFrom = document.activeElement as HTMLElement | null;
+  } else if (!o && M.layerFrom) {
+    // closed: focus goes back where it was, or the next letter typed in a reply runs a mail key
+    if (M.layerFrom.isConnected) {
+      M.layerFrom.focus();
+    }
+    M.layerFrom = null;
+  }
   if (o?.kind !== 'file' && M.fileUrl) {
     URL.revokeObjectURL(M.fileUrl);
     M.fileUrl = null;

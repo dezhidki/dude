@@ -384,6 +384,7 @@ export interface Mem {
   draft: Composer | null;
   paneBefore: string | null;
   fileUrl: string | null;
+  layerFrom: HTMLElement | null;
   checking: boolean;
   invFor: string | null;
   g: boolean;
@@ -400,6 +401,7 @@ export const M: Mem = {
   draft: null, // a new mail left behind (C brings it back)
   paneBefore: null,
   fileUrl: null,
+  layerFrom: null, // what had focus when the palette, keys or a file opened: closing gives it back
   checking: false,
   invFor: null,
   g: false, // G pressed: the next key picks a folder

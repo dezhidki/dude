@@ -29,6 +29,12 @@ const STEPS: [string, string, string?, number?][] = [
   ['open', `__key('Enter')`, '.msg', 500],
   ['reply', `__key('r')`, '[data-c="text"]', 300],
   ['write', `__type('[data-c="text"]', 'Thursday works.')`],
+  // Esc out of the palette gives the reply box its focus back: the next letter is typed, not a mail key
+  ['palette esc', `__key('k', { ctrlKey: true })`, '.cmd input', 200],
+  [
+    'palette esc focus',
+    `__key('Escape'); if (document.activeElement !== document.querySelector('[data-c="text"]')) throw new Error('focus on ' + document.activeElement?.tagName)`,
+  ],
   // the writing box is a CodeMirror editor (editor.ts) with the box's data-c on its content element
   [
     'editor mounted',
