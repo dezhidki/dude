@@ -5,7 +5,6 @@
     "Segoe UI Emoji", "Noto Color Emoji";
   --mono: "JetBrains Mono", "DejaVu Sans Mono", ui-monospace, Menlo, Consolas, monospace;
   --page: #ffffff;
-  --list: #ffffff;
   --pane: #fcfaf7;
   --card: #f7f6f2;
   --hi: #f2f0eb;
@@ -18,17 +17,24 @@
   --link: #1a5fa8;
   --text-m: #57554f;
   --text-h: #141413;
-  --bar: #4d7c0f;
-  --dot: #4d7c0f;
   --brand: #4d7c0f;
+  --danger: #b3261e;
+  --star: #9a6c00;
   --pal: #ffffff;
   --pal-on: #f2f0eb;
   --key: #f2f0eb;
   --ev: #dbe8f8;
   --ev-bar: #3b7ddd;
+  --ev-text: #143a6b;
   --ev-away: #e2d3f3;
   --ev-elsewhere: #c9e8e2;
   --now: #e5534b;
+  /* file types and todo labels: doc, sheet, picture, slides, pdf */
+  --hue-0: #1f5fae;
+  --hue-1: #1a7f37;
+  --hue-2: #7a3fbf;
+  --hue-3: #a14e00;
+  --hue-4: #b42318;
   /* code in the writing box; AA (4.85:1 or more) on --card */
   --hl-kw: #a626a4;
   --hl-str: #38721c;
@@ -43,7 +49,6 @@
 }
 :root.carbon {
   --page: #000;
-  --list: #000;
   --pane: #070707;
   --card: #0e0e0e;
   --hi: #171717;
@@ -56,16 +61,22 @@
   --link: #7cc0ff;
   --text-m: rgba(255, 255, 255, 0.7);
   --text-h: rgba(255, 255, 255, 0.96);
-  --bar: #c8f135;
-  --dot: #c8f135;
   --brand: #c8f135;
+  --danger: #ff6b61;
+  --star: #f2b600;
   --pal: #0c0c0c;
   --pal-on: #1b1b1b;
   --key: #1f1f1f;
   --ev: #1d2a0b;
   --ev-bar: #c8f135;
+  --ev-text: #e6ffa8;
   --ev-away: #35254a;
   --ev-elsewhere: #143a35;
+  --hue-0: #79b8ff;
+  --hue-1: #56d364;
+  --hue-2: #d2a8ff;
+  --hue-3: #ffa657;
+  --hue-4: #ff7b72;
   --hl-kw: #c678dd;
   --hl-str: #98c379;
   --hl-num: #d19a66;
@@ -151,7 +162,7 @@ textarea {
   border-radius: 4px;
   background: var(--brand);
   display: block;
-  color: #000;
+  color: var(--page);
   font: 800 24px / 34px var(--mono);
   text-align: center;
 }
@@ -173,7 +184,7 @@ textarea {
   height: 42px;
   border-radius: 2px;
   background: var(--brand);
-  color: #000;
+  color: var(--page);
   font: 700 15px / 1 var(--mono);
   text-transform: lowercase;
 }
@@ -223,12 +234,12 @@ textarea {
 .shell {
   display: flex;
   height: 100%;
-  background: var(--list);
+  background: var(--page);
 }
 .rail {
   width: 40px;
   flex-shrink: 0;
-  background: var(--list);
+  background: var(--page);
   border-right: 1px solid var(--line);
   display: flex;
   flex-direction: column;
@@ -351,7 +362,7 @@ textarea {
   top: 0;
   bottom: 0;
   width: 3px;
-  background: var(--bar);
+  background: var(--brand);
   border-radius: 2px 0 0 2px;
 }
 .row .st {
@@ -367,14 +378,14 @@ textarea {
   width: 5px;
   height: 5px;
   border-radius: 50%;
-  background: var(--dot);
+  background: var(--brand);
 }
 .row.picked .st::after {
   content: "✓";
   width: auto;
   height: auto;
   background: none;
-  color: var(--bar);
+  color: var(--brand);
   font-weight: 700;
 }
 .row .from {
@@ -436,7 +447,7 @@ textarea {
   color: var(--text);
 }
 .row .star {
-  color: #9a6c00;
+  color: var(--star);
   margin-right: 6px;
 }
 .row .cnt {
@@ -480,7 +491,7 @@ textarea {
   position: sticky;
   top: 0;
   z-index: 2;
-  background: var(--list);
+  background: var(--page);
 }
 .back {
   position: absolute;
@@ -526,7 +537,7 @@ textarea {
 }
 .msg.focus {
   background: var(--card);
-  box-shadow: inset 3px 0 0 var(--bar);
+  box-shadow: inset 3px 0 0 var(--brand);
 }
 .mrow {
   display: flex;
@@ -689,7 +700,7 @@ textarea {
   margin-top: 8px;
 }
 .thread .msg + .composer {
-  box-shadow: inset 3px 0 0 var(--bar);
+  box-shadow: inset 3px 0 0 var(--brand);
 }
 .crow {
   display: flex;
@@ -768,7 +779,7 @@ textarea {
   background: none;
   font: 400 17px / 24px var(--sans);
   color: var(--text);
-  box-shadow: inset 3px 0 0 var(--bar);
+  box-shadow: inset 3px 0 0 var(--brand);
   margin-left: -16px;
   padding-left: 16px;
   height: 32px;
@@ -814,7 +825,7 @@ textarea {
   display: block;
   width: 100%;
   border: 0;
-  border-bottom: 2px solid var(--bar);
+  border-bottom: 2px solid var(--brand);
   outline: none;
   background: none;
   font: 400 17px / 24px var(--sans);
@@ -865,7 +876,7 @@ textarea {
   letter-spacing: 0.02em;
 }
 .evbtns button.save {
-  background: var(--bar);
+  background: var(--brand);
   color: #141413;
   padding: 8px 12px;
   border-radius: 2px;
@@ -1008,7 +1019,7 @@ textarea {
   overflow: hidden;
 }
 :root:not(.carbon) .cal-ev {
-  color: #143a6b;
+  color: var(--ev-text);
   box-shadow: inset 3px 0 0 var(--ev-bar);
 }
 .cal-ev b {
@@ -1058,7 +1069,7 @@ textarea {
   display: flex;
   height: 32px;
   margin: 24px 0 24px;
-  box-shadow: inset 3px 0 0 var(--bar);
+  box-shadow: inset 3px 0 0 var(--brand);
   padding: 0 36px;
 }
 .cmd-in input {
@@ -1309,7 +1320,7 @@ textarea {
     bottom: 0;
     height: 56px;
     z-index: 26;
-    background: var(--list);
+    background: var(--page);
     border-top: 1px solid var(--line);
   }
   .tabbar button {
@@ -1598,7 +1609,7 @@ textarea {
   outline: none;
 }
 .settings .field:focus {
-  border-color: var(--bar);
+  border-color: var(--brand);
 }
 .seg {
   display: inline-flex;
@@ -1704,7 +1715,7 @@ textarea {
   font-size: 11px;
 }
 :root.carbon .cal-ev {
-  color: #e6ffa8;
+  color: var(--ev-text);
 }
 :root.carbon .body iframe.paper {
   filter: brightness(0.92);
@@ -1716,22 +1727,11 @@ body.on-signin {
   background: var(--page);
   font-family: var(--mono);
 }
-:root:not(.carbon) .logo-mark,
-:root:not(.carbon) .btn-main {
-  color: #fff;
-}
 
 /* ================= contrast pass (WCAG AA: text at least 4.5:1, large text 3:1) ================= */
-:root.carbon .row .star {
-  color: #f2b600;
-}
 .dr,
 .draftrow .nm.dr {
-  color: #b3261e;
-}
-:root.carbon .dr,
-:root.carbon .draftrow .nm.dr {
-  color: #ff6b61;
+  color: var(--danger);
 }
 ::placeholder {
   color: var(--text-3);
@@ -1816,38 +1816,23 @@ body.on-signin {
   color: var(--text);
   background: var(--hover);
 }
-.att-type.t-pdf {
-  color: #ff7b72;
-}
 .att-type.t-doc {
-  color: #79b8ff;
+  color: var(--hue-0);
 }
 .att-type.t-sheet {
-  color: #56d364;
-}
-.att-type.t-slide {
-  color: #ffa657;
+  color: var(--hue-1);
 }
 .att-type.t-img {
-  color: #d2a8ff;
+  color: var(--hue-2);
+}
+.att-type.t-slide {
+  color: var(--hue-3);
+}
+.att-type.t-pdf {
+  color: var(--hue-4);
 }
 .att-type.t-cal {
   color: var(--brand);
-}
-:root:not(.carbon) .att-type.t-pdf {
-  color: #b42318;
-}
-:root:not(.carbon) .att-type.t-doc {
-  color: #1f5fae;
-}
-:root:not(.carbon) .att-type.t-sheet {
-  color: #1a7f37;
-}
-:root:not(.carbon) .att-type.t-slide {
-  color: #a14e00;
-}
-:root:not(.carbon) .att-type.t-img {
-  color: #7a3fbf;
 }
 .row.with-atts {
   height: 68px;
@@ -2636,10 +2621,7 @@ body.on-signin {
 .tb-ring.on {
   background: var(--brand);
   border-color: var(--brand);
-  color: #fff;
-}
-:root.carbon .tb-ring.on {
-  color: #000;
+  color: var(--page);
 }
 /* a todo: on --card, no border, the bar when picked */
 .tb-card {
@@ -2660,7 +2642,7 @@ body.on-signin {
 }
 .tb-card.sel {
   background: var(--hi);
-  box-shadow: inset 3px 0 0 var(--bar);
+  box-shadow: inset 3px 0 0 var(--brand);
 }
 .tb-card .t {
   font: 13px / 18px var(--sans);
@@ -2728,34 +2710,19 @@ body.on-signin {
   flex-shrink: 0;
 }
 .tb-lb .c0 {
-  background: #1f5fae;
+  background: var(--hue-0);
 }
 .tb-lb .c1 {
-  background: #1a7f37;
+  background: var(--hue-1);
 }
 .tb-lb .c2 {
-  background: #7a3fbf;
+  background: var(--hue-2);
 }
 .tb-lb .c3 {
-  background: #a14e00;
+  background: var(--hue-3);
 }
 .tb-lb .c4 {
-  background: #b42318;
-}
-:root.carbon .tb-lb .c0 {
-  background: #79b8ff;
-}
-:root.carbon .tb-lb .c1 {
-  background: #56d364;
-}
-:root.carbon .tb-lb .c2 {
-  background: #d2a8ff;
-}
-:root.carbon .tb-lb .c3 {
-  background: #ffa657;
-}
-:root.carbon .tb-lb .c4 {
-  background: #ff7b72;
+  background: var(--hue-4);
 }
 /* an event as a card, in the calendar's fills */
 .tb-ev {
@@ -2765,14 +2732,13 @@ body.on-signin {
   padding: 5px 10px 6px 9px;
   border-radius: var(--r-s);
   background: var(--ev);
-  color: #e6ffa8;
+  color: var(--ev-text);
   font-size: 12px;
   line-height: 16px;
   cursor: pointer;
   border: 1px solid transparent;
 }
 :root:not(.carbon) .tb-ev:not(.local, .pending, .inv) {
-  color: #143a6b;
   box-shadow: inset 3px 0 0 var(--ev-bar);
 }
 .tb-ev b {
@@ -2818,7 +2784,7 @@ body.on-signin {
 }
 /* the event open in the pane */
 .tb-ev.sel {
-  outline: 2px solid var(--bar);
+  outline: 2px solid var(--brand);
   outline-offset: 1px;
 }
 /* quick add at the foot of a day's todos (not on days gone by): a bar-marked field, no box */
@@ -2845,7 +2811,7 @@ body.on-signin {
   border: 0;
   outline: none;
   background: none;
-  box-shadow: inset 3px 0 0 var(--bar);
+  box-shadow: inset 3px 0 0 var(--brand);
   padding: 0 0 0 12px;
   font: 13px var(--sans);
   color: var(--text);
@@ -2929,11 +2895,11 @@ body.on-signin {
     position: sticky;
     top: 0;
     z-index: 1;
-    background: var(--list);
+    background: var(--page);
     padding: 10px 16px 8px;
   }
   .tb-col.today .tb-dh {
-    background: color-mix(in srgb, var(--brand) 4%, var(--list));
+    background: color-mix(in srgb, var(--brand) 4%, var(--page));
   }
   .tb-col.someday .tb-dh {
     background: var(--pane);
