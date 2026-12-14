@@ -1347,6 +1347,16 @@ const STEPS: [string, string, string?, number?][] = [
     undefined,
     0,
   ],
+  // in Done: Mute keeps a mail done, a plan step's Mark Done does nothing, and E puts it back in the inbox
+  ['done view', `document.activeElement?.blur(); __key('Escape'); __key('g'); __key('e')`, '.row', 400],
+  ['done view mute', `window.__n = document.querySelectorAll('.row').length; return __cmd('Mute')`, undefined, 400],
+  [
+    'done view stays',
+    `if (document.querySelectorAll('.row').length !== __n) throw new Error('mute took it out of Done'); const id = __S.threads[0].id; return __run('mark-done', { target: id }).then(() => { if (!__S.threads.some((t) => t.id === id)) throw new Error('mark done took it out of Done'); __key('e'); })`,
+    undefined,
+    400,
+  ],
+  ['done view e', `if (document.querySelectorAll('.row').length !== __n - 1) throw new Error('e left it in Done')`],
 ];
 
 const HELPERS = `

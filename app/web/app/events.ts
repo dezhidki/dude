@@ -5,7 +5,7 @@ import type { Answer, Provider, ShowAs } from '../api.ts';
 import { DemoBackend } from '../demo.ts';
 import { dropsRoom } from '../search.ts';
 import { dayKey } from '../todos.ts';
-import { act, closeSearch, openSearch, pick, runSearch, switchSplit, toggle, undo } from './actions.ts';
+import { act, closeSearch, openSearch, pick, runSearch, switchSplit, toggle, toggleDone, undo } from './actions.ts';
 import {
   answerEvent,
   calToday,
@@ -184,9 +184,9 @@ export const ACTIONS = {
   cmd: () => openPalette(),
   search: () => openSearch(),
   compose: () => startCompose('new'),
-  'row-done': () => act('done'),
+  'row-done': () => toggleDone(),
   'row-remind': () => openWhen('remind'),
-  done: () => act('done'),
+  done: () => toggleDone(),
   remind: () => openWhen('remind'),
   later: () => openWhen('later'),
   showcc: () => {
@@ -721,7 +721,7 @@ function onKey(e: KeyboardEvent) {
         }
         return true;
       case 'e':
-        void act('done');
+        void toggleDone();
         return true;
       case 'E':
         void act('undone');

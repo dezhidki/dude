@@ -48,11 +48,8 @@ export function targets(): Conv[] {
 }
 
 export async function act(action: Action, list = targets(), quiet = false, folder?: string) {
-  if (!list.length) {
-    return;
-  }
-  if (action === 'done' && S.view === 'done') {
-    action = 'undone';
+  if (!list.length || (action === 'done' && S.view === 'done')) {
+    return; // done in Done: it is done already
   }
   const removes = REMOVES.has(action) && !(action === 'undone' && S.view === 'inbox');
   if (removes) {
@@ -151,6 +148,9 @@ export async function undo() {
   toast('undone.');
   void load(S.view, true);
 }
+
+/** E, the done buttons and the palette's Mark Done: in the Done view it puts the mail back in the inbox */
+export const toggleDone = () => act(S.view === 'done' ? 'undone' : 'done');
 
 export function toggle(kind: 'star' | 'read') {
   const t = targets()[0];

@@ -25,7 +25,7 @@ import {
 import { everyText, type Series } from '../repeat.ts';
 import { addLabel, dayKey, keepTicks, mailRef, normLabel, type Todo } from '../todos.ts';
 import { parseWhen } from '../when.ts';
-import { act, openSearch, pick, switchSplit, targets, toggle, undo } from './actions.ts';
+import { act, openSearch, pick, switchSplit, targets, toggle, toggleDone, undo } from './actions.ts';
 import {
   answerEvent,
   answerInvite,
@@ -436,11 +436,7 @@ export const COMMANDS: Command[] = [
     a: ['archive'],
     when: anyThread,
     inputs: onMail(),
-    run: (v) => {
-      const list = mails(v);
-      // a plan step in the Done view: it is done already, and act would flip it back
-      return v && S.view === 'done' ? undefined : act('done', list);
-    },
+    run: (v) => (v ? act('done', mails(v)) : toggleDone()),
   },
   {
     id: 'remind-me',
@@ -1066,7 +1062,7 @@ export const COMMANDS: Command[] = [
       if (!a) {
         return fileTo(list, v.folder as string, 'move');
       }
-      return a === 'done' && S.view === 'done' ? undefined : act(a, list); // as Mark Done
+      return act(a, list);
     },
   },
   {
