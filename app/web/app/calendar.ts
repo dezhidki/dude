@@ -195,6 +195,11 @@ export function eventTimes(f: EventForm): {
   allDay: boolean;
   repeat?: Repeat;
 } {
+  const kept = f.whole?.repeat;
+  if (kept && f.start != null && !whenChanged(f)) {
+    // Edit Series on a rule every … can't say: its first time and its rule, as loaded
+    return { ok: true, start: f.start, end: f.end ?? f.start, allDay: !!f.allDay, repeat: kept };
+  }
   if (isEvery(f.when)) {
     const s = parseEvery(f.when, new Date(now()));
     return s ? { ok: true, ...s } : { ...eventTimes({ ...f, when: '' }), ok: false };
@@ -565,7 +570,7 @@ export async function openSeries() {
       id,
       server: true,
       series,
-      whole: { whenWas: when, elsewhere: !every },
+      whole: { whenWas: when, elsewhere: !every, repeat: (!every && s.repeat) || undefined },
       title: s.title === '(no title)' ? '' : s.title, // the server's stand-in for none: never saved as the title
       when,
       start: s.start,

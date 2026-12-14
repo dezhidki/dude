@@ -18,6 +18,7 @@ import type {
   OutMsg,
   Person,
   Provider,
+  Repeat,
   ShowAs,
   Thread,
 } from '../api.ts';
@@ -133,8 +134,8 @@ export interface EventForm {
   roomWas?: Guest;
   /** the series this occurrence belongs to */
   series?: string;
-  /** the form changes the whole series: when as loaded; elsewhere: a rule every … can't say */
-  whole?: { whenWas: string; elsewhere: boolean };
+  /** the form changes the whole series: when as loaded; elsewhere: a rule every … can't say, kept as repeat */
+  whole?: { whenWas: string; elsewhere: boolean; repeat?: Repeat };
 }
 
 /** a todo open in the right pane: what's typed, and the day it had (orig) when it was opened */

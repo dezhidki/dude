@@ -239,9 +239,12 @@ export function roomSuggest(el: HTMLInputElement) {
       .map((h) => ('insert' in h ? h.room?.address : h.address))
       .sort()
       .join();
-  const spans = tm.repeat
-    ? occurrences({ start: tm.start, end: tm.end, allDay: tm.allDay, repeat: tm.repeat }).filter((o) => o.end > now())
-    : undefined; // every date still to come; past ones don't count
+  const spans =
+    tm.repeat && !noEnd(tm.repeat)
+      ? occurrences({ start: tm.start, end: tm.end, allDay: tm.allDay, repeat: tm.repeat }, Infinity).filter(
+          (o) => o.end > now(),
+        )
+      : undefined; // every date still to come; past ones don't count
   const asking = shown.filter((r) => r.address.toLowerCase() !== was),
     ask = asking.filter((r) => !roomFree.has(key(r))),
     sig = `${addrs(asking)}|${tm.start}|${tm.end}|${rule}`,

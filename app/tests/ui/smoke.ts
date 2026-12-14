@@ -653,6 +653,21 @@ const STEPS: [string, string, string?, number?][] = [
     '.wk-dh.today',
     300,
   ],
+  // a room on it is refused as on a series written here: the rule, kept as loaded, has no end
+  ...editSeries('series elsewhere room', TEAM),
+  ['series elsewhere room list', `__type('[data-e="where"]', 'u357')`, '.evform .sugg .sg', 300],
+  [
+    'series elsewhere room save',
+    `__key('ArrowDown'); __key('Enter'); if (!document.querySelector('.evroom')) throw new Error('no room line'); window.__seriesUpdate = null; __key('Enter', { ctrlKey: true }); if (__toast() !== 'room no book a series with no end. give until or times.') throw new Error('toast: ' + __toast())`,
+    '[data-e="title"]',
+    300,
+  ],
+  [
+    'series elsewhere room refused',
+    `if (window.__seriesUpdate) throw new Error('sent: ' + JSON.stringify(window.__seriesUpdate)); __key('Escape')`,
+    undefined,
+    300,
+  ],
   // a room on a series: free/busy over every date (the demo's U357 is taken on a series); a series with no end: refused
   ['series room form', `__key('b')`, '[data-e="title"]', 300],
   [
