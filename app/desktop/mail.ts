@@ -427,7 +427,11 @@ async function parseMsg(m: FetchMessageObject, draft = false): Promise<Msg> {
       p.text || '',
     );
   if (owa) {
-    inv = { ews: decodeURIComponent(owa[1]), pending: true };
+    let ews = owa[1];
+    try {
+      ews = decodeURIComponent(ews);
+    } catch {} // a broken %-escape: the id as written, so the conversation still opens
+    inv = { ews, pending: true };
     p.text = (p.text as string)
       .replace(/Microsoft Outlook Web Access:\s*\S+\s*/, '')
       .replace(/To receive meeting invitations as \.?iCalendar[\s\S]*?iCalendar format\.\s*/, '')

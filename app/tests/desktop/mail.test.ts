@@ -365,6 +365,17 @@ dl.source = Buffer.from(appended.at(-1) as string);
 boxes.Drafts.push(dl);
 const dlT = { folder: 'Drafts', uids: [71] } as unknown as Thread;
 assert.strictEqual((await mail.thread(outlook, dlT, { peek: true }))[0].text.trim(), longText);
+// an OWA line with a broken %-escape: the conversation still opens, the line and its iCalendar note are gone
+reset();
+const owa = msg(81, 'Owa mail', maya, NOW);
+owa.source = Buffer.from(
+  'From: a@x\r\nTo: b@x\r\nSubject: t\r\n\r\nMeet me.\r\n\r\nMicrosoft Outlook Web Access: https://outlook.office365.com/owa/?itemid=%E0%A4%A&exvsurl=1\r\nTo receive meeting invitations as iCalendar files, set iCalendar format.\r\n',
+);
+boxes.INBOX.push(owa);
+const owaT = (await mail.search(outlook, 'Owa mail')).find((t) => t.subject === 'Owa mail') as Thread;
+const [om] = await mail.thread(outlook, owaT, { peek: true });
+assert.strictEqual(om.text, 'Meet me.');
+assert.deepStrictEqual(om.invite, { ews: '%E0%A4%A', pending: true }); // as written: the calendar then can't find it
 // an answer by mail goes to one organiser address, never to a list
 const party2 = { uid: 'p', title: 'Party', start: at10, end: at10 + 36e5, organizer: { name: 'A', email: 'a@x.fi' } };
 await mail.rsvp(outlook, party2 as Invite, 'yes');
