@@ -396,8 +396,11 @@ function logError(where: string, e: unknown) {
   );
 }
 
+// handlers by a name the window sends
+const byName = handlers as Record<string, Fn | undefined>;
+
 async function run(name: string, args: unknown[]) {
-  const h = (handlers as unknown as Record<string, Fn>)[name] as Fn;
+  const h = byName[name] as Fn;
   try {
     return await h(...args);
   } catch (e) {
@@ -503,7 +506,7 @@ ipcMain.handle('mail', async (e, name: string, ...args: unknown[]) => {
   if (e.sender !== win?.webContents) {
     throw new Error('refused');
   }
-  if (!(handlers as unknown as Record<string, Fn | undefined>)[name]) {
+  if (!byName[name]) {
     throw new Error(`unknown call ${name}`);
   }
   return run(name, args);

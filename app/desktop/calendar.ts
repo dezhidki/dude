@@ -441,7 +441,7 @@ export function parseEws(xml: string): CalEvent[] {
 
 // What dude shows of a Google event: an all-day date is its local midnight; anything not free is busy.
 const gShown = (e: GEvent) => {
-  const at = (t?: GTime) => Date.parse((t && (t.dateTime || `${t.date}T00:00:00`)) || (0 as unknown as string));
+  const at = (t?: GTime) => Date.parse(t ? t.dateTime || `${t.date}T00:00:00` : '0'); // no time: '0' reads as 2000-01-01
   return {
     title: e.summary || '(no title)',
     where: e.location || '',

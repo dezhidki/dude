@@ -102,10 +102,11 @@ export function searchSuggest(el: HTMLInputElement) {
   // people the index knows, after the local list (as suggest() does with B.people)
   const m = /(?:^|\s)-?(from|to|cc|bcc):"?([^\s"]*)$/i.exec(el.value.slice(0, pos));
   clearTimeout(suggTimer);
-  if (B.indexPeople && m?.[2]) {
-    const [, op, who] = m as unknown as [string, string, string];
+  const indexPeople = B.indexPeople;
+  if (indexPeople && m?.[2]) {
+    const [, op, who] = m;
     suggTimer = setTimeout(async () => {
-      const more = await (B.indexPeople as NonNullable<typeof B.indexPeople>)(who).catch((): Person[] => []);
+      const more = await indexPeople(who).catch((): Person[] => []);
       const sg = S.sugg;
       if (document.activeElement !== el || !sg || sg.el !== el || sg.start !== r.start) {
         return;
@@ -154,9 +155,10 @@ export function suggest(el: HTMLInputElement | HTMLTextAreaElement) {
   const local = matchPeople(tok);
   offer(local);
   clearTimeout(suggTimer);
-  if (B.people && tok.length >= 3) {
+  const people = B.people;
+  if (people && tok.length >= 3) {
     suggTimer = setTimeout(async () => {
-      const more = await (B.people as NonNullable<typeof B.people>)(tok).catch((): Person[] => []);
+      const more = await people(tok).catch((): Person[] => []);
       if (document.activeElement !== el || el.value.slice(start, el.selectionStart as number).trim() !== tok) {
         return;
       }
