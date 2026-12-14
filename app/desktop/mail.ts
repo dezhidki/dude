@@ -14,7 +14,7 @@ import {
   type MessageEnvelopeObject,
   type SearchObject,
 } from 'imapflow';
-import { type AddressObject, type Attachment, simpleParser } from 'mailparser';
+import { type AddressObject, type Attachment, type ParsedMail, simpleParser } from 'mailparser';
 import nodemailer from 'nodemailer';
 import MailComposer from 'nodemailer/lib/mail-composer/index.js';
 import type { Action, Answer, Contact, EventInput, Folder, Invite, Msg, OutMsg, Thread } from '../web/api.ts';
@@ -457,6 +457,7 @@ async function parseMsg(m: FetchMessageObject, draft = false): Promise<Msg> {
     subject: p.subject || '',
     date: (p.date || new Date()).getTime(),
     from: addr(p.from?.value)[0] || { name: '', address: '' },
+    oddFrom: oddFrom(p),
     to: addr((p.to as AddressObject | undefined)?.value),
     cc: addr((p.cc as AddressObject | undefined)?.value),
     replyTo: p.replyTo ? addr(p.replyTo.value) : undefined,
@@ -471,6 +472,22 @@ async function parseMsg(m: FetchMessageObject, draft = false): Promise<Msg> {
       .filter(listed)
       .map((a) => ({ filename: a.filename || 'attachment', size: a.size, type: a.contentType || '' })),
   };
+}
+
+// From must be one line holding one plain address. mailparser tidies a second line, a list, a comment or a route
+// down to one address, and the server's sender check may have read another one: such a mail never counts for
+// "always from". Each pattern stops at a character the one before it can't take, so a long line is read once.
+function oddFrom(p: ParsedMail): boolean {
+  const [one, more] = p.headerLines.filter((h) => h.key === 'from');
+  const v =
+    one && !more
+      ? one.line
+          .replace(/\r?\n[ \t]+/g, ' ')
+          .replace(/^from:/i, '')
+          .trim()
+      : '';
+  const a = /^(?:"[^"\\]*"\s*|[^"<>@(),;:\\]*)<([^<>]*)>$/.exec(v)?.[1] ?? v; // Name <address>
+  return !/^[^\s"<>@(),;:\\[\]]+@[^\s"<>@(),;:\\[\]]+$/.test(a);
 }
 
 // a mail's files as the window lists them, in order: not its inline pictures

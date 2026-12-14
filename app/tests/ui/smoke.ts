@@ -1025,12 +1025,12 @@ const STEPS: [string, string, string?, number?][] = [
     '.row',
     300,
   ],
-  // only a plain From counts for "always from": a@evil@weeklybyte.example is not from weeklybyte.example;
-  // http images never load, so they get no bar
+  // only a plain From counts for "always from": a@evil@weeklybyte.example is not from weeklybyte.example, nor is
+  // a From that desktop marks odd (two From lines, a list, a comment, a route); http images never load, so no bar
   ['images odd list', `if (__S.screen === 'thread') __key('Escape')`, '.row', 300],
   [
     'images odd',
-    `window.__thr = __demo.thread; __demo.thread = async (t) => { const l = await __thr(t), m = l.find((x) => x.html?.includes('weeklybyte')); return m ? [{ ...m, messageId: '<w@x>' }, { ...m, id: m.id + '.o', messageId: '<o@x>', date: m.date + 1, from: { name: 'Odd', address: 'evil@attacker.example@weeklybyte.example' } }, { ...m, id: m.id + '.h', messageId: '<h@x>', date: m.date + 2, html: '<p>old news.</p><img src="http://weeklybyte.example/p.gif">' }, { ...m, id: m.id + '.t', messageId: '<w@x>', date: m.date + 3 }, { ...m, id: m.id + '.d', uid: 98, folder: 'drafts', draft: true, messageId: '<d98@x>', date: m.date + 4, html: null, text: 'a draft.' }] : l; }; [...document.querySelectorAll('.row')].find((r) => r.textContent.includes('keyboard tricks')).click()`,
+    `window.__thr = __demo.thread; __demo.thread = async (t) => { const l = await __thr(t), m = l.find((x) => x.html?.includes('weeklybyte')); return m ? [{ ...m, messageId: '<w@x>' }, { ...m, id: m.id + '.o', messageId: '<o@x>', date: m.date + 1, from: { name: 'Odd', address: 'evil@attacker.example@weeklybyte.example' } }, { ...m, id: m.id + '.f', messageId: '<f@x>', date: m.date + 2, from: { name: 'Bob', address: 'bob@weeklybyte.example' }, oddFrom: true }, { ...m, id: m.id + '.h', messageId: '<h@x>', date: m.date + 3, html: '<p>old news.</p><img src="http://weeklybyte.example/p.gif">' }, { ...m, id: m.id + '.t', messageId: '<w@x>', date: m.date + 4 }, { ...m, id: m.id + '.d', uid: 98, folder: 'drafts', draft: true, messageId: '<d98@x>', date: m.date + 5, html: null, text: 'a draft.' }] : l; }; [...document.querySelectorAll('.row')].find((r) => r.textContent.includes('keyboard tricks')).click()`,
     '[data-m="1"]',
     600,
   ],
@@ -1040,17 +1040,17 @@ const STEPS: [string, string, string?, number?][] = [
   ['images odd i', `__key('i')`, undefined, 300],
   [
     'images odd twin',
-    `if (document.querySelector('[data-m="3"] .imgbar')) throw new Error('I on a draft showed no mail'); if (!document.querySelector('[data-m="0"] .imgbar')) throw new Error('showing a mail showed another with its Message-ID')`,
+    `if (document.querySelector('[data-m="4"] .imgbar')) throw new Error('I on a draft showed no mail'); if (!document.querySelector('[data-m="0"] .imgbar')) throw new Error('showing a mail showed another with its Message-ID')`,
   ],
   [
     'images odd always',
-    `const o = document.querySelector('[data-m="1"]'); if (!o.querySelector('.imgbar') || o.querySelector('[data-imgfrom]')) throw new Error('always offered for an odd From'); const h = document.querySelector('[data-m="2"]'); if (!h?.matches('.open')) throw new Error('http mail not open'); if (h.querySelector('.imgbar')) throw new Error('a bar for http images, which never load'); __click('[data-m="0"] [data-imgfrom="weeklybyte.example"]')`,
+    `for (const i of [1, 2]) { const o = document.querySelector('[data-m="' + i + '"]'); if (!o.querySelector('.imgbar') || o.querySelector('[data-imgfrom]')) throw new Error('always offered for an odd From: ' + i); } const h = document.querySelector('[data-m="3"]'); if (!h?.matches('.open')) throw new Error('http mail not open'); if (h.querySelector('.imgbar')) throw new Error('a bar for http images, which never load'); __click('[data-m="0"] [data-imgfrom="weeklybyte.example"]')`,
     undefined,
     300,
   ],
   [
     'images odd kept off',
-    `if (document.querySelector('[data-m="0"] .imgbar')) throw new Error('always did not show the mail'); if (!document.querySelector('[data-m="1"] .imgbar')) throw new Error('a@evil@weeklybyte.example counted as weeklybyte.example'); __key(',', { ctrlKey: true })`,
+    `if (document.querySelector('[data-m="0"] .imgbar')) throw new Error('always did not show the mail'); if (!document.querySelector('[data-m="1"] .imgbar')) throw new Error('a@evil@weeklybyte.example counted as weeklybyte.example'); if (!document.querySelector('[data-m="2"] .imgbar')) throw new Error('an odd From counted as weeklybyte.example'); __key(',', { ctrlKey: true })`,
     '[data-rmimages="weeklybyte.example"]',
     300,
   ],

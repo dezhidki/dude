@@ -340,11 +340,11 @@ const REMOTE = /\b(?:src|srcset|background)\s*=\s*["']?https:|url\(\s*(?:["']|&q
 // by where the server keeps it: the sender writes the Message-ID, and could copy one you showed
 const msgId = (m: Mail1) => `${m.folder}:${m.id}`;
 
-/** whom "always" can name for a mail: its sender and the sender's domain. Only a plain address counts: servers
- * read a@evil@x.com or "a@evil"@x.com their own ways, so neither is from x.com. */
+/** whom "always" can name for a mail: its sender and the sender's domain. Only a plain address in a plain From
+ * counts: servers read a@evil@x.com, "a@evil"@x.com, a second From or a list their own ways, so none is from x.com. */
 export function imagesFrom(m: Mail1 | null | undefined): string[] {
   const a = (m?.from?.address || '').toLowerCase();
-  return /^[^@\s"<>,;]+@[^@\s"<>,;]+$/.test(a) ? [a, a.slice(a.indexOf('@') + 1)] : [];
+  return !m?.oddFrom && /^[^@\s"<>,;]+@[^@\s"<>,;]+$/.test(a) ? [a, a.slice(a.indexOf('@') + 1)] : [];
 }
 
 export const imagesOn = (m: Mail1) =>

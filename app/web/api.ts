@@ -109,6 +109,8 @@ export interface Msg {
   subject: string;
   date: number;
   from: Person;
+  /** the From header is not one plain address (two lines, a list, a comment, a route): no "always from" for it */
+  oddFrom?: boolean;
   to: Person[];
   /** the demo leaves out cc, html and invite when there are none */
   cc?: Person[];

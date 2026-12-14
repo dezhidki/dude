@@ -399,4 +399,40 @@ assert.deepStrictEqual(
 for (const [i, body] of ['one', 'two'].entries()) {
   assert.strictEqual((await mail.attachment(outlook, 'INBOX', 91, 'scan.pdf', i)).content.toString(), body);
 }
+// a From mailparser tidies to one address (a list, a second line, a comment, a route) is odd: no "always from" for it
+const froms = [
+  ['From: bob@x.com', false],
+  ['From: Bob <bob@x.com>', false],
+  ['From: "Doe, Jane" <jane@x.com>', false],
+  ['From: =?utf-8?q?J=C3=B6rg?=\r\n <jorg@x.com>', false],
+  ['From: bob@x.com, evil@attacker.example', true],
+  ['From: bob@x.com;evil@attacker.example', true],
+  ['From: bob@x.com\r\nFrom: evil@attacker.example', true],
+  ['From: <@attacker.example:bob@x.com>', true],
+  ['From: bob(evil@attacker.example)@x.com', true],
+  ['From: bob@(attacker.example)x.com', true],
+  ['From: bob@x.com (evil@attacker.example)', true],
+  ['From: x.com: bob@x.com;', true],
+  ['From: evil@attacker.example <bob@x.com>', true],
+] as const;
+reset();
+for (const [i, [from]] of froms.entries()) {
+  const f = msg(100 + i, 'From mail', maya, NOW);
+  f.source = Buffer.from(`${from}\r\nSubject: t\r\n\r\nhi`);
+  boxes.INBOX.push(f);
+}
+const fromT = { folder: 'INBOX', uids: froms.map((_, i) => 100 + i) } as unknown as Thread;
+const fm = await mail.thread(outlook, fromT, { peek: true });
+for (const [i, [from, odd]] of froms.entries()) {
+  assert.strictEqual(!!fm.find((m) => m.uid === 100 + i)?.oddFrom, odd, from);
+}
+const t0 = performance.now(); // a long From is read once, not rescanned from each start
+for (const [i, from] of [`From: ${'a'.repeat(200000)}`, `From: <${'a'.repeat(200000)}`].entries()) {
+  const f = msg(120 + i, 'Long from', maya, NOW);
+  f.source = Buffer.from(`${from}\r\nSubject: t\r\n\r\nhi`);
+  boxes.INBOX = [f];
+  const [lf] = await mail.thread(outlook, { folder: 'INBOX', uids: [120 + i] } as unknown as Thread, { peek: true });
+  assert.strictEqual(lf?.oddFrom, true);
+}
+assert.ok(performance.now() - t0 < 2000, `${Math.round(performance.now() - t0)} ms`);
 console.log('mail search ok');
