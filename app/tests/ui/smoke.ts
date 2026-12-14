@@ -738,6 +738,12 @@ const STEPS: [string, string, string?, number?][] = [
     `if (!!document.querySelector('.tb-card.sel.done, .tb-ev.sel.done') !== window.__d) throw new Error('e did not undo'); if (document.querySelector('.tb-card.sel, .tb-ev.sel')?.textContent !== window.__c) throw new Error('sel moved'); __key('Tab', { shiftKey: true }); __key('Tab', { shiftKey: true })`,
   ],
   ['board filter', `__click('.tb-filter')`, '.tb-filter.on'],
+  // under the filter someday is empty: focused there, its head is marked, then the thesis card is picked again
+  [
+    'board empty day',
+    `for (let i = 0; i < 9; i++) __key('ArrowRight'); const d = document.querySelector('.tb-col.focus .tb-dh .d'); if (!d?.closest('.someday') || d.closest('.tb-col').querySelector('.tb-card, .tb-ev')) throw new Error('focus not on an empty someday'); if (getComputedStyle(d).outlineStyle === 'none') throw new Error('the focused empty day has no mark'); __click('[data-todo-id="demo1"]')`,
+    '.tb-card.sel[data-todo-id="demo1"]',
+  ],
   ['board filter off', `__click('.tb-filter.on')`, '.tb-card.sel'],
   // the selected card is the thesis one: under the poster filter it is hidden, and E must not touch it
   [

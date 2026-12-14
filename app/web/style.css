@@ -2532,6 +2532,11 @@ textarea {
   margin-left: -6px;
   border-radius: var(--r-m);
 }
+/* the day ←/→ is on and D adds to, when no card in it is picked (an empty day) */
+.tb-col.focus:not(:has(.sel)) .tb-dh .d {
+  outline: 2px solid var(--brand);
+  outline-offset: 2px;
+}
 .tb-col.past .tb-dh {
   color: var(--text-3);
 }
