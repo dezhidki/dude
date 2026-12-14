@@ -730,7 +730,6 @@ export const COMMANDS: Command[] = [
     get t() {
       return LS.get('cal:weekends', true) ? 'Hide Weekends' : 'Show Weekends';
     },
-    k: [],
     a: ['weekends', 'calendar'],
     run: () => setCalOpt('weekends', !LS.get('cal:weekends', true)),
   },
@@ -740,7 +739,6 @@ export const COMMANDS: Command[] = [
     get t() {
       return LS.get('cal:declined', false) ? 'Hide Declined Events' : 'Show Declined Events';
     },
-    k: [],
     a: ['declined', 'calendar'],
     run: () => setCalOpt('declined', !LS.get('cal:declined', false)),
   },
@@ -750,7 +748,6 @@ export const COMMANDS: Command[] = [
     get t() {
       return LS.get('cal:monday', false) ? 'Start Week on Sunday' : 'Start Week on Monday';
     },
-    k: [],
     a: ['week start', 'calendar'],
     run: () => setCalOpt('monday', !LS.get('cal:monday', false)),
   },
@@ -758,7 +755,6 @@ export const COMMANDS: Command[] = [
     id: 'delete-event',
     marked: true,
     t: 'Delete Event',
-    k: [],
     a: ['remove event', 'cancel event'],
     when: () => !!(S.eventForm?.id && !S.eventForm.readOnly),
     inputs: schema({ target: ref('event', 'the event') }, ['target']),
@@ -777,7 +773,6 @@ export const COMMANDS: Command[] = [
     id: 'edit-series',
     marked: guestsMarked,
     t: 'Edit Series',
-    k: [],
     a: ['change series', 'repeat', 'recurring'],
     when: () => !!(S.eventForm?.series && !S.eventForm.whole && !S.eventForm.readOnly && B.calSeries),
     inputs: schema({ target: ref('event', 'any date of the series'), ...EV, repeat: REPEAT }, ['target']),
@@ -818,7 +813,6 @@ export const COMMANDS: Command[] = [
     id: 'delete-series',
     marked: true,
     t: 'Delete Series',
-    k: [],
     a: ['remove series', 'cancel series', 'recurring'],
     when: () => !!(S.eventForm?.series && !S.eventForm.readOnly && B.calDeleteSeries),
     inputs: schema({ target: ref('event', 'any date of the series') }, ['target']),
@@ -887,7 +881,6 @@ export const COMMANDS: Command[] = [
     id: 'new-split',
     never: true,
     t: 'New Split Inbox',
-    k: [],
     a: ['add split', 'create split', 'filter'],
     run: () => {
       openCmd('split');
@@ -959,12 +952,11 @@ export const COMMANDS: Command[] = [
   { id: 'go-to-all-mail', never: true, t: 'Go to All Mail', k: ['G', 'A'], run: goto('all') },
   { id: 'select-conversation', never: true, t: 'Select Conversation', k: ['X'], when: inList, run: () => pick() },
   { id: 'undo', never: true, t: 'Undo', k: ['Z'], run: () => undo() },
-  { id: 'refresh', never: true, t: 'Refresh', k: [], a: ['sync', 'reload'], run: () => load(S.view, true) },
+  { id: 'refresh', never: true, t: 'Refresh', a: ['sync', 'reload'], run: () => load(S.view, true) },
   {
     id: 'switch-theme',
     never: true,
     t: 'Switch Theme',
-    k: [],
     a: ['dark', 'light', 'carbon', 'appearance'],
     run: () => setTheme(!document.documentElement.classList.contains('carbon')),
   },
@@ -984,12 +976,11 @@ export const COMMANDS: Command[] = [
     a: ['folders', 'labels', 'menu'],
     run: () => openMenu(),
   },
-  { id: 'go-to-scheduled', never: true, t: 'Go to Scheduled', k: [], a: ['send later'], run: goto('scheduled') },
+  { id: 'go-to-scheduled', never: true, t: 'Go to Scheduled', a: ['send later'], run: goto('scheduled') },
   {
     id: 'connect-calendar',
     never: true,
     t: 'Connect Calendar',
-    k: [],
     a: ['calendar sync', 'link calendar', 'outlook calendar', 'exchange'],
     when: () => !!B.calConnect && !S.cal.status?.connected,
     run: () => connectCalendar(),
@@ -1000,7 +991,6 @@ export const COMMANDS: Command[] = [
     get t() {
       return `RSVP: ${w}${SET().rsvpAndDone ? ' and Mark Done' : ''}`;
     },
-    k: [],
     a: ['invite', ...al],
     when: () => invIdx() >= 0 && !!B.rsvp,
     inputs: schema({ target: ref('message', 'the invitation mail in the open conversation') }, ['target']),
@@ -1025,7 +1015,6 @@ export const COMMANDS: Command[] = [
     get t() {
       return `RSVP + Mark Done: ${SET().rsvpAndDone ? 'turn off' : 'turn on'}`;
     },
-    k: [],
     a: ['settings', 'invite'],
     run: () => {
       setSetting('rsvpAndDone', !SET().rsvpAndDone);
@@ -1094,12 +1083,11 @@ export const COMMANDS: Command[] = [
     id: 'mute',
     never: true,
     t: 'Mute',
-    k: [],
     a: ['ignore conversation', 'silence'],
     when: () => anyThread() && !isMuted(),
     run: () => mute(true),
   },
-  { id: 'unmute', never: true, t: 'Unmute', k: [], when: () => anyThread() && isMuted(), run: () => mute(false) },
+  { id: 'unmute', never: true, t: 'Unmute', when: () => anyThread() && isMuted(), run: () => mute(false) },
   {
     id: 'block-sender',
     never: true,
@@ -1108,7 +1096,6 @@ export const COMMANDS: Command[] = [
       const t = targets()[0];
       return `Block Sender: ${t?.from.address || ''}`;
     },
-    k: [],
     a: ['block', 'spam sender'],
     when: () => anyThread() && !isBlocked(),
     run: () => block(true),
@@ -1120,14 +1107,12 @@ export const COMMANDS: Command[] = [
       const t = targets()[0];
       return `Unblock Sender: ${t?.from.address || ''}`;
     },
-    k: [],
     when: () => anyThread() && isBlocked(),
     run: () => block(false),
   },
   {
     id: 'remove-reminder',
     t: 'Remove Reminder',
-    k: [],
     a: ['unsnooze', 'snooze'],
     when: () => anyThread() && targets().some((t) => snoozes()[keyOf(t)] > now()),
     inputs: onMail(),
@@ -1137,7 +1122,6 @@ export const COMMANDS: Command[] = [
     id: 'unsubscribe',
     marked: true,
     t: 'Unsubscribe',
-    k: [],
     a: ['newsletter', 'mailing list'],
     when: () => S.screen === 'thread' && S.msgs.some((m) => m.unsub),
     inputs: OPEN,
@@ -1152,7 +1136,6 @@ export const COMMANDS: Command[] = [
     id: 'unsubscribe-and-mark-done',
     marked: true,
     t: 'Unsubscribe and Mark Done',
-    k: [],
     a: ['newsletter', 'mailing list'],
     when: () => S.screen === 'thread' && S.msgs.some((m) => m.unsub),
     inputs: OPEN,
@@ -1167,7 +1150,6 @@ export const COMMANDS: Command[] = [
     id: 'get-me-to-zero',
     never: true,
     t: 'Get Me To Zero',
-    k: [],
     a: ['bulk mark done', 'bulk archive', 'inbox zero', 'clean up my inbox'],
     when: () => S.screen === 'list' && S.view !== 'done' && visible().length > 0, // in Done all is done already
     run: () => {
@@ -1180,7 +1162,6 @@ export const COMMANDS: Command[] = [
     get t() {
       return S.unreadOnly ? 'Show All Conversations' : 'Filter Unread Conversations';
     },
-    k: [],
     a: ['unread only', 'filter'],
     when: () => S.screen === 'list',
     run: () => {
@@ -1237,7 +1218,6 @@ export const COMMANDS: Command[] = [
     never: true as const,
     late: true as const,
     t: `Always Load Images from ${w}`,
-    k: [],
     a: ['images', 'remote images', 'pictures'],
     when: () => imagesOff(focusedMsg()) && imagesFrom(focusedMsg()).length > 0,
     run: () => alwaysImages(imagesFrom(focusedMsg())[j]),
@@ -1246,7 +1226,6 @@ export const COMMANDS: Command[] = [
     id: 'copy-subject',
     never: true,
     t: 'Copy Subject',
-    k: [],
     when: anyThread,
     run: () => copy(targets()[0]?.subject || '', 'subject'),
   },
@@ -1254,7 +1233,6 @@ export const COMMANDS: Command[] = [
     id: 'copy-recipients',
     never: true,
     t: 'Copy Recipients',
-    k: [],
     when: () => S.screen === 'thread' && !!focusedMsg(),
     run: () => {
       const m = focusedMsg();
@@ -1273,7 +1251,6 @@ export const COMMANDS: Command[] = [
     id: 'copy-message',
     never: true,
     t: 'Copy Message Contents',
-    k: [],
     when: () => S.screen === 'thread' && !!focusedMsg(),
     run: () => copy(focusedMsg()?.text || '', 'message'),
   },
@@ -1281,7 +1258,6 @@ export const COMMANDS: Command[] = [
     id: 'copy-conversation',
     never: true,
     t: 'Copy Conversation Contents',
-    k: [],
     when: () => S.screen === 'thread' && S.msgs.length > 0,
     run: () =>
       copy(
@@ -1296,7 +1272,6 @@ export const COMMANDS: Command[] = [
     id: 'copy-to-new-draft',
     never: true,
     t: 'Copy Message to New Draft',
-    k: [],
     a: ['duplicate message', 'resend'],
     when: () => S.screen === 'thread' && !!focusedMsg(),
     run: () => {
@@ -1316,7 +1291,6 @@ export const COMMANDS: Command[] = [
     id: 'open-attachment',
     never: true,
     t: 'Open Attachment',
-    k: [],
     a: ['open file', 'download'],
     when: hasFiles,
     run: () => firstFile('open'),
@@ -1325,7 +1299,6 @@ export const COMMANDS: Command[] = [
     id: 'print',
     never: true,
     t: 'Print',
-    k: [],
     a: ['save as pdf', 'print to pdf', 'export to pdf'],
     when: () => S.screen === 'thread',
     run: () => setTimeout(() => window.print(), 50),
@@ -1335,7 +1308,6 @@ export const COMMANDS: Command[] = [
     late: true,
     never: true,
     t: 'Save Attachment',
-    k: [],
     a: ['download', 'save file'],
     when: hasFiles,
     run: () => firstFile('save'),
@@ -1347,7 +1319,6 @@ export const COMMANDS: Command[] = [
       const t = targets()[0];
       return `Compose to ${t?.from.address || ''}`;
     },
-    k: [],
     a: ['email sender', 'write to'],
     when: () => anyThread() && !!targets()[0]?.from.address,
     run: () => composeNew({ to: addrList([(targets()[0] as Conv).from]) }), // shown only with a conversation
@@ -1355,7 +1326,6 @@ export const COMMANDS: Command[] = [
   {
     id: 'instant-intro',
     t: 'Instant Intro',
-    k: [],
     a: ['move sender to bcc', 'to bcc'],
     when: () => S.screen === 'thread' && S.msgs.length > 0,
     inputs: OPEN,
@@ -1372,7 +1342,6 @@ export const COMMANDS: Command[] = [
     id: 'send-and-mark-done',
     marked: true,
     t: 'Send & Mark Done',
-    k: [],
     a: ['send and archive'],
     when: () => !!S.composer && S.screen === 'thread',
     run: (v) => {
@@ -1388,7 +1357,6 @@ export const COMMANDS: Command[] = [
     get t() {
       return `Send + Mark Done always: ${SET().sendAndDone ? 'turn off' : 'turn on'}`;
     },
-    k: [],
     a: ['settings', 'send and done'],
     run: () => {
       setSetting('sendAndDone', !SET().sendAndDone);
@@ -1407,7 +1375,6 @@ export const COMMANDS: Command[] = [
   {
     id: 'change-to',
     t: 'Change To',
-    k: [],
     a: ['edit recipients'],
     when: () => !!S.composer,
     inputs: schema({ to: ADDRS }, ['to']),
@@ -1460,7 +1427,6 @@ export const COMMANDS: Command[] = [
   {
     id: 'change-subject',
     t: 'Change Subject',
-    k: [],
     a: ['edit subject'],
     when: () => !!S.composer,
     inputs: schema({ subject: str('the new subject') }, ['subject']),
@@ -1470,7 +1436,6 @@ export const COMMANDS: Command[] = [
     id: 'change-text',
     late: true,
     t: 'Change Text',
-    k: [],
     a: ['edit text', 'body'],
     when: () => !!S.composer,
     inputs: schema({ text: str('the whole new text of the mail being written') }, ['text']),
@@ -1488,7 +1453,6 @@ export const COMMANDS: Command[] = [
     id: 'create-snippet',
     never: true,
     t: 'Create Snippet from Draft',
-    k: [],
     a: ['save template', 'new snippet'],
     when: () => !!S.composer && !!S.composer.text.trim(),
     run: () => {
@@ -1509,7 +1473,6 @@ export const COMMANDS: Command[] = [
     id: 'jump-to-date',
     never: true,
     t: 'Jump to Date',
-    k: [],
     a: ['go to date', 'calendar day', 'open day'],
     run: () => {
       openCmd('date');
@@ -1577,7 +1540,6 @@ export const COMMANDS: Command[] = [
     late: true,
     never: true,
     t: 'Make Todo from Event',
-    k: [],
     a: ['task'],
     when: () => !!S.eventForm,
     run: () => ACTIONS['event-todo'](),
@@ -1607,7 +1569,6 @@ export const COMMANDS: Command[] = [
     id: 'theme-carbon',
     never: true,
     t: 'Set Theme: Carbon',
-    k: [],
     a: ['dark theme', 'dark mode'],
     run: () => setTheme(true),
   },
@@ -1615,7 +1576,6 @@ export const COMMANDS: Command[] = [
     id: 'theme-light',
     never: true,
     t: 'Set Theme: Light',
-    k: [],
     a: ['light theme', 'light mode', 'snow'],
     run: () => setTheme(false),
   },
@@ -1629,7 +1589,6 @@ export const COMMANDS: Command[] = [
     id: `notifications-${v}`,
     never: true as const,
     t: `Notifications: ${l}`,
-    k: [],
     a: ['notification settings', 'alerts'],
     when: () => (SET().notify || 'important') !== v,
     run: () => {
@@ -1641,7 +1600,6 @@ export const COMMANDS: Command[] = [
     id: 'refresh-calendar',
     never: true,
     t: 'Refresh Calendar',
-    k: [],
     a: ['calendar sync'],
     when: () => !!B.calEvents,
     run: () => {
@@ -1664,7 +1622,6 @@ export const COMMANDS: Command[] = [
     id: 'sign-out',
     never: true,
     t: 'Sign Out',
-    k: [],
     a: ['logout', 'account'],
     when: () => !B.demo,
     run: async () => {
@@ -1681,7 +1638,6 @@ export const COMMANDS: Command[] = [
     id: 'leave-demo',
     never: true,
     t: 'Leave Demo',
-    k: [],
     when: () => !!B.demo,
     run: () => {
       if (window.mail) {
@@ -1703,26 +1659,24 @@ export function paletteItems(q0: string | undefined): Row[] {
     const t = current() || S.open,
       out: Row[] = [];
     if (q) {
-      out.push({ t: `New Split Inbox with: ${q}`, k: [], run: () => addSplit(q, q) });
+      out.push({ t: `New Split Inbox with: ${q}`, run: () => addSplit(q, q) });
     }
     if (t) {
       const a = (t.from.address || '').toLowerCase(),
         dom = a.split('@')[1];
-      out.push({ t: `New Split Inbox with sender: ${a}`, k: [], run: () => addSplit(t.from.name || a, `from:${a}`) });
+      out.push({ t: `New Split Inbox with sender: ${a}`, run: () => addSplit(t.from.name || a, `from:${a}`) });
       if (dom) {
-        out.push({ t: `New Split Inbox with domain: ${dom}`, k: [], run: () => addSplit(dom, `domain:${dom}`) });
+        out.push({ t: `New Split Inbox with domain: ${dom}`, run: () => addSplit(dom, `domain:${dom}`) });
       }
       (t.to || []).slice(0, 1).forEach((p) => {
         out.push({
           t: `New Split Inbox with recipient: ${p.address}`,
-          k: [],
           run: () => addSplit(p.address, `to:${p.address}`),
         });
       });
       if (t.subject) {
         out.push({
           t: `New Split Inbox with subject: ${t.subject}`,
-          k: [],
           run: () => addSplit(t.subject.slice(0, 30), `subject:"${t.subject.replace(/"/g, '')}"`),
         });
       }
@@ -1731,21 +1685,20 @@ export function paletteItems(q0: string | undefined): Row[] {
   }
   if (o.mode === 'move' || o.mode === 'copy') {
     const mode = o.mode;
-    const base: Row[] = mode === 'copy' ? [] : BOXES.map(([l, a]) => ({ t: l, k: [], run: () => act(a) }));
+    const base: Row[] = mode === 'copy' ? [] : BOXES.map(([l, a]) => ({ t: l, run: () => act(a) }));
     const own = (S.folders || []).map((f) => ({
       t: f.name,
       lbl: f.path !== f.name ? f.path : '',
-      k: [],
       run: () => moveTo(f, mode),
     }));
     const all = [...base, ...own],
       ql = fold(q);
     if (!S.folders) {
-      all.push({ t: 'folders loading…', k: [], run: () => {} });
+      all.push({ t: 'folders loading…', run: () => {} });
     }
     const hit = ql ? all.filter((x) => fold(`${x.t} ${x.lbl || ''}`).includes(ql)) : all;
     if (q && !all.some((x) => fold(x.t) === ql)) {
-      hit.push({ t: `${mode === 'copy' ? 'New Label' : 'New Folder'}: ${q}`, k: [], run: () => makeFolder(q, mode) });
+      hit.push({ t: `${mode === 'copy' ? 'New Label' : 'New Folder'}: ${q}`, run: () => makeFolder(q, mode) });
     }
     return hit;
   }
@@ -1802,7 +1755,6 @@ export function paletteItems(q0: string | undefined): Row[] {
     const all = snippets().map((sn) => ({
       t: sn.name,
       lbl: sn.text.replace(/\s+/g, ' ').slice(0, 40),
-      k: [],
       run: () => useSnippet(sn),
     }));
     const ql = fold(q),
@@ -1814,7 +1766,6 @@ export function paletteItems(q0: string | undefined): Row[] {
             t: snippets().length
               ? 'no snippet like that.'
               : 'no snippets yet. write a draft, then “Create Snippet from Draft”.',
-            k: [],
             run: () => {},
           },
         ];
@@ -1823,7 +1774,6 @@ export function paletteItems(q0: string | undefined): Row[] {
     return [
       {
         t: q ? `Save snippet: ${q}` : 'type a name, then Enter',
-        k: [],
         run: () => {
           if (q) {
             saveSnippet(q);
@@ -1857,13 +1807,11 @@ export function paletteItems(q0: string | undefined): Row[] {
   const dyn: Row[] = [
     ...customSplits().map((sp) => ({
       t: `Remove Split Inbox: ${sp.name}`,
-      k: [],
       a: ['delete split', sp.q],
       run: () => removeSplit(sp.id),
     })),
     ...snippets().map((sn) => ({
       t: `Delete Snippet: ${sn.name}`,
-      k: [],
       a: ['remove snippet', 'template'],
       run: () => {
         LS.set(
@@ -1874,13 +1822,12 @@ export function paletteItems(q0: string | undefined): Row[] {
       },
     })),
   ];
-  dyn.push(...(S.folders || []).map((f) => ({ t: `Go to ${f.path}`, k: [], run: () => gotoFolder(f) }))); // nested: Work/Archive
+  dyn.push(...(S.folders || []).map((f) => ({ t: `Go to ${f.path}`, run: () => gotoFolder(f) }))); // nested: Work/Archive
   if (S.screen === 'board') {
     const used = labels().filter((l) => todos().some((t) => t.labels.includes(l.id)));
     dyn.push(
       ...used.map((l) => ({
         t: `Filter Board: ${l.id}`,
-        k: [],
         a: ['label', 'only'],
         run: () => {
           S.boardFilter = l.id;
@@ -1890,7 +1837,6 @@ export function paletteItems(q0: string | undefined): Row[] {
     if (boardFilter()) {
       dyn.push({
         t: 'Show All Todos',
-        k: [],
         a: ['clear filter', 'label'],
         run: () => {
           S.boardFilter = null;
