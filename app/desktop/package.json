@@ -1,7 +1,7 @@
 {
   "name": "dude",
   "productName": "dude",
-  "version": "0.5.11",
+  "version": "0.5.12",
   "description": "no super. just email.",
   "private": true,
   "type": "module",
