@@ -574,7 +574,7 @@ export const whenLabel = (t: number) =>
 
 // Choices for the Remind me / Send later palette: what was typed (if it reads as a time), then presets.
 /** [label, time, how it reads] */
-export type WhenOption = [string, number, string];
+type WhenOption = [string, number, string];
 
 export function whenOptions(q0: string | undefined): WhenOption[] {
   const now = new Date(),

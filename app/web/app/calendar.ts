@@ -231,7 +231,7 @@ export const noEnd = (r?: Repeat) => !!r && r.until == null && r.count == null;
 export const lastDay = () => S.account?.provider === 'microsoft';
 
 /** Edit Series without every … in when: the line under it, and the start of the refusal on save */
-export const NEED_EVERY = 'series need “every …”.';
+const NEED_EVERY = 'series need “every …”.';
 
 /** Edit Series with when no longer as loaded: the time and rule go out, and single-date changes are lost */
 export const whenChanged = (f: EventForm) => !!f.whole && f.when.trim() !== f.whole.whenWas.trim();

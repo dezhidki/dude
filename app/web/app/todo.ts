@@ -51,7 +51,7 @@ export function labels(): Label[] {
 }
 
 /** keeps the todos; Z brings back the ones before, unless not undoable. A change ends the last one's arrival. */
-export function setTodos(next: Todo[], undoable = true) {
+function setTodos(next: Todo[], undoable = true) {
   if (undoable) {
     M.undo.push({ todos: todos() });
     M.undo.splice(0, M.undo.length - 50); // the last 50 steps: the tray app runs for days
@@ -302,7 +302,7 @@ export function todoFormKey(e: KeyboardEvent): boolean {
 
 // Events ticked off on the board, as "day|event id" (settings key "todo:evdone"); past ones
 // count as done unless unticked (key "todo:evundone").
-export function evDone(): string[] {
+function evDone(): string[] {
   return list<string>(LS.get('todo:evdone', []));
 }
 
@@ -326,7 +326,7 @@ export const sortEvs = (evs: CalItem[]) =>
   [...evs].sort((a, b) => Number(isAllDay(b)) - Number(isAllDay(a)) || a.start - b.start);
 
 /** a day's cards in drawn order: events, open todos, done todos (the last two through the filter) */
-export function dayCards(k: string | null): string[] {
+function dayCards(k: string | null): string[] {
   const f = boardFilter(),
     ts = sortDay(todos().filter((t) => t.day === k && shown(t, f)));
   return [
@@ -505,7 +505,7 @@ export function goBoard() {
   });
 }
 
-export function leaveBoard(to: 'list' | 'calendar') {
+function leaveBoard(to: 'list' | 'calendar') {
   if (to === 'calendar') {
     goCal();
   } else {
@@ -514,7 +514,7 @@ export function leaveBoard(to: 'list' | 'calendar') {
 }
 
 // The demo's first look at the board: a few todos, two of them on mails in the demo inbox.
-export function seedDemo() {
+function seedDemo() {
   if (!B.demo || LS.get('todos', null) !== null) {
     return;
   }

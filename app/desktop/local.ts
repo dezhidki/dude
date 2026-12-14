@@ -8,8 +8,6 @@ import type { Acct } from './oauth.ts';
 import { dbFile, SearchDb } from './searchdb.ts';
 import { groupAcross } from './threads.ts';
 
-export type { IndexStatus };
-
 let dir = '';
 const open = new Map<string, { db: SearchDb; ix: Indexer }>();
 

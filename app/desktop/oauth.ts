@@ -16,7 +16,7 @@ interface Conf {
   smtp: { host: string; port: number; secure: boolean };
 }
 
-export interface Token {
+interface Token {
   access: string;
   refresh: string;
   expires: number;

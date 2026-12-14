@@ -54,7 +54,7 @@ const LabelTag = (props: { id: string }) => (
 );
 
 // A todo: ring, title, then one mono line of labels · the mail's sender · tasks done.
-export function TodoCard(props: { todo: Todo; sel: boolean; draft?: boolean }) {
+function TodoCard(props: { todo: Todo; sel: boolean; draft?: boolean }) {
   const t = () => props.todo;
   const ticked = () => t().tasks.filter((x) => x.done).length;
   const [dragging, setDragging] = createSignal(false);
@@ -117,7 +117,7 @@ export function TodoCard(props: { todo: Todo; sel: boolean; draft?: boolean }) {
 }
 
 // An event of the day, in the calendar's fills: filled, outlined (kept here, unanswered), dashed (invite).
-export function EventCard(props: { ev: CalItem; day: string; done: boolean }) {
+function EventCard(props: { ev: CalItem; day: string; done: boolean }) {
   return (
     <div
       class={[

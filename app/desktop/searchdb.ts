@@ -9,7 +9,7 @@ export interface Row extends Item {
   folder: string;
   labels: string[];
 }
-export interface FolderState {
+interface FolderState {
   folder: string;
   validity: string;
   low: number | null;
@@ -19,7 +19,7 @@ export interface FolderState {
   total: number;
 }
 
-export const SCHEMA = 2;
+const SCHEMA = 2;
 
 // Same safe-name rule as `cacheFile` in mail.ts.
 export const dbFile = (dir: string, email: string) =>

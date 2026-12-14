@@ -42,7 +42,7 @@ import type { SyntaxNode } from '@lezer/common';
 import { styleTags, tags } from '@lezer/highlight';
 import { langFor } from './langs.ts';
 
-export interface EdOpts {
+interface EdOpts {
   doc: string;
   attrs: Record<string, string>; // on the content element, e.g. { 'data-c': 'text', 'aria-label': 'Message' }
   placeholder?: string;
@@ -165,7 +165,7 @@ const LIST = /^\s*([-*+]|\d+[.)])\s/; // a list item's line
 const LEAD = /^(?:\s*>\s?)*\s*(?:(?:[-*+]|\d+[.)])\s+(?:\[[ xX]\]\s+)?)?/;
 // True when a line under any selection is a list item or inside a fenced code block: the lines Tab indents.
 // Quoted lines are not: an indent would break the quote.
-export function listOrCode(state: EditorState): boolean {
+function listOrCode(state: EditorState): boolean {
   const tree = syntaxTree(state);
   return state.selection.ranges.some((r) => {
     for (let n = state.doc.lineAt(r.from).number; n <= state.doc.lineAt(r.to).number; n++) {
@@ -208,7 +208,7 @@ const tab =
 // Wrap the selection in a mark, or unwrap it when it already is: **, * (a run of 1 or 3) or ` (a run of 1).
 // Each non-empty line of a range toggles, inside its quote, list and task marks; all unwrap only when every
 // one is wrapped. With nothing selected: a pair to type in, or a second press closes it.
-export const toggleMark =
+const toggleMark =
   (mark: string): StateCommand =>
   ({ state, dispatch }) => {
     const c = mark[0];

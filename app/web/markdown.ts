@@ -229,4 +229,4 @@ function render(text: unknown, plain = false): string {
   return out.join('\n');
 }
 
-export { highlight, toHtml };
+export { toHtml };

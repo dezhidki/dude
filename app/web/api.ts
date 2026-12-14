@@ -221,7 +221,7 @@ export interface CalEvent {
 }
 
 /** a whole series; repeat null: a rule dude can't read */
-export interface CalSeries {
+interface CalSeries {
   title: string;
   start: number;
   end: number;
@@ -262,7 +262,7 @@ export interface Note {
 }
 
 /** the app asks you to sign in again (desktop/main.ts askToSignIn) */
-export interface AuthInfo {
+interface AuthInfo {
   email: string;
   provider: 'microsoft' | 'google';
   reason: string;
