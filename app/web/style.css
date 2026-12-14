@@ -102,6 +102,9 @@ body {
   background: var(--page);
   -webkit-font-smoothing: antialiased;
 }
+body.on-signin {
+  font-family: var(--mono);
+}
 button {
   font: inherit;
   color: inherit;
@@ -126,7 +129,8 @@ textarea {
   height: 18px;
   padding: 0 5px;
   background: var(--key);
-  font: 700 13px / 16px var(--sans);
+  border-radius: 2px;
+  font: 700 11px / 16px var(--mono);
   color: var(--text);
 }
 
@@ -138,6 +142,8 @@ textarea {
   align-items: center;
   justify-content: center;
   overflow: hidden;
+  background: var(--page);
+  font-family: var(--mono);
 }
 .signin-inner {
   position: relative;
@@ -245,11 +251,22 @@ textarea {
   flex-direction: column;
   align-items: center;
   gap: 8px;
+  padding-top: 22px;
 }
 .rail button {
+  width: 28px;
+  height: 28px;
+  border-radius: 4px;
   display: grid;
   place-items: center;
   color: var(--text-2);
+}
+.rail button.on {
+  color: var(--brand);
+  background: var(--hi);
+}
+.rail button:hover {
+  color: var(--text);
 }
 .main {
   flex: 1;
@@ -297,6 +314,7 @@ textarea {
 }
 .split .n {
   color: var(--text-3);
+  font-family: var(--mono);
   font-size: 13px;
   margin-left: 6px;
 }
@@ -417,6 +435,9 @@ textarea {
   flex-shrink: 0;
   margin-left: 12px;
   color: var(--text-2);
+  font-family: var(--mono);
+  font-size: 12px;
+  text-transform: lowercase;
   letter-spacing: 0.017em;
   display: flex;
   align-items: center;
@@ -567,6 +588,9 @@ textarea {
 .mrow .dt,
 .msg-h .dt {
   color: var(--text-2);
+  font-family: var(--mono);
+  font-size: 12px;
+  text-transform: lowercase;
   white-space: nowrap;
 }
 .msg-h {
@@ -641,11 +665,17 @@ textarea {
 .body iframe.paper {
   background: #fff;
 }
+:root.carbon .body iframe.paper {
+  filter: brightness(0.92);
+}
 .body pre {
   margin: 0;
   white-space: pre-wrap;
   font: inherit;
   overflow-wrap: anywhere;
+}
+.body a {
+  color: var(--link);
 }
 .atts span {
   padding: 4px 10px;
@@ -857,6 +887,7 @@ textarea {
 }
 .evparsed {
   margin: -4px 0 4px 28px;
+  font-family: var(--mono);
   font-size: 12px;
   color: var(--text-2);
 }
@@ -884,11 +915,6 @@ textarea {
 .evbtns span {
   color: var(--text-3);
   font-size: 12px;
-}
-.cal-ev.draft {
-  background: transparent;
-  border: 1px dashed var(--ev);
-  color: var(--text);
 }
 
 /* ---------- Right pane ---------- */
@@ -992,6 +1018,7 @@ textarea {
   width: 36px;
   text-align: right;
   color: var(--text-2);
+  font-family: var(--mono);
 }
 .cal-hr {
   height: 44px;
@@ -1002,6 +1029,7 @@ textarea {
   position: absolute;
   left: -46px;
   top: -10px;
+  font-family: var(--mono);
   width: 40px;
   text-align: right;
   color: var(--text-2);
@@ -1017,10 +1045,14 @@ textarea {
   font-size: 11px;
   line-height: 14px;
   overflow: hidden;
+  cursor: pointer;
 }
 :root:not(.carbon) .cal-ev {
   color: var(--ev-text);
   box-shadow: inset 3px 0 0 var(--ev-bar);
+}
+:root.carbon .cal-ev {
+  color: var(--ev-text);
 }
 .cal-ev b {
   font-weight: 600;
@@ -1055,6 +1087,8 @@ textarea {
   background: var(--pal);
   color: var(--text);
   overflow: hidden;
+  border: 1px solid var(--line-2);
+  border-radius: 3px;
 }
 .cmd-h {
   display: flex;
@@ -1063,6 +1097,7 @@ textarea {
   height: 36px;
   margin: 16px 36px 0;
   box-shadow: inset 0 -1px 0 var(--line-2);
+  font-family: var(--mono);
   font-size: 15px;
 }
 .cmd-in {
@@ -1123,6 +1158,8 @@ textarea {
   max-width: calc(100vw - 24px);
   background: var(--pal);
   padding: 24px 36px 28px;
+  border: 1px solid var(--line-2);
+  border-radius: 3px;
 }
 .dlg h2 {
   margin: 0 0 16px;
@@ -1165,6 +1202,8 @@ textarea {
   background: var(--pal);
   color: var(--text);
   padding: 10px 16px;
+  border: 1px solid var(--line-2);
+  border-radius: 3px;
 }
 #toast div .key {
   margin-left: 6px;
@@ -1486,8 +1525,10 @@ textarea {
 }
 
 /* ---------- Drafts inside a conversation and in the list ---------- */
-.dr {
+.dr,
+.draftrow .nm.dr {
   font-weight: 700;
+  color: var(--danger);
 }
 
 /* ---------- Side menu (hamburger) ---------- */
@@ -1506,6 +1547,7 @@ textarea {
   padding: 20px 0;
   overflow-y: auto;
   border-right: 1px solid var(--line-2);
+  left: 40px;
 }
 .sidemenu.fresh {
   animation: k-slide 0.16s cubic-bezier(0.2, 0.8, 0.2, 1);
@@ -1520,7 +1562,7 @@ textarea {
   }
 }
 .sm-head {
-  font: 700 13px / 16px var(--sans);
+  font: 700 13px / 16px var(--mono);
   color: var(--text-h);
   padding: 4px 24px 18px 35px;
   overflow: hidden;
@@ -1551,6 +1593,7 @@ textarea {
   align-items: center;
   gap: 5px;
   color: var(--text-3);
+  font-family: var(--mono);
 }
 .sm-keys small {
   font-size: 13px;
@@ -1644,6 +1687,7 @@ textarea {
 .setrow button,
 .settings .link {
   font: 700 13px / 16px var(--sans);
+  color: var(--brand);
 }
 .sigprev {
   color: var(--text);
@@ -1684,63 +1728,11 @@ textarea {
   border-radius: 4px;
 }
 
-/* ================= dude look: really dark, flat, one sharp accent, no pictures ================= */
-.cmd,
-.dlg,
-#toast div {
-  border: 1px solid var(--line-2);
-  border-radius: 3px;
-}
-.cmd-h,
-.sm-head,
-.split .n,
-.row .meta,
-.msg-h .dt,
-.mrow .dt,
-.key,
-.sm-keys,
-.cal-hr span,
-.cal-tz,
-.evparsed {
-  font-family: var(--mono);
-}
-.row .meta,
-.msg-h .dt,
-.mrow .dt {
-  font-size: 12px;
-  text-transform: lowercase;
-}
-.key {
-  border-radius: 2px;
-  font-size: 11px;
-}
-:root.carbon .cal-ev {
-  color: var(--ev-text);
-}
-:root.carbon .body iframe.paper {
-  filter: brightness(0.92);
-}
-
-/* sign-in: plain page, wordmark, one line, one button */
-.signin,
-body.on-signin {
-  background: var(--page);
-  font-family: var(--mono);
-}
-
-/* ================= contrast pass (WCAG AA: text at least 4.5:1, large text 3:1) ================= */
-.dr,
-.draftrow .nm.dr {
-  color: var(--danger);
-}
+/* ---------- placeholders, and keyboard focus (always visible) ---------- */
 ::placeholder {
   color: var(--text-3);
   opacity: 1;
 }
-.body a {
-  color: var(--link);
-}
-/* keyboard focus is always visible */
 :focus-visible {
   outline: 2px solid var(--brand);
   outline-offset: 2px;
@@ -1751,10 +1743,6 @@ body.on-signin {
 .etitle:focus-visible,
 .evrow input:focus-visible {
   outline: none;
-}
-.setrow button,
-.settings .link {
-  color: var(--brand);
 }
 
 /* ---------- attached files ---------- */
@@ -1803,6 +1791,7 @@ body.on-signin {
   flex: 1;
   font: 11px / 14px var(--mono);
   color: var(--text-3);
+  white-space: nowrap;
 }
 .att-dl {
   width: 22px;
@@ -1889,9 +1878,6 @@ body.on-signin {
 }
 .row.with-atts .st {
   top: 11px;
-}
-.att-size {
-  white-space: nowrap;
 }
 
 /* ---------- calendar: notes, all-day row, overlapping events ---------- */
@@ -2196,25 +2182,6 @@ body.on-signin {
   }
 }
 
-/* mail / calendar switch */
-.rail {
-  padding-top: 22px;
-}
-.rail button {
-  width: 28px;
-  height: 28px;
-  border-radius: 4px;
-}
-.rail button.on {
-  color: var(--brand);
-  background: var(--hi);
-}
-.rail button:hover {
-  color: var(--text);
-}
-.sidemenu {
-  left: 40px;
-}
 /* the week */
 .main-cal {
   display: flex;
@@ -2356,9 +2323,6 @@ body.on-signin {
 .cal-g {
   cursor: cell;
 }
-.cal-ev {
-  cursor: pointer;
-}
 .cal-ev.short {
   white-space: nowrap;
   text-overflow: ellipsis;
@@ -2370,6 +2334,9 @@ body.on-signin {
   box-shadow: none;
 }
 .cal-ev.draft {
+  background: transparent;
+  border: 1px dashed var(--ev);
+  color: var(--text);
   z-index: 2;
   pointer-events: none;
 }
@@ -2532,6 +2499,7 @@ body.on-signin {
   grid-auto-columns: minmax(168px, 1fr);
   overflow-x: auto;
   border-top: 1px solid var(--line);
+  scroll-snap-type: x proximity;
 }
 .tb-col {
   display: flex;
@@ -2540,6 +2508,7 @@ body.on-signin {
   min-width: 0;
   border-left: 1px solid var(--line);
   transition: background-color 0.08s linear;
+  scroll-snap-align: start;
 }
 .tb-col:first-child {
   border-left: 0;
@@ -2854,12 +2823,6 @@ body.on-signin {
   color: var(--text);
   border-color: var(--brand);
   background: var(--hi);
-}
-.tb-cols {
-  scroll-snap-type: x proximity;
-}
-.tb-col {
-  scroll-snap-align: start;
 }
 @media (max-width: 768px) {
   .tb-h {
