@@ -1513,8 +1513,7 @@ textarea {
 }
 
 /* ---------- Drafts inside a conversation and in the list ---------- */
-.dr,
-.draftrow .nm.dr {
+.dr {
   font-weight: 700;
   color: var(--danger);
 }
