@@ -14,7 +14,7 @@ import {
   type MessageEnvelopeObject,
   type SearchObject,
 } from 'imapflow';
-import { type AddressObject, simpleParser } from 'mailparser';
+import { type AddressObject, type Attachment, simpleParser } from 'mailparser';
 import nodemailer from 'nodemailer';
 import MailComposer from 'nodemailer/lib/mail-composer/index.js';
 import type { Action, Answer, Contact, EventInput, Folder, Invite, Msg, OutMsg, Thread } from '../web/api.ts';
@@ -468,10 +468,14 @@ async function parseMsg(m: FetchMessageObject, draft = false): Promise<Msg> {
     html: p.html || null,
     attachments: (p.attachments || [])
       .filter((a) => !(inv && /calendar|ics/i.test(a.contentType || '')))
-      .filter((a) => a.contentDisposition !== 'inline' || (a.filename && !/^image\//.test(a.contentType)))
+      .filter(listed)
       .map((a) => ({ filename: a.filename || 'attachment', size: a.size, type: a.contentType || '' })),
   };
 }
+
+// a mail's files as the window lists them, in order: not its inline pictures
+const listed = (a: Attachment) =>
+  a.contentDisposition !== 'inline' || (!!a.filename && !/^image\//.test(a.contentType));
 
 // Your replies to a conversation live in Sent (and Archive): find them by reply chain
 // (In-Reply-To/References), never by subject, since servers often find nothing for subjects
@@ -1029,10 +1033,11 @@ export async function attachment(
     throw new Error('message not found');
   }
   const p = await simpleParser(raw);
-  const all = p.attachments || [];
-  const a =
-    all.find((x) => (x.filename || 'attachment') === name) ||
-    all.filter((x) => x.contentDisposition !== 'inline' || x.filename)[index || 0];
+  const all = p.attachments || [],
+    shown = all.filter(listed),
+    named = (x?: Attachment) => !!x && (x.filename || 'attachment') === name;
+  // by its place in the list, as two files can share a name; else by name, as an invite's list lacks its calendar part
+  const a = named(shown[index]) ? shown[index] : all.find(named) || shown[index || 0];
   if (!a) {
     throw new Error('file not found');
   }

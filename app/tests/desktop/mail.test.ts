@@ -382,4 +382,21 @@ await mail.rsvp(outlook, party2 as Invite, 'yes');
 assert.deepStrictEqual((sent.at(-1) as unknown as { to: string[] }).to, ['a@x.fi']);
 const listed = { ...party2, organizer: { name: 'A', email: 'a@x.fi, all@y.fi' } } as Invite;
 await assert.rejects(mail.rsvp(outlook, listed, 'yes'), /no organiser to answer/);
+// two files with one name: each comes by its place in the list, not both as the first
+reset();
+const twins = msg(91, 'Twin files', maya, NOW);
+const part = (body: string) =>
+  `--B\r\nContent-Type: application/pdf\r\nContent-Disposition: attachment; filename="scan.pdf"\r\n\r\n${body}\r\n`;
+twins.source = Buffer.from(
+  `From: a@x.fi\r\nSubject: t\r\nMIME-Version: 1.0\r\nContent-Type: multipart/mixed; boundary=B\r\n\r\n--B\r\nContent-Type: text/plain\r\n\r\nhi\r\n${part('one')}${part('two')}--B--\r\n`,
+);
+boxes.INBOX.push(twins);
+const [tw] = await mail.thread(outlook, { folder: 'INBOX', uids: [91] } as unknown as Thread, { peek: true });
+assert.deepStrictEqual(
+  tw.attachments.map((a) => a.filename),
+  ['scan.pdf', 'scan.pdf'],
+);
+for (const [i, body] of ['one', 'two'].entries()) {
+  assert.strictEqual((await mail.attachment(outlook, 'INBOX', 91, 'scan.pdf', i)).content.toString(), body);
+}
 console.log('mail search ok');
