@@ -99,7 +99,7 @@ import { addSplit, current, customSplits, load, removeSplit, snoozes, visible } 
 import { ACTIONS } from './events.ts';
 import { openCmd, openMenu, render, renderLayer } from './render.tsx';
 import { openSettings, SET, setSetting, sigBlock } from './settings.tsx';
-import { closeThread, lastRealIndex, toggleMsg } from './thread.ts';
+import { alwaysImages, closeThread, imagesFrom, imagesOff, lastRealIndex, showImages, toggleMsg } from './thread.ts';
 import {
   attachMail,
   boardCols,
@@ -1214,6 +1214,26 @@ export const COMMANDS: Command[] = [
     when: () => S.screen === 'thread',
     run: () => toggleMsg(),
   },
+  {
+    id: 'load-images',
+    never: true,
+    late: true,
+    t: 'Load Images',
+    k: ['I'],
+    a: ['show images', 'remote images', 'pictures'],
+    when: () => imagesOff(focusedMsg()),
+    run: () => showImages(focusedMsg()),
+  },
+  ...['Sender', 'Domain'].map((w, j) => ({
+    id: `always-load-images-${w.toLowerCase()}`,
+    never: true as const,
+    late: true as const,
+    t: `Always Load Images from ${w}`,
+    k: [],
+    a: ['images', 'remote images', 'pictures'],
+    when: () => imagesOff(focusedMsg()) && imagesFrom(focusedMsg()).length > 0,
+    run: () => alwaysImages(imagesFrom(focusedMsg())[j]),
+  })),
   {
     id: 'copy-subject',
     never: true,

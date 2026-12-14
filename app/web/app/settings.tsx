@@ -20,6 +20,8 @@ export interface Prefs {
   notify?: 'important' | 'all' | 'off';
   sendAndDone?: boolean;
   rsvpAndDone?: boolean;
+  /** senders and domains whose mail shows remote images (lowercase) */
+  imagesFrom?: string[];
 }
 
 export const SET = (): Prefs => ({ signature: '', undoSeconds: 3, ...LS.get<Partial<Prefs>>('settings', {}) });
@@ -247,6 +249,32 @@ export const Settings = () => (
         <button class="link" data-a="new-split" onClick={press('new-split')}>
           new split
         </button>
+      </section>
+      <section>
+        <h3>images</h3>
+        <p class="hint">
+          {SET().imagesFrom?.length
+            ? 'remote images always show from these.'
+            : 'remote images off. a mail shows them once or always.'}
+        </p>
+        <For each={SET().imagesFrom || []}>
+          {(w) => (
+            <div class="setrow">
+              <span>{w}</span>
+              <button
+                data-rmimages={w}
+                onClick={on(() =>
+                  setSetting(
+                    'imagesFrom',
+                    (SET().imagesFrom || []).filter((x) => x !== w),
+                  ),
+                )}
+              >
+                remove
+              </button>
+            </div>
+          )}
+        </For>
       </section>
       {B.indexStatus && S.index ? (
         <section>

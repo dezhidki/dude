@@ -64,7 +64,7 @@ import {
 } from './render.tsx';
 import { openSettings, type Prefs, setSetting } from './settings.tsx';
 import { showNewMessages } from './start.ts';
-import { closeThread, moveFocus, openThread, step, toggleMsg } from './thread.ts';
+import { closeThread, moveFocus, openThread, showImages, step, toggleMsg } from './thread.ts';
 import {
   boardKey,
   closeTodo,
@@ -805,6 +805,11 @@ function onKey(e: KeyboardEvent) {
       case 'O':
         if (thread) {
           expandAll();
+        }
+        return true;
+      case 'i':
+        if (thread) {
+          showImages();
         }
         return true;
       case 'v':

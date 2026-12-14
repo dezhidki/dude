@@ -135,7 +135,7 @@ git tag v0.4.0 && git push --tags
 - Tokens: encrypted with the OS keychain (Electron `safeStorage`). No keychain available? Stored unencrypted in a file only your user can read (mode `0600`), and settings says so. Linux: no keyring found (Electron falls back to `basic_text`) counts as none.
 - Folder-list cache, reminders, snippets, todos, settings, `dude.log`: local, in the profile folder.
 - Search index: headers and the first words of each mail kept on this computer for fast search (profile folder, only your user can read it). Gone on logout. Off in settings.
-- HTML mail renders in a sandboxed frame. Remote images in it do load.
+- HTML mail renders in a sandboxed frame. It reaches no local files. Remote images and backgrounds stay off: `I` or `show` loads them once, `always from` for a sender or domain (settings lists these, each removable). Images inside the mail always show.
 
 ## License
 

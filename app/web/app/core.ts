@@ -195,6 +195,8 @@ export interface State {
   focus: number;
   expanded: Set<number>;
   quotes: Set<number>;
+  /** mails of the open conversation whose remote images you showed once (by messageId, else id) */
+  images: Set<string>;
   newer?: { thread: Conv; msgs: Mail1[]; count: number } | null;
   composer: Composer | null;
   replyDrafts: Map<string, Composer>;
@@ -314,6 +316,7 @@ const [store, setStore] = createStore<State>({
   msgs: [],
   focus: 0,
   quotes: new Set<number>(),
+  images: new Set<string>(),
   expanded: new Set<number>(),
   composer: null,
   pane: LS.get('pane', 'contact'),

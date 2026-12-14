@@ -912,6 +912,17 @@ const STEPS: [string, string, string?, number?][] = [
     'frame grown',
     `const f = document.querySelector('.msg.open iframe'), h = f.contentDocument.body.scrollHeight; if (f.offsetHeight < h) throw new Error('frame ' + f.offsetHeight + 'px for ' + h + 'px of mail')`,
   ],
+  // remote images stay off until I shows them (the run's https answers with a picture)
+  [
+    'images off',
+    `const logo = document.querySelector('.msg.open iframe').contentDocument.querySelector('img[src^="https:"]'); if (!document.querySelector('.imgbar')?.textContent.startsWith('images off.')) throw new Error('no images bar'); if (!logo || logo.naturalWidth) throw new Error('remote image loaded'); __key('i')`,
+    undefined,
+    500,
+  ],
+  [
+    'images shown',
+    `const logo = document.querySelector('.msg.open iframe').contentDocument.querySelector('img[src^="https:"]'); if (document.querySelector('.imgbar')) throw new Error('bar after I'); if (!logo?.naturalWidth) throw new Error('I showed no image')`,
+  ],
   [
     'frame file image',
     `const d = document.querySelector('.msg.open iframe').contentDocument, i = d.createElement('img'); i.id = 'local'; i.src = document.querySelector('link[rel=icon]').href; d.body.append(i)`,
@@ -924,7 +935,30 @@ const STEPS: [string, string, string?, number?][] = [
   ],
   [
     'frame no file',
-    `let u = ''; try { u = document.querySelector('.msg.open iframe').contentDocument?.URL ?? ''; } catch {} if (u.startsWith('file:')) throw new Error('a mail moved its frame to ' + u)`,
+    `let u = ''; try { u = document.querySelector('.msg.open iframe').contentDocument?.URL ?? ''; } catch {} if (u.startsWith('file:')) throw new Error('a mail moved its frame to ' + u); __key('Escape')`,
+    '.row',
+    300,
+  ],
+  // opened again they are off again; "always from" a domain keeps them on, and settings can remove it
+  [
+    'images again',
+    `[...document.querySelectorAll('.row')].find((r) => r.textContent.includes('keyboard tricks')).click()`,
+    '[data-imgfrom="weeklybyte.example"]',
+    500,
+  ],
+  ['images always', `__click('[data-imgfrom="weeklybyte.example"]')`, undefined, 300],
+  [
+    'images always kept',
+    `if (document.querySelector('.imgbar')) throw new Error('bar after always'); if (!JSON.parse(localStorage.getItem('dude:settings')).imagesFrom?.includes('weeklybyte.example')) throw new Error('always not kept'); __key(',', { ctrlKey: true })`,
+    '[data-rmimages="weeklybyte.example"]',
+    300,
+  ],
+  ['images remove', `__click('[data-rmimages="weeklybyte.example"]')`, undefined, 200],
+  [
+    'images removed',
+    `if (document.querySelector('[data-rmimages]') || JSON.parse(localStorage.getItem('dude:settings')).imagesFrom.length) throw new Error('not removed'); __key('Escape')`,
+    '.row',
+    300,
   ],
   // a reply shows the mail it answers under the writing box, folded like quoted text in a message
   ['quote list', `__key('1'); __key('g'); __key('i')`, '.row .cnt', 400],
@@ -1470,8 +1504,8 @@ window.__evId = (title) => [...__S.cal.days.values()].flatMap((d) => d.list || [
 window.__todo = (id) => JSON.parse(localStorage.getItem('dude:todos')).find((t) => t.id === id);`;
 
 const problems: string[] = [];
-// what a mail's frame refuses by design ('frame …' steps): the browser logs each refusal as an error
-const REFUSED = /^(?:Loading the image|Framing) 'file:/;
+// what a mail's frame refuses by design ('frame …' and 'images …' steps): the browser logs each refusal as an error
+const REFUSED = /^(?:Loading the image|Framing) '(?:file:|https:\/\/weeklybyte\.example\/)/;
 
 // Without Solid's development build nothing would warn and this test would pass whatever happens.
 const bundle = fs.readdirSync(path.join(dist, 'assets')).filter((f) => f.endsWith('.js'));
@@ -1501,6 +1535,14 @@ async function run() {
       problems.push(`${step}: console ${e.level}: ${e.message.slice(0, 400)}`);
     }
   });
+  // the demo's one remote image (an https URL the demo makes up) comes from here, not the network
+  w.webContents.session.protocol.handle(
+    'https',
+    () =>
+      new Response('<svg xmlns="http://www.w3.org/2000/svg" width="120" height="32"/>', {
+        headers: { 'content-type': 'image/svg+xml' },
+      }),
+  );
   w.webContents.on('render-process-gone', (_, d) => problems.push(`${step}: page gone (${d.reason})`));
   await w.loadFile(path.join(dist, 'index.html'));
   await w.webContents.executeJavaScript(`${HELPERS}; 0`); // 0: a value that can come back

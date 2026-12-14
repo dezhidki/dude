@@ -7,6 +7,7 @@ import { blankDraft, focusComposer, meAddr, scheduled, stashReply } from './comp
 import { addrList, B, type Conv, change, keyOf, LS, M, type Mail1, minus, plus, root, S, toast } from './core.ts';
 import { current, prefetch, visible } from './data.ts';
 import { render } from './render.tsx';
+import { SET, setSetting } from './settings.tsx';
 
 /** plain: read it as a conversation whatever the list shows (a todo's mail), not as a draft or a scheduled send */
 export async function openThread(t0: Conv | undefined, plain = false) {
@@ -36,6 +37,7 @@ export async function openThread(t0: Conv | undefined, plain = false) {
     S.composer = null;
     S.expanded = new Set();
     S.quotes = new Set();
+    S.images = new Set();
     S.focus = 0;
     early = M.tcache.get(t.id);
     if (early) {
@@ -328,6 +330,34 @@ export function moveFocus(d: number) {
   onSettled(() => {
     root.querySelector('.msg.focus')?.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
   });
+}
+
+// A mail's remote images and CSS backgrounds (tracking pixels among them) stay off until you show them:
+// once (I), or always for its sender or domain, kept in settings. Inline images are data: URLs and show.
+const REMOTE = /\b(?:src|srcset|background)\s*=\s*["']?https?:|url\(\s*(?:["']|&quot;)?https?:/i;
+const msgId = (m: Mail1) => m.messageId || m.id;
+
+/** whom "always" can name for a mail: its sender and the sender's domain */
+export function imagesFrom(m: Mail1 | null | undefined): string[] {
+  const a = (m?.from?.address || '').toLowerCase();
+  return a.includes('@') ? [a, a.slice(a.lastIndexOf('@') + 1)] : [];
+}
+
+export const imagesOn = (m: Mail1) =>
+  S.images.has(msgId(m)) || imagesFrom(m).some((w) => SET().imagesFrom?.includes(w));
+
+/** the mail has remote images, and they are off */
+export const imagesOff = (m: Mail1 | null | undefined): m is Mail1 => !!m?.html && REMOTE.test(m.html) && !imagesOn(m);
+
+export function showImages(m: Mail1 | null | undefined = S.msgs[S.focus]) {
+  if (imagesOff(m)) {
+    S.images = plus(S.images, msgId(m));
+  }
+}
+
+export function alwaysImages(who: string) {
+  setSetting('imagesFrom', [...new Set([...(SET().imagesFrom || []), who])]);
+  toast(`images always from ${who}. remove in settings.`);
 }
 
 export function toggleMsg(i = S.focus) {

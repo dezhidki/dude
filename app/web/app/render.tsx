@@ -46,7 +46,7 @@ import { press } from './events.ts';
 import { ic } from './icons.tsx';
 import { niceName, takeSugg } from './people.ts';
 import { openSettings, Settings, SettingsPane } from './settings.tsx';
-import { openThread, toggleMsg } from './thread.ts';
+import { alwaysImages, imagesFrom, imagesOff, imagesOn, openThread, showImages, toggleMsg } from './thread.ts';
 import { goBoard, openTodo, todosOf } from './todo.ts';
 import { CalSide, DayPane, Week } from './week.tsx';
 
@@ -917,6 +917,21 @@ function OpenMsg(props: { i: number; focus: boolean }) {
         <span class="dt">{m().pending ? 'Sending…' : listDate(m().date)}</span>
       </div>
       {m().invite ? <Invite i={props.i} /> : null}
+      {imagesOff(m()) ? (
+        <div class="imgbar">
+          images off.
+          <button data-a="load-images" onClick={on(() => showImages(m()))} title="Load Images (I)">
+            show
+          </button>
+          <For each={imagesFrom(m())}>
+            {(w) => (
+              <button data-imgfrom={w} onClick={on(() => alwaysImages(w))}>
+                {`always from ${w}`}
+              </button>
+            )}
+          </For>
+        </div>
+      ) : null}
       <div class="body" data-b={props.i}>
         {m().html ? (
           <iframe
@@ -1143,8 +1158,8 @@ function srcdoc(m: Mail1, i: number) {
   const fg = paper ? '#141413' : dark ? 'rgba(255,255,255,.9)' : '#141413';
   // The frame's color-scheme must match the page's, or the browser paints it white under dark-theme text.
   // Its own CSP comes first: the page's 'self' is every file: URL, so a mail could show local files.
-  // Inline images are data: URLs (mailparser turns cid: into them).
-  return `<!doctype html><html><head><meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src data: https:; style-src 'unsafe-inline'"><meta charset="utf-8"><base target="_blank"><style>
+  // Inline images are data: URLs (mailparser turns cid: into them); remote ones only once shown.
+  return `<!doctype html><html><head><meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src data:${imagesOn(m) ? ' https:' : ''}; style-src 'unsafe-inline'"><meta charset="utf-8"><base target="_blank"><style>
         html{color-scheme:${dark && !paper ? 'dark' : 'light'}}html,body{background:${bg}!important;color:${fg}!important}body{margin:0;padding:${paper ? '16px' : '2px'};font:16px/24px -apple-system,"Segoe UI",sans-serif;overflow-wrap:anywhere}
         img{max-width:100%;height:auto}table{max-width:100%}a{color:${paper || !dark ? '#1a5fa8' : '#7cc0ff'}}${themed}${fold}</style></head><body>${m.html}</body></html>`;
 }
@@ -1522,6 +1537,7 @@ const keyGroups = (): [string, [string, string][]][] => [
       ['Forward', 'F'],
       ['Compose', 'C'],
       ['Quoted text', 'Tab'],
+      ['Load images', 'I'],
       ['Send', `${MOD} Enter`],
       ['Send later', `${MOD} Shift L`],
       ['Cc', `${MOD} Shift C`],
