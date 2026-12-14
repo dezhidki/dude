@@ -129,7 +129,8 @@ mail.setCacheDir(path.join(app.getPath('userData'), 'mailcache'));
 calendar.setRoomsDir(path.join(app.getPath('userData'), 'mailcache'));
 local.setDir(path.join(app.getPath('userData'), 'search'));
 
-// Tokens are kept encrypted with the system keychain when one is available.
+// Tokens are kept encrypted with the system keychain when one is available. On Linux with no keyring
+// Electron reports none (its basic_text store has a key built into Chromium), so they are kept unencrypted.
 function loadAccounts(): Acct[] {
   try {
     const raw = fs.readFileSync(store());
@@ -163,8 +164,10 @@ const persistAfter = async <T>(p: Promise<T>): Promise<T> => {
   return r;
 }; // refreshed tokens
 
+const shown = (a: Acct) => ({ email: a.email, provider: a.provider, noKeyring: !safeStorage.isEncryptionAvailable() });
+
 const handlers = {
-  accounts: () => accounts.map((a) => ({ email: a.email, provider: a.provider })),
+  accounts: () => accounts.map(shown),
   signIn: async (provider, email) => {
     const a = await oauth.signIn(provider, email, win);
     mail.forget(a.email); // reconnect with the new sign-in
@@ -172,7 +175,7 @@ const handlers = {
     saveAccounts(accounts);
     await local.stop(a.email); // the running indexer holds the old sign-in
     local.start(a, logLine);
-    return { email: a.email, provider: a.provider };
+    return shown(a);
   },
   listCached: (view) => mail.listCached(active(), view),
   signOut: async (email) => {

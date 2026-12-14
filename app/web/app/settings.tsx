@@ -278,6 +278,9 @@ export const Settings = () => (
       ) : null}
       <section>
         <h3>account</h3>
+        {S.account?.noKeyring ? (
+          <p class="hint">no keyring. sign-in kept unencrypted, only your user can read it.</p>
+        ) : null}
         <div class="setrow">
           <span>{S.account?.email || ''}</span>
           {B.demo ? null : (

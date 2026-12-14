@@ -36,6 +36,8 @@ export interface Account {
   email: string;
   provider: Provider;
   name?: string;
+  /** the sign-in is kept unencrypted: no keyring (desktop) */
+  noKeyring?: boolean;
 }
 
 /** an attached file as a list shows it */
