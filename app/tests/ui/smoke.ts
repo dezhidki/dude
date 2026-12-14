@@ -1009,6 +1009,34 @@ const STEPS: [string, string, string?, number?][] = [
     '.row',
     300,
   ],
+  // only a plain From counts for "always from": a@evil@weeklybyte.example is not from weeklybyte.example
+  ['images odd list', `if (__S.screen === 'thread') __key('Escape')`, '.row', 300],
+  [
+    'images odd',
+    `window.__thr = __demo.thread; __demo.thread = async (t) => { const l = await __thr(t), m = l.find((x) => x.html?.includes('weeklybyte')); return m ? [m, { ...m, id: m.id + '.o', messageId: '<o@x>', date: m.date + 1, from: { name: 'Odd', address: 'evil@attacker.example@weeklybyte.example' } }] : l; }; [...document.querySelectorAll('.row')].find((r) => r.textContent.includes('keyboard tricks')).click()`,
+    '[data-m="1"]',
+    600,
+  ],
+  ['images odd all', `__key('O')`, '[data-m="0"] .imgbar', 300],
+  [
+    'images odd always',
+    `const o = document.querySelector('[data-m="1"]'); if (!o.querySelector('.imgbar') || o.querySelector('[data-imgfrom]')) throw new Error('always offered for an odd From'); __click('[data-m="0"] [data-imgfrom="weeklybyte.example"]')`,
+    undefined,
+    300,
+  ],
+  [
+    'images odd kept off',
+    `if (document.querySelector('[data-m="0"] .imgbar')) throw new Error('always did not show the mail'); if (!document.querySelector('[data-m="1"] .imgbar')) throw new Error('a@evil@weeklybyte.example counted as weeklybyte.example'); __key(',', { ctrlKey: true })`,
+    '[data-rmimages="weeklybyte.example"]',
+    300,
+  ],
+  [
+    'images odd done',
+    `__click('[data-rmimages="weeklybyte.example"]'); __demo.thread = __thr; __key('Escape')`,
+    undefined,
+    300,
+  ],
+  ['images odd out', `__key('Escape')`, '.row', 300],
   // a reply shows the mail it answers under the writing box, folded like quoted text in a message
   ['quote list', `__key('1'); __key('g'); __key('i')`, '.row .cnt', 400],
   ['quote thread', `document.querySelector('.row .cnt').closest('.row').click()`, '.msg.mrow[data-m="0"]', 600],

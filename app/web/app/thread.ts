@@ -325,10 +325,11 @@ export function moveFocus(d: number) {
 const REMOTE = /\b(?:src|srcset|background)\s*=\s*["']?https?:|url\(\s*(?:["']|&quot;)?https?:/i;
 const msgId = (m: Mail1) => m.messageId || m.id;
 
-/** whom "always" can name for a mail: its sender and the sender's domain */
+/** whom "always" can name for a mail: its sender and the sender's domain. Only a plain address counts: servers
+ * read a@evil@x.com or "a@evil"@x.com their own ways, so neither is from x.com. */
 export function imagesFrom(m: Mail1 | null | undefined): string[] {
   const a = (m?.from?.address || '').toLowerCase();
-  return a.includes('@') ? [a, a.slice(a.lastIndexOf('@') + 1)] : [];
+  return /^[^@\s"<>,;]+@[^@\s"<>,;]+$/.test(a) ? [a, a.slice(a.indexOf('@') + 1)] : [];
 }
 
 export const imagesOn = (m: Mail1) =>
