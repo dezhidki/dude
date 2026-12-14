@@ -53,6 +53,8 @@ for (const n of [
   'x.pkg',
   'x.dmg',
   'x.tool',
+  'x.py',
+  'x.PYW',
 ]) {
   assert.ok(runsCode(n), n);
 }
