@@ -32,14 +32,23 @@ export function replyRecipients(m: M, mode: 'reply' | 'replyall', me: string) {
   return { to: everyone.slice(0, 1), cc: everyone.slice(1) };
 }
 
-const split = (s: string) => (s.match(/(?:"[^"]*"|<[^>]*>|[^,;])+/g) || []).map((x) => x.trim()).filter(Boolean);
-const othersIn = (me: string, to: string) => uniq(split(to), addrOf).filter((x) => addrOf(x) !== addrOf(me));
+/** a To, Cc or Reply-To box's entries: commas and semicolons inside a quoted name or <…> don't split */
+export const splitList = (s: unknown) =>
+  (String(s || '').match(/(?:"[^"]*"|<[^>]*>|[^,;])+/g) || []).map((x) => x.trim()).filter(Boolean);
+
+/** a box's entries as people: "Doe, Jane" <j@x.fi> is one */
+export const toPeople = (s: unknown): Person[] =>
+  splitList(s).map((x) => {
+    const m = /^(.*?)\s*<([^>]+)>$/.exec(x);
+    return m ? { name: (m[1] as string).replace(/^"|"$/g, ''), address: m[2] as string } : { name: '', address: x };
+  });
+const othersIn = (me: string, to: string) => uniq(splitList(to), addrOf).filter((x) => addrOf(x) !== addrOf(me));
 
 /** The Reply-To the RTA switch sets: you, then To, then Cc, without repeats. A lone To is the one who replies, so it is left out, unless it is the mailing list. */
 export function replyAllOf(me: string, to: string, cc: string, list?: string) {
   const others = othersIn(me, to);
   const keep = others.length > 1 || (!!list && others.length === 1 && addrOf(others[0]) === addrOf(list));
-  return uniq([me, ...(keep ? others : []), ...split(cc)], addrOf).join(', ');
+  return uniq([me, ...(keep ? others : []), ...splitList(cc)], addrOf).join(', ');
 }
 
 /** The RTA Reply-To, or nothing when there is a Bcc: RTA and Bcc never mix. */
@@ -49,7 +58,7 @@ export const rtaReplyTo = (on: boolean | undefined, me: string, to: string, cc: 
 /** A saved draft's list: its lone To, when its Reply-To kept it. */
 export function keptList(me: string, to: string, replyTo: string) {
   const others = othersIn(me, to);
-  return others.length === 1 && split(replyTo).some((x) => addrOf(x) === addrOf(others[0])) ? others[0] : undefined;
+  return others.length === 1 && splitList(replyTo).some((x) => addrOf(x) === addrOf(others[0])) ? others[0] : undefined;
 }
 
 /** True when the mail's Reply-To is what RTA sets (or set before 0.5.4: you plus all of To and Cc). */

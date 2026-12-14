@@ -511,9 +511,6 @@ export const addrList = (a: Person[] | null | undefined) =>
     )
     .join(', ');
 
-export const splitList = (s: unknown) =>
-  (String(s || '').match(/(?:"[^"]*"|<[^>]*>|[^,;])+/g) || []).map((x) => x.trim()).filter(Boolean);
-
 export const fold = (s: unknown) =>
   String(s || '')
     .normalize('NFD')

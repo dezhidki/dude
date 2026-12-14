@@ -1,7 +1,7 @@
 // Run: node tests/web/reply.test.ts
 import assert from 'node:assert';
 
-const { keptList, replyAllOf, replyRecipients, rtaOf, rtaReplyTo } = await import('../../web/reply.ts');
+const { keptList, replyAllOf, replyRecipients, rtaOf, rtaReplyTo, toPeople } = await import('../../web/reply.ts');
 
 const me = 'me@a.fi';
 const p = (address: string, name = '') => ({ name, address });
@@ -79,4 +79,10 @@ assert.strictEqual(rtaReplyTo(true, me, 's@y.fi', '', ' b@z.fi '), undefined);
 assert.strictEqual(rtaReplyTo(false, me, 's@y.fi', '', ''), undefined);
 assert.strictEqual(rtaOf({ ...rta, bcc: [p('b@z.fi')] }, me), false);
 assert.strictEqual(rtaOf({ ...rta, bcc: [] }, me), true);
+// a To box as people: a quoted name keeps its comma
+assert.deepStrictEqual(toPeople('"Doe, Jane" <j@x.fi>; b@y.fi, Bo Ek <bo@z.fi>'), [
+  p('j@x.fi', 'Doe, Jane'),
+  p('b@y.fi'),
+  p('bo@z.fi', 'Bo Ek'),
+]);
 console.log('reply ok');

@@ -2,7 +2,7 @@
 
 import { onSettled } from 'solid-js';
 import type { Msg } from '../api.ts';
-import { keptList, rtaOf } from '../reply.ts';
+import { keptList, rtaOf, toPeople } from '../reply.ts';
 import { blankDraft, focusComposer, meAddr, scheduled, stashReply } from './compose.ts';
 import { addrList, B, type Conv, change, keyOf, LS, M, type Mail1, minus, plus, root, S, toast } from './core.ts';
 import { current, prefetch, visible } from './data.ts';
@@ -162,9 +162,7 @@ function withLocalDraft(t: Conv, list: Mail1[]): Mail1[] {
       id: 'local-draft',
       draft: true,
       local: c,
-      to: c.to
-        .split(/[,;]/)
-        .map((x) => ({ name: x.replace(/<.*>/, '').trim(), address: (/<([^>]+)>/.exec(x) || [null, x.trim()])[1] })),
+      to: toPeople(c.to),
       text: c.text,
       date: Date.now(),
     } as Mail1); // a row standing for the reply being written

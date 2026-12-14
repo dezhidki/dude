@@ -1,12 +1,12 @@
 // ---------- compose ----------
 
 import { onSettled } from 'solid-js';
-import type { Backend, OutFile, OutMsg, Person } from '../api.ts';
+import type { Backend, OutFile, OutMsg } from '../api.ts';
 import { draftDelay, lateFileSave } from '../draft.ts';
 import { edOf } from '../editor.ts';
 import { toHtml } from '../markdown.ts';
 import { quoteTail } from '../quote.ts';
-import { keptList, replyRecipients, rtaOf, rtaReplyTo } from '../reply.ts';
+import { keptList, replyRecipients, rtaOf, rtaReplyTo, toPeople } from '../reply.ts';
 import { parseWhen } from '../when.ts';
 import { act, targets } from './actions.ts';
 import {
@@ -28,7 +28,6 @@ import {
   root,
   S,
   type Scheduled,
-  splitList,
   toast,
 } from './core.ts';
 import { learnMyName, snoozes, visible } from './data.ts';
@@ -397,18 +396,13 @@ export function sendComposer(done?: boolean) {
   }
   const draft = c;
   const inThread = S.screen === 'thread' && S.open && c.mode !== 'new' ? S.open : null;
-  const parse = (list: unknown): Person[] =>
-    splitList(list).map((x) => {
-      const m = /^(.*?)\s*<([^>]+)>$/.exec(x);
-      return m ? { name: (m[1] as string).replace(/^"|"$/g, ''), address: m[2] as string } : { name: '', address: x };
-    });
   const mine: Mail1 | null = inThread && {
     id: messageId,
     messageId,
     pending: true,
     from: { name: S.account?.name || '', address: meAddr() },
-    to: parse(c.to),
-    cc: parse(c.cc),
+    to: toPeople(c.to),
+    cc: toPeople(c.cc),
     date: Date.now(),
     subject: c.subject,
     text: out.text,

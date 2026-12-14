@@ -23,6 +23,7 @@ import {
   valuesError,
 } from '../inputs.ts';
 import { everyText, type Series } from '../repeat.ts';
+import { splitList, toPeople } from '../reply.ts';
 import { addLabel, dayKey, keepTicks, mailRef, normLabel, type Todo } from '../todos.ts';
 import { parseWhen } from '../when.ts';
 import { act, openSearch, pick, switchSplit, targets, toggle, toggleDone, undo } from './actions.ts';
@@ -91,7 +92,6 @@ import {
   S,
   setBackend,
   setTheme,
-  splitList,
   toast,
   VIEWS,
 } from './core.ts';
@@ -2254,12 +2254,7 @@ function useSnippet(sn: Snippet) {
   if (!c) {
     return;
   }
-  const who = splitList(c.to)[0] || '',
-    m = /^(.*?)\s*<([^>]+)>$/.exec(who);
-  const body = sn.text.replace(
-    /\{first_?name\}/gi,
-    firstOf(m ? { name: m[1] as string, address: m[2] as string } : { name: '', address: who }),
-  );
+  const body = sn.text.replace(/\{first_?name\}/gi, firstOf(toPeople(c.to)[0]));
   const at = Math.min(c.caret ?? 0, c.text.length);
   c.text = c.text.slice(0, at) + body + c.text.slice(at);
   if (!c.subject && sn.subject) {
