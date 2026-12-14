@@ -149,6 +149,11 @@ const STEPS: [string, string, string?, number?][] = [
     'folder listed',
     `if (![...document.querySelectorAll('.sm-item')].some((b) => b.textContent.includes('Keepers'))) throw new Error('folder not listed')`,
   ],
+  // the folder J moves to carries the bar a picked mail row has, not just hover's grey
+  [
+    'folder menu pick',
+    `__key('j'); if (getComputedStyle(document.querySelector('.sm-item.on')).boxShadow === 'none') throw new Error('the picked folder has no bar')`,
+  ],
   ['folder menu close', `__key('Escape')`],
   // a palette jump from an inline reply keeps the reply: it's there when the mail opens again
   ['jump reply open', `__key('Enter')`, '.msg', 500],
