@@ -1087,11 +1087,26 @@ function Invite(props: { i: number }) {
 const DESIGNED =
   /bgcolor\s*=|background(?:-color)?\s*:(?!\s*(?:transparent|none|inherit|initial|#fff(?:fff)?\b|white|rgba?\(\s*255\s*,\s*255\s*,\s*255))[^;"']+|background\s*=/i;
 
-// keys pressed in an email go to the app; the frame grows to fit the email
+// keys pressed in an email go to the app; the frame grows to fit the email, again when an image in it
+// loads late or the email's width changes (the window's, or the frame's scrollbar going once it fits).
+// Not when its height does: a mail sized by the window (height:100%, 100vh) would grow without end.
 function frame(f: HTMLIFrameElement) {
+  const grow = () => {
+    try {
+      f.style.height = `${(f.contentDocument as Document).body.scrollHeight}px`;
+    } catch {}
+  };
+  let width = 0;
+  const ro = new ResizeObserver(([e]) => {
+    if (e.contentRect.width !== width) {
+      width = e.contentRect.width;
+      requestAnimationFrame(grow); // a size changed inside the observer's own call is logged as an error
+    }
+  });
   f.addEventListener('load', () => {
     try {
-      (f.contentDocument as Document).addEventListener('keydown', (ev) => {
+      const d = f.contentDocument as Document;
+      d.addEventListener('keydown', (ev) => {
         const copy = new KeyboardEvent('keydown', {
           key: ev.key,
           code: ev.code,
@@ -1106,15 +1121,11 @@ function frame(f: HTMLIFrameElement) {
           ev.preventDefault();
         }
       });
+      d.addEventListener('load', grow, true); // an image's load doesn't bubble: caught on its way down
+      ro.observe(d.documentElement);
+      (f.contentWindow as Window).addEventListener('pagehide', () => ro.disconnect()); // else a page gone logs a loop error every frame
     } catch {}
-    const grow = () => {
-      try {
-        f.style.height = `${(f.contentDocument as Document).body.scrollHeight}px`;
-      } catch {}
-    };
     grow();
-    setTimeout(grow, 400);
-    setTimeout(grow, 1500);
   });
 }
 

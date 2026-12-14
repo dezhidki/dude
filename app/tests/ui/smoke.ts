@@ -901,7 +901,16 @@ const STEPS: [string, string, string?, number?][] = [
     'frame open',
     `[...document.querySelectorAll('.row')].find((r) => r.textContent.includes('keyboard tricks')).click()`,
     '.msg.open iframe',
-    500,
+    1700, // past any timer that once sized the frame
+  ],
+  // an image that loads late still gets room
+  [
+    'frame late image',
+    `const d = document.querySelector('.msg.open iframe').contentDocument, i = d.createElement('img'); i.src = 'data:image/svg+xml,' + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="10" height="400"/>'); d.body.append(i)`,
+  ],
+  [
+    'frame grown',
+    `const f = document.querySelector('.msg.open iframe'), h = f.contentDocument.body.scrollHeight; if (f.offsetHeight < h) throw new Error('frame ' + f.offsetHeight + 'px for ' + h + 'px of mail')`,
   ],
   [
     'frame file image',
