@@ -1035,13 +1035,11 @@ textarea {
   line-height: 14px;
   overflow: hidden;
   cursor: pointer;
-}
-:root:not(.carbon) .cal-ev {
   color: var(--ev-text);
+}
+/* the bar marks a filled event; outlined ones (kept here, waiting, invitations, the one being written) have none */
+:root:not(.carbon) .cal-ev:not(.local, .pending, .inv, .draft) {
   box-shadow: inset 3px 0 0 var(--ev-bar);
-}
-:root.carbon .cal-ev {
-  color: var(--ev-text);
 }
 .cal-ev b {
   font-weight: 600;
@@ -2069,7 +2067,6 @@ textarea {
   background: transparent;
   border: 1px dashed var(--ev-bar);
   color: var(--text);
-  box-shadow: none;
 }
 
 /* people under To/Cc/Bcc */
@@ -2330,7 +2327,6 @@ textarea {
   background: transparent;
   border: 1px solid var(--ev-bar);
   color: var(--text);
-  box-shadow: none;
 }
 .cal-ev.draft {
   background: transparent;
