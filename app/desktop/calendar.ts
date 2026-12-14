@@ -371,7 +371,7 @@ const itemRef = (id: string, series = false) =>
   series ? `<t:RecurringMasterItemId OccurrenceId="${x(id)}"/>` : `<t:ItemId Id="${x(id)}"/>`;
 const idOf = (xml: string) => (/<t:ItemId Id="([^"]+)"/.exec(xml) || [])[1];
 const updateXml = (changes: [id: string, updates: string][], series = false) =>
-  `<m:UpdateItem ConflictResolution="AlwaysOverwrite" SendMeetingInvitationsOrCancellations="SendToChangedAndSaveCopy"><m:ItemChanges>${changes.map(([id, u]) => `<t:ItemChange>${itemRef(id, series)}<t:Updates>${u}</t:Updates></t:ItemChange>`).join('')}</m:ItemChanges></m:UpdateItem>`;
+  `<m:UpdateItem ConflictResolution="AlwaysOverwrite" SendMeetingInvitationsOrCancellations="SendToAllAndSaveCopy"><m:ItemChanges>${changes.map(([id, u]) => `<t:ItemChange>${itemRef(id, series)}<t:Updates>${u}</t:Updates></t:ItemChange>`).join('')}</m:ItemChanges></m:UpdateItem>`;
 // Delete items you own; guests get a cancellation.
 const deleteXml = (ids: string[], series = false) =>
   `<m:DeleteItem DeleteType="MoveToDeletedItems" SendMeetingCancellations="SendToAllAndSaveCopy"><m:ItemIds>${ids.map((id) => itemRef(id, series)).join('')}</m:ItemIds></m:DeleteItem>`;
