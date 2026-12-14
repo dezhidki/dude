@@ -44,18 +44,26 @@ function highlight(code: string) {
 }
 
 function inline(s: string) {
-  const codes: string[] = [];
-  // code spans are set aside behind NUL markers so the rules below leave them alone
-  s = s.replace(/`([^`\n]+)`/g, (_, c: string) => {
-    codes.push(c);
-    return `\u0000${codes.length - 1}\u0000`;
-  });
+  // code spans and link addresses are set aside behind NUL markers so the rules below leave them alone
+  const kept: string[] = [];
+  const keep = (html: string) => `\u0000${kept.push(html) - 1}\u0000`;
+  const link = (url: string) => keep(`<a href="${url}">${url}</a>`);
+  s = s.replace(/`([^`\n]+)`/g, (_, c: string) =>
+    keep(
+      `<code style="font-family:Menlo,Consolas,monospace;font-size:13px;background:#f2f0eb;border-radius:3px;padding:1px 4px">${esc(c)}</code>`,
+    ),
+  );
   s = esc(s)
     // a URL may hold one level of brackets: wiki/Foo_(bar)
-    .replace(/\[([^\]]+)\]\((https?:\/\/(?:[^\s()]|\([^\s()]*\))+|mailto:[^\s)]+)\)/g, '<a href="$2">$1</a>')
+    .replace(
+      /\[([^\]]+)\]\((https?:\/\/(?:[^\s()]|\([^\s()]*\))+|mailto:[^\s)]+)\)/g,
+      (_, t: string, u: string) => keep(`<a href="${u}">`) + t + keep('</a>'),
+    )
+    // <https://…>, as a quoted HTML mail writes a link's address after its text
+    .replace(/&lt;((?:https?:\/\/|mailto:)\S+?)&gt;/g, (_, u: string) => link(u))
     .replace(
       /(^|[\s(])(https?:\/\/(?:[^\s<()]|\([^\s<()]*\))*(?:[^\s<.,;:!?()]|\([^\s<()]*\)))/g,
-      '$1<a href="$2">$2</a>',
+      (_, b: string, u: string) => b + link(u),
     )
     .replace(/\*\*(?=\S)([\s\S]*?\S)\*\*/g, '<b>$1</b>')
     .replace(/__(?=\S)([\s\S]*?\S)__/g, '<b>$1</b>')
@@ -64,11 +72,7 @@ function inline(s: string) {
     .replace(/~~(?=\S)([\s\S]*?\S)~~/g, '<s>$1</s>');
   // biome-ignore lint/suspicious/noControlCharactersInRegex: the NUL markers set above
   const marker = /\u0000(\d+)\u0000/g;
-  return s.replace(
-    marker,
-    (_, i: string) =>
-      `<code style="font-family:Menlo,Consolas,monospace;font-size:13px;background:#f2f0eb;border-radius:3px;padding:1px 4px">${esc(codes[+i])}</code>`,
-  );
+  return s.replace(marker, (_, i: string) => kept[+i] as string);
 }
 
 const hl = tagHighlighter([

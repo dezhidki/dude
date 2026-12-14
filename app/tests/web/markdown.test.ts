@@ -100,3 +100,31 @@ const big = toHtml(`\`\`\`js\n${'const a = 1; // x\n'.repeat(5000)}\`\`\``);
 assert.ok(big.includes('<pre') && !big.includes('<span style="color'));
 assert.ok(big.length < 60_000 + 200_000);
 assert.ok(toHtml('```js\nconst a = 1;\n```').includes('<span style="color'));
+
+// a quoted HTML mail writes a link's address after its text, <https://…>: it goes out a link
+assert.match(
+  toHtml('> See the doc <https://x.com/doc?a=1&b=2> today.'),
+  /See the doc <a href="https:\/\/x.com\/doc\?a=1&amp;b=2">https:\/\/x.com\/doc\?a=1&amp;b=2<\/a> today\./,
+);
+assert.match(
+  toHtml('> - one here <https://x.com/1>'),
+  /<li>one here <a href="https:\/\/x.com\/1">https:\/\/x.com\/1<\/a><\/li>/,
+);
+assert.match(toHtml('write <mailto:a@b.fi>'), /write <a href="mailto:a@b.fi">mailto:a@b.fi<\/a>/);
+assert.doesNotMatch(toHtml('a <b> c &lt;https://x.fi&gt;'), /<a /); // not a link unless the brackets were typed
+
+// _ * ~~ in an address are part of it, not marks
+for (const u of [
+  'https://x.com/a?id=_abc_&b=1',
+  'https://example.com/path/_draft_/file',
+  'https://news.example.com/c?u=1&t=*x*&e=2',
+  'https://x.com/~~a~~/',
+  'https://x.com/r?ref=__b__',
+]) {
+  const e = u.replace(/&/g, '&amp;');
+  assert.ok(toHtml(`see ${u} now`).includes(`<a href="${e}">${e}</a> now`), u);
+}
+assert.match(
+  toHtml('[the _doc_](https://x.com/d/_a_/view)'),
+  /<a href="https:\/\/x.com\/d\/_a_\/view">the <i>doc<\/i><\/a>/,
+);
