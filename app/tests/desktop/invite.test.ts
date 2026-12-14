@@ -63,6 +63,12 @@ assert.strictEqual(
 assert.ok(parseInvite('BEGIN:VEVENT\nUID:c\nDTSTART;VALUE=DATE:20261120\nEND:VEVENT')?.allDay);
 // cancel
 assert.ok(parseInvite('METHOD:CANCEL\nBEGIN:VEVENT\nUID:d\nDTSTART:20261120T100000Z\nEND:VEVENT')?.cancelled);
+// an ORGANIZER naming several addresses: only the first, so an answer never goes to a list
+assert.strictEqual(
+  parseInvite('BEGIN:VEVENT\nUID:e\nORGANIZER;CN=Alice:mailto:alice@evil.example, ceo@corp.example\nEND:VEVENT')
+    ?.organizer?.email,
+  'alice@evil.example',
+);
 // reply
 const r = buildReply(inv, 'mika@example.edu', 'Mika Rantanen', 'maybe');
 assert.match(r, /METHOD:REPLY\r\n/);

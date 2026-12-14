@@ -20,7 +20,7 @@ import MailComposer from 'nodemailer/lib/mail-composer/index.js';
 import type { Action, Answer, Contact, EventInput, Folder, Invite, Msg, OutMsg, Thread } from '../web/api.ts';
 import { filesIn } from './files.ts';
 import { buildInvite } from './ics.ts';
-import { buildReply, parseInvite } from './invite.ts';
+import { buildReply, firstAddr, parseInvite } from './invite.ts';
 import { htmlText } from './mailtext.ts';
 import { type Acct, freshToken, PROVIDERS } from './oauth.ts';
 import { chainIds, group, type Item } from './threads.ts';
@@ -734,15 +734,16 @@ export async function rsvp(
   answer: Answer,
   fromName?: string,
 ): Promise<{ ok: boolean; id: string }> {
-  if (!inv?.organizer?.email) {
-    throw new Error('no organiser to answer');
+  const to = inv?.organizer?.email;
+  if (!to || firstAddr(to) !== to) {
+    throw new Error('no organiser to answer'); // the window's invite: one address, never a list
   }
   const word = { yes: 'Accepted', maybe: 'Tentative', no: 'Declined' }[answer];
   if (!word) {
     throw new Error('bad answer');
   }
   return send(acct, {
-    to: inv.organizer.email,
+    to,
     fromName,
     subject: `${word}: ${inv.title}`,
     text: `${fromName || acct.email} ${{ yes: 'accepted', maybe: 'tentatively accepted', no: 'declined' }[answer]} "${inv.title}".`,

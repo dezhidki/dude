@@ -34,6 +34,9 @@ const WIN_TZ: Record<string, string> = {
   'Singapore Standard Time': 'Asia/Singapore',
 };
 
+/** the first address in a mailto: value: an ORGANIZER can list several, and an answer by mail goes to one */
+export const firstAddr = (v: string) => /^[^\s@,;<>"]+@[^\s@,;<>"]+/.exec(v.replace(/^mailto:/i, '').trim())?.[0] || '';
+
 function unfold(raw: string) {
   return String(raw || '').replace(/\r?\n[ \t]/g, '');
 }
@@ -143,7 +146,7 @@ export function parseInvite(ics: string): Invite | null {
   const ev = ls.slice(s + 1, e < 0 ? undefined : e);
   const get = (n: string) => ev.find((l) => l.name === n);
   const person = (l: Line): Guest => ({
-    email: String(l.value).replace(/^mailto:/i, ''),
+    email: firstAddr(l.value),
     name: l.params.CN || '',
     status: (l.params.PARTSTAT || '').toUpperCase(),
   });

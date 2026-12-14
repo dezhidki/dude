@@ -2,7 +2,7 @@
 import assert from 'node:assert';
 import type { Acct } from '../../desktop/oauth.ts';
 import { wrap } from '../../desktop/wrap.ts';
-import type { Person, Thread } from '../../web/api.ts';
+import type { Invite, Person, Thread } from '../../web/api.ts';
 import { fakeModules } from './fake-modules.ts';
 
 // ---------- a fake IMAP server: folders of messages, and a log of every search asked ----------
@@ -365,4 +365,10 @@ dl.source = Buffer.from(appended.at(-1) as string);
 boxes.Drafts.push(dl);
 const dlT = { folder: 'Drafts', uids: [71] } as unknown as Thread;
 assert.strictEqual((await mail.thread(outlook, dlT, { peek: true }))[0].text.trim(), longText);
+// an answer by mail goes to one organiser address, never to a list
+const party2 = { uid: 'p', title: 'Party', start: at10, end: at10 + 36e5, organizer: { name: 'A', email: 'a@x.fi' } };
+await mail.rsvp(outlook, party2 as Invite, 'yes');
+assert.deepStrictEqual((sent.at(-1) as unknown as { to: string[] }).to, ['a@x.fi']);
+const listed = { ...party2, organizer: { name: 'A', email: 'a@x.fi, all@y.fi' } } as Invite;
+await assert.rejects(mail.rsvp(outlook, listed, 'yes'), /no organiser to answer/);
 console.log('mail search ok');
