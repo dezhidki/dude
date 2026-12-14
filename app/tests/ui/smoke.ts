@@ -534,6 +534,24 @@ const STEPS: [string, string, string?, number?][] = [
     undefined,
     300,
   ],
+  // a refused free/busy ask says so, and the next change asks again
+  [
+    'room refused form',
+    `window.__free = __demo.calRoomsFree; __demo.calRoomsFree = () => Promise.reject(new Error('calendar: ErrorProxyRequestNotAllowed')); __key('b')`,
+    '[data-e="title"]',
+    300,
+  ],
+  [
+    'room refused',
+    `__type('[data-e="when"]', 'all day'); __type('[data-e="where"]', 'u35'); return __until(() => __toast() === 'room check failed. try again.')`,
+  ],
+  [
+    'room refused again',
+    `__demo.calRoomsFree = __free; __type('[data-e="where"]', 'u35 ')`,
+    '.evform .sugg .sg span:not(:empty)',
+    700,
+  ],
+  ['room refused close', `__key('Escape'); __key('Escape')`, undefined, 300],
   // every …: the line says what repeats and how often; saving makes one series
   ['series form', `__key('b')`, '[data-e="title"]', 300],
   [
