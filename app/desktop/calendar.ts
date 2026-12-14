@@ -990,7 +990,7 @@ async function gfetch(acct: Acct, url: string, opts: RequestInit = {}): Promise<
   if (r.status === 401 || r.status === 403) {
     throw refused('calendar sign-in refused');
   }
-  const j = (r.status === 204 ? {} : await r.json().catch(() => ({}))) as GReply;
+  const j = (await r.json().catch(() => ({}))) as GReply; // a 204 has no body: {}
   if (!r.ok && r.status !== 410) {
     throw new Error(`calendar: ${j.error?.message || r.status}`);
   }
