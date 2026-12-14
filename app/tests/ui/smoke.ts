@@ -1009,18 +1009,19 @@ const STEPS: [string, string, string?, number?][] = [
     '.row',
     300,
   ],
-  // only a plain From counts for "always from": a@evil@weeklybyte.example is not from weeklybyte.example
+  // only a plain From counts for "always from": a@evil@weeklybyte.example is not from weeklybyte.example;
+  // http images never load, so they get no bar
   ['images odd list', `if (__S.screen === 'thread') __key('Escape')`, '.row', 300],
   [
     'images odd',
-    `window.__thr = __demo.thread; __demo.thread = async (t) => { const l = await __thr(t), m = l.find((x) => x.html?.includes('weeklybyte')); return m ? [m, { ...m, id: m.id + '.o', messageId: '<o@x>', date: m.date + 1, from: { name: 'Odd', address: 'evil@attacker.example@weeklybyte.example' } }] : l; }; [...document.querySelectorAll('.row')].find((r) => r.textContent.includes('keyboard tricks')).click()`,
+    `window.__thr = __demo.thread; __demo.thread = async (t) => { const l = await __thr(t), m = l.find((x) => x.html?.includes('weeklybyte')); return m ? [m, { ...m, id: m.id + '.o', messageId: '<o@x>', date: m.date + 1, from: { name: 'Odd', address: 'evil@attacker.example@weeklybyte.example' } }, { ...m, id: m.id + '.h', messageId: '<h@x>', date: m.date + 2, html: '<p>old news.</p><img src="http://weeklybyte.example/p.gif">' }] : l; }; [...document.querySelectorAll('.row')].find((r) => r.textContent.includes('keyboard tricks')).click()`,
     '[data-m="1"]',
     600,
   ],
   ['images odd all', `__key('O')`, '[data-m="0"] .imgbar', 300],
   [
     'images odd always',
-    `const o = document.querySelector('[data-m="1"]'); if (!o.querySelector('.imgbar') || o.querySelector('[data-imgfrom]')) throw new Error('always offered for an odd From'); __click('[data-m="0"] [data-imgfrom="weeklybyte.example"]')`,
+    `const o = document.querySelector('[data-m="1"]'); if (!o.querySelector('.imgbar') || o.querySelector('[data-imgfrom]')) throw new Error('always offered for an odd From'); const h = document.querySelector('[data-m="2"]'); if (!h?.matches('.open')) throw new Error('http mail not open'); if (h.querySelector('.imgbar')) throw new Error('a bar for http images, which never load'); __click('[data-m="0"] [data-imgfrom="weeklybyte.example"]')`,
     undefined,
     300,
   ],
@@ -1619,7 +1620,7 @@ window.__todo = (id) => JSON.parse(localStorage.getItem('dude:todos')).find((t) 
 
 const problems: string[] = [];
 // what a mail's frame refuses by design ('frame …' and 'images …' steps): the browser logs each refusal as an error
-const REFUSED = /^(?:Loading the image|Framing) '(?:file:|https:\/\/weeklybyte\.example\/)/;
+const REFUSED = /^(?:Loading the image|Framing) '(?:file:|https?:\/\/weeklybyte\.example\/)/;
 
 // Without Solid's development build nothing would warn and this test would pass whatever happens.
 const bundle = fs.readdirSync(path.join(dist, 'assets')).filter((f) => f.endsWith('.js'));

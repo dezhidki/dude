@@ -322,7 +322,8 @@ export function moveFocus(d: number) {
 
 // A mail's remote images and CSS backgrounds (tracking pixels among them) stay off until you show them:
 // once (I), or always for its sender or domain, kept in settings. Inline images are data: URLs and show.
-const REMOTE = /\b(?:src|srcset|background)\s*=\s*["']?https?:|url\(\s*(?:["']|&quot;)?https?:/i;
+// Only https: the frame never loads http.
+const REMOTE = /\b(?:src|srcset|background)\s*=\s*["']?https:|url\(\s*(?:["']|&quot;)?https:/i;
 const msgId = (m: Mail1) => m.messageId || m.id;
 
 /** whom "always" can name for a mail: its sender and the sender's domain. Only a plain address counts: servers
