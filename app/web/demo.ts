@@ -62,7 +62,6 @@ interface MkOpts {
   files?: [string, string, number][];
   html?: string;
   invite?: Invite;
-  cc?: Person[];
   msgs?: DemoMsg[];
 }
 
@@ -86,7 +85,7 @@ const mk = (folder: string, from: Person, subject: string, body: string, ago: nu
     {
       from,
       to: [me],
-      cc: o.cc || [],
+      cc: [],
       date: now - ago,
       text: body,
       html: o.html || null,
@@ -95,6 +94,13 @@ const mk = (folder: string, from: Person, subject: string, body: string, ago: nu
     },
   ]),
 });
+
+const at = (dayOffset: number, h: number, m = 0) => {
+  const d = new Date();
+  d.setDate(d.getDate() + dayOffset);
+  d.setHours(h, m, 0, 0);
+  return d.getTime();
+};
 
 const threads = [
   mk(
@@ -144,16 +150,14 @@ const threads = [
     {
       unread: true,
       invite: (() => {
-        const d = new Date();
-        d.setDate(d.getDate() + ((11 - d.getDay()) % 7 || 7));
-        d.setHours(14, 0, 0, 0);
+        const start = at((11 - new Date().getDay()) % 7 || 7, 14); // next Thursday
         return {
           method: 'REQUEST',
           uid: 'demo-seminar',
           title: 'Research seminar',
           where: 'Lecture hall T2',
-          start: d.getTime(),
-          end: d.getTime() + 1.5 * H,
+          start,
+          end: start + 1.5 * H,
           organizer: { email: people.cal.address, name: 'Department Calendar' },
           attendees: [
             { email: people.maya.address, name: 'Maya Lindqvist', status: 'ACCEPTED' },
@@ -264,13 +268,6 @@ threads.forEach((t) => {
   }
 });
 
-const at = (dayOffset: number, h: number, m = 0) => {
-  const d = new Date();
-  d.setDate(d.getDate() + dayOffset);
-  d.setHours(h, m, 0, 0);
-  return d.getTime();
-};
-
 const mine = { server: true, isOrganizer: true, isMeeting: false, response: 'Organizer' };
 
 /** a demo event, with what calDetail() tells */
@@ -375,7 +372,7 @@ const byId = (id: string) => threads.find((t) => t.id === id) as DemoThread;
 
 const pub = (t: DemoThread): Thread => {
   const { messages, ...rest } = t;
-  return { ...rest };
+  return rest;
 };
 
 const folderList = [
@@ -383,15 +380,6 @@ const folderList = [
   { name: 'Receipts', path: 'receipts' },
   { name: 'Teaching', path: 'teaching' },
 ];
-
-const FOLDER: Record<string, string> = {
-  inbox: 'inbox',
-  done: 'done',
-  sent: 'sent',
-  trash: 'trash',
-  spam: 'spam',
-  drafts: 'drafts',
-};
 
 export const DemoBackend: Backend = {
   demo: true,
@@ -411,7 +399,7 @@ export const DemoBackend: Backend = {
     } else if (view === 'all') {
       r = threads.filter((t) => t.folder !== 'trash' && t.folder !== 'spam');
     } else {
-      r = threads.filter((t) => t.folder === (FOLDER[view] || view));
+      r = threads.filter((t) => t.folder === view);
     }
     return r.sort((a, b) => b.date - a.date).map(pub);
   },
@@ -538,14 +526,7 @@ export const DemoBackend: Backend = {
       seriesDates(sid);
       return { id: sid };
     }
-    const e: DemoEvent = {
-      ...ev,
-      id: `c${++seq}`,
-      server: true,
-      isOrganizer: true,
-      isMeeting: ev.guests.length > 0,
-      response: 'Organizer',
-    };
+    const e: DemoEvent = { ...ev, ...mine, id: `c${++seq}`, isMeeting: ev.guests.length > 0 };
     cal.push(e);
     return { id: e.id };
   },
