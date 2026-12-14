@@ -961,10 +961,10 @@ const STEPS: [string, string, string?, number?][] = [
     'frame grown',
     `const f = document.querySelector('.msg.open iframe'), h = f.contentDocument.body.scrollHeight; if (f.offsetHeight < h) throw new Error('frame ' + f.offsetHeight + 'px for ' + h + 'px of mail')`,
   ],
-  // remote images stay off until I shows them (the run's https answers with a picture)
+  // remote images stay off until I shows them (the run's https answers with a picture); no <link> looks up a host
   [
     'images off',
-    `const logo = document.querySelector('.msg.open iframe').contentDocument.querySelector('img[src^="https:"]'); if (!document.querySelector('.imgbar')?.textContent.startsWith('images off.')) throw new Error('no images bar'); if (!logo || logo.naturalWidth) throw new Error('remote image loaded'); __key('i')`,
+    `const d = document.querySelector('.msg.open iframe').contentDocument, logo = d.querySelector('img[src^="https:"]'); if (d.querySelector('link')) throw new Error('a mail has a link element: ' + d.querySelector('link').outerHTML); if (!document.querySelector('.imgbar')?.textContent.startsWith('images off.')) throw new Error('no images bar'); if (!logo || logo.naturalWidth) throw new Error('remote image loaded'); __key('i')`,
     undefined,
     500,
   ],
