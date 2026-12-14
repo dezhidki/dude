@@ -126,7 +126,6 @@ export interface EventForm {
   notesTouched?: boolean;
   /** notes and guests came from the server */
   loaded?: boolean;
-  orgBox?: { name: string; email: string } | null;
   attendees?: Guest[];
   /** the room picked or booked: saving books it (null: none, a booked one is freed) */
   room?: Person | null;
@@ -155,7 +154,7 @@ export interface TodoForm {
 }
 
 export type Overlay =
-  | { kind: 'cmd'; mode: string; q: string; i: number; arg?: unknown }
+  | { kind: 'cmd'; mode: string; q: string; i: number }
   | { kind: 'file'; url: string; name: string; pdf: boolean; folder: string; uid: number; index: number }
   | { kind: 'keys' };
 
@@ -601,12 +600,6 @@ export function fileBits(name0: unknown, type0: unknown) {
   return { base, ext, kind, size };
 }
 
-const previewable = (name: string, type: string) =>
-  /pdf/i.test(type || '') ||
-  /\.pdf$/i.test(name || '') ||
-  /^image\/(png|jpe?g|gif|webp|bmp|svg\+xml)$/i.test(type || '') ||
-  /\.(png|jpe?g|gif|webp|bmp)$/i.test(name || '');
-
 async function viewFile(folder: string, uid: number, name: string, index: number) {
   toast('opening…', 1200);
   try {
@@ -638,7 +631,7 @@ export async function openFile(
     toast('demo. no real file.');
     return;
   }
-  if (mode === 'open' && B.attachmentData && previewable(name, '')) {
+  if (mode === 'open' && B.attachmentData && /\.(pdf|png|jpe?g|gif|webp|bmp)$/i.test(name)) {
     return viewFile(folder, uid, name, index);
   }
   toast(mode === 'save' ? 'saving…' : 'opening…', 1500);

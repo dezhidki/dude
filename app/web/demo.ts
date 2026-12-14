@@ -441,9 +441,8 @@ export const DemoBackend: Backend = {
       move: folder,
     };
     if (action in moves) {
-      const prev = x.folder;
       x.folder = moves[action] as string;
-      return { ...pub(x), prevFolder: prev };
+      return pub(x);
     }
     if (action === 'star') {
       x.starred = true;

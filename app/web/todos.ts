@@ -2,7 +2,7 @@
 import type { Thread } from './api.ts';
 import { parseWhen } from './when.ts';
 
-export type TodoMail = Omit<Thread, 'atts' | 'prevFolder'>;
+export type TodoMail = Omit<Thread, 'atts'>;
 export interface TodoTask {
   t: string;
   done: boolean;
@@ -170,7 +170,6 @@ export function todoTitle(subject: string): string {
 export function mailRef(t: Thread): TodoMail {
   const {
     atts: _atts,
-    prevFolder: _prev,
     sched: _sched,
     _leaving: _gone,
     ...rest
