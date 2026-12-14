@@ -700,12 +700,12 @@ textarea {
   padding: 38px 0 18px;
 }
 .newmsgs button {
-  background: var(--hi);
+  background: var(--brand);
   padding: 8px 12px 4px;
   border-radius: 2px;
   font: 700 15px / 20px var(--sans);
   text-transform: uppercase;
-  color: var(--brand);
+  color: var(--page);
 }
 .newmsgs button:hover {
   filter: brightness(1.1);
@@ -897,7 +897,7 @@ textarea {
 }
 .evbtns button.save {
   background: var(--brand);
-  color: #141413;
+  color: var(--page);
   padding: 8px 12px;
   border-radius: 2px;
 }
@@ -2462,7 +2462,7 @@ textarea {
 }
 .evbtns button[data-a="delete-event"],
 .evbtns button[data-a="delete-todo"] {
-  color: var(--now);
+  color: var(--danger);
 }
 @media (max-width: 768px) {
   .wk-h {
