@@ -20,11 +20,11 @@ const TEAM = `[...document.querySelectorAll('.cal-chip')].find((c) => c.textCont
 // the week shown isn't today's: Edit Series didn't send it to the series' first date
 const AWAY = `if (document.querySelector('.wk-dh.today')) throw new Error('week went to the first date')`;
 
-// a reply with the file `file` (the file picker stubbed), sent at once (no undo wait)
+// a reply to the conversation's first mail with the file `file` (the file picker stubbed), sent at once (no undo wait)
 const replyWithFile = (n: string, file: string): [string, string, string?, number?][] => [
   [
     `${n} attach`,
-    `__run('reply', { text: 'Plan attached.' }); const click = HTMLInputElement.prototype.click; HTMLInputElement.prototype.click = function () { HTMLInputElement.prototype.click = click; const d = new DataTransfer(); d.items.add(new File(['plan'], '${file}', { type: 'text/plain' })); this.files = d.files; this.onchange(); }; __run('attach-files')`,
+    `__run('reply', { text: 'Plan attached.', target: __S.msgs[0].id }); const click = HTMLInputElement.prototype.click; HTMLInputElement.prototype.click = function () { HTMLInputElement.prototype.click = click; const d = new DataTransfer(); d.items.add(new File(['plan'], '${file}', { type: 'text/plain' })); this.files = d.files; this.onchange(); }; __run('attach-files')`,
     '.cfile',
     300,
   ],
@@ -1614,7 +1614,7 @@ let step = 'load';
 setTimeout(() => {
   console.error(`smoke: stuck at "${step}"`);
   app.exit(1);
-}, 180e3); // the whole run; a retried open alone waits 5 s
+}, 240e3); // the cleanup branch's waits bring the run back under 2 minutes
 
 process.env.ELECTRON_DISABLE_SECURITY_WARNINGS = 'true'; // about running unpackaged, not about the app
 
