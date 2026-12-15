@@ -94,22 +94,22 @@ export function deleteTodo(id: string) {
   toast(['todo gone. ', 'Z', ' undo']);
 }
 
+/** a todo with nothing on it yet: t gives what it has */
+const todo = <T extends Partial<Todo>>(t: T): Omit<Todo, 'id'> & T => ({
+  title: '',
+  day: null,
+  done: false,
+  labels: [],
+  mails: [],
+  tasks: [],
+  notes: '',
+  ...t,
+});
+
 /** "+ todo" under a day: Enter adds and stays open; Shift+Enter (open) adds and opens the todo */
 export function quickAdd(day: string | null, title: string, open: boolean) {
   const id = `t${Date.now()}`;
-  setTodos([
-    ...todos(),
-    {
-      id,
-      title,
-      day,
-      done: false,
-      labels: boardFilter() ? [boardFilter() as string] : [],
-      mails: [],
-      tasks: [],
-      notes: '',
-    },
-  ]);
+  setTodos([...todos(), todo({ id, title, day, labels: boardFilter() ? [boardFilter() as string] : [] })]);
   S.todoFresh = id;
   S.todoSel = id;
   S.boardDay = day;
@@ -158,14 +158,7 @@ export function newTodo(day: string | null, extra: Partial<TodoForm> = {}) {
   const today = dayKey(now()),
     f = S.screen === 'board' ? boardFilter() : null; // the filter only where it's seen
   openForm({
-    ...todoFormOf({
-      title: '',
-      day: day !== null && day < today ? today : day,
-      labels: f ? [f] : [],
-      mails: [],
-      tasks: [],
-      notes: '',
-    }),
+    ...todoFormOf(todo({ day: day !== null && day < today ? today : day, labels: f ? [f] : [] })),
     orig: undefined, // no day of its own yet: the board draws it dashed on its "when"'s day
     ...extra,
   });
@@ -502,15 +495,6 @@ function seedDemo() {
     return t ? [mailRef(t)] : [];
   };
   const today = dayStart(now());
-  const todo = (t: Partial<Todo> & Pick<Todo, 'id' | 'title'>): Todo => ({
-    day: null,
-    done: false,
-    labels: [],
-    mails: [],
-    tasks: [],
-    notes: '',
-    ...t,
-  });
   LS.set('todo:labels', addLabel(addLabel(labels(), 'thesis'), 'poster'));
   LS.set('todos', [
     todo({
