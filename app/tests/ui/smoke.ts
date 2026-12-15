@@ -2038,6 +2038,20 @@ const STEPS: [string, string, string?, number?][] = [
     '.row',
     0,
   ],
+  // a send that fails because the login is dead: the bar asks you to log in again, and the toast still says the mail
+  // didn't go and where it is
+  [
+    'login dead',
+    `window.__wasSend = __B.send; __B.send = () => Promise.reject(new Error('SIGNIN_NEEDED Token has been expired or revoked.')); __run('compose', { to: ['maya.lindqvist@example.edu'], subject: 'Mail L', text: 'Mail L.' }); const set = localStorage.getItem('dude:settings'); localStorage.setItem('dude:settings', JSON.stringify({ ...JSON.parse(set), undoSeconds: 0 })); __run('send'); localStorage.setItem('dude:settings', set); return __until(() => document.querySelector('.authbar') && __toast().startsWith('not sent')).then(() => { if (__toast() !== 'not sent: login dead. draft kept. C resume.') throw new Error('toast: ' + __toast()); })`,
+    undefined,
+    0,
+  ],
+  [
+    'login dead kept',
+    `__B.send = __wasSend; __click('[data-a="relogin"]'); return __until(() => !document.querySelector('.authbar')).then(() => { __key('c'); const v = __val('[data-c="text"]'); __key('D', { ctrlKey: true, shiftKey: true }); if (!v.startsWith('Mail L.')) throw new Error('C gave: ' + v); })`,
+    '.row',
+    0,
+  ],
 ];
 
 const HELPERS = `
