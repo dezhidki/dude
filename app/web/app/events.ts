@@ -20,16 +20,7 @@ import {
   takesMail,
   weekMove,
 } from './calendar.ts';
-import {
-  attachFiles,
-  type CommandId,
-  command,
-  expandAll,
-  openPalette,
-  paletteItems,
-  selectAll,
-  snippetPick,
-} from './commands.ts';
+import { attachFiles, type CommandId, command, expandAll, openPalette, paletteItems, selectAll } from './commands.ts';
 import {
   discardComposer,
   focusComposer,
@@ -77,6 +68,7 @@ import {
   runMenu,
 } from './render.tsx';
 import { openSettings, type Prefs, setSetting } from './settings.tsx';
+import { snippetPick } from './snippets.ts';
 import { showNewMessages } from './start.ts';
 import { closeThread, moveFocus, openThread, showImages, step, toggleMsg } from './thread.ts';
 import { boardKey, closeTodo, deleteTodo, goBoard, newTodo, quickAdd, todoFormKey, todoFromMail } from './todo.ts';

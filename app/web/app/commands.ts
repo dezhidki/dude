@@ -1,8 +1,7 @@
 // ---------- commands ----------
 
-import { onSettled, snapshot } from 'solid-js';
+import { snapshot } from 'solid-js';
 import type { Answer, Repeat, ShowAs, Thread } from '../api.ts';
-import { edOf } from '../editor.ts';
 import {
   bool,
   oneOf,
@@ -25,7 +24,7 @@ import {
   valuesError,
 } from '../inputs.ts';
 import { everyText, type Series } from '../repeat.ts';
-import { splitList, toPeople } from '../reply.ts';
+import { splitList } from '../reply.ts';
 import { keepTicks, mailRef, normLabel, type Todo } from '../todos.ts';
 import { addDays, dayKey, dayStart, parseWhen } from '../when.ts';
 import { act, openSearch, pick, switchSplit, targets, toggle, toggleDone, undo } from './actions.ts';
@@ -89,7 +88,6 @@ import {
   isGmail,
   keyOf,
   LS,
-  layer,
   listDate,
   M,
   type MailFolder,
@@ -98,7 +96,6 @@ import {
   openFile,
   type PickerMode,
   plus,
-  root,
   S,
   setBackend,
   setTheme,
@@ -119,6 +116,7 @@ import {
 import type { ic } from './icons.tsx';
 import { openCmd, openMenu, render, renderLayer } from './render.tsx';
 import { openSettings, SET, setSetting, sigBlock } from './settings.tsx';
+import { rememberCaret, saveSnippet, snippetPick, snippets, useSnippet } from './snippets.ts';
 import { alwaysImages, focusedMsg, imagesFrom, imagesOff, lastRealIndex, showImages, toggleMsg } from './thread.ts';
 import {
   attachMail,
@@ -2102,79 +2100,6 @@ export function attachFiles() {
     }
   };
   inp.click();
-}
-
-// Snippets: saved bits of text; {first_name} becomes the first person's first name.
-/** a saved bit of text */
-interface Snippet {
-  id: string;
-  name: string;
-  text: string;
-  subject?: string;
-}
-
-const snippets = () => LS.get<Snippet[]>('snippets', []);
-
-const textBox = () => edOf(root.querySelector('[data-c="text"]') || layer.querySelector('[data-c="text"]'));
-
-function rememberCaret() {
-  const at = textBox()?.caret();
-  if (S.composer && at !== undefined) {
-    S.composer.caret = at;
-  }
-}
-
-export function snippetPick() {
-  rememberCaret();
-  openCmd('snippet');
-}
-
-function saveSnippet(name: string) {
-  const c = S.composer;
-  if (!c) {
-    return;
-  }
-  const sig = sigBlock().trim();
-  let text = c.text;
-  if (sig && text.includes(sig)) {
-    text = text.slice(0, text.lastIndexOf(sig));
-  }
-  LS.set('snippets', [
-    ...snippets().filter((x) => x.name !== name),
-    { id: `sn${Date.now()}`, name, text: text.trim(), subject: c.mode === 'new' ? c.subject : '' },
-  ]);
-  toast([`snippet “${name}” saved. `, ';', ' use.']);
-}
-
-function useSnippet(sn: Snippet) {
-  if (!S.composer) {
-    if (S.screen === 'thread' && S.msgs.length) {
-      startCompose('reply');
-    } else {
-      startCompose('new');
-    }
-  }
-  const c = S.composer;
-  if (!c) {
-    return;
-  }
-  const body = sn.text.replace(/\{first_?name\}/gi, firstOf(toPeople(c.to)[0]));
-  const at = Math.min(c.caret ?? 0, c.text.length);
-  c.text = c.text.slice(0, at) + body + c.text.slice(at);
-  if (!c.subject && sn.subject) {
-    c.subject = sn.subject;
-  }
-  render();
-  scheduleDraftSave();
-  onSettled(() => {
-    const ed = textBox();
-    if (ed) {
-      ed.focus(at + body.length); // the box has the text: editor() pushes it in while drawing
-      change(() => {
-        c.caret = at + body.length;
-      });
-    }
-  });
 }
 
 // the smoke test runs commands by id with these (tests/ui/smoke.ts)
