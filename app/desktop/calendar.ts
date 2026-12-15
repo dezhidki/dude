@@ -16,6 +16,7 @@ import type {
   ShowAs,
   Weekday,
 } from '../web/api.ts';
+import { DAY, DAYS, iso, midnight, type Nth, refused, WD } from './calshared.ts';
 import { accountFile, writeJson } from './files.ts';
 import { localDate, stamp } from './ics.ts';
 import { type Acct, freshToken } from './oauth.ts';
@@ -151,8 +152,6 @@ export function ewsZone(el: 'StartTimeZone' | 'EndTimeZone', t: number): string 
   );
 }
 
-const WD = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
-
 // A series' zone with its clock changes, so 13:30 stays 13:30 on both sides of them: each change in the
 // start's year, as "the nth (or last) weekday of a month, at this local time".
 // ponytail: rules read from this computer's offsets in the start's year; zones whose changes aren't "nth weekday" (Morocco, Iran) come out wrong. An IANA→Windows id map if anyone there uses dude.
@@ -190,7 +189,6 @@ export function ewsZoneRules(el: 'StartTimeZone' | 'EndTimeZone', t: number): st
   );
 }
 
-type Nth = NonNullable<Repeat['nth']>['n'];
 const NTH: Record<number, string> = { 1: 'First', 2: 'Second', 3: 'Third', 4: 'Fourth', [-1]: 'Last' };
 const dayName = (d: Weekday) => WD.find((w) => w.slice(0, 3).toLowerCase() === d) as string;
 
@@ -224,7 +222,6 @@ export function recurrenceXml(r: Repeat, start: number): string {
   return `<t:Recurrence>${pattern}${range}</t:Recurrence>`;
 }
 
-const DAYS = WD.map((w) => w.slice(0, 3).toLowerCase() as Weekday); // sun..sat
 // EWS DaysOfWeek words
 const DAY_WORDS: Record<string, Weekday[]> = {
   ...Object.fromEntries(WD.map((w, i) => [w, [DAYS[i]]])),
@@ -232,7 +229,6 @@ const DAY_WORDS: Record<string, Weekday[]> = {
   Weekday: DAYS.slice(1, 6),
   WeekendDay: ['sat', 'sun'],
 };
-const midnight = (t: number) => new Date(t).setHours(0, 0, 0, 0); // local, of the day of t
 
 // A series' rule as an EWS item holds it, with its deleted and changed dates. null: no rule, or one dude can't say.
 export function parseRecurrence(item: string): Repeat | null {
@@ -341,10 +337,6 @@ export function parseRrule(lines: string[]): Repeat | null {
     ? r
     : null;
 }
-
-const iso = (t: number) => new Date(t).toISOString().replace(/\.\d{3}Z$/, 'Z');
-// A refused calendar token: main.ts then disconnects only the calendar.
-const refused = (msg: string) => Object.assign(new Error(msg), { authenticationFailed: true });
 
 const attendeesXml = (guests: string[]) =>
   `<t:RequiredAttendees>${guests.map((g) => `<t:Attendee><t:Mailbox><t:EmailAddress>${x(g)}</t:EmailAddress></t:Mailbox></t:Attendee>`).join('')}</t:RequiredAttendees>`;
@@ -883,7 +875,6 @@ export function parseFreeBusy(
 
 const UTC_ZONE =
   '<t:TimeZone><t:Bias>0</t:Bias><t:StandardTime><t:Bias>0</t:Bias><t:Time>00:00:00</t:Time><t:DayOrder>1</t:DayOrder><t:Month>1</t:Month><t:DayOfWeek>Sunday</t:DayOfWeek></t:StandardTime><t:DaylightTime><t:Bias>0</t:Bias><t:Time>00:00:00</t:Time><t:DayOrder>1</t:DayOrder><t:Month>1</t:Month><t:DayOfWeek>Sunday</t:DayOfWeek></t:DaylightTime></t:TimeZone>';
-const DAY = 86400e3;
 const naive = (t: number) => new Date(t).toISOString().slice(0, 19);
 
 // Free or busy for up to 8 rooms (Microsoft, calendar connected); {} otherwise. spans: every date of a series,
