@@ -1606,6 +1606,20 @@ const STEPS: [string, string, string?, number?][] = [
   ],
   ['images odd out', `__key('Escape')`, '.row', 300],
   // a reply shows the mail it answers under the writing box, folded like quoted text in a message
+  // the dots under a message say what a click does, and whether the quote shows
+  ['dots list', `__key('1'); __key('g'); __key('i')`, '.row', 400],
+  [
+    'dots thread',
+    `[...document.querySelectorAll('.row')].find((r) => r.textContent.includes('Poster layout')).click()`,
+    '.msg.open .dots[data-q]',
+    600,
+  ],
+  [
+    'dots say',
+    `const d = () => document.querySelector('.msg.open .dots[data-q]'), was = d().title + ' ' + d().getAttribute('aria-expanded'); d().click(); const now = [d().title, d().getAttribute('aria-label'), d().getAttribute('aria-expanded')].join(' '); d().click(); if (was !== 'Show Quoted Text false' || now !== 'Hide Quoted Text Hide Quoted Text true') throw new Error(was + ' / ' + now); __key('Escape')`,
+    '.row',
+    300,
+  ],
   ['quote list', `__key('1'); __key('g'); __key('i')`, '.row .cnt', 400],
   ['quote thread', `document.querySelector('.row .cnt').closest('.row').click()`, '.msg.mrow[data-m="0"]', 600],
   ['quote older', `__click('.msg.mrow[data-m="0"]')`, '.msg.open[data-m="0"]', 300],

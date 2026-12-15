@@ -275,8 +275,9 @@ function OpenMsg(props: { i: number; focus: boolean }) {
         <button
           class="dots"
           data-q={props.i}
-          title="Show Quoted Text"
-          aria-label="Show Quoted Text"
+          title={S.quotes.has(props.i) ? 'Hide Quoted Text' : 'Show Quoted Text'}
+          aria-label={S.quotes.has(props.i) ? 'Hide Quoted Text' : 'Show Quoted Text'}
+          aria-expanded={S.quotes.has(props.i) ? 'true' : 'false'}
           onClick={on((e) => {
             e.stopPropagation();
             S.quotes = S.quotes.has(props.i) ? minus(S.quotes, props.i) : plus(S.quotes, props.i);
