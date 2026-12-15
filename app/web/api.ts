@@ -372,7 +372,8 @@ type Always =
   | 'calDelete'
   | 'calSeries'
   | 'calUpdateSeries'
-  | 'calDeleteSeries';
+  | 'calDeleteSeries'
+  | 'attachmentData';
 
 /** what the screens talk to: the desktop engine or the demo */
 export type Backend = Pick<Mail, Always> & Partial<Omit<Mail, Always>> & { demo?: boolean };

@@ -596,7 +596,7 @@ export function fileBits(name0: unknown, type0: unknown) {
 async function viewFile(folder: string, uid: number, name: string, index: number) {
   toast('opening…', 1200);
   try {
-    const r = await (B.attachmentData as NonNullable<Backend['attachmentData']>)(folder, uid, name, index);
+    const r = await B.attachmentData(folder, uid, name, index);
     const bytes = Uint8Array.from(atob(r.data), (c) => c.charCodeAt(0));
     const type = /\.pdf$/i.test(r.name) ? 'application/pdf' : r.type || 'application/octet-stream';
     if (M.fileUrl) {
@@ -624,7 +624,7 @@ export async function openFile(
     toast('demo. no real file.');
     return;
   }
-  if (mode === 'open' && B.attachmentData && /\.(pdf|png|jpe?g|gif|webp|bmp)$/i.test(name)) {
+  if (mode === 'open' && /\.(pdf|png|jpe?g|gif|webp|bmp)$/i.test(name)) {
     return viewFile(folder, uid, name, index);
   }
   toast(mode === 'save' ? 'saving…' : 'opening…', 1500);

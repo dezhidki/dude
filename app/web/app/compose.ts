@@ -1,7 +1,7 @@
 // ---------- compose ----------
 
 import { onSettled } from 'solid-js';
-import type { Backend, Msg, OutFile, OutMsg } from '../api.ts';
+import type { Msg, OutFile, OutMsg } from '../api.ts';
 import { draftDelay } from '../draft.ts';
 import { edOf } from '../editor.ts';
 import { toHtml } from '../markdown.ts';
@@ -101,7 +101,7 @@ export function startCompose(mode: Composer['mode']) {
 // and fills in when it arrives.
 function loadFiles(c: Composer, m: Msg) {
   const atts = m.attachments || [];
-  if (!B.attachmentData || !atts.length) {
+  if (!atts.length) {
     return;
   }
   const folder = m.folder || '',
@@ -111,9 +111,7 @@ function loadFiles(c: Composer, m: Msg) {
   const rows = [...c.files];
   atts.forEach(async (a, i) => {
     const row = rows[i] as OutFile;
-    const r = await (B.attachmentData as NonNullable<Backend['attachmentData']>)(folder, uid, a.filename, i).catch(
-      () => null,
-    );
+    const r = await B.attachmentData(folder, uid, a.filename, i).catch(() => null);
     change(() => {
       if (r) {
         const f = c.files?.find((x) => x === row); // not by name: two files can share one
