@@ -143,6 +143,7 @@ const ctx = {
     { path: 'Receipts', name: 'Receipts' },
   ],
   gmail: false,
+  recent: [] as string[],
 };
 const ins = (t: string, g = false) =>
   completions(t, t.length, { ...ctx, gmail: g })?.items.map((i) => i.insert) ?? null;
@@ -163,6 +164,12 @@ assert.strictEqual(ins('budget '), null); // nothing under the caret
 assert.strictEqual(ins('xyz'), null); // a plain word: no list
 // an empty box: the common words, so nobody has to remember them
 assert.deepStrictEqual(ins(''), ['from:', 'to:', 'subject:', 'in:', 'is:', 'has:', 'before:', 'after:']);
+// … after the recent searches, first, which run when taken
+assert.deepStrictEqual(completions('', 0, { ...ctx, recent: ['from:maya', 'budget'] })?.items.slice(0, 3), [
+  { label: 'from:maya', hint: 'recent', insert: 'from:maya', run: true },
+  { label: 'budget', hint: 'recent', insert: 'budget', run: true },
+  { label: 'from:', hint: 'who sent', insert: 'from:' },
+]);
 // domain: every known person's domain, not only the top 6 people's (people() gives 6 unless asked for more)
 const many = Array.from({ length: 8 }, (_, i) => ({ name: `P${i}`, address: `p${i}@d${i}.example` }));
 const doms = (t: string) =>

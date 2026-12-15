@@ -247,6 +247,21 @@ const STEPS: [string, string, string?, number?][] = [
   ['search words', `__type('.sq', 'from:maya')`],
   ['search run', `__key('Enter')`, '.row', 500],
   ['search close', `__key('Escape')`, undefined, 400],
+  // an empty box lists the recent searches first: ↓ Enter runs one
+  ['search recent', `__key('/')`, '.search-head .sugg .sg', 300],
+  [
+    'search recent listed',
+    `const r = document.querySelector('.search-head .sugg .sg'); if (r.querySelector('b').textContent !== 'from:maya' || r.querySelector('span').textContent !== 'recent') throw new Error('first row: ' + r.textContent); __key('ArrowDown'); __key('Enter')`,
+    '.row',
+    500,
+  ],
+  [
+    'search recent run',
+    `if (__S.search?.q !== 'from:maya') throw new Error('ran ' + __S.search?.q); __key('Escape')`,
+    undefined,
+    400,
+  ],
+  ['search recent closed', `if (__S.search) throw new Error('Esc left the search open')`],
   ['compose', `__key('c')`, '[data-c="to"]', 300],
   ['compose subject', `__type('[data-c="subject"]', 'hi')`],
   ['compose tab', `__key('Tab')`, undefined, 100],

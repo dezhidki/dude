@@ -47,6 +47,8 @@ export interface Hint {
   label: string;
   hint: string;
   insert: string;
+  /** a recent search's: taking it runs it */
+  run?: boolean;
 }
 
 const OPS: [string, string][] = [
@@ -68,7 +70,7 @@ const OPS: [string, string][] = [
   ['newer_than:', 'like 1m'],
   ['domain:', "sender's domain"],
 ];
-/** what an empty box offers: the common words, so nobody has to remember them */
+/** what an empty box offers after the recent searches: the common words, so nobody has to remember them */
 const FIRST = ['from:', 'to:', 'subject:', 'in:', 'is:', 'has:', 'before:', 'after:'];
 const opHint = ([label, hint]: [string, string]) => ({ label, hint, insert: label });
 
@@ -76,7 +78,7 @@ const opHint = ([label, hint]: [string, string]) => ({ label, hint, insert: labe
 function completions(
   text: string,
   caret: number,
-  ctx: { people: (q: string, max?: number) => Person[]; folders: Folder[]; gmail: boolean },
+  ctx: { people: (q: string, max?: number) => Person[]; folders: Folder[]; gmail: boolean; recent: string[] },
 ): { start: number; end: number; items: Hint[] } | null {
   let start = caret;
   while (start > 0 && !/\s/.test(text[start - 1] as string)) {
@@ -125,7 +127,10 @@ function completions(
   } else if (/^[a-z_]+$/i.test(word)) {
     items = OPS.filter(([o]) => o.startsWith(word.toLowerCase()) && (o !== 'label:' || ctx.gmail)).map(opHint);
   } else if (!text.trim()) {
-    items = OPS.filter(([o]) => FIRST.includes(o)).map(opHint);
+    items = [
+      ...ctx.recent.map((q) => ({ label: q, hint: 'recent', insert: q, run: true })),
+      ...OPS.filter(([o]) => FIRST.includes(o)).map(opHint),
+    ];
   }
   return items.length ? { start, end, items } : null;
 }

@@ -187,7 +187,7 @@ export function openSearch() {
       i.focus();
       i.select();
       if (!i.value) {
-        change(() => searchSuggest(i)); // an empty box lists the common words
+        change(() => searchSuggest(i)); // an empty box lists the recent searches and the common words
       }
     }
   });

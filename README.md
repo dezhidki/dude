@@ -47,7 +47,7 @@ Builds are unsigned. First run:
 - **Command palette**: every action, searchable by name.
 - **Themes**: dark (carbon) or light.
 
-Search words: `/` opens search. empty box lists the common words. completions show as you type. `Tab` takes one. `from:` `to:` `cc:` `bcc:` `subject:` `domain:` `"phrase"` `-word` `in:` `label:` `is:unread` `is:read` `is:starred` `has:attachment` `filename:` `larger:5M` `smaller:` `before:2025/06/01` `after:` `older_than:3d` `newer_than:`. Search runs on a local index of all your mail. While it fills, the server helps: Gmail gets the query as is. Microsoft 365 without `in:` searches Inbox, Done and Sent.
+Search words: `/` opens search. empty box lists your recent searches, then the common words. completions show as you type. `Tab` takes one. a recent one runs when taken. `from:` `to:` `cc:` `bcc:` `subject:` `domain:` `"phrase"` `-word` `in:` `label:` `is:unread` `is:read` `is:starred` `has:attachment` `filename:` `larger:5M` `smaller:` `before:2025/06/01` `after:` `older_than:3d` `newer_than:`. Search runs on a local index of all your mail. While it fills, the server helps: Gmail gets the query as is. Microsoft 365 without `in:` searches Inbox, Done and Sent.
 
 ## Keys
 

@@ -4,9 +4,10 @@
 
 import type { Contact, Person, ShowAs } from '../api.ts';
 import { completions } from '../search.ts';
+import { runSearch } from './actions.ts';
 import { showChoices } from './calendar.ts';
 import { meAddr } from './compose.ts';
-import { B, change, fold, isGmail, M, S } from './core.ts';
+import { B, change, fold, isGmail, LS, M, S } from './core.ts';
 import { ensureFolders } from './folders.ts';
 import { ROOMS } from './rooms.ts';
 
@@ -96,7 +97,12 @@ export function searchSuggest(el: HTMLInputElement) {
     });
   }
   const pos = el.selectionStart ?? el.value.length;
-  const r = completions(el.value, pos, { people: matchPeople, folders: S.folders || [], gmail: isGmail() });
+  const r = completions(el.value, pos, {
+    people: matchPeople,
+    folders: S.folders || [],
+    gmail: isGmail(),
+    recent: LS.get<string[]>('recent', []),
+  });
   if (!r || document.activeElement !== el) {
     return closeSugg();
   }
@@ -207,6 +213,9 @@ export function takeSugg(i?: number) {
       S.eventForm.room = { name: p.room.name, address: p.room.address }; // before the input event: it keeps the room
     }
     sg.el.value = v.slice(0, sg.start) + p.insert + v.slice(sg.end);
+    if (p.run) {
+      return runSearch(sg.el.value); // a recent search: taking it runs it, as its row on the page does
+    }
     const at = sg.start + p.insert.length;
     sg.el.setSelectionRange(at, at);
     sg.el.dispatchEvent(new Event('input', { bubbles: true }));
