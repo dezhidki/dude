@@ -5,7 +5,18 @@ import type { Answer, Provider, ShowAs } from '../api.ts';
 import { DemoBackend } from '../demo.ts';
 import { dropsRoom } from '../rooms.ts';
 import { dayKey, dayStart } from '../when.ts';
-import { act, closeSearch, openSearch, pick, runSearch, switchSplit, toggle, toggleDone, undo } from './actions.ts';
+import {
+  act,
+  closeSearch,
+  openSearch,
+  pick,
+  runSearch,
+  selectAll,
+  switchSplit,
+  toggle,
+  toggleDone,
+  undo,
+} from './actions.ts';
 import {
   answerEvent,
   calToday,
@@ -20,7 +31,7 @@ import {
   takesMail,
   weekMove,
 } from './calendar.ts';
-import { attachFiles, type CommandId, command, selectAll } from './commands.ts';
+import { attachFiles, type CommandId, command } from './commands.ts';
 import {
   discardComposer,
   focusComposer,

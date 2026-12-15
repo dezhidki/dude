@@ -239,3 +239,12 @@ export function pick() {
   step(1);
   render();
 }
+
+export function selectAll(fromHere: boolean) {
+  const v = visible();
+  (fromHere ? v.slice(S.sel) : v).forEach((t) => {
+    S.picked = plus(S.picked, t.id);
+  });
+  render();
+  toast(`${S.picked.size} picked.`);
+}

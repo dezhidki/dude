@@ -25,7 +25,7 @@ import { everyText, type Series } from '../repeat.ts';
 import { splitList } from '../reply.ts';
 import { keepTicks, mailRef, normLabel, type Todo } from '../todos.ts';
 import { addDays, dayKey, dayStart } from '../when.ts';
-import { act, openSearch, pick, switchSplit, targets, toggle, toggleDone, undo } from './actions.ts';
+import { act, openSearch, pick, selectAll, switchSplit, targets, toggle, toggleDone, undo } from './actions.ts';
 import {
   answerEvent,
   answerInvite,
@@ -89,7 +89,6 @@ import {
   MOD,
   now,
   openFile,
-  plus,
   S,
   setBackend,
   setTheme,
@@ -1603,15 +1602,6 @@ function copy(text: string, what: string) {
     () => toast(`${what} copied.`),
     () => toast('copy no work.'),
   );
-}
-
-export function selectAll(fromHere: boolean) {
-  const v = visible();
-  (fromHere ? v.slice(S.sel) : v).forEach((t) => {
-    S.picked = plus(S.picked, t.id);
-  });
-  render();
-  toast(`${S.picked.size} picked.`);
 }
 
 // Muted conversations and blocked senders are cleared out of the inbox whenever it loads.
