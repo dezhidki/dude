@@ -190,6 +190,22 @@ const big = { c: { text: 'a', files: [{ name: 'big.pdf', data: 'x'.repeat(200) }
 fit([small, big], write);
 assert.deepStrictEqual(wrote, [[small, { c: { text: 'a' }, lost: ['big.pdf'] }]]);
 const long = { c: { text: 'z'.repeat(400), files: [] } };
-fit([long], write); // nothing to leave out: not written, and no throw
+assert.strictEqual(fit([long], write), false); // nothing to leave out: not written, no throw, and it says so
 assert.strictEqual(wrote.length, 1);
+// with room to leave (a send's journal leaves it for what a quit keeps): files go until the room is there too
+wrote.length = 0;
+const room = () => {
+  if (JSON.stringify(wrote.at(-1)).length > 100) {
+    throw new Error('QuotaExceededError');
+  }
+};
+assert.strictEqual(fit([small, big], write, room), true);
+assert.deepStrictEqual(wrote.at(-1), [
+  { c: { text: 'b' }, lost: ['note.txt'] },
+  { c: { text: 'a' }, lost: ['big.pdf'] },
+]);
+// its text alone leaves too little room: written all the same, and it says so
+const mid1 = { c: { text: 'm'.repeat(120), files: [] } };
+assert.strictEqual(fit([mid1], write, room), false);
+assert.deepStrictEqual(wrote.at(-1), [mid1]);
 console.log('fit ok');
