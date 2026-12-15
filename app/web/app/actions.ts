@@ -140,10 +140,7 @@ export async function undo() {
   }
   if ('send' in u) {
     clearTimeout(u.send);
-    u.unshow?.();
-    u.draft.sent = false;
-    toast('send stop.');
-    S.composer = u.draft;
+    toast(u.stop('send stop.'));
     render();
     return;
   }

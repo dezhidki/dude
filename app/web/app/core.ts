@@ -228,7 +228,7 @@ export interface State {
 /** a step Z takes back: a triage action, a send still waiting, a reminder, or the todos before a change */
 export type Undo =
   | { action: Action | undefined; threads: Conv[]; reload: boolean }
-  | { send: ReturnType<typeof setTimeout>; draft: Composer; unshow: () => void }
+  | { send: ReturnType<typeof setTimeout>; stop: (said: string) => ToastMsg }
   | { snooze: string[] }
   | { todos: Todo[] };
 

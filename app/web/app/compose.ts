@@ -29,6 +29,7 @@ import {
   S,
   type Scheduled,
   splitList,
+  type ToastMsg,
   toast,
 } from './core.ts';
 import { learnMyName, snoozes, visible } from './data.ts';
@@ -458,6 +459,11 @@ export function sendComposer(done?: boolean) {
       S.focus = Math.min(S.focus, S.msgs.length - 1);
     }
   };
+  /** it didn't go out (failed, or Z): dude's copy goes, the reply or mail goes back. `said` and where it went */
+  const stop = (said: string) => {
+    unshow();
+    return keepUnsent(draft, inThread, said);
+  };
   const timer = setTimeout(async () => {
     M.undo = M.undo.filter((u) => !('send' in u) || u.send !== timer);
     try {
@@ -483,22 +489,36 @@ export function sendComposer(done?: boolean) {
         B.deleteDraft(draft.draftUid).catch(() => {});
       }
     } catch (e) {
-      toast(`not sent: ${(e as Error).message || e}`);
       change(() => {
-        unshow();
-        draft.sent = false;
-        S.composer = draft;
+        toast(stop(`not sent: ${(e as Error).message || e}.`));
         render();
       });
     }
   }, SET().undoSeconds * 1000);
-  M.undo.push({ send: timer, draft, unshow });
+  M.undo.push({ send: timer, stop });
   if (SET().undoSeconds) {
     toast(['sending… ', 'Z', ' undo'], SET().undoSeconds * 1000);
   }
   if ((done === true || SET().sendAndDone) && inThread) {
     void act('done', [inThread], true);
   }
+}
+
+/** a reply or mail that didn't go out, back where you'd look for it: its box if you're still in that conversation,
+ * else that conversation's draft (a reply) or C (a new mail); saved to Drafts as leaving it would */
+function keepUnsent(draft: Composer, inThread: Conv | null, said: string): ToastMsg {
+  draft.sent = false;
+  if (S.screen === 'thread' && S.open && inThread && keyOf(S.open) === keyOf(inThread) && !S.composer) {
+    S.composer = draft;
+    return said;
+  }
+  void saveDraftNow(draft);
+  if (inThread) {
+    S.replyDrafts = plus(S.replyDrafts, keyOf(inThread), draft);
+    return `${said} reply kept as draft.`;
+  }
+  M.draft = draft;
+  return [`${said} draft kept. `, 'C', ' resume.'];
 }
 
 // Send later: kept here and sent by the app when it's due (the app has to be open then).
