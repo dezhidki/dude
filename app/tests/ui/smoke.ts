@@ -1356,7 +1356,7 @@ const STEPS: [string, string, string?, number?][] = [
   ],
   [
     'cmd event moved',
-    `const e = [...__S.cal.days.values()].flatMap((d) => d.list || []).find((x) => x.id === __ev); if (__toast() !== 'event changed.' || new Date(e?.start).getHours() !== 17 || new Date(e?.end).getHours() !== 18) throw new Error(__toast() + ' ' + new Date(e?.start)); return __fails('edit-event', { target: 'cm', title: 'x' }, 'not your event. rsvp instead.').then(() => __fails('rsvp-event-yes', { target: __ev }, 'own event. no rsvp.')).then(() => __fails('create-event', { title: 'x', start: __day(1) + 'T10:00', end: __day(1) + 'T09:00' }, 'ends before it starts.'))`,
+    `const e = [...__S.cal.days.values()].flatMap((d) => d.list || []).find((x) => x.id === __ev); if (__toast() !== 'event changed.' || new Date(e?.start).getHours() !== 17 || new Date(e?.end).getHours() !== 18) throw new Error(__toast() + ' ' + new Date(e?.start)); return __fails('edit-event', { target: 'cm', title: 'x' }, 'not your event. rsvp instead.').then(() => __fails('rsvp-event-yes', { target: __ev }, 'own event. no rsvp.')).then(() => __fails('create-event', { title: 'x', start: __day(1) + 'T10:00', end: __day(1) + 'T09:00' }, 'ends before it starts.')).then(() => __fails('edit-event', { target: __ev, title: ' ' }, 'event need name.'))`,
     undefined,
     0,
   ],
@@ -1464,7 +1464,7 @@ const STEPS: [string, string, string?, number?][] = [
   ],
   [
     'cmd series delete',
-    `const u = window.__seriesUpdate; if (u?.title !== 'Cmd series.' || u.repeat !== undefined || __toast() !== 'series changed.') throw new Error('sent: ' + JSON.stringify(u)); return __fails('edit-series', { target: __evId('Cmd series.'), start: __day(2) + 'T08:00' }, 'series time change needs repeat too.').then(() => __run('delete-series', { target: __evId('Cmd series.') }))`,
+    `const u = window.__seriesUpdate; if (u?.title !== 'Cmd series.' || u.repeat !== undefined || __toast() !== 'series changed.') throw new Error('sent: ' + JSON.stringify(u)); return __fails('edit-series', { target: __evId('Cmd series.'), start: __day(2) + 'T08:00' }, 'series time change needs repeat too.').then(() => __fails('edit-series', { target: __evId('Cmd series.'), title: ' ' }, 'event need name.')).then(() => __run('delete-series', { target: __evId('Cmd series.') }))`,
     undefined,
     400,
   ],

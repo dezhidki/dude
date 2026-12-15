@@ -300,9 +300,7 @@ const EV = {
 function eventChanges(v: Values): Partial<EventForm> {
   const { title, where, notes, guests } = v as { title?: string; where?: string; notes?: string; guests?: string[] },
     showAs = showAsOf(v);
-  if (title !== undefined && !title.trim()) {
-    throw new Error('event need name.'); // saving would only toast it
-  }
+  named(title);
   return {
     ...(title !== undefined && { title }),
     ...(where !== undefined && { where }),
@@ -310,6 +308,13 @@ function eventChanges(v: Values): Partial<EventForm> {
     ...(notes !== undefined && { notes, notesTouched: true }),
     ...(guests && { guests: addrs(guests), guestsTouched: true }),
   };
+}
+
+/** what saving would only toast, thrown: an event with no name (undefined: the name is not changing) */
+function named(title?: string) {
+  if (title?.trim() === '') {
+    throw new Error('event need name.');
+  }
 }
 
 /** a plan step's event of yours: someone else's meeting is answered, not changed */
@@ -795,9 +800,7 @@ export const COMMANDS: Command[] = [
           const first = { start: f.start as number, end: f.end as number, allDay: !!f.allDay },
             g = { ...f, ...changes, when: rule ? everyWhen(rule, spanOf(v, first)) : f.when };
           // what saving would only toast, thrown: a series the server has untitled, a kept room on a series with no end
-          if (!g.title.trim()) {
-            throw new Error('event need name.');
-          }
+          named(g.title);
           if (noEnd(rule) && g.room && whenChanged(g)) {
             throw new Error('room no book a series with no end. give until or times.');
           }
