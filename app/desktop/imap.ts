@@ -66,8 +66,8 @@ export async function connect(acct: Acct): Promise<Conn> {
   client.on('close', () => clients.delete(acct.email));
   await client.connect();
   const list = await client.list();
-  const paths = roleMap(list, acct.provider === 'google');
   const gmail = acct.provider === 'google';
+  const paths = roleMap(list, gmail);
   if (!list.some((f) => f.path === paths.done)) {
     await client.mailboxCreate(paths.done).catch(() => {});
   }
