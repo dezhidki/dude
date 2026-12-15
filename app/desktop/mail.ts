@@ -14,7 +14,7 @@ import {
   type MessageEnvelopeObject,
   type SearchObject,
 } from 'imapflow';
-import { type AddressObject, simpleParser } from 'mailparser';
+import { type AddressObject, type Attachment, simpleParser } from 'mailparser';
 import nodemailer from 'nodemailer';
 import MailComposer from 'nodemailer/lib/mail-composer/index.js';
 import type { Action, Answer, Contact, EventInput, Folder, Invite, Msg, OutMsg, Thread } from '../web/api.ts';
@@ -409,6 +409,9 @@ async function fetchList(acct: Acct, view: string, criteria?: SearchObject): Pro
   });
 }
 
+/** a file the mail shows (not a picture inside its text): what a message's attachments list and its index count */
+const shown = (a: Attachment) => a.contentDisposition !== 'inline' || (!!a.filename && !/^image\//.test(a.contentType));
+
 async function parseMsg(m: FetchMessageObject, draft = false): Promise<Msg> {
   const p = await simpleParser(m.source as Buffer);
   const cal = (p.attachments || []).find(
@@ -462,7 +465,7 @@ async function parseMsg(m: FetchMessageObject, draft = false): Promise<Msg> {
     html: p.html || null,
     attachments: (p.attachments || [])
       .filter((a) => !(inv && /calendar|ics/i.test(a.contentType || '')))
-      .filter((a) => a.contentDisposition !== 'inline' || (a.filename && !/^image\//.test(a.contentType)))
+      .filter(shown)
       .map((a) => ({ filename: a.filename || 'attachment', size: a.size, type: a.contentType || '' })),
   };
 }
@@ -1023,11 +1026,11 @@ export async function attachment(
   }
   const p = await simpleParser(raw);
   const all = p.attachments || [];
-  const a =
-    all.find((x) => (x.filename || 'attachment') === name) ||
-    all.filter((x) => x.contentDisposition !== 'inline' || x.filename)[index || 0];
+  const named = (x?: Attachment) => !!x && (x.filename || 'attachment') === name;
+  const at = all.filter(shown)[index]; // the index tells apart two files of one name; never another name
+  const a = named(at) ? at : all.find(named);
   if (!a) {
-    throw new Error('file not found');
+    throw new Error(`${name} not in that mail`);
   }
   return { name: a.filename || name || 'attachment', content: a.content, type: a.contentType };
 }
