@@ -438,6 +438,19 @@ const STEPS: [string, string, string?, number?][] = [
     '.row',
     300,
   ],
+  // a click opens it as the browser does (a mousedown not taken focuses it): the keys stay the mail's
+  [
+    'contact pane click',
+    `const it = document.querySelector('.contact [data-open]'); window.__o = it.dataset.open; if (it.dispatchEvent(new MouseEvent('mousedown', { bubbles: true, cancelable: true }))) it.focus(); it.click()`,
+    '.msg',
+    500,
+  ],
+  [
+    'contact pane click j',
+    `if (__S.open?.id !== __o) throw new Error('opened ' + __S.open?.id); __key('j'); if (__S.open?.id === __o || document.activeElement.closest('.pane')) throw new Error('j stayed in the pane'); __key('Escape')`,
+    '.row',
+    300,
+  ],
   ['contact pane done', `__key('0')`, '.cal-pane', 400],
   ['week', `__key('2')`, '.wk', 400],
   [

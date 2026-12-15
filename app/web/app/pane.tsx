@@ -96,7 +96,14 @@ function Contact() {
               </div>
               <For each={S.threads.filter((x) => (x.from.address || '').toLowerCase() === addr()).slice(0, 4)}>
                 {(x) => (
-                  <div class="it" data-open={x.id} tabindex="-1" onClick={on(() => openThread(x))}>
+                  // a click opens it and leaves the keys with the mail (focus would keep them in the pane)
+                  <div
+                    class="it"
+                    data-open={x.id}
+                    tabindex="-1"
+                    onMouseDown={(e) => e.preventDefault()}
+                    onClick={on(() => openThread(x))}
+                  >
                     {x.subject || '(no subject)'}
                   </div>
                 )}
