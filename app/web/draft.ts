@@ -125,18 +125,20 @@ export function keptSaid(back: Kept<unknown>[]) {
   return `${why}${many ? `${back.length} kept. ` : top || both ? '' : 'draft kept. '}${changed}${lost.length ? `files not kept: ${lost.join(', ')}. add again. ` : ''}`;
 }
 
-/** Writes the list. When it doesn't fit (localStorage holds about 5 MB), the mail with the most file data goes without
- * its files, their names kept to say so, until it fits */
-export function fit<T extends Kept<Held>>(list: T[], write: (l: T[]) => void) {
+/** Writes the list, and leaves room (throws when there's too little) if given. When it doesn't fit (localStorage holds
+ * about 5 MB), the mail with the most file data goes without its files, their names kept to say so, until it fits.
+ * False when even the text doesn't: then it's not written, or written without the room */
+export function fit<T extends Kept<Held>>(list: T[], write: (l: T[]) => void, room?: () => void) {
   const bytes = (x: T) => (x.c.files || []).reduce((n, f) => n + f.data.length, 0);
   for (;;) {
     try {
       write(list);
-      return;
+      room?.();
+      return true;
     } catch {
       const big = list.reduce<T | undefined>((b, x) => (bytes(x) > (b ? bytes(b) : 0) ? x : b), undefined);
       if (!big) {
-        return; // ponytail: its text alone doesn't fit; nothing more to leave out
+        return false;
       }
       const { files, ...c } = big.c;
       list = list.map((x) =>

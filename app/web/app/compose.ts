@@ -50,7 +50,7 @@ import {
   type ToastMsg,
   toast,
 } from './core.ts';
-import { learnMyName, prefetch, snoozes, visible } from './data.ts';
+import { learnMyName, prefetch, snapKey, snoozes, visible } from './data.ts';
 import { forgetPeople } from './people.ts';
 import { openCmd, render, renderLayer } from './render.tsx';
 import { SET, sigBlock } from './settings.tsx';
@@ -613,12 +613,20 @@ let checking: Kept<Composer>[] = [];
 /** the Message-IDs of the sends on the wire: signed out and back in meanwhile, the start leaves them to their send */
 const onWire = new Set<string>();
 
-/** kept under k, as much as fits; none: no key */
-const keep = (k: string, list: Kept<Composer>[]) => fit(snapshot(list), (l) => (l.length ? LS.set(k, l) : LS.del(k)));
+/** kept under k, as much as fits (false: not even the text), leaving room if given; none: no key */
+const keep = (k: string, list: Kept<Composer>[], room?: () => void) =>
+  fit(snapshot(list), (l) => (l.length ? LS.set(k, l) : LS.del(k)), room);
 
-/** the account's outbox, changed by f. Read afresh: a send and keptBack can both change it */
+/** throws unless localStorage has about 128k characters free: what a quit keeps (keepForLater) needs them */
+const roomLeft = () => {
+  localStorage.setItem('dude:room', ' '.repeat(1 << 17));
+  localStorage.removeItem('dude:room');
+};
+
+/** the account's outbox, changed by f. Read afresh: a send and keptBack can both change it. A big send's files go
+ * from it before they'd leave a quit no room */
 const outbox = (me: string, f: (l: Outgoing<Composer>[]) => Outgoing<Composer>[]) =>
-  keep(`outbox:${me}`, f(LS.get<Outgoing<Composer>[]>(`outbox:${me}`, [])));
+  keep(`outbox:${me}`, f(LS.get<Outgoing<Composer>[]>(`outbox:${me}`, [])), roomLeft);
 
 /** Quitting or signing out, all at once (a quit gives no time to wait): a send waiting out its undo stops and does not
  * go, and each mail the server may lack (a send that stopped, the one being written, one never saved or whose last save
@@ -644,11 +652,21 @@ export function keepForLater(why: 'quit' | 'out') {
   const held = new Set(
     [open, ...S.replyDrafts.values(), ...M.drafts].filter((c): c is Composer => !!c && !c.discarded && !blankDraft(c)),
   );
-  keep(`kept:${meAddr()}`, [
-    ...checking,
-    ...[...held].filter((c) => c === open || unsure(c)).map((c) => ({ c })), // the open one's last words: since its last save
-    ...stopped.map((u) => ({ c: u.c, why })),
-  ]);
+  const k = `kept:${meAddr()}`,
+    list = [
+      ...checking,
+      ...[...held].filter((c) => c === open || unsure(c)).map((c) => ({ c })), // the open one's last words: since its last save
+      ...stopped.map((u) => ({ c: u.c, why })),
+    ];
+  if (!keep(k, list)) {
+    // no room for their words: the inbox list kept for the next start's first look goes. Still none: that start says so
+    LS.del(snapKey());
+    if (!keep(k, list)) {
+      // ponytail: with no inbox list to free and no room even for this, nothing is said. A send's journal leaves room
+      // (roomLeft), so only the user's own data fills the store then, and each change says storage full. not done.
+      LS.cache(`unkept:${meAddr()}`, list.length);
+    }
+  }
   endEra();
 }
 
@@ -680,6 +698,11 @@ export async function keptBack() {
       ...old.map((x) => ({ c: { ...scheduledDraft(x.msg), noAccount: true } })),
     ]);
     LS.del('scheduled');
+  }
+  const unkept = LS.get(`unkept:${me}`, 0);
+  if (unkept) {
+    LS.del(`unkept:${me}`);
+    toast(`storage full at quit: ${unkept > 1 ? `${unkept} mails` : 'mail'} not kept. check Drafts.`, 8000);
   }
   const kept = LS.get<Kept<Composer>[]>(k, []),
     out = LS.get<Outgoing<Composer>[]>(`outbox:${me}`, []).filter((x) => !onWire.has(x.id));
@@ -714,6 +737,9 @@ export async function keptBack() {
   }
   for (const x of back) {
     const own = ownCopy(x.c, drafts, copies.get(x.c.draftKey || ''));
+    if (x.c.draftUid && own.uid !== x.c.draftUid && drafts?.has(x.c.draftUid)) {
+      void B.deleteDraft?.(x.c.draftUid)?.catch(() => {}); // a save on its way at the quit landed, its delete of the copy before didn't
+    }
     Object.assign(x.c, {
       files: x.c.files?.filter((f) => !f.loading),
       saving: false,

@@ -125,19 +125,24 @@ export async function undo() {
   if (!u) {
     return toast('nothing undo.');
   }
-  if ('snooze' in u) {
-    const sn = snoozes();
-    u.snooze.forEach((k) => {
-      delete sn[k];
-    });
-    LS.set('snooze', sn);
-    toast('remind gone.');
-    return load(S.view, true);
-  }
-  if ('todos' in u) {
-    LS.set('todos', u.todos);
-    toast('undone.');
-    return render();
+  try {
+    if ('snooze' in u) {
+      const sn = snoozes();
+      u.snooze.forEach((k) => {
+        delete sn[k];
+      });
+      LS.set('snooze', sn);
+      toast('remind gone.');
+      return load(S.view, true);
+    }
+    if ('todos' in u) {
+      LS.set('todos', u.todos);
+      toast('undone.');
+      return render();
+    }
+  } catch (e) {
+    M.undo.push(u); // not undone (a full store): the next Z tries it again
+    throw e;
   }
   if ('send' in u) {
     clearTimeout(u.send);
