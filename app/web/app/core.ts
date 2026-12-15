@@ -84,6 +84,8 @@ export interface Composer {
   caret?: number;
   /** the saved copy in Drafts */
   draftUid?: number | null;
+  /** opened from Drafts and not changed since: that copy is as it is, so nothing saves or keeps this */
+  asIs?: boolean;
   /** its last save to Drafts failed: Drafts lacks its last words */
   unsaved?: boolean;
   /** the Message-IDs of its saves since the last whose uid came back: a start after a quit knows their copies by them */

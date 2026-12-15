@@ -178,6 +178,9 @@ function mailFiles(c: Composer, m: Mail1, copy?: boolean) {
         save();
       });
     } catch {
+      if (!c.files?.includes(row)) {
+        return; // ✕ took it off already
+      }
       change(() => {
         c.files = (c.files || []).filter((x) => x !== row);
         if (copy) {
@@ -214,13 +217,21 @@ export function scheduleDraftSave() {
   clearTimeout(draftTimer);
   const c = S.composer;
   if (c) {
+    if (c.asIs) {
+      change(() => {
+        c.asIs = false; // changed: saved from now
+      });
+      if (!c.draftUid) {
+        toast('edits save beside the copy in Drafts. it stays as it was.', 6000); // another app's, or its file didn't come
+      }
+    }
     const bytes = (c.files || []).reduce((n, f) => n + (f.size || 0), 0);
     draftTimer = setTimeout(() => saveDraftNow(c), draftDelay(bytes, Date.now() - (c.savedAt || 0)));
   }
 }
 
 async function saveDraftNow(c: Composer | null) {
-  if (!c || !B.saveDraft || c.sent || c.discarded || c.noAccount || blankDraft(c)) {
+  if (!c || !B.saveDraft || c.asIs || c.sent || c.discarded || c.noAccount || blankDraft(c)) {
     return;
   }
   if (c.files?.some((f) => f.loading && f.saved)) {
@@ -365,7 +376,9 @@ export function resumeDraft(i: number) {
   focusComposer('text');
 }
 
-/** a copy in Drafts that dude doesn't hold, open to write on as it is there, files and all */
+/** a copy in Drafts that dude doesn't hold, open to write on as it is there, files and all. Saved over only if dude
+ * wrote it (its Message-ID has a draft key): another app's may hold what dude can't show (formatting, pictures), so
+ * saves go beside it. Nothing saves it till it changes (asIs) */
 export function openCopy(m: Mail1, mode: Composer['mode']) {
   S.composer = {
     mode,
@@ -376,19 +389,21 @@ export function openCopy(m: Mail1, mode: Composer['mode']) {
     text: m.text || '',
     inReplyTo: m.inReplyTo,
     references: m.references,
-    draftUid: m.uid,
+    draftUid: draftKeyOf(m.messageId) ? m.uid : undefined,
     draftKey: draftKeyOf(m.messageId),
     rta: rtaOf(m, meAddr()),
     list: keptList(meAddr(), addrList(m.to), addrList(m.replyTo)),
+    asIs: true,
   };
   mailFiles(S.composer as Composer, m, true); // the store's copy: writes to a plain one would not draw
 }
 
 // Leaving a new message keeps it as a draft (C brings it back); an empty one is dropped, its saved copy too.
 export function leaveCompose(discard?: boolean) {
-  if (discard || blankDraft(S.composer)) {
+  if (discard || (blankDraft(S.composer) && !S.composer?.asIs)) {
     discardDraft(S.composer);
-  } else if (S.composer) {
+  } else if (S.composer && !S.composer.asIs) {
+    // (asIs: opened from Drafts and not changed, so it's there as it is: nothing to keep)
     const under = S.composer === cycled && M.drafts.length > 0;
     if (under) {
       M.drafts.unshift(S.composer);
@@ -706,11 +721,13 @@ export function keepForLater(why: 'quit' | 'out') {
   M.undo = M.undo.filter((u) => !('send' in u));
   outbox(meAddr(), (l) => l.filter((x) => !stopped.some((u) => u.id === x.id))); // kept below, with why
   clearTimeout(draftTimer);
-  if (open && blankDraft(open)) {
+  if (open && !open.asIs && blankDraft(open)) {
     change(() => discardDraft(open)); // as leaving it does
   }
   const held = new Set(
-    [open, ...S.replyDrafts.values(), ...M.drafts].filter((c): c is Composer => !!c && !c.discarded && !blankDraft(c)),
+    [open, ...S.replyDrafts.values(), ...M.drafts].filter(
+      (c): c is Composer => !!c && !c.discarded && !c.asIs && !blankDraft(c), // asIs: as it is in Drafts
+    ),
   );
   const k = `kept:${meAddr()}`,
     list = [
