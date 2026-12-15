@@ -6,6 +6,7 @@ import { createMemo, For } from 'solid-js';
 import type { Answer, Invite as Inv, Person } from '../api.ts';
 import { dayWord } from '../todos.ts';
 import { answerInvite, meetingOf, rsvpOf, showTime } from './calendar.ts';
+import { tip } from './commands.ts';
 import { meAddr, resumeDraft, startCompose } from './compose.ts';
 import { Composer } from './composer.tsx';
 import {
@@ -55,7 +56,7 @@ export function Thread() {
   return (
     <div class="thread">
       <div class="thread-top">
-        <button class="back" data-a="back" onClick={press('back')} title="Back (Esc)">
+        <button class="back" data-a="back" onClick={press('back')} title={tip('back')}>
           <ic.back />
         </button>
       </div>
@@ -63,19 +64,19 @@ export function Thread() {
         <div class="thead">
           <h1>{S.open?.subject || '(no subject)'}</h1>
           <div class="tacts">
-            <button class="ibtn" data-a="done" onClick={press('mark-done')} title="Mark Done (E)">
+            <button class="ibtn" data-a="done" onClick={press('mark-done')} title={tip('mark-done')}>
               <ic.check />
             </button>
-            <button class="ibtn" data-a="remind" onClick={press('remind-me')} title="Remind Me (H)">
+            <button class="ibtn" data-a="remind" onClick={press('remind-me')} title={tip('remind-me')}>
               <ic.clock />
             </button>
-            <button class="ibtn" data-a="cmd" onClick={press('cmd')} title="Command">
+            <button class="ibtn" data-a="cmd" onClick={press('cmd')} title={tip('command')}>
               <ic.cmd />
             </button>
-            <button class="ibtn" data-a="prev" onClick={press('prev')} title="Previous conversation (K)">
+            <button class="ibtn" data-a="prev" onClick={press('prev')} title={tip('previous-conversation')}>
               <ic.up />
             </button>
-            <button class="ibtn" data-a="next" onClick={press('next')} title="Next conversation (J)">
+            <button class="ibtn" data-a="next" onClick={press('next')} title={tip('next-conversation')}>
               <ic.down />
             </button>
           </div>
@@ -97,7 +98,7 @@ export function Thread() {
                     <button
                       class="tb-link"
                       data-todo-of={t.id}
-                      title="Open on board"
+                      title="Open on Board"
                       onClick={on(() => {
                         goBoard();
                         openTodo(t.id);
@@ -114,7 +115,7 @@ export function Thread() {
         ) : null}
         {S.newer ? (
           <div class="newmsgs">
-            <button data-a="show-new" onClick={press('show-new')} title="Show new messages (Shift+N)">
+            <button data-a="show-new" onClick={press('show-new')} title={tip('show-new')}>
               {`${S.newer?.count > 1 ? `${S.newer.count} ` : ''}new mail. show`}
             </button>
           </div>
@@ -135,7 +136,7 @@ export function Thread() {
             <button data-a="event" onClick={press('create-event')}>
               event <span class="key">B</span>
             </button>
-            <button data-a="todo" onClick={press('todo-from-mail')} title="Make todo (D)">
+            <button data-a="todo" onClick={press('todo-from-mail')} title={tip('todo-from-mail')}>
               todo <span class="key">D</span>
             </button>
           </div>
@@ -170,7 +171,7 @@ function Msg(props: { i: number }) {
           class={['msg mrow draftrow', { focus: focus() }]}
           data-m={props.i}
           onClick={on(() => clickMsg(props.i))}
-          title="Continue this draft (Enter)"
+          title="Continue Draft (Enter)"
         >
           <span class="nm dr">draft</span>
           <span class="snip">
@@ -211,13 +212,31 @@ function OpenMsg(props: { i: number; focus: boolean }) {
           {to() ? <span class="tolist">{`to ${to()}`}</span> : null}
         </span>
         <span class="macts">
-          <button class="ibtn" data-a="reply" onClick={answer(() => props.i, 'reply')} title="Reply (R)">
+          <button
+            class="ibtn"
+            data-a="reply"
+            onClick={answer(() => props.i, 'reply')}
+            title={tip('reply')}
+            aria-label={tip('reply')}
+          >
             ↩
           </button>
-          <button class="ibtn" data-a="replyall" onClick={answer(() => props.i, 'replyall')} title="Reply all (Enter)">
+          <button
+            class="ibtn"
+            data-a="replyall"
+            onClick={answer(() => props.i, 'replyall')}
+            title={tip('reply-all')}
+            aria-label={tip('reply-all')}
+          >
             ⤺
           </button>
-          <button class="ibtn" data-a="forward" onClick={answer(() => props.i, 'forward')} title="Forward (F)">
+          <button
+            class="ibtn"
+            data-a="forward"
+            onClick={answer(() => props.i, 'forward')}
+            title={tip('forward')}
+            aria-label={tip('forward')}
+          >
             ↪
           </button>
         </span>
@@ -227,7 +246,7 @@ function OpenMsg(props: { i: number; focus: boolean }) {
       {imagesOff(m()) ? (
         <div class="imgbar">
           images off.
-          <button data-a="load-images" onClick={on(() => showImages(m()))} title="Load Images (I)">
+          <button data-a="load-images" onClick={on(() => showImages(m()))} title={tip('load-images')}>
             show
           </button>
           <For each={imagesFrom(m())}>
@@ -256,7 +275,8 @@ function OpenMsg(props: { i: number; focus: boolean }) {
         <button
           class="dots"
           data-q={props.i}
-          title="Show quoted text"
+          title="Show Quoted Text"
+          aria-label="Show Quoted Text"
           onClick={on((e) => {
             e.stopPropagation();
             S.quotes = S.quotes.has(props.i) ? minus(S.quotes, props.i) : plus(S.quotes, props.i);
@@ -281,7 +301,7 @@ function OpenMsg(props: { i: number; focus: boolean }) {
                 })}
                 role="button"
                 tabindex="0"
-                title={`open ${a.filename || 'file'}`}
+                title={`Open ${a.filename || 'file'}`}
               >
                 <div class="att-name">{fileBits(a.filename, a.type).base}</div>
                 <div class="att-foot">
@@ -292,7 +312,7 @@ function OpenMsg(props: { i: number; focus: boolean }) {
                   <button
                     class="att-dl"
                     data-attsave={`${props.i}:${j()}`}
-                    title="save to Downloads"
+                    title="Save to Downloads"
                     onClick={on((e) => {
                       e.stopPropagation();
                       void openFile(m().folder, m().uid, a.filename, j(), 'save');
@@ -378,7 +398,7 @@ function Invite(props: { i: number }) {
             <button
               class="inv-when"
               data-invday={props.i}
-              title="show day"
+              title="Show Day"
               onClick={on((e) => {
                 e.stopPropagation();
                 const inv = S.msgs[props.i]?.invite;

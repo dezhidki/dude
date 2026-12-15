@@ -6,6 +6,7 @@ import { createMemo, createSignal, For, onSettled } from 'solid-js';
 import { evCard, HUES, labelChoices, normLabel, type Todo } from '../todos.ts';
 import { addDays, dayKey, keyDay } from '../when.ts';
 import { openEvent } from './calendar.ts';
+import { tip } from './commands.ts';
 import { type CalItem, firstOf, fmtTime, MOD, nameOf, now, on, root, S, type TodoForm } from './core.ts';
 import { press } from './events.ts';
 import { ic } from './icons.tsx';
@@ -80,7 +81,11 @@ function TodoCard(props: { todo: Todo; sel: boolean; draft?: boolean }) {
       {props.draft ? (
         <span />
       ) : (
-        <Ring on={t().done} title={t().done ? 'Not done (E)' : 'Done (E)'} onClick={() => toggleTodo(props.todo.id)} />
+        <Ring
+          on={t().done}
+          title={t().done ? 'Mark Todo not Done (E)' : tip('mark-todo-done')}
+          onClick={() => toggleTodo(props.todo.id)}
+        />
       )}
       <div class="t">{t().title || 'new todo'}</div>
       {t().labels.length || t().mails.length || t().tasks.length ? (
@@ -89,7 +94,7 @@ function TodoCard(props: { todo: Todo; sel: boolean; draft?: boolean }) {
           {t().mails.length ? (
             <span
               class="ml"
-              title={`open: ${t().mails[0]?.subject}`}
+              title={`Open ${t().mails[0]?.subject}`}
               onClick={on((e: MouseEvent) => {
                 e.stopPropagation(); // the mail, not the todo
                 const m = props.todo.mails[0];
@@ -136,7 +141,7 @@ function EventCard(props: { ev: CalItem; day: string; done: boolean }) {
       {isAllDay(props.ev) ? null : (
         <Ring
           on={props.done}
-          title={props.done ? 'Not done (E)' : 'Done (E)'}
+          title={props.done ? 'Mark Event not Done (E)' : tip('mark-event-done')}
           onClick={() => toggleEvDone(props.day, props.ev)}
         />
       )}
@@ -223,7 +228,7 @@ function Day(props: { k: string | null; today: string; todos: Todo[] }) {
         ) : (
           <button
             class="tb-add"
-            title="Add todo"
+            title="New Todo"
             onClick={on(() => {
               S.boardAdd = { day: props.k, text: '' };
               S.boardDay = props.k;
@@ -258,13 +263,13 @@ export function Board() {
   return (
     <div class={['tb', { editing: !!S.todoForm }]}>
       <header class="tb-h">
-        <button class="cal-btn" data-a="cal-today" onClick={press('today')} title="This week (T)">
+        <button class="cal-btn" data-a="cal-today" onClick={press('today')} title={tip('today')}>
           today
         </button>
-        <button class="ibtn" data-a="wk-prev" onClick={press('previous-week')} title="Previous Week (-)">
+        <button class="ibtn" data-a="wk-prev" onClick={press('previous-week')} title={tip('previous-week')}>
           <ic.left />
         </button>
-        <button class="ibtn" data-a="wk-next" onClick={press('next-week')} title="Next Week (+)">
+        <button class="ibtn" data-a="wk-next" onClick={press('next-week')} title={tip('next-week')}>
           <ic.right />
         </button>
         <h1>{title()}</h1>
@@ -274,7 +279,7 @@ export function Board() {
             {(l) => (
               <button
                 class={['tb-filter', { on: filter() === l.id }]}
-                title={filter() === l.id ? 'Show all' : `Only ${l.id}`}
+                title={filter() === l.id ? 'Show All' : `Show Only ${l.id}`}
                 aria-pressed={filter() === l.id ? 'true' : 'false'}
                 onClick={on(() => {
                   S.boardFilter = boardFilter() === l.id ? null : l.id;
@@ -285,10 +290,16 @@ export function Board() {
             )}
           </For>
         </div>
-        <button class="ibtn" data-a="new-todo" onClick={press('create-todo')} title="New todo (D)">
+        <button
+          class="ibtn"
+          data-a="new-todo"
+          onClick={press('create-todo')}
+          title={tip('create-todo')}
+          aria-label={tip('create-todo')}
+        >
           +
         </button>
-        <button class="ibtn" data-a="cmd" onClick={press('cmd')} title={`Command (${MOD}+K)`}>
+        <button class="ibtn" data-a="cmd" onClick={press('cmd')} title={tip('command')}>
           <ic.cmd />
         </button>
       </header>
@@ -358,7 +369,7 @@ export function TodoPane() {
                   <LabelTag id={l} />
                   <button
                     data-rmlabel={l}
-                    title="remove"
+                    title="Remove"
                     aria-label={`remove ${l}`}
                     onClick={remove((t) => {
                       t.labels = t.labels.filter((x) => x !== l);
@@ -406,6 +417,7 @@ export function TodoPane() {
           </div>
         </div>
         <MailRow
+          attach="attach-mail-to-todo"
           mails={f().mails}
           open={openTodoMail}
           remove={(m) => {
@@ -425,14 +437,14 @@ export function TodoPane() {
                   <Ring
                     tab
                     on={x.done}
-                    title={x.done ? 'Not done (Space)' : 'Done (Space)'}
+                    title={x.done ? 'Untick Task (Space)' : tip('tick-task')}
                     onClick={() => {
                       x.done = !x.done;
                     }}
                   />
                   <span>{x.t}</span>
                   <button
-                    title="remove"
+                    title="Remove"
                     aria-label={`remove ${x.t}`}
                     onClick={remove((t) => {
                       t.tasks = t.tasks.filter((_, j) => j !== i());
@@ -468,7 +480,7 @@ export function TodoPane() {
           nope
         </button>
         {f().id ? (
-          <button data-a="delete-todo" onClick={press('delete-open-todo')} title="Delete todo">
+          <button data-a="delete-todo" onClick={press('delete-open-todo')} title="Delete Todo">
             delete
           </button>
         ) : null}

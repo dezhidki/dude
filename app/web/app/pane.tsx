@@ -3,6 +3,7 @@
 import { For, onSettled } from 'solid-js';
 import { TodoPane } from './board.tsx';
 import { invOf } from './calendar.ts';
+import { tip } from './commands.ts';
 import { nameOf, on, root, S } from './core.ts';
 import { current } from './data.ts';
 import { press } from './events.ts';
@@ -121,7 +122,13 @@ function Contact() {
           </div>
           <div class="pane-foot">
             <b>{S.account?.email || ''}</b>
-            <button class="ibtn" data-a="keys" onClick={press('keyboard-shortcuts')} title="Shortcuts (?)">
+            <button
+              class="ibtn"
+              data-a="keys"
+              onClick={press('keyboard-shortcuts')}
+              title={tip('keyboard-shortcuts')}
+              aria-label={tip('keyboard-shortcuts')}
+            >
               ?
             </button>
           </div>

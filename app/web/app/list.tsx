@@ -3,9 +3,10 @@
 import { createMemo, For } from 'solid-js';
 import type { Person } from '../api.ts';
 import { runSearch } from './actions.ts';
+import { tip } from './commands.ts';
 import { meAddr } from './compose.ts';
 import { Sugg } from './composer.tsx';
-import { type Conv, fileBits, groupOf, keyOf, LS, listDate, MOD, nameOf, on, openFile, S, VIEWS } from './core.ts';
+import { type Conv, fileBits, groupOf, keyOf, LS, listDate, nameOf, on, openFile, S, VIEWS } from './core.ts';
 import { allSplits, counts, current, visible } from './data.ts';
 import { press } from './events.ts';
 import { ic } from './icons.tsx';
@@ -23,7 +24,7 @@ export function List() {
   return (
     <>
       <header class="head">
-        <button class="menu-btn" data-a="menu" onClick={press('menu')} title="Folders">
+        <button class="menu-btn" data-a="menu" onClick={press('menu')} title={tip('go-to-folder')}>
           <ic.menu />
         </button>
         {S.view === 'inbox' ? (
@@ -53,7 +54,13 @@ export function List() {
                 <span class="n">{v().length}</span>
               </span>
             </div>
-            <button class="ibtn" data-a="close-search" onClick={press('close-search')} title="Close search (Esc)">
+            <button
+              class="ibtn"
+              data-a="close-search"
+              onClick={press('close-search')}
+              title="Close Search (Esc)"
+              aria-label="Close Search (Esc)"
+            >
               ✕
             </button>
           </>
@@ -70,14 +77,14 @@ export function List() {
             class={['ibtn', { on: S.pane === 'calendar' }]}
             data-a="cal"
             onClick={press('toggle-calendar')}
-            title="Calendar (0)"
+            title={tip('toggle-calendar')}
           >
             <ic.cal />
           </button>
-          <button class="ibtn" data-a="compose" onClick={press('compose')} title="Compose (C)">
+          <button class="ibtn" data-a="compose" onClick={press('compose')} title={tip('compose')}>
             <ic.pen />
           </button>
-          <button class="ibtn" data-a="search" onClick={press('search')} title="Search (/)">
+          <button class="ibtn" data-a="search" onClick={press('search')} title={tip('search')}>
             <ic.search />
           </button>
         </div>
@@ -145,13 +152,13 @@ function Row(props: { v: Conv[]; i: number }) {
         <span class="meta">
           <span class="date">{listDate(t().date)}</span>
           <span class="acts">
-            <button data-a="row-done" onClick={press('mark-done', () => props.i)} title="Mark Done (E)">
+            <button data-a="row-done" onClick={press('mark-done', () => props.i)} title={tip('mark-done')}>
               <ic.check />
             </button>
-            <button data-a="row-remind" onClick={press('remind-me', () => props.i)} title="Remind Me (H)">
+            <button data-a="row-remind" onClick={press('remind-me', () => props.i)} title={tip('remind-me')}>
               <ic.clock />
             </button>
-            <button data-a="cmd" onClick={press('cmd', () => props.i)} title={`Command (${MOD}+K)`}>
+            <button data-a="cmd" onClick={press('cmd', () => props.i)} title={tip('command')}>
               <ic.cmd />
             </button>
           </span>
@@ -163,7 +170,7 @@ function Row(props: { v: Conv[]; i: number }) {
                 <button
                   class="rchip"
                   data-ratt={`${props.i}:${k()}`}
-                  title={`open ${a.name}`}
+                  title={`Open ${a.name}`}
                   onClick={on((e) => {
                     e.stopPropagation();
                     void openFile(a.folder || t().folder, a.uid, a.name, 0, 'open');
@@ -188,7 +195,13 @@ export const SearchPage = () => (
     <header class="head search-head">
       <input class="sq" data-a="sq" placeholder="search" value={S.search?.q || ''} aria-label="Search" />
       <Sugg field="sq" />
-      <button class="ibtn" data-a="close-search" onClick={press('close-search')} title="Close (Esc)">
+      <button
+        class="ibtn"
+        data-a="close-search"
+        onClick={press('close-search')}
+        title="Close Search (Esc)"
+        aria-label="Close Search (Esc)"
+      >
         ✕
       </button>
     </header>

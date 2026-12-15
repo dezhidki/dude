@@ -3,8 +3,9 @@
 
 import { createRenderEffect, For, onCleanup, Show, untrack } from 'solid-js';
 import { type Ed, mountEditor, nl } from '../editor.ts';
+import { tip } from './commands.ts';
 import { scheduleDraftSave } from './compose.ts';
-import { change, type Composer as Draft, fileBits, MOD, on, S } from './core.ts';
+import { change, type Composer as Draft, fileBits, on, S } from './core.ts';
 import { press } from './events.ts';
 import { ic } from './icons.tsx';
 import { niceName, takeSugg } from './people.ts';
@@ -52,12 +53,12 @@ export function Composer() {
         <b>To</b>
         <input data-c="to" value={c().to ?? ''} autocomplete="off" aria-label="To" />
         {c().cc || c().showCc ? null : (
-          <button class="ccbtn" data-a="showcc" onClick={press('change-cc')} title={`Cc (${MOD}+Shift+C)`}>
+          <button class="ccbtn" data-a="showcc" onClick={press('change-cc')} title={tip('change-cc')}>
             Cc
           </button>
         )}
         {c().bcc || c().showBcc || c().rta ? null : (
-          <button class="ccbtn" data-a="showbcc" onClick={press('change-bcc')} title={`Bcc (${MOD}+Shift+B)`}>
+          <button class="ccbtn" data-a="showbcc" onClick={press('change-bcc')} title={tip('change-bcc')}>
             Bcc
           </button>
         )}
@@ -67,7 +68,7 @@ export function Composer() {
           onClick={press('replies-to-all')}
           onMouseDown={(e) => e.preventDefault()}
           aria-pressed={c().rta ? 'true' : 'false'}
-          title={`Replies go to all (${MOD}+Shift+E)`}
+          title={tip('replies-to-all')}
         >
           RTA
         </button>
@@ -109,7 +110,8 @@ export function Composer() {
           <button
             class="dots"
             data-a="cquote"
-            title={c().showQuote ? 'Hide quoted text' : 'Show quoted text (Tab)'}
+            title={c().showQuote ? 'Hide Quoted Text' : tip('quoted-text')}
+            aria-label={c().showQuote ? 'Hide Quoted Text' : tip('quoted-text')}
             onClick={on(() => {
               const d = S.composer;
               if (d) {
@@ -146,7 +148,7 @@ export function Composer() {
                 <small>{fileBits(f.name, f.type).size(f.size)}</small>
                 <button
                   data-rmfile={j()}
-                  title="remove"
+                  title="Remove"
                   aria-label={`remove ${f.name}`}
                   onClick={on(() => {
                     S.composer?.files?.splice(j(), 1);
@@ -162,20 +164,20 @@ export function Composer() {
         </div>
       ) : null}
       <div class="cfoot">
-        <button class="primary" data-a="send" onClick={press('send')} title={`Send (${MOD}+Enter)`}>
+        <button class="primary" data-a="send" onClick={press('send')} title={tip('send')}>
           send
         </button>
-        <button data-a="later" onClick={press('send-later')} title={`Send later (${MOD}+Shift+L)`}>
+        <button data-a="later" onClick={press('send-later')} title={tip('send-later')}>
           later
         </button>
         <span class="grow" />
-        <button class="ibtn" data-a="attach" onClick={press('attach-files')} title={`Attach (${MOD}+Shift+A)`}>
+        <button class="ibtn" data-a="attach" onClick={press('attach-files')} title={tip('attach-files')}>
           <ic.clip />
         </button>
-        <button class="ibtn" data-a="event" onClick={press('create-event')} title="Create event (B)">
+        <button class="ibtn" data-a="event" onClick={press('create-event')} title={tip('create-event')}>
           <ic.cal />
         </button>
-        <button class="ibtn" data-a="discard" onClick={press('discard-draft')} title={`Discard (${MOD}+Shift+D)`}>
+        <button class="ibtn" data-a="discard" onClick={press('discard-draft')} title={tip('discard-draft')}>
           <ic.trash />
         </button>
       </div>
@@ -221,7 +223,7 @@ export const Sugg = (props: { field: string }) => (
 export const ComposePage = () => (
   <div class="thread">
     <div class="thread-top">
-      <button class="back" data-a="leave-compose" onClick={press('leave-compose')} title="Back (Esc)">
+      <button class="back" data-a="leave-compose" onClick={press('leave-compose')} title={tip('back')}>
         <ic.back />
       </button>
     </div>

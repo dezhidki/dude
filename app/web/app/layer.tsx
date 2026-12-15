@@ -3,7 +3,7 @@
 
 import { For, onSettled, Show } from 'solid-js';
 import type { Row as PaletteRow } from './commands/command.ts';
-import { keyRow, SHEET } from './commands.ts';
+import { keyRow, SHEET, tip } from './commands.ts';
 import { change, layer, M, type Overlay, on, type PickerMode, S, toasts } from './core.ts';
 import { press } from './events.ts';
 import { ic } from './icons.tsx';
@@ -129,10 +129,10 @@ const Viewer = (props: { o: Extract<Overlay, { kind: 'file' }> }) => (
   <div class="viewer" role="dialog" aria-label={props.o.name}>
     <div class="vbar">
       <span class="vname">{props.o.name}</span>
-      <button data-a="file-save" onClick={press('file-save')} title="save to Downloads (S)">
+      <button data-a="file-save" onClick={press('file-save')} title={tip('save-file')}>
         <ic.download /> save
       </button>
-      <button data-a="file-close" onClick={press('file-close')} title="close (Esc)">
+      <button data-a="file-close" onClick={press('file-close')} title="Close (Esc)" aria-label="Close (Esc)">
         ✕
       </button>
     </div>

@@ -3,6 +3,7 @@
 import { For } from 'solid-js';
 import { toHtml } from '../markdown.ts';
 import { setCalOpt } from './calendar.ts';
+import { tip } from './commands.ts';
 import { leaveCompose } from './compose.ts';
 import { editor } from './composer.tsx';
 import { B, calOpt, carbon, LS, M, on, S, setTheme, toast } from './core.ts';
@@ -77,7 +78,7 @@ const Seg = <T extends string | number | boolean>(props: {
 export const Settings = () => (
   <div class="thread">
     <div class="thread-top">
-      <button class="back" data-a="close-settings" onClick={press('close-settings')} title="Back (Esc)">
+      <button class="back" data-a="close-settings" onClick={press('close-settings')} title={tip('back')}>
         <ic.back />
       </button>
     </div>

@@ -74,9 +74,12 @@ const STEPS: [string, string, string?, number?][] = [
   ['sign-in screen', '0', '[data-a="start"]'],
   ['go', `__click('[data-a="start"]')`, '[data-a="demo"]'],
   ['demo mailbox', `__click('[data-a="demo"]')`, '.row', 700],
+  ['tips list', `__tips()`],
   ['next', `__key('j')`, '.row.sel'],
   ['open', `__key('Enter')`, '.msg', 500],
+  ['tips thread', `__tips()`],
   ['reply', `__key('r')`, '[data-c="text"]', 300],
+  ['tips reply', `__tips()`],
   ['write', `__type('[data-c="text"]', 'Thursday works.')`],
   // Esc out of the palette gives the reply box its focus back: the next letter is typed, not a mail key
   ['palette esc', `__key('k', { ctrlKey: true })`, '.cmd input', 200],
@@ -227,6 +230,7 @@ const STEPS: [string, string, string?, number?][] = [
   ['jump kept', `if (__val('[data-c="text"]') !== 'kept reply') throw new Error('reply text lost')`],
   ['jump discard', `__key('D', { ctrlKey: true, shiftKey: true }); __key('Escape')`, '.row', 300],
   ['search', `__key('/')`, '.sq', 300],
+  ['tips search', `__tips()`],
   [
     'search words listed',
     `if (document.querySelector('.search-head .sugg .sg b')?.textContent !== 'from:') throw new Error('empty box lists no words')`,
@@ -273,6 +277,7 @@ const STEPS: [string, string, string?, number?][] = [
   ],
   ['search recent tab closed', `if (__S.search) throw new Error('Esc left the search open')`],
   ['compose', `__key('c')`, '[data-c="to"]', 300],
+  ['tips compose', `__tips()`],
   ['compose subject', `__type('[data-c="subject"]', 'hi')`],
   ['compose tab', `__key('Tab')`, undefined, 100],
   [
@@ -365,6 +370,7 @@ const STEPS: [string, string, string?, number?][] = [
     `const n = document.querySelectorAll('#toast > div').length; __key('E', { ctrlKey: true, shiftKey: true }); if (document.querySelectorAll('#toast > div').length !== n) throw new Error('toast with no composer')`,
   ],
   ['day beside mail', `__key('0')`, '.cal-pane', 400],
+  ['tips day pane', `__tips()`],
   // one row shows or hides the day: no Close Calendar beside it
   ['day palette', `__key('k', { ctrlKey: true }); __type('.cmd input', 'calendar')`, '.cmd li'],
   [
@@ -425,6 +431,7 @@ const STEPS: [string, string, string?, number?][] = [
   ],
   // the sender's other mail beside the list: → then Enter opens one
   ['contact pane', `__key('0')`, '.contact [data-open]', 400],
+  ['tips contact pane', `__tips()`],
   ['contact pane go', `return __cmd('Go to Side Pane')`],
   [
     'contact pane open',
@@ -453,6 +460,7 @@ const STEPS: [string, string, string?, number?][] = [
   ],
   ['contact pane done', `__key('0')`, '.cal-pane', 400],
   ['week', `__key('2')`, '.wk', 400],
+  ['tips week', `__tips()`],
   [
     'week plus',
     `window.__d = document.querySelector('.wk-dh span').textContent; if (document.querySelector('[data-a="wk-next"]').title !== 'Next Week (+)') throw new Error('tooltip: ' + document.querySelector('[data-a="wk-next"]').title); __key('+')`,
@@ -519,6 +527,7 @@ const STEPS: [string, string, string?, number?][] = [
     `if (__S.eventForm || __val('[data-todo="title"]') !== 'Week todo kept') throw new Error('todo gone, event ' + __S.eventForm?.id); __click('[data-a="close-todo"]')`,
   ],
   ['new event', `__key('b')`, '[data-e="title"]', 300],
+  ['tips event form', `__tips()`],
   ['event when', `__type('[data-e="when"]', 'dec 9 - dec 11')`, '.evparsed', 300],
   [
     'event all day',
@@ -1224,7 +1233,7 @@ const STEPS: [string, string, string?, number?][] = [
   // a task's ring: Tab reaches it, Space ticks it, Enter unticks it
   [
     'todo task tick',
-    `const r = document.querySelector('.tb-task .tb-ring'); if (r.tabIndex < 0) throw new Error('Tab skips the ring'); if (r.title !== 'Done (Space)') throw new Error('tooltip: ' + r.title); r.focus(); if (r.dispatchEvent(new KeyboardEvent('keydown', { key: ' ', bubbles: true, cancelable: true }))) r.click()`,
+    `const r = document.querySelector('.tb-task .tb-ring'); if (r.tabIndex < 0) throw new Error('Tab skips the ring'); if (r.title !== 'Tick Task (Space)') throw new Error('tooltip: ' + r.title); r.focus(); if (r.dispatchEvent(new KeyboardEvent('keydown', { key: ' ', bubbles: true, cancelable: true }))) r.click()`,
     '.tb-task.done',
   ],
   [
@@ -1256,6 +1265,7 @@ const STEPS: [string, string, string?, number?][] = [
   ['stale open', `__click('[data-todo-id="stale"] .ml')`, undefined, 500],
   ['stale back', `__key('Escape')`, '.tb', 300],
   ['settings', `__key(',', { ctrlKey: true })`, '.thread', 300],
+  ['tips settings', `__tips()`],
   [
     'settings no index in demo',
     `if ([...document.querySelectorAll('h3')].some((h) => h.textContent === 'search index')) throw new Error('index section in the demo')`,
@@ -1286,12 +1296,14 @@ const STEPS: [string, string, string?, number?][] = [
   // a todo's mail is read as a conversation whatever the list shows: on Drafts too, not opened as a draft
   ['drafts list', `__key('g'); __key('d')`, undefined, 500],
   ['drafts board', `__key('3')`, '.tb-card', 400],
+  ['tips board', `__tips()`],
   ['todo mail from drafts', `__click('.tb-card:not([data-todo-id="stale"]) .ml')`, '.msg', 600],
   ['todo mail back', `__key('Escape')`, '.tb', 300],
   // a todo's mail opened from its form: the form steps aside (on a narrow window it would cover the
   // mail), and one Esc brings back the board with the form and what was typed in it
   ['form mail open', `__click('.tb-card:not([data-todo-id="stale"]):has(.ml)')`, '[data-todo="notes"]', 300],
   ['form mail note', `__type('[data-todo="notes"]', 'kept note')`],
+  ['tips todo form', `__tips()`],
   ['form mail', `document.querySelector('.tb-mail button:not([data-rmmail])').focus(); __enter()`, '.msg', 600],
   ['form mail aside', `if (document.querySelector('.todo-pane')) throw new Error('the form covers the mail')`],
   ['form mail back', `__key('Escape')`, '.tb', 300],
@@ -2299,6 +2311,20 @@ window.__click = (sel) => {
   const el = document.querySelector(sel);
   if (!el) throw new Error('no ' + sel);
   el.click();
+};
+// every key a tooltip or a key cap shows is a command's (or a plain key's): its title's own when it has one
+window.__tips = () => {
+  const rows = __keys(), bad = [];
+  for (const el of document.querySelectorAll('button, [role="button"], [data-a]')) {
+    for (const s of [el.title, el.getAttribute('aria-label')]) {
+      const m = s && /^(.*) \\(([^()]+)\\)$/.exec(s);
+      if (m && !rows.some((r) => r.k === m[2] && (r.t === m[1] || !rows.some((x) => x.t === m[1])))) bad.push(s);
+    }
+  }
+  for (const k of document.querySelectorAll('.key')) {
+    if (!k.closest('.keys') && !rows.some((r) => r.k.split('+').includes(k.textContent))) bad.push('cap ' + k.textContent);
+  }
+  if (bad.length) throw new Error('keys with no command: ' + [...new Set(bad)].join(', '));
 };
 window.__toast = () => [...document.querySelectorAll('#toast > div')].at(-1)?.textContent ?? '';
 // a command that must refuse with exactly this error, thrown or rejected

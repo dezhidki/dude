@@ -6,6 +6,7 @@
 import { createSignal, onSettled, Show } from 'solid-js';
 import { Board } from './board.tsx';
 import { ensureCalDay, formDay, invOf, readInvites, showTime } from './calendar.ts';
+import { tip } from './commands.ts';
 import { ComposePage } from './composer.tsx';
 import { change, DESKTOP, M, redraws, root, S } from './core.ts';
 import { press } from './events.ts';
@@ -34,7 +35,7 @@ function Shell() {
             class={{ on: S.screen !== 'calendar' && S.screen !== 'board' }}
             data-a="go-mail"
             onClick={press('back-to-mail')}
-            title="Mail (1)"
+            title={tip('back-to-mail')}
             aria-label="Mail"
           >
             <ic.mail />
@@ -43,7 +44,7 @@ function Shell() {
             class={{ on: S.screen === 'calendar' }}
             data-a="go-cal"
             onClick={press('open-week')}
-            title="Calendar (2)"
+            title={tip('open-week')}
             aria-label="Calendar"
           >
             <ic.cal />
@@ -52,8 +53,8 @@ function Shell() {
             class={{ on: S.screen === 'board' }}
             data-a="go-board"
             onClick={press('open-board')}
-            title="Todo board (3)"
-            aria-label="Todo board"
+            title={tip('open-board')}
+            aria-label="Board"
           >
             <ic.check />
           </button>

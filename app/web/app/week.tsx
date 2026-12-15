@@ -18,6 +18,7 @@ import {
   takesMail,
   whenChanged,
 } from './calendar.ts';
+import { tip } from './commands.ts';
 import { Sugg } from './composer.tsx';
 import {
   type CalItem,
@@ -260,21 +261,27 @@ export function Week() {
   return (
     <div class="wk" style={`--n:${days().length}`}>
       <header class="wk-h">
-        <button class="cal-btn" data-a="cal-today" onClick={press('today')} title="Today (T)">
+        <button class="cal-btn" data-a="cal-today" onClick={press('today')} title={tip('today')}>
           today
         </button>
-        <button class="ibtn" data-a="wk-prev" onClick={press('previous-week')} title="Previous Week (-)">
+        <button class="ibtn" data-a="wk-prev" onClick={press('previous-week')} title={tip('previous-week')}>
           <ic.left />
         </button>
-        <button class="ibtn" data-a="wk-next" onClick={press('next-week')} title="Next Week (+)">
+        <button class="ibtn" data-a="wk-next" onClick={press('next-week')} title={tip('next-week')}>
           <ic.right />
         </button>
         <h1>{title()}</h1>
         <span class="grow" />
-        <button class="ibtn" data-a="event" onClick={press('create-event')} title="Create event (B)">
+        <button
+          class="ibtn"
+          data-a="event"
+          onClick={press('create-event')}
+          title={tip('create-event')}
+          aria-label={tip('create-event')}
+        >
           +
         </button>
-        <button class="ibtn" data-a="cmd" onClick={press('cmd')} title={`Command (${MOD}+K)`}>
+        <button class="ibtn" data-a="cmd" onClick={press('cmd')} title={tip('command')}>
           <ic.cmd />
         </button>
       </header>
@@ -342,10 +349,10 @@ export function CalSide() {
             <div class="mm-h">
               <b>{m0().toLocaleDateString([], { month: 'long', year: 'numeric' })}</b>
               <span class="grow" />
-              <button class="ibtn" data-a="mm-prev" onClick={press('mm-prev')} title="Previous month">
+              <button class="ibtn" data-a="mm-prev" onClick={press('mm-prev')} title="Previous Month">
                 <ic.left />
               </button>
-              <button class="ibtn" data-a="mm-next" onClick={press('mm-next')} title="Next month">
+              <button class="ibtn" data-a="mm-next" onClick={press('mm-next')} title="Next Month">
                 <ic.right />
               </button>
             </div>
@@ -398,7 +405,13 @@ export function CalSide() {
           <div class="grow" />
           <div class="pane-foot">
             <b>{S.account?.email || ''}</b>
-            <button class="ibtn" data-a="event" onClick={press('create-event')} title="Create Event (B)">
+            <button
+              class="ibtn"
+              data-a="event"
+              onClick={press('create-event')}
+              title={tip('create-event')}
+              aria-label={tip('create-event')}
+            >
               +
             </button>
           </div>
@@ -419,19 +432,19 @@ export function DayPane() {
         <span class="d">
           {new Date(t()).toLocaleDateString([], { weekday: 'short', month: 'short', day: 'numeric' })}
         </span>
-        <button class="ibtn" data-a="day-prev" onClick={press('previous-day')} title="Previous Day (-)">
+        <button class="ibtn" data-a="day-prev" onClick={press('previous-day')} title={tip('previous-day')}>
           <ic.left />
         </button>
-        <button class="ibtn" data-a="day-next" onClick={press('next-day')} title="Next Day (+)">
+        <button class="ibtn" data-a="day-next" onClick={press('next-day')} title={tip('next-day')}>
           <ic.right />
         </button>
         <span class="grow" />
         {t() !== dayStart(now()) ? (
-          <button class="cal-btn" data-a="day-today" onClick={press('day-today')} title="Back to today">
+          <button class="cal-btn" data-a="day-today" onClick={press('day-today')} title="Back to Today">
             today
           </button>
         ) : null}
-        <button class="cal-btn" data-a="go-cal" onClick={press('open-week')} title="Open week (2)">
+        <button class="cal-btn" data-a="go-cal" onClick={press('open-week')} title={tip('open-week')}>
           week
         </button>
       </div>
@@ -455,7 +468,13 @@ export function DayPane() {
       ) : (
         <div class="pane-foot">
           <b>{S.account?.email || ''}</b>
-          <button class="ibtn" data-a="event" onClick={press('create-event')} title="Create Event (B)">
+          <button
+            class="ibtn"
+            data-a="event"
+            onClick={press('create-event')}
+            title={tip('create-event')}
+            aria-label={tip('create-event')}
+          >
             +
           </button>
         </div>
@@ -497,7 +516,12 @@ function timeLine(f: EventForm) {
 
 // a form's mail row (the todo's and the event's): the mails, ✕ on each, and the attach button. A mail's click opens
 // it; its sender and subject are a button, so Tab reaches it and Enter (a click) opens it too
-export function MailRow(props: { mails: TodoMail[]; open: (m: TodoMail) => unknown; remove: (m: TodoMail) => void }) {
+export function MailRow(props: {
+  mails: TodoMail[];
+  open: (m: TodoMail) => unknown;
+  remove: (m: TodoMail) => void;
+  attach: 'attach-mail-to-todo' | 'attach-mail-to-event';
+}) {
   return (
     <div class="evrow">
       <span>
@@ -507,13 +531,13 @@ export function MailRow(props: { mails: TodoMail[]; open: (m: TodoMail) => unkno
         <For each={props.mails}>
           {(m) => (
             <div class="tb-mail" onClick={on(() => props.open(m))}>
-              <button class="tb-go" title="Open Mail (Enter)">
+              <button class="tb-go" title={tip('open-mail')}>
                 <b>{firstOf(m.from)}</b>
                 <span title={m.subject}>{m.subject}</span>
               </button>
               <button
                 data-rmmail={m.id}
-                title="remove"
+                title="Remove"
                 aria-label={`remove ${m.subject}`}
                 onClick={on((e: MouseEvent) => {
                   e.stopPropagation();
@@ -525,7 +549,7 @@ export function MailRow(props: { mails: TodoMail[]; open: (m: TodoMail) => unkno
             </div>
           )}
         </For>
-        <button class="tb-link" data-a="attach-mail" onClick={press('attach-mail')} title="Attach mail (Ctrl+Shift+M)">
+        <button class="tb-link" data-a="attach-mail" onClick={press('attach-mail')} title={tip(props.attach)}>
           attach mail
         </button>
       </div>
@@ -538,6 +562,7 @@ const EvMail = () => (
   <>
     {takesMail(S.eventForm) ? (
       <MailRow
+        attach="attach-mail-to-event"
         mails={S.eventForm?.id ? eventMails(S.eventForm.id) : (S.eventForm?.mails ?? [])}
         open={openEventMail}
         remove={(m) => {
@@ -598,6 +623,7 @@ function EvForm() {
                     class={['inv-b', { on: f().said === x }]}
                     data-evrsvp={x}
                     onClick={on(() => answerEvent(x))}
+                    title={tip(`rsvp-event-${x}`)}
                     aria-pressed={f().said === x ? 'true' : 'false'}
                   >
                     {x}
@@ -671,7 +697,7 @@ const EvBtns = () => (
         <button data-a="cancel-event" onClick={press('cancel-event')}>
           close
         </button>
-        <button data-a="event-todo" onClick={press('todo-from-event')} title="Make todo">
+        <button data-a="event-todo" onClick={press('todo-from-event')} title={tip('todo-from-event')}>
           todo
         </button>
         <span>Esc</span>
@@ -684,11 +710,11 @@ const EvBtns = () => (
         <button data-a="cancel-event" onClick={press('cancel-event')}>
           nope
         </button>
-        <button data-a="event-todo" onClick={press('todo-from-event')} title="Make todo">
+        <button data-a="event-todo" onClick={press('todo-from-event')} title={tip('todo-from-event')}>
           todo
         </button>
         {S.eventForm?.id ? (
-          <button data-a="delete-event" onClick={press('delete-event')} title="Delete event">
+          <button data-a="delete-event" onClick={press('delete-event')} title={tip('delete-event')}>
             delete
           </button>
         ) : null}
