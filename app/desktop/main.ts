@@ -158,12 +158,6 @@ const active = () => {
   return accounts[0];
 };
 
-const persistAfter = async <T>(p: Promise<T>): Promise<T> => {
-  const r = await p;
-  saveAccounts(accounts);
-  return r;
-}; // refreshed tokens
-
 const shown = (a: Acct) => ({ email: a.email, provider: a.provider, noKeyring: !safeStorage.isEncryptionAvailable() });
 
 const handlers = {
@@ -188,27 +182,26 @@ const handlers = {
     saveAccounts(accounts);
   },
   list: async (view) => {
-    const r = await persistAfter(mail.list(active(), view));
+    const r = await mail.list(active(), view);
     void mail.warm(active());
     startPush();
     return r;
   },
   pushStatus: () => ({ live: !!accounts[0] && mail.pushLive(accounts[0].email) }),
-  search: (q, o) => persistAfter((o?.server ? local.help : local.search)(active(), q, () => mail.search(active(), q))),
+  search: (q, o) => (o?.server ? local.help : local.search)(active(), q, () => mail.search(active(), q)),
   indexStatus: () => local.status(active().email),
   indexRebuild: () => local.rebuild(active(), logLine),
   indexSet: (on) => local.setOn(active(), !!on, logLine),
   indexPeople: (q) => local.people(active().email, String(q)),
-  thread: (t, opts) => persistAfter(mail.thread(active(), t, opts)),
+  thread: (t, opts) => mail.thread(active(), t, opts),
   // preload.js sends only the reply-chain fields of the messages
-  related: (t, have: Pick<Msg, 'messageId' | 'inReplyTo' | 'references'>[]) =>
-    persistAfter(mail.related(active(), t, have)),
+  related: (t, have: Pick<Msg, 'messageId' | 'inReplyTo' | 'references'>[]) => mail.related(active(), t, have),
   act: async (t, action, folder) => {
-    const r = await persistAfter(mail.act(active(), t, action, folder));
+    const r = await mail.act(active(), t, action, folder);
     local.afterAct(active(), t, action, r);
     return r;
   },
-  contacts: () => persistAfter(mail.contacts(active())),
+  contacts: () => mail.contacts(active()),
   people: async (q) => {
     try {
       return await calendarCall((a) => calendar.people(a, q));
@@ -218,12 +211,12 @@ const handlers = {
   },
   calRooms: async () => calendarCall((a) => calendar.rooms(a)),
   calRoomsFree: async (addr, s, e, sp) => calendarCall((a) => calendar.roomsFree(a, addr, s, e, sp)),
-  send: (msg) => persistAfter(mail.send(active(), msg)),
-  invite: (ev) => persistAfter(mail.invite(active(), ev)),
-  saveDraft: (msg) => persistAfter(mail.saveDraft(active(), msg)),
-  deleteDraft: (uid) => persistAfter(mail.deleteDraft(active(), uid)),
-  folders: () => persistAfter(mail.folders(active())),
-  folderCreate: (p) => persistAfter(mail.folderCreate(active(), p)),
+  send: (msg) => mail.send(active(), msg),
+  invite: (ev) => mail.invite(active(), ev),
+  saveDraft: (msg) => mail.saveDraft(active(), msg),
+  deleteDraft: (uid) => mail.deleteDraft(active(), uid),
+  folders: () => mail.folders(active()),
+  folderCreate: (p) => mail.folderCreate(active(), p),
   attachment: async (folder, uid, name, index, mode) => {
     const f = await mail.attachment(active(), folder, uid, name, index);
     const safe = fileName(f.name);
@@ -313,7 +306,7 @@ const handlers = {
       throw calErr || new Error('no organiser to answer');
     }
     try {
-      await persistAfter(mail.rsvp(a, inv, answer, fromName));
+      await mail.rsvp(a, inv, answer, fromName);
     } catch (e) {
       throw new Error(
         calErr ? `calendar: ${(calErr as Error).message}; mail: ${(e as Error).message}` : (e as Error).message,
@@ -335,38 +328,31 @@ const handlers = {
   [K in keyof Calls]: (...args: Parameters<Calls[K]>) => ReturnType<Calls[K]> | Awaited<ReturnType<Calls[K]>>;
 };
 
-// Staying signed in: a dropped connection is reopened and the call tried once more; a refused
-// token is renewed and tried once more; if the mail service still says no, the window is told to
-// ask you to sign in again (calls fail with SIGNIN_NEEDED until then).
-const LOCAL = new Set([
-  'pushStatus',
-  'listCached',
-  'accounts',
-  'signIn',
-  'signOut',
-  'indexStatus',
-  'indexRebuild',
-  'indexSet',
-  'indexPeople',
-  'notify',
-  'unread',
-  'calStatus',
-  'calConnect',
-  'calEvents',
-  'calCreate',
-  'calDetail',
-  'calUpdate',
-  'calDelete',
-  'calSeries',
-  'calUpdateSeries',
-  'calDeleteSeries',
-  'meeting',
-  'people',
-  'calRooms',
-  'calRoomsFree',
-]);
+// Staying signed in: a call to the mail server is tried once more after its dropped line is reopened or its
+// refused token renewed ('retry'), or only after a renewed token ('no-resend': never risk sending twice after
+// a dropped line). If the server still says no, the window is told to ask you to sign in again (calls fail
+// with SIGNIN_NEEDED until then). Every other call fails as it is: a calendar call handles a refused calendar
+// sign-in itself (calendarCall).
+const MAIL: { [K in keyof Calls]?: 'retry' | 'no-resend' } = {
+  list: 'retry',
+  search: 'retry',
+  thread: 'retry',
+  related: 'retry',
+  act: 'retry',
+  contacts: 'retry',
+  deleteDraft: 'retry',
+  folders: 'retry',
+  folderCreate: 'retry',
+  attachment: 'retry',
+  attachmentData: 'retry',
+  send: 'no-resend',
+  invite: 'no-resend',
+  saveDraft: 'no-resend',
+  rsvp: 'no-resend',
+};
 
-const NO_RESEND = new Set(['send', 'invite', 'saveDraft', 'rsvp']); // never risk sending twice after a dropped line
+/** failures the window expects (offline, no calendar): not logged */
+const QUIET = new Set<keyof Calls>(['calEvents', 'meeting', 'contacts', 'calRooms', 'calRoomsFree']);
 
 function askToSignIn(a: Acct, e: unknown) {
   win?.webContents.send('dude:auth', {
@@ -396,23 +382,24 @@ function logError(where: string, e: unknown) {
   );
 }
 
-// handlers by a name the window sends
-const byName = handlers as Record<string, Fn | undefined>;
-
-async function run(name: string, args: unknown[]) {
-  const h = byName[name] as Fn;
+async function run(name: keyof Calls, args: unknown[]) {
+  const policy = MAIL[name];
+  const call = async () => {
+    const r = await (handlers[name] as Fn)(...args);
+    if (policy) {
+      saveAccounts(accounts); // a renewed token
+    }
+    return r;
+  };
   try {
-    return await h(...args);
+    return await call();
   } catch (e) {
-    if (!['calEvents', 'meeting', 'people', 'contacts', 'calRooms', 'calRoomsFree'].includes(name)) {
+    if (!QUIET.has(name)) {
       logError(name, e);
     }
     const a = accounts[0];
-    if (LOCAL.has(name) || !a) {
-      throw e;
-    }
     const auth = isAuthError(e);
-    if (!auth && !(isConnError(e) && !NO_RESEND.has(name))) {
+    if (!policy || !a || !(auth || (isConnError(e) && policy === 'retry'))) {
       throw e;
     }
     mail.forget(a.email);
@@ -420,7 +407,7 @@ async function run(name: string, args: unknown[]) {
       a.expires = 0; // renew the access token before trying again
     }
     try {
-      return await h(...args);
+      return await call();
     } catch (e2) {
       if (isAuthError(e2)) {
         askToSignIn(a, e2);
@@ -489,7 +476,8 @@ async function syncFolders() {
   try {
     for (const v of ['inbox', 'done', 'sent', 'drafts', 'trash', 'spam']) {
       try {
-        await persistAfter(mail.list(a, v));
+        await mail.list(a, v);
+        saveAccounts(accounts); // a renewed token
       } catch {}
     }
   } finally {
@@ -504,10 +492,10 @@ ipcMain.handle('mail', async (e, name: string, ...args: unknown[]) => {
   if (e.sender !== win?.webContents) {
     throw new Error('refused');
   }
-  if (!byName[name]) {
+  if (!Object.hasOwn(handlers, name)) {
     throw new Error(`unknown call ${name}`);
   }
-  return run(name, args);
+  return run(name as keyof Calls, args);
 });
 
 // Renew the access token before it runs out (every 5 minutes, when under 15 minutes are left),
