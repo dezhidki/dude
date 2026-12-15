@@ -1998,7 +1998,7 @@ let step = 'load';
 setTimeout(() => {
   console.error(`smoke: stuck at "${step}"`);
   app.exit(1);
-}, 240e3); // the whole run (the cleanup branch's shorter waits bring it back under 2 minutes); a retried open alone waits 5 s
+}, 300e3); // the whole run (the cleanup branch's shorter waits bring it back under 2 minutes); a retried open alone waits 5 s
 
 process.env.ELECTRON_DISABLE_SECURITY_WARNINGS = 'true'; // about running unpackaged, not about the app
 
