@@ -182,6 +182,11 @@ const STEPS: [string, string, string?, number?][] = [
     `document.activeElement?.blur(); const x = document.createElement('input'); x.style.display = 'none'; document.body.append(x); x.dispatchEvent(new KeyboardEvent('keydown', { key: 'Tab', ctrlKey: true, bubbles: true, cancelable: true })); x.remove(); if (document.activeElement !== document.body) throw new Error('focus went to ' + document.activeElement?.outerHTML.slice(0, 60))`,
   ],
   ['palette', `__key('k', { ctrlKey: true })`, '.cmd input'],
+  // 8 commands show at once, not 5
+  [
+    'palette rows',
+    `const ul = document.querySelector('.cmd ul'), n = ul.clientHeight / ul.querySelector('li').offsetHeight; if (n < 8) throw new Error(n + ' rows show')`,
+  ],
   ['palette search', `__type('.cmd input', 'star')`, '.cmd li'],
   // one way to set the theme: appearance finds both Set Theme rows, and Switch Theme is gone
   [
