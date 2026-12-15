@@ -209,6 +209,7 @@ export function takeServerCopies(t: Conv, got: Msg[]) {
     if (copy) {
       S.msgs[i] = copy;
       M.tcache.set(t.id, S.msgs);
+      M.sentIn[keyOf(t)] = (M.sentIn[keyOf(t)] || []).filter((x) => x.messageId !== copy.messageId); // the server has it
     }
   });
 }
