@@ -385,7 +385,6 @@ export interface Mem {
     event?: EventForm;
     screen: State['screen'];
     open?: Conv;
-    msgs?: Mail1[];
   } | null;
   draft: Composer | null;
   paneBefore: string | null;

@@ -466,6 +466,20 @@ const STEPS: [string, string, string?, number?][] = [
     200,
   ],
   ['ev mail read done', `document.activeElement.blur(); __key('Escape'); __key('Escape'); __key('2')`, '.wk', 400],
+  // an event opened on the board: Esc from its mail goes back to the board
+  ['ev mail board', `__key('3')`, '.tb-ev', 400],
+  ['ev mail board open', `document.activeElement?.blur(); __click('.tb-ev')`, '.evform', 300],
+  ['ev mail board picker', `return __cmd('Attach Mail to Event')`, '.cmd input', 200],
+  ['ev mail board pick', `__key('Enter')`, '.evform .tb-mail', 300],
+  ['ev mail board go', `__click('.evform .tb-mail')`, '.msg', 500],
+  ['ev mail board back', `__key('Escape')`, '.evform .tb-mail', 400],
+  [
+    'ev mail board back on',
+    `if (__S.screen !== 'board') throw new Error('back on ' + __S.screen); __click('.evform [data-rmmail]')`,
+    undefined,
+    200,
+  ],
+  ['ev mail board done', `document.activeElement.blur(); __key('Escape'); __key('2')`, '.wk', 400],
   // where: the organisation's rooms, free first; ↑ ↓ and Enter take one
   ['room new event', `__key('b')`, '[data-e="title"]', 300],
   ['room list', `__type('[data-e="when"]', 'all day'); __type('[data-e="where"]', 'u35')`, '.evform .sugg .sg', 100],

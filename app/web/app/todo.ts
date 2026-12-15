@@ -269,8 +269,8 @@ export async function openTodoMail(m: TodoMail) {
 export async function openEventMail(m: TodoMail) {
   if (S.eventForm) {
     // back to the week, or the list with the day pane (a mail read beside it comes back too); from anywhere else, the list
-    const scr = S.screen === 'calendar' || S.screen === 'thread' ? S.screen : 'list';
-    M.threadFrom = { event: snapshot(S.eventForm), screen: scr, open: S.open ?? undefined, msgs: S.msgs };
+    const scr = S.screen === 'calendar' || S.screen === 'board' || S.screen === 'thread' ? S.screen : 'list';
+    M.threadFrom = { event: snapshot(S.eventForm), screen: scr, open: S.open ?? undefined };
     S.eventForm = null;
   }
   await openThread(m as Conv, true);
