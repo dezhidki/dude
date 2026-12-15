@@ -598,7 +598,12 @@ const STEPS: [string, string, string?, number?][] = [
   ['ev mail pane open', `__ev_click('Lunch with Jun')`, '.cal-pane .evform', 300],
   ['ev mail pane picker', `return __cmd('Attach Mail to Event')`, '.cmd input', 200],
   ['ev mail pane pick', `__key('Enter')`, '.cal-pane .tb-mail', 300],
-  ['ev mail pane go', `document.querySelector('.cal-pane .tb-mail button:not([data-rmmail])').focus(); __enter()`, '.msg', 500],
+  [
+    'ev mail pane go',
+    `document.querySelector('.cal-pane .tb-mail button:not([data-rmmail])').focus(); __enter()`,
+    '.msg',
+    500,
+  ],
   ['ev mail pane back', `__key('Escape')`, '.cal-pane .evform .tb-mail', 300],
   [
     'ev mail pane back on',
@@ -1058,7 +1063,10 @@ const STEPS: [string, string, string?, number?][] = [
     `const r = document.querySelector('.tb-task .tb-ring'); if (r.tabIndex < 0) throw new Error('Tab skips the ring'); if (r.title !== 'Done (Space)') throw new Error('tooltip: ' + r.title); r.focus(); if (r.dispatchEvent(new KeyboardEvent('keydown', { key: ' ', bubbles: true, cancelable: true }))) r.click()`,
     '.tb-task.done',
   ],
-  ['todo task untick', `__enter(); if (document.querySelector('.tb-task.done')) throw new Error('Enter did not untick')`],
+  [
+    'todo task untick',
+    `__enter(); if (document.querySelector('.tb-task.done')) throw new Error('Enter did not untick')`,
+  ],
   // the new card, not the quick add's: someday's fresh card with its task
   ['todo save', `__key('Enter', { ctrlKey: true })`, '.tb-col.someday .tb-card.fresh .pg', 300],
   ['todo open', `__key('Enter')`, '[data-todo="title"]', 300],
