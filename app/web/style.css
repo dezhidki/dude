@@ -195,6 +195,10 @@ textarea {
 .btn-main:hover {
   background: color-mix(in srgb, var(--brand) 88%, var(--text));
 }
+/* in carbon the text is white: towards it the lime would not change */
+:root.carbon .btn-main:hover {
+  background: color-mix(in srgb, var(--brand) 85%, var(--page));
+}
 .signin-more {
   font-family: var(--sans);
   margin-top: 10px;
@@ -1938,7 +1942,7 @@ textarea {
   white-space: nowrap;
 }
 .cal-ev.declined {
-  opacity: 0.75;
+  opacity: 0.8; /* 4.81:1 on the away fill, the palest */
   text-decoration: line-through;
 }
 
@@ -2740,6 +2744,10 @@ textarea {
 }
 .tb-ev.done b {
   text-decoration: line-through;
+}
+/* the card fades once: its time line no more than its title (4.65:1 in light) */
+.tb-ev.done .tm {
+  opacity: 1;
 }
 /* the event open in the pane */
 .tb-ev.sel,

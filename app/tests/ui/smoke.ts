@@ -1369,6 +1369,16 @@ const STEPS: [string, string, string?, number?][] = [
   // B on the board makes an event, as the + beside the month says
   ['board b', `__key('b')`, '[data-e="title"]', 300],
   ['board b close', `__key('Escape')`, undefined, 200],
+  // a done event fades, but its time line still reads in light: 4.5:1 at least
+  [
+    'done event light',
+    `__run('theme-light'); if (!document.querySelector('.tb-ev.done:not(.local, .pending, .inv)')) { window.__tick = document.querySelector('.tb-ev:not(.done, .local, .pending, .inv, .allday) .tb-ring'); __tick.click(); }`,
+    '.tb-ev.done:not(.local, .pending, .inv) .tm',
+  ],
+  [
+    'done event time contrast',
+    `const r = __contrast(document.querySelector('.tb-ev.done:not(.local, .pending, .inv) .tm')); window.__tick?.click(); __run('theme-carbon'); if (r < 4.5) throw new Error('time ' + r.toFixed(2) + ':1')`,
+  ],
   ['todo mail from drafts', `__click('.tb-card:not([data-todo-id="stale"]) .ml')`, '.msg', 600],
   ['todo mail back', `__key('Escape')`, '.tb', 300],
   // a todo's mail opened from its form: the form steps aside (on a narrow window it would cover the
@@ -2433,6 +2443,29 @@ window.__tips = () => {
     if (!k.closest('.keys') && !rows.some((r) => r.k.split('+').includes(k.textContent))) bad.push('cap ' + k.textContent);
   }
   if (bad.length) throw new Error('keys with no command: ' + [...new Set(bad)].join(', '));
+};
+// an element's text against what is drawn under it, as WCAG counts contrast: its colour, then each background and
+// opacity up the page, composited (a fading box fades its text and its fill alike)
+window.__contrast = (el) => {
+  const rgba = (s) => {
+    const v = s.match(/[\\d.]+/g).map(Number), x = s.startsWith('color(') ? 255 : 1;
+    return [v[0] * x, v[1] * x, v[2] * x, v[3] ?? 1];
+  };
+  const over = (a, b) => {
+    const o = a[3] + b[3] * (1 - a[3]);
+    return o ? [0, 1, 2].map((i) => (a[i] * a[3] + b[i] * b[3] * (1 - a[3])) / o).concat(o) : [0, 0, 0, 0];
+  };
+  let t = rgba(getComputedStyle(el).color), g = [0, 0, 0, 0];
+  for (let e = el; e; e = e.parentElement) {
+    const s = getComputedStyle(e), b = rgba(s.backgroundColor);
+    t = over(t, b);
+    g = over(g, b);
+    t[3] *= Number(s.opacity);
+    g[3] *= Number(s.opacity);
+  }
+  const lum = (c) => over(c, [255, 255, 255, 1]).slice(0, 3).map((v) => (v /= 255) <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4).reduce((s, v, i) => s + v * [0.2126, 0.7152, 0.0722][i], 0);
+  const [hi, lo] = [lum(t), lum(g)].sort((a, b) => b - a);
+  return (hi + 0.05) / (lo + 0.05);
 };
 window.__toast = () => [...document.querySelectorAll('#toast > div')].at(-1)?.textContent ?? '';
 // a command that must refuse with exactly this error, thrown or rejected
