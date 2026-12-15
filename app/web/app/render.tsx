@@ -1,6 +1,7 @@
-// The screens, as Solid components that read S (they follow it as it changes), and render(): call it
-// after a change of screen, folder or conversation: it settles what that brings (the enter animation,
-// the day beside an invitation), loads the calendar's days and puts the calendar's scroll back.
+// The app's shell, which puts the screens side by side (the list, a conversation, the pane, the calendar, …:
+// each in its own .tsx), the sign-in screen, and render(): call it after a change of screen, folder or
+// conversation: it settles what that brings (the enter animation, the day beside an invitation), loads the
+// calendar's days and puts the calendar's scroll back.
 
 import { createSignal, onSettled, Show } from 'solid-js';
 import { Board } from './board.tsx';

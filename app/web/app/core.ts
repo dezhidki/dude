@@ -1,6 +1,6 @@
 // dude: keyboard-first mail. inbox, reading, replies, command palette, reminders, calendar.
 // The app is the modules in this folder; ../main.ts starts it. The screens are Solid components
-// (render.tsx, week.tsx, settings.tsx) that read S, a Solid store; the rest changes S inside change().
+// (the .tsx files: render.tsx puts them together) that read S, a Solid store; the rest changes S inside change().
 // This one: state, settings storage, icons, helpers, attachments.
 
 import { createSignal, createStore, flush, snapshot } from 'solid-js';
