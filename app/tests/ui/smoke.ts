@@ -346,7 +346,24 @@ const STEPS: [string, string, string?, number?][] = [
     'day palette one row',
     `const t = [...document.querySelectorAll('.cmd li .t')].map((x) => x.textContent); if (t.includes('Close Calendar') || !t.includes('Show or Hide Calendar')) throw new Error('rows: ' + t.join(' | ')); __key('Escape')`,
   ],
+  // + (the plain key beside 0 on a Finnish keyboard) is the next day, as = is; its button says so
+  [
+    'day plus',
+    `window.__d = document.querySelector('.cal-h .d').textContent; if (document.querySelector('[data-a="day-next"]').title !== 'Next Day (+)') throw new Error('tooltip: ' + document.querySelector('[data-a="day-next"]').title); __key('+')`,
+  ],
+  [
+    'day plus moved',
+    `if (document.querySelector('.cal-h .d').textContent === __d) throw new Error('+ did not move the day'); __key('-'); if (document.querySelector('.cal-h .d').textContent !== __d) throw new Error('- did not come back')`,
+  ],
   ['week', `__key('2')`, '.wk', 400],
+  [
+    'week plus',
+    `window.__d = document.querySelector('.wk-dh span').textContent; if (document.querySelector('[data-a="wk-next"]').title !== 'Next Week (+)') throw new Error('tooltip: ' + document.querySelector('[data-a="wk-next"]').title); __key('+')`,
+  ],
+  [
+    'week plus moved',
+    `if (document.querySelector('.wk-dh span').textContent === __d) throw new Error('+ did not move the week'); __key('-'); if (document.querySelector('.wk-dh span').textContent !== __d) throw new Error('- did not come back')`,
+  ],
   ['new event', `__key('b')`, '[data-e="title"]', 300],
   ['event when', `__type('[data-e="when"]', 'dec 9 - dec 11')`, '.evparsed', 300],
   [
@@ -943,6 +960,14 @@ const STEPS: [string, string, string?, number?][] = [
   ],
   ['open fails back', `__key('Escape')`, '.row', 300],
   ['board', `__key('3')`, '.tb-col.today', 400],
+  [
+    'board plus',
+    `window.__d = document.querySelector('.tb-h h1').textContent; if (document.querySelector('.tb-h [data-a="wk-next"]').title !== 'Next Week (+)') throw new Error('tooltip: ' + document.querySelector('.tb-h [data-a="wk-next"]').title); __key('+')`,
+  ],
+  [
+    'board plus moved',
+    `if (document.querySelector('.tb-h h1').textContent === __d) throw new Error('+ did not move the week'); __key('-'); if (document.querySelector('.tb-h h1').textContent !== __d) throw new Error('- did not come back')`,
+  ],
   ['board todos', '0', '.tb-card'],
   ['board events', '0', '.tb-ev'],
   ['board leaves', `__key('1')`, '.row', 300],

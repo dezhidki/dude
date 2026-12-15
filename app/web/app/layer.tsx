@@ -237,7 +237,7 @@ const keyGroups = (): [string, [string, string][]][] => [
       ['Week', '2'],
       ['Back to mail', '1'],
       ['Create event', 'B'],
-      ['Previous / next', '- ='],
+      ['Previous / next', '- +'],
       ['Today (week)', 'T'],
       ['Save event', `${MOD} Enter`],
       ['Answer event', 'Y M N'],

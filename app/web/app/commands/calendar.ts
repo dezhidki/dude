@@ -209,7 +209,7 @@ export const CALENDAR = table([
   {
     id: 'next-week',
     t: 'Next Week',
-    k: ['='],
+    k: ['+'],
     when: () => S.screen === 'calendar',
     run: () => weekMove(1),
   },

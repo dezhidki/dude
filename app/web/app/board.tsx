@@ -260,10 +260,10 @@ export function Board() {
         <button class="cal-btn" data-a="cal-today" onClick={press('today')} title="This week (T)">
           today
         </button>
-        <button class="ibtn" data-a="wk-prev" onClick={press('previous-week')} title="Previous week (-)">
+        <button class="ibtn" data-a="wk-prev" onClick={press('previous-week')} title="Previous Week (-)">
           <ic.left />
         </button>
-        <button class="ibtn" data-a="wk-next" onClick={press('next-week')} title="Next week (=)">
+        <button class="ibtn" data-a="wk-next" onClick={press('next-week')} title="Next Week (+)">
           <ic.right />
         </button>
         <h1>{title()}</h1>

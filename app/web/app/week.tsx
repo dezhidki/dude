@@ -258,10 +258,10 @@ export function Week() {
         <button class="cal-btn" data-a="cal-today" onClick={press('today')} title="Today (T)">
           today
         </button>
-        <button class="ibtn" data-a="wk-prev" onClick={press('previous-week')} title="Previous week (-)">
+        <button class="ibtn" data-a="wk-prev" onClick={press('previous-week')} title="Previous Week (-)">
           <ic.left />
         </button>
-        <button class="ibtn" data-a="wk-next" onClick={press('next-week')} title="Next week (=)">
+        <button class="ibtn" data-a="wk-next" onClick={press('next-week')} title="Next Week (+)">
           <ic.right />
         </button>
         <h1>{title()}</h1>
@@ -414,10 +414,10 @@ export function DayPane() {
         <span class="d">
           {new Date(t()).toLocaleDateString([], { weekday: 'short', month: 'short', day: 'numeric' })}
         </span>
-        <button class="ibtn" data-a="day-prev" onClick={press('day-prev')} title="Previous day (-)">
+        <button class="ibtn" data-a="day-prev" onClick={press('day-prev')} title="Previous Day (-)">
           <ic.left />
         </button>
-        <button class="ibtn" data-a="day-next" onClick={press('day-next')} title="Next day (=)">
+        <button class="ibtn" data-a="day-next" onClick={press('day-next')} title="Next Day (+)">
           <ic.right />
         </button>
         <span class="grow" />

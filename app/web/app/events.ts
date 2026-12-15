@@ -547,6 +547,7 @@ function onKey(e: KeyboardEvent) {
       {
         '-': () => weekMove(-1),
         '=': () => weekMove(1),
+        '+': () => weekMove(1), // the plain key beside 0 on a Finnish keyboard
         ArrowLeft: () => weekMove(-1),
         ArrowRight: () => weekMove(1),
         t: calToday,
@@ -682,6 +683,7 @@ function onKey(e: KeyboardEvent) {
         dayMove(-1);
         return true;
       case '=':
+      case '+':
         dayMove(1);
         return true;
       case '?':

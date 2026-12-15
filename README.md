@@ -85,7 +85,7 @@ Search words: `/` opens search. empty box lists the common words. completions sh
 | `0` | day calendar beside mail |
 | `2` / `1` | week view / back to mail |
 | `B` | create event |
-| `-` / `=` | previous / next day. Week view: previous / next week, also `←` `→` |
+| `-` / `+` | previous / next day (`=` works too). Week view: previous / next week, also `←` `→` |
 | `T` | today (week view) |
 | `Y` / `M` / `N` | answer an open invite |
 | `3` | todo board |

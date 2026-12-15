@@ -468,6 +468,7 @@ export function boardKey(e: KeyboardEvent): boolean {
       weekMove(-1);
       return true;
     case '=':
+    case '+':
       weekMove(1);
       return true;
     case 'z':
