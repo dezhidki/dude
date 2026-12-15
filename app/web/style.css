@@ -195,7 +195,7 @@ textarea {
 .btn-main:hover {
   background: color-mix(in srgb, var(--brand) 88%, var(--text));
 }
-/* in carbon the text is white: towards it the lime would not change */
+/* --text is white in carbon: towards it the lime would not change */
 :root.carbon .btn-main:hover {
   background: color-mix(in srgb, var(--brand) 85%, var(--page));
 }
@@ -1161,6 +1161,7 @@ textarea {
   align-items: start;
   max-height: 62vh;
   overflow-y: auto;
+  scrollbar-color: rgba(127, 127, 127, 0.35) transparent; /* its bar always shows: more lies below */
 }
 /* it takes the focus only so ↓ ↑ and Page Down scroll it: the open sheet is the cue */
 .keys:focus-visible {

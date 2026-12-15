@@ -1,7 +1,7 @@
 // What shows over the screen: the command palette, the file viewer and the keys sheet (#layer), and toasts
 // (#toast).
 
-import { For, onSettled, Show } from 'solid-js';
+import { createMemo, For, onSettled, Show } from 'solid-js';
 import type { Row as PaletteRow } from './commands/command.ts';
 import { keyRow, SHEET, tip } from './commands.ts';
 import { change, glyph, layer, M, type Overlay, on, type PickerMode, S, toasts } from './core.ts';
@@ -99,6 +99,7 @@ const cmd = () => (S.overlay?.kind === 'cmd' ? S.overlay : null);
 function Palette(props: { o: Extract<Overlay, { kind: 'cmd' }> }) {
   const head = (): [keyof typeof ic, string, string] =>
     props.o.mode ? PICKERS[props.o.mode].head : ['cmd', 'dude command', ''];
+  const rows = createMemo(() => paletteItems(cmd()?.q)); // one list for the rows and the field's aria
   return (
     <div class="scrim" data-a="close" onClick={on((e) => e.target === e.currentTarget && closeLayer())}>
       <div class="cmd" role="dialog" aria-label={head()[1]}>
@@ -115,12 +116,12 @@ function Palette(props: { o: Extract<Overlay, { kind: 'cmd' }> }) {
             aria-autocomplete="list"
             aria-expanded="true"
             aria-controls="cmd-rows"
-            aria-activedescendant={paletteItems(cmd()?.q).length ? `cmd-row-${cmd()?.i ?? 0}` : undefined}
+            aria-activedescendant={rows().length ? `cmd-row-${cmd()?.i ?? 0}` : undefined}
           />
         </div>
         {/* biome-ignore lint/a11y/noNoninteractiveElementToInteractiveRole: the rows the field picks from (↑ ↓) */}
         <ul role="listbox" id="cmd-rows" aria-label={head()[1]}>
-          <For each={paletteItems(cmd()?.q)} keyed={false}>
+          <For each={rows()} keyed={false}>
             {(c, i) => (
               // biome-ignore lint/a11y/useFocusableInteractive: focus stays in the field; ↑ ↓ move the choice
               <li

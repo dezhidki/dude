@@ -284,6 +284,8 @@ document.addEventListener('input', (e) => change(() => onInput(e)));
 
 const typing = (el: HTMLElement | null) =>
   el && (el.tagName === 'INPUT' || el.tagName === 'TEXTAREA' || el.isContentEditable);
+/** the rail's keys, for the screens whose own keys take every other: 1 2 3 go to the mail, the week, the board */
+const railKey = (k: string) => (({ 1: goMail, 2: goCal, 3: goBoard }) as Record<string, (() => void) | undefined>)[k];
 
 // Focus the next or previous field or button in page order, no wrap.
 function stepFocus(from: HTMLElement, dir: 1 | -1) {
@@ -368,7 +370,7 @@ function onKey(e: KeyboardEvent) {
     return;
   }
   if (S.screen === 'settings' && !o) {
-    const go = !typing(tgt) && ({ 1: goMail, 2: goCal, 3: goBoard } as Record<string, () => void>)[k]; // the rail's
+    const go = !typing(tgt) && railKey(k);
     if (k === 'Escape') {
       e.preventDefault();
       if (typing(tgt)) {
@@ -468,6 +470,12 @@ function onKey(e: KeyboardEvent) {
   }
   if (S.todoForm && tgt.closest?.('.todo-pane')) {
     return; // the rest are its field's or button's (Enter on "save" clicks it), as in the event form
+  }
+  const rail = (S.screen === 'compose' || S.screen === 'search') && !mod && !e.altKey && !typing(tgt) && railKey(k);
+  if (rail) {
+    e.preventDefault();
+    rail(); // leaving the compose page keeps the mail, as Esc does
+    return;
   }
   if (S.composer && (typing(tgt) || S.screen === 'compose')) {
     const kl = k.toLowerCase();

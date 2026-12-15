@@ -340,6 +340,30 @@ const STEPS: [string, string, string?, number?][] = [
     `if (!__val('[data-c="text"]').includes('bye')) throw new Error('C replaced the open message')`,
   ],
   ['discard', `__key('D', { ctrlKey: true, shiftKey: true })`, '.row', 300],
+  // the rail's 2 and 3 work on the compose page and on search, as its tooltips say; the mail is kept, as on Esc
+  ['compose rail', `__key('c')`, '[data-c="text"]', 300],
+  [
+    'compose rail 2',
+    `__type('[data-c="subject"]', 'rail'); document.activeElement.blur(); if (__S.screen !== 'compose') throw new Error('on ' + __S.screen); __key('2')`,
+    '.wk',
+    300,
+  ],
+  [
+    'compose rail kept',
+    `if (!__toast().startsWith('draft kept.')) throw new Error('toast: ' + __toast()); __key('c')`,
+    '[data-c="text"]',
+    300,
+  ],
+  [
+    'compose rail resumed',
+    `if (__val('[data-c="subject"]') !== 'rail') throw new Error('subject: ' + __val('[data-c="subject"]')); __key('D', { ctrlKey: true, shiftKey: true })`,
+    '.wk',
+    300,
+  ],
+  ['compose rail back', `__key('1')`, '.row', 300],
+  ['search rail', `__key('/')`, '.sq', 300],
+  ['search rail 3', `document.activeElement.blur(); __key('3')`, '.tb', 300],
+  ['search rail back', `__key('1')`, '.row', 300],
   // Esc in the box leaves a new message, and the editor goes with it
   ['editor esc compose', `__key('c')`, '[data-c="text"]', 300],
   [
@@ -1354,11 +1378,11 @@ const STEPS: [string, string, string?, number?][] = [
   ['settings rail mail open', `__key(',', { ctrlKey: true })`, '.settings', 300],
   ['settings rail mail', `__click('[data-a="go-mail"]')`, '.row', 300],
   ['keys', `__key('?')`, '.keys'],
-  // every group can be reached: the sheet grows down, not off to the right, and has the focus, so ↓ ↑ and
-  // Page Down scroll it
+  // every group can be reached: the sheet grows down, not off to the right, scrolls to its last group, shows its
+  // scrollbar, and has the focus, so ↓ ↑ and Page Down scroll it
   [
     'keys reach',
-    `const k = document.querySelector('.keys'), r = k.getBoundingClientRect(), off = [...k.querySelectorAll('h5')].filter((h) => h.getBoundingClientRect().left >= r.right - 1).map((h) => h.textContent); if (k.scrollWidth > k.clientWidth || off.length) throw new Error('off to the right: ' + off.join(', ')); if (document.activeElement !== k) throw new Error('focus on ' + document.activeElement?.tagName)`,
+    `const k = document.querySelector('.keys'), r = k.getBoundingClientRect(), off = [...k.querySelectorAll('h5')].filter((h) => h.getBoundingClientRect().left >= r.right - 1).map((h) => h.textContent); if (k.scrollWidth > k.clientWidth || off.length) throw new Error('off to the right: ' + off.join(', ')); if (document.activeElement !== k) throw new Error('focus on ' + document.activeElement?.tagName); if (!/auto|scroll/.test(getComputedStyle(k).overflowY)) throw new Error('no scroll'); k.scrollTop = 1e9; const end = [...k.querySelectorAll('section > div')].at(-1).getBoundingClientRect(), kr = k.getBoundingClientRect(); if (end.top < kr.top || end.bottom > Math.min(kr.bottom, innerHeight)) throw new Error('last line not reached: ' + Math.round(end.top) + ' in ' + Math.round(kr.top) + '-' + Math.round(kr.bottom)); k.scrollTop = 0; const bar = getComputedStyle(k).scrollbarColor; if (bar.startsWith('rgba(0, 0, 0, 0)') || bar.startsWith('transparent')) throw new Error('its bar hides, so nothing says more lies below: ' + bar)`,
   ],
   // the sheet is the table's keys: each command's and plain key's on its line, and no key the table lacks
   [
