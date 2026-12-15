@@ -386,6 +386,7 @@ export const goto = (view: string, split?: string) => () => {
     if (S.screen === 'thread') {
       S.screen = 'list'; // the first mail it came back to is not the folder asked for
       S.open = null;
+      S.msgs = [];
     }
   }
   if (S.screen === 'calendar' || S.screen === 'board') {
