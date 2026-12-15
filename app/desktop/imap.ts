@@ -1,5 +1,5 @@
-// The IMAP connection: one shared connection per account (what you do waits its turn per folder), a short-lived
-// one for background reading, the special folders by role, and your own folders in a LIST answer.
+// The IMAP connection: one shared connection per account (each call takes its turn, one folder at a time), a
+// short-lived one for background reading, the special folders by role, and your own folders in a LIST answer.
 import { ImapFlow, type ImapFlowOptions, type ListResponse, type MessageAddressObject } from 'imapflow';
 import { type Acct, freshToken, PROVIDERS } from './oauth.ts';
 
