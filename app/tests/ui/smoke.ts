@@ -47,6 +47,16 @@ const SEND_1S = (then: string) =>
 const FILE = (name: string) =>
   `[...document.querySelectorAll('.att')].find((a) => a.textContent.includes('${name}')).click()`;
 const ROOM = `[...document.querySelectorAll('.row')].find((r) => r.textContent.includes('Room booking')).click()`;
+// a Drafts folder in the page (uids from 981): saves and deletes land in __drafts, G D lists it, and a mail in it
+// opens as the server gives it
+const DRAFTS = `window.__drafts = new Map(); let uid = 980; window.__was = { list: __B.list, thread: __B.thread }; __B.saveDraft = async (m) => { __drafts.set(++uid, m); if (m.replaceUid) __drafts.delete(m.replaceUid); return { uid }; }; __B.deleteDraft = async (u) => { __drafts.delete(u); }; __B.list = (v) => (v === 'drafts' ? Promise.resolve([...__drafts].map(([u, m]) => ({ id: 'dr' + u, uid: u, folder: 'drafts', subject: m.subject, from: { name: 'Me', address: 'me@x.y' }, to: [{ name: '', address: m.to }], snippet: m.text, date: Date.now(), unread: false }))) : __was.list.call(__B, v)); __B.thread = (t, o) => (String(t.id).startsWith('dr') ? Promise.resolve([{ id: t.id, uid: t.uid, folder: 'drafts', draft: true, subject: t.subject, from: t.from, to: t.to, date: Date.now(), text: __drafts.get(t.uid).text, messageId: __drafts.get(t.uid).messageId, inReplyTo: __drafts.get(t.uid).inReplyTo, attachments: [] }]) : __was.thread.call(__B, t, o))`;
+// G D, then the mail in Drafts whose row has `text` opens
+const OPEN_DRAFT = (text: string) =>
+  `__key('g'); __key('d'); return __until(() => [...document.querySelectorAll('.row')].find((r) => r.textContent.includes('${text}'))).then((r) => { r.click(); return __until(() => __val('[data-c="text"]')?.startsWith('${text}')); })`;
+// send at once (no undo wait), done once the toast says so
+const SEND_NOW = `const set = localStorage.getItem('dude:settings'); localStorage.setItem('dude:settings', JSON.stringify({ ...JSON.parse(set), undoSeconds: 0 })); __run('send'); localStorage.setItem('dude:settings', set); return __until(() => __toast() === 'sent.')`;
+// what Drafts holds: each mail's first line
+const IN_DRAFTS = `[...__drafts.values()].map((m) => m.text.split('\\n')[0]).sort().join(', ')`;
 const OTHER = `[...document.querySelectorAll('.row')].find((r) => !r.textContent.includes('Room booking')).click()`;
 // from another mail back to Room booking: the reply that didn't go out is its draft, text and file, and no copy of it shows
 const backToDraft = (n: string, file: string): [string, string, string?, number?][] => [
@@ -1903,6 +1913,40 @@ const STEPS: [string, string, string?, number?][] = [
     undefined,
     300,
   ],
+  // a kept mail opened from Drafts (G D) is that kept mail: left again it is kept once, and C brings back no older
+  // copy of it, nor one that was sent from there
+  [
+    'held draft',
+    `${DRAFTS}; document.activeElement?.blur(); __key('Escape'); __run('compose', { to: ['maya.lindqvist@example.edu'], subject: 'Mail Y', text: 'Mail Y.' }); __key('Escape'); return __until(() => __drafts.size === 1)`,
+    undefined,
+    0,
+  ],
+  ['held draft open', OPEN_DRAFT('Mail Y.'), undefined, 0],
+  [
+    'held draft edit',
+    `__type('[data-c="text"]', 'Mail Y, edited.'); document.activeElement?.blur(); __key('Escape'); __key('c'); return __until(() => __val('[data-c="text"]')?.startsWith('Mail Y'))`,
+    undefined,
+    0,
+  ],
+  [
+    'held draft once',
+    `const v = __val('[data-c="text"]'); __key('D', { ctrlKey: true, shiftKey: true }); __key('c'); const s = __val('[data-c="subject"]'), t = __val('[data-c="text"]'); document.activeElement?.blur(); __key('Escape'); if (!v.startsWith('Mail Y, edited.') || s) throw new Error('C gave: ' + v + ', then: ' + s + ' ' + t + '; Drafts: ' + ${IN_DRAFTS})`,
+    '.row',
+    0,
+  ],
+  [
+    'held draft sent',
+    `__run('compose', { to: ['maya.lindqvist@example.edu'], subject: 'Mail X', text: 'Mail X.' }); __key('Escape'); ${OPEN_DRAFT('Mail X.')}`,
+    undefined,
+    0,
+  ],
+  ['held draft sent go', SEND_NOW, undefined, 0],
+  [
+    'held draft sent gone',
+    `document.activeElement?.blur(); __key('c'); const s = __val('[data-c="subject"]'); __key('Escape'); if (s || __drafts.size) throw new Error('C gave: ' + s + '; Drafts: ' + ${IN_DRAFTS})`,
+    '.row',
+    0,
+  ],
 ];
 
 const HELPERS = `
@@ -1947,6 +1991,21 @@ window.__click = (sel) => {
   el.click();
 };
 window.__toast = () => [...document.querySelectorAll('#toast > div')].at(-1)?.textContent ?? '';
+// a step's wait: resolves once f() gives something true, fails after ms
+window.__until = (f, ms = 3000) =>
+  new Promise((ok, no) => {
+    const t0 = Date.now();
+    const tick = () => {
+      let v;
+      try {
+        v = f();
+      } catch {}
+      if (v) return ok(v);
+      if (Date.now() - t0 > ms) return no(new Error('waited for ' + String(f).slice(6, 160)));
+      setTimeout(tick, 20);
+    };
+    tick();
+  });
 // a command that must refuse with exactly this error, thrown or rejected
 window.__fails = async (id, v, msg) => {
   try {
