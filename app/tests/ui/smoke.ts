@@ -600,7 +600,7 @@ const STEPS: [string, string, string?, number?][] = [
   // the mail row is a button: Tab reaches it, Enter opens the mail
   [
     'ev mail go',
-    `const b = document.querySelector('.evform .tb-mail button:not([data-rmmail])'); if (!b || b.tabIndex < 0) throw new Error('no button to Tab to'); b.focus(); __enter()`,
+    `const b = document.querySelector('.evform .tb-mail button:not([data-rmmail])'); if (!b || b.tabIndex < 0) throw new Error('no button to Tab to'); const sub = b.querySelector('span'); if (sub.title !== sub.textContent) throw new Error('subject not whole on hover: ' + sub.title); b.focus(); __enter()`,
     '.msg',
     500,
   ],

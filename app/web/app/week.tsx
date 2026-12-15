@@ -509,7 +509,7 @@ export function MailRow(props: { mails: TodoMail[]; open: (m: TodoMail) => unkno
             <div class="tb-mail" onClick={on(() => props.open(m))}>
               <button class="tb-go" title="Open Mail (Enter)">
                 <b>{firstOf(m.from)}</b>
-                <span>{m.subject}</span>
+                <span title={m.subject}>{m.subject}</span>
               </button>
               <button
                 data-rmmail={m.id}
