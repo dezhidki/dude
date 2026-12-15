@@ -555,9 +555,6 @@ export const COMMANDS: Command[] = [
       if (!v) {
         return startCompose('new');
       }
-      if (S.screen === 'compose' && S.composer) {
-        throw new Error('mail open already. send or leave it first.');
-      }
       return composeNew({
         to: addrs(v.to),
         cc: addrs(v.cc),
@@ -2098,7 +2095,11 @@ export function autoClear<T extends Thread>(list: T[]): T[] {
   });
 }
 
+/** a new mail with this in it (a plan's step, or a command on the open conversation) */
 function composeNew(p: Partial<Pick<Composer, 'to' | 'cc' | 'bcc' | 'subject' | 'text'>>) {
+  if (S.screen === 'compose' && S.composer) {
+    throw new Error('mail open already. send or leave it first.'); // it would never open
+  }
   startCompose('new', {
     mode: 'new',
     to: p.to || '',
