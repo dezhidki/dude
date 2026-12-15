@@ -1,10 +1,10 @@
 // IMAP/SMTP engine over XOAUTH2: list conversations, open them, triage, send, invite.
-import type { AppendResponseObject, CopyResponseObject, FetchMessageObject, ImapFlow, MailboxObject } from 'imapflow';
+import type { AppendResponseObject, CopyResponseObject, FetchMessageObject, MailboxObject } from 'imapflow';
 import { type AddressObject, type Attachment, type ParsedMail, simpleParser } from 'mailparser';
 import MailComposer from 'nodemailer/lib/mail-composer/index.js';
 import type { Action, Folder, Invite, Msg, OutMsg, Thread } from '../web/api.ts';
 import { pickFolder, ROLES, toCriteria } from './criteria.ts';
-import { addr, connect, imapClient, ownFolders, withBox, withOwnBox } from './imap.ts';
+import { addr, connect, ownFolders, withBox, withOwnBox } from './imap.ts';
 import { parseInvite } from './invite.ts';
 import { type Found, fetchList } from './lists.ts';
 import { htmlText } from './mailtext.ts';
@@ -449,75 +449,10 @@ export async function attachment(
   return { name: a.filename || name || 'attachment', content: a.content, type: a.contentType };
 }
 
-// ---------- push: the server says when the inbox changes ----------
-// A second, quiet connection keeps the inbox open in IMAP IDLE (Outlook and Gmail both support it),
-// so new mail shows within seconds instead of at the next check. It reconnects by itself after
-// drops, sleep or an expired sign-in, with a fresh token.
-const watchers = new Map<string, { stopped: boolean; live: boolean; client?: ImapFlow }>(); // email -> { client, stopped, live }
-
-export function watch(acct: Acct, onChange: () => void): void {
-  if (watchers.has(acct.email)) {
-    return;
-  }
-  const w: { stopped: boolean; live: boolean; client?: ImapFlow } = { stopped: false, live: false };
-  watchers.set(acct.email, w);
-  let timer: NodeJS.Timeout | undefined;
-  const ping = () => {
-    clearTimeout(timer);
-    timer = setTimeout(onChange, 500);
-  };
-  const start = async () => {
-    if (w.stopped) {
-      return;
-    }
-    let client: ImapFlow | null = null;
-    try {
-      client = await imapClient(acct, { maxIdleTime: 4 * 60e3 });
-      w.client = client;
-      client.on('exists', ping);
-      client.on('expunge', ping);
-      client.on('flags', ping);
-      client.on('error', () => {});
-      client.on('close', () => {
-        w.live = false;
-        if (!w.stopped && w.client === client) {
-          setTimeout(start, 10e3);
-        }
-      });
-      await client.connect();
-      await client.mailboxOpen('INBOX'); // imapflow sits in IDLE on its own while nothing else is asked
-      w.live = true;
-      ping(); // catch up on whatever arrived while it was away
-    } catch {
-      w.live = false;
-      try {
-        client?.close();
-      } catch {}
-      if (!w.stopped) {
-        setTimeout(start, 60e3);
-      }
-    }
-  };
-  void start();
-}
-
-export function unwatch(email: string): void {
-  const w = watchers.get(email);
-  if (!w) {
-    return;
-  }
-  w.stopped = true;
-  watchers.delete(email);
-  try {
-    w.client?.logout().catch(() => {});
-  } catch {}
-}
-
-export const pushLive = (email: string): boolean => !!watchers.get(email)?.live;
-
-export { contacts } from './contacts.ts';
 // main.ts calls these through mail.ts.
+export { contacts } from './contacts.ts';
 export { forget } from './imap.ts';
 export { dropCache, listCached, setCacheDir } from './lists.ts';
 export { invite, rsvp, send } from './outgoing.ts';
+export { pushLive, unwatch, watch } from './push.ts';
 export { fetchList as list };
