@@ -1495,10 +1495,10 @@ const STEPS: [string, string, string?, number?][] = [
   ],
   ['sent file open', ROOM, '.msg', 500],
   ...replyWithFile('sent file', 'plan-a.txt'),
-  // not on the server yet: the chip says so, and asks nothing of the backend
+  // no server copy here yet: the chip says so and where it opens, and asks nothing of the backend
   [
     'sent file not yet',
-    `${FILE('plan-a')}; if (__toast() !== 'not on server yet. try again soon.' || __file) throw new Error('toast: ' + __toast())`,
+    `${FILE('plan-a')}; if (__toast() !== 'server copy not here. open it from Sent.' || __file) throw new Error('toast: ' + __toast())`,
     undefined,
     0,
   ],
@@ -1515,9 +1515,42 @@ const STEPS: [string, string, string?, number?][] = [
   ...replyWithFile('sent file again', 'plan-b.txt'),
   [
     'sent file opens at once',
-    `${FILE('plan-b')}; if (__file?.uid !== 902 || __file.folder !== 'sent') throw new Error('file: ' + JSON.stringify(__file) + ', toast: ' + __toast()); Object.assign(__B, __was); delete __B.related; delete __B.attachment`,
+    `${FILE('plan-b')}; if (__file?.uid !== 902 || __file.folder !== 'sent') throw new Error('file: ' + JSON.stringify(__file) + ', toast: ' + __toast()); window.__via = 'thread'`,
     undefined,
     0,
+  ],
+  // Gmail: the copy comes in the conversation as the send ends
+  ...replyWithFile('sent file gmail', 'plan-c.txt'),
+  [
+    'sent file gmail opens',
+    `${FILE('plan-c')}; if (__file?.uid !== 903 || __file.folder !== 'sent') throw new Error('file: ' + JSON.stringify(__file) + ', toast: ' + __toast())`,
+    undefined,
+    0,
+  ],
+  // Done, then opened from Done while the server leaves the replies out (a failed look in Sent): no copy kept
+  // from before the server had them comes back, its file would not open
+  ['sent file done', `window.__via = ''; document.activeElement?.blur(); __key('e')`, '.row', 500],
+  ['sent file done list', `__key('g'); __key('e')`, '.row', 500],
+  ['sent file done open', ROOM, '.msg', 500],
+  [
+    'sent file not kept',
+    `if ([...document.querySelectorAll('.att')].some((a) => a.textContent.includes('plan-'))) throw new Error('a copy from before came back')`,
+    undefined,
+    0,
+  ],
+  // a search row in INBOX whose file is on your reply in Sent: the file opens from Sent, uid and all
+  [
+    'sent file search',
+    `document.activeElement?.blur(); __key('Escape'); __was.search = __B.search; __B.search = (q, o) => __was.search(q, o).then((r) => r.map((t) => (t.subject.includes('Room booking') ? { ...t, folder: 'inbox', atts: [{ name: 'plan-a.txt', type: 'text/plain', size: 4, uid: 57, folder: 'sent' }] } : t))); __key('/')`,
+    '.sq',
+    300,
+  ],
+  ['sent file search run', `__type('.sq', 'room booking'); __key('Enter')`, '.row .rchip', 500],
+  [
+    'sent file search opens',
+    `[...document.querySelectorAll('.rchip')].find((c) => c.textContent.includes('plan-a')).click(); if (__file?.uid !== 57 || __file.folder !== 'sent') throw new Error('file: ' + JSON.stringify(__file)); __key('Escape'); Object.assign(__B, __was); delete __B.related; delete __B.attachment`,
+    undefined,
+    400,
   ],
 ];
 

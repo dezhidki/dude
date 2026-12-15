@@ -365,4 +365,22 @@ dl.source = Buffer.from(appended.at(-1) as string);
 boxes.Drafts.push(dl);
 const dlT = { folder: 'Drafts', uids: [71] } as unknown as Thread;
 assert.strictEqual((await mail.thread(outlook, dlT, { peek: true }))[0].text.trim(), longText);
+// a file opens by its name, never another file of the mail; the index tells apart two of one name
+reset();
+const part = (name: string, body: string) =>
+  `--b\r\nContent-Type: text/plain; name=${name}\r\nContent-Disposition: attachment; filename=${name}\r\n\r\n${body}\r\n`;
+const fm = msg(81, 'Files', maya, NOW);
+fm.source = Buffer.from(
+  `From: a@x.fi\r\nSubject: Files\r\nMIME-Version: 1.0\r\nContent-Type: multipart/mixed; boundary=b\r\n\r\n--b\r\nContent-Type: text/plain\r\n\r\nhi\r\n${part('other.pdf', 'OTHER')}${part('same.txt', 'ONE')}${part('same.txt', 'TWO')}--b--\r\n`,
+);
+boxes.INBOX.push(fm);
+const fileText = async (name: string, index: number) =>
+  (await mail.attachment(outlook, 'INBOX', 81, name, index)).content.toString().trim();
+await assert.rejects(mail.attachment(outlook, 'INBOX', 81, 'plan-a.txt', 0), {
+  message: 'plan-a.txt not in that mail',
+});
+assert.strictEqual(await fileText('other.pdf', 0), 'OTHER');
+assert.strictEqual(await fileText('same.txt', 1), 'ONE');
+assert.strictEqual(await fileText('same.txt', 2), 'TWO');
+assert.strictEqual(await fileText('same.txt', 0), 'ONE'); // the index is another file's: the first of that name
 console.log('mail search ok');
