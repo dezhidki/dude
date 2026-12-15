@@ -666,3 +666,15 @@ export function openWhen(mode: 'remind' | 'later') {
   }
   openCmd(mode);
 }
+
+export function composeNew(p: Partial<Pick<Composer, 'to' | 'cc' | 'bcc' | 'subject' | 'text'>>) {
+  M.draft = {
+    mode: 'new',
+    to: p.to || '',
+    cc: p.cc || '',
+    bcc: p.bcc || '',
+    subject: p.subject || '',
+    text: (p.text || '') + sigBlock(),
+  };
+  startCompose('new');
+}

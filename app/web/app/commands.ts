@@ -54,6 +54,7 @@ import {
 } from './calendar.ts';
 import { type Command, table, takes } from './commands/command.ts';
 import {
+  composeNew,
   discardComposer,
   filesLoading,
   focusComposer,
@@ -84,7 +85,6 @@ import {
   isGmail,
   keyOf,
   LS,
-  M,
   type MailFolder,
   MOD,
   now,
@@ -1655,18 +1655,6 @@ function block(on: boolean) {
   } else {
     toast(`${a} unblocked.`);
   }
-}
-
-function composeNew(p: Partial<Pick<Composer, 'to' | 'cc' | 'bcc' | 'subject' | 'text'>>) {
-  M.draft = {
-    mode: 'new',
-    to: p.to || '',
-    cc: p.cc || '',
-    bcc: p.bcc || '',
-    subject: p.subject || '',
-    text: (p.text || '') + sigBlock(),
-  };
-  startCompose('new');
 }
 
 /** the open conversation's newest List-Unsubscribe */
