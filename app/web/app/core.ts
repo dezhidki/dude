@@ -158,12 +158,14 @@ export type Overlay =
   | { kind: 'file'; url: string; name: string; pdf: boolean; folder: string; uid: number; index: number }
   | { kind: 'keys' };
 
-/** To/Cc suggestions under the field being typed in */
+/** a hint in a list under a field; a room's carries the room, which taking it picks */
+export type SuggHint = Hint & { room?: Person };
+/** suggestions under the field being typed in */
 export interface Sugg {
   el: HTMLInputElement | HTMLTextAreaElement;
   start: number;
   end: number;
-  items: (Person | Hint)[];
+  items: (Person | SuggHint)[];
   i: number;
 }
 

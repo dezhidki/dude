@@ -3,9 +3,9 @@
 // refreshed when older than 5 minutes; your local events show too.
 
 import { onSettled } from 'solid-js';
-import type { Answer, Backend, CalDetail, EventInput, Invite, Person, Repeat, ShowAs } from '../api.ts';
+import type { Answer, Backend, CalDetail, EventInput, Invite, Repeat, ShowAs } from '../api.ts';
 import { everyText, isEvery, occurrences, parseEvery, type Series, strayDate, whenText } from '../repeat.ts';
-import { dropsRoom } from '../search.ts';
+import { dropsRoom, sameRoom } from '../rooms.ts';
 import { addDays, dayEnd, dayKey, dayStart, parseWhen, snapDay } from '../when.ts';
 import { act } from './actions.ts';
 import { leaveCompose, meAddr, stashReply } from './compose.ts';
@@ -31,6 +31,7 @@ import {
   toast,
 } from './core.ts';
 import { refreshCal, render } from './render.tsx';
+import { rememberRoom } from './rooms.ts';
 import { SET } from './settings.tsx';
 import { leaveTodoMail } from './thread.ts';
 import { HPX, weekStartOf } from './week.tsx';
@@ -137,14 +138,6 @@ export async function connectCalendar() {
 
 /** events kept here (when no calendar is linked) */
 export const events = () => LS.get<CalItem[]>('events', []);
-
-/** rooms booked from here, newest first, per account: an empty where offers them */
-export const recentRooms = () => LS.get<Person[]>(`rooms:${meAddr()}`, []);
-
-function rememberRoom(r: Person) {
-  const a = r.address.toLowerCase();
-  LS.set(`rooms:${meAddr()}`, [r, ...recentRooms().filter((x) => x.address.toLowerCase() !== a)].slice(0, 8));
-}
 
 export function eventDialog(at: { start?: number; end?: number } = {}) {
   const t = S.screen === 'thread' ? S.open : null;
@@ -314,7 +307,7 @@ export async function saveEvent() {
     notes: f.notes,
     guests: f.guests.match(/[^\s<>,;"]+@[^\s<>,;"]+/g) || [],
   };
-  const roomChanged = (f.room?.address || '').toLowerCase() !== (f.roomWas?.email || '').toLowerCase();
+  const roomChanged = !sameRoom(f.room, f.roomWas);
   if (noEnd(tm.repeat) && f.room && (roomChanged || (f.roomWas && whenChanged(f)))) {
     toast('room no book a series with no end. give until or times.'); // a new series or Edit Series: the form stays
     return;

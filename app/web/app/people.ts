@@ -3,22 +3,24 @@
 // Outlook calendar is linked. The list sits under the field; ↑ ↓ pick, Enter or Tab take it.
 
 import type { Contact, Person, ShowAs } from '../api.ts';
-import { occurrences } from '../repeat.ts';
-import { completions, type Hint, matchRooms, roomLead } from '../search.ts';
-import { eventTimes, lastDay, noEnd, recentRooms, showChoices } from './calendar.ts';
+import { completions } from '../search.ts';
+import { showChoices } from './calendar.ts';
 import { ensureFolders } from './commands.ts';
 import { meAddr } from './compose.ts';
-import { B, change, errText, fold, isGmail, M, now, S, toast } from './core.ts';
+import { B, change, fold, isGmail, M, S } from './core.ts';
+import { ROOMS } from './rooms.ts';
 
 let contactList: Contact[] | null = null,
   contactsAsked = false,
-  rooms: { for: string; list: Person[] } | null = null, // for an account and calendar link: sign-out keeps the window
-  roomsAsked: string | null = null,
-  lastAsk = '', // the rooms and time free/busy was last asked for
-  lastForm: typeof S.eventForm = null, // the event form the free/busy answers are for
   suggTimer: ReturnType<typeof setTimeout> | undefined;
-/** the rooms' free/busy answers, by `address|start|end` */
-const roomFree = new Map<string, 'free' | 'busy'>();
+
+/** the list's one pending ask, by any field: a new one replaces it, none just stops it */
+export function askSoon(fn?: () => void, ms = 0) {
+  clearTimeout(suggTimer);
+  if (fn) {
+    suggTimer = setTimeout(fn, ms);
+  }
+}
 
 export function loadContacts() {
   if (contactsAsked || !B.contacts) {
@@ -168,125 +170,6 @@ export function suggest(el: HTMLInputElement | HTMLTextAreaElement) {
   }
 }
 
-/** An event's where: the organisation's rooms its text names (empty: the rooms booked before), free first, busy last. */
-export function roomSuggest(el: HTMLInputElement) {
-  const f = S.eventForm,
-    q = el.value.trim();
-  if (f !== lastForm) {
-    lastForm = f; // a new form asks afresh: a room booked since then reads busy
-    roomFree.clear();
-    lastAsk = '';
-  }
-  if (!f || (f.id && !f.server) || (f.room && el.value === f.room.name)) {
-    return closeSugg(); // an event kept here books nothing; a room just taken: its name is the text
-  }
-  // per account and calendar link: a list asked before Connect Calendar is empty
-  const me = `${S.account?.email ?? ''}|${!!S.cal.status?.connected}`;
-  if (rooms?.for !== me) {
-    if (roomsAsked !== me) {
-      roomsAsked = me;
-      B.calRooms()
-        .then((list) => {
-          if (roomsAsked !== me) {
-            return; // another account or calendar link since: its own ask is under way
-          }
-          rooms = { for: me, list };
-          if (document.activeElement === el) {
-            change(() => roomSuggest(el));
-          }
-        })
-        .catch(() => {
-          if (roomsAsked === me) {
-            roomsAsked = null; // the next keystroke asks again
-          }
-        });
-    }
-    return closeSugg();
-  }
-  const byAddr = new Map(rooms.list.map((r) => [r.address.toLowerCase(), r]));
-  const shown = q
-    ? matchRooms(rooms.list, q)
-    : recentRooms() // still in the organisation's list, by its name now
-        .map((r) => byAddr.get(r.address.toLowerCase()))
-        .filter((r): r is Person => !!r);
-  if (!shown.length || document.activeElement !== el) {
-    return closeSugg();
-  }
-  const tm = eventTimes(f),
-    rule = JSON.stringify(tm.repeat ?? null),
-    was = f.roomWas?.email.toLowerCase(), // booked by this event: it would read busy, so it's never asked
-    key = (r: Person) => `${r.address.toLowerCase()}|${tm.start}|${tm.end}|${rule}`,
-    rank = (h: Hint) => (h.hint === 'free.' ? 0 : h.hint === 'busy.' ? 2 : 1);
-  // rooms with more typed words starting a word first; then what's known: free, unknown, busy; by name within each
-  const lead = (h: { room: Person }) => roomLead(h.room.name, q);
-  const rows = () =>
-    shown
-      .map((r) => {
-        const v = tm.ok && r.address.toLowerCase() !== was ? roomFree.get(key(r)) : undefined;
-        return { label: r.name, hint: v ? `${v}.` : '', insert: r.name, room: r };
-      })
-      .sort((a, b) => lead(b) - lead(a) || rank(a) - rank(b));
-  // the highlighted room, by address: never another room by place
-  const follow = (l: { room: Person }[]) => {
-    const h = S.sugg?.el === el ? S.sugg.items[S.sugg.i] : undefined,
-      at = h && 'insert' in h ? h.room?.address : undefined;
-    return at ? l.findIndex((x) => x.room.address === at) : -1;
-  };
-  const items = rows();
-  // nothing highlighted at first, nor once the room is gone: Enter or Tab take a room only once ↑ ↓ pick it
-  S.sugg = { el, start: 0, end: el.value.length, items, i: follow(items) };
-  clearTimeout(suggTimer);
-  const addrs = (l: (Person | Hint)[]) =>
-    l
-      .map((h) => ('insert' in h ? h.room?.address : h.address))
-      .sort()
-      .join();
-  const spans =
-    tm.repeat && !noEnd(tm.repeat)
-      ? occurrences({ start: tm.start, end: tm.end, allDay: tm.allDay, repeat: tm.repeat }, Infinity, lastDay()).filter(
-          (o) => o.end > now(),
-        )
-      : undefined; // every date still to come; past ones don't count
-  const asking = shown.filter((r) => r.address.toLowerCase() !== was),
-    ask = asking.filter((r) => !roomFree.has(key(r))),
-    sig = `${addrs(asking)}|${tm.start}|${tm.end}|${rule}`,
-    free = B.calRoomsFree;
-  if (!tm.ok || !ask.length || sig === lastAsk || noEnd(tm.repeat) || (spans && !spans.length)) {
-    return; // asked already for these rooms and time, even if still waiting, failed or answered in part; no end: save refuses
-  }
-  suggTimer = setTimeout(async () => {
-    lastAsk = sig;
-    const got = await free(
-      ask.map((r) => r.address),
-      tm.start,
-      tm.end,
-      spans, // every date to come
-    ).catch((e): Record<string, 'free' | 'busy'> => {
-      if (lastAsk === sig) {
-        lastAsk = ''; // the next change asks again
-      }
-      toast(`room check fail: ${errText(e)}`);
-      return {};
-    });
-    ask.forEach((r) => {
-      const v = got[r.address.toLowerCase()];
-      if (v) {
-        roomFree.set(key(r), v);
-      }
-    });
-    const sg = S.sugg;
-    if (document.activeElement !== el || !sg || sg.el !== el || addrs(sg.items) !== addrs(shown)) {
-      return; // late: the rows changed
-    }
-    const again = rows(),
-      i = follow(again);
-    change(() => {
-      sg.items = again;
-      sg.i = i;
-    });
-  }, 300);
-}
-
 /** An event's show as: every choice while the field shows the current one (or none), else those starting with the text. */
 export function showSuggest(el: HTMLInputElement) {
   const f = S.eventForm,
@@ -343,21 +226,52 @@ export function takeSugg(i?: number) {
   sg.el.dispatchEvent(new Event('input', { bubbles: true }));
 }
 
-// an empty where offers the rooms booked before as soon as it has the cursor; show as, its choices
+/** a field's list: refresh after typing; focus and leave as the field gets and loses the cursor; what Tab takes:
+ * the first row, only a picked one, or the picked one before the cursor moves on */
+export interface Src {
+  refresh(el: HTMLInputElement): void;
+  focus?(el: HTMLInputElement): void;
+  leave?(el: HTMLInputElement): void;
+  tab: 'first' | 'picked' | 'move-on';
+}
+const PEOPLE: Src = { refresh: suggest, tab: 'first' };
+const SEARCH: Src = { refresh: searchSuggest, tab: 'first' };
+const SHOW: Src = {
+  refresh: (el) => {
+    if (S.eventForm?.showAs !== el.value.trim().toLowerCase() || S.sugg) {
+      showSuggest(el); // not just taken: a taken choice keeps the list shut
+    }
+  },
+  focus: showSuggest, // its choices as soon as it has the cursor
+  leave: (el) => {
+    el.value = S.eventForm?.showAs ?? ''; // left half-typed: it shows the choice again
+  },
+  tab: 'move-on',
+};
+
+/** the list a field has, by its data-c, data-e or data-a: the one place that says which */
+export function srcOf(el: HTMLElement): Src | undefined {
+  if (/^(to|cc|bcc)$/.test(el.dataset.c || '') || el.dataset.e === 'guests') {
+    return PEOPLE;
+  }
+  if (el.dataset.a === 'sq') {
+    return SEARCH;
+  }
+  return !S.eventForm ? undefined : el.dataset.e === 'where' ? ROOMS : el.dataset.e === 'show' ? SHOW : undefined;
+}
+
 document.addEventListener('focusin', (e) => {
-  const el = e.target as HTMLInputElement;
-  if (el.dataset?.e === 'where' && S.eventForm) {
-    change(() => roomSuggest(el));
-  } else if (el.dataset?.e === 'show' && S.eventForm) {
-    change(() => showSuggest(el));
+  const el = e.target as HTMLInputElement,
+    focus = el.dataset && srcOf(el)?.focus;
+  if (focus) {
+    change(() => focus(el));
   }
 });
 
-// show as left half-typed: it shows the choice again
 document.addEventListener('focusout', (e) => {
   const el = e.target as HTMLInputElement;
-  if (el.dataset?.e === 'show' && S.eventForm) {
-    el.value = S.eventForm.showAs ?? '';
+  if (el.dataset) {
+    srcOf(el)?.leave?.(el);
   }
 });
 

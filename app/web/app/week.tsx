@@ -3,6 +3,7 @@
 import { For } from 'solid-js';
 import type { Answer } from '../api.ts';
 import { isEvery, type Series, seriesLine } from '../repeat.ts';
+import { sameRoom } from '../rooms.ts';
 import type { TodoMail } from '../todos.ts';
 import { addDays, dayEnd, dayKey, dayStart } from '../when.ts';
 import {
@@ -620,7 +621,7 @@ function EvForm() {
           </label>
           {f().room ? (
             <div class="evparsed evroom">
-              {f().roomWas && f().roomWas?.email.toLowerCase() === f().room?.address.toLowerCase()
+              {f().roomWas && sameRoom(f().room, f().roomWas)
                 ? ROOM_SAID[f().roomWas?.status ?? ''] || 'room no answer yet.'
                 : 'room books on save.'}
             </div>

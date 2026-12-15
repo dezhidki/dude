@@ -3,7 +3,7 @@
 import { onSettled } from 'solid-js';
 import type { Answer, Provider, ShowAs } from '../api.ts';
 import { DemoBackend } from '../demo.ts';
-import { dropsRoom } from '../search.ts';
+import { dropsRoom } from '../rooms.ts';
 import { dayKey, dayStart } from '../when.ts';
 import { act, closeSearch, openSearch, pick, runSearch, switchSplit, toggle, toggleDone, undo } from './actions.ts';
 import {
@@ -48,7 +48,7 @@ import {
 } from './compose.ts';
 import { B, change, errText, FOLDERS, isGmail, LS, M, openFile, root, S, setBackend, toast } from './core.ts';
 import { current, load, readIndex } from './data.ts';
-import { closeSugg, roomSuggest, searchSuggest, showSuggest, suggest, takeSugg } from './people.ts';
+import { closeSugg, srcOf, takeSugg } from './people.ts';
 import {
   closeLayer,
   closeMenu,
@@ -264,18 +264,7 @@ function onInput(e: Event) {
     S.email = el.value;
   }
   // only now: the list redraws, and a redraw puts the kept value back in the field
-  if (/^(to|cc|bcc)$/.test(el.dataset.c || '') || el.dataset.e === 'guests') {
-    suggest(el);
-  } else if (el.dataset.a === 'sq') {
-    searchSuggest(el as HTMLInputElement);
-  } else if (el.dataset.e === 'where' && S.eventForm) {
-    roomSuggest(el);
-  } else if (el.dataset.e === 'show' && S.eventForm) {
-    if (S.eventForm.showAs === el.value.trim().toLowerCase() && !S.sugg) {
-      return; // just taken: the list stays shut
-    }
-    showSuggest(el);
-  }
+  srcOf(el)?.refresh(el);
 }
 document.addEventListener('input', (e) => change(() => onInput(e)));
 
@@ -308,13 +297,12 @@ function onKey(e: KeyboardEvent) {
       sg.i = sg.i < 0 && k === 'ArrowUp' ? n - 1 : (sg.i + (k === 'ArrowDown' ? 1 : -1) + n) % n;
       return;
     }
-    if (k === 'Tab' && !e.shiftKey && sg.el.dataset.e === 'show') {
-      takeSugg(); // show as: Tab takes the highlighted choice and moves on
+    const tab = srcOf(sg.el)?.tab;
+    if (k === 'Tab' && !e.shiftKey && tab === 'move-on') {
+      takeSugg(); // the highlighted choice, and the cursor moves on
       return;
     }
-    // a room is taken only when highlighted: Tab past a typed place just leaves the field
-    const room = sg.el.dataset.e === 'where';
-    if ((k === 'Enter' && !mod && sg.i >= 0) || (k === 'Tab' && !e.shiftKey && (sg.i >= 0 || !room))) {
+    if ((k === 'Enter' && !mod && sg.i >= 0) || (k === 'Tab' && !e.shiftKey && (sg.i >= 0 || tab !== 'picked'))) {
       e.preventDefault();
       takeSugg(Math.max(sg.i, 0));
       return;
