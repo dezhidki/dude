@@ -1966,6 +1966,19 @@ const STEPS: [string, string, string?, number?][] = [
     '.row',
     0,
   ],
+  // a mail open on the compose screen: a plan's step that writes a new one says so, and keeps none that never opens
+  [
+    'compose busy',
+    `__key('g'); __key('i'); return __until(() => !!document.querySelector('.row')).then(() => { __run('compose', { to: ['maya.lindqvist@example.edu'], subject: 'Mail Z', text: 'Mail Z.' }); return __fails('compose-to-sender', {}, 'mail open already. send or leave it first.'); })`,
+    undefined,
+    0,
+  ],
+  [
+    'compose busy none',
+    `__key('D', { ctrlKey: true, shiftKey: true }); __key('c'); const s = __val('[data-c="subject"]'); __key('Escape'); if (s) throw new Error('C gave: ' + s)`,
+    '.row',
+    0,
+  ],
 ];
 
 const HELPERS = `
