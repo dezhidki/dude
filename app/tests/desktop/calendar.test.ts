@@ -9,20 +9,8 @@ import type { Invite } from '../../web/api.ts';
 import { fakeModules } from './fake-modules.ts';
 
 fakeModules({ './oauth.ts': "export const freshToken = async () => 't';" }); // no Electron here
-const {
-  create,
-  detail,
-  update,
-  remove,
-  respond,
-  events,
-  parseRooms,
-  setRoomsDir,
-  rooms,
-  dropRooms,
-  parseFreeBusy,
-  roomsFree,
-} = await import('../../desktop/calendar.ts');
+const { create, detail, update, remove, respond, events } = await import('../../desktop/calendar.ts');
+const { parseRooms, setRoomsDir, rooms, dropRooms, parseFreeBusy, roomsFree } = await import('../../desktop/rooms.ts');
 const { parseEws, parseMeeting, soap, ewsZone, ewsZoneRules, recurrenceXml, parseRecurrence } = await import(
   '../../desktop/ews.ts'
 );
