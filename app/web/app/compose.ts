@@ -678,3 +678,39 @@ export function composeNew(p: Partial<Pick<Composer, 'to' | 'cc' | 'bcc' | 'subj
   };
   startCompose('new');
 }
+
+// Files: picked with the system file picker, sent along as attachments (25 MB each at most).
+export function attachFiles() {
+  const c = S.composer;
+  if (!c) {
+    return;
+  }
+  const inp = document.createElement('input');
+  inp.type = 'file';
+  inp.multiple = true;
+  inp.onchange = async () => {
+    for (const f of inp.files ?? []) {
+      if (f.size > 25 * 1048576) {
+        toast(`${f.name} too big. 25 mb max.`);
+        continue;
+      }
+      const data = await new Promise<string>((r) => {
+        const fr = new FileReader();
+        fr.onload = () => r(String(fr.result).split(',')[1] || '');
+        fr.onerror = () => r('');
+        fr.readAsDataURL(f);
+      });
+      change(() => {
+        c.files = [
+          ...(c.files || []),
+          { name: f.name, type: f.type || 'application/octet-stream', size: f.size, data },
+        ];
+      });
+    }
+    if (S.composer === c) {
+      render();
+      scheduleDraftSave();
+    }
+  };
+  inp.click();
+}

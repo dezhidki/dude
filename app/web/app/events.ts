@@ -31,8 +31,9 @@ import {
   takesMail,
   weekMove,
 } from './calendar.ts';
-import { attachFiles, type CommandId, command } from './commands.ts';
+import { type CommandId, command } from './commands.ts';
 import {
+  attachFiles,
   discardComposer,
   focusComposer,
   focusNow,
