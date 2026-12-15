@@ -474,8 +474,9 @@ async function parseMsg(m: FetchMessageObject, draft = false): Promise<Msg> {
   };
 }
 
-// From must be one line holding one plain address. mailparser tidies a second line, a list, a comment or a route
-// down to one address, and the server's sender check may have read another one: such a mail never counts for
+// From must be one line holding one plain address, the address the window gets. mailparser tidies a second line, a
+// list, a comment or a route down to one address, and decodes an encoded word or punycode in it (bob@xn--x-.com is
+// bob@x.com to the window), and the server's sender check may have read another one: such a mail never counts for
 // "always from". Each pattern stops at a character the one before it can't take, so a long line is read once.
 function oddFrom(p: ParsedMail): boolean {
   const [one, more] = p.headerLines.filter((h) => h.key === 'from');
@@ -487,7 +488,10 @@ function oddFrom(p: ParsedMail): boolean {
           .trim()
       : '';
   const a = /^(?:"[^"\\]*"\s*|[^"<>@(),;:\\]*)<([^<>]*)>$/.exec(v)?.[1] ?? v; // Name <address>
-  return !/^[^\s"<>@(),;:\\[\]]+@[^\s"<>@(),;:\\[\]]+$/.test(a);
+  return (
+    !/^[^\s"<>@(),;:\\[\]]+@[^\s"<>@(),;:\\[\]]+$/.test(a) ||
+    a.toLowerCase() !== (p.from?.value[0]?.address || '').toLowerCase()
+  );
 }
 
 // a mail's files as the window lists them, in order: not its inline pictures

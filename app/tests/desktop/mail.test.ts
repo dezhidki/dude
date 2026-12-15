@@ -399,7 +399,8 @@ assert.deepStrictEqual(
 for (const [i, body] of ['one', 'two'].entries()) {
   assert.strictEqual((await mail.attachment(outlook, 'INBOX', 91, 'scan.pdf', i)).content.toString(), body);
 }
-// a From mailparser tidies to one address (a list, a second line, a comment, a route) is odd: no "always from" for it
+// a From mailparser tidies to one address (a list, a second line, a comment, a route) or decodes (an encoded word,
+// punycode) is odd: no "always from" for it
 const froms = [
   ['From: bob@x.com', false],
   ['From: Bob <bob@x.com>', false],
@@ -414,6 +415,10 @@ const froms = [
   ['From: bob@x.com (evil@attacker.example)', true],
   ['From: x.com: bob@x.com;', true],
   ['From: evil@attacker.example <bob@x.com>', true],
+  ['From: bob@=?utf-8?q?x.com?=', true],
+  ['From: Bob <bob@=?utf-8?b?eC5jb20=?=>', true],
+  ['From: bob@xn--x-.com', true],
+  ['From: Bob <bob@xn--x-.xn--com->', true],
 ] as const;
 reset();
 for (const [i, [from]] of froms.entries()) {
