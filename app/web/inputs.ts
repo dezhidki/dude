@@ -7,43 +7,53 @@ import { addDays, dayEnd, dayKey, dayStart } from './when.ts';
 
 /** what a `ref` input names: one of the things the view shows */
 export type Kind = 'mail' | 'message' | 'event' | 'todo';
-/** one input. `ref` is dude's own keyword: the kind of thing the id names */
-export interface Input {
-  type: 'string' | 'number' | 'boolean' | 'array' | 'object';
-  description: string;
-  enum?: string[];
-  format?: 'date-time';
-  ref?: Kind;
-  items?: { type: 'string' };
-  properties?: Record<string, Input>;
-  required?: string[];
-}
-export interface Schema {
+/** one input, taking a T. `ref` is dude's own keyword: the kind of thing the id names */
+/** _value is never set: it carries T for the compiler */
+export type Input<T = unknown> = { description: string; _value?: T } & (
+  | { type: 'string'; enum?: readonly string[]; format?: 'date-time'; ref?: Kind }
+  | { type: 'number' }
+  | { type: 'boolean' }
+  | { type: 'array'; items: { type: 'string' } }
+  | { type: 'object'; properties: Props; required: string[] }
+);
+export type Props = Record<string, Input>;
+/** what inputs P take: R always there (valuesError checked it), the rest when given */
+export type ValuesOf<P extends Props, R extends keyof P = never> = { [K in R]: ValueOf<P[K]> } & {
+  [K in Exclude<keyof P, R>]?: ValueOf<P[K]>;
+};
+export type ValueOf<I> = I extends { _value?: infer T } ? T : never;
+export interface Schema<P extends Props = Props, R extends keyof P = keyof P> {
   type: 'object';
-  properties: Record<string, Input>;
-  required: string[];
+  properties: P;
+  required: R[];
 }
 export type Values = Record<string, unknown>;
 
-export const str = (description: string): Input => ({ type: 'string', description });
-export const num = (description: string): Input => ({ type: 'number', description });
-export const bool = (description: string): Input => ({ type: 'boolean', description });
-export const time = (description: string): Input => ({ type: 'string', format: 'date-time', description });
-export const oneOf = (values: string[], description: string): Input => ({ type: 'string', enum: values, description });
-export const strs = (description: string): Input => ({ type: 'array', items: { type: 'string' }, description });
-export const ref = (kind: Kind, description: string): Input => ({ type: 'string', ref: kind, description });
-/** one level only: no object inside it */
-export const obj = (properties: Record<string, Input>, description: string, required: string[] = []): Input => ({
-  type: 'object',
-  properties,
-  required,
+export const str = (description: string): Input<string> => ({ type: 'string', description });
+export const num = (description: string): Input<number> => ({ type: 'number', description });
+export const bool = (description: string): Input<boolean> => ({ type: 'boolean', description });
+export const time = (description: string): Input<string> => ({ type: 'string', format: 'date-time', description });
+export const oneOf = <const E extends string>(values: readonly E[], description: string): Input<E> => ({
+  type: 'string',
+  enum: values,
   description,
 });
-export const schema = (properties: Record<string, Input>, required: string[] = []): Schema => ({
-  type: 'object',
-  properties,
-  required,
+export const strs = (description: string): Input<string[]> => ({
+  type: 'array',
+  items: { type: 'string' },
+  description,
 });
+export const ref = (kind: Kind, description: string): Input<string> => ({ type: 'string', ref: kind, description });
+/** one level only: no object inside it */
+export const obj = <P extends Props, R extends keyof P & string = never>(
+  properties: P,
+  description: string,
+  required: R[] = [],
+): Input<ValuesOf<P, R>> => ({ type: 'object', properties, required, description });
+export const schema = <P extends Props, R extends keyof P & string = never>(
+  properties: P,
+  required: R[] = [],
+): Schema<P, R> => ({ type: 'object', properties, required });
 
 // groups: the time, Z, or an offset: its sign, hours and minutes
 const ISO = /^\d{4}-\d{2}-\d{2}(?:(T\d{2}:\d{2})(?::\d{2})?(?:(Z)|([+-])(\d{2}):(\d{2}))?)?$/;
@@ -82,16 +92,12 @@ export function todoDay(s: string): string | null {
   }
 }
 
-const KEYS = new Set(['type', 'description', 'enum', 'format', 'ref', 'items', 'properties', 'required']);
 const isObj = (x: unknown): x is Values => typeof x === 'object' && x !== null && !Array.isArray(x);
 
-function propsError(props: Record<string, Input>, required: string[], pre: string): string | null {
+// The rules Input's type can't hold. Its keys and their types it holds, as the builders write them.
+function propsError(props: Props, required: string[], pre: string): string | null {
   for (const [k, p] of Object.entries(props)) {
-    const n = pre + k,
-      bad = Object.keys(p).find((x) => !KEYS.has(x));
-    if (bad) {
-      return `${n}: unknown key ${bad}.`;
-    }
+    const n = pre + k;
     if (!p.description) {
       return `${n}: need description.`;
     }
@@ -101,23 +107,11 @@ function propsError(props: Record<string, Input>, required: string[], pre: strin
     if (p.description.length > 120) {
       return `${n}: description over 120.`;
     }
-    if (p.type !== 'string' && (p.enum || p.format || p.ref)) {
-      return `${n}: enum, format and ref only on string.`;
-    }
-    if (p.format && p.format !== 'date-time') {
-      return `${n}: format only date-time.`;
-    }
-    if (p.type === 'array' && p.items?.type !== 'string') {
-      return `${n}: array needs items {type: string}.`;
-    }
     if (p.type === 'object') {
       if (pre) {
         return `${n}: no object in object.`;
       }
-      if (!p.properties) {
-        return `${n}: object needs properties.`;
-      }
-      const e = propsError(p.properties, p.required ?? [], `${n}.`);
+      const e = propsError(p.properties, p.required, `${n}.`);
       if (e) {
         return e;
       }
@@ -130,7 +124,7 @@ function propsError(props: Record<string, Input>, required: string[], pre: strin
 /** what is wrong with a command's inputs as written, or null */
 export const schemaError = (s: Schema): string | null => propsError(s.properties, s.required, '');
 
-function fieldsError(props: Record<string, Input>, required: string[], v: Values, pre: string): string | null {
+function fieldsError(props: Props, required: string[], v: Values, pre: string): string | null {
   const extra = Object.keys(v).find((k) => !Object.hasOwn(props, k));
   if (extra) {
     return `no input ${pre}${extra}.`;
@@ -169,7 +163,7 @@ function fieldsError(props: Record<string, Input>, required: string[], v: Values
       if (!isObj(x)) {
         return `${n}: want object.`;
       }
-      const e = fieldsError(p.properties ?? {}, p.required ?? [], x, `${n}.`);
+      const e = fieldsError(p.properties, p.required, x, `${n}.`);
       if (e) {
         return e;
       }
@@ -190,10 +184,10 @@ interface Span {
 }
 
 /** an event's start, end and allDay from start, end and allDay given; was: the event being changed, else a new one */
-export function spanOf(v: Values, was?: Span): Span {
-  const s = v.start as string | undefined,
-    e = v.end as string | undefined;
-  const allDay = (v.allDay as boolean | undefined) ?? (s !== undefined ? !s.includes('T') : !!was?.allDay);
+export function spanOf(v: { start?: string; end?: string; allDay?: boolean }, was?: Span): Span {
+  const s = v.start,
+    e = v.end;
+  const allDay = v.allDay ?? (s !== undefined ? !s.includes('T') : !!was?.allDay);
   const at = s !== undefined ? toTime(s) : was?.start;
   if (at === undefined) {
     throw new Error('need start.');
@@ -231,26 +225,8 @@ export const REPEAT = obj(
 );
 
 /** REPEAT's values as a series' rule: interval 1 unless given, until that day's local midnight */
-export function repeatOf(v: Values): Repeat {
-  const {
-    every,
-    interval = 1,
-    days,
-    monthDay,
-    nth,
-    nthDay,
-    until,
-    count,
-  } = v as {
-    every: Repeat['every'];
-    interval?: number;
-    days?: string[];
-    monthDay?: number;
-    nth?: number;
-    nthDay?: Weekday;
-    until?: string;
-    count?: number;
-  };
+export function repeatOf(v: ValueOf<typeof REPEAT>): Repeat {
+  const { every, interval = 1, days, monthDay, nth, nthDay, until, count } = v;
   const whole = (n: number | undefined, lo: number, hi = Infinity) =>
     n === undefined || (Number.isInteger(n) && n >= lo && n <= hi);
   if (!whole(interval, 1)) {

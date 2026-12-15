@@ -50,15 +50,10 @@ assert.strictEqual(schemaError(s), null);
 assert.strictEqual(schemaError(schema({ a: str('') })), 'a: need description.');
 assert.strictEqual(schemaError(schema({ a: str('two\nlines') })), 'a: description on one line.');
 assert.strictEqual(schemaError(schema({ a: str('x'.repeat(121)) })), 'a: description over 120.');
-assert.strictEqual(schemaError(schema({ a: { ...num('n'), enum: ['1'] } })), 'a: enum, format and ref only on string.');
-assert.strictEqual(
-  schemaError(schema({ a: { type: 'array', description: 'x' } })),
-  'a: array needs items {type: string}.',
-);
 assert.strictEqual(schemaError(schema({ a: obj({ b: obj({}, 'deep') }, 'x') })), 'a.b: no object in object.');
-assert.strictEqual(schemaError(schema({ a: str('x') }, ['b'])), 'required b: no such input.');
-assert.strictEqual(schemaError(schema({ a: { ...str('x'), default: 1 } as never })), 'a: unknown key default.');
-assert.strictEqual(schemaError(schema({ a: str('x') }, ['toString'])), 'required toString: no such input.');
+// the type refuses these; the check stays for a schema built past it
+assert.strictEqual(schemaError(schema({ a: str('x') }, ['b' as never])), 'required b: no such input.');
+assert.strictEqual(schemaError(schema({ a: str('x') }, ['toString' as never])), 'required toString: no such input.');
 
 assert.strictEqual(valuesError(s, { target: 'd1' }), null);
 assert.strictEqual(valuesError(s, { target: 'd1', to: [], r: { every: 'day', count: 3 } }), null);
@@ -97,7 +92,7 @@ assert.deepStrictEqual(
   spanOf({ start: '2026-12-15T17:00' }, hour),
   span('2026-12-15T17:00', '2026-12-15T18:00', false),
 );
-assert.deepStrictEqual(spanOf({ title: 'x' }, hour), hour); // nothing about time: as it was
+assert.deepStrictEqual(spanOf({}, hour), hour); // nothing about time: as it was
 assert.deepStrictEqual(spanOf({ allDay: true }, hour), span('2026-12-14T00:00', '2026-12-15T00:00', true));
 assert.throws(() => spanOf({ start: '2026-12-14T13:00', end: '2026-12-14T12:00' }), {
   message: 'ends before it starts.',

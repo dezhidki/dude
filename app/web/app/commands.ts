@@ -5,8 +5,8 @@ import type { Action, Answer, Folder, Repeat, ShowAs, Thread } from '../api.ts';
 import { edOf } from '../editor.ts';
 import {
   bool,
-  type Input,
   oneOf,
+  type Props,
   REPEAT,
   ref,
   repeatOf,
@@ -19,7 +19,9 @@ import {
   time,
   todoDay,
   toTime,
+  type ValueOf,
   type Values,
+  type ValuesOf,
   valuesError,
 } from '../inputs.ts';
 import { everyText, type Series } from '../repeat.ts';
@@ -149,7 +151,7 @@ const onTodo = () =>
 const hasFiles = () => S.screen === 'thread' && S.msgs.some((m) => (m.attachments || []).length);
 
 /** a plan step's mail, by id: the open one, then the loaded list. Never the selection. */
-function mailOf(id: unknown): Conv {
+function mailOf(id: string): Conv {
   const t = S.open?.id === id ? S.open : S.threads.find((x) => x.id === id);
   if (!t) {
     throw new Error('no such mail here.');
@@ -158,10 +160,10 @@ function mailOf(id: unknown): Conv {
 }
 
 /** what a mail command acts on: the mail a plan step names, or (from keys and the palette) the selection */
-const mails = (v?: Values): Conv[] => (v ? [mailOf(v.target)] : targets());
+const mails = (v?: { target: string }): Conv[] => (v ? [mailOf(v.target)] : targets());
 
 /** a plan step's message in the open conversation, by id: its index in S.msgs */
-function msgIndex(id: unknown): number {
+function msgIndex(id: string): number {
   const i = S.screen === 'thread' ? S.msgs.findIndex((m) => m.id === id && !m.draft) : -1;
   if (i < 0) {
     throw new Error('no such message here.');
@@ -170,8 +172,8 @@ function msgIndex(id: unknown): number {
 }
 
 /** a time input that is still to come */
-function future(x: unknown): number {
-  const at = toTime(x as string);
+function future(x: string): number {
+  const at = toTime(x);
   if (at <= now()) {
     throw new Error('time gone. pick later.');
   }
@@ -179,7 +181,7 @@ function future(x: unknown): number {
 }
 
 /** a list input as the composer writes it */
-const addrs = (x: unknown) => ((x as string[] | undefined) ?? []).join(', ');
+const addrs = (x: string[] = []) => x.join(', ');
 
 /** the mail being written: the store's copy, which the boxes follow */
 function needComposer(): Composer {
@@ -209,7 +211,7 @@ function setField(k: 'to' | 'cc' | 'bcc' | 'subject' | 'text', value: string) {
 }
 
 /** a plan step's reply, reply all or forward: its text goes above what's in the box. A reply open here already takes it, whatever the target. */
-function replyWith(mode: 'reply' | 'replyall' | 'forward', v: Values) {
+function replyWith(mode: 'reply' | 'replyall' | 'forward', v: { target?: string; to?: string[]; text?: string }) {
   if (S.screen !== 'thread' || !S.open) {
     throw new Error('no mail open.');
   }
@@ -228,7 +230,7 @@ function replyWith(mode: 'reply' | 'replyall' | 'forward', v: Values) {
   if (v.to) {
     setField('to', addrs(v.to));
   }
-  const text = v.text as string | undefined;
+  const text = v.text;
   if (text) {
     setField('text', c.text === sigBlock() ? text + c.text : `${text}\n\n${c.text}`);
   }
@@ -242,12 +244,15 @@ const REPLY = schema({
 const ADDRS = strs('all the addresses it should have; an empty list empties it');
 
 /** a mail command's inputs: the conversation, then these; all of them needed */
-const onMail = (more: Record<string, Input> = {}) =>
-  schema({ target: ref('mail', 'the conversation'), ...more }, ['target', ...Object.keys(more)]);
+const onMail = <P extends Props = Record<never, never>>(more = {} as P) =>
+  schema({ target: ref('mail', 'the conversation'), ...more }, [
+    'target',
+    ...(Object.keys(more) as (keyof P & string)[]),
+  ]);
 
 /** unsubscribe and intro read the open conversation's messages: a plan step must name that one */
 const OPEN = schema({ target: ref('mail', 'the open conversation') }, ['target']);
-function needOpen(v?: Values) {
+function needOpen(v?: { target: string }) {
   if (v && (mailOf(v.target).id !== S.open?.id || S.screen !== 'thread')) {
     throw new Error('no mail open.');
   }
@@ -260,7 +265,7 @@ const BOXES: [string, Action][] = [
   ['Spam', 'spam'],
   ['Trash', 'trash'],
 ];
-const boxOf = (name: unknown) => BOXES.find(([l]) => fold(l) === fold(name))?.[1];
+const boxOf = (name: string) => BOXES.find(([l]) => fold(l) === fold(name))?.[1];
 
 /** the three answers to an invitation: the palette's word, and other words it's found by */
 const ANSWERS: [Answer, string, string[]][] = [
@@ -270,8 +275,8 @@ const ANSWERS: [Answer, string, string[]][] = [
 ];
 
 /** a plan step's event, by id: on the loaded days, or kept here. Never the selection. */
-function eventOf(id: unknown): CalItem {
-  const x = findEvent(id as string); // valuesError checked it is a string
+function eventOf(id: string): CalItem {
+  const x = findEvent(id);
   if (!x) {
     throw new Error('no such event here.');
   }
@@ -279,14 +284,14 @@ function eventOf(id: unknown): CalItem {
 }
 
 /** an event step that sends invites or cancellations: the event has guests, or guests are given */
-function guestsMarked(v: Values): boolean {
-  const x = typeof v.target === 'string' ? findEvent(v.target) : null;
-  return !!(x?.isMeeting || x?.guests?.length || (v.guests as string[] | undefined)?.length);
+function guestsMarked(v: { target?: string; guests?: string[] }): boolean {
+  const x = v.target === undefined ? null : findEvent(v.target);
+  return !!(x?.isMeeting || x?.guests?.length || v.guests?.length);
 }
 
 /** a plan step's show as, if given: one this account offers */
-function showAsOf(v: Values): ShowAs | undefined {
-  const x = v.showAs as ShowAs | undefined;
+function showAsOf(v: { showAs?: ShowAs }): ShowAs | undefined {
+  const x = v.showAs;
   if (x && !showChoices().includes(x)) {
     throw new Error(`show as: one of ${showChoices().join(', ')}.`);
   }
@@ -306,8 +311,14 @@ const EV = {
 };
 
 /** a plan step's changes to an event's form, checked up front. Not given: as the form has it, and the server keeps its notes and guests (the loaded list has no notes, nor always the guests) */
-function eventChanges(v: Values): Partial<EventForm> {
-  const { title, where, notes, guests } = v as { title?: string; where?: string; notes?: string; guests?: string[] },
+function eventChanges(v: {
+  title?: string;
+  where?: string;
+  notes?: string;
+  guests?: string[];
+  showAs?: ShowAs;
+}): Partial<EventForm> {
+  const { title, where, notes, guests } = v,
     showAs = showAsOf(v);
   named(title);
   return {
@@ -335,7 +346,7 @@ function mine(x: CalItem): CalItem {
 }
 
 /** a plan step's date of a series of yours: Edit Series and Delete Series act on the whole series */
-function seriesDate(id: unknown): CalItem {
+function seriesDate(id: string): CalItem {
   const x = eventOf(id);
   if (!x.series) {
     throw new Error('not a series.');
@@ -344,14 +355,14 @@ function seriesDate(id: unknown): CalItem {
 }
 
 /** a plan step's repeat as a series' rule; a series is made only in the linked calendar */
-function ruleOf(v: Values): Repeat | undefined {
+function ruleOf(v: { repeat?: ValueOf<typeof REPEAT> }): Repeat | undefined {
   if (v.repeat === undefined) {
     return undefined;
   }
   if (S.cal.status?.connected !== true) {
     throw new Error('repeat need calendar linked.');
   }
-  return repeatOf(v.repeat as Values);
+  return repeatOf(v.repeat);
 }
 
 /** the rule from its first date as the form's when, every …: saving the form then makes or changes the series */
@@ -369,7 +380,7 @@ function everyWhen(repeat: Repeat, first: Omit<Series, 'repeat'>): string {
 }
 
 /** a plan step's todo, by id: one kept here. Never the selection. */
-function todoOf(id: unknown): Todo {
+function todoOf(id: string): Todo {
   const t = todos().find((x) => x.id === id);
   if (!t) {
     throw new Error('no such todo here.');
@@ -378,7 +389,7 @@ function todoOf(id: unknown): Todo {
 }
 
 /** what a todo command acts on: the todo a plan step names, or (from keys and the palette) the selected one */
-const todoId = (v?: Values) => (v ? todoOf(v.target).id : (S.todoSel as string));
+const todoId = (v?: { target: string }) => (v ? todoOf(v.target).id : (S.todoSel as string));
 
 /** a plan step's label names as todos wear them (saveTodo keeps the new ones) */
 function labelIds(names: string[]): string[] {
@@ -467,10 +478,20 @@ export interface Command extends Row {
   run: (v?: Values) => unknown;
 }
 
+/** a command with inputs: its run and marked get them typed, as runCommand's valuesError checked them */
+const takes = <const I extends string, P extends Props, R extends keyof P & string>(
+  c: Omit<Command, 'inputs' | 'marked' | 'run'> & {
+    id: I;
+    inputs: Schema<P, R>;
+    marked?: true | ((v: ValuesOf<P, R>) => boolean);
+    run: (v?: ValuesOf<P, R>) => unknown;
+  },
+) => c as unknown as Command & { id: I };
+
 // written out in full (not the rows made from folders and the like): their ids are CommandId
 const table = <const T extends readonly Command[]>(t: T) => t;
 const TABLE = table([
-  {
+  takes({
     id: 'mark-done',
     t: 'Mark Done',
     k: ['E'],
@@ -478,8 +499,8 @@ const TABLE = table([
     when: anyThread,
     inputs: onMail(),
     run: (v) => (v ? act('done', mails(v)) : toggleDone()),
-  },
-  {
+  }),
+  takes({
     id: 'remind-me',
     t: 'Remind Me',
     k: ['H'],
@@ -493,8 +514,8 @@ const TABLE = table([
       const list = mails(v);
       return remind(future(v.at), list);
     },
-  },
-  {
+  }),
+  takes({
     id: 'star',
     t: 'Star or Unstar',
     k: ['S'],
@@ -502,16 +523,16 @@ const TABLE = table([
     when: anyThread,
     inputs: onMail({ starred: bool('true to star, false to unstar') }),
     run: (v) => (v ? act(v.starred ? 'star' : 'unstar', mails(v)) : toggle('star')),
-  },
-  {
+  }),
+  takes({
     id: 'mark-read',
     t: 'Mark Read or Unread',
     k: ['U'],
     when: anyThread,
     inputs: onMail({ read: bool('true for read, false for unread') }),
     run: (v) => (v ? act(v.read ? 'read' : 'unread', mails(v)) : toggle('read')),
-  },
-  {
+  }),
+  takes({
     id: 'mark-not-done',
     t: 'Mark not Done',
     k: ['Shift', 'E'],
@@ -519,8 +540,8 @@ const TABLE = table([
     when: anyThread,
     inputs: onMail(),
     run: (v) => act('undone', mails(v)),
-  },
-  {
+  }),
+  takes({
     id: 'trash',
     marked: true,
     t: 'Trash',
@@ -529,8 +550,8 @@ const TABLE = table([
     when: anyThread,
     inputs: onMail(),
     run: (v) => act('trash', mails(v)),
-  },
-  {
+  }),
+  takes({
     id: 'mark-spam',
     marked: true,
     t: 'Mark as Spam',
@@ -539,24 +560,24 @@ const TABLE = table([
     when: anyThread,
     inputs: onMail(),
     run: (v) => act('spam', mails(v)),
-  },
-  {
+  }),
+  takes({
     id: 'reply-all',
     t: 'Reply All',
     k: ['Enter'],
     when: () => S.screen === 'thread',
     inputs: REPLY,
     run: (v) => (v ? replyWith('replyall', v) : startCompose('replyall')),
-  },
-  {
+  }),
+  takes({
     id: 'reply',
     t: 'Reply',
     k: ['R'],
     when: () => S.screen === 'thread',
     inputs: REPLY,
     run: (v) => (v ? replyWith('reply', v) : startCompose('reply')),
-  },
-  {
+  }),
+  takes({
     id: 'forward',
     t: 'Forward',
     k: ['F'],
@@ -567,8 +588,8 @@ const TABLE = table([
       target: ref('message', 'the mail to forward; default the one in focus'),
     }),
     run: (v) => (v ? replyWith('forward', v) : startCompose('forward')),
-  },
-  {
+  }),
+  takes({
     id: 'compose',
     creates: true,
     t: 'Compose',
@@ -592,13 +613,13 @@ const TABLE = table([
         to: addrs(v.to),
         cc: addrs(v.cc),
         bcc: addrs(v.bcc),
-        subject: v.subject as string | undefined,
-        text: v.text as string | undefined,
+        subject: v.subject,
+        text: v.text,
       });
     },
-  },
+  }),
   { id: 'search', t: 'Search', k: ['/'], a: ['find'], run: () => openSearch() },
-  {
+  takes({
     id: 'create-event',
     creates: true,
     marked: guestsMarked,
@@ -614,17 +635,17 @@ const TABLE = table([
         s = spanOf(v),
         showAs = showAsOf(v) ?? 'busy';
       S.eventForm = {
-        title: v.title as string,
+        title: v.title,
         guests: addrs(v.guests),
         when: rule ? everyWhen(rule, s) : '', // every …: saveEvent makes the series, with the form's toasts and refusals
-        where: (v.where as string | undefined) ?? '',
-        notes: (v.notes as string | undefined) ?? '',
+        where: v.where ?? '',
+        notes: v.notes ?? '',
         ...s,
         showAs,
       };
       return saveEvent();
     },
-  },
+  }),
   {
     id: 'open-week',
     t: 'Open Week',
@@ -649,7 +670,7 @@ const TABLE = table([
     when: () => S.screen !== 'board',
     run: goBoard,
   },
-  {
+  takes({
     id: 'create-todo',
     creates: true,
     t: 'New Todo',
@@ -661,20 +682,20 @@ const TABLE = table([
       if (!v) {
         return newTodoHere();
       }
-      const day = v.day ? todoDay(v.day as string) : dayKey(now()),
+      const day = v.day ? todoDay(v.day) : dayKey(now()),
         refs = v.mail === undefined ? [] : [mailRef(snapshot(mailOf(v.mail)))],
-        ids = labelIds((v.labels as string[] | undefined) ?? []);
+        ids = labelIds(v.labels ?? []);
       newTodo(day, {
-        title: v.title as string,
+        title: v.title,
         mails: refs,
-        tasks: keepTicks([], (v.tasks as string[] | undefined) ?? []),
-        notes: (v.notes as string | undefined) ?? '',
+        tasks: keepTicks([], v.tasks ?? []),
+        notes: v.notes ?? '',
         labels: ids,
         orig: day, // kept while "when" reads it ("dec 20" is any year's); a day gone by reads "today"
       });
       return saveTodo();
     },
-  },
+  }),
   {
     id: 'todo-from-mail',
     t: 'Make Todo from Mail',
@@ -697,7 +718,7 @@ const TABLE = table([
     when: () => !!S.eventForm?.id && !S.eventForm.whole && !S.todoForm,
     run: () => openCmd('attach'),
   },
-  {
+  takes({
     id: 'mark-todo-done',
     t: 'Mark Todo Done',
     k: ['E'],
@@ -710,22 +731,22 @@ const TABLE = table([
       const t = todoOf(v.target);
       return t.done === v.done ? undefined : toggleTodo(t.id);
     },
-  },
-  {
+  }),
+  takes({
     id: 'move-todo-to-tomorrow',
     t: 'Move Todo to Tomorrow',
     when: onTodo,
     inputs: schema(ON_TODO, ['target']),
     run: (v) => moveTodo(todoId(v), dayKey(addDays(dayStart(now()), 1))),
-  },
-  {
+  }),
+  takes({
     id: 'move-todo-to-someday',
     t: 'Move Todo to Someday',
     when: onTodo,
     inputs: schema(ON_TODO, ['target']),
     run: (v) => moveTodo(todoId(v), null),
-  },
-  {
+  }),
+  takes({
     id: 'delete-todo',
     marked: true,
     t: 'Delete Todo',
@@ -733,7 +754,7 @@ const TABLE = table([
     when: onTodo,
     inputs: schema(ON_TODO, ['target']),
     run: (v) => deleteTodo(todoId(v)),
-  },
+  }),
   {
     id: 'today',
     t: 'Today',
@@ -780,7 +801,7 @@ const TABLE = table([
     a: ['week start', 'calendar'],
     run: () => setCalOpt('monday', !calOpt('monday')),
   },
-  {
+  takes({
     id: 'delete-event',
     marked: true,
     t: 'Delete Event',
@@ -793,8 +814,8 @@ const TABLE = table([
       }
       return deleteEvent();
     },
-  },
-  {
+  }),
+  takes({
     id: 'edit-series',
     marked: guestsMarked,
     t: 'Edit Series',
@@ -806,7 +827,7 @@ const TABLE = table([
         return openSeries();
       }
       const x = seriesDate(v.target);
-      if (!v.repeat && ['start', 'end', 'allDay'].some((k) => v[k] !== undefined)) {
+      if (!v.repeat && [v.start, v.end, v.allDay].some((y) => y !== undefined)) {
         throw new Error('series time change needs repeat too.');
       }
       const rule = ruleOf(v),
@@ -831,8 +852,8 @@ const TABLE = table([
         }),
       );
     },
-  },
-  {
+  }),
+  takes({
     id: 'delete-series',
     marked: true,
     t: 'Delete Series',
@@ -845,9 +866,9 @@ const TABLE = table([
       }
       return deleteEventSeries();
     },
-  },
+  }),
   // its key is a hint: Enter is the board's own (todo.ts)
-  {
+  takes({
     id: 'edit-event',
     late: true,
     marked: guestsMarked,
@@ -868,7 +889,7 @@ const TABLE = table([
       };
       return saveEvent();
     },
-  },
+  }),
   {
     id: 'toggle-calendar',
     t: 'Show or Hide Calendar',
@@ -902,7 +923,7 @@ const TABLE = table([
       openCmd('split');
     },
   },
-  {
+  takes({
     id: 'send-later',
     marked: true,
     t: 'Send Later',
@@ -919,9 +940,9 @@ const TABLE = table([
       }
       return sendLater(future(v.at));
     },
-  },
+  }),
   // its key is a hint: Mod+Enter is the composer's own (events.ts)
-  {
+  takes({
     id: 'send',
     late: true,
     marked: true,
@@ -936,8 +957,8 @@ const TABLE = table([
       }
       return sendComposer();
     },
-  },
-  {
+  }),
+  takes({
     id: 'discard-draft',
     marked: true,
     t: 'Discard Draft',
@@ -950,7 +971,7 @@ const TABLE = table([
       }
       return discardComposer();
     },
-  },
+  }),
   ...FOLDERS.filter((f) => f.key).map(goTo),
   { id: 'select-conversation', t: 'Select Conversation', k: ['X'], when: inList, run: () => pick() },
   { id: 'undo', t: 'Undo', k: ['Z'], run: () => undo() },
@@ -983,30 +1004,32 @@ const TABLE = table([
     when: () => !!B.calConnect && !S.cal.status?.connected,
     run: () => connectCalendar(),
   },
-  ...ANSWERS.map(([x, w, al]) => ({
-    id: `rsvp-${x}`,
-    marked: true as const,
-    get t() {
-      return `RSVP: ${w}${SET().rsvpAndDone ? ' and Mark Done' : ''}`;
-    },
-    a: ['invite', ...al],
-    when: () => invIdx() >= 0,
-    inputs: schema({ target: ref('message', 'the invitation mail in the open conversation') }, ['target']),
-    run: (v?: Values) => {
-      if (!v) {
-        return answerInvite(invIdx(), x);
-      }
-      const i = msgIndex(v.target),
-        inv = S.msgs[i]?.invite;
-      if (!inv) {
-        throw new Error('no invite in that mail.');
-      }
-      if (inv.cancelled) {
-        throw new Error('event cancelled. nothing to answer.'); // answerInvite's toast, as a refusal
-      }
-      return answerInvite(i, x);
-    },
-  })),
+  ...ANSWERS.map(([x, w, al]) =>
+    takes({
+      id: `rsvp-${x}`,
+      marked: true as const,
+      get t() {
+        return `RSVP: ${w}${SET().rsvpAndDone ? ' and Mark Done' : ''}`;
+      },
+      a: ['invite', ...al],
+      when: () => invIdx() >= 0,
+      inputs: schema({ target: ref('message', 'the invitation mail in the open conversation') }, ['target']),
+      run: (v) => {
+        if (!v) {
+          return answerInvite(invIdx(), x);
+        }
+        const i = msgIndex(v.target),
+          inv = S.msgs[i]?.invite;
+        if (!inv) {
+          throw new Error('no invite in that mail.');
+        }
+        if (inv.cancelled) {
+          throw new Error('event cancelled. nothing to answer.'); // answerInvite's toast, as a refusal
+        }
+        return answerInvite(i, x);
+      },
+    }),
+  ),
   {
     id: 'toggle-rsvp-and-done',
     get t() {
@@ -1019,27 +1042,29 @@ const TABLE = table([
     },
   },
   // the keys are hints: Y, M and N are the event form's own (events.ts)
-  ...ANSWERS.map(([x, w, al]) => ({
-    id: `rsvp-event-${x}`,
-    late: true as const,
-    marked: true as const,
-    t: `RSVP Event: ${w}`,
-    k: [w.charAt(0)],
-    a: ['invite', ...al],
-    when: () => !!S.eventForm?.readOnly,
-    inputs: schema({ target: ref('event', 'an event you are invited to') }, ['target']),
-    run: (v?: Values) => {
-      if (v) {
-        const e = eventOf(v.target);
-        if (!theirs(e)) {
-          throw new Error('own event. no rsvp.');
+  ...ANSWERS.map(([x, w, al]) =>
+    takes({
+      id: `rsvp-event-${x}`,
+      late: true as const,
+      marked: true as const,
+      t: `RSVP Event: ${w}`,
+      k: [w.charAt(0)],
+      a: ['invite', ...al],
+      when: () => !!S.eventForm?.readOnly,
+      inputs: schema({ target: ref('event', 'an event you are invited to') }, ['target']),
+      run: (v) => {
+        if (v) {
+          const e = eventOf(v.target);
+          if (!theirs(e)) {
+            throw new Error('own event. no rsvp.');
+          }
+          void openEvent(e.id); // its form is set before it waits
         }
-        void openEvent(e.id); // its form is set before it waits
-      }
-      return answerEvent(x);
-    },
-  })),
-  {
+        return answerEvent(x);
+      },
+    }),
+  ),
+  takes({
     id: 'move',
     t: 'Move',
     k: ['V'],
@@ -1054,12 +1079,12 @@ const TABLE = table([
       const list = mails(v),
         a = boxOf(v.folder);
       if (!a) {
-        return fileTo(list, v.folder as string, 'move');
+        return fileTo(list, v.folder, 'move');
       }
       return act(a, list);
     },
-  },
-  {
+  }),
+  takes({
     id: 'label',
     t: 'Label',
     k: ['L'],
@@ -1073,9 +1098,9 @@ const TABLE = table([
       if (!isGmail()) {
         throw new Error('label only on gmail.');
       }
-      return fileTo(mails(v), v.label as string, 'copy');
+      return fileTo(mails(v), v.label, 'copy');
     },
-  },
+  }),
   {
     id: 'mute',
     t: 'Mute',
@@ -1104,15 +1129,15 @@ const TABLE = table([
     when: () => anyThread() && isBlocked(),
     run: () => block(false),
   },
-  {
+  takes({
     id: 'remove-reminder',
     t: 'Remove Reminder',
     a: ['unsnooze', 'snooze'],
     when: () => anyThread() && targets().some((t) => snoozes()[keyOf(t)] > now()),
     inputs: onMail(),
     run: (v) => void unRemind(mails(v).map(keyOf)),
-  },
-  {
+  }),
+  takes({
     id: 'unsubscribe',
     marked: true,
     t: 'Unsubscribe',
@@ -1125,8 +1150,8 @@ const TABLE = table([
       }
       return unsubscribe(false);
     },
-  },
-  {
+  }),
+  takes({
     id: 'unsubscribe-and-mark-done',
     marked: true,
     t: 'Unsubscribe and Mark Done',
@@ -1139,7 +1164,7 @@ const TABLE = table([
       }
       return unsubscribe(true);
     },
-  },
+  }),
   {
     id: 'get-me-to-zero',
     t: 'Get Me To Zero',
@@ -1300,7 +1325,7 @@ const TABLE = table([
     when: () => anyThread() && !!targets()[0]?.from.address,
     run: () => composeNew({ to: addrList([(targets()[0] as Conv).from]) }), // shown only with a conversation
   },
-  {
+  takes({
     id: 'instant-intro',
     t: 'Instant Intro',
     a: ['move sender to bcc', 'to bcc'],
@@ -1314,8 +1339,8 @@ const TABLE = table([
       }
       return instantIntro();
     },
-  },
-  {
+  }),
+  takes({
     id: 'send-and-mark-done',
     marked: true,
     t: 'Send & Mark Done',
@@ -1328,7 +1353,7 @@ const TABLE = table([
       }
       return sendComposer(true);
     },
-  },
+  }),
   {
     id: 'toggle-send-and-done',
     get t() {
@@ -1348,15 +1373,15 @@ const TABLE = table([
     when: () => !!S.composer,
     run: () => attachFiles(),
   },
-  {
+  takes({
     id: 'change-to',
     t: 'Change To',
     a: ['edit recipients'],
     when: () => !!S.composer,
     inputs: schema({ to: ADDRS }, ['to']),
     run: (v) => (v ? setField('to', addrs(v.to)) : focusComposer('to')),
-  },
-  {
+  }),
+  takes({
     id: 'replies-to-all',
     t: 'Replies To All',
     k: [MOD, 'Shift', 'E'],
@@ -1372,8 +1397,8 @@ const TABLE = table([
       }
       return !!c.rta === v.on ? undefined : toggleRta();
     },
-  },
-  {
+  }),
+  takes({
     id: 'change-cc',
     t: 'Change CC',
     k: [MOD, 'Shift', 'C'],
@@ -1381,8 +1406,8 @@ const TABLE = table([
     when: () => !!S.composer,
     inputs: schema({ cc: ADDRS }, ['cc']),
     run: (v) => (v ? setField('cc', addrs(v.cc)) : showCc()),
-  },
-  {
+  }),
+  takes({
     id: 'change-bcc',
     t: 'Change BCC',
     k: [MOD, 'Shift', 'B'],
@@ -1399,24 +1424,24 @@ const TABLE = table([
       }
       return setField('bcc', bcc);
     },
-  },
-  {
+  }),
+  takes({
     id: 'change-subject',
     t: 'Change Subject',
     a: ['edit subject'],
     when: () => !!S.composer,
     inputs: schema({ subject: str('the new subject') }, ['subject']),
-    run: (v) => (v ? setField('subject', v.subject as string) : focusComposer('subject')),
-  },
-  {
+    run: (v) => (v ? setField('subject', v.subject) : focusComposer('subject')),
+  }),
+  takes({
     id: 'change-text',
     late: true,
     t: 'Change Text',
     a: ['edit text', 'body'],
     when: () => !!S.composer,
     inputs: schema({ text: str('the whole new text of the mail being written') }, ['text']),
-    run: (v) => (v ? setField('text', v.text as string) : focusComposer('text')),
-  },
+    run: (v) => (v ? setField('text', v.text) : focusComposer('text')),
+  }),
   {
     id: 'use-snippet',
     t: 'Use Snippet',
@@ -1451,7 +1476,7 @@ const TABLE = table([
     },
   },
   // the keys are hints: Enter and E are the board's own (todo.ts), Mod+Enter the todo form's
-  {
+  takes({
     id: 'edit-todo',
     late: true,
     t: 'Edit Todo',
@@ -1464,9 +1489,9 @@ const TABLE = table([
         return openTodo(todoId());
       }
       const t = todoOf(v.target),
-        title = (v.title as string | undefined) ?? t.title,
-        day = v.day === undefined ? t.day : todoDay(v.day as string),
-        names = v.labels as string[] | undefined;
+        title = v.title ?? t.title,
+        day = v.day === undefined ? t.day : todoDay(v.day),
+        names = v.labels;
       if (!title.trim()) {
         throw new Error('todo need name.'); // saveTodo's refusal, before anything is written
       }
@@ -1475,15 +1500,15 @@ const TABLE = table([
           ...t,
           title,
           day,
-          notes: (v.notes as string | undefined) ?? t.notes,
-          tasks: v.tasks ? keepTicks(t.tasks, v.tasks as string[]) : t.tasks,
+          notes: v.notes ?? t.notes,
+          tasks: v.tasks ? keepTicks(t.tasks, v.tasks) : t.tasks,
           labels: names ? labelIds(names) : t.labels,
         }),
       );
       return saveTodo();
     },
-  },
-  {
+  }),
+  takes({
     id: 'mark-event-done',
     late: true,
     t: 'Mark Event Done',
@@ -1506,7 +1531,7 @@ const TABLE = table([
       const day = dayKey(x.start);
       return isEvDone(day, x) === v.done ? undefined : toggleEvDone(day, x);
     },
-  },
+  }),
   {
     id: 'todo-from-event',
     late: true,
@@ -2024,7 +2049,7 @@ const lastUnsub = () => [...S.msgs].reverse().find((x) => x.unsub)?.unsub;
 const MAILTO = /^(?:mailto:)?([^?]+)(?:\?(.*))?$/i;
 
 /** a plan step's unsubscribe: the open conversation has one that can be followed */
-function needUnsub(v: Values) {
+function needUnsub(v: { target: string }) {
   needOpen(v);
   const u = lastUnsub();
   if (!u) {
@@ -2215,7 +2240,7 @@ if (!DESKTOP) {
         inputs: !!c.inputs,
         creates: !!c.creates,
         marked: !!c.marked,
-        target: c.inputs?.properties.target?.ref ?? null,
+        target: (c.inputs?.properties.target as { ref?: string } | undefined)?.ref ?? null,
       })),
   });
 }
