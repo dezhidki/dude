@@ -17,6 +17,8 @@ type Held = {
   draftKey?: string;
   unsaved?: boolean;
   saving?: boolean;
+  /** an old scheduled mail's: its account is not known, so it is saved to no Drafts until C resumes it */
+  noAccount?: boolean;
   files?: { name: string; data: string }[];
 };
 
@@ -34,8 +36,8 @@ const WHY = {
 const rank = (x: { why?: keyof typeof WHY }) => (x.why ? Object.keys(WHY).indexOf(x.why) + 1 : 0);
 
 /** a mail kept for its account's next start. why: a send the quit or sign-out stopped in its undo wait, a scheduled mail
- * from before they were kept per account, a send that failed after the sign-out, or one on the wire when the app went.
- * lost: files left out to fit */
+ * from before they were kept per account (noAccount says so, whatever kept it), a send that failed after the sign-out, or
+ * one on the wire when the app went. lost: files left out to fit */
 export type Kept<C> = { c: C; why?: keyof typeof WHY; lost?: string[] };
 /** a send on its way, in the account's outbox from Send on: id its Message-ID, ok once the server took it */
 export type Outgoing<C> = Kept<C> & { id: string; ok?: true };
@@ -53,7 +55,9 @@ export function sortKept<C extends Held>(
 ) {
   const went = out.filter((x) => x.ok || sent?.has(x.id));
   const back: Kept<C>[] = [
-    ...kept.filter(({ c }) => !c.draftUid || !drafts || drafts.has(c.draftUid) || drafts.has(c.draftKey)),
+    ...kept
+      .filter(({ c }) => !c.draftUid || !drafts || drafts.has(c.draftUid) || drafts.has(c.draftKey))
+      .map((x) => (x.c.noAccount ? { ...x, why: 'sched' as const } : x)),
     ...out.filter((x) => !went.includes(x)).map((x) => ({ ...x, why: x.why ?? ('maybe' as const) })),
   ];
   return { back: back.sort((a, b) => rank(a) - rank(b)), went };

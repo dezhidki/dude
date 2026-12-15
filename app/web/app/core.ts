@@ -86,6 +86,8 @@ export interface Composer {
   draftUid?: number | null;
   /** its last save to Drafts failed: Drafts lacks its last words */
   unsaved?: boolean;
+  /** an old scheduled mail's: its account is not known, so it is saved to no Drafts until C resumes it */
+  noAccount?: boolean;
   saving?: boolean;
   /** when the last draft save started */
   savedAt?: number;

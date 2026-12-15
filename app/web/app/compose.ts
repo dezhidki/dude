@@ -67,6 +67,9 @@ export function startCompose(mode: Composer['mode'], fresh?: Composer) {
     M.back = S.screen === 'compose' ? M.back : { screen: S.screen, open: S.open, msgs: S.msgs };
     const back = fresh ? undefined : M.drafts.pop(),
       c = fresh || back || { mode, to: '', cc: '', subject: '', text: sigBlock() };
+    if (back) {
+      delete back.noAccount; // resumed: a mail of the account you're in
+    }
     leaveOld();
     S.composer = c;
     cycled = back ? S.composer : null;
@@ -184,7 +187,7 @@ export function scheduleDraftSave() {
 }
 
 async function saveDraftNow(c: Composer | null) {
-  if (!c || !B.saveDraft || c.sent || c.discarded || blankDraft(c)) {
+  if (!c || !B.saveDraft || c.sent || c.discarded || c.noAccount || blankDraft(c)) {
     return;
   }
   if (c.saving) {
@@ -650,13 +653,16 @@ export const scheduledDraft = (m: OutMsg): Composer => ({
 /** At an account's start: what keepForLater kept and what its outbox holds come back for C, with word of why. A send the
  * server took (marked so, or in Sent) stays gone and its copies leave Drafts; so does a kept mail whose copy left Drafts
  * meanwhile (sent from the phone, or deleted). Scheduled mails from before they were kept per account never said their
- * account: each is kept as a draft, not scheduled */
+ * account: each is kept as a draft, not scheduled, and saved to no Drafts until C resumes it */
 export async function keptBack() {
   const me = meAddr(),
     k = `kept:${me}`,
     old = LS.get<Scheduled[]>('scheduled', []);
   if (old.length) {
-    LS.set(k, [...LS.get<Kept<Composer>[]>(k, []), ...old.map((x) => ({ c: scheduledDraft(x.msg), why: 'sched' }))]);
+    LS.set(k, [
+      ...LS.get<Kept<Composer>[]>(k, []),
+      ...old.map((x) => ({ c: { ...scheduledDraft(x.msg), noAccount: true } })),
+    ]);
     LS.del('scheduled');
   }
   const kept = LS.get<Kept<Composer>[]>(k, []),
@@ -699,9 +705,7 @@ export async function keptBack() {
   for (const x of back) {
     Object.assign(x.c, { files: x.c.files?.filter((f) => !f.loading), saving: false, again: false, sent: false });
     M.drafts.push(x.c);
-    if (x.why !== 'sched') {
-      void saveDraftNow(x.c); // Drafts may hold older words of it, or none; not a scheduled one's: its account is not known
-    }
+    void saveDraftNow(x.c); // Drafts may hold older words of it, or none
   }
   toast([keptSaid(back), 'C', ' resume.']);
 }
