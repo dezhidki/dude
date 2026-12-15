@@ -5,9 +5,9 @@
 import type { Contact, Person, ShowAs } from '../api.ts';
 import { completions } from '../search.ts';
 import { showChoices } from './calendar.ts';
-import { ensureFolders } from './commands.ts';
 import { meAddr } from './compose.ts';
 import { B, change, fold, isGmail, M, S } from './core.ts';
+import { ensureFolders } from './folders.ts';
 import { ROOMS } from './rooms.ts';
 
 let contactList: Contact[] | null = null,

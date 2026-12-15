@@ -10,7 +10,7 @@ import { dayWord } from '../todos.ts';
 import { runSearch } from './actions.ts';
 import { Board, TodoPane } from './board.tsx';
 import { answerInvite, ensureCalDay, formDay, invOf, meetingOf, readInvites, rsvpOf, showTime } from './calendar.ts';
-import { ensureFolders, goto, gotoFolder, type Row as PaletteRow, PICKERS, paletteItems } from './commands.ts';
+import { type Row as PaletteRow, PICKERS, paletteItems } from './commands.ts';
 import { meAddr, resumeDraft, scheduleDraftSave, scheduled, startCompose } from './compose.ts';
 import {
   type Conv,
@@ -47,6 +47,7 @@ import {
 } from './core.ts';
 import { allSplits, counts, current, visible } from './data.ts';
 import { press } from './events.ts';
+import { ensureFolders, goto, gotoFolder } from './folders.ts';
 import { ic } from './icons.tsx';
 import { niceName, takeSugg } from './people.ts';
 import { openSettings, Settings, SettingsPane } from './settings.tsx';

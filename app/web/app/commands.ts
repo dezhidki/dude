@@ -1,7 +1,7 @@
 // ---------- commands ----------
 
 import { onSettled, snapshot } from 'solid-js';
-import type { Action, Answer, Folder, Repeat, ShowAs, Thread } from '../api.ts';
+import type { Answer, Repeat, ShowAs, Thread } from '../api.ts';
 import { edOf } from '../editor.ts';
 import {
   bool,
@@ -82,7 +82,6 @@ import {
   DAY,
   DESKTOP,
   type EventForm,
-  errText,
   FOLDERS,
   firstOf,
   fold,
@@ -104,22 +103,23 @@ import {
   setBackend,
   setTheme,
   toast,
-  VIEWS,
 } from './core.ts';
 import { addSplit, current, customSplits, load, removeSplit, setSnoozes, snoozes, visible } from './data.ts';
+import {
+  BOXES,
+  boxOf,
+  ensureFolders,
+  fileTo,
+  goto,
+  gotoFolder,
+  makeFolder,
+  moveTo,
+  openFolderPick,
+} from './folders.ts';
 import type { ic } from './icons.tsx';
 import { openCmd, openMenu, render, renderLayer } from './render.tsx';
 import { openSettings, SET, setSetting, sigBlock } from './settings.tsx';
-import {
-  alwaysImages,
-  closeThread,
-  focusedMsg,
-  imagesFrom,
-  imagesOff,
-  lastRealIndex,
-  showImages,
-  toggleMsg,
-} from './thread.ts';
+import { alwaysImages, focusedMsg, imagesFrom, imagesOff, lastRealIndex, showImages, toggleMsg } from './thread.ts';
 import {
   attachMail,
   boardCols,
@@ -260,15 +260,6 @@ function needOpen(v?: { target: string }) {
     throw new Error('no mail open.');
   }
 }
-
-/** the folders every account has, as Move offers them */
-const BOXES: [string, Action][] = [
-  ['Inbox', 'undone'],
-  ['Done', 'done'],
-  ['Spam', 'spam'],
-  ['Trash', 'trash'],
-];
-const boxOf = (name: string) => BOXES.find(([l]) => fold(l) === fold(name))?.[1];
 
 /** the three answers to an invitation: the palette's word, and other words it's found by */
 const ANSWERS: [Answer, string, string[]][] = [
@@ -415,12 +406,6 @@ const TD = {
 const ON_TODO = { target: ref('todo', 'the todo') };
 const DONE = bool('true: done, false: not done');
 
-/** jump to one of your own folders: the side menu's entry and the palette's `Go to` */
-export function gotoFolder(f: Folder) {
-  VIEWS[f.path] ||= f.name;
-  goto(f.path)();
-}
-
 // a folder's palette row: "Go to Sent" (G T)
 const goTo = (f: MailFolder): Command => ({
   id: `go-to-${f.name.toLowerCase().replace(' ', '-')}`,
@@ -429,30 +414,6 @@ const goTo = (f: MailFolder): Command => ({
   ...(f.a && { a: f.a }),
   run: goto(f.view, f.split),
 });
-
-export const goto = (view: string, split?: string) => () => {
-  if (S.screen === 'thread') {
-    closeThread(); // first: a mail opened from the board closes back to it
-    if (S.screen === 'thread') {
-      S.screen = 'list'; // the first mail it came back to is not the folder asked for
-      S.open = null;
-      S.msgs = [];
-    }
-  }
-  if (S.screen === 'calendar' || S.screen === 'board') {
-    S.screen = 'list';
-    S.eventForm = null;
-  }
-  if (split) {
-    S.split = split;
-  }
-  if (view !== S.view || split === undefined) {
-    void load(view);
-  } else {
-    S.sel = 0;
-    render();
-  }
-};
 
 /** a line in the palette: its name, keys, other words it's found by, when it shows, what it does */
 export interface Row {
@@ -1958,81 +1919,6 @@ export function selectAll(fromHere: boolean) {
   });
   render();
   toast(`${S.picked.size} picked.`);
-}
-
-let foldersLoading: Promise<void> | null = null;
-
-/** your own folders, asked for once at a time; a failed ask leaves them unknown, so the next need asks again */
-export function ensureFolders(): Promise<void> {
-  if (S.folders) {
-    return Promise.resolve();
-  }
-  foldersLoading ||= (async () => {
-    try {
-      const f = (await B.folders()) ?? [];
-      change(() => {
-        S.folders = f;
-        if (S.overlay?.kind === 'cmd') {
-          renderLayer();
-        }
-      });
-    } catch {
-      // offline: S.folders stays null
-    } finally {
-      foldersLoading = null;
-    }
-  })();
-  return foldersLoading;
-}
-
-export async function openFolderPick(mode: 'move' | 'copy') {
-  if (!targets().length) {
-    return;
-  }
-  openCmd(mode);
-  await ensureFolders();
-}
-
-async function makeFolder(path: string, mode: 'move' | 'copy') {
-  try {
-    const f = await B.folderCreate(path);
-    change(() => {
-      S.folders = null;
-    });
-    await moveTo(f, mode);
-  } catch (e) {
-    toast(`folder no make: ${errText(e)}`);
-  }
-}
-
-async function moveTo(f: Folder, mode: string | undefined, list = targets()) {
-  if (!list.length) {
-    return;
-  }
-  if (mode === 'copy') {
-    try {
-      await Promise.all(list.map((t) => B.act(t, 'copy', f.path)));
-      toast(`label ${f.name}.`);
-    } catch (e) {
-      toast(`no work: ${(e as Error).message || e}`);
-    }
-    return;
-  }
-  if (list.every((t) => t.folder === f.path)) {
-    return toast('already there.');
-  }
-  void act('move', list, true, f.path);
-  toast([`moved to ${f.name}. `, 'Z', ' undo']);
-}
-
-/** a plan step's move or label: the folder by its name or path, once the folder list is known */
-async function fileTo(list: Conv[], name: string, mode: 'move' | 'copy') {
-  await ensureFolders();
-  const f = S.folders?.find((x) => fold(name) === fold(x.name) || fold(name) === fold(x.path));
-  if (!f) {
-    throw new Error(mode === 'copy' ? `no label “${name}”.` : `no folder “${name}”.`);
-  }
-  return change(() => moveTo(f, mode, list));
 }
 
 /** the reminders with these keys dropped, so they show in the inbox again */

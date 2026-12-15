@@ -25,8 +25,6 @@ import {
   type CommandId,
   command,
   expandAll,
-  goto,
-  openFolderPick,
   openPalette,
   paletteItems,
   selectAll,
@@ -63,6 +61,7 @@ import {
   toast,
 } from './core.ts';
 import { current, load, readIndex } from './data.ts';
+import { goto, openFolderPick } from './folders.ts';
 import { closeSugg, srcOf, takeSugg } from './people.ts';
 import {
   closeLayer,
