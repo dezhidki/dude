@@ -47,19 +47,28 @@ function leaveOld() {
   }
 }
 
-export function startCompose(mode: Composer['mode']) {
+/** the kept mail C brought back last: left again while others are kept, it goes under them, so C gives the next */
+let cycled: Composer | null = null;
+
+/** fresh: a new mail with what's in it already (else C brings back the newest kept one, or a blank one) */
+export function startCompose(mode: Composer['mode'], fresh?: Composer) {
   if (mode === 'new' && S.screen === 'compose' && S.composer) {
     focusComposer('text'); // this message is open already: C only brings you back to it
     return;
   }
   if (mode === 'new') {
     M.back = S.screen === 'compose' ? M.back : { screen: S.screen, open: S.open, msgs: S.msgs };
-    const c = M.drafts.pop() || { mode, to: '', cc: '', subject: '', text: sigBlock() };
+    const back = fresh ? undefined : M.drafts.pop(),
+      c = fresh || back || { mode, to: '', cc: '', subject: '', text: sigBlock() };
     leaveOld();
     S.composer = c;
+    cycled = back ? S.composer : null;
     S.screen = 'compose';
     render();
     focusComposer(c.to ? 'text' : 'to');
+    if (back && M.drafts.length) {
+      toast([`${M.drafts.length + 1} kept. `, 'C', ' again for next.']);
+    }
     return;
   }
   const di = S.msgs.findIndex((x) => x.draft);
@@ -296,10 +305,15 @@ export function leaveCompose(discard?: boolean) {
   if (discard) {
     discardDraft(S.composer);
   } else if (S.composer && !blankDraft(S.composer)) {
-    M.drafts.push(S.composer);
+    const under = S.composer === cycled && M.drafts.length > 0;
+    if (under) {
+      M.drafts.unshift(S.composer);
+    } else {
+      M.drafts.push(S.composer);
+    }
     void saveDraftNow(S.composer);
     clearTimeout(draftTimer);
-    toast(['draft kept. ', 'C', ' resume.']);
+    toast(['draft kept. ', 'C', under ? ' for next.' : ' resume.']);
   }
   S.composer = null;
   const b = M.back || { screen: 'list' };
