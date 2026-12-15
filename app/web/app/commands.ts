@@ -50,6 +50,7 @@ import {
   seriesRefusal,
   setCalOpt,
   showChoices,
+  takesMail,
   theirs,
   weekMove,
   whenChanged,
@@ -719,7 +720,7 @@ const TABLE = table([
     id: 'attach-mail-to-event',
     t: 'Attach Mail to Event',
     k: ['Ctrl', 'Shift', 'M'],
-    when: () => !!S.eventForm?.id && S.eventForm.kind !== 'series' && !S.todoForm,
+    when: () => takesMail(S.eventForm) && !S.todoForm,
     run: () => openCmd('attach'),
   },
   takes({
@@ -1811,7 +1812,7 @@ export const PICKERS: Record<PickerMode, { head: [keyof typeof ic, string, strin
     items: (q) => {
       // ponytail: only the loaded folder's conversations; search the mailbox when that's too few.
       const ql = fold(q),
-        have = S.todoForm?.mails ?? (S.eventForm?.id ? eventMails(S.eventForm.id) : []);
+        have = S.todoForm?.mails ?? (S.eventForm?.id ? eventMails(S.eventForm.id) : (S.eventForm?.mails ?? []));
       return S.threads
         .filter(
           (t) =>

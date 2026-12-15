@@ -990,12 +990,12 @@ export async function attachment(
   }
   const p = await simpleParser(raw);
   const all = p.attachments || [],
-    shown = shownFiles(p, !!(calInvite(p) || OWA.test(p.text || ''))),
+    at = shownFiles(p, !!(calInvite(p) || OWA.test(p.text || '')))[index],
     named = (x?: Attachment) => !!x && (x.filename || 'attachment') === name;
-  // by its place in the list, as two files can share a name; else by name
-  const a = named(shown[index]) ? shown[index] : all.find(named) || shown[index || 0];
+  // the index tells apart two files of one name; never another name
+  const a = named(at) ? at : all.find(named);
   if (!a) {
-    throw new Error('file not found');
+    throw new Error(`${name} not in that mail`);
   }
   return { name: a.filename || name || 'attachment', content: a.content, type: a.contentType };
 }

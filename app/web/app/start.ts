@@ -25,7 +25,7 @@ import { current, load, mergeMsgs, related, reselect, snapKey, snoozed, splitOf 
 import { loadContacts } from './people.ts';
 import { render } from './render.tsx';
 import { SET } from './settings.tsx';
-import { openThread, tidyDrafts } from './thread.ts';
+import { openThread, takeServerCopies, tidyDrafts } from './thread.ts';
 
 const seenMail = new Set();
 let pollReady = false;
@@ -144,6 +144,7 @@ async function checkThread() {
     if (S.open !== t) {
       return;
     }
+    change(() => takeServerCopies(t, [...own, ...more])); // a mail you sent from here, on the server now
     const real = (l: Mail1[]) => l.filter((m) => !m.draft); // a draft isn't new mail
     const got = mergeMsgs(real(own), real(more));
     const have = new Set(S.msgs.map((m) => m.messageId || m.id));

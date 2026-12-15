@@ -17,6 +17,7 @@ import {
   saveEvent,
   setShowAs,
   showChoices,
+  takesMail,
   weekMove,
 } from './calendar.ts';
 import {
@@ -442,9 +443,9 @@ function onKey(e: KeyboardEvent) {
       if (S.eventForm.kind !== 'theirs') {
         void saveEvent();
       }
-    } else if (mod && e.shiftKey && k.toLowerCase() === 'm' && S.eventForm.id && S.eventForm.kind !== 'series') {
+    } else if (mod && e.shiftKey && k.toLowerCase() === 'm' && takesMail(S.eventForm)) {
       e.preventDefault();
-      openCmd('attach'); // a new event has no id to keep the mail under, a series' date's mail is not the series'
+      openCmd('attach'); // a series' date's mail is not the series', nor a repeating new event's
     } else if (k === 'Escape') {
       e.preventDefault();
       closeEvent();

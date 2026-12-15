@@ -27,12 +27,13 @@ import {
   root,
   S,
   type Scheduled,
+  type ToastMsg,
   toast,
 } from './core.ts';
 import { learnMyName, setSnoozes, visible } from './data.ts';
 import { openCmd, render, renderLayer } from './render.tsx';
 import { SET, sigBlock } from './settings.tsx';
-import { closeThread, lastRealIndex } from './thread.ts';
+import { closeThread, lastRealIndex, refetchSent } from './thread.ts';
 
 export const meAddr = () => (S.account?.email || '').toLowerCase();
 
@@ -493,12 +494,24 @@ export function sendComposer(done?: boolean) {
     }
     const k = keyOf(inThread);
     M.sentIn[k] = (M.sentIn[k] || []).filter((m) => m !== mine);
+    const kept = M.tcache.get(inThread.id); // left meanwhile: opened again, it shows no copy saying Sending…
+    if (kept) {
+      M.tcache.set(
+        inThread.id,
+        kept.filter((m) => m.messageId !== messageId),
+      );
+    }
     const i = S.msgs.findIndex((m) => m.messageId === messageId); // the store's copy of mine
     if (i >= 0) {
       S.msgs.splice(i, 1);
       S.expanded = minus(S.expanded, i);
       S.focus = Math.min(S.focus, S.msgs.length - 1);
     }
+  };
+  /** it didn't go out (failed, or Z): dude's copy goes, the reply or mail goes back. `said` and where it went */
+  const stop = (said: string) => {
+    unshow();
+    return keepUnsent(draft, inThread, said);
   };
   const timer = setTimeout(async () => {
     M.undo = M.undo.filter((u) => !('send' in u) || u.send !== timer);
@@ -516,28 +529,45 @@ export function sendComposer(done?: boolean) {
             render();
           }
         });
+        if (inThread) {
+          void refetchSent(inThread);
+        }
       }
       toast('sent.');
       if (draft.draftUid && B.deleteDraft) {
         B.deleteDraft(draft.draftUid).catch(() => {});
       }
     } catch (e) {
-      toast(`not sent: ${(e as Error).message || e}`);
       change(() => {
-        unshow();
-        draft.sent = false;
-        S.composer = draft;
+        toast(stop(`not sent: ${(e as Error).message || e}.`));
         render();
       });
     }
   }, SET().undoSeconds * 1000);
-  M.undo.push({ send: timer, draft, unshow });
+  M.undo.push({ send: timer, stop });
   if (SET().undoSeconds) {
     toast(['sending… ', 'Z', ' undo'], SET().undoSeconds * 1000);
   }
   if ((done === true || SET().sendAndDone) && inThread) {
     void act('done', [inThread], true);
   }
+}
+
+/** a reply or mail that didn't go out, back where you'd look for it: its box if you're still in that conversation,
+ * else that conversation's draft (a reply) or C (a new mail); saved to Drafts as leaving it would */
+function keepUnsent(draft: Composer, inThread: Conv | null, said: string): ToastMsg {
+  draft.sent = false;
+  if (S.screen === 'thread' && S.open && inThread && keyOf(S.open) === keyOf(inThread) && !S.composer) {
+    S.composer = draft;
+    return said;
+  }
+  void saveDraftNow(draft);
+  if (inThread) {
+    S.replyDrafts = plus(S.replyDrafts, keyOf(inThread), draft);
+    return `${said} reply kept as draft.`;
+  }
+  M.draft = draft;
+  return [`${said} draft kept. `, 'C', ' resume.'];
 }
 
 // Send later: kept here and sent by the app when it's due (the app has to be open then).

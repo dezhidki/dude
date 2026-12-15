@@ -6,6 +6,7 @@ import { onSettled } from 'solid-js';
 import type { Answer, Backend, CalDetail, EventInput, Invite, Repeat, ShowAs } from '../api.ts';
 import { everyText, isEvery, occurrences, parseEvery, type Series, strayDate, whenText } from '../repeat.ts';
 import { dropsRoom, sameRoom } from '../rooms.ts';
+import type { EventMails } from '../todos.ts';
 import { addDays, dayEnd, dayKey, dayStart, parseWhen, snapDay } from '../when.ts';
 import { act } from './actions.ts';
 import { leaveCompose, meAddr, stashReply } from './compose.ts';
@@ -264,6 +265,9 @@ export async function createSeries(ev: EventInput & { repeat: Repeat }): Promise
 
 const sent = (n: number) => (n ? ` ${n} invite${n > 1 ? 's' : ''} sent.` : '');
 
+/** an open event can take mail: not a whole series (the mail is one date's), nor a new event while it repeats */
+export const takesMail = (f?: EventForm | null) => !!f && f.kind !== 'series' && (!!f.id || !isEvery(f.when));
+
 export function closeEvent() {
   S.eventForm = null;
   M.invFor = null;
@@ -271,6 +275,13 @@ export function closeEvent() {
     S.pane = M.paneBefore || S.pane;
   }
   render();
+}
+
+// the mail held on a new event, kept under its id now it has one (dude only: no B.cal*)
+function keepMails(id: string, f: EventForm) {
+  if (f.mails?.length) {
+    LS.set('eventMails', { ...LS.get<EventMails>('eventMails', {}), [id]: f.mails });
+  }
 }
 
 export async function saveEvent() {
@@ -389,7 +400,8 @@ async function saveNew(ev: EventInput & { id: string }, f: EventForm) {
   if (st?.connected) {
     render();
     try {
-      await B.calCreate(f.room ? { ...ev, room: f.room } : ev);
+      const made = await B.calCreate(f.room ? { ...ev, room: f.room } : ev);
+      keepMails(made.id, f);
       void ensureCalDay(true);
       toast(`event in calendar.${sent(ev.guests.length)}`);
       return;
@@ -403,6 +415,7 @@ async function saveNew(ev: EventInput & { id: string }, f: EventForm) {
     }
   }
   LS.set('events', [...events(), ev]);
+  keepMails(ev.id, f);
   render();
   try {
     await B.invite(ev);

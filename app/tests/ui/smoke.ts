@@ -23,6 +23,52 @@ const TEAM = `[...document.querySelectorAll('.cal-chip')].find((c) => c.textCont
 // the week shown isn't today's: Edit Series didn't send it to the series' first date
 const AWAY = `if (document.querySelector('.wk-dh.today')) throw new Error('week went to the first date')`;
 
+// Attach with the file picker stubbed: it picks `file`
+const PICK = (file: string) =>
+  `const click = HTMLInputElement.prototype.click; HTMLInputElement.prototype.click = function () { HTMLInputElement.prototype.click = click; const d = new DataTransfer(); d.items.add(new File(['plan'], '${file}', { type: 'text/plain' })); this.files = d.files; this.onchange(); }; __run('attach-files')`;
+// a reply to the conversation's first mail with the file `file`
+const attachFile = (n: string, file: string): [string, string, string?, number?] => [
+  `${n} attach`,
+  `__run('reply', { text: 'Plan attached.', target: __S.msgs[0].id }); ${PICK(file)}`,
+  '.cfile',
+  300,
+];
+// that reply, sent at once (no undo wait)
+const replyWithFile = (n: string, file: string): [string, string, string?, number?][] => [
+  attachFile(n, file),
+  [
+    `${n} send`,
+    `const set = localStorage.getItem('dude:settings'); localStorage.setItem('dude:settings', JSON.stringify({ ...JSON.parse(set), undoSeconds: 0 })); __run('send'); return new Promise((r) => setTimeout(r, 100)).then(() => { localStorage.setItem('dude:settings', set); if (__toast() !== 'sent.') throw new Error('toast: ' + __toast()); })`,
+    undefined,
+    200,
+  ],
+];
+// send with a 1 s undo wait, then the js `then` while it waits
+const SEND_1S = (then: string) =>
+  `const set = localStorage.getItem('dude:settings'); localStorage.setItem('dude:settings', JSON.stringify({ ...JSON.parse(set), undoSeconds: 1 })); __run('send'); localStorage.setItem('dude:settings', set); ${then}`;
+// the open conversation's file chip by name, clicked
+const FILE = (name: string) =>
+  `[...document.querySelectorAll('.att')].find((a) => a.textContent.includes('${name}')).click()`;
+const ROOM = `[...document.querySelectorAll('.row')].find((r) => r.textContent.includes('Room booking')).click()`;
+const OTHER = `[...document.querySelectorAll('.row')].find((r) => !r.textContent.includes('Room booking')).click()`;
+// from another mail back to Room booking: the reply that didn't go out is its draft, text and file, and no copy of it shows
+const backToDraft = (n: string, file: string): [string, string, string?, number?][] => [
+  [`${n} leave`, `document.activeElement?.blur(); __key('Escape')`, '.row', 300],
+  [`${n} room`, ROOM, '.draftrow', 500],
+  [
+    `${n} kept`,
+    `if ([...document.querySelectorAll('.att')].some((a) => a.textContent.includes('${file}')) || [...document.querySelectorAll('.msg .dt')].some((d) => d.textContent === 'Sending…')) throw new Error('a copy of it shows'); if (!document.querySelector('.draftrow').textContent.includes('Plan attached.')) throw new Error('draft row: ' + document.querySelector('.draftrow').textContent); document.activeElement?.blur(); __key('r')`,
+    '[data-c="text"]',
+    300,
+  ],
+  [
+    `${n} kept file`,
+    `if (!__val('[data-c="text"]').startsWith('Plan attached.') || !document.querySelector('.cfile')?.textContent.includes('${file}')) throw new Error('reply: ' + __val('[data-c="text"]')); __key('D', { ctrlKey: true, shiftKey: true })`,
+    undefined,
+    300,
+  ],
+];
+
 // [what, js run in the page, a selector that must then be there, ms to wait first (or until the selector shows, if it wasn't there before)]
 const STEPS: [string, string, string?, number?][] = [
   ['sign-in screen', '0', '[data-a="start"]'],
@@ -441,15 +487,67 @@ const STEPS: [string, string, string?, number?][] = [
     undefined,
     300,
   ],
-  // a new event has no id: no row, no command, no key
-  ['ev mail new', `document.activeElement?.blur(); __key('b')`, '[data-e="title"]', 300],
+  // a new event holds its mail until it is saved: same row, key and picker; Esc drops it; a repeating one takes none
   [
-    'ev mail new none',
-    `if (document.querySelector('.evform .tb-mail, .evform [data-a="attach-mail"]')) throw new Error('mail row on a new event'); __key('M', { ctrlKey: true, shiftKey: true }); if (document.querySelector('.cmd input')) throw new Error('picker on a new event'); return __cmd('Attach Mail to Event').then(() => { throw new Error('offered on a new event'); }, (e) => { if (e.message !== 'no palette row Attach Mail to Event') throw e; })`,
-    undefined,
+    'ev mail new',
+    `document.activeElement?.blur(); window.__k0 = localStorage.getItem('dude:eventMails'); __key('b')`,
+    '[data-e="title"]',
+    300,
+  ],
+  [
+    'ev mail new type',
+    `__type('[data-e="title"]', 'Held mail'); document.activeElement.blur(); __key('M', { ctrlKey: true, shiftKey: true })`,
+    '.cmd input',
     200,
   ],
-  ['ev mail new close', `__key('Escape'); document.activeElement.blur(); __key('Escape')`, undefined, 300],
+  ['ev mail new pick', `window.__subj = __S.threads[0].subject; __key('Enter')`, '.evform .tb-mail', 300],
+  [
+    'ev mail new row',
+    `if (__toast() !== 'mail on event.') throw new Error('toast: ' + __toast()); if (document.querySelector('.evform .tb-mail span').textContent !== __subj) throw new Error('row: ' + document.querySelector('.evform .tb-mail').textContent); if (localStorage.getItem('dude:eventMails') !== __k0) throw new Error('stored before save'); if (__calWrites.length !== __w0) throw new Error('wrote to the calendar: ' + __calWrites)`,
+  ],
+  ['ev mail new go', `__click('.evform .tb-mail')`, '.msg', 500],
+  ['ev mail new back', `__key('Escape')`, '.evform .tb-mail', 300],
+  [
+    'ev mail new kept',
+    `if (__S.screen !== 'calendar' || __val('[data-e="title"]') !== 'Held mail') throw new Error('back on ' + __S.screen + ' ' + __val('[data-e="title"]')); __type('[data-e="when"]', 'every day 15.00'); if (document.querySelector('.evform .tb-mail, .evform [data-a="attach-mail"]')) throw new Error('mail row on a repeating event'); __type('[data-e="when"]', '')`,
+    '.evform .tb-mail',
+    200,
+  ],
+  ['ev mail new save', `document.activeElement.blur(); __key('Enter', { ctrlKey: true })`, undefined, 700],
+  [
+    'ev mail new saved',
+    `const c = [...document.querySelectorAll('.cal-ev')].find((x) => x.textContent.includes('Held mail')); if (!c?.querySelector('[aria-label="has mail"]')) throw new Error('no mark on the saved event'); if (__calWrites.length !== __w0 + 1) throw new Error('writes: ' + __calWrites); c.click()`,
+    '.evform .tb-mail',
+    300,
+  ],
+  [
+    'ev mail new saved row',
+    `if (document.querySelector('.evform .tb-mail span').textContent !== __subj) throw new Error('row: ' + document.querySelector('.evform .tb-mail').textContent); __click('.evform [data-rmmail]'); document.activeElement.blur(); __key('Escape')`,
+    undefined,
+    300,
+  ],
+  ['ev mail new esc', `__key('b')`, '[data-e="title"]', 300],
+  [
+    'ev mail new esc pick',
+    `document.activeElement.blur(); window.__k1 = localStorage.getItem('dude:eventMails'); __key('M', { ctrlKey: true, shiftKey: true })`,
+    '.cmd input',
+    200,
+  ],
+  ['ev mail new esc held', `__key('Enter')`, '.evform .tb-mail', 300],
+  ['ev mail new esc rm', `__click('.evform [data-rmmail]')`, undefined, 200],
+  [
+    'ev mail new esc rm gone',
+    `if (document.querySelector('.evform .tb-mail')) throw new Error('held mail still there'); if (!document.querySelector('.evform [data-a="attach-mail"]')) throw new Error('no attach button'); __key('M', { ctrlKey: true, shiftKey: true })`,
+    '.cmd input',
+    200,
+  ],
+  ['ev mail new esc again', `__key('Enter')`, '.evform .tb-mail', 300],
+  [
+    'ev mail new esc close',
+    `document.activeElement.blur(); __key('Escape'); if (document.querySelector('.evform')) throw new Error('form open'); if (localStorage.getItem('dude:eventMails') !== __k1) throw new Error('stored on Esc')`,
+    undefined,
+    300,
+  ],
   // beside the mail list: Esc from the event's mail comes back to the list with the day pane on the event
   ['ev mail list', `__key('1')`, undefined, 400],
   [
@@ -1773,6 +1871,136 @@ const STEPS: [string, string, string?, number?][] = [
   [
     'ev calls same',
     `const t0 = new Date(__day(1) + 'T00:00').getTime(), id = __evId('Probe ev'); const got = JSON.stringify(__evCalls, (_, v) => (typeof v === 'number' && v > 1e12 ? v - t0 : v === id ? 'ID' : typeof v === 'string' && /^ev\\d+$/.test(v) ? 'EV' : v)); if (got !== ${JSON.stringify(EV_CALLS)}) throw new Error(got)`,
+  ],
+  // a file on a reply you sent opens from the server's copy (uid 901 on), which the backend here keeps once
+  // __via says how it comes: in the conversation as Gmail gives it, or from Sent by reply chain as other servers do
+  [
+    'sent file setup',
+    `document.activeElement?.blur(); __key('Escape'); __key('g'); __key('i'); window.__sent = []; window.__file = null; window.__was = { send: __B.send, thread: __B.thread }; const copies = () => __sent.map((m, i) => ({ id: String(901 + i), uid: 901 + i, folder: 'sent', messageId: m.messageId, subject: m.subject, date: Date.now(), from: { name: 'You', address: 'you@example.edu' }, to: [], text: m.text, attachments: m.files.map((f) => ({ filename: f.name, type: f.type, size: f.size })) })); __B.send = (m) => (window.__sendFails ? Promise.reject(new Error('server said no')) : __was.send(m).then((r) => (__sent.push(m), r))); __B.thread = (t, o) => __was.thread(t, o).then((got) => (window.__via === 'thread' ? [...got, ...copies()] : got)); __B.related = async () => (window.__via === 'related' ? copies() : []); __B.attachment = async (folder, uid, name, index, mode) => ((window.__file = { folder, uid, name, mode }), { name })`,
+    '.row',
+    400,
+  ],
+  ['sent file open', ROOM, '.msg', 500],
+  ...replyWithFile('sent file', 'plan-a.txt'),
+  // no server copy here yet: the chip says so and where it opens, and asks nothing of the backend
+  [
+    'sent file not yet',
+    `${FILE('plan-a')}; if (__toast() !== 'this copy no open. once sent, open it from Sent.' || __file) throw new Error('toast: ' + __toast())`,
+    undefined,
+    0,
+  ],
+  // the server has it now: open again, the copy kept from before gives way to the server's
+  ['sent file leave', `window.__via = 'thread'; __key('Escape')`, '.row', 300],
+  ['sent file back', ROOM, '.msg', 500],
+  [
+    'sent file opens',
+    `${FILE('plan-a')}; if (__file?.uid !== 901 || __file.folder !== 'sent') throw new Error('file: ' + JSON.stringify(__file) + ', toast: ' + __toast()); window.__via = 'related'`,
+    undefined,
+    0,
+  ],
+  // the server has it as the send ends: its copy comes in without leaving the conversation
+  ...replyWithFile('sent file again', 'plan-b.txt'),
+  [
+    'sent file opens at once',
+    `${FILE('plan-b')}; if (__file?.uid !== 902 || __file.folder !== 'sent') throw new Error('file: ' + JSON.stringify(__file) + ', toast: ' + __toast()); window.__via = 'thread'`,
+    undefined,
+    0,
+  ],
+  // Gmail: the copy comes in the conversation as the send ends. Before, in the undo wait, the chip's words hold too
+  attachFile('sent file gmail', 'plan-c.txt'),
+  [
+    'sent file pending',
+    SEND_1S(
+      `window.__file = null; ${FILE('plan-c')}; if (__toast() !== 'this copy no open. once sent, open it from Sent.' || __file) throw new Error('toast: ' + __toast())`,
+    ),
+    undefined,
+    1400,
+  ],
+  [
+    'sent file gmail opens',
+    `${FILE('plan-c')}; if (__file?.uid !== 903 || __file.folder !== 'sent') throw new Error('file: ' + JSON.stringify(__file) + ', toast: ' + __toast())`,
+    undefined,
+    0,
+  ],
+  // Done, then opened from Done while the server leaves the replies out (a failed look in Sent): no copy kept
+  // from before the server had them comes back, its file would not open
+  ['sent file done', `window.__via = ''; document.activeElement?.blur(); __key('e')`, '.row', 500],
+  ['sent file done list', `__key('g'); __key('e')`, '.row', 500],
+  ['sent file done open', ROOM, '.msg', 500],
+  [
+    'sent file not kept',
+    `if ([...document.querySelectorAll('.att')].some((a) => a.textContent.includes('plan-'))) throw new Error('a copy from before came back')`,
+    undefined,
+    0,
+  ],
+  // a send that fails after you left: the reply is kept as that conversation's draft, through opening another mail
+  attachFile('sent file fails', 'plan-d.txt'),
+  [
+    'sent file fails send',
+    SEND_1S(
+      `window.__sendFails = true; document.activeElement?.blur(); __key('Escape'); return __until(() => __toast().startsWith('not sent'), 3000)`,
+    ),
+    '.row',
+    1500,
+  ],
+  [
+    'sent file fails other',
+    `window.__sendFails = false; const t = __toast(); ${OTHER}; if (t !== 'not sent: server said no. reply kept as draft.') throw new Error('toast: ' + t)`,
+    '.msg',
+    500,
+  ],
+  ...backToDraft('sent file fails', 'plan-d'),
+  // Z after you left: the same
+  attachFile('sent file undo', 'plan-e.txt'),
+  [
+    'sent file undo send',
+    SEND_1S(
+      `document.activeElement?.blur(); __key('Escape'); __key('z'); if (__toast() !== 'send stop. reply kept as draft.') throw new Error('toast: ' + __toast())`,
+    ),
+    '.row',
+    300,
+  ],
+  ['sent file undo other', OTHER, '.msg', 500],
+  ...backToDraft('sent file undo', 'plan-e'),
+  // a new mail whose send fails: C brings it back, file and all, after opening another mail
+  [
+    'sent file new',
+    `document.activeElement?.blur(); __key('Escape'); __run('compose', { to: ['maya.lindqvist@example.edu'], subject: 'Plan', text: 'Plan attached.' }); ${PICK('plan-f.txt')}`,
+    '.cfile',
+    300,
+  ],
+  [
+    'sent file new send',
+    SEND_1S(`window.__sendFails = true; return __until(() => __toast().startsWith('not sent'), 3000)`),
+    '.row',
+    1500,
+  ],
+  [
+    'sent file new other',
+    `window.__sendFails = false; const t = __toast(); ${OTHER}; if (!t.startsWith('not sent: server said no. draft kept.')) throw new Error('toast: ' + t)`,
+    '.msg',
+    500,
+  ],
+  ['sent file new back', `document.activeElement?.blur(); __key('c')`, '[data-c="text"]', 300],
+  [
+    'sent file new kept',
+    `if (!__val('[data-c="text"]').startsWith('Plan attached.') || __val('[data-c="subject"]') !== 'Plan' || !document.querySelector('.cfile')?.textContent.includes('plan-f')) throw new Error('mail: ' + __val('[data-c="text"]')); __key('D', { ctrlKey: true, shiftKey: true })`,
+    undefined,
+    300,
+  ],
+  // a search row in INBOX whose file is on your reply in Sent: the file opens from Sent, uid and all
+  [
+    'sent file search',
+    `document.activeElement?.blur(); __key('Escape'); __was.search = __B.search; __B.search = (q, o) => __was.search(q, o).then((r) => r.map((t) => (t.subject.includes('Room booking') ? { ...t, folder: 'inbox', atts: [{ name: 'plan-a.txt', type: 'text/plain', size: 4, uid: 57, folder: 'sent' }] } : t))); __key('/')`,
+    '.sq',
+    300,
+  ],
+  ['sent file search run', `__type('.sq', 'room booking'); __key('Enter')`, '.row .rchip', 500],
+  [
+    'sent file search opens',
+    `[...document.querySelectorAll('.rchip')].find((c) => c.textContent.includes('plan-a')).click(); if (__file?.uid !== 57 || __file.folder !== 'sent') throw new Error('file: ' + JSON.stringify(__file)); __key('Escape'); Object.assign(__B, __was); delete __B.related; delete __B.attachment`,
+    undefined,
+    400,
   ],
 ];
 

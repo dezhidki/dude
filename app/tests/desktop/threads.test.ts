@@ -74,4 +74,22 @@ assert.strictEqual(dup[0].subject, 'Re: Hello');
 assert.strictEqual(dup[0].snippet, 'reply');
 assert.strictEqual(dup[0].from.name, 'Me');
 
+// a file keeps its own mail's folder: the row is in INBOX, your reply with the file in Sent
+const file = (name: string, uid: number) => ({ name, type: 'text/plain', size: 4, uid });
+const split = groupAcross(
+  [
+    { ...m(4000, '<a@x>', ''), folder: 'INBOX', atts: [file('agenda.txt', 4000)] },
+    { ...m(57, '<b@x>', 'In-Reply-To: <a@x>'), folder: 'Sent', atts: [file('plan-a.txt', 57)] },
+  ],
+  rank,
+);
+assert.strictEqual(split[0].folder, 'INBOX');
+assert.deepStrictEqual(
+  split[0].atts?.map((a) => [a.name, a.folder, a.uid]),
+  [
+    ['agenda.txt', 'INBOX', 4000],
+    ['plan-a.txt', 'Sent', 57],
+  ],
+);
+
 console.log('threads ok');

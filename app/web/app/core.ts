@@ -137,6 +137,8 @@ export interface EventForm {
   series?: string;
   /** the form changes the whole series: when as loaded; elsewhere: a rule every … can't say, kept as repeat */
   whole?: { whenWas: string; elsewhere: boolean; repeat?: Repeat };
+  /** a new event's mail, held here until it is saved (an event that exists keeps its mail under its id) */
+  mails?: TodoMail[];
 }
 
 /** a todo open in the right pane: what's typed, and the day it had (orig) when it was opened */
@@ -247,7 +249,7 @@ export interface State {
 /** a step Z takes back: a triage action, a send still waiting, a reminder, or the todos before a change */
 export type Undo =
   | { action: Action | undefined; threads: Conv[]; reload: boolean }
-  | { send: ReturnType<typeof setTimeout>; draft: Composer; unshow: () => void }
+  | { send: ReturnType<typeof setTimeout>; stop: (said: string) => ToastMsg }
   | { snooze: string[] }
   | { todos: Todo[] };
 
@@ -641,8 +643,12 @@ export async function openFile(
   index: number,
   mode: 'open' | 'save',
 ) {
-  if (!B.attachment || !folder || !uid) {
+  if (!B.attachment) {
     toast('demo. no real file.');
+    return;
+  }
+  if (!folder || !uid) {
+    toast('this copy no open. once sent, open it from Sent.'); // dude's copy of your mail, maybe still sending: the server's may never come here (Gmail splits off a new subject)
     return;
   }
   if (mode === 'open' && /\.(pdf|png|jpe?g|gif|webp|bmp)$/i.test(name)) {

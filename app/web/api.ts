@@ -46,6 +46,8 @@ export interface FileInfo {
   type: string;
   size: number;
   uid?: number;
+  /** the folder of the mail it's on, when that isn't the row's (a search row spans folders) */
+  folder?: string;
 }
 
 /** a conversation in a folder list */

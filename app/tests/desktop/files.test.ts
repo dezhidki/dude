@@ -87,4 +87,45 @@ assert.strictEqual(got('run.exe', pdf, 'save'), 'run.exe');
 assert.deepStrictEqual(fs.readdirSync(dir).sort(), ['_CON.txt', 'a (1).pdf', 'a (2).pdf', 'a.pdf', 'run.exe']);
 assert.strictEqual(fs.statSync(path.join(dir, 'a.pdf')).mode & 0o777, 0o600);
 fs.rmSync(dir, { recursive: true });
+
+// a mail attached to the mail is one file, the way the mail opens it (mailparser names it `attachment`), not the files inside it
+const fw = {
+  childNodes: [
+    { type: 'text/plain' },
+    {
+      type: 'message/rfc822',
+      size: 300,
+      disposition: 'attachment',
+      envelope: { subject: 'inner' },
+      childNodes: [
+        {
+          type: 'multipart/mixed',
+          childNodes: [
+            { type: 'text/plain' },
+            {
+              type: 'application/pdf',
+              disposition: 'attachment',
+              dispositionParameters: { filename: 'inner.pdf' },
+            },
+          ],
+        },
+      ],
+    },
+  ],
+} as Part;
+assert.deepStrictEqual(
+  filesIn(fw, 5).map((a) => [a.name, a.type, a.size]),
+  [['attachment', 'message/rfc822', 300]],
+);
+// as mailparser reads them: an attached mail with no disposition is one file too; one shown inline gives its files
+const fwAs = (disposition?: string) =>
+  ({ childNodes: [{ type: 'text/plain' }, { ...fw.childNodes?.[1], disposition }] }) as Part;
+assert.deepStrictEqual(
+  filesIn(fwAs(undefined), 5).map((a) => a.name),
+  ['attachment'],
+);
+assert.deepStrictEqual(
+  filesIn(fwAs('inline'), 5).map((a) => a.name),
+  ['inner.pdf'],
+);
 console.log('files ok');

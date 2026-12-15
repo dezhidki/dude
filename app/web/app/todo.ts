@@ -261,6 +261,11 @@ export function attachMail(t: Thread) {
   } else if (e?.id) {
     LS.set('eventMails', withEventMail(LS.get<EventMails>('eventMails', {}), e.id, mailRef(snapshot(t)))); // dude only: no B.cal*
     toast('mail on event.');
+  } else if (e) {
+    if (!e.mails?.some((m) => m.id === t.id)) {
+      e.mails = [...(e.mails ?? []), mailRef(snapshot(t))]; // held until it is saved
+    }
+    toast('mail on event.');
   }
 }
 

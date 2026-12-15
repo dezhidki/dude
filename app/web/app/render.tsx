@@ -549,7 +549,7 @@ function Row(props: { v: Conv[]; i: number }) {
                   title={`open ${a.name}`}
                   onClick={on((e) => {
                     e.stopPropagation();
-                    void openFile(t().folder, a.uid, a.name, 0, 'open');
+                    void openFile(a.folder || t().folder, a.uid, a.name, 0, 'open');
                   })}
                 >
                   <span class={['att-type', `t-${fileBits(a.name, a.type).kind}`]}>{fileBits(a.name, a.type).ext}</span>
