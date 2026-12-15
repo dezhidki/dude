@@ -2,10 +2,9 @@
 
 import { onSettled } from 'solid-js';
 import type { Action } from '../api.ts';
-import { unRemind } from './commands.ts';
 import { leaveCompose } from './compose.ts';
 import { B, type Conv, change, LS, M, type Mail1, minus, plus, root, S, toast } from './core.ts';
-import { allSplits, current, load, readIndex, visible } from './data.ts';
+import { allSplits, current, load, readIndex, unRemind, visible } from './data.ts';
 import { goto } from './folders.ts';
 import { searchSuggest } from './people.ts';
 import { render } from './render.tsx';

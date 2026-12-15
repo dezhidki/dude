@@ -314,3 +314,10 @@ export function autoClear<T extends Thread>(list: T[]): T[] {
     return !b && !m;
   });
 }
+
+/** the reminders with these keys dropped, so they show in the inbox again */
+export function unRemind(keys: string[]) {
+  setSnoozes(keys, null);
+  toast('remind gone.');
+  return load(S.view, true);
+}

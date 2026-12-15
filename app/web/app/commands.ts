@@ -95,7 +95,7 @@ import {
   setTheme,
   toast,
 } from './core.ts';
-import { current, load, setSnoozes, snoozes, visible } from './data.ts';
+import { current, load, snoozes, unRemind, visible } from './data.ts';
 import { boxOf, fileTo, goto, openFolderPick } from './folders.ts';
 import { openCmd, openMenu, render, renderLayer } from './render.tsx';
 import { openSettings, SET, setSetting, sigBlock } from './settings.tsx';
@@ -1609,13 +1609,6 @@ export function selectAll(fromHere: boolean) {
   });
   render();
   toast(`${S.picked.size} picked.`);
-}
-
-/** the reminders with these keys dropped, so they show in the inbox again */
-export function unRemind(keys: string[]) {
-  setSnoozes(keys, null);
-  toast('remind gone.');
-  return load(S.view, true);
 }
 
 // Muted conversations and blocked senders are cleared out of the inbox whenever it loads.
