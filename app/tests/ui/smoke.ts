@@ -2012,9 +2012,10 @@ const STEPS: [string, string, string?, number?][] = [
     undefined,
     0,
   ],
+  // the first Esc shuts the words the empty box lists, the second leaves the search
   [
     'search reply esc',
-    `document.activeElement?.blur(); __key('r'); document.activeElement?.blur(); __key('/'); __key('Escape'); return __until(() => __S.screen === 'thread' && document.querySelector('.draftrow')?.textContent.includes('Plan S.'))`,
+    `document.activeElement?.blur(); __key('r'); document.activeElement?.blur(); __key('/'); __key('Escape'); __key('Escape'); return __until(() => __S.screen === 'thread' && document.querySelector('.draftrow')?.textContent.includes('Plan S.'))`,
     undefined,
     0,
   ],
