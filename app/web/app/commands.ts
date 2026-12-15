@@ -53,6 +53,7 @@ import {
   whenChanged,
 } from './calendar.ts';
 import {
+  discardComposer,
   filesLoading,
   focusComposer,
   meAddr,
@@ -61,7 +62,10 @@ import {
   scheduleDraftSave,
   sendComposer,
   sendLater,
+  showBcc,
+  showCc,
   startCompose,
+  toggleRta,
   whenOptions,
 } from './compose.ts';
 import {
@@ -98,7 +102,6 @@ import {
   VIEWS,
 } from './core.ts';
 import { addSplit, current, customSplits, load, removeSplit, snoozes, visible } from './data.ts';
-import { ACTIONS } from './events.ts';
 import { openCmd, openMenu, render, renderLayer } from './render.tsx';
 import { openSettings, SET, setSetting, sigBlock } from './settings.tsx';
 import {
@@ -123,11 +126,14 @@ import {
   labels,
   moveTodo,
   newTodo,
+  newTodoHere,
   openForm,
   openTodo,
   saveTodo,
   shown,
   todoFormOf,
+  todoFromEvent,
+  todoFromMail,
   todos,
   toggleEvDone,
   toggleTodo,
@@ -651,7 +657,7 @@ export const COMMANDS: Command[] = [
     inputs: schema({ ...TD, mail: ref('mail', 'a conversation to keep on the todo') }, ['title']),
     run: (v) => {
       if (!v) {
-        return ACTIONS['new-todo']();
+        return newTodoHere();
       }
       const day = v.day ? todoDay(v.day as string) : dayKey(now()),
         refs = v.mail === undefined ? [] : [mailRef(snapshot(mailOf(v.mail)))],
@@ -673,7 +679,7 @@ export const COMMANDS: Command[] = [
     k: ['D'],
     a: ['new todo', 'add todo', 'task'],
     when: anyThread,
-    run: () => ACTIONS.todo(),
+    run: () => todoFromMail(),
   },
   {
     id: 'attach-mail-to-todo',
@@ -940,7 +946,7 @@ export const COMMANDS: Command[] = [
       if (v) {
         needComposer();
       }
-      return ACTIONS.discard();
+      return discardComposer();
     },
   },
   ...FOLDERS.filter((f) => f.key).map(goTo),
@@ -1356,13 +1362,13 @@ export const COMMANDS: Command[] = [
     inputs: schema({ on: bool('true: replies go to everyone on the mail') }, ['on']),
     run: (v) => {
       if (!v) {
-        return ACTIONS.rta();
+        return toggleRta();
       }
       const c = needComposer();
       if (v.on && !c.rta && c.bcc?.trim()) {
         throw new Error('rta no go with bcc. empty bcc first.');
       }
-      return !!c.rta === v.on ? undefined : ACTIONS.rta();
+      return !!c.rta === v.on ? undefined : toggleRta();
     },
   },
   {
@@ -1372,7 +1378,7 @@ export const COMMANDS: Command[] = [
     a: ['add cc'],
     when: () => !!S.composer,
     inputs: schema({ cc: ADDRS }, ['cc']),
-    run: (v) => (v ? setField('cc', addrs(v.cc)) : ACTIONS.showcc()),
+    run: (v) => (v ? setField('cc', addrs(v.cc)) : showCc()),
   },
   {
     id: 'change-bcc',
@@ -1383,7 +1389,7 @@ export const COMMANDS: Command[] = [
     inputs: schema({ bcc: ADDRS }, ['bcc']),
     run: (v) => {
       if (!v) {
-        return ACTIONS.showbcc();
+        return showBcc();
       }
       const bcc = addrs(v.bcc);
       if (bcc && needComposer().rta) {
@@ -1505,7 +1511,7 @@ export const COMMANDS: Command[] = [
     t: 'Make Todo from Event',
     a: ['task'],
     when: () => !!S.eventForm,
-    run: () => ACTIONS['event-todo'](),
+    run: () => todoFromEvent(),
   },
   {
     id: 'save-todo',

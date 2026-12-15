@@ -28,8 +28,9 @@ import {
 } from '../todos.ts';
 import { addDays, dayKey, dayStart, keyDay } from '../when.ts';
 import { undo } from './actions.ts';
-import { calToday, closeEvent, goCal, goMail, leaveMail, openEvent, weekMove } from './calendar.ts';
+import { calToday, closeEvent, eventTimes, goCal, goMail, leaveMail, openEvent, weekMove } from './calendar.ts';
 import { B, type CalItem, type Conv, LS, M, now, root, S, type TodoForm, toast } from './core.ts';
+import { current } from './data.ts';
 import { ACTIONS } from './events.ts';
 import { openCmd, render } from './render.tsx';
 import { openThread } from './thread.ts';
@@ -154,6 +155,26 @@ export function openTodo(id: string) {
   S.todoSel = id;
   S.boardDay = t.day;
   openForm(todoFormOf(t));
+}
+
+// a todo in the pane: D and the board's + open one on the focused day (null: someday), else today
+export const newTodoHere = () => newTodo(S.boardDay === undefined ? dayKey(now()) : S.boardDay);
+
+// D on a mail: a todo with it (the one open, else the one picked in the list); no mail, a new todo
+export function todoFromMail() {
+  const t = S.screen === 'thread' ? S.open : current();
+  if (t) {
+    todoFromThread(t);
+  } else {
+    newTodo(dayKey(now()));
+  }
+}
+
+export function todoFromEvent() {
+  const f = S.eventForm;
+  if (f) {
+    newTodo(dayKey(eventTimes(f).start), { title: f.title });
+  }
 }
 
 /** a new todo for that day (null: someday); one for a day gone by is for today */
@@ -413,7 +434,7 @@ export function boardKey(e: KeyboardEvent): boolean {
       }
       return true;
     case 'd':
-      ACTIONS['new-todo']();
+      newTodoHere();
       return true;
     case 'e':
     case 'x':

@@ -14,7 +14,6 @@ import {
   dayMove,
   deleteEvent,
   eventDialog,
-  eventTimes,
   goCal,
   goMail,
   saveEvent,
@@ -34,7 +33,7 @@ import {
   snippetPick,
 } from './commands.ts';
 import {
-  dropComposer,
+  discardComposer,
   focusComposer,
   focusNow,
   leaveCompose,
@@ -43,9 +42,12 @@ import {
   resumeDraft,
   scheduleDraftSave,
   sendComposer,
+  showBcc,
+  showCc,
   startCompose,
+  toggleRta,
 } from './compose.ts';
-import { B, change, errText, FOLDERS, isGmail, LS, M, now, openFile, root, S, setBackend, toast } from './core.ts';
+import { B, change, errText, FOLDERS, isGmail, LS, M, openFile, root, S, setBackend, toast } from './core.ts';
 import { current, load, readIndex } from './data.ts';
 import { closeSugg, roomSuggest, searchSuggest, showSuggest, suggest, takeSugg } from './people.ts';
 import {
@@ -70,10 +72,12 @@ import {
   deleteTodo,
   goBoard,
   newTodo,
+  newTodoHere,
   quickAdd,
   saveTodo,
   todoFormKey,
-  todoFromThread,
+  todoFromEvent,
+  todoFromMail,
 } from './todo.ts';
 
 async function signIn(provider: Exclude<Provider, 'demo'>) {
@@ -188,39 +192,9 @@ export const ACTIONS = {
   done: () => toggleDone(),
   remind: () => openWhen('remind'),
   later: () => openWhen('later'),
-  showcc: () => {
-    if (!S.composer) {
-      return;
-    }
-    S.composer.showCc = true;
-    render();
-    focusComposer('cc');
-  },
-  showbcc: () => {
-    if (!S.composer) {
-      return;
-    }
-    if (S.composer.rta) {
-      toast('bcc no go with rta. rta off first.');
-      return;
-    }
-    S.composer.showBcc = true;
-    render();
-    focusComposer('bcc');
-  },
-  rta: () => {
-    if (!S.composer) {
-      return;
-    }
-    if (!S.composer.rta && (S.composer.bcc || '').trim()) {
-      toast('rta no go with bcc. empty bcc first.');
-      return;
-    }
-    S.composer.rta = !S.composer.rta;
-    toast(S.composer.rta ? 'replies go to all.' : 'replies go to you.');
-    scheduleDraftSave();
-    render();
-  },
+  showcc: () => showCc(),
+  showbcc: () => showBcc(),
+  rta: () => toggleRta(),
   attach: () => attachFiles(),
   'cal-connect': () => connectCalendar(),
   'file-close': () => closeLayer(),
@@ -242,14 +216,7 @@ export const ACTIONS = {
   forward: () => startCompose('forward'),
   event: () => eventDialog(),
   send: () => sendComposer(),
-  discard: () => {
-    if (S.screen === 'compose') {
-      leaveCompose(true);
-    } else {
-      dropComposer();
-      render();
-    }
-  },
+  discard: () => discardComposer(),
   'day-prev': () => dayMove(-1),
   'day-next': () => dayMove(1),
   'day-today': () => {
@@ -271,8 +238,7 @@ export const ACTIONS = {
     renderLayer();
   },
   'save-event': () => saveEvent(),
-  // a todo in the pane: D and the board's + open one on the focused day (null: someday), else today
-  'new-todo': () => newTodo(S.boardDay === undefined ? dayKey(now()) : S.boardDay),
+  'new-todo': () => newTodoHere(),
   'save-todo': () => saveTodo(),
   'close-todo': () => closeTodo(),
   'delete-todo': () => {
@@ -280,22 +246,9 @@ export const ACTIONS = {
       deleteTodo(S.todoForm.id);
     }
   },
-  // D on a mail: a todo with it (the one open, else the one picked in the list); no mail, a new todo
-  todo: () => {
-    const t = S.screen === 'thread' ? S.open : current();
-    if (t) {
-      todoFromThread(t);
-    } else {
-      newTodo(dayKey(now()));
-    }
-  },
+  todo: () => todoFromMail(),
   'attach-mail': () => openCmd('attach'),
-  'event-todo': () => {
-    const f = S.eventForm;
-    if (f) {
-      newTodo(dayKey(eventTimes(f).start), { title: f.title });
-    }
-  },
+  'event-todo': () => todoFromEvent(),
 } satisfies Record<string, () => unknown>;
 
 function onInput(e: Event) {

@@ -333,6 +333,52 @@ export function focusComposer(f: string) {
   onSettled(() => focusNow(f));
 }
 
+export function showCc() {
+  if (!S.composer) {
+    return;
+  }
+  S.composer.showCc = true;
+  render();
+  focusComposer('cc');
+}
+
+export function showBcc() {
+  if (!S.composer) {
+    return;
+  }
+  if (S.composer.rta) {
+    toast('bcc no go with rta. rta off first.');
+    return;
+  }
+  S.composer.showBcc = true;
+  render();
+  focusComposer('bcc');
+}
+
+export function toggleRta() {
+  if (!S.composer) {
+    return;
+  }
+  if (!S.composer.rta && (S.composer.bcc || '').trim()) {
+    toast('rta no go with bcc. empty bcc first.');
+    return;
+  }
+  S.composer.rta = !S.composer.rta;
+  toast(S.composer.rta ? 'replies go to all.' : 'replies go to you.');
+  scheduleDraftSave();
+  render();
+}
+
+// Discard Draft: a new message is left with nothing kept; a reply or forward is thrown away
+export function discardComposer() {
+  if (S.screen === 'compose') {
+    leaveCompose(true);
+  } else {
+    dropComposer();
+    render();
+  }
+}
+
 // the quote as it first stands in the box
 function quoteText(c: Composer) {
   const m = c.quoteOf;
