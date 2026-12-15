@@ -292,6 +292,10 @@ const STEPS: [string, string, string?, number?][] = [
   ['search recent tab closed', `if (__S.search) throw new Error('Esc left the search open')`],
   ['compose', `__key('c')`, '[data-c="to"]', 300],
   ['tips compose', `__tips()`],
+  [
+    'compose row cue',
+    `const c = getComputedStyle(document.querySelector('[data-c="to"]').closest('.crow').querySelector(':scope > b')).color; if (document.activeElement !== document.querySelector('[data-c="to"]') || c !== __brand()) throw new Error('To ' + c + ', not ' + __brand())`,
+  ],
   ['compose subject', `__type('[data-c="subject"]', 'hi')`],
   ['compose tab', `__key('Tab')`, undefined, 100],
   [
@@ -542,6 +546,11 @@ const STEPS: [string, string, string?, number?][] = [
   ],
   ['new event', `__key('b')`, '[data-e="title"]', 300],
   ['tips event form', `__tips()`],
+  // a field with no ring shows where the caret is: its row's icon lights up
+  [
+    'event row cue',
+    `const i = document.querySelector('[data-e="when"]'); i.focus(); const c = getComputedStyle(i.closest('.evrow').querySelector(':scope > span')).color; __focus('[data-e="title"]'); if (c !== __brand()) throw new Error('when row icon ' + c + ', not ' + __brand())`,
+  ],
   ['event when', `__type('[data-e="when"]', 'dec 9 - dec 11')`, '.evparsed', 300],
   [
     'event all day',
@@ -2347,6 +2356,15 @@ window.__click = (sel) => {
   const el = document.querySelector(sel);
   if (!el) throw new Error('no ' + sel);
   el.click();
+};
+// the theme's --brand as a computed colour
+window.__brand = () => {
+  const t = document.createElement('i');
+  t.style.color = 'var(--brand)';
+  document.body.append(t);
+  const c = getComputedStyle(t).color;
+  t.remove();
+  return c;
 };
 // every key a tooltip or a key cap shows is a command's (or a plain key's): its title's own when it has one
 window.__tips = () => {

@@ -215,6 +215,9 @@ textarea {
   border-radius: 2px;
   font-family: var(--mono);
 }
+.signin-more input:focus {
+  border-color: var(--brand);
+}
 .signin-more button {
   height: 42px;
   background: transparent;
@@ -1721,6 +1724,11 @@ textarea {
 .etitle:focus-visible,
 .evrow input:focus-visible {
   outline: none;
+}
+/* those fields' cue: the row's icon or name lights up, as the caret's field */
+.evrow:focus-within > span:first-child,
+.crow:focus-within > b {
+  color: var(--brand);
 }
 
 /* ---------- attached files ---------- */
