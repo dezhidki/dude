@@ -2161,6 +2161,20 @@ const STEPS: [string, string, string?, number?][] = [
     '.row',
     0,
   ],
+  // a send on the wire when you sign out, and it fails: the next account gets none of it; back on its account it comes
+  // back for C, with word that it may not have gone
+  [
+    'sign out cut',
+    `window.__me = __S.account.email; window.__acc = __B.accounts; window.__send1 = __B.send; window.__wire = 0; window.__failed = false; __B.send = () => (__wire++, new Promise((_, no) => setTimeout(() => { __failed = true; no(new Error('no network')); }, 300))); __run('compose', { to: ['maya.lindqvist@example.edu'], subject: 'Mail H', text: 'Mail H.' }); ${SEND_0}; return __until(() => __wire === 1).then(() => { __B.accounts = async () => [{ ...(await __acc.call(__B))[0], email: 'other@example.edu' }]; return __run('sign-out'); }).then(() => ${DEMO_IN}).then(() => __until(() => __S.account?.email === 'other@example.edu' && !!document.querySelector('.row'))).then(() => __until(() => __failed)).then(() => { document.activeElement?.blur(); __key('c'); const v = __val('[data-c="text"]') || '', t = __toast(); __key('Escape'); if (v.includes('Mail H') || /not sent|kept/.test(t)) throw new Error('the next account got it: ' + [v.split('\\n')[0], t]); })`,
+    '.row',
+    0,
+  ],
+  [
+    'sign out cut back',
+    `__B.accounts = __acc; __B.send = __send1; return Promise.resolve(__run('sign-out')).then(() => ${DEMO_IN}).then(() => __until(() => __toast() === 'maybe not sent. check Sent. C resume.')).then(() => { __key('c'); const v = __val('[data-c="text"]') || ''; __key('D', { ctrlKey: true, shiftKey: true }); if (!v.startsWith('Mail H.')) throw new Error('C gave: ' + v); })`,
+    '.row',
+    0,
+  ],
   // a calendar change that fails because the calendar's login is gone says so, and the mail's login bar stays away
   [
     'cal login',
