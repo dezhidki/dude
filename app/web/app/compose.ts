@@ -561,8 +561,8 @@ function keepUnsent(draft: Composer, inThread: Conv | null, said: string): Toast
 /** a mail keepForLater keeps for the account's next start. sent: a send that didn't go, or that the quit may have cut */
 type KeptMail = { c: Composer; sent?: 'no' | 'maybe' };
 
-/** Quitting or signing out: a send waiting out its undo goes now, what's being written is kept, and every kept mail is
- * saved to Drafts and kept here for this account's next start (keptBack). Resolves when that's done */
+/** Quitting or signing out: a send waiting out its undo goes now, what's being written is kept, the saves to Drafts on
+ * their way land, and every kept mail is kept here for this account's next start (keptBack). Resolves when that's done */
 export async function keepForLater() {
   if (!S.account) {
     return;
@@ -587,7 +587,7 @@ export async function keepForLater() {
     try {
       LS.set(k, snapshot(list));
     } catch {
-      // ponytail: too big for localStorage with its files; kept without them (the copy in Drafts has them)
+      // ponytail: too big for localStorage with its files; kept without them (a copy saved in Drafts has them)
       LS.set(k, snapshot(list.map((x) => ({ ...x, c: { ...x.c, files: undefined, quoteOf: undefined } }))));
     }
   };
