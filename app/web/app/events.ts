@@ -430,16 +430,16 @@ function onKey(e: KeyboardEvent) {
   if (S.eventForm) {
     if (mod && k === 'Enter') {
       e.preventDefault();
-      if (!S.eventForm.readOnly) {
+      if (S.eventForm.kind !== 'theirs') {
         void saveEvent();
       }
-    } else if (mod && e.shiftKey && k.toLowerCase() === 'm' && S.eventForm.id && !S.eventForm.whole) {
+    } else if (mod && e.shiftKey && k.toLowerCase() === 'm' && S.eventForm.id && S.eventForm.kind !== 'series') {
       e.preventDefault();
       openCmd('attach'); // a new event has no id to keep the mail under, a series' date's mail is not the series'
     } else if (k === 'Escape') {
       e.preventDefault();
       closeEvent();
-    } else if (S.eventForm.readOnly && !typing(tgt) && ['y', 'm', 'n'].includes(k)) {
+    } else if (S.eventForm.kind === 'theirs' && !typing(tgt) && ['y', 'm', 'n'].includes(k)) {
       e.preventDefault();
       void answerEvent(({ y: 'yes', m: 'maybe', n: 'no' } as Record<string, Answer>)[k] as Answer);
     }

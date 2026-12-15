@@ -374,7 +374,7 @@ function everyWhen(repeat: Repeat, first: Omit<Series, 'repeat'>): string {
     throw new Error('series of long events no go.');
   }
   // what saving would only toast, thrown: say an until before the first date
-  const no = seriesRefusal({ title: '', guests: '', where: '', notes: '', when });
+  const no = seriesRefusal({ kind: 'new', title: '', guests: '', where: '', notes: '', when });
   if (no) {
     throw new Error(no);
   }
@@ -637,6 +637,7 @@ const TABLE = table([
         s = spanOf(v),
         showAs = showAsOf(v) ?? 'busy';
       S.eventForm = {
+        kind: 'new',
         title: v.title,
         guests: addrs(v.guests),
         when: rule ? everyWhen(rule, s) : '', // every …: saveEvent makes the series, with the form's toasts and refusals
@@ -717,7 +718,7 @@ const TABLE = table([
     id: 'attach-mail-to-event',
     t: 'Attach Mail to Event',
     k: ['Ctrl', 'Shift', 'M'],
-    when: () => !!S.eventForm?.id && !S.eventForm.whole && !S.todoForm,
+    when: () => !!S.eventForm?.id && S.eventForm.kind !== 'series' && !S.todoForm,
     run: () => openCmd('attach'),
   },
   takes({
@@ -808,7 +809,7 @@ const TABLE = table([
     marked: true,
     t: 'Delete Event',
     a: ['remove event', 'cancel event'],
-    when: () => !!(S.eventForm?.id && !S.eventForm.readOnly),
+    when: () => !!S.eventForm?.id && S.eventForm.kind !== 'theirs',
     inputs: schema({ target: ref('event', 'the event') }, ['target']),
     run: (v) => {
       if (v) {
@@ -822,7 +823,7 @@ const TABLE = table([
     marked: guestsMarked,
     t: 'Edit Series',
     a: ['change series', 'repeat', 'recurring'],
-    when: () => !!(S.eventForm?.series && !S.eventForm.whole && !S.eventForm.readOnly),
+    when: () => !!S.eventForm?.series && S.eventForm.kind !== 'series' && S.eventForm.kind !== 'theirs',
     inputs: schema({ target: ref('event', 'any date of the series'), ...EV, repeat: REPEAT }, ['target']),
     run: (v) => {
       if (!v) {
@@ -838,7 +839,7 @@ const TABLE = table([
       return openSeries().then(() =>
         change(() => {
           const f = S.eventForm;
-          if (!f?.whole || f.id !== x.id) {
+          if (f?.kind !== 'series' || f.id !== x.id) {
             throw new Error('series no load.');
           }
           // from the series' own first date: given only a start, it keeps its length
@@ -860,7 +861,7 @@ const TABLE = table([
     marked: true,
     t: 'Delete Series',
     a: ['remove series', 'cancel series', 'recurring'],
-    when: () => !!(S.eventForm?.series && !S.eventForm.readOnly),
+    when: () => !!S.eventForm?.series && S.eventForm.kind !== 'theirs',
     inputs: schema({ target: ref('event', 'any date of the series') }, ['target']),
     run: (v) => {
       if (v) {
@@ -1052,7 +1053,7 @@ const TABLE = table([
       t: `RSVP Event: ${w}`,
       k: [w.charAt(0)],
       a: ['invite', ...al],
-      when: () => !!S.eventForm?.readOnly,
+      when: () => S.eventForm?.kind === 'theirs',
       inputs: schema({ target: ref('event', 'an event you are invited to') }, ['target']),
       run: (v) => {
         if (v) {
@@ -1466,7 +1467,7 @@ const TABLE = table([
     late: true,
     t: 'Save Event',
     k: [MOD, 'Enter'],
-    when: () => !!S.eventForm && !S.eventForm.readOnly,
+    when: () => !!S.eventForm && S.eventForm.kind !== 'theirs',
     run: () => saveEvent(),
   },
   {

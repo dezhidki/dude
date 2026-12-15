@@ -34,7 +34,7 @@ export function roomSuggest(el: HTMLInputElement) {
     roomFree.clear();
     lastAsk = '';
   }
-  if (!f || (f.id && !f.server) || (f.room && el.value === f.room.name)) {
+  if (!f || f.kind === 'local' || (f.room && el.value === f.room.name)) {
     return closeSugg(); // an event kept here books nothing; a room just taken: its name is the text
   }
   // per account and calendar link: a list asked before Connect Calendar is empty

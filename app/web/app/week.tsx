@@ -101,7 +101,7 @@ export function dayEvents(t: number): CalItem[] {
       x.end > t &&
       !x.cancelled &&
       (declined || x.response !== 'Decline') &&
-      !(f?.id && !f.readOnly && x.id === f.id && S.screen !== 'board'), // the week draws it where it's going
+      !(f?.id && f.kind !== 'theirs' && x.id === f.id && S.screen !== 'board'), // the week draws it where it's going
   );
 }
 
@@ -168,7 +168,7 @@ const pos = (t: number, a: number, b: number) =>
 function Blocks(props: { t: number; list: CalItem[] }) {
   const ft = () => {
     const f = S.eventForm;
-    return f && !f.readOnly ? eventTimes(f) : null;
+    return f && f.kind !== 'theirs' ? eventTimes(f) : null;
   };
   const d = () => ft() as ReturnType<typeof eventTimes>; // read only where ft() is set
   return (
@@ -526,7 +526,7 @@ export function MailRow(props: { mails: TodoMail[]; open: (m: TodoMail) => unkno
 // the mail on an open event, kept in dude: not for a whole series (the mail is one date's), nor a new event
 const EvMail = () => (
   <>
-    {S.eventForm?.id && !S.eventForm.whole ? (
+    {S.eventForm?.id && S.eventForm.kind !== 'series' ? (
       <MailRow
         mails={eventMails(S.eventForm.id)}
         open={openEventMail}
@@ -552,7 +552,7 @@ function EvForm() {
   const f = (): Partial<EventForm> => S.eventForm || {};
   return (
     <>
-      {f().readOnly ? (
+      {f().kind === 'theirs' ? (
         <div class={['evform evview', { fresh: !!f().fresh }]}>
           <div class="etitle-ro">{f().title}</div>
           <div class="evline">
@@ -649,7 +649,7 @@ function EvForm() {
 
 const EvBtns = () => (
   <>
-    {S.eventForm?.readOnly ? (
+    {S.eventForm?.kind === 'theirs' ? (
       <div class="evbtns">
         <button data-a="cancel-event" onClick={press('cancel-event')}>
           close

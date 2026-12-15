@@ -104,8 +104,9 @@ export type CalItem = CalEvent & {
 };
 
 export interface EventForm {
+  /** new; kept here (local); in the linked calendar (server); someone else's meeting there (theirs); a whole series there */
+  kind: 'new' | 'local' | 'server' | 'theirs' | 'series';
   id?: string;
-  server?: boolean;
   title: string;
   guests: string;
   when: string;
@@ -117,7 +118,6 @@ export interface EventForm {
   showAs?: ShowAs;
   organizer?: string;
   response?: string;
-  readOnly?: boolean;
   said?: string;
   /** just opened ('drawn' once drawn: the title gets focus once) */
   fresh?: boolean | 'drawn';

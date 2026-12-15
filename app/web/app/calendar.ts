@@ -153,6 +153,7 @@ export function eventDialog(at: { start?: number; end?: number } = {}) {
   }
   S.todoForm = null; // one form in the pane at a time
   S.eventForm = {
+    kind: 'new',
     title: t ? t.subject.replace(/^((re|fwd?|vs|aw|sv):\s*)+/i, '') : '',
     guests: [...guests].join(', '),
     when: '',
@@ -175,13 +176,9 @@ export function eventDialog(at: { start?: number; end?: number } = {}) {
 
 // When the event is: the typed time, else the next half hour; 30 minutes unless a length is typed.
 // "every …" is a series: its first time, and repeat.
-export function eventTimes(f: EventForm): {
-  ok: boolean;
-  start: number;
-  end: number;
-  allDay: boolean;
-  repeat?: Repeat;
-} {
+type Times = { ok: boolean; start: number; end: number; allDay: boolean; repeat?: Repeat };
+
+export function eventTimes(f: EventForm): Times {
   const kept = f.whole?.repeat;
   if (kept && f.start != null && !whenChanged(f)) {
     // Edit Series on a rule every … can't say: its first time and its rule, as loaded
@@ -225,7 +222,7 @@ export const whenChanged = (f: EventForm) => !!f.whole && f.when.trim() !== f.wh
 
 /** the day the view follows while the form is open: what's typed, or null to stay */
 export function formDay(f: EventForm): number | null {
-  if (f.whole && !whenChanged(f)) {
+  if (f.kind === 'series' && !whenChanged(f)) {
     return null; // Edit Series as loaded: the date it was opened from stays, not the series' first
   }
   const t = eventTimes(f);
@@ -234,7 +231,7 @@ export function formDay(f: EventForm): number | null {
 
 /** why the form's "every …" can't be saved as a series, or '': the line under when and the toast on save */
 export function seriesRefusal(f: EventForm): string {
-  if (f.whole) {
+  if (f.kind === 'series') {
     if (!whenChanged(f)) {
       return ''; // as loaded: the rule stays
     }
@@ -322,60 +319,74 @@ export async function saveEvent() {
     S.pane = 'calendar';
     LS.set('pane', S.pane);
   }
-  if (tm.repeat && !f.whole) {
-    render();
-    try {
-      await createSeries({ ...ev, repeat: tm.repeat, ...(f.room ? { room: f.room } : {}) });
-      void ensureCalDay(true);
-      const r = tm.repeat,
-        n = noEnd(r) ? 0 : occurrences(tm as Series, Infinity, lastDay()).length;
-      toast(
-        `series in calendar. ${noEnd(r) ? 'no end.' : `${n} ${n === 1 ? 'time' : 'times'}.`}${sent(ev.guests.length)}`,
-      );
-    } catch (e) {
-      toast(`series fail: ${errText(e)}`, 8000);
-      change(() => {
-        S.eventForm = { ...f }; // back as typed
-      });
-    }
-    return;
+  if (tm.repeat && f.kind !== 'series') {
+    return saveNewSeries(ev, tm.repeat, tm, f);
   }
-  if (f.id) {
-    // a change to an event that exists
-    if (!f.server) {
-      LS.set(
-        'events',
-        events().map((x) => (x.id === f.id ? { ...x, ...ev, id: x.id } : x)),
-      );
-      toast('event changed.');
-      return render();
-    }
-    render();
-    const upd = {
-      ...ev,
-      notes: f.loaded || f.notesTouched ? ev.notes : undefined, // never loaded (slow or failed): the server keeps its notes
-      guests: f.guestsTouched ? ev.guests : undefined,
-      attendees: f.attendees,
-      room: roomChanged ? (f.room ?? null) : undefined,
-    };
-    try {
-      if (f.whole) {
-        // its time and rule only when the when text changed: a title or the like keeps the single-date changes
-        const { id: _, start, end, allDay, ...keep } = upd;
-        await B.calUpdateSeries(f.id, whenChanged(f) ? { ...keep, start, end, allDay, repeat: tm.repeat } : keep);
-      } else {
-        await B.calUpdate(f.id, upd);
-      }
-      toast(f.whole ? 'series changed.' : 'event changed.');
-    } catch (e) {
-      toast(`change fail: ${errText(e)}`, 8000);
-    }
-    reloadCal();
-    return;
+  if (f.kind === 'new') {
+    return saveNew(ev, f);
   }
+  return f.kind === 'local' ? saveLocal(ev, f) : saveServer(ev, tm, f, roomChanged);
+}
+
+/** an event given every …: a new series in the linked calendar */
+async function saveNewSeries(ev: EventInput, repeat: Repeat, tm: Times, f: EventForm) {
+  render();
+  try {
+    await createSeries({ ...ev, repeat, ...(f.room ? { room: f.room } : {}) });
+    void ensureCalDay(true);
+    const n = noEnd(repeat) ? 0 : occurrences(tm as Series, Infinity, lastDay()).length;
+    toast(
+      `series in calendar. ${noEnd(repeat) ? 'no end.' : `${n} ${n === 1 ? 'time' : 'times'}.`}${sent(ev.guests.length)}`,
+    );
+  } catch (e) {
+    toast(`series fail: ${errText(e)}`, 8000);
+    change(() => {
+      S.eventForm = { ...f }; // back as typed
+    });
+  }
+}
+
+/** a change to an event kept here */
+function saveLocal(ev: EventInput, f: EventForm) {
+  LS.set(
+    'events',
+    events().map((x) => (x.id === f.id ? { ...x, ...ev, id: x.id } : x)),
+  );
+  toast('event changed.');
+  render();
+}
+
+/** a change to an event in the linked calendar, or to the whole series */
+async function saveServer(ev: EventInput, tm: Times, f: EventForm, roomChanged: boolean) {
+  render();
+  const upd = {
+    ...ev,
+    notes: f.loaded || f.notesTouched ? ev.notes : undefined, // never loaded (slow or failed): the server keeps its notes
+    guests: f.guestsTouched ? ev.guests : undefined,
+    attendees: f.attendees,
+    room: roomChanged ? (f.room ?? null) : undefined,
+  };
+  const id = f.id as string,
+    whole = f.kind === 'series';
+  try {
+    if (whole) {
+      // its time and rule only when the when text changed: a title or the like keeps the single-date changes
+      const { id: _, start, end, allDay, ...keep } = upd;
+      await B.calUpdateSeries(id, whenChanged(f) ? { ...keep, start, end, allDay, repeat: tm.repeat } : keep);
+    } else {
+      await B.calUpdate(id, upd);
+    }
+    toast(whole ? 'series changed.' : 'event changed.');
+  } catch (e) {
+    toast(`change fail: ${errText(e)}`, 8000);
+  }
+  reloadCal();
+}
+
+/** a new event: into the linked calendar, which sends the invitations; else kept here, and invited by mail */
+async function saveNew(ev: EventInput & { id: string }, f: EventForm) {
   const st = await calStatus();
   if (st?.connected) {
-    // straight into your real calendar; the calendar service sends the invitations
     render();
     try {
       await B.calCreate(f.room ? { ...ev, room: f.room } : ev);
@@ -439,8 +450,8 @@ export const theirs = (x: CalItem) => !!(x.server && x.isMeeting && !x.isOrganiz
 /** the form for an event as the loaded list has it: what openEvent opens, and a plan step's change or delete */
 export function formFor(x: CalItem): EventForm {
   return {
+    kind: theirs(x) ? 'theirs' : x.server ? 'server' : 'local',
     id: x.id,
-    server: !!x.server,
     series: x.series,
     title: x.title,
     when: '',
@@ -453,7 +464,6 @@ export function formFor(x: CalItem): EventForm {
     guests: (x.guests || []).join(', '),
     organizer: x.organizer || '',
     response: x.response,
-    readOnly: theirs(x),
     said: RESP[x.response ?? ''] || '',
     fresh: true,
   };
@@ -521,7 +531,7 @@ function fillDetail(f: EventForm, d: CalDetail, readOnly: boolean, whereAt: stri
 // Edit Series: the form changes the whole series the open date belongs to, its rule as every … text.
 export async function openSeries() {
   const f = S.eventForm;
-  if (!f?.id || !f.series || f.whole || f.readOnly) {
+  if (!f?.id || !f.series || f.kind === 'series' || f.kind === 'theirs') {
     return;
   }
   const { id, series } = f,
@@ -538,8 +548,8 @@ export async function openSeries() {
     const every = s.repeat && everyText({ ...s, repeat: s.repeat });
     const when = every || whenText(s); // a rule every … can't say: its first time, and the rule stays as it is
     S.eventForm = {
+      kind: 'series',
       id,
-      server: true,
       series,
       whole: { whenWas: when, elsewhere: !every, repeat: (!every && s.repeat) || undefined },
       title: s.title === '(no title)' ? '' : s.title, // the server's stand-in for none: never saved as the title
@@ -558,13 +568,13 @@ export async function openSeries() {
 }
 
 // Delete Event; whole: Delete Series, every date of the open date's series (Edit Series' delete button too).
-export async function deleteEvent(whole = !!S.eventForm?.whole) {
+export async function deleteEvent(whole = S.eventForm?.kind === 'series') {
   const f = S.eventForm;
-  if (!f?.id || f.readOnly || (whole && !f.series)) {
+  if (!f?.id || f.kind === 'theirs' || (whole && !f.series)) {
     return;
   }
   S.eventForm = null;
-  if (!f.server) {
+  if (f.kind === 'local') {
     LS.set(
       'events',
       events().filter((x) => x.id !== f.id),
@@ -598,7 +608,7 @@ const SAID: Record<Answer, string> = { yes: 'going.', maybe: 'maybe.', no: 'not 
 
 export async function answerEvent(ans: Answer) {
   const f = S.eventForm;
-  if (!f?.readOnly) {
+  if (f?.kind !== 'theirs') {
     return;
   }
   const before = f.said;
