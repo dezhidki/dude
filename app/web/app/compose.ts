@@ -300,11 +300,11 @@ export function resumeDraft(i: number) {
   focusComposer('text');
 }
 
-// Leaving a new message keeps it as a draft (C brings it back); an empty one is dropped.
+// Leaving a new message keeps it as a draft (C brings it back); an empty one is dropped, its saved copy too.
 export function leaveCompose(discard?: boolean) {
-  if (discard) {
+  if (discard || blankDraft(S.composer)) {
     discardDraft(S.composer);
-  } else if (S.composer && !blankDraft(S.composer)) {
+  } else if (S.composer) {
     const under = S.composer === cycled && M.drafts.length > 0;
     if (under) {
       M.drafts.unshift(S.composer);
