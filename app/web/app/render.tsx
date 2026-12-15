@@ -7,10 +7,9 @@ import { createMemo, createRenderEffect, createSignal, For, onCleanup, onSettled
 import type { Answer, Invite as Inv, Person } from '../api.ts';
 import { type Ed, mountEditor, nl } from '../editor.ts';
 import { dayWord } from '../todos.ts';
-import { dayStart } from '../when.ts';
 import { runSearch } from './actions.ts';
 import { Board, TodoPane } from './board.tsx';
-import { answerInvite, ensureCalDay, formDay, invOf, meetingOf, readInvites, rsvpOf } from './calendar.ts';
+import { answerInvite, ensureCalDay, formDay, invOf, meetingOf, readInvites, rsvpOf, showTime } from './calendar.ts';
 import { ensureFolders, goto, gotoFolder, MOD, type Row as PaletteRow, paletteItems } from './commands.ts';
 import { meAddr, resumeDraft, scheduleDraftSave, scheduled, startCompose } from './compose.ts';
 import {
@@ -49,7 +48,7 @@ import { niceName, takeSugg } from './people.ts';
 import { openSettings, Settings, SettingsPane } from './settings.tsx';
 import { alwaysImages, imagesFrom, imagesOff, imagesOn, openThread, showImages, toggleMsg } from './thread.ts';
 import { goBoard, openTodo, todosOf } from './todo.ts';
-import { CalSide, DayPane, Week } from './week.tsx';
+import { CalSide, DayPane, HPX, Week } from './week.tsx';
 
 /** a line of the folder menu */
 interface MenuItem {
@@ -294,8 +293,7 @@ export function render() {
       const v = invOf();
       if (v) {
         M.invFor = S.open.id;
-        S.calDay = dayStart(v.start as number);
-        M.calScroll = Math.max(0, (new Date(v.start as number).getHours() - 1) * 44);
+        showTime(v.start as number);
       }
     }
     if (S.menu) {
@@ -321,7 +319,7 @@ function calScrollSetup() {
   if (!cb) {
     return;
   }
-  cb.scrollTop = M.calScroll ?? Math.max(0, (new Date().getHours() - 2) * 44);
+  cb.scrollTop = M.calScroll ?? Math.max(0, (new Date().getHours() - 2) * HPX);
   if (cb.scrollTop) {
     M.calScroll = cb.scrollTop; // where it ended up (the hours may not reach that far)
   }
@@ -1074,9 +1072,7 @@ function Invite(props: { i: number }) {
                 if (!inv) {
                   return;
                 }
-                const start = inv.start as number;
-                S.calDay = dayStart(start);
-                M.calScroll = Math.max(0, (new Date(start).getHours() - 1) * 44);
+                showTime(inv.start as number);
                 render();
               })}
             >

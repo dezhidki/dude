@@ -689,6 +689,12 @@ export function goMail() {
   render();
 }
 
+/** the calendar on t's day, scrolled to an hour before t (an invitation's start) */
+export function showTime(t: number) {
+  S.calDay = dayStart(t);
+  M.calScroll = Math.max(0, (new Date(t).getHours() - 1) * HPX);
+}
+
 export function weekMove(n: number) {
   S.calDay = addDays(weekStartOf(S.calDay), 7 * n);
   S.mmMonth = null;
