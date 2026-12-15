@@ -58,6 +58,13 @@ const OPEN_DRAFT = (text: string) =>
   `__key('g'); __key('d'); return __until(() => [...document.querySelectorAll('.row')].find((r) => r.textContent.includes('${text}'))).then((r) => { r.click(); return __until(() => __val('[data-c="text"]')?.startsWith('${text}')); })`;
 // send at once (no undo wait), done once the toast says so
 const SEND_NOW = `const set = localStorage.getItem('dude:settings'); localStorage.setItem('dude:settings', JSON.stringify({ ...JSON.parse(set), undoSeconds: 0 })); __run('send'); localStorage.setItem('dude:settings', set); return __until(() => __toast() === 'sent.')`;
+// from the sign-in screen into the demo
+const DEMO_IN = `__until(() => !!document.querySelector('[data-a="start"]')).then(() => { __click('[data-a="start"]'); return __until(() => !!document.querySelector('[data-a="demo"]')); }).then(() => __click('[data-a="demo"]'))`;
+// send with a 60 s undo wait (it waits), or with none (it goes at once)
+const SEND_60 = `{ const set = localStorage.getItem('dude:settings'); localStorage.setItem('dude:settings', JSON.stringify({ ...JSON.parse(set), undoSeconds: 60 })); __run('send'); localStorage.setItem('dude:settings', set); }`;
+const SEND_0 = `{ const set = localStorage.getItem('dude:settings'); localStorage.setItem('dude:settings', JSON.stringify({ ...JSON.parse(set), undoSeconds: 0 })); __run('send'); localStorage.setItem('dude:settings', set); }`;
+// Room booking's replies in Drafts come with it, as other servers give them
+const RELATED = `__B.related = async (t) => (t.subject.includes('Room booking') ? [...__drafts].filter(([, m]) => m.subject.startsWith('Re: ')).map(([u, m]) => ({ id: 'dr' + u, uid: u, folder: 'drafts', draft: true, subject: m.subject, messageId: m.messageId, date: Date.now(), from: { name: 'You', address: 'you@example.edu' }, to: [{ name: '', address: m.to }], text: m.text, attachments: [] })) : [])`;
 // what Drafts holds: each mail's first line
 const IN_DRAFTS = `[...__drafts.values()].map((m) => m.text.split('\\n')[0]).sort().join(', ')`;
 const OTHER = `[...document.querySelectorAll('.row')].find((r) => !r.textContent.includes('Room booking')).click()`;
@@ -2084,7 +2091,8 @@ const STEPS: [string, string, string?, number?][] = [
   ],
   // Sign Out: what's kept (a mail for C, a conversation's reply) stays with its account. The next account's C gives none
   // of it, its conversations show no draft of it, and no save or delete of it reaches that account. Signed in again,
-  // the first account gets them back for C, with what earlier steps kept
+  // the first account finds them in Drafts (the reply its conversation's draft), and C gives back only what earlier
+  // steps kept that Drafts lacks
   [
     'sign out',
     `__drafts.clear(); window.__me = __S.account.email; window.__wrong = []; const save = __B.saveDraft, del = __B.deleteDraft; __B.saveDraft = (m) => { if (__S.account?.email !== __me) __wrong.push('save ' + m.text); return save(m); }; __B.deleteDraft = (u, k) => { if (__S.account?.email !== __me) __wrong.push('delete ' + u); return del(u, k); }; document.activeElement?.blur(); __key('Escape'); __key('g'); __key('a'); return __until(() => ${LISTED}).then(() => { __run('compose', { to: ['maya.lindqvist@example.edu'], subject: 'Mail K', text: 'Mail K.' }); document.activeElement?.blur(); __key('Escape'); ${ROOM}; return __until(() => __S.open?.subject.includes('Room booking') && __S.msgs.length > 0); }).then(() => { __run('reply', { text: 'Plan K.', target: __S.msgs[0].id }); document.activeElement?.blur(); __key('Escape'); return __until(() => __drafts.size === 2); }).then(() => { window.__acc = __B.accounts; __B.accounts = async () => [{ ...(await __acc.call(__B))[0], email: 'other@example.edu' }]; return __run('sign-out'); }).then(() => { return __until(() => !!document.querySelector('[data-a="start"]')).then(() => { __click('[data-a="start"]'); return __until(() => !!document.querySelector('[data-a="demo"]')); }).then(() => __click('[data-a="demo"]')); }).then(() => __until(() => __S.account?.email === 'other@example.edu' && !!document.querySelector('.row'))).then(() => { __key('g'); __key('a'); return __until(() => ${LISTED}); })`,
@@ -2099,35 +2107,58 @@ const STEPS: [string, string, string?, number?][] = [
   ],
   [
     'sign out back',
-    `document.activeElement?.blur(); __key('Escape'); __B.accounts = __acc; let n = 0; return __run('sign-out').then(() => { n = JSON.parse(localStorage.getItem('dude:kept:' + __me) || '[]').length; return __until(() => !!document.querySelector('[data-a="start"]')).then(() => { __click('[data-a="start"]'); return __until(() => !!document.querySelector('[data-a="demo"]')); }).then(() => __click('[data-a="demo"]')); }).then(() => __until(() => __S.account?.email === __me && !!document.querySelector('.row'))).then(() => { const said = __toast(), got = []; for (let i = 0; i < n; i++) { __key('c'); got.push((__val('[data-c="text"]') || '').split('\\n')[0]); __key('D', { ctrlKey: true, shiftKey: true }); } if (!got.includes('Mail K.') || !got.includes('Plan K.')) throw new Error('C gave: ' + got); if (said !== n + ' kept. C resume.') throw new Error('toast: ' + said + ' for ' + n); if (__wrong.length) throw new Error('to other@example.edu: ' + __wrong); })`,
+    `document.activeElement?.blur(); __key('Escape'); __B.accounts = __acc; let n = 0; return __run('sign-out').then(() => { n = JSON.parse(localStorage.getItem('dude:kept:' + __me) || '[]').length; return ${DEMO_IN}; }).then(() => __until(() => __S.account?.email === __me && !!document.querySelector('.row'))).then(() => n && __until(() => __toast().endsWith('C resume.'))).then(() => { const got = []; for (let i = 0; i < n; i++) { __key('c'); got.push((__val('[data-c="text"]') || '').split('\\n')[0]); __key('D', { ctrlKey: true, shiftKey: true }); } if (got.some((v) => /Mail K|Plan K/.test(v))) throw new Error('C gave what Drafts has: ' + got); if (__wrong.length) throw new Error('to other@example.edu: ' + __wrong); ${RELATED}; __key('g'); __key('a'); return __until(() => ${LISTED}); }).then(() => { ${ROOM}; return __until(() => document.querySelector('.draftrow')?.textContent.includes('Plan K.')).catch(() => { throw new Error('no draft row Plan K; Drafts: ' + ${IN_DRAFTS}); }); }).then(() => { document.activeElement?.blur(); __key('Escape'); __key('g'); __key('d'); return __until(() => [...document.querySelectorAll('.row')].some((r) => r.textContent.includes('Mail K'))); })`,
     undefined,
     0,
   ],
-  // quit while a send waits out its undo: it goes at once, and the quit waits for it
+  // quit while two sends wait out their undo: neither goes. At the next start the one never saved comes back for C, with
+  // word of why; the one whose copy left Drafts meanwhile (sent from the phone) doesn't, then or after another restart
   [
-    'quit send',
-    `if (!window.__quit) throw new Error('nothing runs at quit'); document.activeElement?.blur(); __key('Escape'); window.__sent = []; const send = __B.send; __B.send = (m) => (__sent.push(m.text.split('\\n')[0]), send.call(__B, m)); const set = localStorage.getItem('dude:settings'); localStorage.setItem('dude:settings', JSON.stringify({ ...JSON.parse(set), undoSeconds: 60 })); __run('compose', { to: ['maya.lindqvist@example.edu'], subject: 'Mail Q', text: 'Mail Q.' }); __run('send'); localStorage.setItem('dude:settings', set); if (__sent.length) throw new Error('sent before the quit'); return __quit().then(() => { if (__sent.join() !== 'Mail Q.') throw new Error('sent: ' + __sent); })`,
+    'quit wait',
+    `document.activeElement?.blur(); __key('Escape'); delete __B.related; __drafts.clear(); localStorage.setItem('smoke:wire', '[]'); window.__send0 = __B.send; __B.send = (m) => (localStorage.setItem('smoke:wire', JSON.stringify([...JSON.parse(localStorage.getItem('smoke:wire')), m.subject])), __send0.call(__B, m)); __run('compose', { to: ['maya.lindqvist@example.edu'], subject: 'Mail V', text: 'Mail V.' }); __key('Escape'); return __until(() => __drafts.size === 1).then(() => { __key('c'); ${SEND_60}; __run('compose', { to: ['maya.lindqvist@example.edu'], subject: 'Mail Q', text: 'Mail Q.' }); ${SEND_60}; if (__S.composer || JSON.parse(localStorage.getItem('smoke:wire')).length) throw new Error('not waiting'); })`,
     undefined,
     0,
   ],
-  // a send that can't go at the quit, and a mail kept for C: both come back at the next start, with word of the one not sent
+  ['quit wait gone', 'location.reload()', undefined, 0],
   [
-    'quit kept',
-    `__B.send = async () => { throw new Error('no network'); }; __run('compose', { to: ['maya.lindqvist@example.edu'], subject: 'Mail K2', text: 'Mail K2.' }); document.activeElement?.blur(); __key('Escape'); const set = localStorage.getItem('dude:settings'); localStorage.setItem('dude:settings', JSON.stringify({ ...JSON.parse(set), undoSeconds: 60 })); __run('compose', { to: ['maya.lindqvist@example.edu'], subject: 'Mail R', text: 'Mail R.' }); __run('send'); localStorage.setItem('dude:settings', set); return __quit()`,
-    undefined,
-    0,
-  ],
-  ['quit gone', 'location.reload()', undefined, 0],
-  [
-    'quit back',
-    `return __until(() => !!document.querySelector('[data-a="start"]')).then(() => { __click('[data-a="start"]'); return __until(() => !!document.querySelector('[data-a="demo"]')); }).then(() => { __click('[data-a="demo"]'); return __until(() => __toast() === 'not sent last time. draft kept. C resume.'); })`,
+    'quit wait back',
+    `__B.saveDraft = async () => ({ uid: 501 }); __B.deleteDraft = async () => {}; window.__list0 = __B.list; __B.list = (v) => (v === 'drafts' || v === 'sent' ? Promise.resolve([]) : __list0.call(__B, v)); return ${DEMO_IN}.then(() => __until(() => __toast() === 'not sent: you quit before it went. C resume.')).then(() => { const wire = JSON.parse(localStorage.getItem('smoke:wire')); if (wire.length) throw new Error('sent at the quit: ' + wire); })`,
     undefined,
     0,
   ],
   [
-    'quit back mails',
-    `__key('c'); const a = __val('[data-c="text"]') || ''; document.activeElement?.blur(); __key('Escape'); __key('c'); const b = __val('[data-c="text"]') || ''; __key('D', { ctrlKey: true, shiftKey: true }); __key('c'); __key('D', { ctrlKey: true, shiftKey: true }); if (!a.startsWith('Mail R.') || !b.startsWith('Mail K2.')) throw new Error('C gave: ' + a.split('\\n')[0] + ', then: ' + b.split('\\n')[0]);`,
+    'quit wait mails',
+    `__key('c'); const a = __val('[data-c="text"]') || ''; __key('D', { ctrlKey: true, shiftKey: true }); __key('c'); const b = __val('[data-c="subject"]'); __key('Escape'); if (!a.startsWith('Mail Q.') || b) throw new Error('C gave: ' + a.split('\\n')[0] + ', then: ' + b)`,
+    '.row',
+    0,
+  ],
+  ['quit wait again', 'location.reload()', undefined, 0],
+  [
+    'quit wait none',
+    `return ${DEMO_IN}.then(() => __until(() => !!__S.account && !!document.querySelector('.row'))).then(() => { const kept = localStorage.getItem('dude:kept:' + __S.account.email), t = __toast(); __key('c'); const s = __val('[data-c="subject"]'); __key('Escape'); if (s || kept || /kept|sent/.test(t)) throw new Error('back after another restart: ' + [s, kept, t]); })`,
+    '.row',
+    0,
+  ],
+  // quit with two sends on the wire. The server got Mail G (in Sent at the next start): it stays gone, its copies
+  // leave Drafts, and nothing is said of it. Mail F never got there: it comes back for C, with word that it may not
+  // have gone
+  [
+    'quit cut',
+    `window.__saved = []; __B.saveDraft = async (m) => (__saved.push(m), { uid: 600 + __saved.length }); __B.deleteDraft = async () => {}; window.__wire = 0; __B.send = (m) => { __wire++; if (m.subject === 'Mail G') localStorage.setItem('smoke:sent', m.messageId); return new Promise(() => {}); }; __run('compose', { to: ['maya.lindqvist@example.edu'], subject: 'Mail G', text: 'Mail G.' }); __key('Escape'); return __until(() => __saved.length === 1).then(() => { localStorage.setItem('smoke:gdraft', __saved[0].messageId); __key('c'); ${SEND_0}; __run('compose', { to: ['maya.lindqvist@example.edu'], subject: 'Mail F', text: 'Mail F.' }); ${SEND_0}; return __until(() => __wire === 2); })`,
     undefined,
+    0,
+  ],
+  ['quit cut gone', 'location.reload()', undefined, 0],
+  [
+    'quit cut back',
+    `window.__dels = []; __B.deleteDraft = async (u, k) => { __dels.push(k); }; window.__list0 = __B.list; const id = localStorage.getItem('smoke:sent'); __B.list = (v) => (v === 'sent' ? Promise.resolve([{ id: 'sent:1', folder: 'sent', subject: 'Mail G', from: { name: 'Me', address: 'me@x.y' }, to: [], date: Date.now(), unread: false, starred: false, list: false, count: 1, snippet: 'Mail G.', size: 1, messageId: id, key: id }]) : v === 'drafts' ? Promise.resolve([]) : __list0.call(__B, v)); return ${DEMO_IN}.then(() => __until(() => __toast() === 'maybe not sent. check Sent. C resume.')).then(() => { const k = /^<dude\\.draft\\.(\\w+)\\./.exec(localStorage.getItem('smoke:gdraft'))[1]; return __until(() => __dels.includes(k), 1000).catch(() => { throw new Error('Mail G copies left in Drafts: deleted ' + __dels + ', not ' + k); }); })`,
+    undefined,
+    0,
+  ],
+  [
+    'quit cut mails',
+    `__key('c'); const a = __val('[data-c="text"]') || ''; __key('D', { ctrlKey: true, shiftKey: true }); __key('c'); const b = __val('[data-c="subject"]'); __key('Escape'); delete __B.deleteDraft; __B.list = __list0; if (!a.startsWith('Mail F.') || b) throw new Error('C gave: ' + a.split('\\n')[0] + ', then: ' + b)`,
+    '.row',
     0,
   ],
   // a calendar change that fails because the calendar's login is gone says so, and the mail's login bar stays away
@@ -2165,7 +2196,7 @@ const STEPS: [string, string, string?, number?][] = [
   ],
   // a mail scheduled on one account is that account's alone: with another signed in it is not sent, shown or deleted,
   // even when due; back on its account it is there and goes, from it. One scheduled before they were kept per account
-  // goes to the account that starts first
+  // never said its account: it is not scheduled, nor sent, but kept as a draft for C
   [
     'scheduled mine',
     `window.__me = __S.account.email; window.__acc = __B.accounts; window.__sent = []; window.__send = __B.send; __B.send = (m) => (__sent.push(__S.account.email + ' ' + m.subject), __send.call(__B, m)); __run('compose', { to: ['maya.lindqvist@example.edu'], subject: 'Mail S', text: 'Mail S.' }); return Promise.resolve(__run('send-later', { at: __day(1) + 'T08:00' })).then(() => { if (!__toast().startsWith('send ')) throw new Error('not scheduled: ' + __toast()); __B.accounts = async () => [{ ...(await __acc.call(__B))[0], email: 'other@example.edu' }]; return __run('sign-out'); }).then(() => __until(() => !!document.querySelector('[data-a="start"]')).then(() => { __click('[data-a="start"]'); return __until(() => !!document.querySelector('[data-a="demo"]')); }).then(() => __click('[data-a="demo"]'))).then(() => __until(() => __S.account?.email === 'other@example.edu' && !!document.querySelector('.row')))`,
@@ -2180,7 +2211,7 @@ const STEPS: [string, string, string?, number?][] = [
   ],
   [
     'scheduled back',
-    `__B.accounts = __acc; localStorage.setItem('dude:scheduled', JSON.stringify([{ at: Date.now() + 864e5, msg: { to: 'maya.lindqvist@example.edu', subject: 'Mail O', text: 'Mail O.' } }])); return Promise.resolve(__run('sign-out')).then(() => __until(() => !!document.querySelector('[data-a="start"]')).then(() => { __click('[data-a="start"]'); return __until(() => !!document.querySelector('[data-a="demo"]')); }).then(() => __click('[data-a="demo"]'))).then(() => __until(() => __S.account?.email === __me && !!document.querySelector('.row'))).then(() => { __run('go-to-scheduled'); return __until(() => __S.view === 'scheduled' && !__S.loading && !!document.querySelector('.row')); }).then(() => { const rows = [...document.querySelectorAll('.row')].map((r) => r.textContent); if (!rows.some((r) => r.includes('Mail S')) || !rows.some((r) => r.includes('Mail O'))) throw new Error('scheduled: ' + rows.map((r) => r.slice(0, 40))); const now = Date.now; Date.now = () => now() + 3 * 864e5; return __sendDue().finally(() => { Date.now = now; }); }).then(() => { __B.send = __send; if (!__sent.includes(__me + ' Mail S') || !__sent.includes(__me + ' Mail O') || __sent.some((x) => !x.startsWith(__me + ' '))) throw new Error('sent: ' + __sent); __key('g'); __key('i'); })`,
+    `__B.accounts = __acc; localStorage.setItem('dude:scheduled', JSON.stringify([{ at: Date.now() + 864e5, msg: { to: 'maya.lindqvist@example.edu', subject: 'Mail O', text: 'Mail O.' } }])); return Promise.resolve(__run('sign-out')).then(() => ${DEMO_IN}).then(() => __until(() => __S.account?.email === __me && !!document.querySelector('.row'))).then(() => __until(() => __toast() === 'scheduled mail kept as draft. check account. C resume.')).then(() => { __run('go-to-scheduled'); return __until(() => __S.view === 'scheduled' && !__S.loading && !!document.querySelector('.row')); }).then(() => { const rows = [...document.querySelectorAll('.row')].map((r) => r.textContent); if (!rows.some((r) => r.includes('Mail S')) || rows.some((r) => r.includes('Mail O'))) throw new Error('scheduled: ' + rows.map((r) => r.slice(0, 40))); const now = Date.now; Date.now = () => now() + 3 * 864e5; return __sendDue().finally(() => { Date.now = now; }); }).then(() => { __B.send = __send; if (!__sent.includes(__me + ' Mail S') || __sent.some((x) => !x.startsWith(__me + ' ') || x.endsWith(' Mail O'))) throw new Error('sent: ' + __sent); document.activeElement?.blur(); __key('c'); const v = __val('[data-c="text"]') || ''; __key('D', { ctrlKey: true, shiftKey: true }); if (!v.startsWith('Mail O.')) throw new Error('C gave: ' + v); __key('g'); __key('i'); })`,
     undefined,
     0,
   ],
@@ -2294,7 +2325,7 @@ let step = 'load';
 setTimeout(() => {
   console.error(`smoke: stuck at "${step}"`);
   app.exit(1);
-}, 300e3); // the whole run (the cleanup branch's shorter waits bring it back under 2 minutes); a retried open alone waits 5 s
+}, 300e3); // the whole run takes about 220 s; a retried open alone waits 5 s
 
 process.env.ELECTRON_DISABLE_SECURITY_WARNINGS = 'true'; // about running unpackaged, not about the app
 

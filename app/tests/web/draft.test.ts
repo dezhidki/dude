@@ -16,3 +16,71 @@ assert.strictEqual(lateFileSave(true), false); // still open: the usual timer
 assert.strictEqual(lateFileSave(false, true), false);
 assert.strictEqual(lateFileSave(false, false, true), false);
 console.log('late ok');
+
+// Kept for the account's next start: only a mail the server may lack its last words of
+const { unsure } = await import('../../web/draft.ts');
+assert.strictEqual(unsure({}), true); // never saved to Drafts
+assert.strictEqual(unsure({ draftUid: 5 }), false); // Drafts has it
+assert.strictEqual(unsure({ draftUid: 5, unsaved: true }), true); // its last save failed
+assert.strictEqual(unsure({ draftUid: 5, saving: true }), true); // a save on its way
+console.log('unsure ok');
+
+// The next start: what comes back for C (the last first) and what was sent, whose copies leave Drafts
+const { sortKept } = await import('../../web/draft.ts');
+type C = { draftUid?: number; draftKey?: string; unsaved?: boolean };
+const quit = { c: { draftUid: 7, draftKey: 'k7' }, why: 'quit' as const }, // stopped in its undo wait; its copy in Drafts
+  gone = { c: { draftUid: 8, draftKey: 'k8' }, why: 'quit' as const }, // its copy left Drafts: sent from the phone
+  byKey = { c: { draftUid: 6, draftKey: 'k6' }, why: 'out' as const }, // its copy saved again elsewhere: another uid, its key
+  plain = { c: {} }, // never saved
+  sched = { c: {}, why: 'sched' as const },
+  cut = { c: { draftUid: 9 }, id: '<a@x>' }, // on the wire when the app went, and not in Sent
+  went = { c: { draftUid: 10, draftKey: 'k10' }, id: '<b@x>' }, // the same, but in Sent
+  done = { c: { draftKey: 'k11' }, id: '<c@x>', ok: true as const }; // the server took it; the delete of its copies was cut
+const r = sortKept<C>(
+  [quit, gone, byKey, plain, sched],
+  [cut, went, done],
+  new Set([7, 'k7', 99, 'k6']),
+  new Set(['<b@x>']),
+);
+assert.deepStrictEqual(r.back, [plain, sched, byKey, quit, { ...cut, why: 'maybe' }]);
+assert.deepStrictEqual(r.went, [went, done]);
+// Drafts and Sent not known (offline): nothing is dropped, and a send on the wire may not have gone
+const u = sortKept<C>([gone], [cut, done], null, null);
+assert.deepStrictEqual(u.back, [gone, { ...cut, why: 'maybe' }]);
+assert.deepStrictEqual(u.went, [done]);
+// a mail the server may lack comes back even with its copy gone
+const unsaved = { c: { draftUid: 8, unsaved: true }, why: 'quit' as const };
+assert.deepStrictEqual(sortKept([unsaved], [], new Set(), null).back, [unsaved]);
+console.log('sort kept ok');
+
+// What the start says of them: the most pressing reason, how many, and files left out
+const { keptSaid } = await import('../../web/draft.ts');
+assert.strictEqual(keptSaid([plain]), 'draft kept. ');
+assert.strictEqual(keptSaid([plain, plain]), '2 kept. ');
+assert.strictEqual(keptSaid([quit]), 'not sent: you quit before it went. ');
+assert.strictEqual(keptSaid([plain, byKey]), 'not sent: you signed out before it went. 2 kept. ');
+assert.strictEqual(keptSaid([sched]), 'scheduled mail kept as draft. check account. ');
+assert.strictEqual(keptSaid([{ ...cut, why: 'maybe' }, quit]), 'maybe not sent. check Sent. 2 kept. ');
+assert.strictEqual(
+  keptSaid([{ c: {}, lost: ['plan.pdf', 'map.png'] }]),
+  'draft kept. files not kept: plan.pdf, map.png. add again. ',
+);
+console.log('kept said ok');
+
+// Too big for localStorage: only the mail with the most file data goes without its files, their names kept
+const { fit } = await import('../../web/draft.ts');
+const wrote: unknown[] = [],
+  write = (l: unknown[]) => {
+    if (JSON.stringify(l).length > 300) {
+      throw new Error('QuotaExceededError');
+    }
+    wrote.push(l);
+  };
+const big = { c: { text: 'a', files: [{ name: 'big.pdf', data: 'x'.repeat(200) }] } },
+  small = { c: { text: 'b', files: [{ name: 'note.txt', data: 'y'.repeat(20) }] } };
+fit([small, big], write);
+assert.deepStrictEqual(wrote, [[small, { c: { text: 'a' }, lost: ['big.pdf'] }]]);
+const long = { c: { text: 'z'.repeat(400), files: [] } };
+fit([long], write); // nothing to leave out: not written, and no throw
+assert.strictEqual(wrote.length, 1);
+console.log('fit ok');
