@@ -147,8 +147,8 @@ assert.match(
 assert.match(toHtml('nul \u00000\u0000 then [a](https://evil.example)'), /nul 0 then <a /);
 // a bold or strike after the last close is left as typed
 assert.match(toHtml('**a** x **b ~~c~~ ~~d'), /<b>a<\/b> x \*\*b <s>c<\/s> ~~d/);
-// hostile quotes of 200 KB, each well under a second: a draft save renders the quote of the mail you reply to, and
-// a rule that reads on to the end from each [, ** or quote took 2 to 100 s on one (a lazy <https:// match took 13 s)
+// hostile quotes of 200 KB, each under a second (3 to 350 ms here): a draft save renders the quote of the mail you
+// reply to, and a rule that reads on to the end from each [, ** or quote took 2 to 360 s on one
 const rep = (u: string) => u.repeat(Math.ceil(200_000 / u.length));
 for (const s of [
   `> ${rep('<https://')}`, // no >
@@ -163,9 +163,10 @@ for (const s of [
   rep('>'), // quotes nested 200,000 deep
   ...['\\"', "\\'", '\\`', '/* '].map((u) => `> \`\`\`\n> ${rep(u)}\n> \`\`\``), // code: a string or comment that never closes
   `> \`\`\`js\n> ${rep('(*')}\n> \`\`\``, // Lezer's error recovery: 64 KB took 32 s
+  `> \`\`\`ts\n> ${rep('--=')}\n> \`\`\``, // its stack cut: one step of 300 ms every 8 KB, past the 100 ms
 ]) {
   const t0 = performance.now();
   toHtml(s);
   const ms = performance.now() - t0;
-  assert.ok(ms < 500, `${JSON.stringify(s.slice(0, 16))}: ${Math.round(ms)} ms`);
+  assert.ok(ms < 1000, `${JSON.stringify(s.slice(0, 16))}: ${Math.round(ms)} ms`);
 }

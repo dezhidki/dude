@@ -147,7 +147,8 @@ const hl = tagHighlighter([
 
 // Lezer's error recovery slows with each token on some broken code: 64 KB of (* in a js block takes 32 s. One
 // toHtml gives Lezer 100 ms in all (4 KB of real code takes 10), and code past that gets highlight(), as
-// CodeMirror's own ensureSyntaxTree stops at a timeout.
+// CodeMirror's own ensureSyntaxTree stops at a timeout. The step running at 100 ms ends first: when a stack is 2800
+// deep Lezer cuts it in one step, about 300 ms here (200 KB of --= in a ts block takes 350 ms in all).
 let lezerUntil = 0;
 
 // Colours code of a known language with its Lezer parse; other languages get highlight().
