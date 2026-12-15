@@ -24,29 +24,35 @@ export function gotoFolder(f: Folder) {
   goto(f.path)();
 }
 
-export const goto = (view: string, split?: string) => () => {
-  if (S.screen === 'thread') {
-    closeThread(); // first: a mail opened from the board closes back to it
+/**
+ * go to a view, or one split of the inbox. A function declaration, so it is there before this module runs: the
+ * command table calls it while loading, for its Go to rows, and the bundle may run the table first.
+ */
+export function goto(view: string, split?: string) {
+  return () => {
     if (S.screen === 'thread') {
-      S.screen = 'list'; // the first mail it came back to is not the folder asked for
-      S.open = null;
-      S.msgs = [];
+      closeThread(); // first: a mail opened from the board closes back to it
+      if (S.screen === 'thread') {
+        S.screen = 'list'; // the first mail it came back to is not the folder asked for
+        S.open = null;
+        S.msgs = [];
+      }
     }
-  }
-  if (S.screen === 'calendar' || S.screen === 'board') {
-    S.screen = 'list';
-    S.eventForm = null;
-  }
-  if (split) {
-    S.split = split;
-  }
-  if (view !== S.view || split === undefined) {
-    void load(view);
-  } else {
-    S.sel = 0;
-    render();
-  }
-};
+    if (S.screen === 'calendar' || S.screen === 'board') {
+      S.screen = 'list';
+      S.eventForm = null;
+    }
+    if (split) {
+      S.split = split;
+    }
+    if (view !== S.view || split === undefined) {
+      void load(view);
+    } else {
+      S.sel = 0;
+      render();
+    }
+  };
+}
 
 let foldersLoading: Promise<void> | null = null;
 
