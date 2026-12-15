@@ -2163,6 +2163,27 @@ const STEPS: [string, string, string?, number?][] = [
     undefined,
     0,
   ],
+  // a mail scheduled on one account is that account's alone: with another signed in it is not sent, shown or deleted,
+  // even when due; back on its account it is there and goes, from it. One scheduled before they were kept per account
+  // goes to the account that starts first
+  [
+    'scheduled mine',
+    `window.__me = __S.account.email; window.__acc = __B.accounts; window.__sent = []; window.__send = __B.send; __B.send = (m) => (__sent.push(__S.account.email + ' ' + m.subject), __send.call(__B, m)); __run('compose', { to: ['maya.lindqvist@example.edu'], subject: 'Mail S', text: 'Mail S.' }); return Promise.resolve(__run('send-later', { at: __day(1) + 'T08:00' })).then(() => { if (!__toast().startsWith('send ')) throw new Error('not scheduled: ' + __toast()); __B.accounts = async () => [{ ...(await __acc.call(__B))[0], email: 'other@example.edu' }]; return __run('sign-out'); }).then(() => __until(() => !!document.querySelector('[data-a="start"]')).then(() => { __click('[data-a="start"]'); return __until(() => !!document.querySelector('[data-a="demo"]')); }).then(() => __click('[data-a="demo"]'))).then(() => __until(() => __S.account?.email === 'other@example.edu' && !!document.querySelector('.row')))`,
+    undefined,
+    0,
+  ],
+  [
+    'scheduled not theirs',
+    `return Promise.resolve().then(() => { const now = Date.now; Date.now = () => now() + 3 * 864e5; return __sendDue().finally(() => { Date.now = now; }); }).then(() => { if (__sent.length) throw new Error('sent: ' + __sent); __run('go-to-scheduled'); return __until(() => __S.view === 'scheduled' && !__S.loading); }).then(() => { const rows = [...document.querySelectorAll('.row')].map((r) => r.textContent.slice(0, 40)); if (rows.length) throw new Error('shown to other@example.edu: ' + rows); })`,
+    undefined,
+    0,
+  ],
+  [
+    'scheduled back',
+    `__B.accounts = __acc; localStorage.setItem('dude:scheduled', JSON.stringify([{ at: Date.now() + 864e5, msg: { to: 'maya.lindqvist@example.edu', subject: 'Mail O', text: 'Mail O.' } }])); return Promise.resolve(__run('sign-out')).then(() => __until(() => !!document.querySelector('[data-a="start"]')).then(() => { __click('[data-a="start"]'); return __until(() => !!document.querySelector('[data-a="demo"]')); }).then(() => __click('[data-a="demo"]'))).then(() => __until(() => __S.account?.email === __me && !!document.querySelector('.row'))).then(() => { __run('go-to-scheduled'); return __until(() => __S.view === 'scheduled' && !__S.loading && !!document.querySelector('.row')); }).then(() => { const rows = [...document.querySelectorAll('.row')].map((r) => r.textContent); if (!rows.some((r) => r.includes('Mail S')) || !rows.some((r) => r.includes('Mail O'))) throw new Error('scheduled: ' + rows.map((r) => r.slice(0, 40))); const now = Date.now; Date.now = () => now() + 3 * 864e5; return __sendDue().finally(() => { Date.now = now; }); }).then(() => { __B.send = __send; if (!__sent.includes(__me + ' Mail S') || !__sent.includes(__me + ' Mail O') || __sent.some((x) => !x.startsWith(__me + ' '))) throw new Error('sent: ' + __sent); __key('g'); __key('i'); })`,
+    undefined,
+    0,
+  ],
 ];
 
 const HELPERS = `

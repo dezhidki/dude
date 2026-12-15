@@ -4,7 +4,7 @@
 
 import { onSettled } from 'solid-js';
 import { autoClear } from './commands.ts';
-import { keepForLater, keptBack, leaveCompose, startCompose } from './compose.ts';
+import { keepForLater, keptBack, leaveCompose, sendDue, startCompose } from './compose.ts';
 import { B, type Conv, change, DESKTOP, keyOf, LS, M, nameOf, needSignIn, plus, root, S, VIEWS } from './core.ts';
 import { current, load, snapKey, snoozes, splitOf, visible } from './data.ts';
 import { loadContacts } from './people.ts';
@@ -203,7 +203,7 @@ function openNotified(id: string) {
 }
 
 if (!DESKTOP) {
-  Object.assign(window, { __notified: openNotified, __quit: keepForLater }); // the smoke test clicks a notification, and quits, with these
+  Object.assign(window, { __notified: openNotified, __quit: keepForLater, __sendDue: sendDue }); // the smoke test clicks a notification, quits and sends what's due with these
 }
 
 // Runs once every module has loaded (../main.js calls it): show the first screen, start the timers.

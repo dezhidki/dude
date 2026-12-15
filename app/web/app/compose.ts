@@ -704,7 +704,7 @@ export function sendLater(at: number) {
   toast(`send ${whenLabel(at)}.`);
 }
 
-async function sendDue() {
+export async function sendDue() {
   const now = Date.now(),
     list = scheduled(),
     due = list.filter((x) => x.at <= now);
