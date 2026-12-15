@@ -389,7 +389,7 @@ const goTo = (f: MailFolder): Command => ({
   t: `Go to ${f.name}`,
   ...(f.key && { k: ['G', f.key] }),
   ...(f.a && { a: f.a }),
-  run: goto(f.view, f.split),
+  run: () => goto(f.view, f.split)(), // goto runs when the row does: folders.ts may load after the table
 });
 
 const TABLE = table([
