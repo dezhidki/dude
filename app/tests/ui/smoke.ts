@@ -1686,6 +1686,166 @@ const STEPS: [string, string, string?, number?][] = [
     undefined,
     400,
   ],
+  // two replies in one conversation, the first failing while the second is open: C brings back the first, the
+  // conversation keeps the second, and neither Drafts copy goes as an older copy of the other. A Drafts folder is
+  // kept here (uid 951 on); Room booking's copies come in as other servers give them, by related
+  [
+    'two replies setup',
+    `document.activeElement?.blur(); __key('Escape'); __key('g'); __key('e'); window.__was = { send: __B.send }; window.__sendFails = ''; window.__drafts = new Map(); let uid = 950; __B.saveDraft = async (m) => { __drafts.set(++uid, m); if (m.replaceUid) __drafts.delete(m.replaceUid); return { uid }; }; __B.deleteDraft = async (u) => { __drafts.delete(u); }; __B.related = async (t) => (t.subject.includes('Room booking') ? [...__drafts].filter(([, m]) => m.subject.startsWith('Re: ')).map(([u, m]) => ({ id: 'dr' + u, uid: u, folder: 'drafts', draft: true, subject: m.subject, date: Date.now(), from: { name: 'You', address: 'you@example.edu' }, to: [{ name: '', address: m.to }], text: m.text, attachments: [] })) : []); __B.send = (m) => (__sendFails ? Promise.reject(new Error(__sendFails)) : __was.send(m))`,
+    '.row',
+    400,
+  ],
+  ['two replies open', ROOM, '.msg', 500],
+  ['two replies first', `__run('reply', { text: 'Plan A.', target: __S.msgs[0].id })`, '[data-c="text"]', 300],
+  [
+    'two replies second',
+    SEND_1S(`window.__sendFails = 'server said no'; __run('reply', { text: 'Plan B.', target: __S.msgs[0].id })`),
+    '[data-c="text"]',
+    1500,
+  ],
+  [
+    'two replies failed',
+    `const t = __toast(), v = __val('[data-c="text"]'); window.__sendFails = ''; document.activeElement?.blur(); __key('Escape'); if (t !== 'not sent: server said no. draft kept. C resume.' || !v.startsWith('Plan B.')) throw new Error('toast: ' + t + ', box: ' + v)`,
+    '.row',
+    300,
+  ],
+  ['two replies back', ROOM, '.draftrow', 500],
+  [
+    'two replies row',
+    `const d = [...document.querySelectorAll('.draftrow')].map((r) => r.textContent); if (d.length !== 1 || !d[0].includes('Plan B.')) throw new Error('draft rows: ' + d); document.activeElement?.blur(); __key('r')`,
+    '[data-c="text"]',
+    300,
+  ],
+  // the second, saved again: its save takes no other reply's copy with it
+  [
+    'two replies resumed',
+    `if (!__val('[data-c="text"]').startsWith('Plan B.')) throw new Error('reply: ' + __val('[data-c="text"]')); document.activeElement?.blur(); __key('Escape')`,
+    '.row',
+    300,
+  ],
+  [
+    'two replies both in Drafts',
+    `const t = [...__drafts.values()].map((m) => m.text.split('\\n')[0]).sort().join(', '); document.activeElement?.blur(); __key('c'); if (t !== 'Plan A., Plan B.') throw new Error('Drafts: ' + t)`,
+    '[data-c="text"]',
+    300,
+  ],
+  [
+    'two replies first back',
+    `const v = __val('[data-c="text"]'); __key('D', { ctrlKey: true, shiftKey: true }); if (!v.startsWith('Plan A.')) throw new Error('C gave: ' + v)`,
+    '.row',
+    300,
+  ],
+  ['two replies last', ROOM, '.draftrow', 500],
+  ['two replies last open', `document.activeElement?.blur(); __key('r')`, '[data-c="text"]', 300],
+  [
+    'two replies clean',
+    `const v = __val('[data-c="text"]'); __key('D', { ctrlKey: true, shiftKey: true }); if (!v.startsWith('Plan B.')) throw new Error('reply: ' + v)`,
+    undefined,
+    300,
+  ],
+  // the other order: the second reply left behind before the first fails. The same: C brings back the first
+  ['two replies again', `__run('reply', { text: 'Plan A.', target: __S.msgs[0].id })`, '[data-c="text"]', 300],
+  [
+    'two replies again send',
+    SEND_1S(
+      `window.__sendFails = 'server said no'; __run('reply', { text: 'Plan B.', target: __S.msgs[0].id }); document.activeElement?.blur(); __key('Escape')`,
+    ),
+    '.row',
+    1500,
+  ],
+  [
+    'two replies again back',
+    `const t = __toast(); window.__sendFails = ''; ${ROOM}; if (t !== 'not sent: server said no. draft kept. C resume.') throw new Error('toast: ' + t)`,
+    '.draftrow',
+    500,
+  ],
+  [
+    'two replies again row',
+    `const d = [...document.querySelectorAll('.draftrow')].map((r) => r.textContent); document.activeElement?.blur(); __key('c'); if (d.length !== 1 || !d[0].includes('Plan B.')) throw new Error('draft rows: ' + d)`,
+    '[data-c="text"]',
+    300,
+  ],
+  [
+    'two replies again first',
+    `const v = __val('[data-c="text"]'); __key('D', { ctrlKey: true, shiftKey: true }); if (!v.startsWith('Plan A.')) throw new Error('C gave: ' + v)`,
+    '.draftrow',
+    300,
+  ],
+  ['two replies again last', `document.activeElement?.blur(); __key('r')`, '[data-c="text"]', 300],
+  [
+    'two replies again clean',
+    `const v = __val('[data-c="text"]'); __key('D', { ctrlKey: true, shiftKey: true }); if (!v.startsWith('Plan B.')) throw new Error('reply: ' + v)`,
+    undefined,
+    300,
+  ],
+  // a forward that fails after you left: the toast says forward, and an error's own full stop is not doubled
+  [
+    'forward fails',
+    `__run('forward', { to: ['a@b.c'], text: 'See this.', target: __S.msgs[0].id })`,
+    '[data-c="text"]',
+    300,
+  ],
+  [
+    'forward fails send',
+    SEND_1S(
+      `window.__sendFails = 'Token has been expired or revoked.'; document.activeElement?.blur(); __key('Escape')`,
+    ),
+    '.row',
+    1500,
+  ],
+  [
+    'forward fails said',
+    `const t = __toast(); window.__sendFails = ''; ${ROOM}; if (t !== 'not sent: Token has been expired or revoked. forward kept as draft.') throw new Error('toast: ' + t)`,
+    '.draftrow',
+    500,
+  ],
+  ['forward fails back', `document.activeElement?.blur(); __key('r')`, '[data-c="text"]', 300],
+  [
+    'forward fails kept',
+    `const v = __val('[data-c="text"]'), m = __S.composer.mode; __key('D', { ctrlKey: true, shiftKey: true }); if (!v.startsWith('See this.') || m !== 'forward') throw new Error(m + ': ' + v)`,
+    undefined,
+    300,
+  ],
+  // a new mail that fails while another new mail is kept: C brings back the one that failed, then the other
+  [
+    'two mails',
+    `document.activeElement?.blur(); __key('Escape'); __run('compose', { to: ['maya.lindqvist@example.edu'], subject: 'Mail X', text: 'Mail X.' })`,
+    '[data-c="text"]',
+    300,
+  ],
+  [
+    'two mails send',
+    SEND_1S(
+      `window.__sendFails = 'server said no'; __run('compose', { to: ['maya.lindqvist@example.edu'], subject: 'Mail Y', text: 'Mail Y.' }); __key('Escape')`,
+    ),
+    '.row',
+    1500,
+  ],
+  [
+    'two mails failed',
+    `const t = __toast(); window.__sendFails = ''; document.activeElement?.blur(); __key('c'); if (t !== 'not sent: server said no. draft kept. C resume.') throw new Error('toast: ' + t)`,
+    '[data-c="text"]',
+    300,
+  ],
+  [
+    'two mails first',
+    `const v = __val('[data-c="text"]'); __key('D', { ctrlKey: true, shiftKey: true }); if (!v.startsWith('Mail X.')) throw new Error('C gave: ' + v)`,
+    '.row',
+    300,
+  ],
+  ['two mails second', `document.activeElement?.blur(); __key('c')`, '[data-c="text"]', 300],
+  [
+    'two mails both',
+    `const v = __val('[data-c="text"]'); __key('D', { ctrlKey: true, shiftKey: true }); if (!v.startsWith('Mail Y.')) throw new Error('C gave: ' + v)`,
+    '.row',
+    300,
+  ],
+  [
+    'two mails clean',
+    `const left = [...__drafts.values()].map((m) => m.subject); __B.send = __was.send; delete __B.saveDraft; delete __B.deleteDraft; delete __B.related; if (left.length) throw new Error('left in Drafts: ' + left)`,
+    undefined,
+    0,
+  ],
 ];
 
 const HELPERS = `
