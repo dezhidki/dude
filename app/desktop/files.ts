@@ -64,3 +64,39 @@ export const runsCode = (name: string) =>
 
 /** main opens a file for any mode but 'save' (the window says which, and isn't trusted): what runs code is refused */
 export const openRefused = (mode: string, name: string) => mode !== 'save' && runsCode(name);
+
+/** a mail's file written into dir under its safe name, numbered past other files of that name; opening the same
+ * file again (same size) uses the copy already there. Throws RUNS_CODE for a file to open that runs code. */
+export function download(dir: string, name: string, content: Buffer, mode: string): string {
+  const safe = fileName(name);
+  if (openRefused(mode, safe)) {
+    throw new Error('RUNS_CODE');
+  }
+  fs.mkdirSync(dir, { recursive: true });
+  let target = path.join(dir, safe);
+  const same = (p: string) => {
+    try {
+      return fs.statSync(p).size === content.length;
+    } catch {
+      return false;
+    }
+  };
+  if (!(mode === 'open' && same(target))) {
+    const ext = path.extname(safe),
+      base = safe.slice(0, safe.length - ext.length);
+    for (let i = 1; fs.existsSync(target) && !(mode === 'open' && same(target)); i++) {
+      target = path.join(dir, `${base} (${i})${ext}`);
+    }
+  }
+  if (!fs.existsSync(target)) {
+    fs.writeFileSync(target, content, { mode: 0o600, flag: 'wx' });
+    // macOS marks it itself, so Gatekeeper checks it: LSFileQuarantineEnabled in electron-builder.json
+    if (process.platform === 'win32') {
+      try {
+        // from the internet, as a browser marks a download: SmartScreen and Office's macro block see it
+        fs.writeFileSync(`${target}:Zone.Identifier`, '[ZoneTransfer]\r\nZoneId=3\r\n');
+      } catch {} // a FAT drive keeps no marks
+    }
+  }
+  return target;
+}

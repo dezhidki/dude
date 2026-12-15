@@ -1,6 +1,9 @@
 // Run: node tests/desktop/files.test.ts
 import assert from 'node:assert';
-import { fileName, filesIn, openRefused, runsCode } from '../../desktop/files.ts';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { download, fileName, filesIn, openRefused, runsCode } from '../../desktop/files.ts';
 
 type Part = NonNullable<Parameters<typeof filesIn>[0]>;
 
@@ -69,4 +72,19 @@ assert.ok(openRefused('open', 'x.exe'));
 assert.ok(openRefused('Open', 'x.exe'));
 assert.ok(!openRefused('save', 'x.exe'));
 assert.ok(!openRefused('open', 'x.pdf'));
+
+// a download: opened again (same size) it reuses its copy; saved, or other bytes, it gets the next free number
+const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'dude-files-'));
+const pdf = Buffer.from('pdf');
+const got = (name: string, content: Buffer, mode: string) => path.basename(download(dir, name, content, mode));
+assert.strictEqual(got('a.pdf', pdf, 'open'), 'a.pdf');
+assert.strictEqual(got('a.pdf', pdf, 'open'), 'a.pdf');
+assert.strictEqual(got('a.pdf', pdf, 'save'), 'a (1).pdf');
+assert.strictEqual(got('a.pdf', Buffer.from('other'), 'open'), 'a (2).pdf');
+assert.strictEqual(got('CON.txt', pdf, 'view'), '_CON.txt');
+assert.throws(() => download(dir, 'run.exe', pdf, 'open'), /RUNS_CODE/);
+assert.strictEqual(got('run.exe', pdf, 'save'), 'run.exe');
+assert.deepStrictEqual(fs.readdirSync(dir).sort(), ['_CON.txt', 'a (1).pdf', 'a (2).pdf', 'a.pdf', 'run.exe']);
+assert.strictEqual(fs.statSync(path.join(dir, 'a.pdf')).mode & 0o777, 0o600);
+fs.rmSync(dir, { recursive: true });
 console.log('files ok');

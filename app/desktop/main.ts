@@ -16,7 +16,7 @@ import {
 import type { Mail, Msg, Note } from '../web/api.ts';
 import { isAuthError, isConnError } from './auth-errors.ts';
 import * as calendar from './calendar.ts';
-import { fileName, openRefused } from './files.ts';
+import { download } from './files.ts';
 import * as local from './local.ts';
 import * as mail from './mail.ts';
 import { menuFor } from './menu.ts';
@@ -219,37 +219,8 @@ const handlers = {
   folderCreate: (p) => mail.folderCreate(active(), p),
   attachment: async (folder, uid, name, index, mode) => {
     const f = await mail.attachment(active(), folder, uid, name, index);
-    const safe = fileName(f.name);
-    if (openRefused(mode, safe)) {
-      throw new Error('RUNS_CODE');
-    }
-    const dir = app.getPath('downloads'); // apps installed as snaps can't read temporary or hidden folders
-    fs.mkdirSync(dir, { recursive: true });
-    let target = path.join(dir, safe);
-    const same = (p: string) => {
-      try {
-        return fs.statSync(p).size === f.content.length;
-      } catch {
-        return false;
-      }
-    };
-    if (!(mode === 'open' && same(target))) {
-      const ext = path.extname(safe),
-        base = safe.slice(0, safe.length - ext.length);
-      for (let i = 1; fs.existsSync(target) && !(mode === 'open' && same(target)); i++) {
-        target = path.join(dir, `${base} (${i})${ext}`);
-      }
-    }
-    if (!fs.existsSync(target)) {
-      fs.writeFileSync(target, f.content, { mode: 0o600, flag: 'wx' });
-      // macOS marks it itself, so Gatekeeper checks it: LSFileQuarantineEnabled in electron-builder.json
-      if (process.platform === 'win32') {
-        try {
-          // from the internet, as a browser marks a download: SmartScreen and Office's macro block see it
-          fs.writeFileSync(`${target}:Zone.Identifier`, '[ZoneTransfer]\r\nZoneId=3\r\n');
-        } catch {} // a FAT drive keeps no marks
-      }
-    }
+    // apps installed as snaps can't read temporary or hidden folders
+    const target = download(app.getPath('downloads'), f.name, f.content, mode);
     if (mode === 'save') {
       shell.showItemInFolder(target);
     } else {
