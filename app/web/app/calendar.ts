@@ -103,7 +103,7 @@ async function ensureCalRange(from: number, n: number, force?: boolean) {
       S.cal.error = null;
     } else if (/CAL_SIGNIN_NEEDED|CAL_NOT_CONNECTED/.test(failed)) {
       S.cal.status = { connected: false, canConnect: true };
-      S.cal.error = 'calendar login gone. connect again.';
+      S.cal.error = 'calendar sign-in gone. connect again.';
     } else {
       S.cal.error = 'calendar no load.';
     }
@@ -121,7 +121,7 @@ function redrawCal() {
 }
 
 export async function connectCalendar() {
-  toast('login window…');
+  toast('sign-in window…');
   try {
     await (B.calConnect as NonNullable<Backend['calConnect']>)(); // only the desktop shows the button
     change(() => {
@@ -129,11 +129,11 @@ export async function connectCalendar() {
       S.cal.days = new Map();
       S.cal.error = null;
     });
-    toast('calendar linked.');
+    toast('calendar connected.');
     void ensureCalDay(true);
     render();
   } catch (e) {
-    toast(`calendar link fail: ${errText(e)}`, 8000);
+    toast(`calendar connect fail: ${errText(e)}`, 8000);
   }
 }
 
@@ -251,7 +251,7 @@ export function seriesRefusal(f: EventForm): string {
   if (t.repeat?.until != null && t.repeat.count != null) {
     return 'until or times. not both.'; // Outlook and Google keep only until, so the count would be lost
   }
-  return S.cal.status?.connected === true ? '' : 'repeat need calendar linked.';
+  return S.cal.status?.connected === true ? '' : 'repeat need calendar connected.';
 }
 
 /** makes a series in the linked calendar: the action (typed input, no UI) the form calls, and later the palette and the LLM */
@@ -858,7 +858,7 @@ export async function answerInvite(i: number, ans: Answer) {
     return toast('no invite here.');
   }
   if (v.cancelled) {
-    return toast('event cancelled. nothing to answer.');
+    return toast('event cancelled. nothing to rsvp.');
   }
   if (v.pending) {
     // an Outlook invite still being read: read it now
@@ -876,7 +876,7 @@ export async function answerInvite(i: number, ans: Answer) {
       return toast(`invite no read: ${errText(e)}`, 8000);
     }
     if (!v || v.pending) {
-      return toast('invite no read. link calendar first.', 8000);
+      return toast('invite no read. connect calendar first.', 8000);
     }
   }
   const key = (v.uid || v.ews) as string;

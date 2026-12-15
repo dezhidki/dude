@@ -137,7 +137,7 @@ function ruleOf(v: { repeat?: ValueOf<typeof REPEAT> }): Repeat | undefined {
     return undefined;
   }
   if (S.cal.status?.connected !== true) {
-    throw new Error('repeat need calendar linked.');
+    throw new Error('repeat need calendar connected.');
   }
   return repeatOf(v.repeat);
 }

@@ -90,7 +90,7 @@ const STEPS: [string, string, string?, number?][] = [
   // a command that opens the keys sheet takes the focus out of the reply under it; Esc gives it back
   [
     'palette keys focus',
-    `const t = document.querySelector('[data-c="text"]'); return __cmd('Keyboard Shortcuts').then(() => { if (!document.querySelector('.keys')) throw new Error('no keys sheet'); if (document.activeElement === t) throw new Error('reply has the focus under the keys sheet'); __key('Escape'); if (document.activeElement !== t) throw new Error('focus on ' + document.activeElement?.tagName); })`,
+    `const t = document.querySelector('[data-c="text"]'); return __cmd('Keys').then(() => { if (!document.querySelector('.keys')) throw new Error('no keys sheet'); if (document.activeElement === t) throw new Error('reply has the focus under the keys sheet'); __key('Escape'); if (document.activeElement !== t) throw new Error('focus on ' + document.activeElement?.tagName); })`,
   ],
   // the writing box is a CodeMirror editor (editor.ts) with the box's data-c on its content element
   [

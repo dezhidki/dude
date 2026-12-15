@@ -45,7 +45,7 @@ function Shell() {
             data-a="go-cal"
             onClick={press('open-week')}
             title={tip('open-week')}
-            aria-label="Calendar"
+            aria-label="Week"
           >
             <ic.cal />
           </button>
@@ -86,10 +86,10 @@ function Shell() {
       {S.authNeeded ? (
         <div class="authbar" role="alert">
           <span>
-            login for <b>{S.authNeeded?.email}</b> dead. mail stuck.
+            sign-in for <b>{S.authNeeded?.email}</b> dead. mail stuck.
           </span>
           <button data-a="relogin" onClick={press('relogin')}>
-            login again
+            sign in again
           </button>
         </div>
       ) : null}
@@ -212,12 +212,12 @@ const Signin = () => (
             <>
               <input type="email" placeholder="you@uni.fi" data-a="email" value={S.email || ''} autocomplete="email" />
               <button data-a="signin-ms" onClick={press('signin-ms')}>
-                microsoft login
+                microsoft sign in
               </button>
               <button data-a="signin-g" onClick={press('signin-g')}>
-                google login
+                google sign in
               </button>
-              <p>login like thunderbird. uni say ok.</p>
+              <p>sign in like thunderbird. uni say ok.</p>
               <button data-a="demo" onClick={press('demo')}>
                 try demo
               </button>

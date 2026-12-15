@@ -178,7 +178,7 @@ export const Settings = () => (
           attr="theme"
           pick={(v) => setTheme(v === 'carbon')}
           opts={[
-            ['carbon', 'dark'],
+            ['carbon', 'carbon'],
             ['light', 'light'],
           ]}
           cur={carbon() ? 'carbon' : 'light'}
@@ -315,7 +315,7 @@ export const Settings = () => (
           <span>{S.account?.email || ''}</span>
           {B.demo ? null : (
             <button data-a="signout" onClick={press('sign-out')}>
-              logout
+              sign out
             </button>
           )}
         </div>

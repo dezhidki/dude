@@ -47,9 +47,9 @@ export const APP = table([
   })),
   {
     id: 'keyboard-shortcuts',
-    t: 'Keyboard Shortcuts',
+    t: 'Keys',
     k: ['?'],
-    a: ['help', 'keys'],
+    a: ['help', 'keyboard shortcuts'],
     run: () => {
       S.overlay = { kind: 'keys' };
       renderLayer();

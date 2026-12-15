@@ -96,7 +96,7 @@ async function signIn(provider: Exclude<Provider, 'demo'>) {
     root.querySelector<HTMLInputElement>('[data-a="email"]')?.focus();
     return;
   }
-  toast('login window…');
+  toast('sign-in window…');
   try {
     const acc = await B.signIn(provider, email);
     change(() => {
@@ -105,7 +105,7 @@ async function signIn(provider: Exclude<Provider, 'demo'>) {
       void load('inbox');
     });
   } catch (e) {
-    toast(`login fail: ${(e as Error).message || e}`, 7000);
+    toast(`sign-in fail: ${(e as Error).message || e}`, 7000);
   }
 }
 
@@ -182,17 +182,17 @@ export const ACTIONS = {
     if (!a) {
       return;
     }
-    toast('login window…');
+    toast('sign-in window…');
     try {
       const acc = await B.signIn(a.provider as 'microsoft' | 'google', a.email); // only a real mailbox asks again
       change(() => {
         S.account = acc;
         S.authNeeded = null;
-        toast('login ok.');
+        toast('signed in.');
         void load(S.view === 'search' ? 'inbox' : S.view, true);
       });
     } catch (e) {
-      toast(`login fail: ${errText(e)}`, 7000);
+      toast(`sign-in fail: ${errText(e)}`, 7000);
     }
   },
   cmd: () => openPalette(),

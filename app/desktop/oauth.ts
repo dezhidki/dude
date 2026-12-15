@@ -138,7 +138,7 @@ function codeViaBrowser(buildUrl: (redirect: string) => string): Promise<{ code:
         return;
       }
       res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' });
-      res.end('<body style="font:16px sans-serif;padding:40px">login ok. close tab. back to dude.</body>');
+      res.end('<body style="font:16px sans-serif;padding:40px">signed in. close tab. back to dude.</body>');
       srv.close();
       clearTimeout(timer);
       const err = u.searchParams.get('error');

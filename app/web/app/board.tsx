@@ -326,7 +326,7 @@ function whenRead(f: TodoForm) {
 }
 
 // The todo open in the right pane, laid out like the event form: what, when (read back under it),
-// labels, mail, tasks, notes; then save · nope · delete. The fields' text is kept in S.todoForm as
+// labels, mail, tasks, notes; then save · close · delete. The fields' text is kept in S.todoForm as
 // it's typed (events.ts), and its keys are todoFormKey's.
 export function TodoPane() {
   const f = () => S.todoForm ?? NONE; // NONE only while the pane goes away
@@ -477,7 +477,7 @@ export function TodoPane() {
           save
         </button>
         <button data-a="close-todo" onClick={press('close-todo')}>
-          nope
+          close
         </button>
         {f().id ? (
           <button data-a="delete-todo" onClick={press('delete-open-todo')} title="Delete Todo">

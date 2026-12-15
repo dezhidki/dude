@@ -228,7 +228,7 @@ function CalNote(props: { t: number; wide?: boolean }) {
     <>
       {S.cal.status?.canConnect && !S.cal.status.connected ? (
         <div class={cls()}>
-          calendar not linked.{' '}
+          calendar not connected.{' '}
           <button data-a="cal-connect" onClick={press('connect-calendar')}>
             connect
           </button>
@@ -391,7 +391,7 @@ export function CalSide() {
               {`${S.account?.email || ''} `}
               <span>
                 {S.cal.status?.connected ? (
-                  'linked'
+                  'connected'
                 ) : S.cal.status?.canConnect ? (
                   <button data-a="cal-connect" onClick={press('connect-calendar')}>
                     connect
@@ -708,7 +708,7 @@ const EvBtns = () => (
           save
         </button>
         <button data-a="cancel-event" onClick={press('cancel-event')}>
-          nope
+          close
         </button>
         <button data-a="event-todo" onClick={press('todo-from-event')} title={tip('todo-from-event')}>
           todo
