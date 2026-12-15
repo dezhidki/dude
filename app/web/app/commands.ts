@@ -105,6 +105,7 @@ import {
   boardCols,
   boardFilter,
   deleteTodo,
+  eventMails,
   evOf,
   goBoard,
   isEvDone,
@@ -656,6 +657,14 @@ export const COMMANDS: Command[] = [
     t: 'Attach Mail to Todo',
     k: ['Ctrl', 'Shift', 'M'],
     when: () => !!S.todoForm,
+    run: () => openCmd('attach'),
+  },
+  {
+    id: 'attach-mail-to-event',
+    never: true,
+    t: 'Attach Mail to Event',
+    k: ['Ctrl', 'Shift', 'M'],
+    when: () => !!S.eventForm?.id && !S.todoForm,
     run: () => openCmd('attach'),
   },
   {
@@ -1811,7 +1820,7 @@ export function paletteItems(q0: string | undefined): Row[] {
   if (o.mode === 'attach') {
     // ponytail: only the loaded folder's conversations; search the mailbox when that's too few.
     const ql = fold(q),
-      have = S.todoForm?.mails ?? [];
+      have = S.todoForm?.mails ?? (S.eventForm?.id ? eventMails(S.eventForm.id) : []);
     return S.threads
       .filter(
         (t) => !have.some((m) => m.id === t.id) && fold(`${t.subject} ${t.from?.name} ${t.from?.address}`).includes(ql),
@@ -2282,11 +2291,28 @@ function useSnippet(sn: Snippet) {
   });
 }
 
+// the calendar writes asked of the backend, for the smoke test: mail on an event must make none
+function calWrites() {
+  const calls: string[] = [],
+    b = B as unknown as Record<string, ((...a: unknown[]) => unknown) | undefined>;
+  for (const k of ['calCreate', 'calUpdate', 'calUpdateSeries', 'calDelete', 'calDeleteSeries']) {
+    const f = b[k];
+    if (f) {
+      b[k] = (...a) => {
+        calls.push(k);
+        return f.apply(B, a);
+      };
+    }
+  }
+  return calls;
+}
+
 // the smoke test runs commands by id with these (tests/ui/smoke.ts)
 if (!DESKTOP) {
   Object.assign(window, {
     __run: runCommand,
     __S: S,
+    __calWrites: calWrites(),
     __commands: () =>
       COMMANDS.map((c) => ({
         id: c.id,

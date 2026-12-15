@@ -277,21 +277,28 @@ function openScheduled(t: Conv) {
   toast('unscheduled. send now or later.');
 }
 
-/** a todo's mail is left: the todo open on the board comes back; true when the mail was opened from the board */
+/** a todo's or event's mail is left: the todo open on the board comes back. Gives where it was opened from (the board, or the calendar), if it was */
 export function leaveTodoMail() {
   const from = M.threadFrom;
   M.threadFrom = null;
   if (from?.form && !S.todoForm) {
     S.todoForm = from.form;
   }
-  return !!from;
+  return from;
 }
 
 export function closeThread(keep?: boolean) {
   if (!keep) {
     stashReply();
   }
-  S.screen = leaveTodoMail() ? 'board' : 'list'; // back to the todo it was opened from
+  const from = leaveTodoMail();
+  S.screen = from ? from.screen : 'list'; // back to the todo or event it was opened from
+  if (from?.event) {
+    S.eventForm = from.event; // only here: any other way out of the mail leaves it shut
+    if (from.screen === 'list') {
+      S.pane = 'calendar';
+    }
+  }
   S.open = null;
   S.msgs = [];
   if (!keep) {

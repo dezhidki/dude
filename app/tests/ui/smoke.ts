@@ -362,6 +362,94 @@ const STEPS: [string, string, string?, number?][] = [
     'notes kept saved',
     `if (__val('[data-e="notes"]') !== 'Bring the receipts.') throw new Error('saved notes: ' + __val('[data-e="notes"]')); __key('Escape')`,
   ],
+  // mail on events: attached in dude only (no calendar write, so no mail to guests), shown in the form, opened,
+  // Esc back to the event, ✕ to remove, a ✉ in the week
+  ['ev mail week', `if (__S.screen !== 'calendar') __key('2')`, '.wk', 400],
+  ['ev mail open', `window.__w0 = __calWrites.length; __ev_click('Lunch with Jun')`, '[data-e="title"]', 300],
+  ['ev mail picker', `return __cmd('Attach Mail to Event')`, '.cmd input', 200],
+  ['ev mail pick', `window.__subj = __S.threads[0].subject; __key('Enter')`, '.evform .tb-mail', 300],
+  [
+    'ev mail row',
+    `if (__toast() !== 'mail on event.') throw new Error('toast: ' + __toast()); if (document.querySelector('.evform .tb-mail span').textContent !== __subj) throw new Error('row: ' + document.querySelector('.evform .tb-mail').textContent); if (__calWrites.length !== __w0) throw new Error('wrote to the calendar: ' + __calWrites)`,
+  ],
+  [
+    'ev mail not twice',
+    `document.activeElement.blur(); __key('M', { ctrlKey: true, shiftKey: true }); if (!document.querySelector('.cmd input')) throw new Error('no picker'); if ([...document.querySelectorAll('.cmd li .t')].some((l) => l.textContent === __subj)) throw new Error('picker offers it again'); __key('Escape')`,
+  ],
+  ['ev mail close', `document.activeElement.blur(); __key('Escape')`, '.cal-ev [aria-label="has mail"]', 300],
+  [
+    'ev mail mark',
+    `const has = (t) => [...document.querySelectorAll('.cal-ev')].find((c) => c.textContent.includes(t)).querySelector('[aria-label="has mail"]'); if (!has('Lunch with Jun')) throw new Error('no mark'); if (has('Standup')) throw new Error('mark on an event with no mail')`,
+  ],
+  ['ev mail reopen', `__ev_click('Lunch with Jun')`, '.evform .tb-mail', 300],
+  ['ev mail go', `__click('.evform .tb-mail')`, '.msg', 500],
+  [
+    'ev mail thread',
+    `if (__S.screen !== 'thread') throw new Error('screen ' + __S.screen); if (document.querySelector('.evform')) throw new Error('event form over the mail'); __key('Escape')`,
+    '.evform .tb-mail',
+    300,
+  ],
+  [
+    'ev mail back',
+    `if (__S.screen !== 'calendar' || __S.eventForm?.id !== 'cl') throw new Error('back on ' + __S.screen + ' ' + __S.eventForm?.id)`,
+  ],
+  ['ev mail remove', `__click('.evform [data-rmmail]')`, undefined, 200],
+  [
+    'ev mail removed',
+    `if (document.querySelector('.evform .tb-mail')) throw new Error('row still there'); if (JSON.parse(localStorage.getItem('dude:eventMails') || '{}').cl) throw new Error('kept'); document.activeElement.blur(); __key('Escape')`,
+    undefined,
+    300,
+  ],
+  [
+    'ev mail unmarked',
+    `if ([...document.querySelectorAll('.cal-ev [aria-label="has mail"]')].length) throw new Error('mark still there')`,
+  ],
+  // someone else's meeting (tomorrow: next week on a Saturday or Sunday): it can have mail too
+  ['ev mail theirs week', `if (!document.querySelector('[data-ev="cm"]')) __key('ArrowRight')`, undefined, 400],
+  ['ev mail theirs', `__click('[data-ev="cm"]')`, '.evview', 300],
+  ['ev mail theirs picker', `return __cmd('Attach Mail to Event')`, '.cmd input', 200],
+  ['ev mail theirs pick', `__key('Enter')`, '.evview .tb-mail', 300],
+  [
+    'ev mail theirs row',
+    `if (__toast() !== 'mail on event.') throw new Error('toast: ' + __toast()); if (__calWrites.length !== __w0) throw new Error('wrote to the calendar: ' + __calWrites); __click('.evview [data-rmmail]')`,
+    undefined,
+    200,
+  ],
+  [
+    'ev mail theirs removed',
+    `if (document.querySelector('.evview .tb-mail')) throw new Error('row still there'); __key('Escape'); if (document.querySelector('.wk-dh.today') === null) __key('ArrowLeft')`,
+    undefined,
+    300,
+  ],
+  // a new event has no id: no row, no command, no key
+  ['ev mail new', `document.activeElement?.blur(); __key('b')`, '[data-e="title"]', 300],
+  [
+    'ev mail new none',
+    `if (document.querySelector('.evform .tb-mail, .evform [data-a="attach-mail"]')) throw new Error('mail row on a new event'); __key('M', { ctrlKey: true, shiftKey: true }); if (document.querySelector('.cmd input')) throw new Error('picker on a new event'); return __cmd('Attach Mail to Event').then(() => { throw new Error('offered on a new event'); }, (e) => { if (e.message !== 'no palette row Attach Mail to Event') throw e; })`,
+    undefined,
+    200,
+  ],
+  ['ev mail new close', `__key('Escape'); document.activeElement.blur(); __key('Escape')`, undefined, 300],
+  // beside the mail list: Esc from the event's mail comes back to the list with the day pane on the event
+  ['ev mail list', `__key('1')`, undefined, 400],
+  [
+    'ev mail list pane',
+    `if (__S.screen === 'thread') __key('Escape'); if (!document.querySelector('.cal-pane')) __key('0')`,
+    '.cal-pane',
+    400,
+  ],
+  ['ev mail pane open', `__ev_click('Lunch with Jun')`, '.cal-pane .evform', 300],
+  ['ev mail pane picker', `return __cmd('Attach Mail to Event')`, '.cmd input', 200],
+  ['ev mail pane pick', `__key('Enter')`, '.cal-pane .tb-mail', 300],
+  ['ev mail pane go', `__click('.cal-pane .tb-mail')`, '.msg', 500],
+  ['ev mail pane back', `__key('Escape')`, '.cal-pane .evform .tb-mail', 300],
+  [
+    'ev mail pane back on',
+    `if (__S.screen !== 'list' || __S.pane !== 'calendar' || __S.eventForm?.id !== 'cl') throw new Error('back on ' + __S.screen + ' ' + __S.pane + ' ' + __S.eventForm?.id); __click('.cal-pane [data-rmmail]')`,
+    undefined,
+    200,
+  ],
+  ['ev mail pane done', `document.activeElement.blur(); __key('Escape'); __key('2')`, '.wk', 400],
   // where: the organisation's rooms, free first; ↑ ↓ and Enter take one
   ['room new event', `__key('b')`, '[data-e="title"]', 300],
   ['room list', `__type('[data-e="when"]', 'all day'); __type('[data-e="where"]', 'u35')`, '.evform .sugg .sg', 100],
@@ -1411,6 +1499,8 @@ window.__cmd = async (t) => {
   if (!li) throw new Error('no palette row ' + t);
   li.click();
 };
+// a week block's click, by its title
+window.__ev_click = (t) => [...document.querySelectorAll('.cal-ev')].find((c) => c.textContent.includes(t)).click();
 // a local YYYY-MM-DD, n days from today
 window.__day = (n) => {
   const d = new Date();
