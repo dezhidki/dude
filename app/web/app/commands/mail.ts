@@ -105,7 +105,7 @@ function copy(text: string, what: string) {
   );
 }
 
-// Muted conversations and blocked senders are cleared out of the inbox whenever it loads.
+// Muted conversations and blocked senders are cleared out of the inbox whenever it loads (data.ts's autoClear).
 const isMuted = () => {
   const t = targets()[0];
   return !!t && LS.get<string[]>('muted', []).includes(keyOf(t));
@@ -290,7 +290,7 @@ export const MAIL = table([
       openCmd('split');
     },
   },
-  ...FOLDERS.filter((f) => f.key).map(goTo),
+  ...FOLDERS.map(goTo),
   { id: 'select-conversation', t: 'Select Conversation', k: ['X'], when: inList, run: () => pick() },
   { id: 'refresh', t: 'Refresh', a: ['sync', 'reload'], run: () => load(S.view, true) },
   {
@@ -300,7 +300,6 @@ export const MAIL = table([
     a: ['folders', 'labels', 'menu'],
     run: () => openMenu(),
   },
-  ...FOLDERS.filter((f) => !f.key).map(goTo), // Scheduled: no G key, so here, where it always was
   takes({
     id: 'move',
     t: 'Move',

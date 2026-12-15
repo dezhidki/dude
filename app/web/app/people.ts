@@ -152,7 +152,7 @@ export function suggest(el: HTMLInputElement | HTMLTextAreaElement) {
       return closeSugg();
     }
     const i = S.sugg && S.sugg.el === el ? Math.min(S.sugg.i, items.length - 1) : 0;
-    S.sugg = { el, start, end: pos, items, i }; // the field's Sugg (render.jsx) shows it
+    S.sugg = { el, start, end: pos, items, i }; // the field's Sugg (composer.tsx) shows it
   };
   const local = matchPeople(tok);
   offer(local);

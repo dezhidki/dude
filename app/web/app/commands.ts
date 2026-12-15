@@ -52,7 +52,9 @@ export const ORDER = `
   .split(/\s+/);
 // each command once: one left out would never show in the palette
 if (ORDER.length !== COMMANDS.length + 1 || !ORDER.includes(DYN) || COMMANDS.some((c) => !ORDER.includes(c.id))) {
-  throw new Error('ORDER: each command once, and DYN.');
+  throw new Error(
+    `ORDER: each command once, and DYN. not in it: ${COMMANDS.filter((c) => !ORDER.includes(c.id)).map((c) => c.id)}`,
+  );
 }
 
 /** run a command by its id with these inputs, as a plan step does: bad inputs throw before it runs */
