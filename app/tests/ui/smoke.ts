@@ -47,6 +47,9 @@ const SEND_1S = (then: string) =>
 const FILE = (name: string) =>
   `[...document.querySelectorAll('.att')].find((a) => a.textContent.includes('${name}')).click()`;
 const ROOM = `[...document.querySelectorAll('.row')].find((r) => r.textContent.includes('Room booking')).click()`;
+// All Mail drawn, Room booking in it (earlier steps take it out of the inbox; the rows of the folder before can stay a
+// moment after G A)
+const LISTED = `__S.view === 'all' && !__S.loading && [...document.querySelectorAll('.row')].some((r) => r.textContent.includes('Room booking'))`;
 // a Drafts folder in the page (uids from 981): saves and deletes land in __drafts, G D lists it, and a mail in it
 // opens as the server gives it
 const DRAFTS = `window.__drafts = new Map(); let uid = 980; window.__was = { list: __B.list, thread: __B.thread }; __B.saveDraft = async (m) => { __drafts.set(++uid, m); if (m.replaceUid) __drafts.delete(m.replaceUid); return { uid }; }; __B.deleteDraft = async (u) => { __drafts.delete(u); }; __B.list = (v) => (v === 'drafts' ? Promise.resolve([...__drafts].map(([u, m]) => ({ id: 'dr' + u, uid: u, folder: 'drafts', subject: m.subject, from: { name: 'Me', address: 'me@x.y' }, to: [{ name: '', address: m.to }], snippet: m.text, date: Date.now(), unread: false }))) : __was.list.call(__B, v)); __B.thread = (t, o) => (String(t.id).startsWith('dr') ? Promise.resolve([{ id: t.id, uid: t.uid, folder: 'drafts', draft: true, subject: t.subject, from: t.from, to: t.to, date: Date.now(), text: __drafts.get(t.uid).text, messageId: __drafts.get(t.uid).messageId, inReplyTo: __drafts.get(t.uid).inReplyTo, attachments: [] }]) : __was.thread.call(__B, t, o))`;
@@ -1990,7 +1993,7 @@ const STEPS: [string, string, string?, number?][] = [
   // opens another mail or Esc goes back
   [
     'search reply',
-    `__key('g'); __key('i'); return __until(() => !!document.querySelector('.row')).then(() => { ${ROOM}; return __until(() => __S.msgs.length > 0); })`,
+    `__key('g'); __key('a'); return __until(() => ${LISTED}).then(() => { ${ROOM}; return __until(() => __S.msgs.length > 0); })`,
     undefined,
     0,
   ],
@@ -2008,7 +2011,7 @@ const STEPS: [string, string, string?, number?][] = [
   ],
   [
     'search reply kept',
-    `document.activeElement?.blur(); __key('Escape'); __key('g'); __key('i'); return __until(() => !!document.querySelector('.row')).then(() => { ${ROOM}; return __until(() => document.querySelector('.draftrow')?.textContent.includes('Plan S.')); })`,
+    `document.activeElement?.blur(); __key('Escape'); __key('g'); __key('a'); return __until(() => ${LISTED}).then(() => { ${ROOM}; return __until(() => document.querySelector('.draftrow')?.textContent.includes('Plan S.')); })`,
     undefined,
     0,
   ],
@@ -2057,7 +2060,7 @@ const STEPS: [string, string, string?, number?][] = [
   // conversation's draft. Room booking's copies come in as other servers give them, by related
   [
     'reply copy',
-    `__B.deleteDraft = async (u, key) => { __drafts.delete(u); for (const [k, m] of __drafts) if (key && m.messageId?.startsWith('<dude.draft.' + key + '.')) __drafts.delete(k); }; window.__rel = 0; __B.related = async (t) => { const r = t.subject.includes('Room booking') ? [...__drafts].filter(([, m]) => m.subject.startsWith('Re: ')).map(([u, m]) => ({ id: 'dr' + u, uid: u, folder: 'drafts', draft: true, subject: m.subject, messageId: m.messageId, date: Date.now(), from: { name: 'You', address: 'you@example.edu' }, to: [{ name: '', address: m.to }], text: m.text, attachments: [] })) : []; __rel++; return r; }; __key('g'); __key('i'); return __until(() => !!document.querySelector('.row')).then(() => { ${ROOM}; return __until(() => __S.msgs.length > 0); })`,
+    `__B.deleteDraft = async (u, key) => { __drafts.delete(u); for (const [k, m] of __drafts) if (key && m.messageId?.startsWith('<dude.draft.' + key + '.')) __drafts.delete(k); }; window.__rel = 0; __B.related = async (t) => { const r = t.subject.includes('Room booking') ? [...__drafts].filter(([, m]) => m.subject.startsWith('Re: ')).map(([u, m]) => ({ id: 'dr' + u, uid: u, folder: 'drafts', draft: true, subject: m.subject, messageId: m.messageId, date: Date.now(), from: { name: 'You', address: 'you@example.edu' }, to: [{ name: '', address: m.to }], text: m.text, attachments: [] })) : []; __rel++; return r; }; __key('g'); __key('a'); return __until(() => ${LISTED}).then(() => { ${ROOM}; return __until(() => __S.msgs.length > 0); })`,
     undefined,
     0,
   ],
@@ -2081,10 +2084,10 @@ const STEPS: [string, string, string?, number?][] = [
   ],
   // Sign Out: what's kept (a mail for C, a conversation's reply) stays with its account. The next account's C gives none
   // of it, its conversations show no draft of it, and no save or delete of it reaches that account. Signed in again,
-  // the first account gets them back, both for C
+  // the first account gets them back for C, with what earlier steps kept
   [
     'sign out',
-    `__drafts.clear(); window.__me = __S.account.email; window.__wrong = []; const save = __B.saveDraft, del = __B.deleteDraft; __B.saveDraft = (m) => { if (__S.account?.email !== __me) __wrong.push('save ' + m.text); return save(m); }; __B.deleteDraft = (u, k) => { if (__S.account?.email !== __me) __wrong.push('delete ' + u); return del(u, k); }; document.activeElement?.blur(); __key('Escape'); __key('g'); __key('i'); return __until(() => !!document.querySelector('.row')).then(() => { __run('compose', { to: ['maya.lindqvist@example.edu'], subject: 'Mail K', text: 'Mail K.' }); document.activeElement?.blur(); __key('Escape'); ${ROOM}; return __until(() => __S.open?.subject.includes('Room booking') && __S.msgs.length > 0); }).then(() => { __run('reply', { text: 'Plan K.', target: __S.msgs[0].id }); document.activeElement?.blur(); __key('Escape'); return __until(() => __drafts.size === 2); }).then(() => { window.__acc = __B.accounts; __B.accounts = async () => [{ ...(await __acc.call(__B))[0], email: 'other@example.edu' }]; return __run('sign-out'); }).then(() => { return __until(() => !!document.querySelector('[data-a="start"]')).then(() => { __click('[data-a="start"]'); return __until(() => !!document.querySelector('[data-a="demo"]')); }).then(() => __click('[data-a="demo"]')); }).then(() => __until(() => __S.account?.email === 'other@example.edu' && !!document.querySelector('.row')))`,
+    `__drafts.clear(); window.__me = __S.account.email; window.__wrong = []; const save = __B.saveDraft, del = __B.deleteDraft; __B.saveDraft = (m) => { if (__S.account?.email !== __me) __wrong.push('save ' + m.text); return save(m); }; __B.deleteDraft = (u, k) => { if (__S.account?.email !== __me) __wrong.push('delete ' + u); return del(u, k); }; document.activeElement?.blur(); __key('Escape'); __key('g'); __key('a'); return __until(() => ${LISTED}).then(() => { __run('compose', { to: ['maya.lindqvist@example.edu'], subject: 'Mail K', text: 'Mail K.' }); document.activeElement?.blur(); __key('Escape'); ${ROOM}; return __until(() => __S.open?.subject.includes('Room booking') && __S.msgs.length > 0); }).then(() => { __run('reply', { text: 'Plan K.', target: __S.msgs[0].id }); document.activeElement?.blur(); __key('Escape'); return __until(() => __drafts.size === 2); }).then(() => { window.__acc = __B.accounts; __B.accounts = async () => [{ ...(await __acc.call(__B))[0], email: 'other@example.edu' }]; return __run('sign-out'); }).then(() => { return __until(() => !!document.querySelector('[data-a="start"]')).then(() => { __click('[data-a="start"]'); return __until(() => !!document.querySelector('[data-a="demo"]')); }).then(() => __click('[data-a="demo"]')); }).then(() => __until(() => __S.account?.email === 'other@example.edu' && !!document.querySelector('.row'))).then(() => { __key('g'); __key('a'); return __until(() => ${LISTED}); })`,
     undefined,
     0,
   ],
@@ -2096,7 +2099,7 @@ const STEPS: [string, string, string?, number?][] = [
   ],
   [
     'sign out back',
-    `document.activeElement?.blur(); __key('Escape'); __B.accounts = __acc; return __run('sign-out').then(() => { return __until(() => !!document.querySelector('[data-a="start"]')).then(() => { __click('[data-a="start"]'); return __until(() => !!document.querySelector('[data-a="demo"]')); }).then(() => __click('[data-a="demo"]')); }).then(() => __until(() => __S.account?.email === __me && !!document.querySelector('.row'))).then(() => { const said = __toast(); __key('c'); const a = __val('[data-c="text"]') || ''; __key('D', { ctrlKey: true, shiftKey: true }); __key('c'); const b = __val('[data-c="text"]') || ''; __key('D', { ctrlKey: true, shiftKey: true }); if (!a.startsWith('Mail K.') || !b.startsWith('Plan K.')) throw new Error('C gave: ' + a.split('\\n')[0] + ', then: ' + b.split('\\n')[0]); if (said !== '2 kept. C resume.') throw new Error('toast: ' + said); if (__wrong.length) throw new Error('to other@example.edu: ' + __wrong); })`,
+    `document.activeElement?.blur(); __key('Escape'); __B.accounts = __acc; let n = 0; return __run('sign-out').then(() => { n = JSON.parse(localStorage.getItem('dude:kept:' + __me) || '[]').length; return __until(() => !!document.querySelector('[data-a="start"]')).then(() => { __click('[data-a="start"]'); return __until(() => !!document.querySelector('[data-a="demo"]')); }).then(() => __click('[data-a="demo"]')); }).then(() => __until(() => __S.account?.email === __me && !!document.querySelector('.row'))).then(() => { const said = __toast(), got = []; for (let i = 0; i < n; i++) { __key('c'); got.push((__val('[data-c="text"]') || '').split('\\n')[0]); __key('D', { ctrlKey: true, shiftKey: true }); } if (!got.includes('Mail K.') || !got.includes('Plan K.')) throw new Error('C gave: ' + got); if (said !== n + ' kept. C resume.') throw new Error('toast: ' + said + ' for ' + n); if (__wrong.length) throw new Error('to other@example.edu: ' + __wrong); })`,
     undefined,
     0,
   ],
