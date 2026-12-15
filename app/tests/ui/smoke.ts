@@ -20,10 +20,13 @@ const TEAM = `[...document.querySelectorAll('.cal-chip')].find((c) => c.textCont
 // the week shown isn't today's: Edit Series didn't send it to the series' first date
 const AWAY = `if (document.querySelector('.wk-dh.today')) throw new Error('week went to the first date')`;
 
-// a reply to the conversation's first mail with the file `file` (the file picker stubbed)
+// Attach with the file picker stubbed: it picks `file`
+const PICK = (file: string) =>
+  `const click = HTMLInputElement.prototype.click; HTMLInputElement.prototype.click = function () { HTMLInputElement.prototype.click = click; const d = new DataTransfer(); d.items.add(new File(['plan'], '${file}', { type: 'text/plain' })); this.files = d.files; this.onchange(); }; __run('attach-files')`;
+// a reply to the conversation's first mail with the file `file`
 const attachFile = (n: string, file: string): [string, string, string?, number?] => [
   `${n} attach`,
-  `__run('reply', { text: 'Plan attached.', target: __S.msgs[0].id }); const click = HTMLInputElement.prototype.click; HTMLInputElement.prototype.click = function () { HTMLInputElement.prototype.click = click; const d = new DataTransfer(); d.items.add(new File(['plan'], '${file}', { type: 'text/plain' })); this.files = d.files; this.onchange(); }; __run('attach-files')`,
+  `__run('reply', { text: 'Plan attached.', target: __S.msgs[0].id }); ${PICK(file)}`,
   '.cfile',
   300,
 ];
@@ -44,6 +47,24 @@ const SEND_1S = (then: string) =>
 const FILE = (name: string) =>
   `[...document.querySelectorAll('.att')].find((a) => a.textContent.includes('${name}')).click()`;
 const ROOM = `[...document.querySelectorAll('.row')].find((r) => r.textContent.includes('Room booking')).click()`;
+const OTHER = `[...document.querySelectorAll('.row')].find((r) => !r.textContent.includes('Room booking')).click()`;
+// from another mail back to Room booking: the reply that didn't go out is its draft, text and file, and no copy of it shows
+const backToDraft = (n: string, file: string): [string, string, string?, number?][] => [
+  [`${n} leave`, `document.activeElement?.blur(); __key('Escape')`, '.row', 300],
+  [`${n} room`, ROOM, '.draftrow', 500],
+  [
+    `${n} kept`,
+    `if ([...document.querySelectorAll('.att')].some((a) => a.textContent.includes('${file}')) || [...document.querySelectorAll('.msg .dt')].some((d) => d.textContent === 'Sending…')) throw new Error('a copy of it shows'); if (!document.querySelector('.draftrow').textContent.includes('Plan attached.')) throw new Error('draft row: ' + document.querySelector('.draftrow').textContent); document.activeElement?.blur(); __key('r')`,
+    '[data-c="text"]',
+    300,
+  ],
+  [
+    `${n} kept file`,
+    `if (!__val('[data-c="text"]').startsWith('Plan attached.') || !document.querySelector('.cfile')?.textContent.includes('${file}')) throw new Error('reply: ' + __val('[data-c="text"]')); __key('D', { ctrlKey: true, shiftKey: true })`,
+    undefined,
+    300,
+  ],
+];
 
 // [what, js run in the page, a selector that must then be there, ms to wait first]
 const STEPS: [string, string, string?, number?][] = [
@@ -1551,7 +1572,7 @@ const STEPS: [string, string, string?, number?][] = [
     undefined,
     0,
   ],
-  // a send that fails after you left: open again, the conversation shows no copy of it (it would say Sending… for good)
+  // a send that fails after you left: the reply is kept as that conversation's draft, through opening another mail
   attachFile('sent file fails', 'plan-d.txt'),
   [
     'sent file fails send',
@@ -1560,16 +1581,44 @@ const STEPS: [string, string, string?, number?][] = [
     1500,
   ],
   [
-    'sent file fails back',
-    `if (!__toast().startsWith('not sent:')) throw new Error('toast: ' + __toast()); window.__sendFails = false; ${ROOM}`,
+    'sent file fails other',
+    `window.__sendFails = false; const t = __toast(); ${OTHER}; if (t !== 'not sent: server said no. reply kept as draft.') throw new Error('toast: ' + t)`,
     '.msg',
     500,
   ],
+  ...backToDraft('sent file fails', 'plan-d'),
+  // Z after you left: the same
+  attachFile('sent file undo', 'plan-e.txt'),
   [
-    'sent file fails gone',
-    `if ([...document.querySelectorAll('.att')].some((a) => a.textContent.includes('plan-d')) || [...document.querySelectorAll('.msg .dt')].some((d) => d.textContent === 'Sending…')) throw new Error('the failed send came back')`,
+    'sent file undo send',
+    SEND_1S(
+      `document.activeElement?.blur(); __key('Escape'); __key('z'); if (__toast() !== 'send stop. reply kept as draft.') throw new Error('toast: ' + __toast())`,
+    ),
+    '.row',
+    300,
+  ],
+  ['sent file undo other', OTHER, '.msg', 500],
+  ...backToDraft('sent file undo', 'plan-e'),
+  // a new mail whose send fails: C brings it back, file and all, after opening another mail
+  [
+    'sent file new',
+    `document.activeElement?.blur(); __key('Escape'); __run('compose', { to: ['maya.lindqvist@example.edu'], subject: 'Plan', text: 'Plan attached.' }); ${PICK('plan-f.txt')}`,
+    '.cfile',
+    300,
+  ],
+  ['sent file new send', SEND_1S(`window.__sendFails = true`), '.row', 1500],
+  [
+    'sent file new other',
+    `window.__sendFails = false; const t = __toast(); ${OTHER}; if (!t.startsWith('not sent: server said no. draft kept.')) throw new Error('toast: ' + t)`,
+    '.msg',
+    500,
+  ],
+  ['sent file new back', `document.activeElement?.blur(); __key('c')`, '[data-c="text"]', 300],
+  [
+    'sent file new kept',
+    `if (!__val('[data-c="text"]').startsWith('Plan attached.') || __val('[data-c="subject"]') !== 'Plan' || !document.querySelector('.cfile')?.textContent.includes('plan-f')) throw new Error('mail: ' + __val('[data-c="text"]')); __key('D', { ctrlKey: true, shiftKey: true })`,
     undefined,
-    0,
+    300,
   ],
   // a search row in INBOX whose file is on your reply in Sent: the file opens from Sent, uid and all
   [
