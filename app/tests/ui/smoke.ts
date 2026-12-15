@@ -781,6 +781,8 @@ const STEPS: [string, string, string?, number?][] = [
     '.cal-pane',
     400,
   ],
+  // after 23.30 the event saved above, at the next half hour, is tomorrow's, and the pane went with it
+  ['ev mail list today', `document.querySelector('.cal-pane [data-a="day-today"]')?.click()`],
   ['ev mail pane open', `__ev_click('Lunch with Jun')`, '.cal-pane .evform', 300],
   ['ev mail pane picker', `return __cmd('Attach Mail to Event')`, '.cmd input', 200],
   ['ev mail pane pick', `__key('Enter')`, '.cal-pane .tb-mail', 300],
