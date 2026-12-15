@@ -117,7 +117,7 @@ function cachedList(view: string): Conv[] | null {
 }
 
 export async function load(view = S.view, keepSel = false) {
-  const folder = view !== 'search' && view !== 'reminders' && view !== 'scheduled'; // those three are worked out on each load, never cached
+  const cacheable = view !== 'search' && view !== 'reminders' && view !== 'scheduled'; // those three are worked out on each load, never cached
   let selId: string | undefined,
     cached: Conv[] | null = null;
   change(() => {
@@ -131,7 +131,7 @@ export async function load(view = S.view, keepSel = false) {
       S.sel = 0;
       S.picked = new Set();
     }
-    cached = folder ? cachedList(view) : null;
+    cached = cacheable ? cachedList(view) : null;
     if (prevView !== view || !keepSel) {
       S.threads = cached || [];
     }
@@ -139,7 +139,7 @@ export async function load(view = S.view, keepSel = false) {
     render();
   });
   // nothing in memory: show last time's copy from disk at once, then refresh from the server
-  if (!cached && B.listCached && folder) {
+  if (!cached && B.listCached && cacheable) {
     try {
       const quick = await B.listCached(view);
       change(() => {
@@ -220,7 +220,7 @@ export async function load(view = S.view, keepSel = false) {
       return; // you moved on while it loaded
     }
     S.loading = false;
-    if (folder) {
+    if (cacheable) {
       M.cache[view] = S.threads;
       if (view === 'inbox' && !B.demo) {
         LS.set(snapKey(), S.threads.slice(0, 150));

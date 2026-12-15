@@ -1174,7 +1174,7 @@ const STEPS: [string, string, string?, number?][] = [
     'forward sent body',
     `const r = [...document.querySelectorAll('.row')].find((x) => x.textContent.includes('Fwd: Photos')); if (!r) throw new Error('forward not in Sent'); if (!r.textContent.includes('only this part.')) throw new Error('edit not sent: ' + r.textContent.slice(0, 80))`,
   ],
-  // every command has a stable id; inputs are well formed; a never-offered one takes none
+  // every command has a stable id; inputs are well formed; a command that creates takes inputs and no target
   [
     'commands registry',
     `const l = __commands(), ids = l.map((c) => c.id), bad = l.filter((c, i) => ids.indexOf(c.id) !== i || !/^[a-z]+(-[a-z0-9]+)*$/.test(c.id) || c.err || (c.creates && !c.inputs) || (c.creates && c.target)); if (bad.length) throw new Error('bad: ' + bad.map((c) => c.id + ' ' + (c.err || '')).join(', ')); if (l.length < 103) throw new Error(l.length + ' commands')`,
