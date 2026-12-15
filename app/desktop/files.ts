@@ -8,8 +8,8 @@ export function filesIn(node: MessageStructureObject | undefined, uid: number, o
     return out;
   }
   const type = (node.type || '').toLowerCase();
-  if (node.childNodes && type !== 'message/rfc822') {
-    // an attached mail is one file: the files inside it don't open on their own
+  const mailFile = type === 'message/rfc822' && node.disposition !== 'inline'; // as mailparser: one file unless shown inline
+  if (node.childNodes && !mailFile) {
     node.childNodes.forEach((n) => {
       filesIn(n, uid, out);
     });
@@ -19,7 +19,7 @@ export function filesIn(node: MessageStructureObject | undefined, uid: number, o
   const attached = node.disposition === 'attachment';
   const bodyText = /^text\/(plain|html)$/.test(type) && !attached;
   const pictureInText = /^image\//.test(type) && !attached && (node.disposition === 'inline' || node.id); // signature logos etc.
-  if ((attached || name) && !bodyText && !pictureInText) {
+  if ((attached || name || mailFile) && !bodyText && !pictureInText) {
     out.push({ name: name || 'attachment', type, size: node.size || 0, uid });
   }
   return out;
