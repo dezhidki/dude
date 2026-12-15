@@ -23,7 +23,7 @@ import { buildInvite } from './ics.ts';
 import { buildReply, firstAddr, parseInvite } from './invite.ts';
 import { htmlText } from './mailtext.ts';
 import { type Acct, freshToken, PROVIDERS } from './oauth.ts';
-import { ago, bytes, terms } from './query.ts';
+import { ago, bytes, terms, unaccent } from './query.ts';
 import { chainIds, group, type Item } from './threads.ts';
 import { wrap } from './wrap.ts';
 
@@ -892,14 +892,9 @@ export function toCriteria(q: string): {
   return { folder, criteria: c, post };
 }
 
-const fold = (s: string) =>
-  String(s)
-    .normalize('NFD')
-    .replace(/[\u0300-\u036f]/g, '');
-
 /** The folder a typed name means: by path or name, ignoring case and accents. Unknown: as typed. */
 export function pickFolder(list: { path: string; name: string }[], name: string): string {
-  const key = (s: string) => fold(s).toLowerCase(),
+  const key = (s: string) => unaccent(s).toLowerCase(),
     k = key(name);
   return list.find((x) => key(x.path) === k || key(x.name) === k)?.path ?? name;
 }
@@ -911,7 +906,7 @@ export async function search(acct: Acct, q: string): Promise<Thread[]> {
   }
   // Exchange finds nothing when the search has letters like ö, yet ignores accents when matching:
   // so "Isomöttönen" is asked as "Isomottonen".
-  const { folder, criteria, post } = toCriteria(fold(q));
+  const { folder, criteria, post } = toCriteria(unaccent(q));
   let view = folder === 'all' ? 'inbox' : folder;
   if (folder !== 'all' && !ROLES.has(folder)) {
     view = pickFolder(await folders(acct), folder);
@@ -937,7 +932,7 @@ export async function search(acct: Acct, q: string): Promise<Thread[]> {
   if (post.filename) {
     results = results.filter((t) =>
       (t.atts || []).some((a) =>
-        fold(a.name)
+        unaccent(a.name)
           .toLowerCase()
           .includes(post.filename as string),
       ),

@@ -513,11 +513,7 @@ export const addrList = (a: Person[] | null | undefined) =>
     )
     .join(', ');
 
-export const fold = (s: unknown) =>
-  String(s || '')
-    .normalize('NFD')
-    .replace(/[\u0300-\u036f]/g, '')
-    .toLowerCase();
+export { fold } from '../search.ts';
 
 export const firstOf = (p: Person | null | undefined) => {
   const n = String(p?.name || '')

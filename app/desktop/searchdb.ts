@@ -3,7 +3,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { DatabaseSync, type SQLInputValue, type StatementSync } from 'node:sqlite';
 import type { Person } from '../web/api.ts';
-import { ago, bytes, terms } from './query.ts';
+import { ago, bytes, terms, unaccent } from './query.ts';
 import type { Item } from './threads.ts';
 
 export interface Row extends Item {
@@ -43,9 +43,7 @@ export function gLabel(l: string): string {
 
 // ' maya isomottonen maya example edu': folded words, each led by a space, for word-start LIKE.
 const wordKey = (s: string) =>
-  ` ${s
-    .normalize('NFD')
-    .replace(/[\u0300-\u036f]/g, '')
+  ` ${unaccent(s)
     .toLowerCase()
     .replace(/[^a-z0-9]+/g, ' ')
     .trim()}`;

@@ -18,6 +18,12 @@ export function terms(q: unknown): Term[] {
   });
 }
 
+/** the text without its accents (é is e, ö is o): what search matches on */
+export const unaccent = (s: unknown) =>
+  String(s)
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '');
+
 /** "3d", "2w", "6m", "1y" as the moment that long ago (a month is 30 days), or null */
 export function ago(v: string): number | null {
   const m = /^(\d+)([dwmy])$/.exec(v);

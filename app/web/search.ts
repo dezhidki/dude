@@ -1,7 +1,7 @@
 // Search words: from: to: subject: domain: is:unread is:starred is:list,
 // "exact phrase", -word to exclude, plain words anywhere. matchQuery(conversation, words) says
 // whether one conversation matches: for splits and the demo's search. Also loaded by search.test.js.
-import { bytes, terms } from '../desktop/query.ts';
+import { bytes, terms, unaccent } from '../desktop/query.ts';
 import type { Folder, Person, Thread } from './api.ts';
 
 const IS = new Map<string, (t: Partial<Thread>) => boolean>([
@@ -132,12 +132,8 @@ function completions(
   return items.length ? { start, end, items } : null;
 }
 
-// no DOM here, so not core.ts's fold
-const fold = (s: string) =>
-  s
-    .normalize('NFD')
-    .replace(/[\u0300-\u036f]/g, '')
-    .toLowerCase();
+/** lower case, without accents: how names and words are compared */
+export const fold = (s: unknown) => unaccent(s || '').toLowerCase();
 
 const roomWords = (q: string) => fold(q).split(/\s+/).filter(Boolean);
 
