@@ -133,26 +133,19 @@ export const lastRealIndex = (list: Mail1[]) => {
 };
 
 // Draft rows in a conversation: none while you're writing a reply in it; otherwise only one (yours
-// from this session, else the newest saved copy). Older copies are remembered and removed from
-// the Drafts folder the next time that draft is saved.
+// from this session, else the newest saved copy). A saved copy of a draft dude holds (the open one, this
+// conversation's, or one C brings back) shows only as that. None is deleted: an older copy and another reply look alike.
 export function tidyDrafts(t: Conv, list: Mail1[]): Mail1[] {
   const composing = !!S.composer && S.composer.mode !== 'new' && S.screen === 'thread';
   const real = list.filter((m) => !m.draft);
   if (composing) {
     return real;
   }
-  const c = S.replyDrafts.get(keyOf(t));
-  const drafts = list.filter((m) => m.draft && !(c?.draftUid && !m.local && m.uid === c.draftUid));
+  const held = new Set([S.composer, S.replyDrafts.get(keyOf(t)), ...M.drafts].map((c) => c?.draftUid).filter(Boolean));
+  const drafts = list.filter((m) => m.draft && (m.local || !held.has(m.uid)));
   drafts.sort((a, b) => (b.local ? 1 : 0) - (a.local ? 1 : 0) || b.date - a.date);
   const keep = drafts[0];
-  if (!keep) {
-    return real;
-  }
-  keep.others = drafts
-    .slice(1)
-    .map((d) => d.uid)
-    .filter((u): u is number => !!u);
-  return [...real, keep];
+  return keep ? [...real, keep] : real;
 }
 
 function withLocalDraft(t: Conv, list: Mail1[]): Mail1[] {

@@ -54,8 +54,6 @@ export type Mail1 = Msg & {
   pending?: boolean;
   /** the reply you're writing here, shown as a draft row */
   local?: Composer;
-  /** older saved copies of this draft, to delete on the next save */
-  others?: number[];
 };
 
 export interface Composer {
@@ -82,9 +80,8 @@ export interface Composer {
   list?: string;
   /** where the text cursor goes when the box is drawn */
   caret?: number;
-  /** the saved copy in Drafts, and older copies to delete */
+  /** the saved copy in Drafts */
   draftUid?: number | null;
-  extraDrafts?: number[];
   saving?: boolean;
   /** when the last draft save started */
   savedAt?: number;
@@ -388,7 +385,7 @@ export interface Mem {
     screen: State['screen'];
     open?: Conv;
   } | null;
-  draft: Composer | null;
+  drafts: Composer[];
   paneBefore: string | null;
   fileUrl: string | null;
   checking: boolean;
@@ -404,7 +401,7 @@ export const M: Mem = {
   back: null, // where Esc goes from search / compose / settings
   calFrom: null, // where 1 goes back to from the week
   threadFrom: null, // the mail open was opened from the board or the calendar (the todo or event open there put away): Esc goes back
-  draft: null, // a new mail left behind (C brings it back)
+  drafts: [], // mails left behind, newest last (C brings back the newest)
   paneBefore: null,
   fileUrl: null,
   checking: false,

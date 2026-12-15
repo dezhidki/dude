@@ -2099,14 +2099,14 @@ export function autoClear<T extends Thread>(list: T[]): T[] {
 }
 
 function composeNew(p: Partial<Pick<Composer, 'to' | 'cc' | 'bcc' | 'subject' | 'text'>>) {
-  M.draft = {
+  M.drafts.push({
     mode: 'new',
     to: p.to || '',
     cc: p.cc || '',
     bcc: p.bcc || '',
     subject: p.subject || '',
     text: (p.text || '') + sigBlock(),
-  };
+  }); // startCompose takes the newest
   startCompose('new');
 }
 

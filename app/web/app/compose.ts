@@ -48,16 +48,14 @@ function leaveOld() {
 
 export function startCompose(mode: Composer['mode']) {
   if (mode === 'new' && S.screen === 'compose' && S.composer) {
-    M.draft = null; // this message is open already: C only brings you back to it
-    focusComposer('text');
+    focusComposer('text'); // this message is open already: C only brings you back to it
     return;
   }
   if (mode === 'new') {
     M.back = S.screen === 'compose' ? M.back : { screen: S.screen, open: S.open, msgs: S.msgs };
-    const c = M.draft || { mode, to: '', cc: '', subject: '', text: sigBlock() };
+    const c = M.drafts.pop() || { mode, to: '', cc: '', subject: '', text: sigBlock() };
     leaveOld();
     S.composer = c;
-    M.draft = null;
     S.screen = 'compose';
     render();
     focusComposer(c.to ? 'text' : 'to');
@@ -198,15 +196,6 @@ async function saveDraftNow(c: Composer | null) {
       } else if (r?.uid) {
         c.draftUid = r.uid;
       }
-      if (!c.sent && !c.discarded && c.extraDrafts?.length) {
-        const ex = c.extraDrafts;
-        c.extraDrafts = [];
-        ex.forEach((u) => {
-          if (u !== c.draftUid) {
-            B.deleteDraft?.(u).catch(() => {});
-          }
-        });
-      }
     });
   } catch {
     /* kept here; saved again on the next change */
@@ -285,7 +274,6 @@ export function resumeDraft(i: number) {
   }
   leaveOld(); // after the line above: the composer it replaces is kept under the key, not removed again
   S.composer = c;
-  c.extraDrafts = [...(c.extraDrafts || []), ...(m.others || [])].filter((u) => u && u !== c.draftUid);
   render();
   focusComposer('text');
 }
@@ -294,8 +282,8 @@ export function resumeDraft(i: number) {
 export function leaveCompose(discard?: boolean) {
   if (discard) {
     discardDraft(S.composer);
-  } else if (!blankDraft(S.composer)) {
-    M.draft = S.composer;
+  } else if (S.composer && !blankDraft(S.composer)) {
+    M.drafts.push(S.composer);
     void saveDraftNow(S.composer);
     clearTimeout(draftTimer);
     toast(['draft kept. ', 'C', ' resume.']);
@@ -489,8 +477,9 @@ export function sendComposer(done?: boolean) {
         B.deleteDraft(draft.draftUid).catch(() => {});
       }
     } catch (e) {
+      const why = String((e as Error).message || e).replace(/[.\s]+$/, ''); // its own full stop is not doubled
       change(() => {
-        toast(stop(`not sent: ${(e as Error).message || e}.`));
+        toast(stop(`not sent: ${why}.`));
         render();
       });
     }
@@ -505,19 +494,23 @@ export function sendComposer(done?: boolean) {
 }
 
 /** a reply or mail that didn't go out, back where you'd look for it: its box if you're still in that conversation,
- * else that conversation's draft (a reply) or C (a new mail); saved to Drafts as leaving it would */
+ * else that conversation's draft (a reply or forward) or C (a new mail, or a reply whose conversation holds another
+ * one already); saved to Drafts as leaving it would */
 function keepUnsent(draft: Composer, inThread: Conv | null, said: string): ToastMsg {
   draft.sent = false;
-  if (S.screen === 'thread' && S.open && inThread && keyOf(S.open) === keyOf(inThread) && !S.composer) {
+  const k = inThread && keyOf(inThread),
+    here = S.screen === 'thread' && !!S.open && keyOf(S.open) === k,
+    free = k && !S.replyDrafts.has(k) && !(here && S.composer); // the conversation holds no other reply
+  if (free && here) {
     S.composer = draft;
     return said;
   }
   void saveDraftNow(draft);
-  if (inThread) {
-    S.replyDrafts = plus(S.replyDrafts, keyOf(inThread), draft);
-    return `${said} reply kept as draft.`;
+  if (free) {
+    S.replyDrafts = plus(S.replyDrafts, k, draft);
+    return `${said} ${draft.mode === 'forward' ? 'forward' : 'reply'} kept as draft.`;
   }
-  M.draft = draft;
+  M.drafts.push(draft);
   return [`${said} draft kept. `, 'C', ' resume.'];
 }
 
