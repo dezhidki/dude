@@ -1,5 +1,23 @@
+import fs from 'node:fs';
+import path from 'node:path';
 import type { MessageStructureObject } from 'imapflow';
 import type { FileInfo } from '../web/api.ts';
+
+/** an account's own file in dir: its address in lower case, with what a file name can't hold as _ */
+export const accountFile = (dir: string, email: string, ext: string, prefix = '') =>
+  path.join(
+    dir,
+    `${prefix}${String(email)
+      .toLowerCase()
+      .replace(/[^a-z0-9@._-]/g, '_')}${ext}`,
+  );
+
+/** data as JSON in file, readable by you alone, swapped in whole (a temp file renamed over it) */
+export function writeJson(file: string, data: unknown) {
+  fs.mkdirSync(path.dirname(file), { recursive: true, mode: 0o700 });
+  fs.writeFileSync(`${file}.tmp`, JSON.stringify(data), { mode: 0o600 });
+  fs.renameSync(`${file}.tmp`, file);
+}
 
 // Attached files from a message's structure: parts marked as attachments, or parts with a file name
 // that aren't images shown inside the text.

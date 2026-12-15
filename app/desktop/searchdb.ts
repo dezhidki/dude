@@ -3,6 +3,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { DatabaseSync, type SQLInputValue, type StatementSync } from 'node:sqlite';
 import type { Person } from '../web/api.ts';
+import { accountFile } from './files.ts';
 import { ago, bytes, terms, unaccent } from './query.ts';
 import type { Item } from './threads.ts';
 
@@ -22,14 +23,7 @@ interface FolderState {
 
 const SCHEMA = 2;
 
-// Same safe-name rule as `cacheFile` in mail.ts.
-export const dbFile = (dir: string, email: string) =>
-  path.join(
-    dir,
-    `${String(email)
-      .toLowerCase()
-      .replace(/[^a-z0-9@._-]/g, '_')}.db`,
-  );
+export const dbFile = (dir: string, email: string) => accountFile(dir, email, '.db');
 
 // '\\Inbox' -> 'inbox', '\\Draft' -> 'drafts', 'Work/Keep Me' -> 'work-keep-me'
 export function gLabel(l: string): string {

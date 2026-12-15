@@ -2,7 +2,6 @@
 // scope (a separate "connect calendar" sign-in). Google: Calendar API with the calendar scope that
 // Thunderbird's Google sign-in already asks for.
 import fs from 'node:fs';
-import path from 'node:path';
 import he from 'he';
 import type {
   Answer,
@@ -17,6 +16,7 @@ import type {
   ShowAs,
   Weekday,
 } from '../web/api.ts';
+import { accountFile, writeJson } from './files.ts';
 import { localDate, stamp } from './ics.ts';
 import { type Acct, freshToken } from './oauth.ts';
 
@@ -760,8 +760,7 @@ export function setRoomsDir(dir: string): void {
   roomsDir = dir;
 }
 
-const roomsFile = (email: string) =>
-  roomsDir && path.join(roomsDir, `rooms-${email.replace(/[^a-z0-9@._-]/g, '_')}.json`);
+const roomsFile = (email: string) => roomsDir && accountFile(roomsDir, email, '.json', 'rooms-');
 
 async function loadRooms(acct: Acct, key: string): Promise<Rooms> {
   const gen = roomsGen.get(key) || 0;
@@ -798,9 +797,7 @@ async function loadRooms(acct: Acct, key: string): Promise<Rooms> {
   const f = roomsFile(key);
   if (whole && f) {
     try {
-      fs.mkdirSync(roomsDir, { recursive: true, mode: 0o700 });
-      fs.writeFileSync(`${f}.tmp`, JSON.stringify(got), { mode: 0o600 });
-      fs.renameSync(`${f}.tmp`, f);
+      writeJson(f, got);
     } catch {}
   }
   return got;

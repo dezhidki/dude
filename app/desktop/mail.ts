@@ -1,6 +1,5 @@
 // IMAP/SMTP engine over XOAUTH2: list conversations, open them, triage, send, invite.
 import fs from 'node:fs';
-import path from 'node:path';
 import {
   type AppendResponseObject,
   type CopyResponseObject,
@@ -18,7 +17,7 @@ import { type AddressObject, type Attachment, type ParsedMail, simpleParser } fr
 import nodemailer from 'nodemailer';
 import MailComposer from 'nodemailer/lib/mail-composer/index.js';
 import type { Action, Answer, Contact, EventInput, Folder, Invite, Msg, OutMsg, Thread } from '../web/api.ts';
-import { filesIn } from './files.ts';
+import { accountFile, filesIn, writeJson } from './files.ts';
 import { buildInvite } from './ics.ts';
 import { buildReply, firstAddr, parseInvite } from './invite.ts';
 import { htmlText } from './mailtext.ts';
@@ -177,14 +176,7 @@ export function setCacheDir(d: string): void {
   cacheDir = d;
 }
 
-const cacheFile = (email: string) =>
-  cacheDir &&
-  path.join(
-    cacheDir,
-    `${String(email)
-      .toLowerCase()
-      .replace(/[^a-z0-9@._-]/g, '_')}.json`,
-  );
+const cacheFile = (email: string) => cacheDir && accountFile(cacheDir, email, '.json');
 
 function restore(email: string) {
   if (restored.has(email) || !cacheDir) {
@@ -229,14 +221,8 @@ function persist(email: string) {
           items: mc.order.map((u) => mc.byUid.get(u)).filter(Boolean) as Item[],
         };
       }
-      const f = cacheFile(email) as string,
-        tmp = `${f}.tmp`;
       try {
-        fs.mkdirSync(cacheDir as string, { recursive: true, mode: 0o700 });
-        fs.writeFileSync(tmp, JSON.stringify({ v: 1, folders: savedFolders.get(email) || null, lists }), {
-          mode: 0o600,
-        });
-        fs.renameSync(tmp, f);
+        writeJson(cacheFile(email) as string, { v: 1, folders: savedFolders.get(email) || null, lists });
       } catch {
         /* tried again on the next change */
       }
