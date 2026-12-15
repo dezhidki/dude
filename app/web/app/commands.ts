@@ -1658,8 +1658,8 @@ export const COMMANDS: Command[] = [
     a: ['logout', 'account'],
     when: () => !B.demo,
     run: async () => {
-      await keepForLater();
-      await B.signOut(S.account?.email ?? '');
+      const email = S.account?.email ?? '';
+      keepForLater('out'); // all at once with what follows: no send goes and nothing is written meanwhile
       change(() => {
         forget();
         S.account = null;
@@ -1667,6 +1667,7 @@ export const COMMANDS: Command[] = [
         S.more = false;
         render();
       });
+      await B.signOut(email);
     },
   },
   {
@@ -1675,8 +1676,8 @@ export const COMMANDS: Command[] = [
     t: 'Leave Demo',
     k: [],
     when: () => !!B.demo,
-    run: async () => {
-      await keepForLater();
+    run: () => {
+      keepForLater('out');
       change(() => {
         if (window.mail) {
           setBackend(window.mail);

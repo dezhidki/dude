@@ -94,7 +94,7 @@ async function signIn(provider: Exclude<Provider, 'demo'>) {
       S.account = acc;
       S.screen = 'list';
       void load('inbox');
-      keptBack();
+      void keptBack();
     });
   } catch (e) {
     toast(`login fail: ${errText(e)}`, 7000);
@@ -140,7 +140,7 @@ export const ACTIONS = {
       S.account = acc;
       S.screen = 'list';
       void load('inbox');
-      keptBack();
+      void keptBack();
     });
   },
   'go-inbox': () => {

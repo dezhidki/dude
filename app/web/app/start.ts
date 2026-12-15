@@ -203,7 +203,7 @@ function openNotified(id: string) {
 }
 
 if (!DESKTOP) {
-  Object.assign(window, { __notified: openNotified, __quit: keepForLater, __sendDue: sendDue }); // the smoke test clicks a notification, quits and sends what's due with these
+  Object.assign(window, { __notified: openNotified, __sendDue: sendDue }); // the smoke test clicks a notification and sends what's due with these
 }
 
 // Runs once every module has loaded (../main.js calls it): show the first screen, start the timers.
@@ -216,7 +216,7 @@ export function start() {
           S.account = acc[0];
           S.screen = 'list';
           void load('inbox');
-          keptBack();
+          void keptBack();
         });
         setTimeout(loadContacts, 8000);
         return;
@@ -269,7 +269,9 @@ export function start() {
       }
     });
   }
-  window.mail?.onQuit?.(keepForLater);
+  // The app quits (or the page reloads): a send waiting out its undo stops, and what the server may lack is kept for the
+  // next start. Only when the page really goes: a navigation the app stops never gets here
+  addEventListener('pagehide', () => keepForLater('quit'));
   if (window.mail?.onOpen) {
     window.mail.onOpen(openNotified);
     window.mail.onDo((what) => {

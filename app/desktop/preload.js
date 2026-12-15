@@ -4,15 +4,6 @@
 const { contextBridge, ipcRenderer } = require('electron');
 /** @param {string} name @param {...unknown} args */
 const call = (name, ...args) => ipcRenderer.invoke('mail', name, ...args);
-/** what the page does before the app quits (sends that wait, drafts to keep) */
-let beforeQuit = async () => {};
-ipcRenderer.on('dude:quit', async () => {
-  try {
-    await beforeQuit();
-  } finally {
-    ipcRenderer.send('dude:quit-ready');
-  }
-});
 
 contextBridge.exposeInMainWorld(
   'mail',
@@ -65,9 +56,6 @@ contextBridge.exposeInMainWorld(
     onDo: (cb) => ipcRenderer.on('dude:do', (_, what) => cb(what)),
     onAuth: (cb) => ipcRenderer.on('dude:auth', (_, info) => cb(info)),
     onMail: (cb) => ipcRenderer.on('dude:mail', () => cb()),
-    onQuit: (cb) => {
-      beforeQuit = cb;
-    },
     pushStatus: () => call('pushStatus'),
   }),
 );

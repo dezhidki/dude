@@ -1,8 +1,8 @@
 // ---------- compose ----------
 
 import { onSettled, snapshot } from 'solid-js';
-import type { Backend, OutFile, OutMsg, Person } from '../api.ts';
-import { draftDelay, lateFileSave } from '../draft.ts';
+import type { Backend, OutFile, OutMsg, Person, Thread } from '../api.ts';
+import { draftDelay, fit, type Kept, keptSaid, lateFileSave, type Outgoing, sortKept, unsure } from '../draft.ts';
 import { edOf } from '../editor.ts';
 import { errText, fullStop } from '../errors.ts';
 import { toHtml } from '../markdown.ts';
@@ -211,14 +211,17 @@ async function saveDraftNow(c: Composer | null) {
       return; // signed out meanwhile: its uid means nothing to the account here now
     }
     change(() => {
+      c.unsaved = false;
       if (c.sent || c.discarded) {
-        dropCopies(c, r?.uid);
+        void dropCopies(c, r?.uid);
       } else if (r?.uid) {
         c.draftUid = r.uid;
       }
     });
   } catch {
-    /* kept here; saved again on the next change */
+    change(() => {
+      c.unsaved = true; // kept here, and at a quit (keepForLater); saved again on the next change
+    });
   } finally {
     const again = c.again && !c.sent && !c.discarded;
     change(() => {
@@ -239,15 +242,18 @@ function discardDraft(c: Composer | null) {
   }
   c.discarded = true;
   clearTimeout(draftTimer);
-  dropCopies(c);
+  void dropCopies(c);
   unkeep(c);
 }
 
-/** c's saved copies leave Drafts: uid's, and every older one with its key */
-function dropCopies(c: Composer, uid = c.draftUid) {
-  if (B.deleteDraft && (uid || c.draftKey)) {
-    B.deleteDraft(uid || null, c.draftKey).catch(() => {});
-  }
+/** c's saved copies leave Drafts: uid's, and every older one with its key. True once they're gone (or it had none) */
+function dropCopies(c: Composer, uid = c.draftUid): Promise<boolean> {
+  return B.deleteDraft && (uid || c.draftKey)
+    ? B.deleteDraft(uid || null, c.draftKey).then(
+        () => true,
+        () => false,
+      )
+    : Promise.resolve(true);
 }
 
 /** the open conversation stops keeping c as its draft. Only c: a reply kept there stays through a forward's send or discard */
@@ -495,27 +501,16 @@ export function sendComposer(done?: boolean) {
   const go = async () => {
     clearTimeout(timer);
     M.undo = M.undo.filter((u) => !('send' in u) || u.send !== timer);
+    const at = epoch,
+      me = meAddr();
+    outbox(me, (l) => [...l, { c: draft, id: messageId }]); // first: a quit that cuts the send short finds it at the next start
     try {
       await B.send(msg);
-      if (mine) {
-        change(() => {
-          mine.pending = false; // what M.sentIn brings back
-          for (const m of S.msgs) {
-            if (m.messageId === messageId) {
-              m.pending = false; // what's on screen
-            }
-          }
-          if (S.screen === 'thread') {
-            render();
-          }
-        });
-        if (inThread) {
-          void refetchSent(inThread);
-        }
-      }
-      toast('sent.');
-      dropCopies(draft);
     } catch (e) {
+      if (epoch !== at) {
+        return; // quit or signed out meanwhile: its outbox entry tells the account's next start
+      }
+      outbox(me, (l) => l.filter((x) => x.id !== messageId));
       const why = errText(e),
         login = /SIGNIN_NEEDED/.test(why); // toast() would say nothing but the bar: this toast says where the mail went
       change(() => {
@@ -525,10 +520,35 @@ export function sendComposer(done?: boolean) {
         toast(stop(`not sent: ${login ? 'login dead.' : fullStop(why)}`));
         render();
       });
+      return;
+    }
+    outbox(me, (l) => l.map((x) => (x.id === messageId ? { ...x, ok: true } : x)));
+    if (epoch !== at) {
+      return; // its copies leave Drafts at the account's next start
+    }
+    if (mine) {
+      change(() => {
+        mine.pending = false; // what M.sentIn brings back
+        for (const m of S.msgs) {
+          if (m.messageId === messageId) {
+            m.pending = false; // what's on screen
+          }
+        }
+        if (S.screen === 'thread') {
+          render();
+        }
+      });
+      if (inThread) {
+        void refetchSent(inThread);
+      }
+    }
+    toast('sent.');
+    if ((await dropCopies(draft)) && !draft.saving) {
+      outbox(me, (l) => l.filter((x) => x.id !== messageId)); // else its copies leave Drafts at the next start
     }
   };
   const timer = setTimeout(go, SET().undoSeconds * 1000);
-  M.undo.push({ send: timer, stop, go, c: draft });
+  M.undo.push({ send: timer, stop, c: draft });
   if (SET().undoSeconds) {
     toast(['sending… ', 'Z', ' undo'], SET().undoSeconds * 1000);
   }
@@ -558,17 +578,34 @@ function keepUnsent(draft: Composer, inThread: Conv | null, said: string): Toast
   return [`${said} draft kept. `, 'C', ' resume.'];
 }
 
-/** a mail keepForLater keeps for the account's next start. sent: a send that didn't go, or that the quit may have cut */
-type KeptMail = { c: Composer; sent?: 'no' | 'maybe' };
+/** bumped when a quit or sign-out hands the account's mails to localStorage: a send or check that settles after that
+ * leaves the rest to the account's next start */
+let epoch = 0;
+/** what keptBack is still checking: a quit or sign-out meanwhile keeps it again */
+let checking: Kept<Composer>[] = [];
 
-/** Quitting or signing out: a send waiting out its undo goes now, what's being written is kept, the saves to Drafts on
- * their way land, and every kept mail is kept here for this account's next start (keptBack). Resolves when that's done */
-export async function keepForLater() {
+/** kept under k, as much as fits; none: no key */
+const keep = (k: string, list: Kept<Composer>[]) => fit(snapshot(list), (l) => (l.length ? LS.set(k, l) : LS.del(k)));
+
+/** the account's outbox, changed by f. Read afresh: a send and keptBack can both change it */
+const outbox = (me: string, f: (l: Outgoing<Composer>[]) => Outgoing<Composer>[]) =>
+  keep(`outbox:${me}`, f(LS.get<Outgoing<Composer>[]>(`outbox:${me}`, [])));
+
+/** Quitting or signing out, all at once (a quit gives no time to wait): a send waiting out its undo stops and does not
+ * go, what's being written is kept, and each mail the server may lack (a send that stopped, one never saved or whose last
+ * save failed or is on its way) is kept here for this account's next start (keptBack). The rest is in Drafts, and a
+ * send on the wire is in the outbox already */
+export function keepForLater(why: 'quit' | 'out') {
   if (!S.account) {
     return;
   }
-  const k = `kept:${meAddr()}`,
-    going = M.undo.flatMap((u) => ('go' in u ? [u] : []));
+  epoch++;
+  const stopped = M.undo.flatMap((u) => ('send' in u ? [u] : [])),
+    open = S.composer; // read here: a write to the store inside a caller's change() shows only after it
+  for (const u of stopped) {
+    clearTimeout(u.send);
+  }
+  M.undo = M.undo.filter((u) => !('send' in u));
   change(() => {
     if (S.screen === 'compose') {
       leaveCompose();
@@ -577,69 +614,98 @@ export async function keepForLater() {
       S.composer = null;
     }
   });
-  const keep = (maybe: Composer[], failed: Composer[] = []) => {
-    const odd = new Set([...maybe, ...failed]),
-      list: KeptMail[] = [
-        ...[...S.replyDrafts.values(), ...M.drafts].filter((c) => !odd.has(c) && !blankDraft(c)).map((c) => ({ c })),
-        ...failed.map((c) => ({ c, sent: 'no' as const })),
-        ...maybe.map((c) => ({ c, sent: 'maybe' as const })),
-      ];
-    try {
-      LS.set(k, snapshot(list));
-    } catch {
-      // ponytail: too big for localStorage with its files; kept without them (a copy saved in Drafts has them)
-      LS.set(k, snapshot(list.map((x) => ({ ...x, c: { ...x.c, files: undefined, quoteOf: undefined } }))));
-    }
-  };
-  keep(going.map((u) => u.c)); // first: a quit that cuts the sends short still finds these mails
-  await Promise.allSettled(going.map((u) => u.go()));
-  // the saves on their way (leaving a mail, a send that failed) land before the app goes; the quit waits 10 s at most
-  for (let t = 0; t < 50 && [...M.drafts, ...S.replyDrafts.values()].some((c) => c.saving); t++) {
-    await new Promise((r) => setTimeout(r, 200));
-  }
-  keep(
-    [],
-    going.map((u) => u.c).filter((c) => !c.sent),
+  const held = new Set(
+    [open, ...S.replyDrafts.values(), ...M.drafts].filter((c): c is Composer => !!c && !c.discarded && !blankDraft(c)),
   );
+  keep(`kept:${meAddr()}`, [
+    ...checking,
+    ...[...held].filter(unsure).map((c) => ({ c })),
+    ...stopped.map((u) => ({ c: u.c, why })),
+  ]);
 }
 
-/** at an account's start: what keepForLater kept for it comes back to C, replies too (a conversation's key can change
- * meanwhile). Scheduled mails from before they were kept per account become the first account's (as a rule the only one) */
-export function keptBack() {
-  const old = LS.get<Scheduled[] | null>('scheduled', null);
-  if (old) {
-    setScheduled([...scheduled(), ...old]);
-    localStorage.removeItem('dude:scheduled');
+/** a scheduled mail as a mail to write again */
+export const scheduledDraft = (m: OutMsg): Composer => ({
+  mode: m.inReplyTo ? 'reply' : 'new',
+  to: m.to,
+  cc: m.cc || '',
+  bcc: m.bcc || '',
+  subject: m.subject || '',
+  text: m.text || '',
+  inReplyTo: m.inReplyTo,
+  references: m.references,
+  rta: !!m.replyTo,
+  list: keptList(meAddr(), m.to, m.replyTo || ''),
+});
+
+/** At an account's start: what keepForLater kept and what its outbox holds come back for C, with word of why. A send the
+ * server took (marked so, or in Sent) stays gone and its copies leave Drafts; so does a kept mail whose copy left Drafts
+ * meanwhile (sent from the phone, or deleted). Scheduled mails from before they were kept per account never said their
+ * account: each is kept as a draft, not scheduled */
+export async function keptBack() {
+  const me = meAddr(),
+    at = epoch,
+    k = `kept:${me}`,
+    old = LS.get<Scheduled[]>('scheduled', []);
+  if (old.length) {
+    LS.set(k, [...LS.get<Kept<Composer>[]>(k, []), ...old.map((x) => ({ c: scheduledDraft(x.msg), why: 'sched' }))]);
+    LS.del('scheduled');
   }
-  const k = `kept:${meAddr()}`,
-    list = LS.get<KeptMail[]>(k, []);
-  localStorage.removeItem(`dude:${k}`);
-  if (!list.length) {
+  const kept = LS.get<Kept<Composer>[]>(k, []),
+    out = LS.get<Outgoing<Composer>[]>(`outbox:${me}`, []);
+  if (!kept.length && !out.length) {
     return;
   }
-  M.drafts.push(
-    ...list.map(({ c }) => ({
-      ...c,
-      files: c.files?.filter((f) => !f.loading),
-      saving: false,
-      again: false,
-      sent: false,
-    })),
-  );
-  const said = list.some((x) => x.sent === 'maybe')
-    ? 'maybe not sent last time. look in Sent. draft kept. '
-    : list.some((x) => x.sent)
-      ? 'not sent last time. draft kept. '
-      : list.length > 1
-        ? `${list.length} kept. `
-        : 'draft kept. ';
-  toast([said, 'C', ' resume.']);
+  checking = kept;
+  // ponytail: Drafts' and Sent's lists hold their newest 200 mails; a mail further back counts as not there
+  const ids = (view: string, need: boolean, of: (t: Thread) => unknown[]) =>
+    need
+      ? B.list(view).then(
+          (ts) => new Set(ts.flatMap(of).filter(Boolean)),
+          () => null,
+        )
+      : null;
+  const [drafts, sent] = await Promise.all([
+    ids(
+      'drafts',
+      kept.some((x) => !unsure(x.c)),
+      (t) => [t.uid, ...(t.uids || []), draftKeyOf(t.messageId), draftKeyOf(t.key)],
+    ),
+    ids(
+      'sent',
+      out.some((x) => !x.ok),
+      (t) => [t.messageId, t.key],
+    ),
+  ]);
+  if (epoch !== at) {
+    return; // quit or signed out meanwhile: kept again for the next start
+  }
+  checking = [];
+  LS.del(k);
+  const { back, went } = sortKept(kept, out, drafts, sent);
+  const gave = out.filter((x) => !went.includes(x)).map((x) => x.id);
+  outbox(me, (l) => l.filter((x) => !gave.includes(x.id))); // back for C now
+  for (const x of went) {
+    void dropCopies(x.c).then((gone) => gone && outbox(me, (l) => l.filter((y) => y.id !== x.id)));
+  }
+  if (!back.length) {
+    return;
+  }
+  for (const x of back) {
+    Object.assign(x.c, { files: x.c.files?.filter((f) => !f.loading), saving: false, again: false, sent: false });
+    M.drafts.push(x.c);
+    if (x.why !== 'sched') {
+      void saveDraftNow(x.c); // Drafts may hold older words of it, or none; not a scheduled one's: its account is not known
+    }
+  }
+  toast([keptSaid(back), 'C', ' resume.']);
 }
 
 /** signed out: what was kept is for that account alone (keepForLater kept it), so none of it, nor a save of it still on
  * its way, reaches the next one; nor does its list, the conversation open or its calendar, not even for a moment */
 export function forget() {
   clearTimeout(draftTimer);
+  checking = [];
   for (const c of [S.composer, ...M.drafts, ...S.replyDrafts.values()]) {
     if (c) {
       c.discarded = true;

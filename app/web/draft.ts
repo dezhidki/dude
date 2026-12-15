@@ -7,3 +7,78 @@ export const draftDelay = (fileBytes: number, sinceLastSave: number) =>
 
 // A forwarded file that arrives after you left: save the draft again unless the mail is gone.
 export const lateFileSave = (open: boolean, sent?: boolean, discarded?: boolean) => !open && !sent && !discarded;
+
+// A quit or sign-out keeps in localStorage only what the server may lack. Everything else lives in Drafts. Pure: the
+// tests load it under node.
+
+/** what these rules read of a mail being written (a Composer) */
+type Held = {
+  draftUid?: number | null;
+  draftKey?: string;
+  unsaved?: boolean;
+  saving?: boolean;
+  files?: { name: string; data: string }[];
+};
+
+/** a mail the server may lack the last words of: never saved to Drafts, its last save failed, or one is on its way */
+export const unsure = (c: Held) => !c.draftUid || !!c.unsaved || !!c.saving;
+
+/** why a kept mail is kept, least pressing first (C gives the most pressing first), and what the next start says */
+const WHY = {
+  sched: 'scheduled mail kept as draft. check account. ',
+  out: 'not sent: you signed out before it went. ',
+  quit: 'not sent: you quit before it went. ',
+  maybe: 'maybe not sent. check Sent. ',
+};
+const rank = (x: { why?: keyof typeof WHY }) => (x.why ? Object.keys(WHY).indexOf(x.why) + 1 : 0);
+
+/** a mail kept for its account's next start. why: a send the quit or sign-out stopped in its undo wait, a scheduled mail
+ * from before they were kept per account, or a send on the wire when the app went. lost: files left out to fit */
+export type Kept<C> = { c: C; why?: keyof typeof WHY; lost?: string[] };
+/** a send on its way, in the account's outbox from just before it goes: id its Message-ID, ok once the server took it */
+export type Outgoing<C> = Kept<C> & { id: string; ok?: true };
+
+/** At the account's next start: what comes back for C (the last first), and the sends that went, whose copies leave
+ * Drafts. drafts and sent hold the uids, draft keys and Message-IDs there; null when not known (offline). A kept mail
+ * the server had (its copy was in Drafts) and whose copy has gone went elsewhere: sent from the phone, or deleted */
+export function sortKept<C extends Held>(
+  kept: Kept<C>[],
+  out: Outgoing<C>[],
+  drafts: Set<unknown> | null,
+  sent: Set<unknown> | null,
+) {
+  const went = out.filter((x) => x.ok || sent?.has(x.id));
+  const back: Kept<C>[] = [
+    ...kept.filter(({ c }) => unsure(c) || !drafts || drafts.has(c.draftUid) || drafts.has(c.draftKey)),
+    ...out.filter((x) => !went.includes(x)).map((x) => ({ ...x, why: 'maybe' as const })),
+  ];
+  return { back: back.sort((a, b) => rank(a) - rank(b)), went };
+}
+
+/** what the start says of the mails that came back: the most pressing reason, how many, and files left out */
+export function keptSaid(back: Kept<unknown>[]) {
+  const top = [...back].sort((a, b) => rank(b) - rank(a))[0]?.why,
+    lost = back.flatMap((x) => x.lost || []);
+  return `${top ? WHY[top] : ''}${back.length > 1 ? `${back.length} kept. ` : top ? '' : 'draft kept. '}${lost.length ? `files not kept: ${lost.join(', ')}. add again. ` : ''}`;
+}
+
+/** Writes the list. When it doesn't fit (localStorage holds about 5 MB), the mail with the most file data goes without
+ * its files, their names kept to say so, until it fits */
+export function fit<T extends Kept<Held>>(list: T[], write: (l: T[]) => void) {
+  const bytes = (x: T) => (x.c.files || []).reduce((n, f) => n + f.data.length, 0);
+  for (;;) {
+    try {
+      write(list);
+      return;
+    } catch {
+      const big = list.reduce<T | undefined>((b, x) => (bytes(x) > (b ? bytes(b) : 0) ? x : b), undefined);
+      if (!big) {
+        return; // ponytail: its text alone doesn't fit; nothing more to leave out
+      }
+      const { files, ...c } = big.c;
+      list = list.map((x) =>
+        x === big ? { ...x, c, lost: [...(x.lost || []), ...(files || []).map((f) => f.name)] } : x,
+      );
+    }
+  }
+}

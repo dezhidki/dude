@@ -23,9 +23,7 @@ import type { Acct } from './oauth.ts';
 import * as oauth from './oauth.ts';
 
 /** what the window can ask (preload.js sends setUnread as 'unread'; the on… events go the other way) */
-type Calls = Omit<Mail, 'onOpen' | 'onDo' | 'onAuth' | 'onMail' | 'onQuit' | 'setUnread'> & {
-  unread: Mail['setUnread'];
-};
+type Calls = Omit<Mail, 'onOpen' | 'onDo' | 'onAuth' | 'onMail' | 'setUnread'> & { unread: Mail['setUnread'] };
 type Fn = (...args: unknown[]) => unknown;
 
 // The screens are local files: never serve an older cached copy after an update.
@@ -556,35 +554,12 @@ function createWindow() {
     if (!quitting && tray) {
       e.preventDefault();
       win.hide();
-    } else {
-      holdQuit(e);
     }
   });
 }
 
-// Before the app quits, the page sends what waits out its undo and keeps what's written for the next start (up to 10 s).
-let held: 'no' | 'waiting' | 'done' = 'no';
-function holdQuit(e: Electron.Event) {
-  if (held === 'done' || !win || win.isDestroyed()) {
-    return;
-  }
-  e.preventDefault();
-  if (held === 'waiting') {
-    return;
-  }
-  held = 'waiting';
-  const go = () => {
-    held = 'done';
-    app.quit();
-  };
-  ipcMain.once('dude:quit-ready', go);
-  setTimeout(go, 10e3);
-  win.webContents.send('dude:quit');
-}
-
-app.on('before-quit', (e) => {
+app.on('before-quit', () => {
   quitting = true;
-  holdQuit(e);
 });
 
 app.whenReady().then(() => {

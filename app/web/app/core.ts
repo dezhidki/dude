@@ -84,6 +84,8 @@ export interface Composer {
   caret?: number;
   /** the saved copy in Drafts */
   draftUid?: number | null;
+  /** its last save to Drafts failed: Drafts lacks its last words */
+  unsaved?: boolean;
   saving?: boolean;
   /** when the last draft save started */
   savedAt?: number;
@@ -229,7 +231,7 @@ export interface State {
 /** a step Z takes back: a triage action, a send still waiting, a reminder, or the todos before a change */
 export type Undo =
   | { action: Action | undefined; threads: Conv[]; reload: boolean }
-  | { send: ReturnType<typeof setTimeout>; stop: (said: string) => ToastMsg; go: () => Promise<void>; c: Composer }
+  | { send: ReturnType<typeof setTimeout>; stop: (said: string) => ToastMsg; c: Composer }
   | { snooze: string[] }
   | { todos: Todo[] };
 
@@ -273,6 +275,10 @@ export const LS = {
   },
   set: (k: string, v: unknown) => {
     localStorage.setItem(`dude:${k}`, JSON.stringify(v));
+    setStored((n) => n + 1);
+  },
+  del: (k: string) => {
+    localStorage.removeItem(`dude:${k}`);
     setStored((n) => n + 1);
   },
 };
