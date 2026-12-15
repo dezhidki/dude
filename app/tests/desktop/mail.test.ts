@@ -399,6 +399,23 @@ assert.deepStrictEqual(
 for (const [i, body] of ['one', 'two'].entries()) {
   assert.strictEqual((await mail.attachment(outlook, 'INBOX', 91, 'scan.pdf', i)).content.toString(), body);
 }
+// the same in an invitation laid out as Outlook does it: the calendar part first, which the list leaves out
+const ics =
+  'BEGIN:VCALENDAR\r\nMETHOD:REQUEST\r\nBEGIN:VEVENT\r\nUID:u\r\nDTSTART:20261215T100000Z\r\nDTEND:20261215T110000Z\r\nSUMMARY:x\r\nEND:VEVENT\r\nEND:VCALENDAR';
+const twinInv = msg(92, 'Twin files', maya, NOW);
+twinInv.source = Buffer.from(
+  `From: a@x.fi\r\nSubject: t\r\nMIME-Version: 1.0\r\nContent-Type: multipart/mixed; boundary=B\r\n\r\n--B\r\nContent-Type: multipart/alternative; boundary=A\r\n\r\n--A\r\nContent-Type: text/plain\r\n\r\nhi\r\n--A\r\nContent-Type: text/calendar; method=REQUEST\r\n\r\n${ics}\r\n--A--\r\n${part('one')}${part('two')}--B--\r\n`,
+);
+boxes.INBOX.push(twinInv);
+const [ti] = await mail.thread(outlook, { folder: 'INBOX', uids: [92] } as unknown as Thread, { peek: true });
+assert.ok(ti.invite);
+assert.deepStrictEqual(
+  ti.attachments.map((a) => a.filename),
+  ['scan.pdf', 'scan.pdf'],
+);
+for (const [i, body] of ['one', 'two'].entries()) {
+  assert.strictEqual((await mail.attachment(outlook, 'INBOX', 92, 'scan.pdf', i)).content.toString(), body);
+}
 // a From mailparser tidies to one address (a list, a second line, a comment, a route) or decodes (an encoded word,
 // punycode) is odd: no "always from" for it
 const froms = [

@@ -411,21 +411,8 @@ async function fetchList(acct: Acct, view: string, criteria?: SearchObject): Pro
 
 async function parseMsg(m: FetchMessageObject, draft = false): Promise<Msg> {
   const p = await simpleParser(m.source as Buffer);
-  const cal = (p.attachments || []).find(
-    (a) => /^text\/calendar|^application\/ics/i.test(a.contentType || '') || /\.ics$/i.test(a.filename || ''),
-  );
-  let inv: Invite | null = null;
-  try {
-    inv = cal ? parseInvite(cal.content.toString('utf8')) : null;
-  } catch {}
-  if (inv && !/^(REQUEST|CANCEL)$/.test(inv.method as string)) {
-    inv = null; // replies and published calendars aren't questions
-  }
-  const owa =
-    !inv &&
-    /Microsoft Outlook Web Access:\s*https:\/\/outlook\.office365\.com\/owa\/\S*?[?&]itemid=([^&\s]+)/.exec(
-      p.text || '',
-    );
+  let inv = calInvite(p);
+  const owa = !inv && OWA.exec(p.text || '');
   if (owa) {
     let ews = owa[1];
     try {
@@ -467,10 +454,11 @@ async function parseMsg(m: FetchMessageObject, draft = false): Promise<Msg> {
     references: ([] as string[]).concat(p.references || []).join(' '),
     text: text || '',
     html: p.html || null,
-    attachments: (p.attachments || [])
-      .filter((a) => !(inv && /calendar|ics/i.test(a.contentType || '')))
-      .filter(listed)
-      .map((a) => ({ filename: a.filename || 'attachment', size: a.size, type: a.contentType || '' })),
+    attachments: shownFiles(p, !!inv).map((a) => ({
+      filename: a.filename || 'attachment',
+      size: a.size,
+      type: a.contentType || '',
+    })),
   };
 }
 
@@ -494,9 +482,29 @@ function oddFrom(p: ParsedMail): boolean {
   );
 }
 
-// a mail's files as the window lists them, in order: not its inline pictures
-const listed = (a: Attachment) =>
-  a.contentDisposition !== 'inline' || (!!a.filename && !/^image\//.test(a.contentType));
+// a mail's invitation, when its calendar part asks (REQUEST, CANCEL): replies and published calendars aren't questions
+function calInvite(p: ParsedMail): Invite | null {
+  const cal = (p.attachments || []).find(
+    (a) => /^text\/calendar|^application\/ics/i.test(a.contentType || '') || /\.ics$/i.test(a.filename || ''),
+  );
+  try {
+    const inv = cal ? parseInvite(cal.content.toString('utf8')) : null;
+    return inv && /^(REQUEST|CANCEL)$/.test(inv.method as string) ? inv : null;
+  } catch {
+    return null;
+  }
+}
+
+// an Outlook Web Access mail that only links to its invitation
+const OWA = /Microsoft Outlook Web Access:\s*https:\/\/outlook\.office365\.com\/owa\/\S*?[?&]itemid=([^&\s]+)/;
+
+// a mail's files as the window lists them, in order: not its inline pictures, nor an invitation's calendar part
+const shownFiles = (p: ParsedMail, inv: boolean) =>
+  (p.attachments || []).filter(
+    (a) =>
+      !(inv && /calendar|ics/i.test(a.contentType || '')) &&
+      (a.contentDisposition !== 'inline' || (!!a.filename && !/^image\//.test(a.contentType))),
+  );
 
 // Your replies to a conversation live in Sent (and Archive): find them by reply chain
 // (In-Reply-To/References), never by subject, since servers often find nothing for subjects
@@ -1055,9 +1063,9 @@ export async function attachment(
   }
   const p = await simpleParser(raw);
   const all = p.attachments || [],
-    shown = all.filter(listed),
+    shown = shownFiles(p, !!(calInvite(p) || OWA.test(p.text || ''))),
     named = (x?: Attachment) => !!x && (x.filename || 'attachment') === name;
-  // by its place in the list, as two files can share a name; else by name, as an invite's list lacks its calendar part
+  // by its place in the list, as two files can share a name; else by name
   const a = named(shown[index]) ? shown[index] : all.find(named) || shown[index || 0];
   if (!a) {
     throw new Error('file not found');
