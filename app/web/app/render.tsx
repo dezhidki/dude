@@ -2,21 +2,20 @@
 // after a change of screen, folder or conversation: it settles what that brings (the enter animation,
 // the day beside an invitation), loads the calendar's days and puts the calendar's scroll back.
 
-import { createSignal, For, onSettled, Show } from 'solid-js';
-import { Board, TodoPane } from './board.tsx';
+import { createSignal, onSettled, Show } from 'solid-js';
+import { Board } from './board.tsx';
 import { ensureCalDay, formDay, invOf, readInvites, showTime } from './calendar.ts';
 import { ComposePage } from './composer.tsx';
-import { change, DESKTOP, M, nameOf, on, redraws, root, S } from './core.ts';
-import { current } from './data.ts';
+import { change, DESKTOP, M, redraws, root, S } from './core.ts';
 import { press } from './events.ts';
 import { ic } from './icons.tsx';
 import { renderLayer } from './layer.tsx';
-import { List, SearchPage, TIPS } from './list.tsx';
+import { List, SearchPage } from './list.tsx';
 import { Menu } from './menu.tsx';
 import { Thread } from './message.tsx';
-import { Settings, SettingsPane } from './settings.tsx';
-import { openThread } from './thread.ts';
-import { CalSide, DayPane, HPX, Week } from './week.tsx';
+import { Pane } from './pane.tsx';
+import { Settings } from './settings.tsx';
+import { HPX, Week } from './week.tsx';
 
 // core sits below the screens: it redraws through these
 Object.assign(redraws, { render, renderLayer });
@@ -234,113 +233,3 @@ const Signin = () => (
     </div>
   </div>
 );
-
-// ---------- the pane on the right: the todo open, the day, search tips, the person you're reading, … ----------
-function Pane() {
-  return (
-    <>
-      {S.todoForm ? (
-        <TodoPane />
-      ) : S.screen === 'board' ? (
-        <CalSide />
-      ) : S.screen === 'calendar' || S.pane === 'calendar' || S.eventForm || invOf() ? (
-        S.screen === 'calendar' ? (
-          <CalSide />
-        ) : (
-          <DayPane />
-        )
-      ) : S.screen === 'search' ? (
-        <aside class="pane contact-pane">
-          <div class="contact">
-            <div class="nm">tricks</div>
-            <div class="tips">
-              <For each={TIPS}>
-                {([a, b]) => (
-                  <>
-                    <b
-                      data-tip={a}
-                      onClick={on(() => {
-                        const s = S.search;
-                        if (s) {
-                          s.q = (s.q ? `${s.q} ` : '') + a;
-                        }
-                        onSettled(() => {
-                          root.querySelector<HTMLInputElement>('.sq')?.focus();
-                        });
-                      })}
-                    >
-                      {a}
-                    </b>
-                    <span>{b}</span>
-                  </>
-                )}
-              </For>
-            </div>
-            {S.index?.on ? (
-              <div class="note">
-                {`index: ${S.index.mails.toLocaleString()} mails. ${S.index.done ? 'all here.' : `${S.index.pct}%. old mail come too.`}`}
-              </div>
-            ) : null}
-          </div>
-        </aside>
-      ) : S.screen === 'settings' ? (
-        <SettingsPane />
-      ) : S.screen === 'compose' ? (
-        <aside class="pane contact-pane">
-          <div class="contact">
-            <div class="nm">{S.account?.name || 'you'}</div>
-            <div class="em">{S.account?.email || ''}</div>
-          </div>
-        </aside>
-      ) : (
-        <Contact />
-      )}
-    </>
-  );
-}
-
-function Contact() {
-  const t = () => (S.screen === 'thread' ? S.open : current());
-  const addr = () => (t()?.from.address || '').toLowerCase();
-  const domain = () => addr().split('@')[1] || '';
-  return (
-    <aside class="pane contact-pane">
-      {t() ? (
-        <>
-          <div class="contact">
-            <div class="nm">{nameOf(t()?.from)}</div>
-            <div class="em">{t()?.from.address}</div>
-            <div class="sec">
-              <div class="sec-h">
-                <ic.mail /> Mail
-              </div>
-              <For each={S.threads.filter((x) => (x.from.address || '').toLowerCase() === addr()).slice(0, 4)}>
-                {(x) => (
-                  <div class="it" data-open={x.id} onClick={on(() => openThread(x))}>
-                    {x.subject || '(no subject)'}
-                  </div>
-                )}
-              </For>
-            </div>
-            {domain() ? (
-              <div class="sec">
-                <div class="sec-h">
-                  <ic.search />
-                  {` ${domain()}`}
-                </div>
-              </div>
-            ) : null}
-          </div>
-          <div class="pane-foot">
-            <b>{S.account?.email || ''}</b>
-            <button class="ibtn" data-a="keys" onClick={press('keyboard-shortcuts')} title="Shortcuts (?)">
-              ?
-            </button>
-          </div>
-        </>
-      ) : (
-        <div class="contact" />
-      )}
-    </aside>
-  );
-}
