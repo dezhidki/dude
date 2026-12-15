@@ -4,23 +4,8 @@ import { onSettled } from 'solid-js';
 import type { Msg } from '../api.ts';
 import { draftKeyOf } from '../draft.ts';
 import { errText, fullStop } from '../errors.ts';
-import { keptList, rtaOf } from '../reply.ts';
-import { blankDraft, focusComposer, meAddr, scheduled, scheduledDraft, setScheduled, stashReply } from './compose.ts';
-import {
-  addrList,
-  B,
-  type Composer,
-  type Conv,
-  change,
-  keyOf,
-  M,
-  type Mail1,
-  minus,
-  plus,
-  root,
-  S,
-  toast,
-} from './core.ts';
+import { blankDraft, focusComposer, openCopy, scheduled, scheduledDraft, setScheduled, stashReply } from './compose.ts';
+import { B, type Composer, type Conv, change, keyOf, M, type Mail1, minus, plus, root, S, toast } from './core.ts';
 import { current, prefetch, visible } from './data.ts';
 import { render } from './render.tsx';
 
@@ -279,21 +264,12 @@ async function openServerDraft(t: Conv) {
       if (kept) {
         S.replyDrafts = minus(S.replyDrafts, kept[0]);
       }
-      S.composer = (i >= 0 && M.drafts.splice(i, 1)[0]) ||
-        kept?.[1] || {
-          mode: m.inReplyTo ? 'reply' : 'new',
-          to: addrList(m.to),
-          cc: addrList(m.cc),
-          bcc: addrList(m.bcc),
-          subject: m.subject || '',
-          text: m.text || '',
-          inReplyTo: m.inReplyTo,
-          references: m.references,
-          draftUid: m.uid,
-          draftKey: draftKeyOf(m.messageId),
-          rta: rtaOf(m, meAddr()),
-          list: keptList(meAddr(), addrList(m.to), addrList(m.replyTo)),
-        };
+      const held = (i >= 0 && M.drafts.splice(i, 1)[0]) || kept?.[1];
+      if (held) {
+        S.composer = held;
+      } else {
+        openCopy(m, m.inReplyTo ? 'reply' : 'new');
+      }
       S.screen = 'compose';
       render();
       focusComposer('text');

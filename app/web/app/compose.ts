@@ -125,22 +125,45 @@ export function startCompose(mode: Composer['mode'], fresh?: Composer) {
   leaveOld();
   S.composer = c;
   if (mode === 'forward') {
-    forwardFiles(S.composer as Composer, m); // the store's copy: writes to `c` would not draw
+    mailFiles(S.composer as Composer, m); // the store's copy: writes to `c` would not draw
   }
   render();
   focusComposer(mode === 'forward' ? 'to' : 'text');
 }
 
-// A forward carries the mail's files. Each shows in the file row at once and fills in when it arrives.
-function forwardFiles(c: Composer, m: Mail1) {
+// A forward carries the mail's files, and a copy opened from Drafts its own (copy: they are in it already, so no save
+// goes over it till they're here, and one that doesn't come leaves it be). Each shows in the file row at once and fills
+// in when it arrives.
+function mailFiles(c: Composer, m: Mail1, copy?: boolean) {
   const atts = m.attachments || [];
   if (!B.attachmentData || !atts.length) {
     return;
   }
   const folder = m.folder || '',
     uid = m.uid || 0; // the demo's mails have neither
-  c.files = atts.map((a) => ({ name: a.filename, type: a.type, size: a.size, data: '', loading: true }));
+  c.files = atts.map((a) => ({
+    name: a.filename,
+    type: a.type,
+    size: a.size,
+    data: '',
+    loading: true,
+    ...(copy ? { saved: true as const } : {}),
+  }));
   const rows = [...c.files];
+  // a forward's file, or a save that waited for the copy's, is saved now. Only a forward saved already is: one never
+  // saved is on its first change
+  const save = () => {
+    if (copy && !c.unsaved) {
+      return;
+    }
+    if (S.composer === c) {
+      if (c.draftUid || c.unsaved) {
+        scheduleDraftSave(); // reads S.composer: only when it is still this mail's
+      }
+    } else if (lateFileSave(false, c.sent, c.discarded)) {
+      void saveDraftNow(c); // left already: its saved copy lacks this file
+    }
+  };
   atts.forEach(async (a, i) => {
     const row = rows[i] as OutFile;
     try {
@@ -152,20 +175,19 @@ function forwardFiles(c: Composer, m: Mail1) {
           f.type = r.type || f.type;
           f.loading = false;
         }
-        if (S.composer === c) {
-          if (c.draftUid) {
-            scheduleDraftSave(); // reads S.composer: only when it is still this mail's
-          }
-        } else if (lateFileSave(false, c.sent, c.discarded)) {
-          void saveDraftNow(c); // left already: its saved copy lacks this file
-        }
+        save();
       });
     } catch {
       change(() => {
         c.files = (c.files || []).filter((x) => x !== row);
+        if (copy) {
+          c.draftUid = undefined; // its saves go beside the copy that has it, not over it
+          c.draftKey = undefined;
+          save();
+        }
       });
       if (S.composer === c) {
-        toast(`file not come: ${a.filename}.`);
+        toast(`file not come: ${a.filename}.${copy ? ' copy in Drafts has it.' : ''}`);
       }
     }
   });
@@ -199,6 +221,12 @@ export function scheduleDraftSave() {
 
 async function saveDraftNow(c: Composer | null) {
   if (!c || !B.saveDraft || c.sent || c.discarded || c.noAccount || blankDraft(c)) {
+    return;
+  }
+  if (c.files?.some((f) => f.loading && f.saved)) {
+    change(() => {
+      c.unsaved = true; // its copy's own files still coming: saved once they're here (mailFiles), not over it without them
+    });
     return;
   }
   if (c.saving) {
@@ -324,12 +352,27 @@ export function resumeDraft(i: number) {
   S.msgs.splice(i, 1);
   S.expanded = new Set([...S.expanded].filter((x) => x !== i).map((x) => (x > i ? x - 1 : x)));
   S.focus = Math.max(0, S.msgs.length - 1);
-  const c: Composer = m.local || {
-    mode: 'reply',
+  if (S.open) {
+    S.replyDrafts = minus(S.replyDrafts, keyOf(S.open));
+  }
+  leaveOld(); // after the line above: the composer it replaces is kept under the key, not removed again
+  if (m.local) {
+    S.composer = m.local;
+  } else {
+    openCopy(m, 'reply');
+  }
+  render();
+  focusComposer('text');
+}
+
+/** a copy in Drafts that dude doesn't hold, open to write on as it is there, files and all */
+export function openCopy(m: Mail1, mode: Composer['mode']) {
+  S.composer = {
+    mode,
     to: addrList(m.to),
     cc: addrList(m.cc),
     bcc: addrList(m.bcc),
-    subject: m.subject,
+    subject: m.subject || '',
     text: m.text || '',
     inReplyTo: m.inReplyTo,
     references: m.references,
@@ -338,13 +381,7 @@ export function resumeDraft(i: number) {
     rta: rtaOf(m, meAddr()),
     list: keptList(meAddr(), addrList(m.to), addrList(m.replyTo)),
   };
-  if (S.open) {
-    S.replyDrafts = minus(S.replyDrafts, keyOf(S.open));
-  }
-  leaveOld(); // after the line above: the composer it replaces is kept under the key, not removed again
-  S.composer = c;
-  render();
-  focusComposer('text');
+  mailFiles(S.composer as Composer, m, true); // the store's copy: writes to a plain one would not draw
 }
 
 // Leaving a new message keeps it as a draft (C brings it back); an empty one is dropped, its saved copy too.
@@ -759,6 +796,10 @@ export async function keptBack() {
     return;
   }
   for (const x of back) {
+    // files still coming at the quit: an opened copy's are in that copy, a forward's in the mail it forwards
+    const coming = (x.c.files || []).filter((f) => f.loading);
+    x.lost = [...(x.lost || []), ...coming.filter((f) => !f.saved).map((f) => f.name)];
+    x.saved = [...(x.saved || []), ...coming.filter((f) => f.saved).map((f) => f.name)];
     const own = ownCopy(x.c, drafts, copies.get(x.c.draftKey || '')),
       // its files didn't fit here: a copy in Drafts that may have some isn't replaced by one without. Dude's last copy
       // has those its save carried (saved); one a save on its way at the quit made may have any
