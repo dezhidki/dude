@@ -174,6 +174,11 @@ assert.strictEqual(
   keptSaid([{ c: {}, lost: ['plan.pdf', 'map.png'] }]),
   'draft kept. files not kept: plan.pdf, map.png. add again. ',
 );
+// its copy in Drafts has them still (the start didn't replace it)
+assert.strictEqual(
+  keptSaid([{ c: {}, lost: ['plan.pdf'], old: true }]),
+  'draft kept. files not kept: plan.pdf. copy in Drafts has them. ',
+);
 console.log('kept said ok');
 
 // Too big for localStorage: only the mail with the most file data goes without its files, their names kept
@@ -187,11 +192,14 @@ const wrote: unknown[] = [],
   };
 const big = { c: { text: 'a', files: [{ name: 'big.pdf', data: 'x'.repeat(200) }] } },
   small = { c: { text: 'b', files: [{ name: 'note.txt', data: 'y'.repeat(20) }] } };
-fit([small, big], write);
+assert.deepStrictEqual(fit([small, big], write), []);
 assert.deepStrictEqual(wrote, [[small, { c: { text: 'a' }, lost: ['big.pdf'] }]]);
+// no files left to leave out and still too big: the biggest mail goes whole, the rest is kept, and it says which
 const long = { c: { text: 'z'.repeat(400), files: [] } };
-assert.strictEqual(fit([long], write), false); // nothing to leave out: not written, no throw, and it says so
-assert.strictEqual(wrote.length, 1);
+assert.deepStrictEqual(fit([small, long], write), [long]);
+assert.deepStrictEqual(wrote.at(-1), [small]);
+assert.deepStrictEqual(fit([long], write), [long]);
+assert.deepStrictEqual(wrote.at(-1), []);
 // with room to leave (a send's journal leaves it for what a quit keeps): files go until the room is there too
 wrote.length = 0;
 const room = () => {
@@ -199,13 +207,13 @@ const room = () => {
     throw new Error('QuotaExceededError');
   }
 };
-assert.strictEqual(fit([small, big], write, room), true);
+assert.deepStrictEqual(fit([small, big], write, room), []);
 assert.deepStrictEqual(wrote.at(-1), [
   { c: { text: 'b' }, lost: ['note.txt'] },
   { c: { text: 'a' }, lost: ['big.pdf'] },
 ]);
-// its text alone leaves too little room: written all the same, and it says so
+// its text alone leaves too little room: written all the same, and no mail is left out for room alone
 const mid1 = { c: { text: 'm'.repeat(120), files: [] } };
-assert.strictEqual(fit([mid1], write, room), false);
+assert.deepStrictEqual(fit([mid1], write, room), []);
 assert.deepStrictEqual(wrote.at(-1), [mid1]);
 console.log('fit ok');
