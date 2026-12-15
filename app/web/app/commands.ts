@@ -68,8 +68,6 @@ export function runCommand(id: string, v: Values = {}): unknown {
   return change(() => c.run(v));
 }
 
-// ---------- more commands ----------
-
 // the smoke test runs commands by id with these (tests/ui/smoke.ts)
 if (!DESKTOP) {
   Object.assign(window, {
