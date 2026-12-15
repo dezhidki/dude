@@ -223,7 +223,6 @@ export const ACTIONS = {
       deleteTodo(S.todoForm.id);
     }
   },
-  'attach-mail': () => openCmd('attach'),
 } satisfies Record<string, () => unknown> & { [K in CommandId]?: never }; // a command's id means the command
 
 function onInput(e: Event) {

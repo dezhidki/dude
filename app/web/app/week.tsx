@@ -550,7 +550,7 @@ export function MailRow(props: {
             </div>
           )}
         </For>
-        <button class="tb-link" data-a="attach-mail" onClick={press('attach-mail')} title={tip(props.attach)}>
+        <button class="tb-link" data-a="attach-mail" onClick={press(props.attach)} title={tip(props.attach)}>
           attach mail
         </button>
       </div>

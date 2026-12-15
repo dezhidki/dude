@@ -783,7 +783,7 @@ const STEPS: [string, string, string?, number?][] = [
   ['ev mail new esc rm', `__click('.evform [data-rmmail]')`, undefined, 200],
   [
     'ev mail new esc rm gone',
-    `if (document.querySelector('.evform .tb-mail')) throw new Error('held mail still there'); if (!document.querySelector('.evform [data-a="attach-mail"]')) throw new Error('no attach button'); __key('M', { ctrlKey: true, shiftKey: true })`,
+    `if (document.querySelector('.evform .tb-mail')) throw new Error('held mail still there'); __click('.evform [data-a="attach-mail"]')`, // the button, as Ctrl+Shift+M above
     '.cmd input',
     200,
   ],
