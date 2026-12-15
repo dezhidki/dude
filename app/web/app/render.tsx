@@ -20,6 +20,7 @@ import {
   type Composer as Draft,
   FOLDERS,
   fileBits,
+  firstOf,
   fmtTime,
   groupOf,
   keyOf,
@@ -724,14 +725,9 @@ function splitQuote(text: string) {
 
 const HTML_QUOTE = /gmail_quote|type="?cite|divRplyFwdMsg|appendonsend|moz-cite-prefix/i;
 
-const firstName = (p: Person | null | undefined) => {
-  const n = (p?.name || '').replace(/^"|"$/g, '').trim();
-  return n
-    ? n.includes(',')
-      ? n.split(',')[1].trim().split(' ')[0] || n
-      : n.split(/\s+/)[0]
-    : p?.address || 'Unknown';
-};
+/** core's firstOf, but a sender with no name shows the whole address, and no sender "Unknown" */
+const firstName = (p: Person | null | undefined) =>
+  p?.name?.replace(/"/g, '').trim() ? firstOf(p) : p?.address || 'Unknown';
 
 const isMe = (p: Person | null | undefined) => !!p && (p.address || '').toLowerCase() === meAddr();
 
