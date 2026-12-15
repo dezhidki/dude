@@ -43,8 +43,8 @@ const rank = (x: { why?: keyof typeof WHY }) => (x.why ? Object.keys(WHY).indexO
 /** a mail kept for its account's next start. why: a send the quit or sign-out stopped in its undo wait, a scheduled mail
  * from before they were kept per account (noAccount says so, whatever kept it), a send that failed after the sign-out, or
  * one on the wire when the app went. lost: files left out to fit. both: another app changed its copy in Drafts
- * meanwhile, and that copy stays too */
-export type Kept<C> = { c: C; why?: keyof typeof WHY; lost?: string[]; both?: true };
+ * meanwhile, and that copy stays too. old: its copy in Drafts, which has the lost files, stays beside it */
+export type Kept<C> = { c: C; why?: keyof typeof WHY; lost?: string[]; both?: true; old?: true };
 /** a send on its way, in the account's outbox from Send on: id its Message-ID, ok once the server took it */
 export type Outgoing<C> = Kept<C> & { id: string; ok?: true };
 
@@ -116,34 +116,46 @@ export function keptSaid(back: Kept<unknown>[]) {
     sched = back.filter((x) => x.why === 'sched').length,
     both = back.filter((x) => x.both).length,
     many = back.length > (top === 'sched' ? sched : 1),
-    lost = back.flatMap((x) => x.lost || []),
+    lost = back.flatMap((x) => (x.old ? [] : x.lost || [])),
+    withCopy = back.flatMap((x) => (x.old ? x.lost || [] : [])),
     why =
       top === 'sched' && sched > 1 ? `${sched} old scheduled mails not sent. kept as drafts. ` : top ? WHY[top] : '',
     changed = both
       ? `${many ? (both > 1 ? `${both} ` : 'one ') : ''}changed elsewhere too. ${both > 1 ? 'all' : 'both'} copies kept. `
       : '';
-  return `${why}${many ? `${back.length} kept. ` : top || both ? '' : 'draft kept. '}${changed}${lost.length ? `files not kept: ${lost.join(', ')}. add again. ` : ''}`;
+  return `${why}${many ? `${back.length} kept. ` : top || both ? '' : 'draft kept. '}${changed}${lost.length ? `files not kept: ${lost.join(', ')}. add again. ` : ''}${withCopy.length ? `files not kept: ${withCopy.join(', ')}. copy in Drafts has them. ` : ''}`;
 }
 
-/** Writes the list, and leaves room (throws when there's too little) if given. When it doesn't fit (localStorage holds
- * about 5 MB), the mail with the most file data goes without its files, their names kept to say so, until it fits.
- * False when even the text doesn't: then it's not written, or written without the room */
-export function fit<T extends Kept<Held>>(list: T[], write: (l: T[]) => void, room?: () => void) {
-  const bytes = (x: T) => (x.c.files || []).reduce((n, f) => n + f.data.length, 0);
+/** Writes the list, and leaves room (room throws when there's too little) if given. When it doesn't fit
+ * (localStorage holds about 5M characters in a browser, about 49M in the desktop app), the mail with the most file
+ * data goes without its files, their names kept to say so. With no files left, the biggest mail goes whole, and the
+ * rest is tried again, files and all. Gives the mails left out; too little room alone leaves none out */
+export function fit<T extends Kept<Held>>(all: T[], write: (l: T[]) => void, room?: () => void) {
+  const bytes = (x: T) => (x.c.files || []).reduce((n, f) => n + f.data.length, 0),
+    size = (x: T) => JSON.stringify(x).length,
+    gone: T[] = [];
+  let list = all;
   for (;;) {
+    let wrote = false;
     try {
       write(list);
+      wrote = true;
       room?.();
-      return true;
+      return gone;
     } catch {
       const big = list.reduce<T | undefined>((b, x) => (bytes(x) > (b ? bytes(b) : 0) ? x : b), undefined);
-      if (!big) {
-        return false;
+      if (big) {
+        const { files, ...c } = big.c;
+        list = list.map((x) =>
+          x === big ? { ...x, c, lost: [...(x.lost || []), ...(files || []).map((f) => f.name)] } : x,
+        );
+      } else if (wrote || !list.length) {
+        return gone;
+      } else {
+        const rest = all.filter((x) => !gone.includes(x)); // list is rest, some without their files
+        gone.push(rest[list.reduce((b, x, i) => (size(x) > size(list[b]) ? i : b), 0)]);
+        list = all.filter((x) => !gone.includes(x));
       }
-      const { files, ...c } = big.c;
-      list = list.map((x) =>
-        x === big ? { ...x, c, lost: [...(x.lost || []), ...(files || []).map((f) => f.name)] } : x,
-      );
     }
   }
 }

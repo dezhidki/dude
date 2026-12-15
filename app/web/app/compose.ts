@@ -121,6 +121,7 @@ export function startCompose(mode: Composer['mode'], fresh?: Composer) {
     showQuote: mode === 'forward',
   };
   c.quote = quoteText(c);
+  c.quoteOf = { ...m, text: '', html: null }; // read only for the quote above: the rest goes, so a kept reply stays small
   leaveOld();
   S.composer = c;
   if (mode === 'forward') {
@@ -617,9 +618,10 @@ const onWire = new Set<string>();
 const keep = (k: string, list: Kept<Composer>[], room?: () => void) =>
   fit(snapshot(list), (l) => (l.length ? LS.set(k, l) : LS.del(k)), room);
 
-/** throws unless localStorage has about 128k characters free: what a quit keeps (keepForLater) needs them */
+/** throws unless localStorage has about 1M characters free (of about 49M in the desktop app): what a quit keeps
+ * (keepForLater) needs them */
 const roomLeft = () => {
-  localStorage.setItem('dude:room', ' '.repeat(1 << 17));
+  localStorage.setItem('dude:room', ' '.repeat(1 << 20));
   localStorage.removeItem('dude:room');
 };
 
@@ -658,14 +660,17 @@ export function keepForLater(why: 'quit' | 'out') {
       ...[...held].filter((c) => c === open || unsure(c)).map((c) => ({ c })), // the open one's last words: since its last save
       ...stopped.map((u) => ({ c: u.c, why })),
     ];
-  if (!keep(k, list)) {
-    // no room for their words: the inbox list kept for the next start's first look goes. Still none: that start says so
+  let gone = keep(k, list);
+  if (gone.length) {
+    // no room for all their words: the inbox list kept for the next start's first look goes, and it's tried again.
+    // What still doesn't fit, the biggest first, is left out, and that start says which
     LS.del(snapKey());
-    if (!keep(k, list)) {
-      // ponytail: with no inbox list to free and no room even for this, nothing is said. A send's journal leaves room
-      // (roomLeft), so only the user's own data fills the store then, and each change says storage full. not done.
-      LS.cache(`unkept:${meAddr()}`, list.length);
-    }
+    gone = keep(k, list);
+  }
+  if (gone.length) {
+    // ponytail: with no inbox list to free and no room even for this, nothing is said. A send's journal leaves room
+    // (roomLeft), so only the user's own data fills the store then, and each change says storage full. not done.
+    LS.cache(`unkept:${meAddr()}`, { why, subjects: gone.map((x) => x.c.subject) });
   }
   endEra();
 }
@@ -699,10 +704,11 @@ export async function keptBack() {
     ]);
     LS.del('scheduled');
   }
-  const unkept = LS.get(`unkept:${me}`, 0);
+  const unkept = LS.get<{ why: 'quit' | 'out'; subjects: string[] } | null>(`unkept:${me}`, null);
   if (unkept) {
     LS.del(`unkept:${me}`);
-    toast(`storage full at quit: ${unkept > 1 ? `${unkept} mails` : 'mail'} not kept. check Drafts.`, 8000);
+    const which = unkept.subjects.map((s) => (s.trim() ? `“${s.trim()}”` : 'a mail')).join(', ');
+    toast(`storage full at ${unkept.why === 'out' ? 'sign-out' : 'quit'}: ${which} not kept. check Drafts.`, 8000);
   }
   const kept = LS.get<Kept<Composer>[]>(k, []),
     out = LS.get<Outgoing<Composer>[]>(`outbox:${me}`, []).filter((x) => !onWire.has(x.id));
@@ -736,7 +742,9 @@ export async function keptBack() {
     return;
   }
   for (const x of back) {
-    const own = ownCopy(x.c, drafts, copies.get(x.c.draftKey || ''));
+    const own = ownCopy(x.c, drafts, copies.get(x.c.draftKey || '')),
+      // its files didn't fit here: the copy in Drafts, which has them, isn't replaced by one without
+      spare = !own.theirs && !!own.uid && !!x.lost?.length;
     if (x.c.draftUid && own.uid !== x.c.draftUid && drafts?.has(x.c.draftUid)) {
       void B.deleteDraft?.(x.c.draftUid)?.catch(() => {}); // a save on its way at the quit landed, its delete of the copy before didn't
     }
@@ -745,12 +753,16 @@ export async function keptBack() {
       saving: false,
       again: false,
       sent: false,
-      draftUid: own.uid,
-      // a copy another app changed isn't replaced: this goes on as a draft of its own, under a new key
-      ...(own.theirs ? { draftKey: undefined } : {}),
+      draftUid: spare ? undefined : own.uid,
+      // a copy another app changed, or one with files this lacks, isn't replaced: this goes on as a draft of its own,
+      // under a new key
+      ...(own.theirs || spare ? { draftKey: undefined } : {}),
     });
     if (own.theirs) {
       x.both = true;
+    }
+    if (spare) {
+      x.old = true;
     }
     M.drafts.push(x.c);
     void saveDraftNow(x.c); // Drafts may hold older words of it, or none
