@@ -2625,6 +2625,87 @@ const STEPS: [string, string, string?, number?][] = [
     '.row',
     0,
   ],
+  // a copy in Drafts with a file (saved by a phone, or by dude before a restart) opens with it, shown as any file is.
+  // No save goes over the copy while the file is still coming; the save after it, and the send, carry it
+  [
+    'copy open',
+    `${DRAFTS}; __drafts.set(990, { to: 'maya.lindqvist@example.edu', subject: 'Mail Q', text: 'Mail Q.', messageId: '<q1@phone.example>', files: [{ name: 'plan.pdf', type: 'application/pdf', data: 'cGxhbg==' }] }); const th = __B.thread; __B.thread = (t, o) => th(t, o).then((ms) => (String(t.id).startsWith('dr') ? ms.map((m) => ({ ...m, attachments: (__drafts.get(m.uid)?.files || []).map((f) => ({ filename: f.name, size: 4, type: f.type })) })) : ms)); __B.attachmentData = (folder, u, name) => new Promise((r) => setTimeout(() => r({ name, type: 'application/pdf', data: 'cGxhbg==' }), 3000)); document.activeElement?.blur(); __key('Escape'); ${OPEN_DRAFT('Mail Q.')}`,
+    undefined,
+    0,
+  ],
+  [
+    'copy wait',
+    `if (__S.composer?.files?.[0]?.name !== 'plan.pdf') throw new Error('files: ' + JSON.stringify(__S.composer?.files)); __type('[data-c="text"]', 'Mail Q. Edited.'); return new Promise((r) => setTimeout(r, 2500)).then(() => { if ([...__drafts.keys()].join() !== '990') throw new Error('saved before its file came: ' + ${IN_DRAFTS}); return __until(() => [...__drafts.values()].find((m) => m.text.startsWith('Mail Q. Edited.')), 6000); }).then(() => { const m = [...__drafts.values()].find((m) => m.text.startsWith('Mail Q. Edited.')); if (__drafts.has(990) || m.files.map((f) => f.name + ' ' + f.data).join() !== 'plan.pdf cGxhbg==') throw new Error('Drafts: ' + ${IN_DRAFTS} + ', files: ' + m.files.map((f) => f.name)); if (!document.querySelector('.cfile')?.textContent.includes('plan.pdf')) throw new Error('no file shown'); })`,
+    undefined,
+    0,
+  ],
+  [
+    'copy send',
+    `window.__out9 = []; window.__send9 = __B.send; __B.send = (m) => { __out9.push(m); return __send9.call(__B, m); }; ${SEND_NOW}`,
+    undefined,
+    0,
+  ],
+  [
+    'copy sent',
+    `__B.send = __send9; if (__out9[0]?.files?.map((f) => f.name).join() !== 'plan.pdf') throw new Error('sent with: ' + __out9[0]?.files?.map((f) => f.name)); if (__drafts.size) throw new Error('Drafts: ' + ${IN_DRAFTS})`,
+    '.row',
+    0,
+  ],
+  // the same for a reply's copy, R on its row in the conversation; ✕ takes the file off on purpose, and the next save
+  // goes without it
+  [
+    'copy reply',
+    `__drafts.set(990, { to: 'maya.lindqvist@example.edu', subject: 'Re: Room booking', text: 'Reply Q.', messageId: '<q2@phone.example>', files: [{ name: 'map.png', type: 'image/png', data: 'bWFw' }] }); __B.attachmentData = async (folder, u, name) => ({ name, type: 'image/png', data: 'bWFw' }); __B.related = async (t) => (t.subject.includes('Room booking') ? [...__drafts].filter(([, m]) => m.subject.startsWith('Re: ')).map(([u, m]) => ({ id: 'dr' + u, uid: u, folder: 'drafts', draft: true, subject: m.subject, messageId: m.messageId, date: Date.now(), from: { name: 'You', address: 'you@example.edu' }, to: [{ name: '', address: m.to }], text: m.text, attachments: (m.files || []).map((f) => ({ filename: f.name, size: 3, type: f.type })) })) : []); document.activeElement?.blur(); __key('Escape'); __key('g'); __key('a'); return __until(() => ${LISTED}).then(() => { ${ROOM}; return __until(() => document.querySelector('.draftrow')?.textContent.includes('Reply Q.')); }).then(() => { document.activeElement?.blur(); __key('r'); return __until(() => __val('[data-c="text"]')?.startsWith('Reply Q.') && __S.composer?.files?.length === 1 && !__S.composer.files[0].loading); })`,
+    undefined,
+    0,
+  ],
+  [
+    'copy reply save',
+    `__type('[data-c="text"]', 'Reply Q. Edited.'); return __until(() => [...__drafts.values()].find((m) => m.text.startsWith('Reply Q. Edited.')), 5000).then(() => { const m = [...__drafts.values()].find((m) => m.text.startsWith('Reply Q. Edited.')); if (__drafts.has(990) || m.files.map((f) => f.name).join() !== 'map.png') throw new Error('Drafts: ' + ${IN_DRAFTS}); __click('[data-rmfile="0"]'); return __until(() => [...__drafts.values()].find((m) => m.text.startsWith('Reply Q. Edited.'))?.files.length === 0, 5000); }).then(() => { if (document.querySelector('.cfile') || __drafts.size !== 1) throw new Error('Drafts: ' + ${IN_DRAFTS}); __key('D', { ctrlKey: true, shiftKey: true }); return __until(() => !__drafts.size); })`,
+    undefined,
+    0,
+  ],
+  // the copy's file doesn't come: dude says so, and its saves go beside that copy, not over it
+  [
+    'copy fail',
+    `__drafts.set(990, { to: 'maya.lindqvist@example.edu', subject: 'Mail N', text: 'Mail N.', messageId: '<q3@phone.example>', files: [{ name: 'plan.pdf', type: 'application/pdf', data: 'cGxhbg==' }] }); __B.attachmentData = async () => { throw new Error('offline'); }; document.activeElement?.blur(); __key('Escape'); ${OPEN_DRAFT('Mail N.')}`,
+    undefined,
+    0,
+  ],
+  [
+    'copy fail save',
+    `return __until(() => [...document.querySelectorAll('#toast > div')].some((d) => d.textContent === 'file not come: plan.pdf. copy in Drafts has it.')).then(() => { __type('[data-c="text"]', 'Mail N. Edited.'); return __until(() => [...__drafts.values()].find((m) => m.text.startsWith('Mail N. Edited.')), 5000); }).then(() => { if (__drafts.get(990)?.files?.length !== 1) throw new Error('the copy with the file went: ' + ${IN_DRAFTS}); __key('D', { ctrlKey: true, shiftKey: true }); return __until(() => __drafts.size === 1); }).then(() => { if (!__drafts.has(990)) throw new Error('Drafts: ' + ${IN_DRAFTS}); __drafts.clear(); })`,
+    '.row',
+    0,
+  ],
+  // a quit while the copy's file is still coming: the next start doesn't put a copy without it over the one that has it
+  [
+    'copy quit',
+    `localStorage.setItem('smoke:drafts', JSON.stringify({ 990: { subject: 'Mail M', messageId: '<q4@phone.example>', text: 'Mail M.', files: 1 } })); window.__saves = 0; window.__dd = () => JSON.parse(localStorage.getItem('smoke:drafts') || '{}'); __B.saveDraft = async (m) => { __saves++; const d = __dd(), u = Math.max(800, ...Object.keys(d).map(Number)) + 1; d[u] = { subject: m.subject, messageId: m.messageId, text: m.text, files: (m.files || []).length }; if (m.replaceUid) delete d[m.replaceUid]; localStorage.setItem('smoke:drafts', JSON.stringify(d)); return { uid: u }; }; __B.deleteDraft = async (u, k) => { const d = __dd(); for (const x of Object.keys(d)) if (+x === u || (k && d[x].messageId.includes('.' + k + '.'))) delete d[x]; localStorage.setItem('smoke:drafts', JSON.stringify(d)); }; window.__list1 = __B.list; __B.list = (v) => (v === 'drafts' ? Promise.resolve(Object.entries(__dd()).map(([u, m]) => ({ id: 'dr' + u, uid: +u, uids: [+u], mids: [m.messageId], folder: 'drafts', subject: m.subject, messageId: m.messageId, key: m.messageId, from: { name: 'Me', address: 'me@x.y' }, to: [], snippet: '', date: Date.now(), unread: false, count: 1 }))) : __list1.call(__B, v)); window.__th3 = __B.thread; __B.thread = (t, o) => (String(t.id).startsWith('dr') ? Promise.resolve([{ id: t.id, uid: t.uid, folder: 'drafts', draft: true, subject: t.subject, from: t.from, to: [{ name: '', address: 'maya.lindqvist@example.edu' }], date: Date.now(), text: __dd()[t.uid].text, messageId: __dd()[t.uid].messageId, attachments: __dd()[t.uid].files ? [{ filename: 'plan.pdf', size: 4, type: 'application/pdf' }] : [] }]) : __th3.call(__B, t, o)); __B.attachmentData = () => new Promise(() => {}); document.activeElement?.blur(); __key('Escape'); __key('g'); __key('d'); return __until(() => [...document.querySelectorAll('.row')].find((r) => r.textContent.includes('Mail M'))).then((r) => { r.click(); return __until(() => __val('[data-c="text"]')?.startsWith('Mail M.') && __S.composer?.files?.length === 1); }).then(() => { __type('[data-c="text"]', 'Mail M. Edited.'); })`,
+    undefined,
+    0,
+  ],
+  ['copy quit gone', 'location.reload()', undefined, 0],
+  [
+    'copy quit back',
+    `window.__saves = 0; window.__dd = () => JSON.parse(localStorage.getItem('smoke:drafts') || '{}'); __B.saveDraft = async (m) => { __saves++; const d = __dd(), u = Math.max(800, ...Object.keys(d).map(Number)) + 1; d[u] = { subject: m.subject, messageId: m.messageId, text: m.text, files: (m.files || []).length }; if (m.replaceUid) delete d[m.replaceUid]; localStorage.setItem('smoke:drafts', JSON.stringify(d)); return { uid: u }; }; __B.deleteDraft = async (u, k) => { const d = __dd(); for (const x of Object.keys(d)) if (+x === u || (k && d[x].messageId.includes('.' + k + '.'))) delete d[x]; localStorage.setItem('smoke:drafts', JSON.stringify(d)); }; window.__list1 = __B.list; __B.list = (v) => (v === 'drafts' ? Promise.resolve(Object.entries(__dd()).map(([u, m]) => ({ id: 'dr' + u, uid: +u, uids: [+u], mids: [m.messageId], folder: 'drafts', subject: m.subject, messageId: m.messageId, key: m.messageId, from: { name: 'Me', address: 'me@x.y' }, to: [], snippet: '', date: Date.now(), unread: false, count: 1 }))) : __list1.call(__B, v)); return ${DEMO_IN}.then(() => __until(() => / C resume\\.$/.test(__toast()) && __saves > 0)).then(() => new Promise((r) => setTimeout(r, 50))).then(() => { if (__toast() !== 'draft kept. files not kept: plan.pdf. copy in Drafts has them. C resume.') throw new Error('toast: ' + __toast()); const d = Object.values(__dd()).map((m) => m.text.split('\\n')[0] + ' ' + m.files).sort(); if (d.join() !== 'Mail M. 1,Mail M. Edited. 0') throw new Error('Drafts after the start: ' + d); document.activeElement?.blur(); __key('c'); const v = __val('[data-c="text"]') || ''; __key('D', { ctrlKey: true, shiftKey: true }); if (!v.startsWith('Mail M. Edited.')) throw new Error('C gave: ' + v); return __until(() => Object.keys(__dd()).length === 1); }).then(() => { if (__dd()[990]?.files !== 1) throw new Error('the copy with the file went'); localStorage.removeItem('smoke:drafts'); })`,
+    '.row',
+    0,
+  ],
+  // a forward whose files are still coming at the quit comes back without them, and the next start says so
+  [
+    'fwd quit',
+    `__B.attachmentData = () => new Promise(() => {}); document.activeElement?.blur(); __key('Escape'); __key('g'); __key('i'); return __until(() => [...document.querySelectorAll('.row')].find((r) => r.textContent.includes('Photos from the hike'))).then((r) => { r.click(); return __until(() => __S.msgs.some((m) => m.attachments?.length)); }).then(() => { document.activeElement?.blur(); __key('f'); return __until(() => __S.composer?.files?.length === 3); })`,
+    undefined,
+    0,
+  ],
+  ['fwd quit gone', 'location.reload()', undefined, 0],
+  [
+    'fwd quit back',
+    `return ${DEMO_IN}.then(() => __until(() => / C resume\\.$/.test(__toast()))).then(() => { if (__toast() !== 'draft kept. files not kept: ridge.jpg, summit.jpg, route.gpx. add again. C resume.') throw new Error('toast: ' + __toast()); document.activeElement?.blur(); __key('c'); const v = __val('[data-c="subject"]'), n = __S.composer?.files?.length || 0; __key('D', { ctrlKey: true, shiftKey: true }); if (v !== 'Fwd: Photos from the hike' || n) throw new Error('C gave: ' + v + ' with ' + n + ' files'); })`,
+    '.row',
+    0,
+  ],
 ];
 
 const HELPERS = `
