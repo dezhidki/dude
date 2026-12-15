@@ -3,7 +3,8 @@
 
 import { For, onSettled, Show } from 'solid-js';
 import type { Row as PaletteRow } from './commands/command.ts';
-import { change, layer, M, MOD, type Overlay, on, type PickerMode, S, toasts } from './core.ts';
+import { keyRow, SHEET } from './commands.ts';
+import { change, layer, M, type Overlay, on, type PickerMode, S, toasts } from './core.ts';
 import { press } from './events.ts';
 import { ic } from './icons.tsx';
 import { PICKERS, paletteItems } from './palette.ts';
@@ -145,127 +146,40 @@ const Viewer = (props: { o: Extract<Overlay, { kind: 'file' }> }) => (
   </div>
 );
 
-const keyGroups = (): [string, [string, string][]][] => [
-  [
-    'Navigation',
-    [
-      ['Next / previous conversation', 'J K'],
-      ['Next / previous message', '↓ ↑'],
-      ['Folder menu', '←'],
-      ['Side pane: events or sender mail', '→ then ↓ ↑ · Enter · ←'],
-      ['Show new messages', 'Shift N'],
-      ['Open', 'Enter'],
-      ['Open or close message', 'O'],
-      ['Back', 'Esc'],
-      ['Next split inbox', 'Tab'],
-      ['Command', `${MOD} K`],
-      ['Search', '/'],
-    ],
-  ],
-  [
-    'Conversations',
-    [
-      ['Mark Done', 'E'],
-      ['Mark not Done', 'Shift E'],
-      ['Remind Me', 'H'],
-      ['Star', 'S'],
-      ['Read or unread', 'U'],
-      ['Trash', '#'],
-      ['Spam', '!'],
-      ['Select', 'X'],
-      ['Select all', `${MOD} A`],
-      ['Move', 'V'],
-      ['Undo', 'Z'],
-    ],
-  ],
-  [
-    'Messages',
-    [
-      ['Reply all', 'Enter'],
-      ['Reply', 'R'],
-      ['Forward', 'F'],
-      ['Compose', 'C'],
-      ['Quoted text', 'Tab'],
-      ['Load images', 'I'],
-      ['Send', `${MOD} Enter`],
-      ['Send later', `${MOD} Shift L`],
-      ['Cc', `${MOD} Shift C`],
-      ['Discard draft', `${MOD} Shift D`],
-      ['Bcc', `${MOD} Shift B`],
-      ['Replies to all', `${MOD} Shift E`],
-      ['Attach', `${MOD} Shift A`],
-      ['Bold', `${MOD} B`],
-      ['Italic', `${MOD} I`],
-      ['Code', `${MOD} E`],
-      ['Indent list or code', 'Tab · Shift Tab'],
-      ['Next field', 'Ctrl Tab · Ctrl Shift Tab'],
-      ['Snippet', ';'],
-      ['Make todo', 'D'],
-    ],
-  ],
-  [
-    'Folders',
-    [
-      ['Next / previous split', 'Tab · Shift Tab'],
-      ['Important / Other', 'G I · G O'],
-      ['Starred', 'G S'],
-      ['Sent', 'G T'],
-      ['Done', 'G E'],
-      ['Reminders', 'G H'],
-      ['All mail', 'G A'],
-      ['Trash', 'G #'],
-    ],
-  ],
-  [
-    'Board',
-    [
-      ['Open board', '3'],
-      ['Days / cards', '← → ↑ ↓'],
-      ['Next / previous card', 'Tab · Shift Tab'],
-      ['Open todo', 'Enter'],
-      ['Done', 'E'],
-      ['New todo', 'D'],
-      ['Move a day', 'Shift ← →'],
-      ['Delete', '#'],
-      ['This week', 'T'],
-      ['Previous / next week', '- +'],
-      ['Save', `${MOD} Enter`],
-      ['Tick task (open todo)', 'Tab Space'],
-      ['Open mail on todo or event', 'Tab Enter'],
-    ],
-  ],
-  [
-    'Calendar',
-    [
-      ['Day beside mail', '0'],
-      ['Week', '2'],
-      ['Back to mail', '1'],
-      ['Create event', 'B'],
-      ['Previous / next', '- +'],
-      ['Next / previous event (week)', 'J K · ↓ ↑'],
-      ['Open event (week)', 'Enter'],
-      ['Today (week)', 'T'],
-      ['Save event', `${MOD} Enter`],
-      ['Answer event', 'Y M N'],
-    ],
-  ],
-];
+// a line of the keys sheet: a name and its keys. Rows of one name in a group share a line (Next Message: ↓ · N).
+const sheet = () =>
+  SHEET.map(([g, ids]) => {
+    const lines = new Map<string, (readonly string[])[]>();
+    for (const r of ids.map(keyRow)) {
+      lines.set(r.t, [...(lines.get(r.t) ?? []), r.k ?? []]);
+    }
+    return [g, [...lines]] as const;
+  });
 
 const KeysDialog = () => (
   <div class="scrim dim" data-a="close" onClick={on((e) => e.target === e.currentTarget && closeLayer())}>
-    <div class="dlg" role="dialog" style="width:720px">
+    <div class="dlg" role="dialog" aria-label="keys" style="width:720px">
       <h2>keys</h2>
       <div class="keys">
-        <For each={keyGroups()}>
-          {([g, rows]) => (
+        <For each={sheet()}>
+          {([g, lines]) => (
             <section>
               <h5>{g}</h5>
-              <For each={rows}>
-                {([n, k]) => (
+              <For each={lines}>
+                {([t, chords]) => (
                   <div>
-                    <span>{n}</span>
+                    <span>{t}</span>
                     <span>
-                      <Keys k={k.split(' ')} />
+                      <For each={chords}>
+                        {(k, i) => (
+                          <>
+                            {i() ? ' · ' : null}
+                            <span class="ch">
+                              <Keys k={k} />
+                            </span>
+                          </>
+                        )}
+                      </For>
                     </span>
                   </div>
                 )}

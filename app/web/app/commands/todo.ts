@@ -111,7 +111,7 @@ export const TODO = table([
   {
     id: 'attach-mail-to-todo',
     t: 'Attach Mail to Todo',
-    k: ['Ctrl', 'Shift', 'M'],
+    k: [MOD, 'Shift', 'M'],
     when: () => !!S.todoForm,
     run: () => openCmd('attach'),
   },

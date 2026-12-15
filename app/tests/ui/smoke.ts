@@ -1233,15 +1233,16 @@ const STEPS: [string, string, string?, number?][] = [
   ['settings signature blur', `__key('Escape')`],
   ['settings close', `__key('Escape')`, '.row', 300],
   ['keys', `__key('?')`, '.keys'],
+  // the sheet is the table's keys: each command's and plain key's on its line, and no key the table lacks
+  [
+    'keys from table',
+    `const lines = [...document.querySelectorAll('.keys section > div')].map((d) => [d.firstElementChild.textContent, [...d.querySelectorAll('.ch')].map((c) => [...c.querySelectorAll('.key')].map((k) => k.textContent).join('+'))]), all = __keys(); const miss = all.filter((r) => !lines.some(([n, ks]) => n === r.t && ks.includes(r.k))).map((r) => r.t + ' ' + r.k); if (miss.length) throw new Error('not in the sheet: ' + miss.join(', ')); const extra = lines.flatMap(([n, ks]) => ks.filter((k) => !all.some((r) => r.t === n && r.k === k)).map((k) => n + ' ' + k)); if (extra.length) throw new Error('no such key: ' + extra.join(', ')); for (const [n, k] of [['Go to Drafts', 'G+D'], ['Go to Spam', 'G+!'], ['Label', 'L'], ['Expand / Collapse All Messages', 'Shift+O'], ['Select All From Here', 'Ctrl+Shift+A'], ['Settings', 'Ctrl+,'], ['New Todo', 'D'], ['Next Message', 'N']]) if (!lines.some(([x, ks]) => x === n && ks.includes(k))) throw new Error('no ' + n + ' ' + k); if (lines.filter(([n]) => n === 'Next Split Inbox').length !== 1) throw new Error('Tab split twice')`,
+  ],
   ['keys close', `__key('Escape')`],
   ['keys board', `__key('?')`, '.keys h5'],
   [
-    'keys next field',
-    `if (!document.querySelector('.keys').textContent.includes('Next field')) throw new Error('no Next field row')`,
-  ],
-  [
     'keys has board',
-    `if (![...document.querySelectorAll('.keys h5')].some((h) => h.textContent === 'Board')) throw new Error('no Board keys')`,
+    `if (![...document.querySelectorAll('.keys h5')].some((h) => h.textContent === 'board')) throw new Error('no board keys')`,
   ],
   ['keys board close', `__key('Escape')`],
   // a todo's mail is read as a conversation whatever the list shows: on Drafts too, not opened as a draft

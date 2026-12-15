@@ -195,7 +195,7 @@ export const CALENDAR = table([
   {
     id: 'attach-mail-to-event',
     t: 'Attach Mail to Event',
-    k: ['Ctrl', 'Shift', 'M'],
+    k: [MOD, 'Shift', 'M'],
     when: () => takesMail(S.eventForm) && !S.todoForm,
     run: () => openCmd('attach'),
   },

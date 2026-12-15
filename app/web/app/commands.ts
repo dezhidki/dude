@@ -5,11 +5,11 @@
 import { schema, schemaError, type Values, valuesError } from '../inputs.ts';
 import { APP } from './commands/app.ts';
 import { CALENDAR } from './commands/calendar.ts';
-import type { Command } from './commands/command.ts';
+import type { Command, Row } from './commands/command.ts';
 import { COMPOSE } from './commands/compose.ts';
 import { MAIL } from './commands/mail.ts';
 import { TODO } from './commands/todo.ts';
-import { B, change, DESKTOP, S } from './core.ts';
+import { B, change, DESKTOP, MOD, S } from './core.ts';
 
 export const COMMANDS: readonly Command[] = [...MAIL, ...COMPOSE, ...CALENDAR, ...TODO, ...APP];
 type OwnId<C> = C extends { id: infer I } ? (string extends I ? never : I) : never;
@@ -57,6 +57,107 @@ if (ORDER.length !== COMMANDS.length + 1 || !ORDER.includes(DYN) || COMMANDS.som
   );
 }
 
+/**
+ * Keys that are no command (the palette has no row for them): moving about, the writing box's and the board's. With
+ * the commands' keys they make the keys sheet and the tooltips. A key that does what another row's does has a row of
+ * the same name, and the sheet shows both keys on one line. These also work and are not shown: = as +, X as E and
+ * J K as ↓ ↑ on the board, ← → for weeks on the week, and the keys inside a list (the palette, the folder menu,
+ * suggestions, the side pane).
+ */
+export const KEYS = [
+  { id: 'next-conversation', t: 'Next Conversation', k: ['J'] },
+  { id: 'previous-conversation', t: 'Previous Conversation', k: ['K'] },
+  { id: 'next-message', t: 'Next Message', k: ['↓'] },
+  { id: 'next-message-n', t: 'Next Message', k: ['N'] },
+  { id: 'previous-message', t: 'Previous Message', k: ['↑'] },
+  { id: 'previous-message-p', t: 'Previous Message', k: ['P'] },
+  { id: 'open', t: 'Open', k: ['Enter'] },
+  { id: 'back', t: 'Back', k: ['Esc'] },
+  { id: 'command', t: 'Command', k: [MOD, 'K'] },
+  { id: 'show-new', t: 'Show New Messages', k: ['Shift', 'N'] },
+  { id: 'save-file', t: 'Save to Downloads', k: ['S'] },
+  { id: 'quoted-text', t: 'Show Quoted Text', k: ['Tab'] },
+  { id: 'leave-quote', t: 'Leave Quoted Text', k: ['Shift', 'Tab'] },
+  { id: 'next-field', t: 'Next Field', k: ['Ctrl', 'Tab'] }, // Ctrl on a Mac too: ⌘ Tab is the system's
+  { id: 'previous-field', t: 'Previous Field', k: ['Ctrl', 'Shift', 'Tab'] },
+  { id: 'bold', t: 'Bold', k: [MOD, 'B'] },
+  { id: 'italic', t: 'Italic', k: [MOD, 'I'] },
+  { id: 'code', t: 'Code', k: [MOD, 'E'] },
+  { id: 'indent', t: 'Indent List or Code', k: ['Tab'] },
+  { id: 'outdent', t: 'Outdent List or Code', k: ['Shift', 'Tab'] },
+  { id: 'next-event-down', t: 'Next Event', k: ['↓'] },
+  { id: 'previous-event-up', t: 'Previous Event', k: ['↑'] },
+  { id: 'next-card', t: 'Next Card', k: ['Tab'] },
+  { id: 'previous-card', t: 'Previous Card', k: ['Shift', 'Tab'] },
+  { id: 'card-below', t: 'Card Below', k: ['↓'] },
+  { id: 'card-above', t: 'Card Above', k: ['↑'] },
+  { id: 'day-after', t: 'Day After', k: ['→'] },
+  { id: 'day-before', t: 'Day Before', k: ['←'] },
+  { id: 'todo-later', t: 'Todo a Day Later', k: ['Shift', '→'] },
+  { id: 'todo-earlier', t: 'Todo a Day Earlier', k: ['Shift', '←'] },
+  { id: 'tick-task', t: 'Tick Task', k: ['Space'] },
+  { id: 'open-mail', t: 'Open Mail', k: ['Enter'] },
+] as const satisfies readonly (Keyed & { id: string })[];
+export type KeyId = (typeof KEYS)[number]['id'];
+/** what the keys sheet and a tooltip show of a row */
+type Keyed = Pick<Row, 't' | 'k'>;
+
+/** a command's or a plain key's row, by id (the keys sheet's are checked below) */
+export const keyRow = (id: string) => (COMMANDS.find((c) => c.id === id) ?? KEYS.find((r) => r.id === id)) as Keyed;
+
+/** a button's tooltip from the table: the name and its key, as `Mark Done (E)` */
+export function tip(id: CommandId | KeyId): string {
+  const r = keyRow(id);
+  return r.k ? `${r.t} (${r.k.join('+')})` : r.t;
+}
+
+/** the keys sheet (?): its groups, each a list of ids from COMMANDS and KEYS */
+export const SHEET = (
+  [
+    [
+      'go',
+      `next-conversation previous-conversation next-message next-message-n previous-message previous-message-p open
+      back go-to-folder go-to-side-pane next-split previous-split search command keyboard-shortcuts settings
+      back-to-mail toggle-calendar open-week open-board show-new`,
+    ],
+    [
+      'mail',
+      `mark-done mark-not-done remind-me star mark-read trash mark-spam move label select-conversation select-all
+      select-all-from-here expand-message expand-all load-images save-file todo-from-mail undo`,
+    ],
+    [
+      'writing',
+      `reply-all reply forward compose send send-later discard-draft change-cc change-bcc replies-to-all attach-files
+      use-snippet quoted-text leave-quote next-field previous-field bold italic code indent outdent`,
+    ],
+    [
+      'folders',
+      `go-to-important go-to-other go-to-starred go-to-drafts go-to-sent go-to-done go-to-reminders go-to-spam
+      go-to-trash go-to-all-mail`,
+    ],
+    [
+      'calendar',
+      `create-event today previous-week next-week next-event next-event-down previous-event previous-event-up edit-event
+      previous-day next-day create-todo save-event attach-mail-to-event rsvp-event-yes rsvp-event-maybe rsvp-event-no`,
+    ],
+    [
+      'board',
+      `create-todo edit-todo mark-todo-done mark-event-done delete-todo next-card previous-card card-below card-above
+      day-after day-before todo-later todo-earlier today previous-week next-week save-todo attach-mail-to-todo
+      tick-task open-mail`,
+    ],
+  ] as const
+).map(([g, ids]) => [g, ids.trim().split(/\s+/)] as const);
+// every key in the sheet: a command's key left out of it would be known only to the code
+{
+  const ids = SHEET.flatMap(([, l]) => l),
+    out = [...COMMANDS.filter((c) => c.k), ...KEYS].filter((r) => !ids.includes(r.id)).map((r) => r.id),
+    noKey = ids.filter((id) => !keyRow(id)?.k);
+  if (out.length || noKey.length) {
+    throw new Error(`SHEET: every key, each with a key. not in it: ${out}. no key: ${noKey}`);
+  }
+}
+
 /** run a command by its id with these inputs, as a plan step does: bad inputs throw before it runs */
 export function runCommand(id: string, v: Values = {}): unknown {
   const c = COMMANDS.find((x) => x.id === id);
@@ -86,5 +187,6 @@ if (!DESKTOP) {
         marked: !!c.marked,
         target: (c.inputs?.properties.target as { ref?: string } | undefined)?.ref ?? null,
       })),
+    __keys: () => [...COMMANDS, ...KEYS].flatMap((r) => (r.k ? [{ t: r.t, k: r.k.join('+') }] : [])),
   });
 }
