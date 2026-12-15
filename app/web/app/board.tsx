@@ -26,7 +26,7 @@ import {
   toggleEvDone,
   toggleTodo,
 } from './todo.ts';
-import { dayEvents, evCls, isAllDay, weekStartOf } from './week.tsx';
+import { dayEvents, evCls, isAllDay, MailRow, weekStartOf } from './week.tsx';
 
 const DRAG = 'application/x-dude-todo'; // what a dragged card carries: its id
 
@@ -405,39 +405,15 @@ export function TodoPane() {
             ) : null}
           </div>
         </div>
-        <div class="evrow">
-          <span>
-            <ic.mail />
-          </span>
-          <div class="tb-row-body tb-mails">
-            <For each={f().mails}>
-              {(m) => (
-                <div class="tb-mail" title={`open: ${m.subject}`} onClick={on(() => openTodoMail(m))}>
-                  <b>{firstOf(m.from)}</b>
-                  <span>{m.subject}</span>
-                  <button
-                    data-rmmail={m.id}
-                    title="remove"
-                    aria-label={`remove ${m.subject}`}
-                    onClick={remove((t) => {
-                      t.mails = t.mails.filter((x) => x.id !== m.id);
-                    })}
-                  >
-                    ✕
-                  </button>
-                </div>
-              )}
-            </For>
-            <button
-              class="tb-link"
-              data-a="attach-mail"
-              onClick={press('attach-mail')}
-              title="Attach mail (Ctrl+Shift+M)"
-            >
-              attach mail
-            </button>
-          </div>
-        </div>
+        <MailRow
+          mails={f().mails}
+          open={openTodoMail}
+          remove={(m) => {
+            if (S.todoForm) {
+              S.todoForm.mails = S.todoForm.mails.filter((x) => x.id !== m.id);
+            }
+          }}
+        />
         <div class="evrow">
           <span>
             <ic.check />

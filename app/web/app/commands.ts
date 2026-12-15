@@ -114,6 +114,7 @@ import {
   boardCols,
   boardFilter,
   deleteTodo,
+  eventMails,
   evOf,
   goBoard,
   isEvDone,
@@ -410,6 +411,11 @@ const goTo = (f: MailFolder): Command => ({
 export const goto = (view: string, split?: string) => () => {
   if (S.screen === 'thread') {
     closeThread(); // first: a mail opened from the board closes back to it
+    if (S.screen === 'thread') {
+      S.screen = 'list'; // the first mail it came back to is not the folder asked for
+      S.open = null;
+      S.msgs = [];
+    }
   }
   if (S.screen === 'calendar' || S.screen === 'board') {
     S.screen = 'list';
@@ -673,6 +679,13 @@ export const COMMANDS: Command[] = [
     t: 'Attach Mail to Todo',
     k: ['Ctrl', 'Shift', 'M'],
     when: () => !!S.todoForm,
+    run: () => openCmd('attach'),
+  },
+  {
+    id: 'attach-mail-to-event',
+    t: 'Attach Mail to Event',
+    k: ['Ctrl', 'Shift', 'M'],
+    when: () => !!S.eventForm?.id && !S.eventForm.whole && !S.todoForm,
     run: () => openCmd('attach'),
   },
   {
@@ -1725,7 +1738,7 @@ export function paletteItems(q0: string | undefined): Row[] {
   if (o.mode === 'attach') {
     // ponytail: only the loaded folder's conversations; search the mailbox when that's too few.
     const ql = fold(q),
-      have = S.todoForm?.mails ?? [];
+      have = S.todoForm?.mails ?? (S.eventForm?.id ? eventMails(S.eventForm.id) : []);
     return S.threads
       .filter(
         (t) => !have.some((m) => m.id === t.id) && fold(`${t.subject} ${t.from?.name} ${t.from?.address}`).includes(ql),
@@ -2186,6 +2199,7 @@ if (!DESKTOP) {
   Object.assign(window, {
     __run: runCommand,
     __S: S,
+    __B: B,
     __commands: () =>
       COMMANDS.map((c) => ({
         id: c.id,

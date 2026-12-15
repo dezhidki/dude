@@ -3,6 +3,7 @@
 import { For } from 'solid-js';
 import type { Answer } from '../api.ts';
 import { isEvery, type Series, seriesLine } from '../repeat.ts';
+import type { TodoMail } from '../todos.ts';
 import { addDays, dayEnd, dayKey, dayStart } from '../when.ts';
 import {
   answerEvent,
@@ -16,10 +17,11 @@ import {
   whenChanged,
 } from './calendar.ts';
 import { MOD } from './commands.ts';
-import { type CalItem, DAY, type EventForm, fmtTime, fullDate, LS, linkify, M, now, on, S } from './core.ts';
+import { type CalItem, DAY, type EventForm, firstOf, fmtTime, fullDate, LS, linkify, M, now, on, S } from './core.ts';
 import { press } from './events.ts';
 import { ic } from './icons.tsx';
 import { render, Sugg } from './render.tsx';
+import { detachMail, eventMails, openEventMail } from './todo.ts';
 
 const ROOM_SAID: Record<string, string> = {
   ACCEPTED: 'room accepted.',
@@ -97,6 +99,7 @@ const Chip = (props: { x: CalItem }) => (
     onClick={on(() => openEvent(props.x.id))}
   >
     {props.x.title}
+    <HasMail id={props.x.id} />
   </span>
 );
 
@@ -166,6 +169,7 @@ function Blocks(props: { t: number; list: CalItem[] }) {
             onClick={on(() => openEvent(b.x.id))}
           >
             <b>{b.x.title}</b>
+            <HasMail id={b.x.id} />
             {` ${fmtTime(b.x.start)} – ${fmtTime(b.x.end)}${b.x.where ? ` · ${b.x.where}` : ''}`}
           </div>
         )}
@@ -470,6 +474,65 @@ function timeLine(f: EventForm) {
     : `${fullDate(ft.start, year)} – ${fullDate(ft.end, year)}`;
 }
 
+// a form's mail row (the todo's and the event's): the mails, ✕ on each, and the attach button
+export function MailRow(props: { mails: TodoMail[]; open: (m: TodoMail) => unknown; remove: (m: TodoMail) => void }) {
+  return (
+    <div class="evrow">
+      <span>
+        <ic.mail />
+      </span>
+      <div class="tb-row-body tb-mails">
+        <For each={props.mails}>
+          {(m) => (
+            <div class="tb-mail" title={`open: ${m.subject}`} onClick={on(() => props.open(m))}>
+              <b>{firstOf(m.from)}</b>
+              <span>{m.subject}</span>
+              <button
+                data-rmmail={m.id}
+                title="remove"
+                aria-label={`remove ${m.subject}`}
+                onClick={on((e: MouseEvent) => {
+                  e.stopPropagation();
+                  props.remove(m);
+                })}
+              >
+                ✕
+              </button>
+            </div>
+          )}
+        </For>
+        <button class="tb-link" data-a="attach-mail" onClick={press('attach-mail')} title="Attach mail (Ctrl+Shift+M)">
+          attach mail
+        </button>
+      </div>
+    </div>
+  );
+}
+
+// the mail on an open event, kept in dude: not for a whole series (the mail is one date's), nor a new event
+const EvMail = () => (
+  <>
+    {S.eventForm?.id && !S.eventForm.whole ? (
+      <MailRow
+        mails={eventMails(S.eventForm.id)}
+        open={openEventMail}
+        remove={(m) => detachMail(S.eventForm?.id as string, m.id)}
+      />
+    ) : null}
+  </>
+);
+
+// a small ✉ on an event that has mail
+const HasMail = (props: { id: unknown }) => (
+  <>
+    {eventMails(String(props.id || '')).length ? (
+      <span role="img" aria-label="has mail">
+        {' ✉'}
+      </span>
+    ) : null}
+  </>
+);
+
 // An event: yours to write or change, or someone else's meeting to see and answer.
 function EvForm() {
   const f = (): Partial<EventForm> => S.eventForm || {};
@@ -488,6 +551,7 @@ function EvForm() {
               <span innerHTML={linkify(f().where)} />
             </div>
           ) : null}
+          <EvMail />
           {f().organizer || f().guests ? (
             <div class="evline">
               <ic.person />
@@ -548,6 +612,7 @@ function EvForm() {
                 : 'room books on save.'}
             </div>
           ) : null}
+          <EvMail />
           <label class="evrow evshow">
             <span>
               <ic.cal />

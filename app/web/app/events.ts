@@ -538,6 +538,9 @@ function onKey(e: KeyboardEvent) {
       if (!S.eventForm.readOnly) {
         void saveEvent();
       }
+    } else if (mod && e.shiftKey && k.toLowerCase() === 'm' && S.eventForm.id && !S.eventForm.whole) {
+      e.preventDefault();
+      openCmd('attach'); // a new event has no id to keep the mail under, a series' date's mail is not the series'
     } else if (k === 'Escape') {
       e.preventDefault();
       closeEvent();

@@ -7,6 +7,7 @@ import type { Thread } from '../api.ts';
 import {
   addLabel,
   dayWord,
+  type EventMails,
   evCard,
   evIsDone,
   type Label,
@@ -22,6 +23,8 @@ import {
   todoTitle,
   whenText,
   whenToDay,
+  withEventMail,
+  withoutEventMail,
 } from '../todos.ts';
 import { addDays, dayKey, dayStart, keyDay } from '../when.ts';
 import { undo } from './actions.ts';
@@ -222,23 +225,44 @@ export function todoFromThread(t: Thread) {
 
 /** the mail picked in the palette (Ctrl+Shift+M) onto the open todo; once */
 export function attachMail(t: Thread) {
-  const f = S.todoForm;
-  if (!f) {
-    return;
+  const f = S.todoForm,
+    e = S.eventForm;
+  if (f) {
+    if (!f.mails.some((m) => m.id === t.id)) {
+      f.mails = [...f.mails, mailRef(snapshot(t))];
+    }
+    toast('mail on todo.');
+  } else if (e?.id) {
+    LS.set('eventMails', withEventMail(LS.get<EventMails>('eventMails', {}), e.id, mailRef(snapshot(t)))); // dude only: no B.cal*
+    toast('mail on event.');
   }
-  if (!f.mails.some((m) => m.id === t.id)) {
-    f.mails = [...f.mails, mailRef(snapshot(t))];
-  }
-  toast('mail on todo.');
 }
+
+/** the mail on an event, by its id */
+export const eventMails = (id: string): TodoMail[] => LS.get<EventMails>('eventMails', {})[id] ?? [];
+
+/** ✕ on an event's mail */
+export const detachMail = (id: string, mailId: string) =>
+  LS.set('eventMails', withoutEventMail(LS.get<EventMails>('eventMails', {}), id, mailId));
 
 /** a todo's mail, read as a conversation (whatever the list shows); Esc goes back to the board it was
  * opened from, with the todo open there (put away meanwhile: on a narrow window it would cover the mail).
  * One gone since (done, trashed, deleted elsewhere): openThread says "no open: …". */
 export async function openTodoMail(m: TodoMail) {
   if (S.screen === 'board') {
-    M.threadFrom = { form: S.todoForm ? snapshot(S.todoForm) : null };
+    M.threadFrom = { form: S.todoForm ? snapshot(S.todoForm) : null, screen: 'board' };
     S.todoForm = null;
+  }
+  await openThread(m as Conv, true);
+}
+
+/** an event's mail, the same way: Esc goes back to the calendar with the event open (the week, or the day pane) */
+export async function openEventMail(m: TodoMail) {
+  if (S.eventForm) {
+    // back to the week, or the list with the day pane (a mail read beside it comes back too); from anywhere else, the list
+    const scr = S.screen === 'calendar' || S.screen === 'board' || S.screen === 'thread' ? S.screen : 'list';
+    M.threadFrom = { event: snapshot(S.eventForm), screen: scr, open: S.open ?? undefined };
+    S.eventForm = null;
   }
   await openThread(m as Conv, true);
 }

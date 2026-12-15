@@ -2865,10 +2865,12 @@ textarea {
   min-height: 0;
   overflow-y: auto;
 }
-.tb-form .evrow {
+.tb-form .evrow,
+.evrow:has(> .tb-mails) {
   align-items: flex-start;
 }
-.tb-form .evrow > span:first-child {
+.tb-form .evrow > span:first-child,
+.evrow:has(> .tb-mails) > span:first-child {
   height: 32px;
 }
 .tb-row-body {

@@ -162,3 +162,17 @@ export function mailRef(t: Thread): TodoMail {
   } = t as Thread & { sched?: unknown; _leaving?: boolean };
   return rest;
 }
+
+/** mail on calendar events, by the event's id: kept in dude only, never sent to the server */
+export type EventMails = Record<string, TodoMail[]>;
+
+export function withEventMail(all: EventMails, id: string, m: TodoMail): EventMails {
+  const have = all[id] ?? [];
+  return have.some((x) => x.id === m.id) ? all : { ...all, [id]: [...have, m] };
+}
+
+export function withoutEventMail(all: EventMails, id: string, mailId: string): EventMails {
+  const { [id]: have = [], ...rest } = all;
+  const left = have.filter((x) => x.id !== mailId);
+  return left.length ? { ...rest, [id]: left } : rest;
+}

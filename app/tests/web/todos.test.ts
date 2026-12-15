@@ -15,9 +15,12 @@ import {
   normTodo,
   sortDay,
   stepCard,
+  type TodoMail,
   todoTitle,
   whenText,
   whenToDay,
+  withEventMail,
+  withoutEventMail,
 } from '../../web/todos.ts';
 import { dayKey, keyDay } from '../../web/when.ts';
 
@@ -166,3 +169,14 @@ assert.deepStrictEqual(
     { t: 'a', done: false },
   ],
 );
+
+// Mail on an event: a map by the event's id, kept in dude only
+const m1 = { id: 'c1', subject: 'a' } as TodoMail,
+  m2 = { id: 'c2', subject: 'b' } as TodoMail;
+const one = withEventMail({}, 'e1', m1);
+assert.deepStrictEqual(one, { e1: [m1] });
+assert.deepStrictEqual(withEventMail(one, 'e1', m1), { e1: [m1] }); // once
+assert.deepStrictEqual(withEventMail(one, 'e2', m2), { e1: [m1], e2: [m2] }); // per id
+assert.deepStrictEqual(one, { e1: [m1] }); // not mutated
+assert.deepStrictEqual(withoutEventMail({ e1: [m1, m2] }, 'e1', 'c1'), { e1: [m2] });
+assert.deepStrictEqual(withoutEventMail({ e1: [m1] }, 'e1', 'c1'), {}); // empty list: key gone
