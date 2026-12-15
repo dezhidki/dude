@@ -2,10 +2,10 @@
 
 import { onSettled } from 'solid-js';
 import type { Action } from '../api.ts';
-import { goto } from './commands.ts';
+import { goto, unRemind } from './commands.ts';
 import { leaveCompose } from './compose.ts';
 import { B, type Conv, change, LS, M, type Mail1, minus, plus, root, S, toast } from './core.ts';
-import { allSplits, current, load, readIndex, snoozes, visible } from './data.ts';
+import { allSplits, current, load, readIndex, visible } from './data.ts';
 import { searchSuggest } from './people.ts';
 import { render } from './render.tsx';
 import { closeThread, step } from './thread.ts';
@@ -132,13 +132,7 @@ export async function undo() {
     return toast('nothing undo.');
   }
   if ('snooze' in u) {
-    const sn = snoozes();
-    u.snooze.forEach((k) => {
-      delete sn[k];
-    });
-    LS.set('snooze', sn);
-    toast('remind gone.');
-    return load(S.view, true);
+    return unRemind(u.snooze, (k) => k);
   }
   if ('todos' in u) {
     LS.set('todos', u.todos);

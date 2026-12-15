@@ -8,6 +8,11 @@ import { B, type Conv, change, keyOf, LS, M, now, S, type Split, toast } from '.
 import { render } from './render.tsx';
 
 export const snoozes = () => LS.get<Record<string, number>>('snooze', {});
+/** a test for many conversations: waiting on a reminder at that time */
+export const snoozed = (at = now()) => {
+  const sn = snoozes();
+  return (t: Thread) => (sn[keyOf(t)] ?? 0) > at;
+};
 export const customSplits = () => LS.get<Split[]>('splits', []);
 
 export const allSplits = (): Split[] => [
@@ -26,12 +31,11 @@ export function splitOf(t: Thread) {
 }
 
 export function visible() {
-  const sn = snoozes(),
-    at = now();
+  const asleep = snoozed();
   let t = S.threads;
   if (S.view === 'inbox') {
     const split = allSplits().some((x) => x.id === S.split) ? S.split : 'important'; // a removed split: Important
-    t = t.filter((x) => !((sn[keyOf(x)] ?? 0) > at) && splitOf(x) === split);
+    t = t.filter((x) => !asleep(x) && splitOf(x) === split);
   }
   if (S.unreadOnly) {
     t = t.filter((x) => x.unread);
@@ -42,11 +46,10 @@ export function visible() {
 export const current = () => visible()[S.sel];
 
 export const counts = () => {
-  const sn = snoozes(),
-    at = now(),
+  const asleep = snoozed(),
     c: Record<string, number> = {};
   S.threads.forEach((x) => {
-    if (!((sn[keyOf(x)] ?? 0) > at)) {
+    if (!asleep(x)) {
       const k = splitOf(x);
       c[k] = (c[k] || 0) + 1;
     }
@@ -155,9 +158,7 @@ export async function load(view = S.view, keepSel = false) {
     failed: unknown;
   try {
     if (view === 'reminders') {
-      const sn = snoozes(),
-        all = await B.list('all');
-      list = all.filter((t) => (sn[keyOf(t)] ?? 0) > Date.now());
+      list = (await B.list('all')).filter(snoozed());
     } else if (view === 'scheduled') {
       list = scheduled()
         .sort((a, b) => a.at - b.at)

@@ -1085,7 +1085,7 @@ export const COMMANDS: Command[] = [
     a: ['unsnooze', 'snooze'],
     when: () => anyThread() && targets().some((t) => snoozes()[keyOf(t)] > now()),
     inputs: onMail(),
-    run: (v) => unRemind(mails(v)),
+    run: (v) => void unRemind(mails(v), keyOf),
   },
   {
     id: 'unsubscribe',
@@ -1918,14 +1918,15 @@ async function fileTo(list: Conv[], name: string, mode: 'move' | 'copy') {
   return change(() => moveTo(f, mode, list));
 }
 
-function unRemind(list: Conv[]) {
+/** the reminders on list dropped, so they show in the inbox again; key gives each one's key (undo has keys) */
+export function unRemind<T>(list: T[], key: (t: T) => string) {
   const sn = snoozes();
   list.forEach((t) => {
-    delete sn[keyOf(t)];
+    delete sn[key(t)];
   });
   LS.set('snooze', sn);
   toast('remind gone.');
-  void load(S.view, true);
+  return load(S.view, true);
 }
 
 // Muted conversations and blocked senders are cleared out of the inbox whenever it loads.

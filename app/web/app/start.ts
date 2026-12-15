@@ -21,7 +21,7 @@ import {
   S,
   VIEWS,
 } from './core.ts';
-import { current, load, mergeMsgs, related, snapKey, snoozes, splitOf, visible } from './data.ts';
+import { current, load, mergeMsgs, related, snapKey, snoozed, splitOf, visible } from './data.ts';
 import { loadContacts } from './people.ts';
 import { render } from './render.tsx';
 import { SET } from './settings.tsx';
@@ -58,7 +58,8 @@ async function poll() {
   M.cache.inbox = list;
   LS.set(snapKey(), list.slice(0, 150));
   const mode = SET().notify || 'important',
-    fresh: Conv[] = [];
+    fresh: Conv[] = [],
+    asleep = snoozed();
   for (const t of list) {
     let isNew = false;
     for (const u of t.uids || [t.id]) {
@@ -68,7 +69,7 @@ async function poll() {
         isNew = true;
       }
     }
-    if (isNew && pollReady && t.unread && !((snoozes()[keyOf(t)] ?? 0) > Date.now())) {
+    if (isNew && pollReady && t.unread && !asleep(t)) {
       fresh.push(t);
     }
   }
