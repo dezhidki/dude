@@ -3,9 +3,9 @@
 import { For } from 'solid-js';
 import type { Answer } from '../api.ts';
 import { isEvery, type Series, seriesLine } from '../repeat.ts';
+import { addDays, dayEnd, dayKey, dayStart } from '../when.ts';
 import {
   answerEvent,
-  calKey,
   events,
   eventTimes,
   invOf,
@@ -16,7 +16,7 @@ import {
   whenChanged,
 } from './calendar.ts';
 import { MOD } from './commands.ts';
-import { type CalItem, DAY, dayStart, type EventForm, fmtTime, fullDate, LS, linkify, M, now, on, S } from './core.ts';
+import { type CalItem, DAY, type EventForm, fmtTime, fullDate, LS, linkify, M, now, on, S } from './core.ts';
 import { press } from './events.ts';
 import { ic } from './icons.tsx';
 import { render, Sugg } from './render.tsx';
@@ -29,13 +29,6 @@ const ROOM_SAID: Record<string, string> = {
 
 export const HPX = 44; // one hour, in pixels
 
-export const addDays = (t: number, n: number) => {
-  const d = new Date(t);
-  d.setDate(d.getDate() + n);
-  return d.getTime();
-};
-
-export const dayEnd = (t: number) => addDays(dayStart(t), 1);
 const hourLabel = (h: number) => `${h % 12 || 12} ${h < 12 ? 'am' : 'pm'}`;
 
 const tzName = (t: number) =>
@@ -70,7 +63,7 @@ export function dayEvents(t: number): CalItem[] {
   const e = dayEnd(t),
     f = S.eventForm,
     declined = LS.get('cal:declined', false);
-  const server = S.cal.days.get(calKey(t))?.list || [];
+  const server = S.cal.days.get(dayKey(t))?.list || [];
   const inv = invOf(),
     ghost =
       inv && !server.some((x) => Math.abs(x.start - (inv.start as number)) < 60e3 && x.title === inv.title)
@@ -203,7 +196,7 @@ function Blocks(props: { t: number; list: CalItem[] }) {
 }
 
 function CalNote(props: { t: number; wide?: boolean }) {
-  const k = () => calKey(props.t);
+  const k = () => dayKey(props.t);
   const cls = () => ['cal-note', { 'wk-note': props.wide }];
   return (
     <>
@@ -307,21 +300,9 @@ export function Week() {
 export function CalSide() {
   const m0 = () => {
     const d = new Date(S.mmMonth ?? S.calDay);
-    d.setDate(1);
-    d.setHours(0, 0, 0, 0);
-    return d;
+    return new Date(d.getFullYear(), d.getMonth(), 1);
   };
-  const first = () => {
-    const d = new Date(m0());
-    d.setDate(1 - ((m0().getDay() - weekStartsOn() + 7) % 7));
-    return d;
-  };
-  const cells = () =>
-    Array.from({ length: 42 }, (_, i) => {
-      const d = new Date(first());
-      d.setDate(first().getDate() + i);
-      return d;
-    });
+  const cells = () => Array.from({ length: 42 }, (_, i) => new Date(addDays(weekStartOf(m0().getTime()), i)));
   return (
     <>
       {S.eventForm ? (

@@ -24,8 +24,8 @@ import {
 } from '../inputs.ts';
 import { everyText, type Series } from '../repeat.ts';
 import { splitList, toPeople } from '../reply.ts';
-import { addLabel, dayKey, keepTicks, mailRef, normLabel, type Todo } from '../todos.ts';
-import { parseWhen } from '../when.ts';
+import { addLabel, keepTicks, mailRef, normLabel, type Todo } from '../todos.ts';
+import { addDays, dayKey, dayStart, parseWhen } from '../when.ts';
 import { act, openSearch, pick, switchSplit, targets, toggle, toggleDone, undo } from './actions.ts';
 import {
   answerEvent,
@@ -73,7 +73,6 @@ import {
   change,
   DAY,
   DESKTOP,
-  dayStart,
   type EventForm,
   errText,
   firstOf,
@@ -128,7 +127,7 @@ import {
   toggleEvDone,
   toggleTodo,
 } from './todo.ts';
-import { addDays, isAllDay } from './week.tsx';
+import { isAllDay } from './week.tsx';
 
 export const MOD = /Mac|iPhone|iPad/.test(navigator.platform) ? '⌘' : 'Ctrl';
 const inList = () => S.screen === 'list' && !!current();

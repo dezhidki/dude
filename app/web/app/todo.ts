@@ -6,11 +6,9 @@ import { onSettled, snapshot } from 'solid-js';
 import type { Thread } from '../api.ts';
 import {
   addLabel,
-  dayKey,
   dayWord,
   evCard,
   evIsDone,
-  keyDay,
   type Label,
   mailRef,
   moveDay,
@@ -25,14 +23,15 @@ import {
   whenText,
   whenToDay,
 } from '../todos.ts';
+import { addDays, dayKey, dayStart, keyDay } from '../when.ts';
 import { undo } from './actions.ts';
 import { calToday, closeEvent, goCal, goMail, openEvent, weekMove } from './calendar.ts';
 import { leaveCompose, stashReply } from './compose.ts';
-import { B, type CalItem, type Conv, dayStart, LS, M, now, root, S, type TodoForm, toast } from './core.ts';
+import { B, type CalItem, type Conv, LS, M, now, root, S, type TodoForm, toast } from './core.ts';
 import { ACTIONS } from './events.ts';
 import { openCmd, render } from './render.tsx';
 import { leaveTodoMail, openThread } from './thread.ts';
-import { addDays, dayEvents, isAllDay, weekDays, weekStartOf } from './week.tsx';
+import { dayEvents, isAllDay, weekDays, weekStartOf } from './week.tsx';
 
 const list = <T>(v: unknown): T[] => (Array.isArray(v) ? v : []);
 

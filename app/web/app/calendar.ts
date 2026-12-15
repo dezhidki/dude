@@ -6,8 +6,7 @@ import { onSettled } from 'solid-js';
 import type { Answer, Backend, CalDetail, EventInput, Invite, Ok, Person, Repeat, ShowAs } from '../api.ts';
 import { everyText, isEvery, occurrences, parseEvery, type Series, strayDate, whenText } from '../repeat.ts';
 import { dropsRoom } from '../search.ts';
-import { dayKey } from '../todos.ts';
-import { parseWhen, snapDay } from '../when.ts';
+import { addDays, dayEnd, dayKey, dayStart, parseWhen, snapDay } from '../when.ts';
 import { act } from './actions.ts';
 import { isGmail } from './commands.ts';
 import { leaveCompose, meAddr, stashReply } from './compose.ts';
@@ -17,7 +16,6 @@ import {
   type Conv,
   change,
   DAY,
-  dayStart,
   type EventForm,
   errText,
   LS,
@@ -34,9 +32,7 @@ import {
 import { refreshCal, render } from './render.tsx';
 import { SET } from './settings.tsx';
 import { leaveTodoMail } from './thread.ts';
-import { addDays, dayEnd, HPX, weekStartOf } from './week.tsx';
-
-export const calKey = (t: number) => new Date(t).toDateString();
+import { HPX, weekStartOf } from './week.tsx';
 
 async function calStatus() {
   if (!B.calStatus) {
@@ -73,15 +69,15 @@ async function ensureCalRange(from: number, n: number, force?: boolean) {
   }
   const days = Array.from({ length: n }, (_, i) => addDays(from, i));
   const need = days.filter((t) => {
-    const h = S.cal.days.get(calKey(t));
-    return !S.cal.loading.has(calKey(t)) && (force || !h || Date.now() - h.at > 5 * 60e3);
+    const h = S.cal.days.get(dayKey(t));
+    return !S.cal.loading.has(dayKey(t)) && (force || !h || Date.now() - h.at > 5 * 60e3);
   });
   if (!need.length) {
     return;
   }
   change(() =>
     need.forEach((t) => {
-      S.cal.loading = plus(S.cal.loading, calKey(t));
+      S.cal.loading = plus(S.cal.loading, dayKey(t));
     }),
   );
   let list: CalItem[] = [],
@@ -99,7 +95,7 @@ async function ensureCalRange(from: number, n: number, force?: boolean) {
     if (failed === undefined) {
       need.forEach((t) => {
         const e = dayEnd(t);
-        S.cal.days = plus(S.cal.days, calKey(t), {
+        S.cal.days = plus(S.cal.days, dayKey(t), {
           at: Date.now(),
           list: snapped.filter((x) => x.start < e && x.end > t),
         });
@@ -112,7 +108,7 @@ async function ensureCalRange(from: number, n: number, force?: boolean) {
       S.cal.error = 'calendar no load.';
     }
     need.forEach((t) => {
-      S.cal.loading = minus(S.cal.loading, calKey(t));
+      S.cal.loading = minus(S.cal.loading, dayKey(t));
     });
   });
   redrawCal();

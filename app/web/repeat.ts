@@ -1,7 +1,7 @@
 // Repeating events: reads "every tue 13.30 from jan 1 until feb 2" into a series, lists its dates, writes it back as text.
 // Only an event's when reads this (remind, send later and the rest still go through parseWhen alone). Also loaded by repeat.test.ts.
 import type { Repeat, Weekday } from './api.ts';
-import { parseWhen } from './when.ts';
+import { DAYS, dayStart, MONTHS, parseWhen } from './when.ts';
 
 /** a series: its first occurrence plus its rule */
 export interface Series {
@@ -11,20 +11,14 @@ export interface Series {
   repeat: Repeat;
 }
 
-const DAYS: Weekday[] = ['sun', 'mon', 'tue', 'wed', 'thu', 'fri', 'sat'];
-const MON_FIRST: Weekday[] = ['mon', 'tue', 'wed', 'thu', 'fri', 'sat', 'sun'];
+export const MON_FIRST: Weekday[] = ['mon', 'tue', 'wed', 'thu', 'fri', 'sat', 'sun'];
 const FULL = ['sunday', 'monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday'];
-const MONTHS = ['jan', 'feb', 'mar', 'apr', 'may', 'jun', 'jul', 'aug', 'sep', 'oct', 'nov', 'dec'];
 const NTH: Record<string, 1 | 2 | 3 | 4 | -1> = { first: 1, second: 2, third: 3, fourth: 4, last: -1 };
 const WEEKDAYS = 'mon,tue,wed,thu,fri';
 
 const dayOf = (t: string): Weekday | null => {
   const i = DAYS.indexOf(t as Weekday);
   return i >= 0 ? DAYS[i] : FULL.includes(t) ? DAYS[FULL.indexOf(t)] : null;
-};
-const midnight = (t: number) => {
-  const d = new Date(t);
-  return new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime();
 };
 const sorted = (days: Weekday[]) => MON_FIRST.filter((d) => days.includes(d));
 
@@ -95,11 +89,11 @@ export function occurrences(s: Series, max = 1000, lastDay = false): { start: nu
       }
     }
   }
-  const skip = new Set((r.skip ?? []).map(midnight));
+  const skip = new Set((r.skip ?? []).map(dayStart));
   const out = dates
     .filter((t) => !skip.has(t))
     .map((t) => {
-      const m = r.move?.find((x) => midnight(x.date) === t);
+      const m = r.move?.find((x) => dayStart(x.date) === t);
       if (m) {
         return { start: m.start, end: m.end };
       }
@@ -120,8 +114,8 @@ export function strayDate(s: Series): number | null {
   if (!asked.length) {
     return null;
   }
-  const have = new Set(occurrences({ ...s, repeat: rule }, Infinity).map((o) => midnight(o.start)));
-  return asked.find((t) => !have.has(midnight(t))) ?? null;
+  const have = new Set(occurrences({ ...s, repeat: rule }, Infinity).map((o) => dayStart(o.start)));
+  return asked.find((t) => !have.has(dayStart(t))) ?? null;
 }
 
 const ORD = (n: number) =>
@@ -229,7 +223,7 @@ export function parseEvery(text: string, now = new Date()): Series | null {
       break;
     }
   }
-  let fromDay = midnight(now.getTime());
+  let fromDay = dayStart(now.getTime());
   const from = s.match(/^(.*) from (.+)$/);
   const f = from && wholeDays(from[2], now);
   if (from && f) {
@@ -326,7 +320,7 @@ export function parseEvery(text: string, now = new Date()): Series | null {
   }
   if (untilText) {
     const u = wholeDays(untilText, new Date(fromDay));
-    if (!u || u.from < midnight(firstDate.start)) {
+    if (!u || u.from < dayStart(firstDate.start)) {
       return null;
     }
     rule.until = u.from;

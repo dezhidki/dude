@@ -3,7 +3,8 @@
 // done ones. Cards drag to another day. A todo opens in the right pane (TodoPane).
 
 import { createMemo, createSignal, For, onSettled } from 'solid-js';
-import { dayKey, evCard, HUES, keyDay, labelChoices, normLabel, type Todo } from '../todos.ts';
+import { evCard, HUES, labelChoices, normLabel, type Todo } from '../todos.ts';
+import { addDays, dayKey, keyDay } from '../when.ts';
 import { openEvent } from './calendar.ts';
 import { MOD } from './commands.ts';
 import { type CalItem, firstOf, fmtTime, nameOf, now, on, root, S, type TodoForm } from './core.ts';
@@ -25,7 +26,7 @@ import {
   toggleEvDone,
   toggleTodo,
 } from './todo.ts';
-import { addDays, dayEvents, evCls, isAllDay, weekStartOf } from './week.tsx';
+import { dayEvents, evCls, isAllDay, weekStartOf } from './week.tsx';
 
 const DRAG = 'application/x-dude-todo'; // what a dragged card carries: its id
 

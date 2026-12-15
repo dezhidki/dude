@@ -4,7 +4,7 @@ import { onSettled } from 'solid-js';
 import type { Answer, Provider, ShowAs } from '../api.ts';
 import { DemoBackend } from '../demo.ts';
 import { dropsRoom } from '../search.ts';
-import { dayKey } from '../todos.ts';
+import { dayKey, dayStart } from '../when.ts';
 import { act, closeSearch, openSearch, pick, runSearch, switchSplit, toggle, toggleDone, undo } from './actions.ts';
 import {
   answerEvent,
@@ -46,7 +46,7 @@ import {
   sendComposer,
   startCompose,
 } from './compose.ts';
-import { B, change, dayStart, errText, LS, M, now, openFile, root, S, setBackend, toast } from './core.ts';
+import { B, change, errText, LS, M, now, openFile, root, S, setBackend, toast } from './core.ts';
 import { current, load, readIndex } from './data.ts';
 import { closeSugg, roomSuggest, searchSuggest, showSuggest, suggest, takeSugg } from './people.ts';
 import {

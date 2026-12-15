@@ -2,7 +2,8 @@
 // Pure, no DOM: the tests load it under node.
 
 import type { Repeat, Weekday } from './api.ts';
-import { dayKey } from './todos.ts';
+import { MON_FIRST } from './repeat.ts';
+import { addDays, dayEnd, dayKey, dayStart } from './when.ts';
 
 /** what a `ref` input names: one of the things the view shows */
 export type Kind = 'mail' | 'message' | 'event' | 'todo';
@@ -188,14 +189,6 @@ interface Span {
   allDay: boolean;
 }
 
-// copies of core.ts's dayStart and week.tsx's addDays: inputs.ts must load under node, without the DOM
-const midnight = (t: number) => new Date(t).setHours(0, 0, 0, 0);
-/** n local days on: a DST night keeps whole days */
-const addDays = (t: number, n: number) => {
-  const d = new Date(t);
-  return d.setDate(d.getDate() + n);
-};
-
 /** an event's start, end and allDay from start, end and allDay given; was: the event being changed, else a new one */
 export function spanOf(v: Values, was?: Span): Span {
   const s = v.start as string | undefined,
@@ -205,11 +198,11 @@ export function spanOf(v: Values, was?: Span): Span {
   if (at === undefined) {
     throw new Error('need start.');
   }
-  const start = allDay ? midnight(at) : at,
+  const start = allDay ? dayStart(at) : at,
     long = was && allDay === was.allDay ? was.end - was.start : undefined; // as long as it was
   let end: number;
   if (e !== undefined) {
-    end = allDay ? addDays(midnight(toTime(e)), 1) : toTime(e); // all-day: the end day is inclusive
+    end = allDay ? dayEnd(toTime(e)) : toTime(e); // all-day: the end day is inclusive
   } else if (long !== undefined) {
     end = allDay ? addDays(start, Math.round(long / 864e5)) : start + long;
   } else {
@@ -221,8 +214,6 @@ export function spanOf(v: Values, was?: Span): Span {
   return { start, end, allDay };
 }
 
-const WEEK: Weekday[] = ['mon', 'tue', 'wed', 'thu', 'fri', 'sat', 'sun'];
-
 /** a series' rule: Create Event's and Edit Series' input. Yearly stays the form's own: everyText can't say it */
 export const REPEAT = obj(
   {
@@ -231,7 +222,7 @@ export const REPEAT = obj(
     days: strs('week: the weekdays, like mon, thu'),
     monthDay: num('month: on this day'),
     nth: num('month: the nth weekday, 1 to 4, or -1 for the last'),
-    nthDay: oneOf(WEEK, 'month: the weekday for nth'),
+    nthDay: oneOf(MON_FIRST, 'month: the weekday for nth'),
     until: time('the last day, inclusive'),
     count: num('this many times'),
   },
@@ -269,7 +260,7 @@ export function repeatOf(v: Values): Repeat {
     throw new Error('repeat.count: 1 or more.');
   }
   // an empty list too: Outlook and Google refuse a week with no day, and only once asked to make it
-  if (days && !(days.length && days.every((d) => WEEK.includes(d as Weekday)))) {
+  if (days && !(days.length && days.every((d) => MON_FIRST.includes(d as Weekday)))) {
     throw new Error('repeat.days: mon, tue, wed, thu, fri, sat or sun.');
   }
   if (!whole(monthDay, 1, 31)) {
@@ -287,7 +278,7 @@ export function repeatOf(v: Values): Repeat {
     ...(days && { days: days as Weekday[] }),
     ...(monthDay !== undefined && { monthDay }),
     ...(nth !== undefined && { nth: { n: nth as 1 | 2 | 3 | 4 | -1, day: nthDay as Weekday } }),
-    ...(until !== undefined && { until: midnight(toTime(until)) }),
+    ...(until !== undefined && { until: dayStart(toTime(until)) }),
     ...(count !== undefined && { count }),
   };
 }

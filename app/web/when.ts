@@ -1,8 +1,11 @@
 // Understands typed times: "8 am", "3 days", "2h", "tomorrow 2 pm 30 min", "mon 9:30", "aug 7", "next week",
 // "9.12.", "2026-12-09", "the 9th", "all day", and ranges: "dec 9 - 11", "2-3pm", "dec 9 10:00 - dec 11 14:00".
 // Returns a When or null. Also loaded by when.test.ts.
-const DAYS = ['sun', 'mon', 'tue', 'wed', 'thu', 'fri', 'sat'];
-const MONTHS = ['jan', 'feb', 'mar', 'apr', 'may', 'jun', 'jul', 'aug', 'sep', 'oct', 'nov', 'dec'];
+// Also the one home of day helpers: pure, so node-tested modules and DOM modules import the same ones.
+import type { Weekday } from './api.ts';
+
+export const DAYS: Weekday[] = ['sun', 'mon', 'tue', 'wed', 'thu', 'fri', 'sat'];
+export const MONTHS = ['jan', 'feb', 'mar', 'apr', 'may', 'jun', 'jul', 'aug', 'sep', 'oct', 'nov', 'dec'];
 const MON = `(${MONTHS.join('|')})[a-z]*`;
 
 const UNIT: Record<string, number> = {
@@ -53,6 +56,26 @@ interface Point {
 
 /** midnight `n` days after `d`'s, built from date parts so daylight saving can't shift it */
 const plus = (d: Date, n: number) => new Date(d.getFullYear(), d.getMonth(), d.getDate() + n);
+/** local midnight of t's day */
+export const dayStart = (t: number) => plus(new Date(t), 0).getTime();
+/** n local days on, same time of day: a DST night keeps whole days */
+export const addDays = (t: number, n: number) => {
+  const d = new Date(t);
+  return d.setDate(d.getDate() + n);
+};
+/** local midnight after t's day */
+export const dayEnd = (t: number) => addDays(dayStart(t), 1);
+const pad = (n: number) => String(n).padStart(2, '0');
+/** t's local day as "2026-11-23" */
+export const dayKey = (t: number) => {
+  const d = new Date(t);
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+};
+/** a day key's local midnight */
+export const keyDay = (k: string) => {
+  const [y, m, d] = k.split('-').map(Number);
+  return new Date(y, m - 1, d).getTime();
+};
 const year = (y: string) => (+y < 100 ? 2000 + +y : +y);
 // a year after "dec 9": four digits, or two from 24 up, as no hour is that ("dec 9 23" is 11 pm)
 const YR = '(?: (20\\d\\d|2[4-9]|[3-9]\\d))?';
@@ -99,7 +122,7 @@ function point(text: string, base: Date): Point | null {
   }
   m = take(/ (?:next |on )?(sun|mon|tue|wed|thu|fri|sat)[a-z]* /);
   if (m) {
-    p.wd = DAYS.indexOf(m[1]);
+    p.wd = DAYS.indexOf(m[1] as Weekday);
   }
   // "9.12.", "9.12.26", "9.12.2026" (hh.mm with no trailing dot was a time above)
   m = take(/ (\d{1,2})\.(\d{1,2})\.(\d{4}|\d{2})? /);

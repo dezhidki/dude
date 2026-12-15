@@ -3,12 +3,10 @@ import assert from 'node:assert';
 import type { Thread } from '../../web/api.ts';
 import {
   addLabel,
-  dayKey,
   dayWord,
   evCard,
   evIsDone,
   keepTicks,
-  keyDay,
   labelChoices,
   mailRef,
   moveDay,
@@ -21,6 +19,7 @@ import {
   whenText,
   whenToDay,
 } from '../../web/todos.ts';
+import { dayKey, keyDay } from '../../web/when.ts';
 
 const now = new Date(2026, 10, 23, 9, 15); // Mon 23 Nov 2026 09:15
 const t = (id: string) => normTodo({ id, title: id }) as NonNullable<ReturnType<typeof normTodo>>;

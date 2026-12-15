@@ -7,6 +7,7 @@ import { createMemo, createRenderEffect, createSignal, For, onCleanup, onSettled
 import type { Answer, Invite as Inv, Person } from '../api.ts';
 import { type Ed, mountEditor, nl } from '../editor.ts';
 import { dayWord } from '../todos.ts';
+import { dayStart } from '../when.ts';
 import { runSearch } from './actions.ts';
 import { Board, TodoPane } from './board.tsx';
 import { answerInvite, ensureCalDay, formDay, invOf, meetingOf, readInvites, rsvpOf } from './calendar.ts';
@@ -18,7 +19,6 @@ import {
   change,
   DESKTOP,
   type Composer as Draft,
-  dayStart,
   fileBits,
   fmtTime,
   groupOf,

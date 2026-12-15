@@ -25,6 +25,7 @@ import type {
 import { DemoBackend } from '../demo.ts';
 import type { Hint } from '../search.ts';
 import type { Todo, TodoMail, TodoTask } from '../todos.ts';
+import { dayStart } from '../when.ts';
 import { render, renderLayer } from './render.tsx';
 
 // ---------- the shapes of what's on screen ----------
@@ -169,7 +170,7 @@ export interface Sugg {
 
 export interface CalState {
   status: { connected: boolean; canConnect: boolean } | null;
-  /** a day (calKey) -> its events, and when they were read */
+  /** a day (dayKey) -> its events, and when they were read */
   days: Map<string, { at: number; list: CalItem[] }>;
   loading: Set<string>;
   error: string | null;
@@ -279,12 +280,6 @@ export const LS = {
 };
 
 export const DAY = 864e5;
-
-export const dayStart = (t: number) => {
-  const d = new Date(t);
-  d.setHours(0, 0, 0, 0);
-  return d.getTime();
-};
 
 // What's on screen: a Solid store. Read it anywhere; change it only inside change() (outside, a write
 // is ignored), and when change() returns the page shows it. Event handlers and timers wrap their

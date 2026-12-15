@@ -1,6 +1,6 @@
 // The todo board's model: days, typed "when", labels. Pure, no DOM.
 import type { Thread } from './api.ts';
-import { parseWhen } from './when.ts';
+import { DAYS, dayKey, keyDay, MONTHS, parseWhen } from './when.ts';
 
 export type TodoMail = Omit<Thread, 'atts'>;
 export interface TodoTask {
@@ -24,20 +24,6 @@ export interface Label {
 }
 export const HUES = 6;
 
-const WEEK = ['sun', 'mon', 'tue', 'wed', 'thu', 'fri', 'sat'];
-const MONTHS = ['jan', 'feb', 'mar', 'apr', 'may', 'jun', 'jul', 'aug', 'sep', 'oct', 'nov', 'dec'];
-const pad = (n: number) => String(n).padStart(2, '0');
-
-export function dayKey(t: number): string {
-  const d = new Date(t);
-  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
-}
-
-export function keyDay(k: string): number {
-  const [y, m, d] = k.split('-').map(Number);
-  return new Date(y, m - 1, d).getTime();
-}
-
 export function dayWord(k: string | null, now: Date): string {
   if (k === null) {
     return 'someday';
@@ -46,7 +32,7 @@ export function dayWord(k: string | null, now: Date): string {
   if (diff === 0) {
     return 'today';
   }
-  return diff === 1 ? 'tomorrow' : WEEK[new Date(keyDay(k)).getDay()];
+  return diff === 1 ? 'tomorrow' : DAYS[new Date(keyDay(k)).getDay()];
 }
 
 export function whenText(k: string | null, now: Date): string {
