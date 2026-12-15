@@ -197,7 +197,8 @@ export function closeSugg() {
   askSoon();
 }
 
-export function takeSugg(i?: number) {
+/** go: false for Tab, which takes a recent search into the box but runs only on Enter or a click */
+export function takeSugg(i?: number, go = true) {
   const sg = S.sugg;
   if (!sg) {
     return;
@@ -213,7 +214,7 @@ export function takeSugg(i?: number) {
       S.eventForm.room = { name: p.room.name, address: p.room.address }; // before the input event: it keeps the room
     }
     sg.el.value = v.slice(0, sg.start) + p.insert + v.slice(sg.end);
-    if (p.run) {
+    if (p.run && go) {
       return runSearch(sg.el.value); // a recent search: taking it runs it, as its row on the page does
     }
     const at = sg.start + p.insert.length;

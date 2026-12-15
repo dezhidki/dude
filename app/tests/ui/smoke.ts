@@ -262,6 +262,16 @@ const STEPS: [string, string, string?, number?][] = [
     400,
   ],
   ['search recent closed', `if (__S.search) throw new Error('Esc left the search open')`],
+  // Tab takes the first row, a recent one too, but only Enter runs it
+  ['search recent tab', `__key('/')`, '.search-head .sugg .sg', 300],
+  ['search recent tab takes', `__key('Tab')`],
+  [
+    'search recent tab kept',
+    `if (__S.screen !== 'search' || document.querySelector('.sq').value !== 'from:maya') throw new Error('Tab ran it, or took nothing: ' + __S.screen + ' ' + document.querySelector('.sq')?.value); __key('Escape'); __key('Escape')`,
+    undefined,
+    400,
+  ],
+  ['search recent tab closed', `if (__S.search) throw new Error('Esc left the search open')`],
   ['compose', `__key('c')`, '[data-c="to"]', 300],
   ['compose subject', `__type('[data-c="subject"]', 'hi')`],
   ['compose tab', `__key('Tab')`, undefined, 100],

@@ -321,7 +321,7 @@ function onKey(e: KeyboardEvent) {
     }
     if ((k === 'Enter' && !mod && sg.i >= 0) || (k === 'Tab' && !e.shiftKey && (sg.i >= 0 || tab !== 'picked'))) {
       e.preventDefault();
-      takeSugg(Math.max(sg.i, 0));
+      takeSugg(Math.max(sg.i, 0), k === 'Enter');
       return;
     }
     if (k === 'Escape') {
