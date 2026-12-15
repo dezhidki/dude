@@ -186,6 +186,11 @@ assert.ok(call.url.endsWith('/a%2Fb?sendUpdates=all'), call.url);
   await assert.rejects(create(goog, day as never), no);
   st = [200, 401]; // the event is read, the answer refused
   await assert.rejects(respond(goog, { gid: 'e' } as never, 'yes'), no);
+  // an event gone (410) is done for a delete, not for an answer: that throws, so main.ts tells the organizer by mail
+  st = [410];
+  assert.deepStrictEqual(await remove(goog, 'e'), { ok: true });
+  st = [200, 410];
+  await assert.rejects(respond(goog, { gid: 'e' } as never, 'yes'), { message: 'calendar: 410' });
   globalThis.fetch = f;
 }
 // rooms: parsed from both replies; listed in parallel, deduplicated, sorted, kept a day in memory and on disk

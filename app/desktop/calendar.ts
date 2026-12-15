@@ -422,8 +422,8 @@ const ewsShown = (it: string) => ({
   showAs: showOf(tag(it, 'LegacyFreeBusyStatus')),
 });
 
-// Events between two times, oldest first: { id, title, start, end, allDay, where, organizer }.
-// Every Google calendar call. soft: a refusal other than the sign-in's is null (the event isn't there)
+// Every Google calendar call. soft: a refusal other than the sign-in's is null (the event isn't there). A delete of
+// an event already gone (410) is done; any other call on one throws.
 async function gfetch(acct: Acct, url: string, opts: RequestInit = {}, soft = false): Promise<unknown> {
   const r = await fetch(url, {
     ...opts,
@@ -436,7 +436,7 @@ async function gfetch(acct: Acct, url: string, opts: RequestInit = {}, soft = fa
   if (!r.ok && soft) {
     return null;
   }
-  if (!r.ok && r.status !== 410) {
+  if (!r.ok && !(r.status === 410 && opts.method === 'DELETE')) {
     throw new Error(`calendar: ${j.error?.message || r.status}`);
   }
   return j;
@@ -484,6 +484,7 @@ const gShown = (e: GEvent) => {
   };
 };
 
+// Events between two times, oldest first.
 export async function events(acct: Acct, from: number, to: number): Promise<CalEvent[]> {
   if (acct.provider === 'google') {
     const q = new URLSearchParams({
