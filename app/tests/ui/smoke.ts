@@ -15,6 +15,9 @@ const editSeries = (n: string, find: string): [string, string, string?, number?]
   [`${n} pick`, `__type('.cmd input', 'edit series')`, '.cmd li', 100],
   [`${n} go`, `__key('Enter')`, undefined, 300],
 ];
+// what 'ev calls' sends, as 0.5.13's form sent it (times from tomorrow's midnight, the new event's ids as ID and EV)
+const EV_CALLS =
+  '[["calCreate",{"id":"EV","title":"Probe ev","start":36000000,"end":39600000,"allDay":false,"showAs":"busy","where":"","notes":"n1","guests":["pat@x.com"]}],["calUpdate","ID",{"id":"EV","title":"Probe ev","start":43200000,"end":46800000,"allDay":false,"showAs":"busy","where":"","notes":"n1","attendees":[]}],["calUpdate","ID",{"id":"EV","title":"Probe ev","start":43200000,"end":46800000,"allDay":false,"showAs":"busy","where":"","notes":"n1","guests":["pat@x.com","sam@x.com"],"attendees":[]}],["calRoomsFree",["u357@example.edu"],43200000,46800000,null],["calUpdate","ID",{"id":"EV","title":"Probe ev","start":43200000,"end":46800000,"allDay":false,"showAs":"busy","where":"Main building, U357 (Studio) [8]","notes":"n1","attendees":[],"room":{"name":"Main building, U357 (Studio) [8]","address":"u357@example.edu"}}]]';
 const SERIES = `[...document.querySelectorAll('.cal-ev')].find((c) => c.textContent.includes('Series test'))`;
 const TEAM = `[...document.querySelectorAll('.cal-chip')].find((c) => c.textContent === 'Team day')`;
 // the week shown isn't today's: Edit Series didn't send it to the series' first date
@@ -1742,6 +1745,35 @@ const STEPS: [string, string, string?, number?][] = [
     'done view board e',
     `if (!/^inbox$/i.test(__S.open.folder)) throw new Error('not inbox mail: ' + __S.open.folder); __key('e'); if (!__toast().startsWith('done.')) throw new Error('toast: ' + __toast())`,
   ],
+  // what the event form asks of the backend, exactly: a new event, then its time, its guests, its room changed
+  [
+    'ev calls week',
+    `document.activeElement?.blur(); if (__S.screen === 'thread') __key('Escape'); __key('2'); window.__evCalls = []; for (const k of ['calCreate', 'calUpdate', 'calUpdateSeries', 'calRoomsFree']) { const f = __B[k]; __B[k] = (...a) => (__evCalls.push([k, ...a]), f.apply(__B, a)); }`,
+    '.wk',
+    400,
+  ],
+  ['ev calls new', `__key('b')`, '[data-e="title"]', 300],
+  [
+    'ev calls new save',
+    `__type('[data-e="title"]', 'Probe ev'); __type('[data-e="when"]', 'tomorrow 10-11'); __type('[data-e="guests"]', 'pat@x.com'); __type('[data-e="notes"]', 'n1'); __key('Enter', { ctrlKey: true }); return __until(() => __evSaved(1)).then(() => __until(__evOpen))`,
+  ],
+  [
+    'ev calls time',
+    `__type('[data-e="when"]', 'tomorrow 12-13'); __key('Enter', { ctrlKey: true }); return __until(() => __evSaved(2)).then(() => __until(__evOpen))`,
+  ],
+  [
+    'ev calls guests',
+    `__type('[data-e="guests"]', 'pat@x.com, sam@x.com'); __key('Enter', { ctrlKey: true }); return __until(() => __evSaved(3)).then(() => __until(__evOpen))`,
+  ],
+  ['ev calls room', `__type('[data-e="where"]', 'u357')`, '.evform .sugg .sg span:not(:empty)', 700],
+  [
+    'ev calls room save',
+    `__key('ArrowDown'); __key('Enter'); __key('Enter', { ctrlKey: true }); return __until(() => __evSaved(4))`,
+  ],
+  [
+    'ev calls same',
+    `const t0 = new Date(__day(1) + 'T00:00').getTime(), id = __evId('Probe ev'); const got = JSON.stringify(__evCalls, (_, v) => (typeof v === 'number' && v > 1e12 ? v - t0 : v === id ? 'ID' : typeof v === 'string' && /^ev\\d+$/.test(v) ? 'EV' : v)); if (got !== ${JSON.stringify(EV_CALLS)}) throw new Error(got)`,
+  ],
 ];
 
 const HELPERS = `
@@ -1827,6 +1859,15 @@ window.__day = (n) => {
   const d = new Date();
   d.setDate(d.getDate() + n);
   return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+};
+// 'ev calls': n saves have reached the backend and the form is closed
+window.__evSaved = (n) => !__S.eventForm && __evCalls.filter((c) => c[0] !== 'calRoomsFree').length === n;
+// the probe event's block, opened once the week shows it; true when its form has the notes the server keeps
+window.__evOpen = () => {
+  if (__S.eventForm) return __val('[data-e="notes"]') === 'n1';
+  const b = [...document.querySelectorAll('.cal-ev')].find((c) => c.textContent.includes('Probe ev'));
+  b?.click();
+  return false;
 };
 // a loaded event's id by its title
 window.__evId = (title) => [...__S.cal.days.values()].flatMap((d) => d.list || []).find((x) => x.title === title)?.id;
