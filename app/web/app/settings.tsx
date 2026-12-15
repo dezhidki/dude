@@ -4,11 +4,12 @@ import { For } from 'solid-js';
 import { toHtml } from '../markdown.ts';
 import { setCalOpt } from './calendar.ts';
 import { leaveCompose } from './compose.ts';
+import { editor } from './composer.tsx';
 import { B, calOpt, carbon, LS, M, on, S, setTheme, toast } from './core.ts';
 import { customSplits, readIndex, removeSplit } from './data.ts';
 import { press } from './events.ts';
 import { ic } from './icons.tsx';
-import { editor, render } from './render.tsx';
+import { render } from './render.tsx';
 import { schedulePoll } from './start.ts';
 import { closeThread } from './thread.ts';
 

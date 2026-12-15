@@ -1,5 +1,5 @@
 // The writing box: a CodeMirror view showing markdown source, marks kept and dimmed. Framework-free:
-// render.tsx's editor() mounts it in Solid; notes can mount it too. dude's data-* attributes sit on the
+// composer.tsx's editor() mounts it in Solid; notes can mount it too. dude's data-* attributes sit on the
 // content element, so the app's key handler and lookups find it as they found the textarea.
 import {
   deleteCharBackwardStrict,

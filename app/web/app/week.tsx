@@ -18,6 +18,7 @@ import {
   takesMail,
   whenChanged,
 } from './calendar.ts';
+import { Sugg } from './composer.tsx';
 import {
   type CalItem,
   calOpt,
@@ -35,7 +36,7 @@ import {
 } from './core.ts';
 import { press } from './events.ts';
 import { ic } from './icons.tsx';
-import { render, Sugg } from './render.tsx';
+import { render } from './render.tsx';
 import { detachMail, eventMails, openEventMail } from './todo.ts';
 
 const ROOM_SAID: Record<string, string> = {

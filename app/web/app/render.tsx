@@ -3,20 +3,19 @@
 // the day beside an invitation), loads the calendar's days and puts the calendar's scroll back.
 
 import type { JSX } from '@solidjs/web';
-import { createMemo, createRenderEffect, createSignal, For, onCleanup, onSettled, Show, untrack } from 'solid-js';
+import { createMemo, createSignal, For, onSettled, Show } from 'solid-js';
 import type { Answer, Invite as Inv, Person } from '../api.ts';
-import { type Ed, mountEditor, nl } from '../editor.ts';
 import { dayWord } from '../todos.ts';
 import { runSearch } from './actions.ts';
 import { Board, TodoPane } from './board.tsx';
 import { answerInvite, ensureCalDay, formDay, invOf, meetingOf, readInvites, rsvpOf, showTime } from './calendar.ts';
-import { meAddr, resumeDraft, scheduleDraftSave, startCompose } from './compose.ts';
+import { meAddr, resumeDraft, startCompose } from './compose.ts';
+import { ComposePage, Composer, Sugg } from './composer.tsx';
 import {
   type Conv,
   carbon,
   change,
   DESKTOP,
-  type Composer as Draft,
   fileBits,
   firstOf,
   fmtTime,
@@ -44,7 +43,6 @@ import { press } from './events.ts';
 import { ic } from './icons.tsx';
 import { renderLayer } from './layer.tsx';
 import { Menu } from './menu.tsx';
-import { niceName, takeSugg } from './people.ts';
 import { Settings, SettingsPane } from './settings.tsx';
 import { alwaysImages, imagesFrom, imagesOff, imagesOn, openThread, showImages, toggleMsg } from './thread.ts';
 import { goBoard, openTodo, todosOf } from './todo.ts';
@@ -160,39 +158,6 @@ function enterClass() {
   const changed = k !== S.lastScreen;
   S.lastScreen = k;
   return changed ? (S.screen === 'thread' || S.screen === 'compose' ? 'enter-in' : 'enter-fade') : '';
-}
-
-// A writing box (editor.ts) as a directive: ref={editor({ … })}. The view lives as long as its element, so a
-// redraw keeps its caret and undo; a change to text() made elsewhere is pushed in, and a new key() (another
-// composer) starts afresh. The placeholder is read once, when it mounts. Pushed in while drawing, as the
-// textarea's value was: an onSettled after a change (a snippet's caret) finds the text in.
-export function editor(o: {
-  attrs: Record<string, string>;
-  placeholder?: () => string;
-  text: () => string;
-  key?: () => unknown;
-  set: (t: string) => void; // called inside change()
-}) {
-  let ed: Ed | undefined;
-  createRenderEffect(
-    () => [o.text(), o.key?.()] as const,
-    ([text, key], prev) => {
-      if (prev && key !== prev[1]) {
-        ed?.reset(text);
-      } else if (ed && nl(text) !== ed.text()) {
-        ed.setText(text);
-      }
-    },
-  );
-  onCleanup(() => ed?.destroy());
-  return (el: HTMLDivElement) => {
-    ed = mountEditor(el, {
-      doc: untrack(o.text),
-      attrs: o.attrs,
-      placeholder: untrack(() => o.placeholder?.()),
-      onChange: (t) => change(() => o.set(t)),
-    });
-  };
 }
 
 export function render() {
@@ -1065,194 +1030,3 @@ function srcdoc(m: Mail1, i: number) {
         html{color-scheme:${dark && !paper ? 'dark' : 'light'}}html,body{background:${bg}!important;color:${fg}!important}body{margin:0;padding:${paper ? '16px' : '2px'};font:16px/24px -apple-system,"Segoe UI",sans-serif;overflow-wrap:anywhere}
         img{max-width:100%;height:auto}table{max-width:100%}a{color:${paper || !dark ? '#1a5fa8' : '#7cc0ff'}}${themed}${fold}</style></head><body>${(m.html as string).replace(/<(link|iframe|frame|object|embed)\b/gi, '<x-$1')}</body></html>`;
 }
-
-// ---------- writing: the reply under a conversation, or the compose page ----------
-function Composer() {
-  const c = (): Partial<Draft> => S.composer || {};
-  return (
-    <div class="composer">
-      <div class="crow">
-        <b>To</b>
-        <input data-c="to" value={c().to ?? ''} autocomplete="off" aria-label="To" />
-        {c().cc || c().showCc ? null : (
-          <button class="ccbtn" data-a="showcc" onClick={press('change-cc')} title={`Cc (${MOD}+Shift+C)`}>
-            Cc
-          </button>
-        )}
-        {c().bcc || c().showBcc || c().rta ? null : (
-          <button class="ccbtn" data-a="showbcc" onClick={press('change-bcc')} title={`Bcc (${MOD}+Shift+B)`}>
-            Bcc
-          </button>
-        )}
-        <button
-          class={c().rta ? 'ccbtn on' : 'ccbtn'}
-          data-a="rta"
-          onClick={press('replies-to-all')}
-          onMouseDown={(e) => e.preventDefault()}
-          aria-pressed={c().rta ? 'true' : 'false'}
-          title={`Replies go to all (${MOD}+Shift+E)`}
-        >
-          RTA
-        </button>
-        <Sugg field="to" />
-      </div>
-      {c().cc || c().showCc ? (
-        <div class="crow">
-          <b>Cc</b>
-          <input data-c="cc" value={c().cc ?? ''} autocomplete="off" aria-label="Cc" />
-          <Sugg field="cc" />
-        </div>
-      ) : null}
-      {(c().bcc || c().showBcc) && !c().rta ? (
-        <div class="crow">
-          <b>Bcc</b>
-          <input data-c="bcc" value={c().bcc || ''} autocomplete="off" aria-label="Bcc" />
-          <Sugg field="bcc" />
-        </div>
-      ) : null}
-      <input class="csubj" data-c="subject" value={c().subject ?? ''} placeholder="subject" aria-label="Subject" />
-      <div class={['editor', { q: c().showQuote }]}>
-        <div
-          ref={editor({
-            attrs: { 'data-c': 'text', 'aria-label': 'Message' },
-            placeholder: () => (c().mode === 'new' ? 'write.' : 'reply.'),
-            text: () => c().text ?? '',
-            key: () => S.composer,
-            set: (t) => {
-              if (S.composer) {
-                S.composer.text = t;
-                scheduleDraftSave();
-              }
-            },
-          })}
-        />
-      </div>
-      {c().quoteOf ? (
-        <>
-          <button
-            class="dots"
-            data-a="cquote"
-            title={c().showQuote ? 'Hide quoted text' : 'Show quoted text (Tab)'}
-            onClick={on(() => {
-              const d = S.composer;
-              if (d) {
-                d.showQuote = !d.showQuote;
-              }
-            })}
-          >
-            …
-          </button>
-          {c().showQuote ? (
-            <div
-              class="cquote"
-              ref={editor({
-                attrs: { 'data-c': 'quote', 'aria-label': 'Quoted text' },
-                text: () => c().quote ?? '',
-                key: () => S.composer,
-                set: (t) => {
-                  if (S.composer) {
-                    S.composer.quote = t;
-                    scheduleDraftSave();
-                  }
-                },
-              })}
-            />
-          ) : null}
-        </>
-      ) : null}
-      {(c().files || []).length ? (
-        <div class="cfiles">
-          <For each={c().files}>
-            {(f, j) => (
-              <span class="cfile">
-                {`${f.name}${f.loading ? '…' : ''} `}
-                <small>{fileBits(f.name, f.type).size(f.size)}</small>
-                <button
-                  data-rmfile={j()}
-                  title="remove"
-                  aria-label={`remove ${f.name}`}
-                  onClick={on(() => {
-                    S.composer?.files?.splice(j(), 1);
-                    render();
-                    scheduleDraftSave();
-                  })}
-                >
-                  ✕
-                </button>
-              </span>
-            )}
-          </For>
-        </div>
-      ) : null}
-      <div class="cfoot">
-        <button class="primary" data-a="send" onClick={press('send')} title={`Send (${MOD}+Enter)`}>
-          send
-        </button>
-        <button data-a="later" onClick={press('send-later')} title={`Send later (${MOD}+Shift+L)`}>
-          later
-        </button>
-        <span class="grow" />
-        <button class="ibtn" data-a="attach" onClick={press('attach-files')} title={`Attach (${MOD}+Shift+A)`}>
-          <ic.clip />
-        </button>
-        <button class="ibtn" data-a="event" onClick={press('create-event')} title="Create event (B)">
-          <ic.cal />
-        </button>
-        <button class="ibtn" data-a="discard" onClick={press('discard-draft')} title={`Discard (${MOD}+Shift+D)`}>
-          <ic.trash />
-        </button>
-      </div>
-    </div>
-  );
-}
-
-// the people suggested under a To / Cc / Bcc / guests field (people.js fills S.sugg)
-export const Sugg = (props: { field: string }) => (
-  <Show when={(S.sugg?.el.dataset.c || S.sugg?.el.dataset.e || S.sugg?.el.dataset.a) === props.field}>
-    <div class="sugg" role="listbox">
-      <For each={S.sugg?.items}>
-        {(p, i) => (
-          // biome-ignore lint/a11y/useFocusableInteractive: focus stays in the field; ↑ ↓ move the choice
-          <div
-            class={['sg', { on: i() === S.sugg?.i }]}
-            data-sg={i()}
-            onMouseDown={on((e) => {
-              e.preventDefault(); // the field keeps the focus
-              takeSugg(i());
-            })}
-            role="option"
-            aria-selected={i() === S.sugg?.i ? 'true' : 'false'}
-          >
-            {'insert' in p ? (
-              <>
-                <b>{p.label}</b>
-                <span>{p.hint}</span>
-              </>
-            ) : (
-              <>
-                <b>{niceName(p.name) || p.address}</b>
-                <span>{p.address}</span>
-              </>
-            )}
-          </div>
-        )}
-      </For>
-    </div>
-  </Show>
-);
-
-const ComposePage = () => (
-  <div class="thread">
-    <div class="thread-top">
-      <button class="back" data-a="leave-compose" onClick={press('leave-compose')} title="Back (Esc)">
-        <ic.back />
-      </button>
-    </div>
-    <div class="tcol">
-      <div class="thead">
-        <h1>{S.composer?.subject.trim() || 'new mail'}</h1>
-      </div>
-      <Composer />
-    </div>
-  </div>
-);
