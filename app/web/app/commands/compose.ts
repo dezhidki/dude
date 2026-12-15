@@ -314,7 +314,7 @@ export const COMPOSE = table([
   }),
   takes({
     id: 'replies-to-all',
-    t: 'Replies To All',
+    t: 'Replies to All',
     k: [MOD, 'Shift', 'E'],
     when: () => !!S.composer,
     inputs: schema({ on: bool('true: replies go to everyone on the mail') }, ['on']),
@@ -331,7 +331,7 @@ export const COMPOSE = table([
   }),
   takes({
     id: 'change-cc',
-    t: 'Change CC',
+    t: 'Change Cc',
     k: [MOD, 'Shift', 'C'],
     a: ['add cc'],
     when: () => !!S.composer,
@@ -340,7 +340,7 @@ export const COMPOSE = table([
   }),
   takes({
     id: 'change-bcc',
-    t: 'Change BCC',
+    t: 'Change Bcc',
     k: [MOD, 'Shift', 'B'],
     a: ['add bcc'],
     when: () => !!S.composer,

@@ -441,7 +441,7 @@ export const MAIL = table([
   },
   {
     id: 'select-all-from-here',
-    t: 'Select All From Here',
+    t: 'Select All from Here',
     k: [MOD, 'Shift', 'A'],
     when: () => S.screen === 'list' && visible().length > 0,
     run: () => selectAll(true),
