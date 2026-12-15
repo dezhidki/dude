@@ -431,7 +431,7 @@ export const M: Mem = {
 
 document.documentElement.classList.toggle('carbon', LS.get('theme', 'carbon') === 'carbon');
 
-// Open emails follow the theme: their pages (srcdoc in render.tsx) read carbon().
+// Open emails follow the theme: their pages (srcdoc in message.tsx) read carbon().
 export function setTheme(dark: boolean) {
   document.documentElement.classList.toggle('carbon', dark);
   LS.set('theme', dark ? 'carbon' : 'light');
