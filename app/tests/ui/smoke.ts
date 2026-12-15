@@ -20,14 +20,16 @@ const TEAM = `[...document.querySelectorAll('.cal-chip')].find((c) => c.textCont
 // the week shown isn't today's: Edit Series didn't send it to the series' first date
 const AWAY = `if (document.querySelector('.wk-dh.today')) throw new Error('week went to the first date')`;
 
-// a reply to the conversation's first mail with the file `file` (the file picker stubbed), sent at once (no undo wait)
+// a reply to the conversation's first mail with the file `file` (the file picker stubbed)
+const attachFile = (n: string, file: string): [string, string, string?, number?] => [
+  `${n} attach`,
+  `__run('reply', { text: 'Plan attached.', target: __S.msgs[0].id }); const click = HTMLInputElement.prototype.click; HTMLInputElement.prototype.click = function () { HTMLInputElement.prototype.click = click; const d = new DataTransfer(); d.items.add(new File(['plan'], '${file}', { type: 'text/plain' })); this.files = d.files; this.onchange(); }; __run('attach-files')`,
+  '.cfile',
+  300,
+];
+// that reply, sent at once (no undo wait)
 const replyWithFile = (n: string, file: string): [string, string, string?, number?][] => [
-  [
-    `${n} attach`,
-    `__run('reply', { text: 'Plan attached.', target: __S.msgs[0].id }); const click = HTMLInputElement.prototype.click; HTMLInputElement.prototype.click = function () { HTMLInputElement.prototype.click = click; const d = new DataTransfer(); d.items.add(new File(['plan'], '${file}', { type: 'text/plain' })); this.files = d.files; this.onchange(); }; __run('attach-files')`,
-    '.cfile',
-    300,
-  ],
+  attachFile(n, file),
   [
     `${n} send`,
     `const set = localStorage.getItem('dude:settings'); localStorage.setItem('dude:settings', JSON.stringify({ ...JSON.parse(set), undoSeconds: 0 })); __run('send'); return new Promise((r) => setTimeout(r, 100)).then(() => { localStorage.setItem('dude:settings', set); if (__toast() !== 'sent.') throw new Error('toast: ' + __toast()); })`,
@@ -35,6 +37,9 @@ const replyWithFile = (n: string, file: string): [string, string, string?, numbe
     200,
   ],
 ];
+// send with a 1 s undo wait, then the js `then` while it waits
+const SEND_1S = (then: string) =>
+  `const set = localStorage.getItem('dude:settings'); localStorage.setItem('dude:settings', JSON.stringify({ ...JSON.parse(set), undoSeconds: 1 })); __run('send'); localStorage.setItem('dude:settings', set); ${then}`;
 // the open conversation's file chip by name, clicked
 const FILE = (name: string) =>
   `[...document.querySelectorAll('.att')].find((a) => a.textContent.includes('${name}')).click()`;
@@ -1489,7 +1494,7 @@ const STEPS: [string, string, string?, number?][] = [
   // __via says how it comes: in the conversation as Gmail gives it, or from Sent by reply chain as other servers do
   [
     'sent file setup',
-    `document.activeElement?.blur(); __key('Escape'); __key('g'); __key('i'); window.__sent = []; window.__file = null; window.__was = { send: __B.send, thread: __B.thread }; const copies = () => __sent.map((m, i) => ({ id: String(901 + i), uid: 901 + i, folder: 'sent', messageId: m.messageId, subject: m.subject, date: Date.now(), from: { name: 'You', address: 'you@example.edu' }, to: [], text: m.text, attachments: m.files.map((f) => ({ filename: f.name, type: f.type, size: f.size })) })); __B.send = (m) => __was.send(m).then((r) => (__sent.push(m), r)); __B.thread = (t, o) => __was.thread(t, o).then((got) => (window.__via === 'thread' ? [...got, ...copies()] : got)); __B.related = async () => (window.__via === 'related' ? copies() : []); __B.attachment = async (folder, uid, name, index, mode) => ((window.__file = { folder, uid, name, mode }), { name })`,
+    `document.activeElement?.blur(); __key('Escape'); __key('g'); __key('i'); window.__sent = []; window.__file = null; window.__was = { send: __B.send, thread: __B.thread }; const copies = () => __sent.map((m, i) => ({ id: String(901 + i), uid: 901 + i, folder: 'sent', messageId: m.messageId, subject: m.subject, date: Date.now(), from: { name: 'You', address: 'you@example.edu' }, to: [], text: m.text, attachments: m.files.map((f) => ({ filename: f.name, type: f.type, size: f.size })) })); __B.send = (m) => (window.__sendFails ? Promise.reject(new Error('server said no')) : __was.send(m).then((r) => (__sent.push(m), r))); __B.thread = (t, o) => __was.thread(t, o).then((got) => (window.__via === 'thread' ? [...got, ...copies()] : got)); __B.related = async () => (window.__via === 'related' ? copies() : []); __B.attachment = async (folder, uid, name, index, mode) => ((window.__file = { folder, uid, name, mode }), { name })`,
     '.row',
     400,
   ],
@@ -1498,7 +1503,7 @@ const STEPS: [string, string, string?, number?][] = [
   // no server copy here yet: the chip says so and where it opens, and asks nothing of the backend
   [
     'sent file not yet',
-    `${FILE('plan-a')}; if (__toast() !== 'server copy not here. open it from Sent.' || __file) throw new Error('toast: ' + __toast())`,
+    `${FILE('plan-a')}; if (__toast() !== 'this copy no open. once sent, open it from Sent.' || __file) throw new Error('toast: ' + __toast())`,
     undefined,
     0,
   ],
@@ -1519,8 +1524,16 @@ const STEPS: [string, string, string?, number?][] = [
     undefined,
     0,
   ],
-  // Gmail: the copy comes in the conversation as the send ends
-  ...replyWithFile('sent file gmail', 'plan-c.txt'),
+  // Gmail: the copy comes in the conversation as the send ends. Before, in the undo wait, the chip's words hold too
+  attachFile('sent file gmail', 'plan-c.txt'),
+  [
+    'sent file pending',
+    SEND_1S(
+      `window.__file = null; ${FILE('plan-c')}; if (__toast() !== 'this copy no open. once sent, open it from Sent.' || __file) throw new Error('toast: ' + __toast())`,
+    ),
+    undefined,
+    1400,
+  ],
   [
     'sent file gmail opens',
     `${FILE('plan-c')}; if (__file?.uid !== 903 || __file.folder !== 'sent') throw new Error('file: ' + JSON.stringify(__file) + ', toast: ' + __toast())`,
@@ -1535,6 +1548,26 @@ const STEPS: [string, string, string?, number?][] = [
   [
     'sent file not kept',
     `if ([...document.querySelectorAll('.att')].some((a) => a.textContent.includes('plan-'))) throw new Error('a copy from before came back')`,
+    undefined,
+    0,
+  ],
+  // a send that fails after you left: open again, the conversation shows no copy of it (it would say Sending… for good)
+  attachFile('sent file fails', 'plan-d.txt'),
+  [
+    'sent file fails send',
+    SEND_1S(`window.__sendFails = true; document.activeElement?.blur(); __key('Escape')`),
+    '.row',
+    1500,
+  ],
+  [
+    'sent file fails back',
+    `if (!__toast().startsWith('not sent:')) throw new Error('toast: ' + __toast()); window.__sendFails = false; ${ROOM}`,
+    '.msg',
+    500,
+  ],
+  [
+    'sent file fails gone',
+    `if ([...document.querySelectorAll('.att')].some((a) => a.textContent.includes('plan-d')) || [...document.querySelectorAll('.msg .dt')].some((d) => d.textContent === 'Sending…')) throw new Error('the failed send came back')`,
     undefined,
     0,
   ],

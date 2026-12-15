@@ -26,4 +26,34 @@ assert.deepStrictEqual(
 
 assert.strictEqual(filesIn(bs, 7)[0].uid, 7);
 assert.deepStrictEqual(filesIn({ type: 'text/plain' } as Part, 1), []);
+
+// a mail attached to the mail is one file, the way the mail opens it (mailparser names it `attachment`), not the files inside it
+const fw = {
+  childNodes: [
+    { type: 'text/plain' },
+    {
+      type: 'message/rfc822',
+      size: 300,
+      disposition: 'attachment',
+      envelope: { subject: 'inner' },
+      childNodes: [
+        {
+          type: 'multipart/mixed',
+          childNodes: [
+            { type: 'text/plain' },
+            {
+              type: 'application/pdf',
+              disposition: 'attachment',
+              dispositionParameters: { filename: 'inner.pdf' },
+            },
+          ],
+        },
+      ],
+    },
+  ],
+} as Part;
+assert.deepStrictEqual(
+  filesIn(fw, 5).map((a) => [a.name, a.type, a.size]),
+  [['attachment', 'message/rfc822', 300]],
+);
 console.log('files ok');
