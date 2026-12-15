@@ -4,6 +4,7 @@
 
 import { onSettled } from 'solid-js';
 import type { Answer, Backend, CalDetail, EventInput, Invite, Ok, Person, Repeat, ShowAs } from '../api.ts';
+import { errText } from '../errors.ts';
 import { everyText, isEvery, occurrences, parseEvery, type Series, strayDate, whenText } from '../repeat.ts';
 import { dropsRoom } from '../search.ts';
 import { dayKey, type EventMails } from '../todos.ts';
@@ -19,7 +20,6 @@ import {
   DAY,
   dayStart,
   type EventForm,
-  errText,
   LS,
   M,
   type Mail1,
@@ -433,7 +433,7 @@ export async function saveEvent() {
         : 'event made. invite in your mail.',
     );
   } catch (e) {
-    toast(`event kept. invite fail: ${(e as Error).message || e}`);
+    toast(`event kept. invite fail: ${errText(e)}`);
   }
 }
 

@@ -2,6 +2,7 @@
 
 import { onSettled } from 'solid-js';
 import type { Action } from '../api.ts';
+import { errText } from '../errors.ts';
 import { goto } from './commands.ts';
 import { leaveCompose } from './compose.ts';
 import { B, type Conv, change, LS, M, type Mail1, minus, plus, root, S, toast } from './core.ts';
@@ -114,7 +115,7 @@ export async function act(action: Action, list = targets(), quiet = false, folde
     const res = await Promise.all(list.map((t) => B.act(t, action, folder)));
     M.undo.push({ action: INVERSE[action], threads: res.map((r, i) => (r?.id ? r : list[i])), reload: removes });
   } catch (e) {
-    toast(`no work: ${(e as Error).message || e}`);
+    toast(`no work: ${errText(e)}`);
     void load(S.view, true);
   }
 }

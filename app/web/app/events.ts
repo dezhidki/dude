@@ -3,6 +3,7 @@
 import { onSettled } from 'solid-js';
 import type { Answer, Provider, ShowAs } from '../api.ts';
 import { DemoBackend } from '../demo.ts';
+import { errText } from '../errors.ts';
 import { dropsRoom } from '../search.ts';
 import { dayKey } from '../todos.ts';
 import { act, closeSearch, openSearch, pick, runSearch, switchSplit, toggle, undo } from './actions.ts';
@@ -47,7 +48,7 @@ import {
   sendComposer,
   startCompose,
 } from './compose.ts';
-import { B, change, dayStart, errText, LS, M, now, openFile, root, S, setBackend, toast } from './core.ts';
+import { B, change, dayStart, LS, M, now, openFile, root, S, setBackend, toast } from './core.ts';
 import { current, load, readIndex } from './data.ts';
 import { closeSugg, roomSuggest, searchSuggest, showSuggest, suggest, takeSugg } from './people.ts';
 import {
@@ -94,7 +95,7 @@ async function signIn(provider: Exclude<Provider, 'demo'>) {
       void load('inbox');
     });
   } catch (e) {
-    toast(`login fail: ${(e as Error).message || e}`, 7000);
+    toast(`login fail: ${errText(e)}`, 7000);
   }
 }
 

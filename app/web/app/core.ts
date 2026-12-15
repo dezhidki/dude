@@ -22,6 +22,7 @@ import type {
   Thread,
 } from '../api.ts';
 import { DemoBackend } from '../demo.ts';
+import { errText } from '../errors.ts';
 import type { Hint } from '../search.ts';
 import type { Todo, TodoMail, TodoTask } from '../todos.ts';
 import { render, renderLayer } from './render.tsx';
@@ -558,9 +559,6 @@ export function needSignIn(info?: { email?: string; provider?: Provider }) {
     }
   });
 }
-
-export const errText = (e: unknown) =>
-  String((e as Error)?.message || e).replace(/^Error invoking remote method 'mail': (Error: )?/, '');
 
 // A message at the bottom for a while: text, or [text, key, more] to show a key in it.
 /** a toast's text, or [text, key, more] to show a key in it */

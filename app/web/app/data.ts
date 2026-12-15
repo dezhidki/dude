@@ -1,6 +1,7 @@
 // ---------- data ----------
 
 import type { Msg, Thread } from '../api.ts';
+import { errText } from '../errors.ts';
 import { matchQuery } from '../search.ts';
 import { autoClear } from './commands.ts';
 import { meAddr, scheduled, whenLabel } from './compose.ts';
@@ -206,7 +207,7 @@ export async function load(view = S.view, keepSel = false) {
   }
   change(() => {
     if (failed) {
-      toast(`mail no load: ${(failed as Error).message || failed}`);
+      toast(`mail no load: ${errText(failed)}`);
       if (!cached) {
         S.threads = [];
       }

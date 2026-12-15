@@ -3,6 +3,7 @@
 import { onSettled, snapshot } from 'solid-js';
 import type { Action, Answer, Folder, Repeat, ShowAs, Thread } from '../api.ts';
 import { edOf } from '../editor.ts';
+import { errText } from '../errors.ts';
 import {
   bool,
   type Input,
@@ -75,7 +76,6 @@ import {
   DESKTOP,
   dayStart,
   type EventForm,
-  errText,
   firstOf,
   fold,
   fullDate,
@@ -2012,7 +2012,7 @@ async function moveTo(f: Folder, mode: string | undefined, list = targets()) {
       await Promise.all(list.map((t) => B.act(t, 'copy', f.path)));
       toast(`label ${f.name}.`);
     } catch (e) {
-      toast(`no work: ${(e as Error).message || e}`);
+      toast(`no work: ${errText(e)}`);
     }
     return;
   }

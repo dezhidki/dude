@@ -4,6 +4,7 @@ import { onSettled } from 'solid-js';
 import type { Backend, OutFile, OutMsg, Person } from '../api.ts';
 import { draftDelay, lateFileSave } from '../draft.ts';
 import { edOf } from '../editor.ts';
+import { errText, fullStop } from '../errors.ts';
 import { toHtml } from '../markdown.ts';
 import { quoteTail } from '../quote.ts';
 import { keptList, replyRecipients, rtaOf, rtaReplyTo } from '../reply.ts';
@@ -487,9 +488,8 @@ export function sendComposer(done?: boolean) {
         B.deleteDraft(draft.draftUid).catch(() => {});
       }
     } catch (e) {
-      const why = String((e as Error).message || e).replace(/[.\s]+$/, ''); // its own full stop is not doubled
       change(() => {
-        toast(stop(`not sent: ${why}.`));
+        toast(stop(`not sent: ${fullStop(errText(e))}`));
         render();
       });
     }

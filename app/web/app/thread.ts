@@ -2,6 +2,7 @@
 
 import { onSettled } from 'solid-js';
 import type { Msg } from '../api.ts';
+import { errText, fullStop } from '../errors.ts';
 import { keptList, rtaOf } from '../reply.ts';
 import { blankDraft, focusComposer, meAddr, scheduled, stashReply } from './compose.ts';
 import { addrList, B, type Conv, change, keyOf, LS, M, type Mail1, minus, plus, root, S, toast } from './core.ts';
@@ -78,7 +79,7 @@ export async function openThread(t0: Conv | undefined, plain = false) {
         break; // the copy from before shows
       }
       if (wait === 5e3) {
-        toast(`no open: ${(e as Error).message || e}. trying again.`);
+        toast(`no open: ${fullStop(errText(e))} trying again.`);
       }
     }
     await new Promise((r) => setTimeout(r, wait));
@@ -268,7 +269,7 @@ async function openServerDraft(t: Conv) {
       focusComposer('text');
     });
   } catch (e) {
-    toast(`draft no open: ${(e as Error).message || e}`);
+    toast(`draft no open: ${errText(e)}`);
   }
 }
 
