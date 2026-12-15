@@ -5,7 +5,22 @@ import type { Msg } from '../api.ts';
 import { errText, fullStop } from '../errors.ts';
 import { keptList, rtaOf } from '../reply.ts';
 import { blankDraft, focusComposer, meAddr, scheduled, stashReply } from './compose.ts';
-import { addrList, B, type Conv, change, keyOf, LS, M, type Mail1, minus, plus, root, S, toast } from './core.ts';
+import {
+  addrList,
+  B,
+  type Composer,
+  type Conv,
+  change,
+  keyOf,
+  LS,
+  M,
+  type Mail1,
+  minus,
+  plus,
+  root,
+  S,
+  toast,
+} from './core.ts';
 import { current, prefetch, visible } from './data.ts';
 import { render } from './render.tsx';
 
@@ -251,19 +266,27 @@ async function openServerDraft(t: Conv) {
     }
     M.back = { screen: 'list' };
     change(() => {
-      S.composer = {
-        mode: m.inReplyTo ? 'reply' : 'new',
-        to: addrList(m.to),
-        cc: addrList(m.cc),
-        bcc: addrList(m.bcc),
-        subject: m.subject || '',
-        text: m.text || '',
-        inReplyTo: m.inReplyTo,
-        references: m.references,
-        draftUid: m.uid,
-        rta: rtaOf(m, meAddr()),
-        list: keptList(meAddr(), addrList(m.to), addrList(m.replyTo)),
-      };
+      // a draft dude holds already (C's, or a conversation's) opens as itself, not as a second copy of it
+      const mine = (c: Composer) => !!m.uid && c.draftUid === m.uid,
+        i = M.drafts.findIndex(mine),
+        kept = [...S.replyDrafts].find(([, c]) => mine(c));
+      if (kept) {
+        S.replyDrafts = minus(S.replyDrafts, kept[0]);
+      }
+      S.composer = (i >= 0 && M.drafts.splice(i, 1)[0]) ||
+        kept?.[1] || {
+          mode: m.inReplyTo ? 'reply' : 'new',
+          to: addrList(m.to),
+          cc: addrList(m.cc),
+          bcc: addrList(m.bcc),
+          subject: m.subject || '',
+          text: m.text || '',
+          inReplyTo: m.inReplyTo,
+          references: m.references,
+          draftUid: m.uid,
+          rta: rtaOf(m, meAddr()),
+          list: keptList(meAddr(), addrList(m.to), addrList(m.replyTo)),
+        };
       S.screen = 'compose';
       render();
       focusComposer('text');
