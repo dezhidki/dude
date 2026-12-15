@@ -13,13 +13,10 @@ const {
   parseEws,
   parseMeeting,
   soap,
-  gWhen,
-  gRecurrence,
   ewsZone,
   ewsZoneRules,
   recurrenceXml,
   parseRecurrence,
-  parseRrule,
   create,
   detail,
   update,
@@ -33,6 +30,7 @@ const {
   parseFreeBusy,
   roomsFree,
 } = await import('../../desktop/calendar.ts');
+const { gWhen, gRecurrence, parseRrule } = await import('../../desktop/gcal.ts');
 
 const reply = `<m:FindItemResponseMessage ResponseClass="Success"><m:RootFolder><t:Items>
 <t:CalendarItem><t:ItemId Id="AAA=" ChangeKey="x"/><t:Subject>Thesis &amp; sync</t:Subject><t:Start>2026-11-18T12:00:00Z</t:Start><t:End>2026-11-18T12:45:00Z</t:End><t:Location>T2</t:Location><t:IsAllDayEvent>false</t:IsAllDayEvent><t:Organizer><t:Mailbox><t:Name>Maya L</t:Name></t:Mailbox></t:Organizer></t:CalendarItem>
