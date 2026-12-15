@@ -130,6 +130,11 @@ const sa = parseEws(
   `<t:Items><t:CalendarItem><t:ItemId Id="S1"/><t:Subject>a</t:Subject><t:Start>2026-11-18T10:00:00Z</t:Start><t:End>2026-11-18T11:00:00Z</t:End><t:LegacyFreeBusyStatus>OOF</t:LegacyFreeBusyStatus></t:CalendarItem><t:CalendarItem><t:ItemId Id="S2"/><t:Subject>b</t:Subject><t:Start>2026-11-18T12:00:00Z</t:Start><t:End>2026-11-18T13:00:00Z</t:End><t:LegacyFreeBusyStatus>NoData</t:LegacyFreeBusyStatus></t:CalendarItem></t:Items>`,
 );
 assert.strictEqual(sa[0].showAs, 'away');
+// a Book with Me booking comes typed, as Exchange sends it
+const bk = parseEws(
+  `<t:Items><t:CalendarItem xsi:type="t:BookingItemType"><t:ItemId Id="B1"/><t:ItemClass>IPM.Appointment.Microsoft.OnlineBooking</t:ItemClass><t:Subject>Zakir - Meeting</t:Subject><t:Start>2026-12-18T08:00:00Z</t:Start><t:End>2026-12-18T09:00:00Z</t:End></t:CalendarItem></t:Items>`,
+);
+assert.deepStrictEqual([bk.length, bk[0]?.id, bk[0]?.title], [1, 'B1', 'Zakir - Meeting']);
 assert.strictEqual(sa[1].showAs, undefined);
 assert.strictEqual(ev[1].showAs, undefined);
 await events(ms365, s0, e0);

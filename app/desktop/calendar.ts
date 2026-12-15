@@ -422,7 +422,8 @@ const ewsShown = (it: string) => ({
 // Events between two times, oldest first: { id, title, start, end, allDay, where, organizer }.
 export function parseEws(xml: string): CalEvent[] {
   const out: CalEvent[] = [];
-  for (const m of xml.matchAll(/<t:CalendarItem>([\s\S]*?)<\/t:CalendarItem>/g)) {
+  // typed ones too: a Book with Me booking comes as <t:CalendarItem xsi:type="t:BookingItemType">
+  for (const m of xml.matchAll(/<t:CalendarItem(?:\s[^>]*)?>([\s\S]*?)<\/t:CalendarItem>/g)) {
     const it = m[1];
     out.push({
       id: idOf(it),
@@ -720,7 +721,7 @@ export async function respond(acct: Acct, inv: Invite, answer: Answer): Promise<
     <m:CalendarView MaxEntriesReturned="100" StartDate="${iso((inv.start as number) - 60e3)}" EndDate="${iso((inv.end as number) + 60e3)}"/>
     <m:ParentFolderIds><t:DistinguishedFolderId Id="calendar"/></m:ParentFolderIds></m:FindItem>`,
   );
-  const item = [...xml.matchAll(/<t:CalendarItem>([\s\S]*?)<\/t:CalendarItem>/g)]
+  const item = [...xml.matchAll(/<t:CalendarItem(?:\s[^>]*)?>([\s\S]*?)<\/t:CalendarItem>/g)]
     .map((m) => m[1])
     .find((it) => tag(it, 'UID').toLowerCase() === (inv.uid as string).toLowerCase());
   const id = item && (/<t:ItemId Id="([^"]+)"/.exec(item) || [])[1];
