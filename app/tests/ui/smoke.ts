@@ -2143,6 +2143,26 @@ const STEPS: [string, string, string?, number?][] = [
     undefined,
     0,
   ],
+  // signed out, nothing of the account's mail (its list, the conversation open) nor its calendar stays; signed in as
+  // another, its mail never shows, not even until the new list comes
+  [
+    'switch clean',
+    `window.__me = __S.account.email; window.__acc = __B.accounts; __key('g'); __key('a'); return __until(() => ${LISTED}).then(() => { ${ROOM}; return __until(() => __S.open?.subject.includes('Room booking') && __S.msgs.length > 0); }).then(() => { __B.accounts = async () => [{ ...(await __acc.call(__B))[0], email: 'other@example.edu' }]; return __run('sign-out'); }).then(() => __until(() => __S.screen === 'signin')).then(() => { const left = [__S.threads.length && 'list ' + __S.threads.length, __S.open && 'open ' + __S.open.subject, __S.msgs.length && 'mails ' + __S.msgs.length, __S.cal.days.size && 'calendar days ' + __S.cal.days.size].filter(Boolean); if (left.length) throw new Error('kept after sign-out: ' + left.join(', ')); })`,
+    undefined,
+    0,
+  ],
+  [
+    'switch none shown',
+    `window.__seen = []; window.__obs = new MutationObserver(() => { for (const r of document.querySelectorAll('.row')) if (!r.textContent.includes('Other only')) __seen.push(r.textContent.slice(0, 40)); }); __obs.observe(document.body, { childList: true, subtree: true, characterData: true }); window.__list = __B.list; __B.list = (v) => (__S.account?.email === 'other@example.edu' ? new Promise((r) => setTimeout(() => r([{ id: 'oo1', uid: 1, folder: 'inbox', subject: 'Other only', from: { name: 'O', address: 'o@x.y' }, to: [], snippet: '', date: Date.now(), unread: false, starred: false, list: false, count: 1, size: 1 }]), 300)) : __list.call(__B, v)); return __until(() => !!document.querySelector('[data-a="start"]')).then(() => { __click('[data-a="start"]'); return __until(() => !!document.querySelector('[data-a="demo"]')); }).then(() => __click('[data-a="demo"]')).then(() => __until(() => __S.account?.email === 'other@example.edu' && !__S.loading)).then(() => { __obs.disconnect(); if (__seen.length) throw new Error('the last account mail shown: ' + __seen.slice(0, 3)); })`,
+    undefined,
+    0,
+  ],
+  [
+    'switch back',
+    `window.__obs?.disconnect(); __B.list = __list; __B.accounts = __acc; return Promise.resolve(__run('sign-out')).then(() => __until(() => !!document.querySelector('[data-a="start"]')).then(() => { __click('[data-a="start"]'); return __until(() => !!document.querySelector('[data-a="demo"]')); }).then(() => __click('[data-a="demo"]'))).then(() => __until(() => __S.account?.email === __me && !!document.querySelector('.row')))`,
+    undefined,
+    0,
+  ],
 ];
 
 const HELPERS = `
