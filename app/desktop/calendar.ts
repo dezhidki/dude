@@ -367,9 +367,10 @@ const updateXml = (changes: [id: string, updates: string][], series = false) =>
 // Delete items you own; guests get a cancellation.
 const deleteXml = (ids: string[], series = false) =>
   `<m:DeleteItem DeleteType="MoveToDeletedItems" SendMeetingCancellations="SendToAllAndSaveCopy"><m:ItemIds>${ids.map((id) => itemRef(id, series)).join('')}</m:ItemIds></m:DeleteItem>`;
-// The zones an item carries: a series' with its clock changes, an all-day event's fixed offset, else none (UTC).
-const zones = (ev: Pick<EventInput, 'start' | 'end' | 'allDay'>, series: boolean): [string, string] | null =>
-  series
+// The zones an item carries: a repeating one's with its clock changes, an all-day event's fixed offset, else none
+// (UTC).
+const zones = (ev: Pick<EventInput, 'start' | 'end' | 'allDay'>, repeats: boolean): [string, string] | null =>
+  repeats
     ? [ewsZoneRules('StartTimeZone', ev.start), ewsZoneRules('EndTimeZone', ev.end)]
     : ev.allDay
       ? [ewsZone('StartTimeZone', ev.start), ewsZone('EndTimeZone', ev.end)]
