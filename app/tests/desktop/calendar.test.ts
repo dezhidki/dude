@@ -5,7 +5,8 @@ import assert from 'node:assert';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import type { Invite } from '../../web/api.ts';
+import type { Acct } from '../../desktop/oauth.ts';
+import type { EventInput, Invite, Repeat } from '../../web/api.ts';
 import { fakeModules } from './fake-modules.ts';
 
 fakeModules({ './oauth.ts': "export const freshToken = async () => 't';" }); // no Electron here
@@ -75,37 +76,37 @@ globalThis.fetch = (async (_u: unknown, o?: RequestInit) => {
   const text = '<t:ItemId Id="X" ChangeKey="Y"/>';
   return new Response(sent.includes('soap:') ? text : '{"id":"X"}', { status: 200 });
 }) as typeof fetch;
-const ms365 = { provider: 'microsoft', email: 'me@example.edu', cal: {} } as never;
-const goog = { provider: 'google', email: 'me@example.edu' } as never;
+const ms365 = { provider: 'microsoft', email: 'me@example.edu', cal: {} } as Acct;
+const goog = { provider: 'google', email: 'me@example.edu' } as Acct;
 const day = { title: 'Trip', guests: ['a@example.edu'], start: s0, end: e0 };
 
-await create(ms365, { ...day, id: 'i', allDay: true } as never);
+await create(ms365, { ...day, id: 'i', allDay: true });
 assert.match(sent, /<\/t:End><t:IsAllDayEvent>true<\/t:IsAllDayEvent>/);
 assert.match(
   sent,
   /<\/t:RequiredAttendees><t:StartTimeZone [\s\S]*<\/t:StartTimeZone><t:EndTimeZone [\s\S]*<\/t:EndTimeZone><\/t:CalendarItem>/,
 );
 
-await update(ms365, 'X', { ...day, allDay: true } as never);
+await update(ms365, 'X', { ...day, allDay: true });
 assert.match(sent, /FieldURI="calendar:IsAllDayEvent"\/><t:CalendarItem><t:IsAllDayEvent>true</);
 assert.match(sent, /FieldURI="calendar:StartTimeZone"\/><t:CalendarItem><t:StartTimeZone/);
-await update(ms365, 'X', day as never);
+await update(ms365, 'X', day);
 assert.match(sent, /<t:IsAllDayEvent>false<\/t:IsAllDayEvent>/);
 assert.ok(!sent.includes('StartTimeZone'));
 
-await create(goog, { ...day, id: 'i', allDay: true } as never);
+await create(goog, { ...day, id: 'i', allDay: true });
 assert.ok(sent.includes('"start":{"date":"2026-12-09","dateTime":null}'));
-await update(goog, 'X', day as never);
+await update(goog, 'X', day);
 assert.ok(sent.includes('"date":null'));
 
 // notes the form never loaded (undefined) are left alone; empty notes clear them
-await update(ms365, 'X', day as never);
+await update(ms365, 'X', day);
 assert.ok(!sent.includes('item:Body'));
-await update(ms365, 'X', { ...day, notes: '' } as never);
+await update(ms365, 'X', { ...day, notes: '' });
 assert.match(sent, /<t:DeleteItemField><t:FieldURI FieldURI="item:Body"\/>/);
-await update(goog, 'X', day as never);
+await update(goog, 'X', day);
 assert.ok(!sent.includes('description'));
-await update(goog, 'X', { ...day, notes: '' } as never);
+await update(goog, 'X', { ...day, notes: '' });
 assert.ok(sent.includes('"description":""'));
 
 // show as: read and write
@@ -122,17 +123,17 @@ assert.strictEqual(sa[1].showAs, undefined);
 assert.strictEqual(ev[1].showAs, undefined);
 await events(ms365, s0, e0);
 assert.match(sent, /FieldURI="calendar:LegacyFreeBusyStatus"/);
-await create(ms365, { ...day, id: 'i', showAs: 'elsewhere' } as never);
+await create(ms365, { ...day, id: 'i', showAs: 'elsewhere' });
 assert.match(sent, /<\/t:IsAllDayEvent><t:LegacyFreeBusyStatus>WorkingElsewhere<\/t:LegacyFreeBusyStatus>/);
-await update(ms365, 'X', { ...day, showAs: 'maybe' } as never);
+await update(ms365, 'X', { ...day, showAs: 'maybe' });
 assert.match(sent, /FieldURI="calendar:LegacyFreeBusyStatus"\/><t:CalendarItem><t:LegacyFreeBusyStatus>Tentative</);
-await update(ms365, 'X', day as never);
+await update(ms365, 'X', day);
 assert.ok(!sent.includes('LegacyFreeBusyStatus'));
-await create(goog, { ...day, id: 'i', showAs: 'free' } as never);
+await create(goog, { ...day, id: 'i', showAs: 'free' });
 assert.ok(sent.includes('"transparency":"transparent"'));
-await create(goog, { ...day, id: 'i', showAs: 'away' } as never);
+await create(goog, { ...day, id: 'i', showAs: 'away' });
 assert.ok(sent.includes('"transparency":"opaque"'));
-await update(goog, 'X', day as never);
+await update(goog, 'X', day);
 assert.ok(!sent.includes('transparency'));
 {
   const f = globalThis.fetch;
@@ -165,14 +166,14 @@ assert.ok(call.url.endsWith('/a%2Fb?sendUpdates=all'), call.url);
   globalThis.fetch = (async () =>
     new Response('{"id":"e","attendees":[]}', { status: st.shift() ?? 401 })) as typeof fetch;
   const no = { message: 'calendar sign-in refused', authenticationFailed: true };
-  await assert.rejects(create(goog, day as never), no);
+  await assert.rejects(create(goog, day), no);
   st = [200, 401]; // the event is read, the answer refused
-  await assert.rejects(respond(goog, { gid: 'e' } as never, 'yes'), no);
+  await assert.rejects(respond(goog, { gid: 'e' }, 'yes'), no);
   // an event gone (410) is done for a delete, not for an answer: that throws, so main.ts tells the organizer by mail
   st = [410];
   assert.deepStrictEqual(await remove(goog, 'e'), { ok: true });
   st = [200, 410];
-  await assert.rejects(respond(goog, { gid: 'e' } as never, 'yes'), { message: 'calendar: 410' });
+  await assert.rejects(respond(goog, { gid: 'e' }, 'yes'), { message: 'calendar: 410' });
   globalThis.fetch = f;
 }
 // rooms: parsed from both replies; listed in parallel, deduplicated, sorted, kept a day in memory and on disk
@@ -236,12 +237,12 @@ assert.deepStrictEqual(
   assert.ok(!fs.existsSync(file));
   calls = 0;
   assert.deepStrictEqual(await rooms(goog), []);
-  assert.deepStrictEqual(await rooms({ ...(ms365 as object), cal: null } as never), []);
+  assert.deepStrictEqual(await rooms({ ...ms365, cal: null }), []);
   assert.strictEqual(calls, 0);
   // other accounts, so memory from the run above is not shared
-  const acct = (email: string) => ({ ...(ms365 as object), email }) as never;
+  const acct = (email: string): Acct => ({ ...ms365, email });
   const fileOf = (email: string) => path.join(dir, `rooms-${email}.json`);
-  const names = async (a: never) => (await rooms(a)).map((r) => r.address);
+  const names = async (a: Acct) => (await rooms(a)).map((r) => r.address);
 
   // a cold start reads a fresh file, no call
   fs.writeFileSync(
@@ -360,11 +361,11 @@ assert.deepStrictEqual(
   const keep = globalThis.fetch;
   let body = '',
     n = 0;
-  globalThis.fetch = (async (_u: unknown, o?: RequestInit) => {
+  globalThis.fetch = async (_u: unknown, o?: RequestInit) => {
     n++;
     body = String(o?.body);
     return new Response(fb(two));
-  }) as never;
+  };
   const nine = Array.from({ length: 9 }, (_, i) => `r${i}@x.fi`);
   await roomsFree(ms365, nine, start, end);
   assert.strictEqual(body.split('<t:MailboxData>').length - 1, 8);
@@ -385,7 +386,7 @@ assert.deepStrictEqual(
   {
     const windows: string[] = [];
     let errA = false;
-    globalThis.fetch = (async (_u: unknown, o?: RequestInit) => {
+    globalThis.fetch = async (_u: unknown, o?: RequestInit) => {
       const w = /<t:StartTime>([^<]*)<\/t:StartTime><t:EndTime>([^<]*)</.exec(String(o?.body)) as RegExpExecArray;
       windows.push(`${w[1]} ${w[2]}`);
       if (errA) {
@@ -394,7 +395,7 @@ assert.deepStrictEqual(
       return new Response(
         fb(windows.length === 2 ? [[['2027-02-22T11:30:00', '2027-02-22T12:00:00', 'Busy']], []] : [[], []]),
       );
-    }) as never;
+    };
     const spans = Array.from({ length: 100 }, (_, i) => ({
       start: Date.UTC(2027, 0, 4 + i, 11),
       end: Date.UTC(2027, 0, 4 + i, 12),
@@ -422,42 +423,42 @@ assert.deepStrictEqual(
 {
   const room = { name: 'U356', address: 'u356@example.edu' };
   const keep = globalThis.fetch;
-  globalThis.fetch = (async (_u: unknown, o?: RequestInit) => {
+  globalThis.fetch = async (_u: unknown, o?: RequestInit) => {
     sent = String(o?.body);
     return new Response(sent.includes('soap:') ? '<t:ItemId Id="X" ChangeKey="Y"/>' : '{"id":"X"}');
-  }) as never;
-  await create(ms365, { title: 'R', guests: [], start: s0, end: e0, room } as never);
+  };
+  await create(ms365, { title: 'R', guests: [], start: s0, end: e0, room });
   assert.match(sent, /SendMeetingInvitations="SendToAllAndSaveCopy"/);
   assert.match(
     sent,
     /<t:Resources><t:Attendee><t:Mailbox><t:EmailAddress>u356@example\.edu<\/t:EmailAddress><\/t:Mailbox><\/t:Attendee><\/t:Resources>/,
   );
-  await create(ms365, { title: 'R', guests: [], start: s0, end: e0 } as never);
+  await create(ms365, { title: 'R', guests: [], start: s0, end: e0 });
   assert.match(sent, /SendToNone/);
   assert.ok(!sent.includes('Resources'));
-  await update(ms365, 'X', { ...day, room } as never);
+  await update(ms365, 'X', { ...day, room });
   assert.match(sent, /<t:SetItemField><t:FieldURI FieldURI="calendar:Resources"\/><t:CalendarItem><t:Resources>/);
-  await update(ms365, 'X', { ...day, room: null } as never);
+  await update(ms365, 'X', { ...day, room: null });
   assert.match(sent, /<t:DeleteItemField><t:FieldURI FieldURI="calendar:Resources"\/>/);
-  await update(ms365, 'X', day as never);
+  await update(ms365, 'X', day);
   assert.ok(!sent.includes('calendar:Resources'));
-  await create(goog, { ...day, room } as never);
+  await create(goog, { ...day, room });
   assert.ok(!sent.includes('u356'));
   // detail marks the attendees that sit in Resources
-  globalThis.fetch = (async () =>
+  globalThis.fetch = async () =>
     new Response(
       `<m:Items><t:CalendarItem><t:ItemId Id="D1"/><t:Subject>S</t:Subject><t:Start>2026-11-24T09:00:00Z</t:Start><t:End>2026-11-24T10:00:00Z</t:End><t:Organizer><t:Mailbox><t:Name>Me</t:Name><t:EmailAddress>me@example.edu</t:EmailAddress></t:Mailbox></t:Organizer><t:RequiredAttendees><t:Attendee><t:Mailbox><t:Name>Nieminen Oskari</t:Name><t:EmailAddress>oskari@example.edu</t:EmailAddress></t:Mailbox><t:ResponseType>Accept</t:ResponseType></t:Attendee></t:RequiredAttendees><t:Resources><t:Attendee><t:Mailbox><t:Name>U356</t:Name><t:EmailAddress>u356@example.edu</t:EmailAddress></t:Mailbox><t:ResponseType>Decline</t:ResponseType></t:Attendee></t:Resources></t:CalendarItem></m:Items>`,
-    )) as never;
+    );
   const d = await detail(ms365, 'D1');
   assert.deepStrictEqual(d?.attendees, [
     { name: 'Nieminen Oskari', email: 'oskari@example.edu', status: 'ACCEPTED' },
     { name: 'U356', email: 'u356@example.edu', status: 'DECLINED', room: true },
   ]);
   // a room address is decoded once, so r&deg@ still matches its attendee (twice: r°@)
-  globalThis.fetch = (async () =>
+  globalThis.fetch = async () =>
     new Response(
       '<t:CalendarItem><t:Resources><t:Attendee><t:Mailbox><t:Name>Lab</t:Name><t:EmailAddress>r&amp;deg@example.edu</t:EmailAddress></t:Mailbox></t:Attendee></t:Resources></t:CalendarItem>',
-    )) as never;
+    );
   assert.deepStrictEqual((await detail(ms365, 'D1'))?.attendees, [
     { name: 'Lab', email: 'r&deg@example.edu', status: '', room: true },
   ]);
@@ -466,8 +467,14 @@ assert.deepStrictEqual(
 
 // ---------- series (EWS) ----------
 const tue = new Date(2027, 2, 23, 13, 30).getTime(); // Tue 23 Mar 2027, five days before the clocks go forward
-const weekly = { every: 'week', interval: 1, days: ['tue'], until: new Date(2027, 10, 2).getTime() }; // to 2 Nov, past the 31 Oct change back
-const seminar = { title: 'Seminar', guests: ['a@example.edu'], start: tue, end: tue + 3600e3, repeat: weekly };
+const weekly: Repeat = { every: 'week', interval: 1, days: ['tue'], until: new Date(2027, 10, 2).getTime() }; // to 2 Nov, past the 31 Oct change back
+const seminar: EventInput = {
+  title: 'Seminar',
+  guests: ['a@example.edu'],
+  start: tue,
+  end: tue + 3600e3,
+  repeat: weekly,
+};
 
 // the computer's zone with its clock changes: last Sunday of March 03:00, last Sunday of October 04:00
 const zr = ewsZoneRules('StartTimeZone', tue);
@@ -538,10 +545,10 @@ for (const [r, s] of [
 ] as [never, string][]) {
   assert.ok(recurrenceXml(r, t0).includes(s), s);
 }
-assert.throws(() => recurrenceXml({ every: 'year', interval: 2 } as never, t0), /every 1 year/);
+assert.throws(() => recurrenceXml({ every: 'year', interval: 2 }, t0), /every 1 year/);
 
 // create: UTC start, the rule after the guests, the zone with its clock changes on both ends
-await create(ms365, seminar as never);
+await create(ms365, seminar);
 assert.match(sent, /<t:Start>2027-03-23T11:30:00Z<\/t:Start>/);
 assert.ok(
   sent.includes(
@@ -554,7 +561,7 @@ await create(ms365, {
   allDay: true,
   start: new Date(2027, 2, 23).getTime(),
   end: new Date(2027, 2, 24).getTime(),
-} as never);
+});
 assert.ok(sent.includes('<t:StartTimeZone Id="dude/Europe/Helsinki"') && !sent.includes('dude/UTC+'));
 
 // occurrences and changed occurrences carry their series (the UID); a single event doesn't
@@ -613,7 +620,7 @@ assert.match(sent, /FieldURI="calendar:CalendarItemType"/);
       start: new Date(2027, 3, 7, 13, 30).getTime(),
       end: new Date(2027, 3, 7, 14, 30).getTime(),
     };
-  await create(ms365, { ...seminar, repeat: { ...weekly, skip: [skip], move: [move] } } as never);
+  await create(ms365, { ...seminar, repeat: { ...weekly, skip: [skip], move: [move] } });
   const del = bodies.find((b) => b.includes('<m:DeleteItem')) ?? '',
     upd = bodies.find((b) => b.includes('<m:UpdateItem')) ?? '';
   assert.ok(del.includes('<t:ItemId Id="O2"/>') && !del.includes('"Z"'));
@@ -621,7 +628,7 @@ assert.match(sent, /FieldURI="calendar:CalendarItemType"/);
   assert.ok(upd.includes('<t:ItemId Id="O3"/>') && upd.includes('<t:Start>2027-04-07T10:30:00Z</t:Start>'));
   // dates months apart with a busy calendar between them: each found in its own day
   bodies.length = 0;
-  await create(ms365, { ...seminar, repeat: { ...weekly, skip: [skip, new Date(2027, 9, 26).getTime()] } } as never);
+  await create(ms365, { ...seminar, repeat: { ...weekly, skip: [skip, new Date(2027, 9, 26).getTime()] } });
   assert.ok(bodies.some((b) => b.includes('<m:DeleteItem') && b.includes('"O2"') && b.includes('"O4"')));
   // a date the series doesn't have fails, naming it and saying the series is made; nothing is skipped or moved
   bodies.length = 0;
@@ -629,7 +636,7 @@ assert.match(sent, /FieldURI="calendar:CalendarItemType"/);
     create(ms365, {
       ...seminar,
       repeat: { ...weekly, skip: [skip, new Date(2027, 4, 5).getTime()], move: [move] },
-    } as never),
+    }),
     { message: 'series made. skip or move fail: series has no 2027-05-05.' },
   );
   assert.ok(bodies[0].includes('<m:CreateItem'));
@@ -639,29 +646,28 @@ assert.match(sent, /FieldURI="calendar:CalendarItemType"/);
 
 // ---------- series (Google) ----------
 const Z = 'Europe/Helsinki';
-assert.deepStrictEqual(gRecurrence({ every: 'week', interval: 1, days: ['tue'], count: 3 } as never, tue, false, Z), [
+assert.deepStrictEqual(gRecurrence({ every: 'week', interval: 1, days: ['tue'], count: 3 }, tue, false, Z), [
   'RRULE:FREQ=WEEKLY;INTERVAL=1;BYDAY=TU;COUNT=3',
 ]);
-assert.deepStrictEqual(gRecurrence({ ...weekly, days: ['tue', 'thu'], interval: 2 } as never, tue, false, Z), [
+assert.deepStrictEqual(gRecurrence({ ...weekly, days: ['tue', 'thu'], interval: 2 }, tue, false, Z), [
   'RRULE:FREQ=WEEKLY;INTERVAL=2;BYDAY=TU,TH;UNTIL=20271102T215959Z',
 ]); // end of 2 Nov, local
-assert.deepStrictEqual(
-  gRecurrence({ every: 'month', interval: 1, nth: { n: -1, day: 'fri' } } as never, tue, false, Z),
-  ['RRULE:FREQ=MONTHLY;INTERVAL=1;BYDAY=-1FR'],
-);
-assert.deepStrictEqual(gRecurrence({ every: 'month', interval: 1, monthDay: 9 } as never, tue, false, Z), [
+assert.deepStrictEqual(gRecurrence({ every: 'month', interval: 1, nth: { n: -1, day: 'fri' } }, tue, false, Z), [
+  'RRULE:FREQ=MONTHLY;INTERVAL=1;BYDAY=-1FR',
+]);
+assert.deepStrictEqual(gRecurrence({ every: 'month', interval: 1, monthDay: 9 }, tue, false, Z), [
   'RRULE:FREQ=MONTHLY;INTERVAL=1;BYMONTHDAY=9',
 ]);
-assert.deepStrictEqual(gRecurrence({ every: 'month', interval: 1 } as never, tue, false, Z), [
+assert.deepStrictEqual(gRecurrence({ every: 'month', interval: 1 }, tue, false, Z), [
   'RRULE:FREQ=MONTHLY;INTERVAL=1;BYMONTHDAY=23',
 ]); // P7
-assert.deepStrictEqual(gRecurrence({ every: 'year', interval: 1, monthDay: 23 } as never, tue, false, Z), [
+assert.deepStrictEqual(gRecurrence({ every: 'year', interval: 1, monthDay: 23 }, tue, false, Z), [
   'RRULE:FREQ=YEARLY;INTERVAL=1;BYMONTH=3;BYMONTHDAY=23',
 ]);
 // skips: at the series' local time, also after the clock change
 assert.deepStrictEqual(
   gRecurrence(
-    { every: 'day', interval: 1, skip: [new Date(2027, 2, 30).getTime(), new Date(2027, 3, 13).getTime()] } as never,
+    { every: 'day', interval: 1, skip: [new Date(2027, 2, 30).getTime(), new Date(2027, 3, 13).getTime()] },
     tue,
     false,
     Z,
@@ -676,7 +682,7 @@ assert.deepStrictEqual(
       interval: 1,
       until: new Date(2027, 1, 2).getTime(),
       skip: [new Date(2027, 0, 12).getTime()],
-    } as never,
+    },
     j5,
     true,
     Z,
@@ -707,7 +713,7 @@ assert.deepStrictEqual(gWhen({ start: tue, end: tue + 3600e3 }, Z).end, {
   await create(goog, {
     ...seminar,
     repeat: { ...weekly, skip: [new Date(2027, 2, 30).getTime()], move: [move] },
-  } as never);
+  });
   const post = JSON.parse(calls[0].body as string);
   assert.deepStrictEqual(post.start, { dateTime: '2027-03-23T11:30:00Z', date: null, timeZone: Z });
   assert.strictEqual(post.end.timeZone, Z);
@@ -724,7 +730,7 @@ assert.deepStrictEqual(gWhen({ start: tue, end: tue + 3600e3 }, Z).end, {
   await create(goog, {
     ...seminar,
     repeat: { ...weekly, move: [move, { ...move, date: new Date(2027, 3, 13).getTime() }] },
-  } as never).catch(() => {});
+  }).catch(() => {});
   const inst = calls.filter((c) => c.url.includes('/instances?'));
   assert.strictEqual(inst.length, 2);
   assert.ok(
@@ -737,12 +743,12 @@ assert.deepStrictEqual(gWhen({ start: tue, end: tue + 3600e3 }, Z).end, {
     create(goog, {
       ...seminar,
       repeat: { ...weekly, move: [{ ...move, date: new Date(2027, 4, 5).getTime() }] },
-    } as never),
+    }),
     { message: 'series made. skip or move fail: series has no 2027-05-05.' },
   );
   assert.ok(!calls.some((c) => c.method === 'PATCH'));
   // without a repeat: no zone, no recurrence, as before
-  await create(goog, { ...day, id: 'i' } as never);
+  await create(goog, { ...day, id: 'i' });
   assert.ok(!calls.at(-1)?.body?.includes('timeZone') && !calls.at(-1)?.body?.includes('recurrence'));
   // events: a series' occurrence knows its series
   globalThis.fetch = (async () =>
@@ -810,9 +816,9 @@ for (const r of [
   { every: 'month', interval: 3, nth: { n: -1, day: 'fri' } },
   { every: 'year', interval: 1, monthDay: 5 },
   { every: 'year', interval: 1, nth: { n: 1, day: 'tue' } },
-]) {
-  assert.deepStrictEqual(parseRecurrence(recurrenceXml(r as never, t1)), r);
-  assert.deepStrictEqual(parseRrule(gRecurrence(r as never, t1, false, 'Europe/Helsinki')), r);
+] satisfies Repeat[]) {
+  assert.deepStrictEqual(parseRecurrence(recurrenceXml(r, t1)), r);
+  assert.deepStrictEqual(parseRrule(gRecurrence(r, t1, false, 'Europe/Helsinki')), r);
 }
 {
   const keep = globalThis.fetch;
@@ -838,11 +844,11 @@ for (const r of [
   });
   assert.ok(!('series' in ((await detail(ms365, 'O1')) as object))); // one occurrence: as before
   // title only: the master's subject, nothing about time or rule (single-date changes stay)
-  await update(ms365, 'O1', { title: 'New' } as never, true);
+  await update(ms365, 'O1', { title: 'New' }, true);
   assert.ok(sent.includes('<t:RecurringMasterItemId OccurrenceId="O1"/>') && sent.includes('FieldURI="item:Subject"'));
   assert.doesNotMatch(sent, /calendar:(Start|End|IsAllDayEvent|Location|Recurrence|StartTimeZone)"/);
   // with a repeat: times, the zone with its clock changes, and the rule, last
-  await update(ms365, 'O1', seminar as never, true);
+  await update(ms365, 'O1', seminar, true);
   assert.match(
     sent,
     /FieldURI="calendar:StartTimeZone"\/><t:CalendarItem><t:StartTimeZone Id="dude\/Europe\/Helsinki"/,
@@ -851,19 +857,19 @@ for (const r of [
   assert.match(sent, /<\/t:Recurrence><\/t:CalendarItem><\/t:SetItemField><\/t:Updates>/); // the rule goes last
   await remove(ms365, 'O1', true);
   assert.ok(sent.includes('<t:RecurringMasterItemId OccurrenceId="O1"/>'));
-  await update(ms365, 'X', day as never); // one event: as before
+  await update(ms365, 'X', day); // one event: as before
   assert.ok(sent.includes('<t:ItemId Id="X"/>') && sent.includes('calendar:Start"'));
   // a new time goes to every guest and the room: "changed" only reaches guests added or removed
   assert.match(sent, /<m:UpdateItem [^>]*SendMeetingInvitationsOrCancellations="SendToAllAndSaveCopy"/);
   // a skip or move with no new rule would add to what's there: not yet, and nothing goes out
   bodies.length = 0;
-  await assert.rejects(update(ms365, 'O1', { repeat: { ...weekly, skip: [L(2027, 3, 30)] } } as never, true), {
+  await assert.rejects(update(ms365, 'O1', { repeat: { ...weekly, skip: [L(2027, 3, 30)] } }, true), {
     message: 'series skip or move on change: not yet.',
   });
   assert.strictEqual(bodies.length, 0);
   // with a new rule: its skips are found through the master the change answers with, not the opened occurrence
   await assert.rejects(
-    update(ms365, 'O1', { ...seminar, repeat: { ...weekly, skip: [L(2027, 3, 30)] } } as never, true),
+    update(ms365, 'O1', { ...seminar, repeat: { ...weekly, skip: [L(2027, 3, 30)] } }, true),
     /series has no 2027-03-30/,
   );
   assert.ok(bodies[0].includes('<m:UpdateItem') && bodies[1].includes('<m:GetItem'));
@@ -892,19 +898,19 @@ for (const r of [
     showAs: 'busy',
     repeat: { every: 'week', interval: 1, days: ['tue'], count: 5 },
   });
-  await update(goog, 'O1', { title: 'New' } as never, true);
+  await update(goog, 'O1', { title: 'New' }, true);
   let p = calls.findLast((c) => c.method === 'PATCH');
   assert.ok(p?.url.endsWith('/R1?sendUpdates=all'));
   const b = JSON.parse(p?.body as string);
   assert.ok(b.summary === 'New' && !('start' in b) && !('recurrence' in b) && !('location' in b));
-  await update(goog, 'O1', seminar as never, true);
+  await update(goog, 'O1', seminar, true);
   p = calls.findLast((c) => c.method === 'PATCH');
   assert.strictEqual(JSON.parse(p?.body as string).start.timeZone, 'Europe/Helsinki');
   assert.match(JSON.parse(p?.body as string).recurrence[0], /^RRULE:FREQ=WEEKLY/);
   // moved dates after a new rule: looked up in the series, not the opened occurrence
   const mv = { date: L(2027, 4, 6), start: L(2027, 4, 7) + 13.5 * 3600e3, end: L(2027, 4, 7) + 14.5 * 3600e3 };
   await assert.rejects(
-    update(goog, 'O1', { ...seminar, repeat: { ...weekly, move: [mv] } } as never, true),
+    update(goog, 'O1', { ...seminar, repeat: { ...weekly, move: [mv] } }, true),
     /series has no 2027-04-06/,
   );
   assert.ok(calls.at(-1)?.url.includes('/R1/instances?'));
