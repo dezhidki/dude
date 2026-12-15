@@ -39,7 +39,7 @@ Builds are unsigned. First run:
 - **Undo send**: off, 3, 5, 10 or 20 s.
 - **Send later**: kept locally. App must be open when due. No attachments.
 - **Typed times** for remind, send later, events, jump to date: `8 am`, `2h`, `3 days`, `mon 9:30`, `aug 7`, `next week`, `this weekend`, `tomorrow 2 pm 30 min`, `dec 9 - 11`, `9.12.`, `dec 9 2027`, `all day`, `2-3pm`.
-- **Calendar**: day pane beside mail, week view, create/edit/delete events, all-day and multi-day events. Show as: free, maybe, busy, away, elsewhere. Google: free, busy only. Guests get real invites. Google: Calendar API, no extra step. Microsoft 365: run **Connect Calendar** once (Exchange Web Services). Microsoft 365: type a letter or digit in where for rooms. names with a word starting with it come first. empty where shows rooms you booked here. rooms show free or busy. `↓` then `Enter` picks one. saving books it. Repeats: a when that starts with every makes one series, one invite. `every tue 13.30 until feb 2`, `every weekday 9-10 10 times`, `every 2 weeks on mon`, `every month on the last fri`. open one date, then **Edit Series** or **Delete Series**. needs a connected calendar. a room on a series needs an end. Not connected: event kept locally, invite sent as iCalendar mail. Events carry mail too: open one or make one, `Ctrl+Shift+M` attaches. kept here only, never on the server. not in Edit Series, not on a new repeat.
+- **Calendar**: day pane beside mail, week view, create/edit/delete events, all-day and multi-day events. Show as: free, maybe, busy, away, elsewhere. Google: free, busy only. Guests get real invites. Google: Calendar API, no extra step. Microsoft 365: run **Connect Calendar** once (Exchange Web Services). Microsoft 365: type a letter or digit in where for rooms. names with a word starting with it come first. empty where shows rooms you booked here. rooms show free or busy. `↓` then `Enter` picks one. saving books it. Repeats: a when that starts with every makes one series, one invite. `every tue 13.30 until feb 2`, `every weekday 9-10 10 times`, `every 2 weeks on mon`, `every month on the last fri`. open one date, then **Edit Series** or **Delete Series**. needs a connected calendar. a room on a series needs an end. Not connected: event kept locally, invite sent as iCalendar mail. Events carry mail too: open one or make one, `Mod Shift M` attaches. kept here only, never on the server. not in Edit Series, not on a new repeat.
 - **Todo board**: week as columns, one per day, plus someday. Todos carry labels, tasks, notes and mail. `D` on a mail makes one. Drag a card to move it. Filter by label. Settings: weekends, declined events, week start, for week and board.
 - **Invites**: RSVP yes/maybe/no from the mail. Answered in your calendar when connected, else by iCalendar reply mail.
 - **Files**: PDF and image viewer inside the app. Open or save to Downloads. A file that can run code (`.exe`, `.js`, `.lnk`, `.docm`…): save only.
@@ -51,7 +51,7 @@ Search words: `/` opens search. empty box lists your recent searches, then the c
 
 ## Keys
 
-`Mod` = `Ctrl`, or `⌘` on macOS. `?` shows all keys in the app, from the same list as the palette.
+`Mod` = `Ctrl`, or `⌘` on macOS. macOS shows chords its way: `⌘⇧M`. `?` shows all keys in the app, from the same list as the palette.
 
 | Key | Action |
 |---|---|
@@ -63,6 +63,7 @@ Search words: `/` opens search. empty box lists your recent searches, then the c
 | `←` | folder menu |
 | `→` | into the side pane (the day's events, or the sender's other mail): `↓` `↑` or `J` `K` move, `Enter` opens, `←` or `Esc` back |
 | `Tab` / `Shift Tab` | next / previous split |
+| `Backspace` | in an empty new split prompt: back to the palette |
 | `/` | search |
 | `E` / `Shift E` | mark done / not done |
 | `H` | remind me |
@@ -78,7 +79,7 @@ Search words: `/` opens search. empty box lists your recent searches, then the c
 | `Tab` / `Shift Tab` | in composer: into / out of quoted text (reply, forward) |
 | `Mod Enter` | send. In event or todo form: save |
 | `Mod Shift L` | send later |
-| `Mod Shift C` / `Mod Shift B` | add Cc / Bcc |
+| `Mod Shift C` / `Mod Shift B` | change Cc / Bcc |
 | `Mod Shift A` | attach (in composer) |
 | `Mod Shift D` | discard draft |
 | `Mod B` / `Mod I` / `Mod E` | bold / italic / code (composer) |
@@ -93,14 +94,15 @@ Search words: `/` opens search. empty box lists your recent searches, then the c
 | `-` / `+` | previous / next day (`=` works too). Week view and board: previous / next week, week view also `←` `→` |
 | `J` / `K` or `↓` `↑` | week view: next / previous event. `Enter` opens it |
 | `T` | today (week view) |
-| `Y` / `M` / `N` | rsvp an open invite or event |
+| `Y` / `M` / `N` | rsvp an event open in its form. an invite in a mail: its yes / maybe / no |
 | `3` | todo board |
 | `Tab` / `Shift Tab` (board) | next / previous card |
 | `D` | new todo. On a mail: todo with that mail |
-| `Enter` / `E` / `#` (board) | open / done / delete the todo (`E` ticks an event too) |
-| `→` `←` / `↓` `↑` (board) | day after / before, card below / above |
+| `Enter` / `E` or `X` / `#` (board) | open / done / delete the todo (`E` and `X` tick an event too) |
+| `→` `←` / `↓` `↑` or `J` `K` (board) | day after / before, card below / above |
 | `Shift →` / `Shift ←` (board) | todo a day later / earlier |
 | `Mod Shift M` | in an open todo or event: attach a mail |
+| `Enter` or `,` / `Backspace` | in an open todo's labels: add / remove the last |
 | `Tab` then `Space` | in an open todo: tick a task |
 | `Tab` then `Enter` | in an open todo or event: open its mail |
 
