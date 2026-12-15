@@ -61,8 +61,6 @@ PROVIDERS['microsoft-calendar'] = {
   scope: 'https://outlook.office.com/EWS.AccessAsUser.All offline_access',
 };
 
-const b64url = (b: Buffer) => b.toString('base64').replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
-
 async function tokenRequest(p: Conf, params: Record<string, string>): Promise<Token> {
   const body = new URLSearchParams({
     client_id: p.clientId,
@@ -166,9 +164,9 @@ export async function signIn<P extends string>(
   if (!p) {
     throw new Error(`unknown provider ${provider}`);
   }
-  const verifier = b64url(crypto.randomBytes(32));
-  const challenge = b64url(crypto.createHash('sha256').update(verifier).digest());
-  const state = b64url(crypto.randomBytes(12));
+  const verifier = crypto.randomBytes(32).toString('base64url');
+  const challenge = crypto.createHash('sha256').update(verifier).digest('base64url');
+  const state = crypto.randomBytes(12).toString('base64url');
   const build = (redirectUri: string) => {
     const u = new URL(p.authUrl);
     const q = {
@@ -184,9 +182,7 @@ export async function signIn<P extends string>(
     if (provider === 'google') {
       Object.assign(q, { access_type: 'offline', prompt: 'consent' });
     }
-    for (const [k, v] of Object.entries(q)) {
-      u.searchParams.set(k, v);
-    }
+    u.search = new URLSearchParams(q).toString();
     return u.toString();
   };
   let code: string | null | undefined,

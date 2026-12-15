@@ -441,20 +441,7 @@ export const VIEWS: Record<string, string> = Object.fromEntries([
 // ---------- helpers ----------
 export const fmtTime = (t: number) => new Date(t).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
 
-const MONTHS = [
-  'January',
-  'February',
-  'March',
-  'April',
-  'May',
-  'June',
-  'July',
-  'August',
-  'September',
-  'October',
-  'November',
-  'December',
-];
+const monthName = (d: Date, month: 'long' | 'short') => d.toLocaleDateString('en-US', { month }); // January, Jan
 
 const ord = (n: number) =>
   n + (n % 10 === 1 && n !== 11 ? 'st' : n % 10 === 2 && n !== 12 ? 'nd' : n % 10 === 3 && n !== 13 ? 'rd' : 'th');
@@ -467,7 +454,7 @@ export function listDate(t: number) {
   return (
     d.getDate() +
     ' ' +
-    MONTHS[d.getMonth()].slice(0, 3) +
+    monthName(d, 'short') +
     (d.getFullYear() !== new Date(now()).getFullYear() ? ` ${d.getFullYear()}` : '')
   );
 }
@@ -483,7 +470,7 @@ export function groupOf(t: number) {
   }
   const d = new Date(t);
   if (days === 2) {
-    return `${MONTHS[d.getMonth()]} ${ord(d.getDate())}`;
+    return `${monthName(d, 'long')} ${ord(d.getDate())}`;
   }
   if (days < 7) {
     return 'Last 7 days';
@@ -491,7 +478,7 @@ export function groupOf(t: number) {
   if (days < 30) {
     return 'Last 30 days';
   }
-  return d.getFullYear() === new Date(now()).getFullYear() ? MONTHS[d.getMonth()] : String(d.getFullYear());
+  return d.getFullYear() === new Date(now()).getFullYear() ? monthName(d, 'long') : String(d.getFullYear());
 }
 
 export const fullDate = (t: number, year?: 'numeric') =>
