@@ -157,7 +157,9 @@ function colour(code: string, info: string, plain = false) {
     return esc(code);
   }
   const lang = langFor(info);
-  if (!lang) {
+  // lezer-markdown reads a whole paragraph in one step, in time that grows with its square (128 KB of ]* took 25 s,
+  // and no budget stops a step), and nests a level for each > (5000 overflow the stack): md over 2 KB gets highlight()
+  if (!lang || (lang.name === 'markdown' && code.length > 2000)) {
     return highlight(code);
   }
   const parse = lang.parser.startParse(code);

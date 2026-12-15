@@ -164,6 +164,8 @@ for (const s of [
   ...['\\"', "\\'", '\\`', '/* '].map((u) => `> \`\`\`\n> ${rep(u)}\n> \`\`\``), // code: a string or comment that never closes
   `> \`\`\`js\n> ${rep('(*')}\n> \`\`\``, // Lezer's error recovery: 64 KB took 32 s
   `> \`\`\`ts\n> ${rep('--=')}\n> \`\`\``, // its stack cut: one step of 300 ms every 8 KB, past the 100 ms
+  `> \`\`\`md\n> ${rep(']*')}\n> \`\`\``, // lezer-markdown: one step per paragraph, 128 KB took 25 s
+  `> \`\`\`md\n> ${rep('>')}\n> \`\`\``, // its quotes nested 5000 deep overflowed the stack
 ]) {
   const t0 = performance.now();
   toHtml(s);
