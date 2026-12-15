@@ -603,8 +603,14 @@ export async function keepForLater() {
   );
 }
 
-/** what keepForLater kept for this account comes back to C, replies too (a conversation's key can change meanwhile) */
+/** at an account's start: what keepForLater kept for it comes back to C, replies too (a conversation's key can change
+ * meanwhile). Scheduled mails from before they were kept per account become the first account's (as a rule the only one) */
 export function keptBack() {
+  const old = LS.get<Scheduled[] | null>('scheduled', null);
+  if (old) {
+    setScheduled([...scheduled(), ...old]);
+    localStorage.removeItem('dude:scheduled');
+  }
   const k = `kept:${meAddr()}`,
     list = LS.get<KeptMail[]>(k, []);
   localStorage.removeItem(`dude:${k}`);
@@ -659,8 +665,10 @@ export function forget() {
   S.cal.days = new Map();
 }
 
-// Send later: kept here and sent by the app when it's due (the app has to be open then).
-export const scheduled = () => LS.get<Scheduled[]>('scheduled', []);
+// Send later: kept here for its account alone, and sent by the app when it's due (the app has to be open then, on that account).
+const schedKey = () => `scheduled:${meAddr()}`;
+export const scheduled = () => (S.account ? LS.get<Scheduled[]>(schedKey(), []) : []);
+export const setScheduled = (list: Scheduled[]) => LS.set(schedKey(), list);
 
 export function sendLater(at: number) {
   const c = S.composer;
@@ -680,7 +688,7 @@ export function sendLater(at: number) {
     toast('files + later no work. send now.');
     return;
   }
-  LS.set('scheduled', [
+  setScheduled([
     ...scheduled(),
     {
       at,
@@ -706,21 +714,24 @@ export function sendLater(at: number) {
 
 export async function sendDue() {
   const now = Date.now(),
+    k = schedKey(),
     list = scheduled(),
-    due = list.filter((x) => x.at <= now);
-  if (!due.length || !S.account) {
+    due = list.filter((x) => x.at <= now),
+    back = (d: Scheduled) => LS.set(k, [...LS.get<Scheduled[]>(k, []), d]); // to its account's list, whoever is in now
+  if (!due.length) {
     return;
   }
-  LS.set(
-    'scheduled',
-    list.filter((x) => x.at > now),
-  );
+  setScheduled(list.filter((x) => x.at > now));
   for (const d of due) {
+    if (schedKey() !== k) {
+      back(d); // signed out meanwhile: it waits for its account
+      continue;
+    }
     try {
       await B.send(d.msg);
       toast('scheduled mail sent.');
     } catch {
-      LS.set('scheduled', [...scheduled(), d]);
+      back(d);
     }
   }
 }

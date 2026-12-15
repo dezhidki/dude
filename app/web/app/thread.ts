@@ -4,7 +4,7 @@ import { onSettled } from 'solid-js';
 import type { Msg } from '../api.ts';
 import { errText, fullStop } from '../errors.ts';
 import { keptList, rtaOf } from '../reply.ts';
-import { blankDraft, draftKeyOf, focusComposer, meAddr, scheduled, stashReply } from './compose.ts';
+import { blankDraft, draftKeyOf, focusComposer, meAddr, scheduled, setScheduled, stashReply } from './compose.ts';
 import {
   addrList,
   B,
@@ -12,7 +12,6 @@ import {
   type Conv,
   change,
   keyOf,
-  LS,
   M,
   type Mail1,
   minus,
@@ -302,10 +301,7 @@ async function openServerDraft(t: Conv) {
 
 function openScheduled(t: Conv) {
   const sched = t.sched as NonNullable<Conv['sched']>;
-  LS.set(
-    'scheduled',
-    scheduled().filter((x) => x.at !== sched.at || x.msg.subject !== sched.msg.subject),
-  );
+  setScheduled(scheduled().filter((x) => x.at !== sched.at || x.msg.subject !== sched.msg.subject));
   const m = sched.msg;
   M.back = { screen: 'list' };
   S.composer = {
