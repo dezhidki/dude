@@ -162,7 +162,7 @@ export type Overlay =
   | { kind: 'file'; url: string; name: string; pdf: boolean; folder: string; uid: number; index: number }
   | { kind: 'keys' };
 
-/** the palette's pickers: commands that ask for one more thing (commands.ts's PICKERS) */
+/** the palette's pickers: commands that ask for one more thing (palette.ts's PICKERS) */
 export type PickerMode =
   | 'split'
   | 'move'

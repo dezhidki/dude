@@ -20,7 +20,7 @@ import {
   takesMail,
   weekMove,
 } from './calendar.ts';
-import { attachFiles, type CommandId, command, expandAll, openPalette, paletteItems, selectAll } from './commands.ts';
+import { attachFiles, type CommandId, command, expandAll, selectAll } from './commands.ts';
 import {
   discardComposer,
   focusComposer,
@@ -53,6 +53,7 @@ import {
 } from './core.ts';
 import { current, load, readIndex } from './data.ts';
 import { goto, openFolderPick } from './folders.ts';
+import { openPalette, paletteItems } from './palette.ts';
 import { closeSugg, srcOf, takeSugg } from './people.ts';
 import {
   closeLayer,

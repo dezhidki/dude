@@ -26,7 +26,7 @@ import {
 import { everyText, type Series } from '../repeat.ts';
 import { splitList } from '../reply.ts';
 import { keepTicks, mailRef, normLabel, type Todo } from '../todos.ts';
-import { addDays, dayKey, dayStart, parseWhen } from '../when.ts';
+import { addDays, dayKey, dayStart } from '../when.ts';
 import { act, openSearch, pick, switchSplit, targets, toggle, toggleDone, undo } from './actions.ts';
 import {
   answerEvent,
@@ -68,7 +68,6 @@ import {
   showCc,
   startCompose,
   toggleRta,
-  whenOptions,
 } from './compose.ts';
 import {
   addrList,
@@ -78,56 +77,37 @@ import {
   type Conv,
   calOpt,
   change,
-  DAY,
   DESKTOP,
   type EventForm,
   FOLDERS,
   firstOf,
-  fold,
   fullDate,
   isGmail,
   keyOf,
   LS,
-  listDate,
   M,
   type MailFolder,
   MOD,
   now,
   openFile,
-  type PickerMode,
   plus,
   S,
   setBackend,
   setTheme,
   toast,
 } from './core.ts';
-import { addSplit, current, customSplits, load, removeSplit, setSnoozes, snoozes, visible } from './data.ts';
-import {
-  BOXES,
-  boxOf,
-  ensureFolders,
-  fileTo,
-  goto,
-  gotoFolder,
-  makeFolder,
-  moveTo,
-  openFolderPick,
-} from './folders.ts';
-import type { ic } from './icons.tsx';
+import { current, load, setSnoozes, snoozes, visible } from './data.ts';
+import { boxOf, fileTo, goto, openFolderPick } from './folders.ts';
 import { openCmd, openMenu, render, renderLayer } from './render.tsx';
 import { openSettings, SET, setSetting, sigBlock } from './settings.tsx';
-import { rememberCaret, saveSnippet, snippetPick, snippets, useSnippet } from './snippets.ts';
+import { snippetPick } from './snippets.ts';
 import { alwaysImages, focusedMsg, imagesFrom, imagesOff, lastRealIndex, showImages, toggleMsg } from './thread.ts';
 import {
-  attachMail,
   boardCols,
-  boardFilter,
   deleteTodo,
-  eventMails,
   evOf,
   goBoard,
   isEvDone,
-  labels,
   moveTodo,
   newTodo,
   newTodoHere,
@@ -1591,200 +1571,14 @@ type OwnId<C> = C extends { id: infer I } ? (string extends I ? never : I) : nev
 export type CommandId = OwnId<(typeof TABLE)[number]>;
 export const command = (id: CommandId) => COMMANDS.find((c) => c.id === id) as Command;
 
-/** Move's and Label's rows: the folders, then a new one named as typed */
-function folderRows(q: string, mode: 'move' | 'copy'): Row[] {
-  const base: Row[] = mode === 'copy' ? [] : BOXES.map(([l, a]) => ({ t: l, run: () => act(a) }));
-  const own = (S.folders || []).map((f) => ({
-    t: f.name,
-    lbl: f.path !== f.name ? f.path : '',
-    run: () => moveTo(f, mode),
-  }));
-  const all = [...base, ...own],
-    ql = fold(q);
-  if (!S.folders) {
-    all.push({ t: 'folders loading…', run: () => {} });
-  }
-  const hit = ql ? all.filter((x) => fold(`${x.t} ${x.lbl || ''}`).includes(ql)) : all;
-  if (q && !all.some((x) => fold(x.t) === ql)) {
-    hit.push({ t: `${mode === 'copy' ? 'New Label' : 'New Folder'}: ${q}`, run: () => makeFolder(q, mode) });
-  }
-  return hit;
-}
-
-/** Remind Me's and Send Later's rows: the times offered for what's typed */
-function whenRows(q: string, then: (at: number) => unknown): Row[] {
-  return whenOptions(q).map(([l, at, label]) => ({
-    t: l,
-    lbl: label,
-    run: () => then(at),
-  }));
-}
-/** the palette's pickers: what heads each (icon, title, placeholder) and its rows for the typed words */
-export const PICKERS: Record<PickerMode, { head: [keyof typeof ic, string, string]; items: (q: string) => Row[] }> = {
-  split: {
-    head: ['cmd', 'new split', 'words. like from:github.com'],
-    items: (q) => {
-      const t = current() || S.open,
-        out: Row[] = [];
-      if (q) {
-        out.push({ t: `New Split Inbox with: ${q}`, run: () => addSplit(q, q) });
-      }
-      if (t) {
-        const a = (t.from.address || '').toLowerCase(),
-          dom = a.split('@')[1];
-        out.push({ t: `New Split Inbox with sender: ${a}`, run: () => addSplit(t.from.name || a, `from:${a}`) });
-        if (dom) {
-          out.push({ t: `New Split Inbox with domain: ${dom}`, run: () => addSplit(dom, `domain:${dom}`) });
-        }
-        (t.to || []).slice(0, 1).forEach((p) => {
-          out.push({
-            t: `New Split Inbox with recipient: ${p.address}`,
-            run: () => addSplit(p.address, `to:${p.address}`),
-          });
-        });
-        if (t.subject) {
-          out.push({
-            t: `New Split Inbox with subject: ${t.subject}`,
-            run: () => addSplit(t.subject.slice(0, 30), `subject:"${t.subject.replace(/"/g, '')}"`),
-          });
-        }
-      }
-      return out;
-    },
-  },
-  move: {
-    head: ['cmd', 'move to', 'folder?'],
-    items: (q) => folderRows(q, 'move'),
-  },
-  copy: {
-    head: ['cmd', 'label', 'label?'],
-    items: (q) => folderRows(q, 'copy'),
-  },
-  zero: {
-    head: ['check', 'get me to zero', 'how old?'],
-    items: (q) =>
-      (
-        [
-          ['older than 1 day', 1],
-          ['older than 1 week', 7],
-          ['older than 2 weeks', 14],
-          ['older than 1 month', 30],
-          ['all of this split', 0],
-        ] as [string, number][]
-      )
-        .map(([l, d]) => {
-          const list = visible().filter((t) => !d || t.date < Date.now() - d * DAY);
-          return {
-            t: `Mark Done: ${l}`,
-            lbl: `${list.length} conversation${list.length === 1 ? '' : 's'}`,
-            run: () => {
-              if (list.length) {
-                void act('done', list);
-              }
-            },
-          };
-        })
-        .filter((x) => !q || x.t.toLowerCase().includes(q.toLowerCase())),
-  },
-  date: {
-    head: ['cal', 'jump to date', 'when? friday, dec 3, next week'],
-    items: (q) => {
-      const today = new Date(now()),
-        opts: [string, number][] = [
-          ['today', today.getTime()],
-          ['tomorrow', today.getTime() + DAY],
-          ['next week', (parseWhen('next week', today) as { start: number }).start],
-        ];
-      const typed = q ? parseWhen(q, today, 9) : null;
-      if (typed) {
-        opts.unshift([q, typed.start]);
-      }
-      return opts
-        .filter(([l], i) => !q || (typed && i === 0) || l.startsWith(q.toLowerCase()))
-        .map(([l, at]) => ({
-          t: l,
-          lbl: new Date(at).toLocaleDateString([], { weekday: 'short', day: 'numeric', month: 'short' }),
-          run: () => {
-            S.calDay = dayStart(at);
-            M.calScroll = undefined;
-            S.pane = 'calendar';
-            LS.set('pane', S.pane);
-            render();
-          },
-        }));
-    },
-  },
-  snippet: {
-    head: ['pen', 'use snippet', 'which?'],
-    items: (q) => {
-      const all = snippets().map((sn) => ({
-        t: sn.name,
-        lbl: sn.text.replace(/\s+/g, ' ').slice(0, 40),
-        run: () => useSnippet(sn),
-      }));
-      const ql = fold(q),
-        hit = ql ? all.filter((x) => fold(`${x.t} ${x.lbl}`).includes(ql)) : all;
-      return hit.length
-        ? hit
-        : [
-            {
-              t: snippets().length
-                ? 'no snippet like that.'
-                : 'no snippets yet. write a draft, then “Create Snippet from Draft”.',
-              run: () => {},
-            },
-          ];
-    },
-  },
-  snipname: {
-    head: ['pen', 'new snippet', 'name?'],
-    items: (q) => [
-      {
-        t: q ? `Save snippet: ${q}` : 'type a name, then Enter',
-        run: () => {
-          if (q) {
-            saveSnippet(q);
-          }
-        },
-      },
-    ],
-  },
-  attach: {
-    head: ['mail', 'attach mail', 'which? maya, poster, grant'],
-    items: (q) => {
-      // ponytail: only the loaded folder's conversations; search the mailbox when that's too few.
-      const ql = fold(q),
-        have = S.todoForm?.mails ?? (S.eventForm?.id ? eventMails(S.eventForm.id) : (S.eventForm?.mails ?? []));
-      return S.threads
-        .filter(
-          (t) =>
-            !have.some((m) => m.id === t.id) && fold(`${t.subject} ${t.from?.name} ${t.from?.address}`).includes(ql),
-        )
-        .map((t) => ({
-          t: t.subject || '(no subject)',
-          lbl: `${firstOf(t.from)} · ${listDate(t.date)}`,
-          run: () => attachMail(t),
-        }));
-    },
-  },
-  remind: {
-    head: ['clock', 'remind when', 'when? 8 am, 3 days, aug 7'],
-    items: (q) => whenRows(q, remind),
-  },
-  later: {
-    head: ['clock', 'send when', 'when? 8 am, 3 days, aug 7'],
-    items: (q) => whenRows(q, sendLater),
-  },
-};
-
 /** where the palette puts the rows made from your splits, snippets, folders and board labels */
-const DYN = '…dyn';
+export const DYN = '…dyn';
 /**
  * The palette's rows, top to bottom, by id. A typed word and Enter run the first row that has the word, so a new
  * command takes its place here on purpose: after DYN, below every other row, when it must not take over a word
  * that an older row (a folder's too) answers.
  */
-const ORDER = `
+export const ORDER = `
   mark-done remind-me star mark-read mark-not-done trash mark-spam reply-all reply forward compose search
   create-event open-week back-to-mail open-board create-todo todo-from-mail attach-mail-to-todo
   attach-mail-to-event mark-todo-done move-todo-to-tomorrow move-todo-to-someday delete-todo today next-week
@@ -1810,63 +1604,6 @@ if (ORDER.length !== COMMANDS.length + 1 || !ORDER.includes(DYN) || COMMANDS.som
   throw new Error('ORDER: each command once, and DYN.');
 }
 
-export function paletteItems(q0: string | undefined): Row[] {
-  const ov = S.overlay,
-    mode = ov?.kind === 'cmd' ? ov.mode : '';
-  let q = (q0 || '').trim();
-  if (mode) {
-    return PICKERS[mode].items(q);
-  }
-  q = q.toLowerCase();
-  const dyn: Row[] = [
-    ...customSplits().map((sp) => ({
-      t: `Remove Split Inbox: ${sp.name}`,
-      a: ['delete split', sp.q],
-      run: () => removeSplit(sp.id),
-    })),
-    ...snippets().map((sn) => ({
-      t: `Delete Snippet: ${sn.name}`,
-      a: ['remove snippet', 'template'],
-      run: () => {
-        LS.set(
-          'snippets',
-          snippets().filter((x) => x.id !== sn.id),
-        );
-        toast('snippet gone.');
-      },
-    })),
-  ];
-  dyn.push(...(S.folders || []).map((f) => ({ t: `Go to ${f.path}`, run: () => gotoFolder(f) }))); // nested: Work/Archive
-  if (S.screen === 'board') {
-    const used = labels().filter((l) => todos().some((t) => t.labels.includes(l.id)));
-    dyn.push(
-      ...used.map((l) => ({
-        t: `Filter Board: ${l.id}`,
-        a: ['label', 'only'],
-        run: () => {
-          S.boardFilter = l.id;
-        },
-      })),
-    );
-    if (boardFilter()) {
-      dyn.push({
-        t: 'Show All Todos',
-        a: ['clear filter', 'label'],
-        run: () => {
-          S.boardFilter = null;
-        },
-      });
-    }
-  }
-  const ok = ORDER.flatMap((id) => (id === DYN ? dyn : [COMMANDS.find((c) => c.id === id) as Command])).filter(
-    (c) => !c.when || c.when(),
-  );
-  if (!q) {
-    return ok;
-  }
-  return ok.filter((c) => `${c.t} ${(c.a || []).join(' ')}`.toLowerCase().includes(q));
-}
-
 /** run a command by its id with these inputs, as a plan step does: bad inputs throw before it runs */
 export function runCommand(id: string, v: Values = {}): unknown {
   const c = COMMANDS.find((x) => x.id === id);
@@ -1878,12 +1615,6 @@ export function runCommand(id: string, v: Values = {}): unknown {
     throw new Error(err);
   }
   return change(() => c.run(v));
-}
-
-export function openPalette() {
-  rememberCaret();
-  openCmd();
-  void ensureFolders();
 }
 
 // ---------- more commands ----------
