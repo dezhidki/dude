@@ -40,7 +40,7 @@ import {
 } from '@codemirror/view';
 import type { SyntaxNode } from '@lezer/common';
 import { styleTags, tags } from '@lezer/highlight';
-import { capLang, langFor } from './langs.ts';
+import { CODE_TAGS, capLang, langFor } from './langs.ts';
 
 interface EdOpts {
   doc: string;
@@ -90,32 +90,7 @@ const style = HighlightStyle.define([
   { tag: tags.url, color: 'var(--link)' },
   { tag: tags.special(tags.url), color: 'var(--text-3)' }, // the URL inside a link: a mark
   { tag: [tags.processingInstruction, tags.meta], color: 'var(--text-3)' }, // marks: after link, so a link's [ ] ( ) dim too
-  {
-    tag: [
-      tags.keyword,
-      tags.controlKeyword,
-      tags.definitionKeyword,
-      tags.moduleKeyword,
-      tags.operatorKeyword,
-      tags.bool,
-      tags.null,
-      tags.self,
-    ],
-    color: 'var(--hl-kw)',
-  },
-  { tag: [tags.string, tags.special(tags.string), tags.regexp, tags.character], color: 'var(--hl-str)' },
-  { tag: [tags.number, tags.integer, tags.float], color: 'var(--hl-num)' },
-  { tag: [tags.comment, tags.lineComment, tags.blockComment, tags.docComment], color: 'var(--hl-com)' },
-  {
-    tag: [
-      tags.function(tags.variableName),
-      tags.function(tags.propertyName),
-      tags.function(tags.definition(tags.variableName)),
-    ],
-    color: 'var(--hl-fn)',
-  },
-  { tag: [tags.typeName, tags.className, tags.namespace], color: 'var(--hl-type)' },
-  { tag: [tags.tagName, tags.propertyName, tags.attributeName], color: 'var(--hl-tag)' },
+  ...CODE_TAGS.map(([tag, role]) => ({ tag, color: `var(--hl-${role})` })),
 ]);
 
 // Whole-line looks: a quote's bar, a code block's background.

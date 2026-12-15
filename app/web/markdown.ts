@@ -1,8 +1,8 @@
 // Light markdown for writing mail: **bold**, *italic* / _italic_, ~~strike~~, `code`, ```code blocks```
 // (with simple colouring), > quotes, - / * / 1. lists, # headings, [text](url) and bare links.
 // toHtml() gives email-safe HTML (inline styles only, as mail apps drop <style>). Also loaded by markdown.test.js.
-import { highlightTree, tagHighlighter, tags } from '@lezer/highlight';
-import { FENCE, langFor } from './langs.ts';
+import { highlightTree, tagHighlighter } from '@lezer/highlight';
+import { CODE_TAGS, FENCE, langFor } from './langs.ts';
 
 const ESC: Record<string, string> = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' };
 const esc = (s: unknown) => String(s).replace(/[&<>"]/g, (c) => ESC[c] as string);
@@ -13,7 +13,15 @@ const KW = new Set(
   ),
 );
 
-const C = { kw: '#a626a4', str: '#38721c', num: '#8a5d00', com: '#6b6863', fn: '#2f5fb3' };
+const C = {
+  kw: '#a626a4',
+  str: '#38721c',
+  num: '#8a5d00',
+  com: '#6b6863',
+  fn: '#2f5fb3',
+  type: '#0f6e78',
+  tag: '#b8262d',
+};
 
 // Colours code with inline styles: comments, strings, numbers, keywords, function calls, one token at a time. A
 // string or /* comment that never closes stays plain, and its text is not read again from each quote or /* in it:
@@ -116,34 +124,7 @@ function inline(s: string) {
   return s.replace(marker, (_, i: string) => kept[+i] as string);
 }
 
-const hl = tagHighlighter([
-  {
-    tag: [
-      tags.keyword,
-      tags.controlKeyword,
-      tags.definitionKeyword,
-      tags.moduleKeyword,
-      tags.operatorKeyword,
-      tags.bool,
-      tags.null,
-      tags.self,
-    ],
-    class: C.kw,
-  },
-  { tag: [tags.string, tags.special(tags.string), tags.regexp, tags.character], class: C.str },
-  { tag: [tags.number, tags.integer, tags.float], class: C.num },
-  { tag: [tags.comment, tags.lineComment, tags.blockComment, tags.docComment], class: C.com },
-  {
-    tag: [
-      tags.function(tags.variableName),
-      tags.function(tags.propertyName),
-      tags.function(tags.definition(tags.variableName)),
-    ],
-    class: C.fn,
-  },
-  { tag: [tags.typeName, tags.className, tags.namespace], class: '#0f6e78' },
-  { tag: [tags.tagName, tags.propertyName, tags.attributeName], class: '#b8262d' },
-]);
+const hl = tagHighlighter(CODE_TAGS.map(([tag, role]) => ({ tag, class: C[role] })));
 
 // Lezer's error recovery slows with each token on broken code, in short steps: 2 KB of --... in a js block takes
 // 3.6 s, 64 KB of (* 32 s. One toHtml gives Lezer 100 ms in all, checked before each step (4 KB of real code takes

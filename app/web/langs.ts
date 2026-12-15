@@ -14,6 +14,7 @@ import { yamlLanguage } from '@codemirror/lang-yaml';
 import { Language, StreamLanguage } from '@codemirror/language';
 import { shell } from '@codemirror/legacy-modes/mode/shell';
 import { type Input, NodeType, Parser, type PartialParse, Tree, type TreeFragment } from '@lezer/common';
+import { type Tag, tags } from '@lezer/highlight';
 
 const shLanguage = StreamLanguage.define(shell);
 
@@ -99,4 +100,34 @@ function langFor(info: string): Language | null {
   return Object.hasOwn(LANGS, k) ? (capped.get(LANGS[k]) as Language) : null;
 }
 
-export { capLang, FENCE, langFor };
+/** code colours by role: the writing box shows var(--hl-<role>), sent mail the light theme's colour */
+const CODE_TAGS: [Tag[], 'kw' | 'str' | 'num' | 'com' | 'fn' | 'type' | 'tag'][] = [
+  [
+    [
+      tags.keyword,
+      tags.controlKeyword,
+      tags.definitionKeyword,
+      tags.moduleKeyword,
+      tags.operatorKeyword,
+      tags.bool,
+      tags.null,
+      tags.self,
+    ],
+    'kw',
+  ],
+  [[tags.string, tags.special(tags.string), tags.regexp, tags.character], 'str'],
+  [[tags.number, tags.integer, tags.float], 'num'],
+  [[tags.comment, tags.lineComment, tags.blockComment, tags.docComment], 'com'],
+  [
+    [
+      tags.function(tags.variableName),
+      tags.function(tags.propertyName),
+      tags.function(tags.definition(tags.variableName)),
+    ],
+    'fn',
+  ],
+  [[tags.typeName, tags.className, tags.namespace], 'type'],
+  [[tags.tagName, tags.propertyName, tags.attributeName], 'tag'],
+];
+
+export { CODE_TAGS, capLang, FENCE, langFor };
