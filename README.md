@@ -61,6 +61,7 @@ Search words: `/` opens search. empty box lists the common words. completions sh
 | `Enter` | open. In a thread: expand message, else reply all |
 | `Esc` | back |
 | `←` | folder menu |
+| `→` | into the side pane (the day's events, or the sender's other mail): `↓` `↑` or `J` `K` move, `Enter` opens, `←` or `Esc` back |
 | `Tab` / `Shift Tab` | next / previous split |
 | `/` | search |
 | `E` / `Shift E` | mark done / not done |

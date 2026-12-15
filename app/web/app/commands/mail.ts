@@ -24,6 +24,7 @@ import { current, load, snoozes, unRemind, visible } from '../data.ts';
 import { boxOf, fileTo, goto, openFolderPick } from '../folders.ts';
 import { openCmd } from '../layer.tsx';
 import { openMenu } from '../menu.tsx';
+import { paneItems } from '../pane.tsx';
 import { render } from '../render.tsx';
 import { alwaysImages, expandAll, focusedMsg, imagesFrom, imagesOff, showImages, toggleMsg } from '../thread.ts';
 import { type Command, table, takes } from './command.ts';
@@ -299,6 +300,13 @@ export const MAIL = table([
     k: ['←'],
     a: ['folders', 'labels', 'menu'],
     run: () => openMenu(),
+  },
+  {
+    id: 'go-to-side-pane',
+    t: 'Go to Side Pane',
+    k: ['→'],
+    when: () => S.screen === 'list' || S.screen === 'thread',
+    run: () => paneItems()[0]?.focus(),
   },
   takes({
     id: 'move',

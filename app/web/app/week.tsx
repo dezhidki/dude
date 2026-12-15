@@ -114,6 +114,7 @@ const Chip = (props: { x: CalItem; t: number }) => (
   <span
     class={['cal-chip', evCls(props.x), { sel: picked(props.t, props.x) }]}
     data-ev={props.x.id}
+    tabindex="-1"
     title={props.x.title}
     onClick={on(() => openEvent(props.x.id))}
   >
@@ -183,6 +184,7 @@ function Blocks(props: { t: number; list: CalItem[] }) {
           <div
             class={['cal-ev', b.cls, { sel: picked(props.t, b.x) }]}
             data-ev={b.x.id}
+            tabindex="-1"
             style={b.style}
             title={b.title}
             onClick={on(() => openEvent(b.x.id))}

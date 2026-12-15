@@ -36,7 +36,7 @@ export const ORDER = `
   previous-week next-event previous-event toggle-weekends toggle-declined toggle-week-start delete-event edit-series delete-series
   toggle-calendar next-split previous-split new-split send-later discard-draft go-to-important go-to-other
   go-to-starred go-to-drafts go-to-sent go-to-done go-to-reminders go-to-spam go-to-trash go-to-all-mail
-  select-conversation undo refresh settings go-to-folder go-to-scheduled connect-calendar rsvp-yes
+  select-conversation undo refresh settings go-to-folder go-to-scheduled go-to-side-pane connect-calendar rsvp-yes
   rsvp-maybe rsvp-no toggle-rsvp-and-done move label mute unmute block-sender unblock-sender remove-reminder
   unsubscribe unsubscribe-and-mark-done get-me-to-zero toggle-unread-only select-all select-all-from-here
   expand-all expand-message copy-subject copy-recipients copy-message copy-conversation copy-to-new-draft

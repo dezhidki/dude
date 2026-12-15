@@ -12,6 +12,10 @@ import { SettingsPane } from './settings.tsx';
 import { openThread } from './thread.ts';
 import { CalSide, DayPane } from './week.tsx';
 
+/** what → reaches in the side pane: the day's events, or the sender's other mail */
+export const PANE = '.pane [data-ev], .contact [data-open]';
+export const paneItems = () => [...root.querySelectorAll<HTMLElement>(PANE)];
+
 export function Pane() {
   return (
     <>
@@ -92,7 +96,7 @@ function Contact() {
               </div>
               <For each={S.threads.filter((x) => (x.from.address || '').toLowerCase() === addr()).slice(0, 4)}>
                 {(x) => (
-                  <div class="it" data-open={x.id} onClick={on(() => openThread(x))}>
+                  <div class="it" data-open={x.id} tabindex="-1" onClick={on(() => openThread(x))}>
                     {x.subject || '(no subject)'}
                   </div>
                 )}

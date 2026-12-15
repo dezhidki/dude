@@ -69,6 +69,7 @@ import { goto, openFolderPick } from './folders.ts';
 import { closeLayer, openCmd, renderLayer, runCmd } from './layer.tsx';
 import { closeMenu, menuItems, openMenu, runMenu } from './menu.tsx';
 import { openPalette, paletteItems } from './palette.ts';
+import { PANE, paneItems } from './pane.tsx';
 import { closeSugg, srcOf, takeSugg } from './people.ts';
 import { refreshCal, render, renderSignin } from './render.tsx';
 import { openSettings, type Prefs, setSetting } from './settings.tsx';
@@ -586,6 +587,24 @@ function onKey(e: KeyboardEvent) {
     }
     return;
   }
+  // in the side pane (→ goes in): ↓ ↑ J K move, Enter opens, ← Esc go back; any other key is the mail's again
+  if (tgt.matches?.(PANE)) {
+    const all = paneItems(),
+      d = ({ ArrowDown: 1, j: 1, ArrowUp: -1, k: -1 } as Record<string, number | undefined>)[k];
+    if (d || k === 'Enter' || k === 'ArrowLeft' || k === 'Escape') {
+      e.preventDefault();
+      if (d) {
+        all[Math.max(0, Math.min(all.length - 1, all.indexOf(tgt) + d))]?.focus();
+      } else {
+        tgt.blur(); // and Enter opens it: its keys are the opened mail's or event's
+        if (k === 'Enter') {
+          tgt.click();
+        }
+      }
+      return;
+    }
+    tgt.blur();
+  }
   const thread = S.screen === 'thread';
   const handled = (() => {
     switch (k) {
@@ -594,6 +613,9 @@ function onKey(e: KeyboardEvent) {
           openMenu();
         }
         return true; // ← opens the folder menu
+      case 'ArrowRight':
+        paneItems()[0]?.focus();
+        return true;
       case 'j':
         step(1);
         return true;

@@ -152,6 +152,7 @@ const keyGroups = (): [string, [string, string][]][] => [
       ['Next / previous conversation', 'J K'],
       ['Next / previous message', '↓ ↑'],
       ['Folder menu', '←'],
+      ['Side pane: events or sender mail', '→ then ↓ ↑ · Enter · ←'],
       ['Show new messages', 'Shift N'],
       ['Open', 'Enter'],
       ['Open or close message', 'O'],

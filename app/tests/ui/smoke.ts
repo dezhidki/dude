@@ -355,6 +355,49 @@ const STEPS: [string, string, string?, number?][] = [
     'day plus moved',
     `if (document.querySelector('.cal-h .d').textContent === __d) throw new Error('+ did not move the day'); __key('-'); if (document.querySelector('.cal-h .d').textContent !== __d) throw new Error('- did not come back')`,
   ],
+  // → steps into the side pane: ↓ ↑ (J K) move, Enter opens, ← goes back to the mail
+  ['day pane go', `__key('ArrowRight')`],
+  [
+    'day pane next',
+    `const all = [...document.querySelectorAll('.cal-pane [data-ev]')]; if (all.length < 2) throw new Error(all.length + ' events'); if (document.activeElement !== all[0]) throw new Error('not on the first'); __key('j')`,
+  ],
+  [
+    'day pane back up',
+    `if (!document.activeElement.matches('.cal-pane [data-ev]') || document.activeElement === document.querySelector('.cal-pane [data-ev]')) throw new Error('j did not move'); __key('ArrowUp')`,
+  ],
+  [
+    'day pane open',
+    `window.__f = document.activeElement.dataset.ev; if (document.activeElement !== document.querySelector('.cal-pane [data-ev]')) throw new Error('↑ did not move back'); __key('Enter')`,
+    '.cal-pane .evform',
+    300,
+  ],
+  [
+    'day pane opened',
+    `if (__S.eventForm?.id !== __f) throw new Error('opened ' + __S.eventForm?.id); __key('Escape')`,
+    '.cal-pane .cal-g',
+    300,
+  ],
+  ['day pane leave', `__key('ArrowRight')`],
+  [
+    'day pane left',
+    `if (!document.activeElement.matches('.cal-pane [data-ev]')) throw new Error('→ did not go in'); __key('ArrowLeft'); if (document.activeElement.closest('.pane') || document.querySelector('.sidemenu')) throw new Error('← did not go back to the mail')`,
+  ],
+  // the sender's other mail beside the list: → then Enter opens one
+  ['contact pane', `__key('0')`, '.contact [data-open]', 400],
+  ['contact pane go', `return __cmd('Go to Side Pane')`],
+  [
+    'contact pane open',
+    `if (!document.activeElement.matches('.contact [data-open]')) throw new Error('not in the pane'); window.__o = document.activeElement.dataset.open; __key('Enter')`,
+    '.msg',
+    500,
+  ],
+  [
+    'contact pane opened',
+    `if (__S.screen !== 'thread' || __S.open?.id !== __o) throw new Error('opened ' + __S.open?.id); __key('Escape')`,
+    '.row',
+    300,
+  ],
+  ['contact pane done', `__key('0')`, '.cal-pane', 400],
   ['week', `__key('2')`, '.wk', 400],
   [
     'week plus',
