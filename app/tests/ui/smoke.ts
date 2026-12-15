@@ -1119,6 +1119,20 @@ const STEPS: [string, string, string?, number?][] = [
     'save button saved',
     `if (document.querySelector('.todo-pane') || !localStorage.getItem('dude:todos').includes('kept note')) throw new Error('Enter on save did not save')`,
   ],
+  // settings from a todo's mail: settings alone, no form beside it, and Esc lands on the list with no form
+  ['settings from todo mail', `__click('.tb-card:not([data-todo-id="stale"]):has(.ml)')`, '[data-todo="notes"]', 300],
+  ['settings from todo mail go', `__click('.tb-mail')`, '.msg', 600],
+  ['settings from todo mail open', `__key(',', { ctrlKey: true })`, '[data-weekends]', 300],
+  [
+    'settings from todo mail alone',
+    `if (document.querySelector('.todo-pane, .evform')) throw new Error('a form beside settings'); __key('Escape')`,
+    '[data-a="menu"]',
+    300,
+  ],
+  [
+    'settings from todo mail back',
+    `if (__S.screen !== 'list' || __S.todoForm || document.querySelector('.todo-pane, .evform')) throw new Error('back on ' + __S.screen + ' with a form')`,
+  ],
   // … and on a mail it saves too, not a reply-all
   ['mail inbox', `__key('1'); __key('g'); __key('i')`, '.row', 600],
   [

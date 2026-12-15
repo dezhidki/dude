@@ -41,6 +41,7 @@ export function openSettings() {
     leaveCompose();
   }
   if (S.screen === 'thread') {
+    M.threadFrom = null; // a todo's or event's mail closes like any mail: its form stays shut, as 2 and 3 leave it
     closeThread();
   }
   if (S.screen !== 'settings') {
