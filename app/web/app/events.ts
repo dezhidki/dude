@@ -369,14 +369,17 @@ function onKey(e: KeyboardEvent) {
     return;
   }
   if (S.screen === 'settings' && !o) {
+    const go = !typing(tgt) && ({ 1: goMail, 2: goCal, 3: goBoard } as Record<string, () => void>)[k]; // the rail's
     if (k === 'Escape') {
       e.preventDefault();
       if (typing(tgt)) {
         tgt.blur();
       } else {
-        S.screen = 'list';
-        render();
+        goMail();
       }
+    } else if (go) {
+      e.preventDefault();
+      go();
     }
     return;
   }

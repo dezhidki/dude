@@ -302,6 +302,11 @@ const STEPS: [string, string, string?, number?][] = [
     'compose row cue',
     `const c = getComputedStyle(document.querySelector('[data-c="to"]').closest('.crow').querySelector(':scope > b')).color; if (document.activeElement !== document.querySelector('[data-c="to"]') || c !== __brand()) throw new Error('To ' + c + ', not ' + __brand())`,
   ],
+  // on the compose page B is a letter: its event button names no key
+  [
+    'compose event tip',
+    `const t = document.querySelector('.composer [data-a="event"]').title; if (__S.screen !== 'compose' || t !== 'Create Event') throw new Error(__S.screen + ' tooltip: ' + t)`,
+  ],
   ['compose subject', `__type('[data-c="subject"]', 'hi')`],
   ['compose tab', `__key('Tab')`, undefined, 100],
   [
@@ -1325,6 +1330,19 @@ const STEPS: [string, string, string?, number?][] = [
   ],
   ['settings signature blur', `__key('Escape')`],
   ['settings close', `__key('Escape')`, '.row', 300],
+  // the rail's keys work on settings, as its tooltips say, but not in a field
+  ['settings keys', `__key(',', { ctrlKey: true })`, '.settings', 300],
+  [
+    'settings key in a field',
+    `document.querySelector('[data-set="signature"]').focus(); __key('2'); if (__S.screen !== 'settings') throw new Error('2 in the signature went to ' + __S.screen); document.activeElement.blur()`,
+  ],
+  ['settings key 2', `__key('2')`, '.wk', 300],
+  ['settings key 3 open', `__key(',', { ctrlKey: true })`, '.settings', 300],
+  ['settings key 3', `__key('3')`, '.tb', 300],
+  ['settings key 1 open', `__key(',', { ctrlKey: true })`, '.settings', 300],
+  ['settings key 1', `__key('1')`, '.row', 300],
+  ['settings rail mail open', `__key(',', { ctrlKey: true })`, '.settings', 300],
+  ['settings rail mail', `__click('[data-a="go-mail"]')`, '.row', 300],
   ['keys', `__key('?')`, '.keys'],
   // every group can be reached: the sheet grows down, not off to the right, and has the focus, so ↓ ↑ and
   // Page Down scroll it
@@ -1348,6 +1366,9 @@ const STEPS: [string, string, string?, number?][] = [
   ['drafts list', `__key('g'); __key('d')`, undefined, 500],
   ['drafts board', `__key('3')`, '.tb-card', 400],
   ['tips board', `__tips()`],
+  // B on the board makes an event, as the + beside the month says
+  ['board b', `__key('b')`, '[data-e="title"]', 300],
+  ['board b close', `__key('Escape')`, undefined, 200],
   ['todo mail from drafts', `__click('.tb-card:not([data-todo-id="stale"]) .ml')`, '.msg', 600],
   ['todo mail back', `__key('Escape')`, '.tb', 300],
   // a todo's mail opened from its form: the form steps aside (on a narrow window it would cover the

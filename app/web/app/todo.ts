@@ -28,7 +28,17 @@ import {
 } from '../todos.ts';
 import { addDays, dayKey, dayStart, keyDay } from '../when.ts';
 import { undo } from './actions.ts';
-import { calToday, closeEvent, eventTimes, goCal, goMail, leaveMail, openEvent, weekMove } from './calendar.ts';
+import {
+  calToday,
+  closeEvent,
+  eventDialog,
+  eventTimes,
+  goCal,
+  goMail,
+  leaveMail,
+  openEvent,
+  weekMove,
+} from './calendar.ts';
 import { command } from './commands.ts';
 import { B, type CalItem, type Conv, LS, M, now, root, S, type TodoForm, toast } from './core.ts';
 import { current } from './data.ts';
@@ -463,6 +473,10 @@ export function boardKey(e: KeyboardEvent): boolean {
       } else {
         return false; // a focused button's own
       }
+      return true;
+    case 'b':
+    case 'B':
+      eventDialog();
       return true;
     case 'd':
       newTodoHere();

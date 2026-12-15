@@ -201,7 +201,12 @@ export function Composer() {
         <button class="ibtn" data-a="attach" onClick={press('attach-files')} title={tip('attach-files')}>
           <ic.clip />
         </button>
-        <button class="ibtn" data-a="event" onClick={press('create-event')} title={tip('create-event')}>
+        <button
+          class="ibtn"
+          data-a="event"
+          onClick={press('create-event')}
+          title={S.screen === 'compose' ? 'Create Event' : tip('create-event')} // B is a letter on the compose page
+        >
           <ic.cal />
         </button>
         <button class="ibtn" data-a="discard" onClick={press('discard-draft')} title={tip('discard-draft')}>

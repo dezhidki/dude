@@ -673,6 +673,11 @@ export function leaveMail(other: 'calendar' | 'board') {
 }
 
 export function goMail() {
+  if (S.screen === 'settings') {
+    S.screen = 'list'; // its Esc too
+    render();
+    return;
+  }
   if (S.screen !== 'calendar' && S.screen !== 'board') {
     return;
   }
