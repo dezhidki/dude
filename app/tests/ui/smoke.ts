@@ -2307,6 +2307,36 @@ const STEPS: [string, string, string?, number?][] = [
     '.row',
     0,
   ],
+  // an old scheduled mail never said its account: kept as a draft for C, it goes to no account's Drafts, not even after
+  // more restarts, until C resumes it. Then it's a mail of the account you're in: kept again (its save failed), the next
+  // start saves it as any other
+  [
+    'old sched',
+    `localStorage.setItem('dude:scheduled', JSON.stringify([{ at: Date.now() + 864e5, msg: { to: 'maya.lindqvist@example.edu', subject: 'Mail U', text: 'Mail U.' } }]))`,
+    undefined,
+    0,
+  ],
+  ['old sched gone', 'location.reload()', undefined, 0],
+  [
+    'old sched back',
+    `window.__saved = []; __B.saveDraft = async (m) => (__saved.push(m.subject), { uid: 700 + __saved.length }); __B.deleteDraft = async () => {}; return ${DEMO_IN}.then(() => __until(() => __toast() === 'old scheduled mail not sent. kept as draft. C resume.')).then(() => new Promise((r) => setTimeout(r, 50))).then(() => { if (__saved.length) throw new Error('saved: ' + __saved); })`,
+    undefined,
+    0,
+  ],
+  ['old sched again', 'location.reload()', undefined, 0],
+  [
+    'old sched still',
+    `window.__saved = []; __B.saveDraft = async (m) => (__saved.push(m.subject), { uid: 700 + __saved.length }); __B.deleteDraft = async () => {}; return ${DEMO_IN}.then(() => __until(() => __toast() === 'old scheduled mail not sent. kept as draft. C resume.')).then(() => new Promise((r) => setTimeout(r, 50))).then(() => { if (__saved.length) throw new Error('saved after another restart: ' + __saved); window.__tried = 0; __B.saveDraft = () => (__tried++, Promise.reject(new Error('offline'))); document.activeElement?.blur(); __key('c'); const v = __val('[data-c="text"]') || ''; __key('Escape'); if (!v.startsWith('Mail U.')) throw new Error('C gave: ' + v); return __until(() => __tried > 0); }).then(() => new Promise((r) => setTimeout(r)))`,
+    undefined,
+    0,
+  ],
+  ['old sched resumed', 'location.reload()', undefined, 0],
+  [
+    'old sched mine',
+    `window.__saved = []; __B.saveDraft = async (m) => (__saved.push(m.subject), { uid: 700 + __saved.length }); __B.deleteDraft = async () => {}; return ${DEMO_IN}.then(() => __until(() => __toast() === 'draft kept. C resume.' && __saved.includes('Mail U'))).then(() => { document.activeElement?.blur(); __key('c'); const v = __val('[data-c="text"]') || ''; __key('D', { ctrlKey: true, shiftKey: true }); if (!v.startsWith('Mail U.')) throw new Error('C gave: ' + v); })`,
+    '.row',
+    0,
+  ],
 ];
 
 const HELPERS = `

@@ -27,7 +27,7 @@ console.log('unsure ok');
 
 // The next start: what comes back for C (the last first) and what was sent, whose copies leave Drafts
 const { sortKept } = await import('../../web/draft.ts');
-type C = { draftUid?: number; draftKey?: string; unsaved?: boolean; saving?: boolean };
+type C = { draftUid?: number; draftKey?: string; unsaved?: boolean; saving?: boolean; noAccount?: boolean };
 const quit = { c: { draftUid: 7, draftKey: 'k7' }, why: 'quit' as const }, // stopped in its undo wait; its copy in Drafts
   gone = { c: { draftUid: 8, draftKey: 'k8' }, why: 'quit' as const }, // its copy left Drafts: sent from the phone
   byKey = { c: { draftUid: 6, draftKey: 'k6' }, why: 'out' as const }, // its copy saved again elsewhere: another uid, its key
@@ -57,6 +57,10 @@ assert.deepStrictEqual(sortKept<C>([atQuit, plain], [], new Set(['k41']), null).
 // a send that failed after a sign-out: known not sent, and said so
 const failed = { ...cut, why: 'fail' as const };
 assert.deepStrictEqual(sortKept([], [failed], null, new Set()).back, [failed]);
+// an old scheduled mail never said its account: kept again without a why (by a quit after the start that gave it back),
+// it still comes back as one, which no start saves to Drafts
+const marked = { c: { noAccount: true } };
+assert.deepStrictEqual(sortKept<C>([marked, plain], [], null, null).back, [plain, { ...marked, why: 'sched' }]);
 console.log('sort kept ok');
 
 // What the start says of them: the most pressing reason, how many, and files left out
