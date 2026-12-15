@@ -1,6 +1,6 @@
 // Rooms for an event's where: which match what's typed, and whether the where still names the one booked.
 // Pure: rooms.test.ts loads it.
-import type { Guest, Person } from './api.ts';
+import type { Person } from './api.ts';
 import { fold } from './search.ts';
 
 const roomWords = (q: string) => fold(q).split(/\s+/).filter(Boolean);
@@ -40,5 +40,5 @@ export const dropsRoom = (was: string, now: string, room: Person) =>
   !now.trim() || (keepsRoom(was, room) && !keepsRoom(now, room));
 
 /** the room picked is the one booked: none and none too */
-export const sameRoom = (picked: Person | null | undefined, booked: Guest | undefined) =>
-  (picked?.address ?? '').toLowerCase() === (booked?.email ?? '').toLowerCase();
+export const sameRoom = (picked: Person | null | undefined, booked: Person | undefined) =>
+  (picked?.address ?? '').toLowerCase() === (booked?.address ?? '').toLowerCase();

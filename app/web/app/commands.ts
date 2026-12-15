@@ -327,8 +327,9 @@ function eventChanges(v: {
     ...(title !== undefined && { title }),
     ...(where !== undefined && { where }),
     ...(showAs && { showAs }),
-    ...(notes !== undefined && { notes, notesTouched: true }),
-    ...(guests && { guests: addrs(guests), guestsTouched: true }),
+    ...(notes !== undefined && { notes }),
+    ...(guests && { guests: addrs(guests) }),
+    typed: { ...(notes !== undefined && { notes: true }), ...(guests && { guests: true }) },
   };
 }
 

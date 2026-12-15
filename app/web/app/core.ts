@@ -103,6 +103,9 @@ export type CalItem = CalEvent & {
   invite?: boolean;
 };
 
+/** an event form's typed fields */
+export type EventField = 'title' | 'when' | 'where' | 'notes' | 'guests';
+
 export interface EventForm {
   /** new; kept here (local); in the linked calendar (server); someone else's meeting there (theirs); a whole series there */
   kind: 'new' | 'local' | 'server' | 'theirs' | 'series';
@@ -121,16 +124,15 @@ export interface EventForm {
   said?: string;
   /** just opened ('drawn' once drawn: the title gets focus once) */
   fresh?: boolean | 'drawn';
-  dirty?: boolean;
-  guestsTouched?: boolean;
-  notesTouched?: boolean;
+  /** the fields typed in since the form opened (a plan step's count): saving sends their notes and guests, and the event's details coming in keep them */
+  typed?: Partial<Record<EventField, boolean>>;
   /** notes and guests came from the server */
   loaded?: boolean;
   attendees?: Guest[];
   /** the room picked or booked: saving books it (null: none, a booked one is freed) */
   room?: Person | null;
   /** the room the server has booked, with its answer */
-  roomWas?: Guest;
+  roomWas?: Person & { status: string };
   /** the series this occurrence belongs to */
   series?: string;
   /** the form changes the whole series: when as loaded; elsewhere: a rule every … can't say, kept as repeat */

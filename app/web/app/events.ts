@@ -46,7 +46,21 @@ import {
   startCompose,
   toggleRta,
 } from './compose.ts';
-import { B, change, errText, FOLDERS, isGmail, LS, M, openFile, root, S, setBackend, toast } from './core.ts';
+import {
+  B,
+  change,
+  type EventField,
+  errText,
+  FOLDERS,
+  isGmail,
+  LS,
+  M,
+  openFile,
+  root,
+  S,
+  setBackend,
+  toast,
+} from './core.ts';
 import { current, load, readIndex } from './data.ts';
 import { closeSugg, srcOf, takeSugg } from './people.ts';
 import {
@@ -234,17 +248,12 @@ function onInput(e: Event) {
       setShowAs(x); // typed in full, or taken from the list
     }
   } else if (el.dataset.e && S.eventForm) {
-    const was = S.eventForm.where;
-    S.eventForm[el.dataset.e as 'title' | 'when' | 'where' | 'notes' | 'guests'] = el.value;
+    const was = S.eventForm.where,
+      k = el.dataset.e as EventField;
+    S.eventForm[k] = el.value;
+    S.eventForm.typed = { ...S.eventForm.typed, [k]: true };
     if (el.dataset.e === 'where' && S.eventForm.room && dropsRoom(was, el.value, S.eventForm.room)) {
       S.eventForm.room = null; // the where no longer names it, or is empty
-    }
-    S.eventForm.dirty = true;
-    if (el.dataset.e === 'guests') {
-      S.eventForm.guestsTouched = true;
-    }
-    if (el.dataset.e === 'notes') {
-      S.eventForm.notesTouched = true;
     }
     if (el.dataset.e === 'when' || el.dataset.e === 'title') {
       refreshCal();

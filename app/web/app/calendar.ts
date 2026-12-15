@@ -361,8 +361,8 @@ async function saveServer(ev: EventInput, tm: Times, f: EventForm, roomChanged: 
   render();
   const upd = {
     ...ev,
-    notes: f.loaded || f.notesTouched ? ev.notes : undefined, // never loaded (slow or failed): the server keeps its notes
-    guests: f.guestsTouched ? ev.guests : undefined,
+    notes: f.loaded || f.typed?.notes ? ev.notes : undefined, // never loaded (slow or failed): the server keeps its notes
+    guests: f.typed?.guests ? ev.guests : undefined,
     attendees: f.attendees,
     room: roomChanged ? (f.room ?? null) : undefined,
   };
@@ -440,7 +440,6 @@ export const showChoices = (): ShowAs[] =>
 export function setShowAs(x: ShowAs) {
   if (S.eventForm) {
     S.eventForm.showAs = x;
-    S.eventForm.dirty = true;
   }
 }
 
@@ -509,17 +508,17 @@ function fillDetail(f: EventForm, d: CalDetail, readOnly: boolean, whereAt: stri
     (a) =>
       !a.room && String(a.email).toLowerCase() !== meAddr() && (!readOnly || String(a.email).toLowerCase() !== orgMail),
   );
-  if (!f.notesTouched) {
+  if (!f.typed?.notes) {
     f.notes = d.notes || ''; // a change elsewhere (say show as) keeps the server's notes
   }
   f.attendees = d.attendees;
   f.loaded = true;
-  f.roomWas = roomWas;
+  f.roomWas = room && { ...room, status: roomWas.status };
   // where typed in before this came: keep the room only as an edit then would have
   if (f.room === undefined && room && (f.where === whereAt || !dropsRoom(whereAt, f.where, room))) {
     f.room = room;
   }
-  if (!f.guestsTouched) {
+  if (!f.typed?.guests) {
     f.guests = readOnly ? others.map((a) => a.name || a.email).join(', ') : others.map((a) => a.email).join(', ');
   }
   if (d.organizer) {

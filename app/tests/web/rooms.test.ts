@@ -54,7 +54,7 @@ assert.strictEqual(dropsRoom(u356, `${u356} – laptop`, rs[0]), false);
 assert.strictEqual(dropsRoom('Room B204', 'Room B204, 2nd floor', rs[0]), false); // never named: an Outlook booking stays
 assert.strictEqual(dropsRoom('Room B204', '  ', rs[0]), true); // cleared
 // the room picked against the one booked: by address, any case; none against none is the same
-const booked = { name: 'Main, U356 (Seminar) [24]', email: 'U356@x.fi', status: 'yes' as const };
+const booked = { name: 'Main, U356 (Seminar) [24]', address: 'U356@x.fi' };
 assert.strictEqual(sameRoom(rs[0], booked), true);
 assert.strictEqual(sameRoom(rs[1], booked), false);
 assert.strictEqual(sameRoom(null, booked), false);
