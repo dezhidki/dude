@@ -19,6 +19,13 @@ export function setSnoozes(keys: string[], until: number | null) {
   }
   LS.set('snooze', sn);
 }
+/** the reminders with these keys dropped, so they show in the inbox again */
+export function unRemind(keys: string[]) {
+  setSnoozes(keys, null);
+  toast('remind gone.');
+  return load(S.view, true);
+}
+
 /** a test for many conversations: waiting on a reminder at that time */
 export const snoozed = () => {
   const at = now(),
@@ -129,6 +136,23 @@ function cachedList(view: string): Conv[] | null {
     }
   }
   return null;
+}
+
+/** the inbox without muted conversations and blocked senders' mail, which go to Done and Trash as it loads */
+export function autoClear<T extends Thread>(list: T[]): T[] {
+  const bl = new Set(LS.get<string[]>('blocked', [])),
+    mu = new Set(LS.get<string[]>('muted', []));
+  if (!bl.size && !mu.size) {
+    return list;
+  }
+  return list.filter((t) => {
+    const b = bl.has((t.from.address || '').toLowerCase()),
+      m = mu.has(keyOf(t));
+    if (b || m) {
+      B.act(t, b ? 'trash' : 'done').catch(() => {});
+    }
+    return !b && !m;
+  });
 }
 
 export async function load(view = S.view, keepSel = false) {
@@ -296,28 +320,4 @@ export async function readIndex() {
       S.index = st;
     });
   }
-}
-
-/** the inbox without muted conversations and blocked senders' mail, which go to Done and Trash as it loads */
-export function autoClear<T extends Thread>(list: T[]): T[] {
-  const bl = new Set(LS.get<string[]>('blocked', [])),
-    mu = new Set(LS.get<string[]>('muted', []));
-  if (!bl.size && !mu.size) {
-    return list;
-  }
-  return list.filter((t) => {
-    const b = bl.has((t.from.address || '').toLowerCase()),
-      m = mu.has(keyOf(t));
-    if (b || m) {
-      B.act(t, b ? 'trash' : 'done').catch(() => {});
-    }
-    return !b && !m;
-  });
-}
-
-/** the reminders with these keys dropped, so they show in the inbox again */
-export function unRemind(keys: string[]) {
-  setSnoozes(keys, null);
-  toast('remind gone.');
-  return load(S.view, true);
 }
