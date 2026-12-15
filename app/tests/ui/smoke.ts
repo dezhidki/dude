@@ -1986,6 +1986,39 @@ const STEPS: [string, string, string?, number?][] = [
     '.row',
     0,
   ],
+  // a reply open, then / and a search: the reply stays with its conversation as its draft, whether the search
+  // opens another mail or Esc goes back
+  [
+    'search reply',
+    `__key('g'); __key('i'); return __until(() => !!document.querySelector('.row')).then(() => { ${ROOM}; return __until(() => __S.msgs.length > 0); })`,
+    undefined,
+    0,
+  ],
+  [
+    'search reply write',
+    `__run('reply', { text: 'Plan S.', target: __S.msgs[0].id }); localStorage.setItem('dude:recent', JSON.stringify(['a'])); document.activeElement?.blur(); __key('/'); return __until(() => !!document.querySelector('.recent'))`,
+    undefined,
+    0,
+  ],
+  [
+    'search reply other',
+    `document.querySelector('.recent').click(); return __until(() => [...document.querySelectorAll('.row')].find((r) => !r.textContent.includes('Room booking'))).then((r) => { r.click(); return __until(() => __S.screen === 'thread'); })`,
+    undefined,
+    0,
+  ],
+  [
+    'search reply kept',
+    `document.activeElement?.blur(); __key('Escape'); __key('g'); __key('i'); return __until(() => !!document.querySelector('.row')).then(() => { ${ROOM}; return __until(() => document.querySelector('.draftrow')?.textContent.includes('Plan S.')); })`,
+    undefined,
+    0,
+  ],
+  [
+    'search reply esc',
+    `document.activeElement?.blur(); __key('r'); document.activeElement?.blur(); __key('/'); __key('Escape'); return __until(() => __S.screen === 'thread' && document.querySelector('.draftrow')?.textContent.includes('Plan S.'))`,
+    undefined,
+    0,
+  ],
+  ['search reply clean', `document.activeElement?.blur(); __key('r'); __key('D', { ctrlKey: true, shiftKey: true })`, undefined, 0],
 ];
 
 const HELPERS = `
