@@ -407,6 +407,12 @@ const STEPS: [string, string, string?, number?][] = [
     'day pane left',
     `if (!document.activeElement.matches('.cal-pane [data-ev]')) throw new Error('→ did not go in'); __key('ArrowLeft'); if (document.activeElement.closest('.pane') || document.querySelector('.sidemenu')) throw new Error('← did not go back to the mail')`,
   ],
+  // ↓ and k move too, and Esc goes back to the mail, the pane and the mail as they were
+  ['day pane down', `__key('ArrowRight'); __key('ArrowDown')`],
+  [
+    'day pane k',
+    `const all = [...document.querySelectorAll('.cal-pane [data-ev]')]; if (document.activeElement !== all[1]) throw new Error('↓ did not move'); __key('k'); if (document.activeElement !== all[0]) throw new Error('k did not move'); __key('Escape'); if (document.activeElement.closest('.pane') || __S.screen !== 'list' || !document.querySelector('.cal-pane')) throw new Error('Esc did not go back to the mail')`,
+  ],
   // the sender's other mail beside the list: → then Enter opens one
   ['contact pane', `__key('0')`, '.contact [data-open]', 400],
   ['contact pane go', `return __cmd('Go to Side Pane')`],
@@ -442,12 +448,9 @@ const STEPS: [string, string, string?, number?][] = [
     'week pick next',
     `if (__S.todoSel === __p || document.querySelectorAll('.wk .sel').length !== 1) throw new Error('↓ did not move the pick'); __key('k')`,
   ],
-  [
-    'week pick back',
-    `if (__S.todoSel !== __p) throw new Error('k did not move it back'); __key('Enter')`,
-    '.evform',
-    300,
-  ],
+  ['week pick back', `if (__S.todoSel !== __p) throw new Error('k did not move it back'); __key('j')`],
+  ['week pick up', `if (__S.todoSel === __p) throw new Error('j did not move'); __key('ArrowUp')`],
+  ['week pick open', `if (__S.todoSel !== __p) throw new Error('↑ did not move back'); __key('Enter')`, '.evform', 300],
   [
     'week pick opened',
     `if (!__p.endsWith('|' + __S.eventForm?.id)) throw new Error('opened ' + __S.eventForm?.id); __key('Escape')`,
