@@ -568,7 +568,8 @@ function onKey(e: KeyboardEvent) {
         ArrowDown: () => pickEvent(1),
         k: () => pickEvent(-1),
         ArrowUp: () => pickEvent(-1),
-        Enter: picked && (() => openEvent(picked.ev.id)), // none picked: a focused button's own
+        // a focused button's own Enter stays its own, and a todo typed beside the week stays open
+        Enter: picked && !S.todoForm && tgt.tagName !== 'BUTTON' && (() => openEvent(picked.ev.id)),
         t: calToday,
         T: calToday,
         b: () => eventDialog(),

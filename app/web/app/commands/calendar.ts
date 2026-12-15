@@ -347,7 +347,7 @@ export const CALENDAR = table([
     t: 'Edit Event',
     k: ['Enter'],
     a: ['open event', 'change event'],
-    when: () => (S.screen === 'board' && !!evOf(S.todoSel)) || (S.screen === 'calendar' && !!weekPick()),
+    when: () => (S.screen === 'board' && !!evOf(S.todoSel)) || (S.screen === 'calendar' && !S.todoForm && !!weekPick()),
     inputs: schema({ target: ref('event', 'the event'), ...EV }, ['target']),
     run: (v) => {
       if (!v) {

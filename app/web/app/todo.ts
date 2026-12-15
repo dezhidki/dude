@@ -395,7 +395,10 @@ export const weekPick = () =>
 
 /** j / k on the week: pick the next or previous event, the board's pick (a todo picked there gives the first) */
 export function pickEvent(d: 1 | -1) {
-  S.todoSel = stepCard(weekCards(), S.todoSel, d) ?? S.todoSel;
+  const all = weekCards().flat(),
+    i = all.indexOf(S.todoSel as string);
+  // none picked: the first (K: the last); at the week's ends it stops, as the board's and the side pane's do
+  S.todoSel = all[i < 0 ? (d === 1 ? 0 : all.length - 1) : Math.max(0, Math.min(all.length - 1, i + d))] ?? S.todoSel;
   scrollSel();
 }
 

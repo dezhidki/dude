@@ -480,6 +480,31 @@ const STEPS: [string, string, string?, number?][] = [
     '.wk',
     300,
   ],
+  // the pick stops at the week's ends, as the board's and the side pane's do
+  [
+    'week pick ends',
+    `for (let i = 0; i < 60; i++) __key('k'); const a = __S.todoSel; __key('k'); if (__S.todoSel !== a) throw new Error('k went round'); for (let i = 0; i < 60; i++) __key('j'); const b = __S.todoSel; __key('j'); if (__S.todoSel !== b || a === b) throw new Error('j went round')`,
+  ],
+  // with a pick, Enter on a focused button is the button's, and a todo typed beside the week stays
+  [
+    'week pick button',
+    `window.__d = document.querySelector('.wk-dh span').textContent; document.querySelector('[data-a="wk-next"]').focus(); __enter()`,
+  ],
+  [
+    'week pick button pressed',
+    `if (__S.eventForm || document.querySelector('.wk-dh span').textContent === __d) throw new Error('Enter opened the pick'); __key('-'); document.activeElement.blur(); if (!document.querySelector('.wk .sel')) throw new Error('no pick')`,
+  ],
+  ['week pick todo', `__key('d')`, '[data-todo="title"]', 300],
+  [
+    'week pick todo typed',
+    `__type('[data-todo="title"]', 'Week todo kept'); document.activeElement.blur(); __key('Enter')`,
+    undefined,
+    300,
+  ],
+  [
+    'week pick todo kept',
+    `if (__S.eventForm || __val('[data-todo="title"]') !== 'Week todo kept') throw new Error('todo gone, event ' + __S.eventForm?.id); __click('[data-a="close-todo"]')`,
+  ],
   ['new event', `__key('b')`, '[data-e="title"]', 300],
   ['event when', `__type('[data-e="when"]', 'dec 9 - dec 11')`, '.evparsed', 300],
   [
