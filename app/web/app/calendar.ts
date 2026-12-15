@@ -395,10 +395,7 @@ export async function saveEvent() {
     } catch (e) {
       toast(`change fail: ${errText(e)}`, 8000);
     }
-    change(() => {
-      S.cal.days = new Map();
-    });
-    void ensureCalDay(true);
+    reloadCal();
     return;
   }
   const st = await calStatus();
@@ -609,13 +606,20 @@ export async function deleteEvent(whole = !!S.eventForm?.whole) {
   } catch (e) {
     toast(`delete fail: ${errText(e)}`, 8000);
   }
+  reloadCal();
+}
+
+export const deleteEventSeries = () => deleteEvent(true);
+
+/** the calendar asked again: every day shown is dropped and loads anew */
+function reloadCal() {
   change(() => {
     S.cal.days = new Map();
   });
   void ensureCalDay(true);
 }
 
-export const deleteEventSeries = () => deleteEvent(true);
+const SAID: Record<Answer, string> = { yes: 'going.', maybe: 'maybe.', no: 'not going.' };
 
 export async function answerEvent(ans: Answer) {
   const f = S.eventForm;
@@ -631,11 +635,8 @@ export async function answerEvent(ans: Answer) {
       ans,
       S.account?.name || '',
     );
-    toast(`${{ yes: 'going.', maybe: 'maybe.', no: 'not going.' }[ans]} organizer told.`);
-    change(() => {
-      S.cal.days = new Map();
-    });
-    void ensureCalDay(true);
+    toast(`${SAID[ans]} organizer told.`);
+    reloadCal();
   } catch (e) {
     change(() => {
       f.said = before;
@@ -894,17 +895,11 @@ export async function answerInvite(i: number, ans: Answer) {
   toast('telling…');
   try {
     const r = await B.rsvp(v, ans, S.account?.name || '');
-    toast(
-      { yes: 'going.', maybe: 'maybe.', no: 'not going.' }[ans] +
-        (r && r.via === 'calendar' ? ' calendar updated.' : ' organizer told.'),
-    );
+    toast(SAID[ans] + (r && r.via === 'calendar' ? ' calendar updated.' : ' organizer told.'));
     if (SET().rsvpAndDone && S.open) {
       void act('done', [S.open], true);
     }
-    change(() => {
-      S.cal.days = new Map();
-    });
-    void ensureCalDay(true);
+    reloadCal();
   } catch (e) {
     keep(before);
     toast(`rsvp fail: ${errText(e)}`, 8000);
