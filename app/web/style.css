@@ -31,7 +31,7 @@
   --now: #e5534b;
   /* file types and todo labels: doc, sheet, picture, slides, pdf */
   --hue-0: #1f5fae;
-  --hue-1: #1a7f37;
+  --hue-1: #187a34;
   --hue-2: #7a3fbf;
   --hue-3: #a14e00;
   --hue-4: #b42318;
@@ -193,7 +193,7 @@ textarea {
   text-transform: lowercase;
 }
 .btn-main:hover {
-  filter: brightness(1.08);
+  background: color-mix(in srgb, var(--brand) 88%, var(--text));
 }
 .signin-more {
   font-family: var(--sans);
@@ -609,7 +609,9 @@ textarea {
 .msg-h .macts {
   display: flex;
   gap: 2px;
-  opacity: 0.6;
+}
+.msg-h .macts .ibtn:not(:hover) {
+  color: var(--text-3);
 }
 .msg-h .macts .ibtn {
   width: 22px;
@@ -1931,7 +1933,7 @@ textarea {
   white-space: nowrap;
 }
 .cal-ev.declined {
-  opacity: 0.55;
+  opacity: 0.75;
   text-decoration: line-through;
 }
 
@@ -2634,7 +2636,7 @@ textarea {
   text-transform: lowercase;
 }
 .tb-card.done .tb-meta {
-  opacity: 0.7;
+  color: var(--text-3);
 }
 .tb-meta .ml,
 .tb-meta .pg {
@@ -2729,7 +2731,7 @@ textarea {
   padding: 3px 9px;
 }
 .tb-ev.done {
-  opacity: 0.55;
+  opacity: 0.75;
 }
 .tb-ev.done b {
   text-decoration: line-through;
