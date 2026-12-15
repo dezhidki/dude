@@ -23,6 +23,7 @@ import { Sugg } from './composer.tsx';
 import {
   type CalItem,
   calOpt,
+  chord,
   DAY,
   type EventForm,
   firstOf,
@@ -743,7 +744,7 @@ const EvBtns = () => (
             delete
           </button>
         ) : null}
-        <span>{`${MOD}+Enter · Esc`}</span>
+        <span>{`${chord([MOD, 'Enter'])} · Esc`}</span>
       </div>
     )}
   </>

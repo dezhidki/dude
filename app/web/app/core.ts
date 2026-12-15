@@ -269,6 +269,14 @@ export const setBackend = (b: Backend) => {
 
 export const DESKTOP = !!window.mail;
 export const MOD = /Mac|iPhone|iPad/.test(navigator.platform) ? '⌘' : 'Ctrl';
+/** a key as the OS writes it: on a Mac, Shift and Ctrl are ⇧ and ⌃ */
+export const glyph = (k: string) => (MOD === '⌘' ? (({ Shift: '⇧', Ctrl: '⌃' } as Record<string, string>)[k] ?? k) : k);
+/** a chord as the OS writes it: Ctrl+Shift+M, and on a Mac ⌘⇧M (a key after a key keeps its +, as G+D) */
+export const chord = (k: readonly string[]) =>
+  k
+    .map(glyph)
+    .join('+')
+    .replace(/([⌘⇧⌃])\+/g, '$1');
 
 /** render.tsx's redraws, handed over as it loads: core sits below every screen, so it imports none */
 export const redraws = { render: () => {}, renderLayer: () => {} };

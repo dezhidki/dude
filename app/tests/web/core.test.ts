@@ -10,7 +10,7 @@ Object.assign(globalThis, {
 fakeModules({
   '../demo.ts': 'export const DemoBackend = {};',
 });
-const { firstOf, listDate } = await import('../../web/app/core.ts');
+const { chord, firstOf, listDate, MOD } = await import('../../web/app/core.ts');
 
 // a sender's first name, as the board, the palette and {first_name} show it
 for (const [name, address, first] of [
@@ -38,4 +38,14 @@ for (let round = 0; round < 3; round++) {
   best = Math.min(best, ((performance.now() - start) / 5000) * 1000);
 }
 assert.ok(best < 10, `a list date takes ${best.toFixed(1)} µs`);
+// a chord as the OS writes it: Ctrl+Shift+M, and on a Mac Apple's glyphs, ⌘⇧M (a key after a key keeps its +)
+assert.strictEqual(chord([MOD, 'Shift', 'M']), 'Ctrl+Shift+M');
+Object.defineProperty(globalThis, 'navigator', { value: { platform: 'MacIntel' }, configurable: true });
+const mac: typeof import('../../web/app/core.ts') = await import(
+  new URL('../../web/app/core.ts?mac', import.meta.url).href
+);
+assert.strictEqual(mac.chord([mac.MOD, 'Shift', 'M']), '⌘⇧M');
+assert.strictEqual(mac.chord(['Ctrl', 'Shift', 'Tab']), '⌃⇧Tab');
+assert.strictEqual(mac.chord(['G', 'D']), 'G+D');
+
 console.log(`core ok (a list date ${best.toFixed(1)} µs)`);

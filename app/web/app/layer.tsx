@@ -4,13 +4,13 @@
 import { For, onSettled, Show } from 'solid-js';
 import type { Row as PaletteRow } from './commands/command.ts';
 import { keyRow, SHEET, tip } from './commands.ts';
-import { change, layer, M, type Overlay, on, type PickerMode, S, toasts } from './core.ts';
+import { change, glyph, layer, M, type Overlay, on, type PickerMode, S, toasts } from './core.ts';
 import { press } from './events.ts';
 import { ic } from './icons.tsx';
 import { PICKERS, paletteItems } from './palette.ts';
 
 export const Keys = (props: { k?: readonly string[] }) => (
-  <For each={props.k || []}>{(x) => <span class="key">{x}</span>}</For>
+  <For each={props.k || []}>{(x) => <span class="key">{glyph(x)}</span>}</For>
 );
 
 // ---------- toasts (#toast) ----------

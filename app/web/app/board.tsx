@@ -7,7 +7,7 @@ import { evCard, HUES, labelChoices, normLabel, type Todo } from '../todos.ts';
 import { addDays, dayKey, keyDay } from '../when.ts';
 import { openEvent } from './calendar.ts';
 import { tip } from './commands.ts';
-import { type CalItem, firstOf, fmtTime, MOD, nameOf, now, on, root, S, type TodoForm } from './core.ts';
+import { type CalItem, chord, firstOf, fmtTime, MOD, nameOf, now, on, root, S, type TodoForm } from './core.ts';
 import { press } from './events.ts';
 import { ic } from './icons.tsx';
 import {
@@ -492,7 +492,7 @@ export function TodoPane() {
             delete
           </button>
         ) : null}
-        <span>{`${MOD}+Enter · Esc`}</span>
+        <span>{`${chord([MOD, 'Enter'])} · Esc`}</span>
       </div>
     </aside>
   );

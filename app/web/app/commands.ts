@@ -9,7 +9,7 @@ import type { Command, Row } from './commands/command.ts';
 import { COMPOSE } from './commands/compose.ts';
 import { MAIL } from './commands/mail.ts';
 import { TODO } from './commands/todo.ts';
-import { B, change, DESKTOP, MOD, S } from './core.ts';
+import { B, change, chord, DESKTOP, MOD, S } from './core.ts';
 
 export const COMMANDS: readonly Command[] = [...MAIL, ...COMPOSE, ...CALENDAR, ...TODO, ...APP];
 type OwnId<C> = C extends { id: infer I } ? (string extends I ? never : I) : never;
@@ -123,7 +123,7 @@ export const keyRow = (id: string) => (COMMANDS.find((c) => c.id === id) ?? KEYS
 /** a button's tooltip from the table: the name and its key, as `Mark Done (E)` */
 export function tip(id: CommandId | KeyId): string {
   const r = keyRow(id);
-  return r.k ? `${r.t} (${r.k.join('+')})` : r.t;
+  return r.k ? `${r.t} (${chord(r.k)})` : r.t;
 }
 
 /** the keys sheet (?): its groups, each a list of ids from COMMANDS and KEYS */
@@ -204,6 +204,6 @@ if (!DESKTOP) {
         marked: !!c.marked,
         target: (c.inputs?.properties.target as { ref?: string } | undefined)?.ref ?? null,
       })),
-    __keys: () => [...COMMANDS, ...KEYS].flatMap((r) => (r.k ? [{ t: r.t, k: r.k.join('+') }] : [])),
+    __keys: () => [...COMMANDS, ...KEYS].flatMap((r) => (r.k ? [{ t: r.t, k: chord(r.k) }] : [])),
   });
 }
