@@ -2006,7 +2006,7 @@ const STEPS: [string, string, string?, number?][] = [
   ],
   [
     'search reply write',
-    `__run('reply', { text: 'Plan S.', target: __S.msgs[0].id }); localStorage.setItem('dude:recent', JSON.stringify(['a'])); document.activeElement?.blur(); __key('/'); return __until(() => !!document.querySelector('.recent'))`,
+    `__run('reply', { text: 'Plan S.', target: __S.msgs[0].id }); localStorage.setItem('dude:recent:' + __S.account.email, JSON.stringify(['a'])); document.activeElement?.blur(); __key('/'); return __until(() => !!document.querySelector('.recent'))`,
     undefined,
     0,
   ],

@@ -4,7 +4,7 @@ import { onSettled } from 'solid-js';
 import type { Action } from '../api.ts';
 import { errText } from '../errors.ts';
 import { goto } from './commands.ts';
-import { leaveCompose, stashReply } from './compose.ts';
+import { leaveCompose, meAddr, stashReply } from './compose.ts';
 import { B, type Conv, change, LS, M, type Mail1, minus, plus, root, S, toast } from './core.ts';
 import { allSplits, current, load, readIndex, snoozes, visible } from './data.ts';
 import { searchSuggest } from './people.ts';
@@ -191,12 +191,15 @@ export function openSearch() {
   });
 }
 
+/** the account's last searches, newest first */
+export const recentSearches = () => LS.get<string[]>(`recent:${meAddr()}`, []);
+
 export function runSearch(text: string) {
   const q = text.trim();
   if (!q) {
     return;
   }
-  LS.set('recent', [q, ...LS.get<string[]>('recent', []).filter((x) => x !== q)].slice(0, 8));
+  LS.set(`recent:${meAddr()}`, [q, ...recentSearches().filter((x) => x !== q)].slice(0, 8));
   S.search = { q };
   S.screen = 'list';
   void load('search');

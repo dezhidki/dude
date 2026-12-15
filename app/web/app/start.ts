@@ -18,6 +18,13 @@ let pollReady = false;
 let polling = false,
   pollAgain = false;
 
+/** signed out: the next account's mail is new to it (its first check notifies none), and a check of the last one's
+ * still on its way (it never answers) holds up none of its own */
+export function forgetPolls() {
+  seenMail.clear();
+  pollReady = polling = pollAgain = false;
+}
+
 async function poll() {
   const mail = window.mail;
   if (B.demo || !S.account || !mail) {
@@ -96,9 +103,9 @@ let pollTimer: ReturnType<typeof setTimeout> | undefined;
 export function schedulePoll() {
   clearTimeout(pollTimer);
   pollTimer = setTimeout(
-    async () => {
-      await poll();
-      schedulePoll();
+    () => {
+      schedulePoll(); // not after poll(): a check cut off by a sign-out never ends
+      void poll();
     },
     (SET().pollSeconds || 60) * 1000,
   );

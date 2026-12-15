@@ -7,7 +7,7 @@ import { createMemo, createRenderEffect, createSignal, For, onCleanup, onSettled
 import type { Answer, Invite as Inv, Person } from '../api.ts';
 import { type Ed, mountEditor, nl } from '../editor.ts';
 import { dayWord } from '../todos.ts';
-import { runSearch } from './actions.ts';
+import { recentSearches, runSearch } from './actions.ts';
 import { Board, TodoPane } from './board.tsx';
 import { answerInvite, ensureCalDay, formDay, invOf, meetingOf, readInvites, rsvpOf } from './calendar.ts';
 import { ensureFolders, goto, gotoFolder, MOD, type Row as PaletteRow, paletteItems } from './commands.ts';
@@ -23,7 +23,6 @@ import {
   fmtTime,
   groupOf,
   keyOf,
-  LS,
   layer,
   linkify,
   listDate,
@@ -573,8 +572,8 @@ const SearchPage = () => (
       </button>
     </header>
     <div class="list">
-      {LS.get('recent', []).length ? (
-        <For each={LS.get('recent', [])}>
+      {recentSearches().length ? (
+        <For each={recentSearches()}>
           {(q) => (
             <div class="recent" data-recent={q} onClick={on(() => runSearch(q))}>
               {q}

@@ -1966,6 +1966,12 @@ export function selectAll(fromHere: boolean) {
 
 let foldersLoading: Promise<void> | null = null;
 
+/** signed out: the next account asks for its own folders, even while the last one's ask never answers */
+export function forgetFolders() {
+  S.folders = null;
+  foldersLoading = null;
+}
+
 /** your own folders, asked for once at a time; a failed ask leaves them unknown, so the next need asks again */
 export function ensureFolders(): Promise<void> {
   if (S.folders) {

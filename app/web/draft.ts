@@ -25,22 +25,26 @@ export const unsure = (c: Held) => !c.draftUid || !!c.unsaved || !!c.saving;
 
 /** why a kept mail is kept, least pressing first (C gives the most pressing first), and what the next start says */
 const WHY = {
-  sched: 'scheduled mail kept as draft. check account. ',
+  sched: 'old scheduled mail not sent. kept as draft. ',
   out: 'not sent: you signed out before it went. ',
   quit: 'not sent: you quit before it went. ',
+  fail: 'not sent: failed after you signed out. ',
   maybe: 'maybe not sent. check Sent. ',
 };
 const rank = (x: { why?: keyof typeof WHY }) => (x.why ? Object.keys(WHY).indexOf(x.why) + 1 : 0);
 
 /** a mail kept for its account's next start. why: a send the quit or sign-out stopped in its undo wait, a scheduled mail
- * from before they were kept per account, or a send on the wire when the app went. lost: files left out to fit */
+ * from before they were kept per account, a send that failed after the sign-out, or one on the wire when the app went.
+ * lost: files left out to fit */
 export type Kept<C> = { c: C; why?: keyof typeof WHY; lost?: string[] };
-/** a send on its way, in the account's outbox from just before it goes: id its Message-ID, ok once the server took it */
+/** a send on its way, in the account's outbox from Send on: id its Message-ID, ok once the server took it */
 export type Outgoing<C> = Kept<C> & { id: string; ok?: true };
 
 /** At the account's next start: what comes back for C (the last first), and the sends that went, whose copies leave
  * Drafts. drafts and sent hold the uids, draft keys and Message-IDs there; null when not known (offline). A kept mail
- * the server had (its copy was in Drafts) and whose copy has gone went elsewhere: sent from the phone, or deleted */
+ * the server had (its copy was in Drafts) and whose copy has gone went elsewhere: sent from the phone, or deleted. That
+ * holds for one open at the quit too, whose last save was on its way or failed: a save adds its new copy before it
+ * deletes the old one, so some copy has the uid or the key */
 export function sortKept<C extends Held>(
   kept: Kept<C>[],
   out: Outgoing<C>[],
@@ -49,8 +53,8 @@ export function sortKept<C extends Held>(
 ) {
   const went = out.filter((x) => x.ok || sent?.has(x.id));
   const back: Kept<C>[] = [
-    ...kept.filter(({ c }) => unsure(c) || !drafts || drafts.has(c.draftUid) || drafts.has(c.draftKey)),
-    ...out.filter((x) => !went.includes(x)).map((x) => ({ ...x, why: 'maybe' as const })),
+    ...kept.filter(({ c }) => !c.draftUid || !drafts || drafts.has(c.draftUid) || drafts.has(c.draftKey)),
+    ...out.filter((x) => !went.includes(x)).map((x) => ({ ...x, why: x.why ?? ('maybe' as const) })),
   ];
   return { back: back.sort((a, b) => rank(a) - rank(b)), went };
 }

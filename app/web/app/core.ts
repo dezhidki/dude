@@ -231,7 +231,7 @@ export interface State {
 /** a step Z takes back: a triage action, a send still waiting, a reminder, or the todos before a change */
 export type Undo =
   | { action: Action | undefined; threads: Conv[]; reload: boolean }
-  | { send: ReturnType<typeof setTimeout>; stop: (said: string) => ToastMsg; c: Composer }
+  | { send: ReturnType<typeof setTimeout>; stop: (said: string) => ToastMsg; c: Composer; id: string }
   | { snooze: string[] }
   | { todos: Todo[] };
 
@@ -244,9 +244,39 @@ const bridge = (m: Mail): Backend =>
       (...a: unknown[]) => f(...a.map((x) => snapshot(x))),
     ]),
   ) as unknown as Backend;
-export let B: Backend = window.mail ? bridge(window.mail) : DemoBackend;
+
+/** the signed-in account's time: a quit or sign-out ends it (keepForLater), and a new one starts */
+export let era = 0;
+export const endEra = () => {
+  era++;
+};
+/** an answer that never comes: a new one each time, so what waits on it can be collected */
+const never = () => new Promise<never>(() => {});
+/** b, but the answer to a call asked in an era that has ended never comes. So nothing of an account that went (its
+ * list, a mail, an error, an undo step) reaches the next one, and none of it runs while the page goes. Only send
+ * answers still: go() and sendDue mark the outbox by it. A Proxy, so what the smoke test sets on B lands on b */
+const guard = (b: Backend): Backend =>
+  new Proxy(b, {
+    get(t, k) {
+      const f: unknown = Reflect.get(t, k);
+      if (typeof f !== 'function' || k === 'send') {
+        return f;
+      }
+      return (...a: unknown[]) => {
+        const at = era,
+          r = f.apply(t, a);
+        return typeof r?.then === 'function'
+          ? r.then(
+              (v: unknown) => (era === at ? v : never()),
+              (e: unknown) => (era === at ? Promise.reject(e) : never()),
+            )
+          : r;
+      };
+    },
+  });
+export let B: Backend = guard(window.mail ? bridge(window.mail) : DemoBackend);
 export const setBackend = (b: Backend) => {
-  B = b === window.mail ? bridge(window.mail) : b;
+  B = guard(b === window.mail ? bridge(window.mail) : b);
 };
 
 export const DESKTOP = !!window.mail;
@@ -404,6 +434,7 @@ export interface Mem {
   cache: Record<string, Conv[]>;
   tcache: Map<string, Mail1[]>;
   sentIn: Record<string, Mail1[]>;
+  sentDrafts: Set<number | string>;
 }
 export const M: Mem = {
   back: null, // where Esc goes from search / compose / settings
@@ -420,6 +451,7 @@ export const M: Mem = {
   cache: {}, // folder lists
   tcache: new Map(), // conversations read ahead
   sentIn: {}, // your replies, until the server has them
+  sentDrafts: new Set(), // the uids and keys of the drafts you sent: a copy of one is no draft, even if it shows up late
 };
 
 document.documentElement.classList.toggle('carbon', LS.get('theme', 'carbon') === 'carbon');

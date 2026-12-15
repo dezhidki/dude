@@ -783,6 +783,16 @@ export function rsvpOf(v: Invite): Answer | '' {
 }
 
 const meetings = new Map<string, Invite | 'busy' | 'fail'>(); // Outlook item id -> invitation read from the calendar
+
+/** signed out: none of the account's calendar stays, nor a read of it still on its way (it never answers); inside change() */
+export function forgetCalendar() {
+  meetings.clear();
+  S.cal.days = new Map();
+  S.cal.loading = new Set();
+  S.cal.status = null;
+  S.cal.error = null;
+}
+
 export const meetingOf = (id: string | undefined) => {
   ticks(); // filled in outside the store
   return meetings.get(id as string);

@@ -165,9 +165,12 @@ export function tidyDrafts(t: Conv, list: Mail1[]): Mail1[] {
   if (composing) {
     return real;
   }
-  const held = new Set(
-    [S.composer, S.replyDrafts.get(keyOf(t)), ...M.drafts].flatMap((c) => [c?.draftUid, c?.draftKey]).filter(Boolean),
-  );
+  const held = new Set([
+    ...[S.composer, S.replyDrafts.get(keyOf(t)), ...M.drafts]
+      .flatMap((c) => [c?.draftUid, c?.draftKey])
+      .filter(Boolean),
+    ...M.sentDrafts,
+  ]);
   const drafts = list.filter((m) => m.draft && (m.local || !(held.has(m.uid) || held.has(draftKeyOf(m.messageId)))));
   drafts.sort((a, b) => (b.local ? 1 : 0) - (a.local ? 1 : 0) || b.date - a.date);
   const keep = drafts[0];

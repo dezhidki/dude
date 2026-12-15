@@ -20,6 +20,13 @@ let contactList: Contact[] | null = null,
 /** the rooms' free/busy answers, by `address|start|end` */
 const roomFree = new Map<string, 'free' | 'busy'>();
 
+/** signed out: the next account asks for its own contacts and rooms, even while the last one's ask never answers */
+export function forgetPeople() {
+  contactList = null;
+  contactsAsked = false;
+  roomsAsked = null;
+}
+
 export function loadContacts() {
   if (contactsAsked || !B.contacts) {
     return;

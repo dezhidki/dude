@@ -10,6 +10,8 @@ import { quoteTail } from '../quote.ts';
 import { keptList, replyRecipients, rtaOf, rtaReplyTo } from '../reply.ts';
 import { parseWhen } from '../when.ts';
 import { act, targets } from './actions.ts';
+import { forgetCalendar } from './calendar.ts';
+import { forgetFolders } from './commands.ts';
 import {
   addrList,
   B,
@@ -17,6 +19,8 @@ import {
   type Conv,
   change,
   DAY,
+  endEra,
+  era,
   fullDate,
   keyOf,
   LS,
@@ -34,9 +38,11 @@ import {
   type ToastMsg,
   toast,
 } from './core.ts';
-import { learnMyName, snoozes, visible } from './data.ts';
+import { learnMyName, prefetch, snoozes, visible } from './data.ts';
+import { forgetPeople } from './people.ts';
 import { openCmd, render, renderLayer } from './render.tsx';
 import { SET, sigBlock } from './settings.tsx';
+import { forgetPolls } from './start.ts';
 import { closeThread, lastRealIndex, refetchSent } from './thread.ts';
 
 export const meAddr = () => (S.account?.email || '').toLowerCase();
@@ -192,7 +198,6 @@ async function saveDraftNow(c: Composer | null) {
     c.savedAt = Date.now();
     c.draftKey ||= Math.random().toString(36).slice(2, 10);
   });
-  const me = meAddr();
   try {
     const r = await B.saveDraft({
       to: c.to,
@@ -207,9 +212,6 @@ async function saveDraftNow(c: Composer | null) {
       messageId: newMessageId(`draft.${c.draftKey}.`),
       replaceUid: c.draftUid,
     });
-    if (meAddr() !== me) {
-      return; // signed out meanwhile: its uid means nothing to the account here now
-    }
     change(() => {
       c.unsaved = false;
       if (c.sent || c.discarded) {
@@ -430,7 +432,15 @@ export function sendComposer(done?: boolean) {
   c.sent = true;
   clearTimeout(draftTimer);
   unkeep(c);
-  const draft = c;
+  for (const x of [c.draftUid, c.draftKey]) {
+    if (x) {
+      M.sentDrafts.add(x);
+    }
+  }
+  const draft = c,
+    me = meAddr();
+  // in the outbox from now, not only once it goes: a page that crashes in the undo wait leaves it for the next start
+  outbox(me, (l) => [...l, { c: draft, id: messageId }]);
   const inThread = S.screen === 'thread' && S.open && c.mode !== 'new' ? S.open : null;
   const parse = (list: unknown): Person[] =>
     splitList(list).map((x) => {
@@ -495,22 +505,22 @@ export function sendComposer(done?: boolean) {
   };
   /** it didn't go out (failed, or Z): dude's copy goes, the reply or mail goes back. `said` and where it went */
   const stop = (said: string) => {
+    outbox(me, (l) => l.filter((x) => x.id !== messageId));
     unshow();
     return keepUnsent(draft, inThread, said);
   };
   const go = async () => {
     clearTimeout(timer);
     M.undo = M.undo.filter((u) => !('send' in u) || u.send !== timer);
-    const at = epoch,
-      me = meAddr();
-    outbox(me, (l) => [...l, { c: draft, id: messageId }]); // first: a quit that cuts the send short finds it at the next start
+    const at = era;
     try {
       await B.send(msg);
     } catch (e) {
-      if (epoch !== at) {
-        return; // quit or signed out meanwhile: its outbox entry tells the account's next start
+      if (era !== at) {
+        // signed out meanwhile: the account's next start says it didn't go, and C gives it
+        outbox(me, (l) => l.map((x) => (x.id === messageId ? { ...x, why: 'fail' } : x)));
+        return;
       }
-      outbox(me, (l) => l.filter((x) => x.id !== messageId));
       const why = errText(e),
         login = /SIGNIN_NEEDED/.test(why); // toast() would say nothing but the bar: this toast says where the mail went
       change(() => {
@@ -523,7 +533,7 @@ export function sendComposer(done?: boolean) {
       return;
     }
     outbox(me, (l) => l.map((x) => (x.id === messageId ? { ...x, ok: true } : x)));
-    if (epoch !== at) {
+    if (era !== at) {
       return; // its copies leave Drafts at the account's next start
     }
     if (mine) {
@@ -548,7 +558,7 @@ export function sendComposer(done?: boolean) {
     }
   };
   const timer = setTimeout(go, SET().undoSeconds * 1000);
-  M.undo.push({ send: timer, stop, c: draft });
+  M.undo.push({ send: timer, stop, c: draft, id: messageId });
   if (SET().undoSeconds) {
     toast(['sending… ', 'Z', ' undo'], SET().undoSeconds * 1000);
   }
@@ -578,9 +588,6 @@ function keepUnsent(draft: Composer, inThread: Conv | null, said: string): Toast
   return [`${said} draft kept. `, 'C', ' resume.'];
 }
 
-/** bumped when a quit or sign-out hands the account's mails to localStorage: a send or check that settles after that
- * leaves the rest to the account's next start */
-let epoch = 0;
 /** what keptBack is still checking: a quit or sign-out meanwhile keeps it again */
 let checking: Kept<Composer>[] = [];
 
@@ -594,18 +601,19 @@ const outbox = (me: string, f: (l: Outgoing<Composer>[]) => Outgoing<Composer>[]
 /** Quitting or signing out, all at once (a quit gives no time to wait): a send waiting out its undo stops and does not
  * go, what's being written is kept, and each mail the server may lack (a send that stopped, one never saved or whose last
  * save failed or is on its way) is kept here for this account's next start (keptBack). The rest is in Drafts, and a
- * send on the wire is in the outbox already */
+ * send on the wire is in the outbox already. Then the account's era ends: no answer to what it asked comes now, the
+ * saves started here included */
 export function keepForLater(why: 'quit' | 'out') {
   if (!S.account) {
     return;
   }
-  epoch++;
   const stopped = M.undo.flatMap((u) => ('send' in u ? [u] : [])),
     open = S.composer; // read here: a write to the store inside a caller's change() shows only after it
   for (const u of stopped) {
     clearTimeout(u.send);
   }
   M.undo = M.undo.filter((u) => !('send' in u));
+  outbox(meAddr(), (l) => l.filter((x) => !stopped.some((u) => u.id === x.id))); // kept below, with why
   change(() => {
     if (S.screen === 'compose') {
       leaveCompose();
@@ -622,6 +630,7 @@ export function keepForLater(why: 'quit' | 'out') {
     ...[...held].filter(unsure).map((c) => ({ c })),
     ...stopped.map((u) => ({ c: u.c, why })),
   ]);
+  endEra();
 }
 
 /** a scheduled mail as a mail to write again */
@@ -644,7 +653,6 @@ export const scheduledDraft = (m: OutMsg): Composer => ({
  * account: each is kept as a draft, not scheduled */
 export async function keptBack() {
   const me = meAddr(),
-    at = epoch,
     k = `kept:${me}`,
     old = LS.get<Scheduled[]>('scheduled', []);
   if (old.length) {
@@ -668,7 +676,7 @@ export async function keptBack() {
   const [drafts, sent] = await Promise.all([
     ids(
       'drafts',
-      kept.some((x) => !unsure(x.c)),
+      kept.some((x) => x.c.draftUid),
       (t) => [t.uid, ...(t.uids || []), draftKeyOf(t.messageId), draftKeyOf(t.key)],
     ),
     ids(
@@ -677,10 +685,7 @@ export async function keptBack() {
       (t) => [t.messageId, t.key],
     ),
   ]);
-  if (epoch !== at) {
-    return; // quit or signed out meanwhile: kept again for the next start
-  }
-  checking = [];
+  checking = []; // never got to if a quit or sign-out came first: it ended the era, and kept the list again
   LS.del(k);
   const { back, went } = sortKept(kept, out, drafts, sent);
   const gave = out.filter((x) => !went.includes(x)).map((x) => x.id);
@@ -701,8 +706,9 @@ export async function keptBack() {
   toast([keptSaid(back), 'C', ' resume.']);
 }
 
-/** signed out: what was kept is for that account alone (keepForLater kept it), so none of it, nor a save of it still on
- * its way, reaches the next one; nor does its list, the conversation open or its calendar, not even for a moment */
+/** signed out: what was kept is for that account alone (keepForLater kept it), so none of it reaches the next one; nor
+ * does its list, the conversation open, its folders, contacts, calendar or login bar, not even for a moment. Its era
+ * ended in keepForLater: nothing it asked answers now, so whatever waited for an answer waits no more */
 export function forget() {
   clearTimeout(draftTimer);
   checking = [];
@@ -721,6 +727,9 @@ export function forget() {
   M.cache = {};
   M.tcache.clear();
   M.sentIn = {};
+  M.sentDrafts.clear();
+  M.checking = false;
+  prefetch(undefined); // one about to go would ask for the last account's conversation
   S.composer = null;
   S.replyDrafts = new Map();
   S.threads = [];
@@ -728,7 +737,12 @@ export function forget() {
   S.msgs = [];
   S.expanded = new Set();
   S.search = null;
-  S.cal.days = new Map();
+  S.eventForm = null;
+  S.authNeeded = null;
+  forgetCalendar();
+  forgetFolders();
+  forgetPeople();
+  forgetPolls();
 }
 
 // Send later: kept here for its account alone, and sent by the app when it's due (the app has to be open then, on that account).
@@ -778,26 +792,31 @@ export function sendLater(at: number) {
   toast(`send ${whenLabel(at)}.`);
 }
 
+/** What's due goes, one at a time. Each leaves the list only as it goes, into the outbox: a quit then finds it at the
+ * account's next start, and the rest wait in the list. A quit or sign-out stops the run */
 export async function sendDue() {
-  const now = Date.now(),
-    k = schedKey(),
-    list = scheduled(),
-    due = list.filter((x) => x.at <= now),
-    back = (d: Scheduled) => LS.set(k, [...LS.get<Scheduled[]>(k, []), d]); // to its account's list, whoever is in now
-  if (!due.length) {
-    return;
-  }
-  setScheduled(list.filter((x) => x.at > now));
-  for (const d of due) {
-    if (schedKey() !== k) {
-      back(d); // signed out meanwhile: it waits for its account
-      continue;
+  const at = era,
+    me = meAddr(),
+    k = schedKey();
+  for (;;) {
+    const list = scheduled(),
+      d = list.find((x) => x.at <= Date.now());
+    if (!d || era !== at) {
+      return;
     }
+    const id = newMessageId('');
+    setScheduled(list.filter((x) => x !== d));
+    outbox(me, (l) => [...l, { c: scheduledDraft(d.msg), id }]);
     try {
-      await B.send(d.msg);
-      toast('scheduled mail sent.');
+      await B.send({ ...d.msg, messageId: id });
     } catch {
-      back(d);
+      LS.set(k, [...LS.get<Scheduled[]>(k, []), d]); // back on its account's list, whoever is in now: tried again later
+      return;
+    } finally {
+      outbox(me, (l) => l.filter((x) => x.id !== id));
+    }
+    if (era === at) {
+      toast('scheduled mail sent.');
     }
   }
 }
