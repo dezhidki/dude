@@ -2079,6 +2079,54 @@ const STEPS: [string, string, string?, number?][] = [
     undefined,
     0,
   ],
+  // Sign Out: what's kept (a mail for C, a conversation's reply) stays with its account. The next account's C gives none
+  // of it, its conversations show no draft of it, and no save or delete of it reaches that account. Signed in again,
+  // the first account gets them back
+  [
+    'sign out',
+    `__drafts.clear(); window.__me = __S.account.email; window.__wrong = []; const save = __B.saveDraft, del = __B.deleteDraft; __B.saveDraft = (m) => { if (__S.account?.email !== __me) __wrong.push('save ' + m.text); return save(m); }; __B.deleteDraft = (u, k) => { if (__S.account?.email !== __me) __wrong.push('delete ' + u); return del(u, k); }; document.activeElement?.blur(); __key('Escape'); __key('g'); __key('i'); return __until(() => !!document.querySelector('.row')).then(() => { __run('compose', { to: ['maya.lindqvist@example.edu'], subject: 'Mail K', text: 'Mail K.' }); document.activeElement?.blur(); __key('Escape'); ${ROOM}; return __until(() => __S.open?.subject.includes('Room booking') && __S.msgs.length > 0); }).then(() => { __run('reply', { text: 'Plan K.', target: __S.msgs[0].id }); document.activeElement?.blur(); __key('Escape'); return __until(() => __drafts.size === 2); }).then(() => { window.__acc = __B.accounts; __B.accounts = async () => [{ ...(await __acc.call(__B))[0], email: 'other@example.edu' }]; return __run('sign-out'); }).then(() => { return __until(() => !!document.querySelector('[data-a="start"]')).then(() => { __click('[data-a="start"]'); return __until(() => !!document.querySelector('[data-a="demo"]')); }).then(() => __click('[data-a="demo"]')); }).then(() => __until(() => __S.account?.email === 'other@example.edu' && !!document.querySelector('.row')))`,
+    undefined,
+    0,
+  ],
+  [
+    'sign out none',
+    `__key('c'); const v = __val('[data-c="text"]') || ''; document.activeElement?.blur(); __key('Escape'); if (/Mail K|Plan K/.test(v)) throw new Error('C gave the other account its ' + v); ${ROOM}; return __until(() => __S.open?.subject.includes('Room booking') && !!document.querySelector('.msg')).then(() => { const d = [...document.querySelectorAll('.draftrow')].map((r) => r.textContent); if (d.length) throw new Error('draft rows: ' + d); if (__drafts.size !== 2) throw new Error('Drafts: ' + ${IN_DRAFTS}); if (__wrong.length) throw new Error('to other@example.edu: ' + __wrong); })`,
+    undefined,
+    0,
+  ],
+  [
+    'sign out back',
+    `document.activeElement?.blur(); __key('Escape'); __B.accounts = __acc; return __run('sign-out').then(() => { return __until(() => !!document.querySelector('[data-a="start"]')).then(() => { __click('[data-a="start"]'); return __until(() => !!document.querySelector('[data-a="demo"]')); }).then(() => __click('[data-a="demo"]')); }).then(() => __until(() => __S.account?.email === __me && !!document.querySelector('.row'))).then(() => { __key('c'); const v = __val('[data-c="text"]') || ''; __key('D', { ctrlKey: true, shiftKey: true }); if (!v.startsWith('Mail K.')) throw new Error('C gave: ' + v); ${ROOM}; return __until(() => __S.open?.subject.includes('Room booking') && document.querySelector('.draftrow')?.textContent.includes('Plan K.')); }).then(() => { document.activeElement?.blur(); __key('r'); __key('D', { ctrlKey: true, shiftKey: true }); if (__wrong.length) throw new Error('to other@example.edu: ' + __wrong); })`,
+    undefined,
+    0,
+  ],
+  // quit while a send waits out its undo: it goes at once, and the quit waits for it
+  [
+    'quit send',
+    `if (!window.__quit) throw new Error('nothing runs at quit'); document.activeElement?.blur(); __key('Escape'); window.__sent = []; const send = __B.send; __B.send = (m) => (__sent.push(m.text.split('\\n')[0]), send.call(__B, m)); const set = localStorage.getItem('dude:settings'); localStorage.setItem('dude:settings', JSON.stringify({ ...JSON.parse(set), undoSeconds: 60 })); __run('compose', { to: ['maya.lindqvist@example.edu'], subject: 'Mail Q', text: 'Mail Q.' }); __run('send'); localStorage.setItem('dude:settings', set); if (__sent.length) throw new Error('sent before the quit'); return __quit().then(() => { if (__sent.join() !== 'Mail Q.') throw new Error('sent: ' + __sent); })`,
+    undefined,
+    0,
+  ],
+  // a send that can't go at the quit, and a mail kept for C: both come back at the next start, with word of the one not sent
+  [
+    'quit kept',
+    `__B.send = async () => { throw new Error('no network'); }; __run('compose', { to: ['maya.lindqvist@example.edu'], subject: 'Mail K2', text: 'Mail K2.' }); document.activeElement?.blur(); __key('Escape'); const set = localStorage.getItem('dude:settings'); localStorage.setItem('dude:settings', JSON.stringify({ ...JSON.parse(set), undoSeconds: 60 })); __run('compose', { to: ['maya.lindqvist@example.edu'], subject: 'Mail R', text: 'Mail R.' }); __run('send'); localStorage.setItem('dude:settings', set); return __quit()`,
+    undefined,
+    0,
+  ],
+  ['quit gone', 'location.reload()', undefined, 0],
+  [
+    'quit back',
+    `return __until(() => !!document.querySelector('[data-a="start"]')).then(() => { __click('[data-a="start"]'); return __until(() => !!document.querySelector('[data-a="demo"]')); }).then(() => { __click('[data-a="demo"]'); return __until(() => __toast() === 'not sent last time. draft kept. C resume.'); })`,
+    undefined,
+    0,
+  ],
+  [
+    'quit back mails',
+    `__key('c'); const a = __val('[data-c="text"]') || ''; document.activeElement?.blur(); __key('Escape'); __key('c'); const b = __val('[data-c="text"]') || ''; __key('D', { ctrlKey: true, shiftKey: true }); __key('c'); __key('D', { ctrlKey: true, shiftKey: true }); if (!a.startsWith('Mail R.') || !b.startsWith('Mail K2.')) throw new Error('C gave: ' + a.split('\\n')[0] + ', then: ' + b.split('\\n')[0]);`,
+    undefined,
+    0,
+  ],
 ];
 
 const HELPERS = `
@@ -2212,8 +2260,13 @@ async function run() {
   await w.webContents.executeJavaScript(`${HELPERS}; 0`); // 0: a value that can come back
   for (const [name, js, expect, wait = 250] of STEPS) {
     step = name;
+    const reload = js === 'location.reload()' && new Promise((r) => w.webContents.once('did-finish-load', r));
     try {
       await w.webContents.executeJavaScript(`(() => { ${js}; })()`);
+      if (reload) {
+        await reload;
+        await w.webContents.executeJavaScript(`${HELPERS}; 0`); // a new page: the helpers again
+      }
     } catch (e) {
       problems.push(`${name}: ${(e as Error).message}`);
     }
