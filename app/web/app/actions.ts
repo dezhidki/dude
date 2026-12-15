@@ -132,7 +132,7 @@ export async function undo() {
     return toast('nothing undo.');
   }
   if ('snooze' in u) {
-    return unRemind(u.snooze, (k) => k);
+    return unRemind(u.snooze);
   }
   if ('todos' in u) {
     LS.set('todos', u.todos);

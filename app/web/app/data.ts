@@ -9,8 +9,9 @@ import { render } from './render.tsx';
 
 export const snoozes = () => LS.get<Record<string, number>>('snooze', {});
 /** a test for many conversations: waiting on a reminder at that time */
-export const snoozed = (at = now()) => {
-  const sn = snoozes();
+export const snoozed = () => {
+  const at = now(),
+    sn = snoozes();
   return (t: Thread) => (sn[keyOf(t)] ?? 0) > at;
 };
 export const customSplits = () => LS.get<Split[]>('splits', []);

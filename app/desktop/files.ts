@@ -4,10 +4,10 @@ import type { MessageStructureObject } from 'imapflow';
 import type { FileInfo } from '../web/api.ts';
 
 /** an account's own file in dir: its address in lower case, with what a file name can't hold as _ */
-export const accountFile = (dir: string, email: string, ext: string, prefix = '') =>
+export const accountFile = (dir: string, email: string, ext: string) =>
   path.join(
     dir,
-    `${prefix}${String(email)
+    `${String(email)
       .toLowerCase()
       .replace(/[^a-z0-9@._-]/g, '_')}${ext}`,
   );

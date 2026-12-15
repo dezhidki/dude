@@ -760,7 +760,7 @@ export function setRoomsDir(dir: string): void {
   roomsDir = dir;
 }
 
-const roomsFile = (email: string) => roomsDir && accountFile(roomsDir, email, '.json', 'rooms-');
+const roomsFile = (email: string) => roomsDir && accountFile(roomsDir, `rooms-${email}`, '.json');
 
 async function loadRooms(acct: Acct, key: string): Promise<Rooms> {
   const gen = roomsGen.get(key) || 0;
