@@ -25,6 +25,7 @@ import {
   type Mail1,
   minus,
   nameOf,
+  needSignIn,
   plus,
   root,
   S,
@@ -502,8 +503,13 @@ export function sendComposer(done?: boolean) {
         B.deleteDraft(draft.draftUid).catch(() => {});
       }
     } catch (e) {
+      const why = errText(e),
+        login = /SIGNIN_NEEDED/.test(why); // toast() would say nothing but the bar: this toast says where the mail went
       change(() => {
-        toast(stop(`not sent: ${fullStop(errText(e))}`));
+        if (login) {
+          needSignIn();
+        }
+        toast(stop(`not sent: ${login ? 'login dead.' : fullStop(why)}`));
         render();
       });
     }
