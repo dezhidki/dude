@@ -15,4 +15,15 @@ console.log('full stop ok');
 assert.strictEqual(errText(new Error("Error invoking remote method 'mail': Error: server said no")), 'server said no');
 assert.strictEqual(errText(new Error('server said no')), 'server said no');
 assert.strictEqual(errText('offline'), 'offline');
+// the calendar's login gone says it is the calendar's: a mail login gone (SIGNIN_NEEDED) shows the bar instead
+assert.strictEqual(
+  errText(
+    new Error("Error invoking remote method 'mail': Error: CAL_SIGNIN_NEEDED Token has been expired or revoked."),
+  ),
+  'calendar login gone. connect again.',
+);
+assert.strictEqual(
+  errText(new Error('SIGNIN_NEEDED Token has been expired or revoked.')),
+  'SIGNIN_NEEDED Token has been expired or revoked.',
+);
 console.log('err text ok');

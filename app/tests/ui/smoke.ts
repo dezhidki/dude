@@ -2130,6 +2130,19 @@ const STEPS: [string, string, string?, number?][] = [
     undefined,
     0,
   ],
+  // a calendar change that fails because the calendar's login is gone says so, and the mail's login bar stays away
+  [
+    'cal login',
+    `return Promise.resolve(__run('create-event', { title: 'Cal L', start: __day(2) + 'T10:00', end: __day(2) + 'T11:00' })).then(() => __until(() => __evId('Cal L'))).then((id) => { window.__calDel = __B.calDelete; __B.calDelete = () => Promise.reject(new Error('CAL_SIGNIN_NEEDED Token has been expired or revoked.')); return Promise.resolve(__run('delete-event', { target: id })); }).then(() => __until(() => __toast().startsWith('delete fail'), 2000).catch(() => { throw new Error('toast: ' + __toast() + (document.querySelector('.authbar') ? '; the mail login bar is up' : '')); })).then(() => { __B.calDelete = __calDel; if (__toast() !== 'delete fail: calendar login gone. connect again.') throw new Error('toast: ' + __toast()); if (document.querySelector('.authbar')) throw new Error('the mail login bar is up'); })`,
+    undefined,
+    0,
+  ],
+  [
+    'cal login clean',
+    `__B.calDelete = __calDel; return __until(() => __evId('Cal L')).then((id) => Promise.resolve(__run('delete-event', { target: id }))).then(() => __until(() => __toast() === 'event gone.'))`,
+    undefined,
+    0,
+  ],
 ];
 
 const HELPERS = `
