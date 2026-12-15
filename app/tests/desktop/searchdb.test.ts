@@ -184,6 +184,17 @@ fs.rmSync(dir, { recursive: true });
   assert.strictEqual(q.query('has:drive', o).unknown, true);
   assert.strictEqual(q.query('is:unread has:attachment', o).unknown, false);
   assert.strictEqual(q.query('poster', o).unknown, false);
+  // Gmail's own words, which the index can't read: Gmail answers them, as it did before the index
+  for (const w of ['from:me', 'to:Me', '-cc:me', 'bcc:me', 'alice OR bob', 'a AROUND 3 b', 'a AND b', '{alice bob}']) {
+    assert.strictEqual(q.query(w, { ...o, gmail: true }).unknown, true, w);
+    assert.strictEqual(q.query(w, o).unknown, false, w); // Outlook never knew them: words, as before
+  }
+  for (const w of ['subject:(lunch plans)', '-(a b)', 'from:(ann bob)']) {
+    assert.strictEqual(q.query(w, { ...o, gmail: true }).unknown, true, w);
+  }
+  for (const w of ['from:meg', 'alice or bob', 'poster', 'is:unread']) {
+    assert.strictEqual(q.query(w, { ...o, gmail: true }).unknown, false, w);
+  }
   assert.strictEqual(q.query('', { ...o, limit: 2 }).rows.length, 2);
   for (const odd of [
     '"',

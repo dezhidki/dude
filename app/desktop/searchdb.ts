@@ -52,6 +52,12 @@ const wordKey = (s: string) =>
 const join = (ls: string[]) => (ls.length ? `|${ls.join('|')}|` : '');
 const who = (p: { name: string; address: string }) => `${p.name} ${p.address}`.trim();
 
+// Gmail's own words, which the index can't read: from:me, OR, AROUND, {a b}, subject:(a b). Gmail answers them.
+const gmailOnly = (k: string, v: string) =>
+  (!k && /^(OR|AND|AROUND)$/.test(v)) ||
+  /^[({]/.test(v) ||
+  (['from', 'to', 'cc', 'bcc'].includes(k) && v.toLowerCase() === 'me');
+
 export class SearchDb {
   private db: DatabaseSync;
   private st = new Map<string, StatementSync>(); // prepared once: put() runs a few per mail
@@ -327,6 +333,10 @@ export class SearchDb {
     const day = (v: string) => new Date(v.replace(/-/g, '/')).setHours(0, 0, 0, 0); // local midnight
     for (const { neg, k, v } of terms(q)) {
       if (!v.trim()) {
+        continue;
+      }
+      if (o.gmail && gmailOnly(k, v)) {
+        unknown = true;
         continue;
       }
       if (!k) {
