@@ -5,7 +5,7 @@ import type { Msg } from '../api.ts';
 import { keptList, toPeople } from '../reply.ts';
 import { blankDraft, focusComposer, meAddr, scheduled, stashReply, takeDraft } from './compose.ts';
 import { B, type Conv, change, keyOf, LS, M, type Mail1, minus, plus, root, S, toast } from './core.ts';
-import { current, prefetch, visible } from './data.ts';
+import { current, mergeMsgs, prefetch, related, visible } from './data.ts';
 import { render } from './render.tsx';
 import { SET, setSetting } from './settings.tsx';
 
@@ -41,18 +41,7 @@ export async function openThread(t0: Conv | undefined, plain = false) {
     S.focus = 0;
     early = M.tcache.get(t.id);
     if (early) {
-      const seen = early;
-      const extra0 = (M.sentIn[keyOf(t)] || []).filter((m) => !seen.some((x) => x.messageId === m.messageId));
-      S.msgs = tidyDrafts(
-        t,
-        withLocalDraft(
-          t,
-          [...early, ...extra0].sort((a, b) => a.date - b.date),
-        ),
-      );
-      const lastReal0 = lastRealIndex(S.msgs);
-      S.expanded = new Set([lastReal0]);
-      S.focus = lastReal0;
+      showMsgs(t, early);
     }
     render();
     wasUnread = t.unread;
@@ -101,18 +90,7 @@ export async function openThread(t0: Conv | undefined, plain = false) {
     }
     const fresh = got;
     change(() => {
-      const have = new Set(fresh.map((m) => m.messageId).filter(Boolean));
-      const extra = (M.sentIn[keyOf(t)] || []).filter((m) => !have.has(m.messageId));
-      S.msgs = tidyDrafts(
-        t,
-        withLocalDraft(
-          t,
-          [...fresh, ...extra].sort((a, b) => a.date - b.date),
-        ),
-      );
-      const lastReal = lastRealIndex(S.msgs);
-      S.expanded = new Set([lastReal]);
-      S.focus = lastReal;
+      showMsgs(t, fresh);
       M.tcache.set(t.id, S.msgs);
     });
   }
@@ -186,38 +164,38 @@ function withLocalDraft(t: Conv, list: Mail1[]): Mail1[] {
   return out;
 }
 
+// A conversation's messages: yours sent from here joined in, the draft being written as a row, the last one open.
+function showMsgs(t: Conv, list: Mail1[]) {
+  S.msgs = tidyDrafts(t, withLocalDraft(t, mergeMsgs(list, M.sentIn[keyOf(t)] || [])));
+  const last = lastRealIndex(S.msgs);
+  S.expanded = new Set([last]);
+  S.focus = last;
+}
+
 async function mergeRelated(t: Conv) {
-  if (!B.related || S.open !== t || !S.msgs.length) {
+  if (S.open !== t || !S.msgs.length) {
     return;
   }
-  let more: Msg[];
-  try {
-    more = await B.related(t, S.msgs);
-  } catch {
-    return;
-  }
-  if (S.open !== t || !more || !more.length) {
+  const more = await related(t, S.msgs);
+  if (S.open !== t || !more.length) {
     return;
   }
   change(() => mergeIn(t, more));
 }
 function mergeIn(t: Conv, more: Mail1[]) {
-  const have = new Set(S.msgs.map((m) => m.messageId).filter(Boolean));
   const localUid = (S.composer && S.open === t && S.composer.draftUid) || S.replyDrafts.get(keyOf(t))?.draftUid;
-  const add = more.filter(
-    (m) => (!m.messageId || !have.has(m.messageId)) && !(m.draft && localUid && m.uid === localUid),
+  const merged = mergeMsgs(
+    S.msgs,
+    more.filter((m) => !(m.draft && localUid && m.uid === localUid)),
   );
-  if (!add.length) {
+  if (merged.length === S.msgs.length) {
     return;
   }
   const wasLast = S.focus === S.msgs.length - 1,
     fm = S.msgs[S.focus],
     focusId = fm && (fm.messageId || fm.id);
   const open = new Set([...S.expanded].map((i) => S.msgs[i] && (S.msgs[i].messageId || S.msgs[i].id)));
-  S.msgs = tidyDrafts(
-    t,
-    [...S.msgs, ...add].sort((a, b) => a.date - b.date),
-  );
+  S.msgs = tidyDrafts(t, merged);
   S.expanded = new Set(S.msgs.map((m, i) => (open.has(m.messageId || m.id) ? i : -1)).filter((i) => i >= 0));
   if (wasLast) {
     S.expanded = plus(S.expanded, S.msgs.length - 1);

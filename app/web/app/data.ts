@@ -254,19 +254,24 @@ export function prefetch(t: Thread | undefined) {
   prefetchTimer = setTimeout(async () => {
     try {
       const got = await B.thread(t, { peek: true });
-      let more: Msg[] = [];
-      if (B.related) {
-        try {
-          more = await B.related(t, got);
-        } catch {}
-      }
-      const have = new Set(got.map((m) => m.messageId).filter(Boolean));
-      M.tcache.set(
-        t.id,
-        [...got, ...more.filter((m) => !m.messageId || !have.has(m.messageId))].sort((a, b) => a.date - b.date),
-      );
+      M.tcache.set(t.id, mergeMsgs(got, await related(t, got)));
     } catch {}
   }, 120);
+}
+
+/** a conversation's messages in other folders (your replies in Sent, …); none when that fails */
+export async function related(t: Thread, have: Msg[]): Promise<Msg[]> {
+  try {
+    return (await B.related?.(t, have)) || [];
+  } catch {
+    return [];
+  }
+}
+
+/** base, plus the messages of more it lacks, by date. One Message-ID shows once; a message without one always shows */
+export function mergeMsgs<T extends Msg>(base: T[], more: T[]): T[] {
+  const have = new Set(base.map((m) => m.messageId).filter(Boolean));
+  return [...base, ...more.filter((m) => !m.messageId || !have.has(m.messageId))].sort((a, b) => a.date - b.date);
 }
 
 /** read the index status into S.index (hint in settings, line in search tips) */

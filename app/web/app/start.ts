@@ -5,8 +5,23 @@
 import { onSettled } from 'solid-js';
 import { autoClear } from './commands.ts';
 import { startCompose } from './compose.ts';
-import { B, type Conv, change, DESKTOP, keyOf, LS, M, nameOf, needSignIn, plus, root, S, VIEWS } from './core.ts';
-import { current, load, snapKey, snoozes, splitOf, visible } from './data.ts';
+import {
+  B,
+  type Conv,
+  change,
+  DESKTOP,
+  keyOf,
+  LS,
+  M,
+  type Mail1,
+  nameOf,
+  needSignIn,
+  plus,
+  root,
+  S,
+  VIEWS,
+} from './core.ts';
+import { current, load, mergeMsgs, related, snapKey, snoozes, splitOf, visible } from './data.ts';
 import { loadContacts } from './people.ts';
 import { render } from './render.tsx';
 import { SET } from './settings.tsx';
@@ -124,20 +139,13 @@ async function checkThread() {
         S.threads = list;
       });
     }
-    const got = await B.thread(next);
-    if (B.related) {
-      try {
-        got.push(...(await B.related(next, got)));
-      } catch {}
-    }
+    const own = await B.thread(next),
+      more = await related(next, own);
     if (S.open !== t) {
       return;
     }
-    for (let i = got.length - 1; i >= 0; i--) {
-      if (got[i].draft) {
-        got.splice(i, 1);
-      }
-    }
+    const real = (l: Mail1[]) => l.filter((m) => !m.draft); // a draft isn't new mail
+    const got = mergeMsgs(real(own), real(more));
     const have = new Set(S.msgs.map((m) => m.messageId || m.id));
     const fresh = got.filter((m) => !have.has(m.messageId || m.id));
     if (fresh.length) {
@@ -159,12 +167,9 @@ export function showNewMessages() {
     return;
   }
   const have = new Set(S.msgs.map((m) => m.messageId || m.id));
-  const extra = ((S.open && M.sentIn[keyOf(S.open)]) || []).filter(
-    (m) => !n.msgs.some((x) => x.messageId === m.messageId),
-  );
   const merged = tidyDrafts(
     n.thread,
-    [...n.msgs, ...extra, ...S.msgs.filter((m) => m.draft)].sort((a, b) => a.date - b.date),
+    mergeMsgs([...n.msgs, ...S.msgs.filter((m) => m.draft)], (S.open && M.sentIn[keyOf(S.open)]) || []),
   );
   S.open = n.thread;
   S.msgs = merged;
