@@ -421,15 +421,59 @@ const STEPS: [string, string, string?, number?][] = [
     undefined,
     300,
   ],
-  // a new event has no id: no row, no command, no key
-  ['ev mail new', `document.activeElement?.blur(); __key('b')`, '[data-e="title"]', 300],
+  // a new event holds its mail until it is saved: same row, key and picker; Esc drops it; a repeating one takes none
   [
-    'ev mail new none',
-    `if (document.querySelector('.evform .tb-mail, .evform [data-a="attach-mail"]')) throw new Error('mail row on a new event'); __key('M', { ctrlKey: true, shiftKey: true }); if (document.querySelector('.cmd input')) throw new Error('picker on a new event'); return __cmd('Attach Mail to Event').then(() => { throw new Error('offered on a new event'); }, (e) => { if (e.message !== 'no palette row Attach Mail to Event') throw e; })`,
-    undefined,
+    'ev mail new',
+    `document.activeElement?.blur(); window.__k0 = localStorage.getItem('dude:eventMails'); __key('b')`,
+    '[data-e="title"]',
+    300,
+  ],
+  [
+    'ev mail new type',
+    `__type('[data-e="title"]', 'Held mail'); document.activeElement.blur(); __key('M', { ctrlKey: true, shiftKey: true })`,
+    '.cmd input',
     200,
   ],
-  ['ev mail new close', `__key('Escape'); document.activeElement.blur(); __key('Escape')`, undefined, 300],
+  ['ev mail new pick', `window.__subj = __S.threads[0].subject; __key('Enter')`, '.evform .tb-mail', 300],
+  [
+    'ev mail new row',
+    `if (__toast() !== 'mail on event.') throw new Error('toast: ' + __toast()); if (document.querySelector('.evform .tb-mail span').textContent !== __subj) throw new Error('row: ' + document.querySelector('.evform .tb-mail').textContent); if (localStorage.getItem('dude:eventMails') !== __k0) throw new Error('stored before save'); if (__calWrites.length !== __w0) throw new Error('wrote to the calendar: ' + __calWrites)`,
+  ],
+  ['ev mail new go', `__click('.evform .tb-mail')`, '.msg', 500],
+  ['ev mail new back', `__key('Escape')`, '.evform .tb-mail', 300],
+  [
+    'ev mail new kept',
+    `if (__S.screen !== 'calendar' || __val('[data-e="title"]') !== 'Held mail') throw new Error('back on ' + __S.screen + ' ' + __val('[data-e="title"]')); __type('[data-e="when"]', 'every day 15.00'); if (document.querySelector('.evform .tb-mail, .evform [data-a="attach-mail"]')) throw new Error('mail row on a repeating event'); __type('[data-e="when"]', '')`,
+    '.evform .tb-mail',
+    200,
+  ],
+  ['ev mail new save', `document.activeElement.blur(); __key('Enter', { ctrlKey: true })`, undefined, 700],
+  [
+    'ev mail new saved',
+    `const c = [...document.querySelectorAll('.cal-ev')].find((x) => x.textContent.includes('Held mail')); if (!c?.querySelector('[aria-label="has mail"]')) throw new Error('no mark on the saved event'); if (__calWrites.length !== __w0 + 1) throw new Error('writes: ' + __calWrites); c.click()`,
+    '.evform .tb-mail',
+    300,
+  ],
+  [
+    'ev mail new saved row',
+    `if (document.querySelector('.evform .tb-mail span').textContent !== __subj) throw new Error('row: ' + document.querySelector('.evform .tb-mail').textContent); __click('.evform [data-rmmail]'); document.activeElement.blur(); __key('Escape')`,
+    undefined,
+    300,
+  ],
+  ['ev mail new esc', `__key('b')`, '[data-e="title"]', 300],
+  [
+    'ev mail new esc pick',
+    `document.activeElement.blur(); window.__k1 = localStorage.getItem('dude:eventMails'); __key('M', { ctrlKey: true, shiftKey: true })`,
+    '.cmd input',
+    200,
+  ],
+  ['ev mail new esc held', `__key('Enter')`, '.evform .tb-mail', 300],
+  [
+    'ev mail new esc close',
+    `document.activeElement.blur(); __key('Escape'); if (document.querySelector('.evform')) throw new Error('form open'); if (localStorage.getItem('dude:eventMails') !== __k1) throw new Error('stored on Esc')`,
+    undefined,
+    300,
+  ],
   // beside the mail list: Esc from the event's mail comes back to the list with the day pane on the event
   ['ev mail list', `__key('1')`, undefined, 400],
   [

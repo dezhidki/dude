@@ -13,6 +13,7 @@ import {
   openEvent,
   seriesRefusal,
   startDrag,
+  takesMail,
   whenChanged,
 } from './calendar.ts';
 import { MOD } from './commands.ts';
@@ -541,14 +542,21 @@ export function MailRow(props: { mails: TodoMail[]; open: (m: TodoMail) => unkno
   );
 }
 
-// the mail on an open event, kept in dude: not for a whole series (the mail is one date's), nor a new event
+// the mail on an open event, kept in dude (a new event holds it until it is saved): see takesMail
 const EvMail = () => (
   <>
-    {S.eventForm?.id && !S.eventForm.whole ? (
+    {takesMail(S.eventForm) ? (
       <MailRow
-        mails={eventMails(S.eventForm.id)}
+        mails={S.eventForm?.id ? eventMails(S.eventForm.id) : (S.eventForm?.mails ?? [])}
         open={openEventMail}
-        remove={(m) => detachMail(S.eventForm?.id as string, m.id)}
+        remove={(m) => {
+          const f = S.eventForm;
+          if (f?.id) {
+            detachMail(f.id, m.id);
+          } else if (f) {
+            f.mails = (f.mails ?? []).filter((x) => x.id !== m.id);
+          }
+        }}
       />
     ) : null}
   </>

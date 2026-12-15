@@ -47,6 +47,7 @@ import {
   seriesRefusal,
   setCalOpt,
   showChoices,
+  takesMail,
   theirs,
   weekMove,
   whenChanged,
@@ -669,7 +670,7 @@ export const COMMANDS: Command[] = [
     never: true,
     t: 'Attach Mail to Event',
     k: ['Ctrl', 'Shift', 'M'],
-    when: () => !!S.eventForm?.id && !S.eventForm.whole && !S.todoForm,
+    when: () => takesMail(S.eventForm) && !S.todoForm,
     run: () => openCmd('attach'),
   },
   {
@@ -1825,7 +1826,7 @@ export function paletteItems(q0: string | undefined): Row[] {
   if (o.mode === 'attach') {
     // ponytail: only the loaded folder's conversations; search the mailbox when that's too few.
     const ql = fold(q),
-      have = S.todoForm?.mails ?? (S.eventForm?.id ? eventMails(S.eventForm.id) : []);
+      have = S.todoForm?.mails ?? (S.eventForm?.id ? eventMails(S.eventForm.id) : (S.eventForm?.mails ?? []));
     return S.threads
       .filter(
         (t) => !have.some((m) => m.id === t.id) && fold(`${t.subject} ${t.from?.name} ${t.from?.address}`).includes(ql),

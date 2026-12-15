@@ -186,6 +186,10 @@ export function withEventMail(all: EventMails, id: string, m: TodoMail): EventMa
   return have.some((x) => x.id === m.id) ? all : { ...all, [id]: [...have, m] };
 }
 
+/** a new event's held mails, written under the id the calendar gave it */
+export const withEventMails = (all: EventMails, id: string, ms: TodoMail[]): EventMails =>
+  ms.reduce((a, m) => withEventMail(a, id, m), all);
+
 export function withoutEventMail(all: EventMails, id: string, mailId: string): EventMails {
   const { [id]: have = [], ...rest } = all;
   const left = have.filter((x) => x.id !== mailId);

@@ -135,6 +135,8 @@ export interface EventForm {
   series?: string;
   /** the form changes the whole series: when as loaded; elsewhere: a rule every … can't say */
   whole?: { whenWas: string; elsewhere: boolean };
+  /** a new event's mail, held here until it is saved (an event that exists keeps its mail under its id) */
+  mails?: TodoMail[];
 }
 
 /** a todo open in the right pane: what's typed, and the day it had (orig) when it was opened */
