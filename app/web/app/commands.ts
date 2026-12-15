@@ -74,6 +74,7 @@ import {
   type CalItem,
   type Composer,
   type Conv,
+  calOpt,
   change,
   DAY,
   DESKTOP,
@@ -759,26 +760,26 @@ const TABLE = table([
   {
     id: 'toggle-weekends',
     get t() {
-      return LS.get('cal:weekends', true) ? 'Hide Weekends' : 'Show Weekends';
+      return calOpt('weekends') ? 'Hide Weekends' : 'Show Weekends';
     },
     a: ['weekends', 'calendar'],
-    run: () => setCalOpt('weekends', !LS.get('cal:weekends', true)),
+    run: () => setCalOpt('weekends', !calOpt('weekends')),
   },
   {
     id: 'toggle-declined',
     get t() {
-      return LS.get('cal:declined', false) ? 'Hide Declined Events' : 'Show Declined Events';
+      return calOpt('declined') ? 'Hide Declined Events' : 'Show Declined Events';
     },
     a: ['declined', 'calendar'],
-    run: () => setCalOpt('declined', !LS.get('cal:declined', false)),
+    run: () => setCalOpt('declined', !calOpt('declined')),
   },
   {
     id: 'toggle-week-start',
     get t() {
-      return LS.get('cal:monday', false) ? 'Start Week on Sunday' : 'Start Week on Monday';
+      return calOpt('monday') ? 'Start Week on Sunday' : 'Start Week on Monday';
     },
     a: ['week start', 'calendar'],
-    run: () => setCalOpt('monday', !LS.get('cal:monday', false)),
+    run: () => setCalOpt('monday', !calOpt('monday')),
   },
   {
     id: 'delete-event',

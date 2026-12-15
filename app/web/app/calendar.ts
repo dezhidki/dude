@@ -11,6 +11,7 @@ import { act } from './actions.ts';
 import { leaveCompose, meAddr, stashReply } from './compose.ts';
 import {
   B,
+  type CAL_OPTS,
   type CalItem,
   type Conv,
   change,
@@ -689,7 +690,7 @@ export function calToday() {
   render();
 }
 
-export function setCalOpt(k: string, v: boolean) {
+export function setCalOpt(k: keyof typeof CAL_OPTS, v: boolean) {
   LS.set(`cal:${k}`, v);
   S.mmMonth = null;
   render();

@@ -18,12 +18,12 @@ import {
 } from './calendar.ts';
 import {
   type CalItem,
+  calOpt,
   DAY,
   type EventForm,
   firstOf,
   fmtTime,
   fullDate,
-  LS,
   linkify,
   M,
   MOD,
@@ -51,7 +51,7 @@ const tzName = (t: number) =>
     .formatToParts(new Date(t))
     .find((x) => x.type === 'timeZoneName')?.value || '';
 
-const weekStartsOn = () => (LS.get('cal:monday', false) ? 1 : 0);
+const weekStartsOn = () => (calOpt('monday') ? 1 : 0);
 
 export const weekStartOf = (t: number) => {
   const d = new Date(dayStart(t));
@@ -65,7 +65,7 @@ const fmtRange = (a: number, b: number) => `${fullDate(a)} – ${fmtTime(b)}`;
 export function weekDays() {
   const ws = weekStartOf(S.calDay),
     all = Array.from({ length: 7 }, (_, i) => addDays(ws, i));
-  return LS.get('cal:weekends', true)
+  return calOpt('weekends')
     ? all
     : all.filter((t) => {
         const g = new Date(t).getDay();
@@ -77,7 +77,7 @@ export function weekDays() {
 export function dayEvents(t: number): CalItem[] {
   const e = dayEnd(t),
     f = S.eventForm,
-    declined = LS.get('cal:declined', false);
+    declined = calOpt('declined');
   const server = S.cal.days.get(dayKey(t))?.list || [];
   const inv = invOf(),
     ghost =

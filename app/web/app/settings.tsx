@@ -4,7 +4,7 @@ import { For } from 'solid-js';
 import { toHtml } from '../markdown.ts';
 import { setCalOpt } from './calendar.ts';
 import { leaveCompose } from './compose.ts';
-import { B, carbon, LS, M, on, S, setTheme, toast } from './core.ts';
+import { B, calOpt, carbon, LS, M, on, S, setTheme, toast } from './core.ts';
 import { customSplits, readIndex, removeSplit } from './data.ts';
 import { press } from './events.ts';
 import { ic } from './icons.tsx';
@@ -192,7 +192,7 @@ export const Settings = () => (
             ['show', 'show'],
             ['hide', 'hide'],
           ]}
-          cur={LS.get('cal:weekends', true) ? 'show' : 'hide'}
+          cur={calOpt('weekends') ? 'show' : 'hide'}
         />
       </section>
       <section>
@@ -205,7 +205,7 @@ export const Settings = () => (
             ['show', 'show'],
             ['hide', 'hide'],
           ]}
-          cur={LS.get('cal:declined', false) ? 'show' : 'hide'}
+          cur={calOpt('declined') ? 'show' : 'hide'}
         />
       </section>
       <section>
@@ -217,7 +217,7 @@ export const Settings = () => (
             ['sun', 'sunday'],
             ['mon', 'monday'],
           ]}
-          cur={LS.get('cal:monday', false) ? 'mon' : 'sun'}
+          cur={calOpt('monday') ? 'mon' : 'sun'}
         />
       </section>
       <section>

@@ -282,6 +282,10 @@ export const LS = {
   },
 };
 
+// The calendar options and their defaults.
+export const CAL_OPTS = { weekends: true, declined: false, monday: false };
+export const calOpt = (k: keyof typeof CAL_OPTS): boolean => LS.get(`cal:${k}`, CAL_OPTS[k]);
+
 export const DAY = 864e5;
 
 // What's on screen: a Solid store. Read it anywhere; change it only inside change() (outside, a write
