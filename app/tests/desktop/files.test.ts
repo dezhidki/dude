@@ -55,6 +55,8 @@ for (const n of [
   'x.tool',
   'x.py',
   'x.PYW',
+  'x.pyz',
+  'x.PYZW',
 ]) {
   assert.ok(runsCode(n), n);
 }

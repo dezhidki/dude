@@ -40,7 +40,7 @@ export function fileName(name: string): string {
 /** types that run code when opened (Chromium's dangerous list, Office files with macros or add-ins, Windows and
  * macOS installers, Python scripts where Python is installed): save only. Checked in NFKC upper case, so a ı, ſ or full-width letter can't hide the type. */
 export const runsCode = (name: string) =>
-  /\.(exe|com|scr|bat|cmd|ps1|vbs|vbe|js|jse|wsf|wsh|hta|msi|msp|lnk|url|reg|cpl|jar|scf|inf|pif|msc|appref-ms|library-ms|search-ms|settingcontent-ms|searchconnector-ms|iso|img|vhd|vhdx|one|chm|terminal|command|tool|fileloc|inetloc|desktop|appimage|sh|py|pyw|rdp|application|appinstaller|msix|msixbundle|appx|appxbundle|theme|themepack|deskthemepack|docm|dotm|xlsm|xltm|xlsb|xlam|xll|pptm|potm|ppsm|ppam|sldm|pkg|mpkg|dmg)$/i.test(
+  /\.(exe|com|scr|bat|cmd|ps1|vbs|vbe|js|jse|wsf|wsh|hta|msi|msp|lnk|url|reg|cpl|jar|scf|inf|pif|msc|appref-ms|library-ms|search-ms|settingcontent-ms|searchconnector-ms|iso|img|vhd|vhdx|one|chm|terminal|command|tool|fileloc|inetloc|desktop|appimage|sh|py|pyw|pyz|pyzw|rdp|application|appinstaller|msix|msixbundle|appx|appxbundle|theme|themepack|deskthemepack|docm|dotm|xlsm|xltm|xlsb|xlam|xll|pptm|potm|ppsm|ppam|sldm|pkg|mpkg|dmg)$/i.test(
     name.normalize('NFKC').toUpperCase(),
   );
 
