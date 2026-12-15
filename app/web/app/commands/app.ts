@@ -11,12 +11,6 @@ import { table } from './command.ts';
 export const APP = table([
   { id: 'undo', t: 'Undo', k: ['Z'], run: () => undo() },
   {
-    id: 'switch-theme',
-    t: 'Switch Theme',
-    a: ['dark', 'light', 'carbon', 'appearance'],
-    run: () => setTheme(!document.documentElement.classList.contains('carbon')),
-  },
-  {
     id: 'settings',
     t: 'Settings',
     k: [MOD, ','],
@@ -26,13 +20,13 @@ export const APP = table([
   {
     id: 'theme-carbon',
     t: 'Set Theme: Carbon',
-    a: ['dark theme', 'dark mode'],
+    a: ['dark theme', 'dark mode', 'appearance'],
     run: () => setTheme(true),
   },
   {
     id: 'theme-light',
     t: 'Set Theme: Light',
-    a: ['light theme', 'light mode', 'snow'],
+    a: ['light theme', 'light mode', 'snow', 'appearance'],
     run: () => setTheme(false),
   },
   ...(

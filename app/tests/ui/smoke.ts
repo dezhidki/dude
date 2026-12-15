@@ -183,6 +183,11 @@ const STEPS: [string, string, string?, number?][] = [
   ],
   ['palette', `__key('k', { ctrlKey: true })`, '.cmd input'],
   ['palette search', `__type('.cmd input', 'star')`, '.cmd li'],
+  // one way to set the theme: appearance finds both Set Theme rows, and Switch Theme is gone
+  [
+    'palette theme',
+    `__type('.cmd input', 'appearance'); const t = [...document.querySelectorAll('.cmd li .t')].map((x) => x.textContent).join(' | '); if (t !== 'Set Theme: Carbon | Set Theme: Light') throw new Error('rows: ' + t)`,
+  ],
   ['palette close', `__key('Escape')`],
   // move a one-message row: a later step needs the conversation with replies
   ['move row', `while (document.querySelector('.row.sel .cnt')) __key('j')`, '.row.sel'],
@@ -330,6 +335,12 @@ const STEPS: [string, string, string?, number?][] = [
     `const n = document.querySelectorAll('#toast > div').length; __key('E', { ctrlKey: true, shiftKey: true }); if (document.querySelectorAll('#toast > div').length !== n) throw new Error('toast with no composer')`,
   ],
   ['day beside mail', `__key('0')`, '.cal-pane', 400],
+  // one row shows or hides the day: no Close Calendar beside it
+  ['day palette', `__key('k', { ctrlKey: true }); __type('.cmd input', 'calendar')`, '.cmd li'],
+  [
+    'day palette one row',
+    `const t = [...document.querySelectorAll('.cmd li .t')].map((x) => x.textContent); if (t.includes('Close Calendar') || !t.includes('Show or Hide Calendar')) throw new Error('rows: ' + t.join(' | ')); __key('Escape')`,
+  ],
   ['week', `__key('2')`, '.wk', 400],
   ['new event', `__key('b')`, '[data-e="title"]', 300],
   ['event when', `__type('[data-e="when"]', 'dec 9 - dec 11')`, '.evparsed', 300],

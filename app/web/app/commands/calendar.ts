@@ -449,17 +449,6 @@ export const CALENDAR = table([
     },
   }),
   {
-    id: 'close-calendar',
-    t: 'Close Calendar',
-    k: ['0'],
-    when: () => S.pane === 'calendar' && !S.eventForm,
-    run: () => {
-      S.pane = 'contact';
-      LS.set('pane', S.pane);
-      render();
-    },
-  },
-  {
     id: 'refresh-calendar',
     t: 'Refresh Calendar',
     a: ['calendar sync'],

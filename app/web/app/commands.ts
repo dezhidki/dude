@@ -36,13 +36,13 @@ export const ORDER = `
   previous-week toggle-weekends toggle-declined toggle-week-start delete-event edit-series delete-series
   toggle-calendar next-split previous-split new-split send-later discard-draft go-to-important go-to-other
   go-to-starred go-to-drafts go-to-sent go-to-done go-to-reminders go-to-spam go-to-trash go-to-all-mail
-  select-conversation undo refresh switch-theme settings go-to-folder go-to-scheduled connect-calendar rsvp-yes
+  select-conversation undo refresh settings go-to-folder go-to-scheduled connect-calendar rsvp-yes
   rsvp-maybe rsvp-no toggle-rsvp-and-done move label mute unmute block-sender unblock-sender remove-reminder
   unsubscribe unsubscribe-and-mark-done get-me-to-zero toggle-unread-only select-all select-all-from-here
   expand-all expand-message copy-subject copy-recipients copy-message copy-conversation copy-to-new-draft
   open-attachment print compose-to-sender instant-intro send-and-mark-done toggle-send-and-done attach-files
   change-to replies-to-all change-cc change-bcc change-subject use-snippet create-snippet jump-to-date
-  close-calendar theme-carbon theme-light notifications-important notifications-all notifications-off
+  theme-carbon theme-light notifications-important notifications-all notifications-off
   refresh-calendar keyboard-shortcuts sign-out leave-demo
   ${DYN}
   edit-event send rsvp-event-yes rsvp-event-maybe rsvp-event-no load-images always-load-images-sender
