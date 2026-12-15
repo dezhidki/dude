@@ -56,6 +56,8 @@ import {
 import {
   filesLoading,
   focusComposer,
+  forget,
+  keepForLater,
   meAddr,
   openWhen,
   remind,
@@ -1656,8 +1658,10 @@ export const COMMANDS: Command[] = [
     a: ['logout', 'account'],
     when: () => !B.demo,
     run: async () => {
+      await keepForLater();
       await B.signOut(S.account?.email ?? '');
       change(() => {
+        forget();
         S.account = null;
         S.screen = 'signin';
         S.more = false;
@@ -1671,14 +1675,18 @@ export const COMMANDS: Command[] = [
     t: 'Leave Demo',
     k: [],
     when: () => !!B.demo,
-    run: () => {
-      if (window.mail) {
-        setBackend(window.mail);
-      }
-      S.account = null;
-      S.screen = 'signin';
-      S.more = false;
-      render();
+    run: async () => {
+      await keepForLater();
+      change(() => {
+        if (window.mail) {
+          setBackend(window.mail);
+        }
+        forget();
+        S.account = null;
+        S.screen = 'signin';
+        S.more = false;
+        render();
+      });
     },
   },
 ];

@@ -1,6 +1,6 @@
 // ---------- compose ----------
 
-import { onSettled } from 'solid-js';
+import { onSettled, snapshot } from 'solid-js';
 import type { Backend, OutFile, OutMsg, Person } from '../api.ts';
 import { draftDelay, lateFileSave } from '../draft.ts';
 import { edOf } from '../editor.ts';
@@ -192,6 +192,7 @@ async function saveDraftNow(c: Composer | null) {
     c.savedAt = Date.now();
     c.draftKey ||= Math.random().toString(36).slice(2, 10);
   });
+  const me = meAddr();
   try {
     const r = await B.saveDraft({
       to: c.to,
@@ -206,6 +207,9 @@ async function saveDraftNow(c: Composer | null) {
       messageId: newMessageId(`draft.${c.draftKey}.`),
       replaceUid: c.draftUid,
     });
+    if (meAddr() !== me) {
+      return; // signed out meanwhile: its uid means nothing to the account here now
+    }
     change(() => {
       if (c.sent || c.discarded) {
         dropCopies(c, r?.uid);
@@ -488,7 +492,8 @@ export function sendComposer(done?: boolean) {
     unshow();
     return keepUnsent(draft, inThread, said);
   };
-  const timer = setTimeout(async () => {
+  const go = async () => {
+    clearTimeout(timer);
     M.undo = M.undo.filter((u) => !('send' in u) || u.send !== timer);
     try {
       await B.send(msg);
@@ -521,8 +526,9 @@ export function sendComposer(done?: boolean) {
         render();
       });
     }
-  }, SET().undoSeconds * 1000);
-  M.undo.push({ send: timer, stop });
+  };
+  const timer = setTimeout(go, SET().undoSeconds * 1000);
+  M.undo.push({ send: timer, stop, go, c: draft });
   if (SET().undoSeconds) {
     toast(['sending… ', 'Z', ' undo'], SET().undoSeconds * 1000);
   }
@@ -550,6 +556,101 @@ function keepUnsent(draft: Composer, inThread: Conv | null, said: string): Toast
   }
   M.drafts.push(draft);
   return [`${said} draft kept. `, 'C', ' resume.'];
+}
+
+/** a mail keepForLater keeps for the account's next start. sent: a send that didn't go, or that the quit may have cut */
+type KeptMail = { c: Composer; sent?: 'no' | 'maybe' };
+
+/** Quitting or signing out: a send waiting out its undo goes now, what's being written is kept, and every kept mail is
+ * saved to Drafts and kept here for this account's next start (keptBack). Resolves when that's done */
+export async function keepForLater() {
+  if (!S.account) {
+    return;
+  }
+  const k = `kept:${meAddr()}`,
+    going = M.undo.flatMap((u) => ('go' in u ? [u] : []));
+  change(() => {
+    if (S.screen === 'compose') {
+      leaveCompose();
+    } else {
+      stashReply();
+      S.composer = null;
+    }
+  });
+  const keep = (maybe: Composer[], failed: Composer[] = []) => {
+    const odd = new Set([...maybe, ...failed]),
+      list: KeptMail[] = [
+        ...[...S.replyDrafts.values(), ...M.drafts].filter((c) => !odd.has(c) && !blankDraft(c)).map((c) => ({ c })),
+        ...failed.map((c) => ({ c, sent: 'no' as const })),
+        ...maybe.map((c) => ({ c, sent: 'maybe' as const })),
+      ];
+    try {
+      LS.set(k, snapshot(list));
+    } catch {
+      // ponytail: too big for localStorage with its files; kept without them (the copy in Drafts has them)
+      LS.set(k, snapshot(list.map((x) => ({ ...x, c: { ...x.c, files: undefined, quoteOf: undefined } }))));
+    }
+  };
+  keep(going.map((u) => u.c)); // first: a quit that cuts the sends short still finds these mails
+  await Promise.allSettled(going.map((u) => u.go()));
+  // the saves on their way (leaving a mail, a send that failed) land before the app goes; the quit waits 10 s at most
+  for (let t = 0; t < 50 && [...M.drafts, ...S.replyDrafts.values()].some((c) => c.saving); t++) {
+    await new Promise((r) => setTimeout(r, 200));
+  }
+  keep(
+    [],
+    going.map((u) => u.c).filter((c) => !c.sent),
+  );
+}
+
+/** what keepForLater kept for this account comes back to C, replies too (a conversation's key can change meanwhile) */
+export function keptBack() {
+  const k = `kept:${meAddr()}`,
+    list = LS.get<KeptMail[]>(k, []);
+  localStorage.removeItem(`dude:${k}`);
+  if (!list.length) {
+    return;
+  }
+  M.drafts.push(
+    ...list.map(({ c }) => ({
+      ...c,
+      files: c.files?.filter((f) => !f.loading),
+      saving: false,
+      again: false,
+      sent: false,
+    })),
+  );
+  const said = list.some((x) => x.sent === 'maybe')
+    ? 'maybe not sent last time. look in Sent. draft kept. '
+    : list.some((x) => x.sent)
+      ? 'not sent last time. draft kept. '
+      : list.length > 1
+        ? `${list.length} kept. `
+        : 'draft kept. ';
+  toast([said, 'C', ' resume.']);
+}
+
+/** signed out: what was kept is for that account alone (keepForLater kept it), so none of it, nor a save of it still on
+ * its way, reaches the next one */
+export function forget() {
+  clearTimeout(draftTimer);
+  for (const c of [S.composer, ...M.drafts, ...S.replyDrafts.values()]) {
+    if (c) {
+      c.discarded = true;
+    }
+  }
+  for (const u of M.undo) {
+    if ('send' in u) {
+      clearTimeout(u.send);
+    }
+  }
+  M.drafts = [];
+  M.undo = [];
+  M.cache = {};
+  M.tcache.clear();
+  M.sentIn = {};
+  S.composer = null;
+  S.replyDrafts = new Map();
 }
 
 // Send later: kept here and sent by the app when it's due (the app has to be open then).

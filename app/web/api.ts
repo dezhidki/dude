@@ -347,6 +347,8 @@ export interface Mail {
   onDo(cb: (what: string) => void): void;
   onAuth(cb: (info: AuthInfo) => void): void;
   onMail(cb: () => void): void;
+  /** the app quits once cb is done (or after a short wait) */
+  onQuit(cb: () => Promise<void>): void;
 }
 
 /** the calls a browser demo can answer too; the rest only exist on the desktop */
