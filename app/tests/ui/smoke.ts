@@ -2366,6 +2366,49 @@ const STEPS: [string, string, string?, number?][] = [
     '.row',
     0,
   ],
+  // a mail open at the quit whose save fails, then changed in another app, which keeps its Message-ID: the next start
+  // doesn't put dude's words over that app's. Both stay in Drafts, and the start says so. Thrown away, dude's goes alone
+  [
+    'theirs write',
+    `localStorage.removeItem('smoke:drafts'); window.__saves = 0; window.__dd = () => JSON.parse(localStorage.getItem('smoke:drafts') || '{}'); __B.saveDraft = async (m) => { __saves++; const d = __dd(), u = Math.max(800, ...Object.keys(d).map(Number)) + 1; d[u] = { subject: m.subject, messageId: m.messageId, text: m.text }; if (m.replaceUid) delete d[m.replaceUid]; localStorage.setItem('smoke:drafts', JSON.stringify(d)); return { uid: u }; }; __B.deleteDraft = async (u, k) => { const d = __dd(); for (const x of Object.keys(d)) if (+x === u || (k && d[x].messageId.includes('.' + k + '.'))) delete d[x]; localStorage.setItem('smoke:drafts', JSON.stringify(d)); }; window.__list1 = __B.list; __B.list = (v) => (v === 'drafts' ? Promise.resolve(Object.entries(__dd()).map(([u, m]) => ({ id: 'dr' + u, uid: +u, uids: [+u], mids: [m.messageId], folder: 'drafts', subject: m.subject, messageId: m.messageId, key: m.messageId, from: { name: 'Me', address: 'me@x.y' }, to: [], snippet: '', date: Date.now(), unread: false, count: 1 }))) : __list1.call(__B, v)); __run('compose', { to: ['maya.lindqvist@example.edu'], subject: 'Mail E', text: 'Mail E.' }); __key('Escape'); return __until(() => Object.keys(__dd()).length === 1).then(() => new Promise((r) => setTimeout(r))).then(() => { document.activeElement?.blur(); __key('c'); return __until(() => __val('[data-c="text"]')?.startsWith('Mail E.')); }).then(() => { __B.saveDraft = () => Promise.reject(new Error('offline')); })`,
+    undefined,
+    0,
+  ],
+  ['theirs gone', 'location.reload()', undefined, 0],
+  [
+    'theirs back',
+    `const d = JSON.parse(localStorage.getItem('smoke:drafts')), [u] = Object.keys(d); d[+u + 1] = { ...d[u], text: 'Phone words.' }; delete d[u]; localStorage.setItem('smoke:drafts', JSON.stringify(d)); window.__saves = 0; window.__dd = () => JSON.parse(localStorage.getItem('smoke:drafts') || '{}'); __B.saveDraft = async (m) => { __saves++; const d = __dd(), u = Math.max(800, ...Object.keys(d).map(Number)) + 1; d[u] = { subject: m.subject, messageId: m.messageId, text: m.text }; if (m.replaceUid) delete d[m.replaceUid]; localStorage.setItem('smoke:drafts', JSON.stringify(d)); return { uid: u }; }; __B.deleteDraft = async (u, k) => { const d = __dd(); for (const x of Object.keys(d)) if (+x === u || (k && d[x].messageId.includes('.' + k + '.'))) delete d[x]; localStorage.setItem('smoke:drafts', JSON.stringify(d)); }; window.__list1 = __B.list; __B.list = (v) => (v === 'drafts' ? Promise.resolve(Object.entries(__dd()).map(([u, m]) => ({ id: 'dr' + u, uid: +u, uids: [+u], mids: [m.messageId], folder: 'drafts', subject: m.subject, messageId: m.messageId, key: m.messageId, from: { name: 'Me', address: 'me@x.y' }, to: [], snippet: '', date: Date.now(), unread: false, count: 1 }))) : __list1.call(__B, v)); return ${DEMO_IN}.then(() => __until(() => __toast() === 'draft kept. changed elsewhere too. both kept. C resume.' && __saves > 0)).then(() => new Promise((r) => setTimeout(r, 50))).then(() => { const t = Object.values(__dd()).map((m) => m.text.split('\\n')[0]); if (t.length !== 2 || !t.includes('Phone words.')) throw new Error('Drafts: ' + t); document.activeElement?.blur(); __key('c'); const v = __val('[data-c="text"]') || ''; __key('D', { ctrlKey: true, shiftKey: true }); if (!v.startsWith('Mail E.')) throw new Error('C gave: ' + v); return __until(() => Object.keys(__dd()).length === 1); }).then(() => { const t = Object.values(__dd()).map((m) => m.text); if (t[0] !== 'Phone words.') throw new Error('Drafts after the throw away: ' + t); })`,
+    '.row',
+    0,
+  ],
+  // localStorage full (kept mails with big files can fill it): a check of the inbox, and a load of it, still finish.
+  // Only the list kept for the next start's first look is left out. A scheduled mail whose send fails, with no room to
+  // go back on its list, stays in the outbox: the next start gives it back for C
+  [
+    'full sched',
+    `window.__send4 = __B.send; __B.send = (m) => (m.subject === 'Mail F' ? Promise.reject(new Error('offline')) : __send4.call(__B, m)); __run('compose', { to: ['maya.lindqvist@example.edu'], subject: 'Mail F', text: 'Mail F.' }); return Promise.resolve(__run('send-later', { at: __day(1) + 'T08:00' })).then(() => { const set = Storage.prototype.setItem, now = Date.now; Storage.prototype.setItem = function (k, v) { if (k.startsWith('dude:scheduled:') && v.includes('Mail F')) throw new DOMException('full', 'QuotaExceededError'); return set.call(this, k, v); }; Date.now = () => now() + 3 * 864e5; return __sendDue().catch(() => {}).finally(() => { Date.now = now; Storage.prototype.setItem = set; __B.send = __send4; }); }).then(() => { if (!Object.keys(localStorage).some((k) => /^dude:(scheduled|outbox):/.test(k) && localStorage.getItem(k).includes('Mail F'))) throw new Error('Mail F lost'); })`,
+    undefined,
+    0,
+  ],
+  ['full sched gone', 'location.reload()', undefined, 0],
+  [
+    'full sched back',
+    `return ${DEMO_IN}.then(() => __until(() => __toast() === 'maybe not sent. check Sent. C resume.')).then(() => { document.activeElement?.blur(); __key('c'); const v = __val('[data-c="text"]') || ''; __key('D', { ctrlKey: true, shiftKey: true }); if (!v.startsWith('Mail F.')) throw new Error('C gave: ' + v); })`,
+    '.row',
+    0,
+  ],
+  [
+    'full poll',
+    `window.__fill = () => { let n = 0; for (const size of [1 << 18, 1 << 12, 1 << 6]) { try { for (;;) localStorage.setItem('smoke:fill' + n++, 'x'.repeat(size)); } catch {} } }; window.__unfill = () => { for (const k of Object.keys(localStorage)) if (k.startsWith('smoke:fill')) localStorage.removeItem(k); }; window.__unread = null; window.mail = { notify: async () => {}, setUnread: async (n) => { __unread = n; } }; __B.demo = false; __fill(); let p; try { p = __poll(); } finally { __B.demo = true; delete window.mail; } return p.then(() => null, (e) => e).then((e) => { __unfill(); if (e || __unread === null) throw new Error('the check stopped: ' + (e?.name || 'no unread count')); })`,
+    undefined,
+    0,
+  ],
+  [
+    'full load',
+    `document.activeElement?.blur(); __key('g'); __key('a'); return __until(() => __S.view === 'all' && !__S.loading).then(() => { __B.demo = false; __fill(); __key('g'); __key('i'); return __until(() => __S.view === 'inbox' && !__S.loading && !!document.querySelector('.row')); }).then(() => new Promise((r) => setTimeout(r, 50))).finally(() => { __B.demo = true; __unfill(); })`,
+    '.row',
+    0,
+  ],
 ];
 
 const HELPERS = `
