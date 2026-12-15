@@ -650,6 +650,16 @@ export function goCal() {
   if (S.screen === 'calendar') {
     return;
   }
+  leaveMail('board');
+  S.mmMonth = null;
+  M.calScroll = undefined;
+  S.screen = 'calendar';
+  render();
+}
+
+/** Leaving for the calendar or the board: a message being written is kept, and 1 comes back to the mail screen
+ * left here. Coming from the other of the two (other) keeps the one it saved. */
+export function leaveMail(other: 'calendar' | 'board') {
   if (S.screen === 'compose') {
     leaveCompose();
   }
@@ -657,15 +667,11 @@ export function goCal() {
     stashReply();
   }
   leaveTodoMail(); // left by another way than Esc (or the mail was left before)
-  if (S.screen !== 'board') {
+  if (S.screen !== other) {
     M.calFrom = { screen: S.screen === 'thread' ? 'thread' : 'list', open: S.open, msgs: S.msgs };
   }
   S.composer = null;
   S.eventForm = null;
-  S.mmMonth = null;
-  M.calScroll = undefined;
-  S.screen = 'calendar';
-  render();
 }
 
 export function goMail() {

@@ -25,12 +25,11 @@ import {
 } from '../todos.ts';
 import { addDays, dayKey, dayStart, keyDay } from '../when.ts';
 import { undo } from './actions.ts';
-import { calToday, closeEvent, goCal, goMail, openEvent, weekMove } from './calendar.ts';
-import { leaveCompose, stashReply } from './compose.ts';
+import { calToday, closeEvent, goCal, goMail, leaveMail, openEvent, weekMove } from './calendar.ts';
 import { B, type CalItem, type Conv, LS, M, now, root, S, type TodoForm, toast } from './core.ts';
 import { ACTIONS } from './events.ts';
 import { openCmd, render } from './render.tsx';
-import { leaveTodoMail, openThread } from './thread.ts';
+import { openThread } from './thread.ts';
 import { dayEvents, isAllDay, weekDays, weekStartOf } from './week.tsx';
 
 const list = <T>(v: unknown): T[] => (Array.isArray(v) ? v : []);
@@ -432,10 +431,10 @@ export function boardKey(e: KeyboardEvent): boolean {
       ACTIONS.keys();
       return true;
     case '1':
-      leaveBoard('list');
+      goMail();
       return true;
     case '2':
-      leaveBoard('calendar');
+      goCal();
       return true;
   }
   return false;
@@ -473,18 +472,7 @@ export function goBoard() {
   if (S.screen === 'board') {
     return;
   }
-  if (S.screen === 'compose') {
-    leaveCompose();
-  }
-  if (S.screen === 'thread') {
-    stashReply();
-  }
-  leaveTodoMail(); // left by another way than Esc (or the mail was left before)
-  if (S.screen !== 'calendar') {
-    M.calFrom = { screen: S.screen === 'thread' ? 'thread' : 'list', open: S.open, msgs: S.msgs };
-  }
-  S.composer = null;
-  S.eventForm = null;
+  leaveMail('calendar');
   S.screen = 'board';
   seedDemo();
   const today = dayKey(now());
@@ -502,14 +490,6 @@ export function goBoard() {
       cols.scrollTop = el.offsetTop - cols.offsetTop;
     }
   });
-}
-
-function leaveBoard(to: 'list' | 'calendar') {
-  if (to === 'calendar') {
-    goCal();
-  } else {
-    goMail();
-  }
 }
 
 // The demo's first look at the board: a few todos, two of them on mails in the demo inbox.
