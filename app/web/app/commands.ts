@@ -664,7 +664,7 @@ export const COMMANDS: Command[] = [
     never: true,
     t: 'Attach Mail to Event',
     k: ['Ctrl', 'Shift', 'M'],
-    when: () => !!S.eventForm?.id && !S.todoForm,
+    when: () => !!S.eventForm?.id && !S.eventForm.whole && !S.todoForm,
     run: () => openCmd('attach'),
   },
   {
@@ -2291,28 +2291,12 @@ function useSnippet(sn: Snippet) {
   });
 }
 
-// the calendar writes asked of the backend, for the smoke test: mail on an event must make none
-function calWrites() {
-  const calls: string[] = [],
-    b = B as unknown as Record<string, ((...a: unknown[]) => unknown) | undefined>;
-  for (const k of ['calCreate', 'calUpdate', 'calUpdateSeries', 'calDelete', 'calDeleteSeries']) {
-    const f = b[k];
-    if (f) {
-      b[k] = (...a) => {
-        calls.push(k);
-        return f.apply(B, a);
-      };
-    }
-  }
-  return calls;
-}
-
 // the smoke test runs commands by id with these (tests/ui/smoke.ts)
 if (!DESKTOP) {
   Object.assign(window, {
     __run: runCommand,
     __S: S,
-    __calWrites: calWrites(),
+    __B: B,
     __commands: () =>
       COMMANDS.map((c) => ({
         id: c.id,

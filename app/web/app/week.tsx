@@ -3,6 +3,7 @@
 import { For } from 'solid-js';
 import type { Answer } from '../api.ts';
 import { isEvery, type Series, seriesLine } from '../repeat.ts';
+import type { TodoMail } from '../todos.ts';
 import {
   answerEvent,
   calKey,
@@ -505,50 +506,53 @@ function timeLine(f: EventForm) {
     : `${fullDate(ft.start, year)} – ${fullDate(ft.end, year)}`;
 }
 
-// the mail on an open event, as the todo form shows it (board.tsx); kept in dude, so both views have it
-function EvMail() {
-  const id = () => S.eventForm?.id as string;
+// a form's mail row (the todo's and the event's): the mails, ✕ on each, and the attach button
+export function MailRow(props: { mails: TodoMail[]; open: (m: TodoMail) => unknown; remove: (m: TodoMail) => void }) {
   return (
-    <>
-      {S.eventForm?.id ? (
-        <div class="evrow">
-          <span>
-            <ic.mail />
-          </span>
-          <div class="tb-row-body tb-mails">
-            <For each={eventMails(id())}>
-              {(m) => (
-                <div class="tb-mail" title={`open: ${m.subject}`} onClick={on(() => openEventMail(m))}>
-                  <b>{firstOf(m.from)}</b>
-                  <span>{m.subject}</span>
-                  <button
-                    data-rmmail={m.id}
-                    title="remove"
-                    aria-label={`remove ${m.subject}`}
-                    onClick={on((e: MouseEvent) => {
-                      e.stopPropagation();
-                      detachMail(id(), m.id);
-                    })}
-                  >
-                    ✕
-                  </button>
-                </div>
-              )}
-            </For>
-            <button
-              class="tb-link"
-              data-a="attach-mail"
-              onClick={press('attach-mail')}
-              title="Attach mail (Ctrl+Shift+M)"
-            >
-              attach mail
-            </button>
-          </div>
-        </div>
-      ) : null}
-    </>
+    <div class="evrow">
+      <span>
+        <ic.mail />
+      </span>
+      <div class="tb-row-body tb-mails">
+        <For each={props.mails}>
+          {(m) => (
+            <div class="tb-mail" title={`open: ${m.subject}`} onClick={on(() => props.open(m))}>
+              <b>{firstOf(m.from)}</b>
+              <span>{m.subject}</span>
+              <button
+                data-rmmail={m.id}
+                title="remove"
+                aria-label={`remove ${m.subject}`}
+                onClick={on((e: MouseEvent) => {
+                  e.stopPropagation();
+                  props.remove(m);
+                })}
+              >
+                ✕
+              </button>
+            </div>
+          )}
+        </For>
+        <button class="tb-link" data-a="attach-mail" onClick={press('attach-mail')} title="Attach mail (Ctrl+Shift+M)">
+          attach mail
+        </button>
+      </div>
+    </div>
   );
 }
+
+// the mail on an open event, kept in dude: not for a whole series (the mail is one date's), nor a new event
+const EvMail = () => (
+  <>
+    {S.eventForm?.id && !S.eventForm.whole ? (
+      <MailRow
+        mails={eventMails(S.eventForm.id)}
+        open={openEventMail}
+        remove={(m) => detachMail(S.eventForm?.id as string, m.id)}
+      />
+    ) : null}
+  </>
+);
 
 // a small ✉ on an event that has mail
 const HasMail = (props: { id: unknown }) => (

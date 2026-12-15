@@ -293,11 +293,15 @@ export function closeThread(keep?: boolean) {
   }
   const from = leaveTodoMail();
   S.screen = from ? from.screen : 'list'; // back to the todo or event it was opened from
-  if (from?.event) {
+  const again = from?.screen === 'thread' && from.open; // the mail read beside the day pane
+  if (from?.event && !S.eventForm) {
     S.eventForm = from.event; // only here: any other way out of the mail leaves it shut
-    if (from.screen === 'list') {
+    if (from.screen !== 'calendar') {
       S.pane = 'calendar';
     }
+  }
+  if (again) {
+    S.screen = 'list'; // openThread below shows it again
   }
   S.open = null;
   S.msgs = [];
@@ -305,6 +309,9 @@ export function closeThread(keep?: boolean) {
     S.composer = null;
   }
   render();
+  if (again) {
+    void openThread(again, true);
+  }
 }
 
 export function step(d: number) {

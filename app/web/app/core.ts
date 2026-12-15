@@ -380,7 +380,13 @@ export function minus<K, V>(c: Map<K, V> | Set<K>, k: K) {
 export interface Mem {
   back: { screen: State['screen']; open?: Conv | null; view?: string; msgs?: Mail1[]; sel?: number } | null;
   calFrom: { screen: State['screen']; open?: Conv | null; msgs?: Mail1[] } | null;
-  threadFrom: { form?: TodoForm | null; event?: EventForm; screen: State['screen'] } | null;
+  threadFrom: {
+    form?: TodoForm | null;
+    event?: EventForm;
+    screen: State['screen'];
+    open?: Conv;
+    msgs?: Mail1[];
+  } | null;
   draft: Composer | null;
   paneBefore: string | null;
   fileUrl: string | null;

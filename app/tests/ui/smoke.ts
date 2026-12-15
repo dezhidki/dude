@@ -450,6 +450,22 @@ const STEPS: [string, string, string?, number?][] = [
     200,
   ],
   ['ev mail pane done', `document.activeElement.blur(); __key('Escape'); __key('2')`, '.wk', 400],
+  // beside a mail being read: Esc from the event's mail comes back to that mail, with the pane on the event
+  ['ev mail read', `document.activeElement.blur(); __key('1')`, '.row', 400],
+  ['ev mail read open', `document.activeElement.blur(); __key('Enter')`, '.msg', 500],
+  ['ev mail read pane', `if (!document.querySelector('.cal-pane')) __key('0')`, '.cal-pane', 400],
+  ['ev mail read event', `window.__a = __S.open.id; __ev_click('Lunch with Jun')`, '.cal-pane .evform', 300],
+  ['ev mail read picker', `return __cmd('Attach Mail to Event')`, '.cmd input', 200],
+  ['ev mail read pick', `__key('Enter')`, '.cal-pane .tb-mail', 300],
+  ['ev mail read go', `__click('.cal-pane .tb-mail')`, '.msg', 500],
+  ['ev mail read back', `__key('Escape')`, '.cal-pane .evform .tb-mail', 400],
+  [
+    'ev mail read back on',
+    `if (__S.screen !== 'thread' || __S.open?.id !== __a || !__S.msgs.length || __S.eventForm?.id !== 'cl') throw new Error('back on ' + __S.screen + ' ' + __S.open?.id + ' ' + __S.msgs.length + ' ' + __S.eventForm?.id); __click('.cal-pane [data-rmmail]')`,
+    undefined,
+    200,
+  ],
+  ['ev mail read done', `document.activeElement.blur(); __key('Escape'); __key('Escape'); __key('2')`, '.wk', 400],
   // where: the organisation's rooms, free first; ↑ ↓ and Enter take one
   ['room new event', `__key('b')`, '[data-e="title"]', 300],
   ['room list', `__type('[data-e="when"]', 'all day'); __type('[data-e="where"]', 'u35')`, '.evform .sugg .sg', 100],
@@ -1499,6 +1515,12 @@ window.__cmd = async (t) => {
   if (!li) throw new Error('no palette row ' + t);
   li.click();
 };
+// the calendar writes asked of the backend: mail on an event must make none
+window.__calWrites = [];
+for (const k of ['calCreate', 'calUpdate', 'calUpdateSeries', 'calDelete', 'calDeleteSeries']) {
+  const f = __B[k];
+  if (f) __B[k] = (...a) => (__calWrites.push(k), f.apply(__B, a));
+}
 // a week block's click, by its title
 window.__ev_click = (t) => [...document.querySelectorAll('.cal-ev')].find((c) => c.textContent.includes(t)).click();
 // a local YYYY-MM-DD, n days from today
