@@ -2020,6 +2020,19 @@ const STEPS: [string, string, string?, number?][] = [
     0,
   ],
   ['search reply clean', `document.activeElement?.blur(); __key('r'); __key('D', { ctrlKey: true, shiftKey: true })`, undefined, 0],
+  // a notification clicked while a new mail is being written: its conversation opens, and the mail is kept (C)
+  [
+    'notice',
+    `__run('compose', { to: ['maya.lindqvist@example.edu'], subject: 'Mail N', text: 'Mail N.' }); __notified(__S.threads.find((t) => t.subject.includes('Room booking')).id); return __until(() => __S.screen === 'thread' && __S.open.subject.includes('Room booking'))`,
+    undefined,
+    0,
+  ],
+  [
+    'notice kept',
+    `document.activeElement?.blur(); __key('Escape'); __key('c'); const v = __val('[data-c="text"]'); __key('D', { ctrlKey: true, shiftKey: true }); if (!v.startsWith('Mail N.')) throw new Error('C gave: ' + v)`,
+    '.row',
+    0,
+  ],
 ];
 
 const HELPERS = `

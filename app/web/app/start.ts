@@ -185,6 +185,24 @@ export function showNewMessages() {
   });
 }
 
+/** a notification clicked: its conversation opens, from wherever you are */
+function openNotified(id: string) {
+  const t = [...S.threads, ...(M.cache.inbox || [])].find((x) => x.id === id);
+  if (!t) {
+    return;
+  }
+  change(() => {
+    if (S.screen !== 'list' && S.screen !== 'thread') {
+      S.screen = 'list';
+    }
+    void openThread(t);
+  });
+}
+
+if (!DESKTOP) {
+  Object.assign(window, { __notified: openNotified }); // the smoke test clicks a notification with it
+}
+
 // Runs once every module has loaded (../main.js calls it): show the first screen, start the timers.
 export function start() {
   void (async () => {
@@ -248,18 +266,7 @@ export function start() {
     });
   }
   if (window.mail?.onOpen) {
-    window.mail.onOpen((id) => {
-      const t = [...S.threads, ...(M.cache.inbox || [])].find((x) => x.id === id);
-      if (!t) {
-        return;
-      }
-      change(() => {
-        if (S.screen !== 'list' && S.screen !== 'thread') {
-          S.screen = 'list';
-        }
-        void openThread(t);
-      });
-    });
+    window.mail.onOpen(openNotified);
     window.mail.onDo((what) => {
       if (what === 'compose' && S.account) {
         change(() => startCompose('new'));
