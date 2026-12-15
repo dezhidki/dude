@@ -364,6 +364,41 @@ const STEPS: [string, string, string?, number?][] = [
     'week plus moved',
     `if (document.querySelector('.wk-dh span').textContent === __d) throw new Error('+ did not move the week'); __key('-'); if (document.querySelector('.wk-dh span').textContent !== __d) throw new Error('- did not come back')`,
   ],
+  // j / ↓ and k / ↑ pick the week's events in reading order, with the board card's bar; Enter opens the pick
+  ['week pick', `__key('j')`, '.wk .sel'],
+  [
+    'week pick one',
+    `const s = document.querySelectorAll('.wk .sel'); if (s.length !== 1 || !s[0].matches('.cal-ev, .cal-chip')) throw new Error(s.length + ' picked'); window.__p = __S.todoSel; __key('ArrowDown')`,
+  ],
+  [
+    'week pick next',
+    `if (__S.todoSel === __p || document.querySelectorAll('.wk .sel').length !== 1) throw new Error('↓ did not move the pick'); __key('k')`,
+  ],
+  [
+    'week pick back',
+    `if (__S.todoSel !== __p) throw new Error('k did not move it back'); __key('Enter')`,
+    '.evform',
+    300,
+  ],
+  [
+    'week pick opened',
+    `if (!__p.endsWith('|' + __S.eventForm?.id)) throw new Error('opened ' + __S.eventForm?.id); __key('Escape')`,
+    '.wk',
+    300,
+  ],
+  // Edit Event opens the pick on the week too, not only on the board
+  [
+    'week edit event',
+    `if (document.querySelector('.evform')) throw new Error('form still open'); return __cmd('Edit Event')`,
+    '.evform',
+    300,
+  ],
+  [
+    'week edit event opened',
+    `if (!__p.endsWith('|' + __S.eventForm?.id)) throw new Error('opened ' + __S.eventForm?.id); __key('Escape')`,
+    '.wk',
+    300,
+  ],
   ['new event', `__key('b')`, '[data-e="title"]', 300],
   ['event when', `__type('[data-e="when"]', 'dec 9 - dec 11')`, '.evparsed', 300],
   [

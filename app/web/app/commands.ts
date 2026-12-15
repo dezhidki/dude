@@ -33,7 +33,7 @@ export const ORDER = `
   mark-done remind-me star mark-read mark-not-done trash mark-spam reply-all reply forward compose search
   create-event open-week back-to-mail open-board create-todo todo-from-mail attach-mail-to-todo
   attach-mail-to-event mark-todo-done move-todo-to-tomorrow move-todo-to-someday delete-todo today next-week
-  previous-week toggle-weekends toggle-declined toggle-week-start delete-event edit-series delete-series
+  previous-week next-event previous-event toggle-weekends toggle-declined toggle-week-start delete-event edit-series delete-series
   toggle-calendar next-split previous-split new-split send-later discard-draft go-to-important go-to-other
   go-to-starred go-to-drafts go-to-sent go-to-done go-to-reminders go-to-spam go-to-trash go-to-all-mail
   select-conversation undo refresh settings go-to-folder go-to-scheduled connect-calendar rsvp-yes

@@ -4,7 +4,7 @@ import { For } from 'solid-js';
 import type { Answer } from '../api.ts';
 import { isEvery, type Series, seriesLine } from '../repeat.ts';
 import { sameRoom } from '../rooms.ts';
-import type { TodoMail } from '../todos.ts';
+import { evCard, type TodoMail } from '../todos.ts';
 import { addDays, dayEnd, dayKey, dayStart } from '../when.ts';
 import {
   answerEvent,
@@ -107,9 +107,12 @@ export function dayEvents(t: number): CalItem[] {
   );
 }
 
-const Chip = (props: { x: CalItem }) => (
+// the week's pick (j / k), as on the board
+const picked = (t: number, x: CalItem) => S.screen === 'calendar' && S.todoSel === evCard(dayKey(t), x.id);
+
+const Chip = (props: { x: CalItem; t: number }) => (
   <span
-    class={['cal-chip', evCls(props.x)]}
+    class={['cal-chip', evCls(props.x), { sel: picked(props.t, props.x) }]}
     data-ev={props.x.id}
     title={props.x.title}
     onClick={on(() => openEvent(props.x.id))}
@@ -178,7 +181,7 @@ function Blocks(props: { t: number; list: CalItem[] }) {
       <For each={blocks(props.t, props.list)}>
         {(b) => (
           <div
-            class={['cal-ev', b.cls]}
+            class={['cal-ev', b.cls, { sel: picked(props.t, b.x) }]}
             data-ev={b.x.id}
             style={b.style}
             title={b.title}
@@ -288,9 +291,9 @@ export function Week() {
         <div class="wk-all">
           <span />
           <For each={lists()}>
-            {(l) => (
+            {(l, i) => (
               <div>
-                <For each={l.filter(isAllDay)}>{(x) => <Chip x={x} />}</For>
+                <For each={l.filter(isAllDay)}>{(x) => <Chip x={x} t={days()[i()]} />}</For>
               </div>
             )}
           </For>
@@ -433,7 +436,7 @@ export function DayPane() {
       <CalNote t={t()} />
       {list().filter(isAllDay).length ? (
         <div class="cal-allday">
-          <For each={list().filter(isAllDay)}>{(x) => <Chip x={x} />}</For>
+          <For each={list().filter(isAllDay)}>{(x) => <Chip x={x} t={t()} />}</For>
         </div>
       ) : null}
       <div class="cal-b" onScroll={keepScroll}>

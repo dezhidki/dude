@@ -382,6 +382,23 @@ function dayCards(k: string | null): string[] {
   ];
 }
 
+// the week's events in reading order (day by day, all-day first, then by start), as board card keys
+const weekCards = () => weekDays().map((t) => sortEvs(dayEvents(t)).map((x) => evCard(dayKey(t), x.id)));
+
+/** the picked event, when it's on the week shown */
+export const weekPick = () =>
+  weekCards()
+    .flat()
+    .includes(S.todoSel as string)
+    ? evOf(S.todoSel)
+    : undefined;
+
+/** j / k on the week: pick the next or previous event, the board's pick (a todo picked there gives the first) */
+export function pickEvent(d: 1 | -1) {
+  S.todoSel = stepCard(weekCards(), S.todoSel, d) ?? S.todoSel;
+  scrollSel();
+}
+
 // The event a card key names, with its day (undefined for a todo's key).
 export function evOf(key: string | null | undefined) {
   const m = key?.match(/^ev:([^|]*)\|(.*)$/);
@@ -499,7 +516,7 @@ function firstCard(k: string | null): string | null {
 // after a key move, the selected card scrolls into view
 function scrollSel() {
   onSettled(() => {
-    root.querySelector('.tb .sel')?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+    root.querySelector('.tb .sel, .wk .sel')?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
   });
 }
 

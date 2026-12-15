@@ -240,6 +240,8 @@ const keyGroups = (): [string, [string, string][]][] => [
       ['Back to mail', '1'],
       ['Create event', 'B'],
       ['Previous / next', '- +'],
+      ['Next / previous event (week)', 'J K · ↓ ↑'],
+      ['Open event (week)', 'Enter'],
       ['Today (week)', 'T'],
       ['Save event', `${MOD} Enter`],
       ['Answer event', 'Y M N'],

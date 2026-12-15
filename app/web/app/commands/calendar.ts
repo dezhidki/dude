@@ -34,7 +34,7 @@ import { B, type CalItem, calOpt, change, type EventForm, LS, MOD, S, toast } fr
 import { openCmd } from '../layer.tsx';
 import { render } from '../render.tsx';
 import { SET, setSetting } from '../settings.tsx';
-import { evOf, isEvDone, toggleEvDone } from '../todo.ts';
+import { evOf, isEvDone, pickEvent, toggleEvDone, weekPick } from '../todo.ts';
 import { isAllDay } from '../week.tsx';
 import { table, takes } from './command.ts';
 import { addrs } from './compose.ts';
@@ -214,6 +214,22 @@ export const CALENDAR = table([
     run: () => weekMove(1),
   },
   {
+    id: 'next-event',
+    t: 'Next Event',
+    k: ['J'],
+    a: ['pick event', 'select event'],
+    when: () => S.screen === 'calendar',
+    run: () => pickEvent(1),
+  },
+  {
+    id: 'previous-event',
+    t: 'Previous Event',
+    k: ['K'],
+    a: ['pick event', 'select event'],
+    when: () => S.screen === 'calendar',
+    run: () => pickEvent(-1),
+  },
+  {
     id: 'previous-week',
     t: 'Previous Week',
     k: ['-'],
@@ -317,7 +333,7 @@ export const CALENDAR = table([
     t: 'Edit Event',
     k: ['Enter'],
     a: ['open event', 'change event'],
-    when: () => S.screen === 'board' && !!evOf(S.todoSel),
+    when: () => (S.screen === 'board' && !!evOf(S.todoSel)) || (S.screen === 'calendar' && !!weekPick()),
     inputs: schema({ target: ref('event', 'the event'), ...EV }, ['target']),
     run: (v) => {
       if (!v) {

@@ -2735,7 +2735,9 @@ textarea {
   text-decoration: line-through;
 }
 /* the event open in the pane */
-.tb-ev.sel {
+.tb-ev.sel,
+.cal-ev.sel,
+.cal-chip.sel {
   outline: 2px solid var(--brand);
   outline-offset: 1px;
 }

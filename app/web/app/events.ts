@@ -25,6 +25,7 @@ import {
   eventDialog,
   goCal,
   goMail,
+  openEvent,
   saveEvent,
   setShowAs,
   showChoices,
@@ -74,7 +75,18 @@ import { openSettings, type Prefs, setSetting } from './settings.tsx';
 import { snippetPick } from './snippets.ts';
 import { showNewMessages } from './start.ts';
 import { closeThread, expandAll, moveFocus, openThread, showImages, step, toggleMsg } from './thread.ts';
-import { boardKey, closeTodo, deleteTodo, goBoard, newTodo, quickAdd, todoFormKey, todoFromMail } from './todo.ts';
+import {
+  boardKey,
+  closeTodo,
+  deleteTodo,
+  goBoard,
+  newTodo,
+  pickEvent,
+  quickAdd,
+  todoFormKey,
+  todoFromMail,
+  weekPick,
+} from './todo.ts';
 
 async function signIn(provider: Exclude<Provider, 'demo'>) {
   const email = (S.email || '').trim();
@@ -543,6 +555,7 @@ function onKey(e: KeyboardEvent) {
     return; // the rest are the mail's (they'd act on a mail you can't see) or the browser's
   }
   if (S.screen === 'calendar') {
+    const picked = weekPick();
     const fn = (
       {
         '-': () => weekMove(-1),
@@ -550,6 +563,11 @@ function onKey(e: KeyboardEvent) {
         '+': () => weekMove(1), // the plain key beside 0 on a Finnish keyboard
         ArrowLeft: () => weekMove(-1),
         ArrowRight: () => weekMove(1),
+        j: () => pickEvent(1),
+        ArrowDown: () => pickEvent(1),
+        k: () => pickEvent(-1),
+        ArrowUp: () => pickEvent(-1),
+        Enter: picked && (() => openEvent(picked.ev.id)), // none picked: a focused button's own
         t: calToday,
         T: calToday,
         b: () => eventDialog(),
@@ -560,7 +578,7 @@ function onKey(e: KeyboardEvent) {
         3: goBoard,
         c: () => startCompose('new'),
         '?': () => command('keyboard-shortcuts').run(),
-      } as Record<string, () => unknown>
+      } as Record<string, (() => unknown) | undefined>
     )[k];
     if (fn) {
       e.preventDefault();
