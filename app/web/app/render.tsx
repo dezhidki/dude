@@ -10,7 +10,7 @@ import { dayWord } from '../todos.ts';
 import { runSearch } from './actions.ts';
 import { Board, TodoPane } from './board.tsx';
 import { answerInvite, ensureCalDay, formDay, invOf, meetingOf, readInvites, rsvpOf, showTime } from './calendar.ts';
-import type { Row as PaletteRow } from './commands.ts';
+import type { Row as PaletteRow } from './commands/command.ts';
 import { meAddr, resumeDraft, scheduleDraftSave, scheduled, startCompose } from './compose.ts';
 import {
   type Conv,

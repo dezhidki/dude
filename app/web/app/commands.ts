@@ -9,7 +9,6 @@ import {
   REPEAT,
   ref,
   repeatOf,
-  type Schema,
   schema,
   schemaError,
   spanOf,
@@ -20,7 +19,6 @@ import {
   toTime,
   type ValueOf,
   type Values,
-  type ValuesOf,
   valuesError,
 } from '../inputs.ts';
 import { everyText, type Series } from '../repeat.ts';
@@ -54,6 +52,7 @@ import {
   weekMove,
   whenChanged,
 } from './calendar.ts';
+import { type Command, table, takes } from './commands/command.ts';
 import {
   discardComposer,
   filesLoading,
@@ -393,44 +392,6 @@ const goTo = (f: MailFolder): Command => ({
   run: goto(f.view, f.split),
 });
 
-/** a line in the palette: its name, keys, other words it's found by, when it shows, what it does */
-export interface Row {
-  t: string;
-  k?: readonly string[];
-  a?: readonly (string | undefined)[];
-  lbl?: string;
-  when?: () => boolean;
-  run: () => unknown;
-}
-
-/**
- * one of dude's actions, by a stable id. `run()` is the palette's path: it gathers what it needs as
- * before. `run(v)` runs it directly with these inputs (runCommand). An input named `target` with a
- * `ref` names the existing thing it acts on.
- */
-export interface Command extends Row {
-  id: string;
-  /** none: never offered to an LLM, as it moves the view, reaches past it, is a setting or a picker */
-  inputs?: Schema;
-  /** makes something new, so it is offered in any view */
-  creates?: true;
-  /** outward or destructive; a function decides it from the inputs */
-  marked?: true | ((v: Values) => boolean);
-  run: (v?: Values) => unknown;
-}
-
-/** a command with inputs: its run and marked get them typed, as runCommand's valuesError checked them */
-const takes = <const I extends string, P extends Props, R extends keyof P & string>(
-  c: Omit<Command, 'inputs' | 'marked' | 'run'> & {
-    id: I;
-    inputs: Schema<P, R>;
-    marked?: true | ((v: ValuesOf<P, R>) => boolean);
-    run: (v?: ValuesOf<P, R>) => unknown;
-  },
-) => c as unknown as Command & { id: I };
-
-// written out in full (not the rows made from folders and the like): their ids are CommandId
-const table = <const T extends readonly Command[]>(t: T) => t;
 const TABLE = table([
   takes({
     id: 'mark-done',

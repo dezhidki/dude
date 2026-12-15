@@ -4,7 +4,8 @@
 
 import { dayStart, parseWhen } from '../when.ts';
 import { act } from './actions.ts';
-import { COMMANDS, type Command, DYN, ORDER, type Row } from './commands.ts';
+import type { Command, Row } from './commands/command.ts';
+import { COMMANDS, DYN, ORDER } from './commands.ts';
 import { remind, sendLater, whenOptions } from './compose.ts';
 import { DAY, firstOf, fold, LS, listDate, M, now, type PickerMode, S, toast } from './core.ts';
 import { addSplit, current, customSplits, removeSplit, visible } from './data.ts';
