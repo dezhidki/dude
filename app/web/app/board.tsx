@@ -383,7 +383,7 @@ export function TodoPane() {
             <input
               data-todo="labelq"
               value={f().labelQ}
-              placeholder={f().labels.length ? '' : 'labels'}
+              placeholder={f().labels.length ? '' : 'labels. Enter or , adds.'}
               aria-label="Add label"
               autocomplete="off"
               role="combobox"

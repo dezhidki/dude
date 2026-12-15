@@ -201,6 +201,12 @@ const STEPS: [string, string, string?, number?][] = [
     'palette theme',
     `__type('.cmd input', 'appearance'); const t = [...document.querySelectorAll('.cmd li .t')].map((x) => x.textContent).join(' | '); if (t !== 'Set Theme: Carbon | Set Theme: Light') throw new Error('rows: ' + t)`,
   ],
+  // the split prompt says what Backspace in it does: back to the palette
+  ['split prompt', `__type('.cmd input', 'new split inbox'); __key('Enter')`, undefined, 100],
+  [
+    'split prompt back',
+    `const p = document.querySelector('.cmd input').placeholder; if (__S.overlay?.mode !== 'split' || !p.includes('Backspace')) throw new Error('prompt: ' + __S.overlay?.mode + ' ' + p); __key('Backspace'); if (__S.overlay?.mode !== '') throw new Error('Backspace left ' + __S.overlay?.mode)`,
+  ],
   ['palette close', `__key('Escape')`],
   // move a one-message row: a later step needs the conversation with replies
   ['move row', `while (document.querySelector('.row.sel .cnt')) __key('j')`, '.row.sel'],
@@ -1251,6 +1257,11 @@ const STEPS: [string, string, string?, number?][] = [
   ['todo title', `__type('[data-todo="title"]', 'Print poster')`],
   // someday, not a weekday: on Fridays and Saturdays "fri" is next week, off the board
   ['todo when', `__type('[data-todo="when"]', 'someday')`, '.tb-col.someday .tb-card.draft'],
+  // the empty label field says its keys
+  [
+    'todo label hint',
+    `const p = document.querySelector('[data-todo="labelq"]').placeholder; if (!p.includes('Enter') || !p.includes(',')) throw new Error('label field: ' + p)`,
+  ],
   ['todo label', `__type('[data-todo="labelq"]', 'Poster')`],
   ['todo label add', `__key('Enter')`, '.tb-chip'],
   ['todo task', `__type('[data-todo="taskq"]', 'check margins')`],
@@ -1324,7 +1335,7 @@ const STEPS: [string, string, string?, number?][] = [
   // the sheet is the table's keys: each command's and plain key's on its line, and no key the table lacks
   [
     'keys from table',
-    `const lines = [...document.querySelectorAll('.keys section > div')].map((d) => [d.firstElementChild.textContent, [...d.querySelectorAll('.ch')].map((c) => [...c.querySelectorAll('.key')].map((k) => k.textContent).join('+'))]), all = __keys(); const miss = all.filter((r) => !lines.some(([n, ks]) => n === r.t && ks.includes(r.k))).map((r) => r.t + ' ' + r.k); if (miss.length) throw new Error('not in the sheet: ' + miss.join(', ')); const extra = lines.flatMap(([n, ks]) => ks.filter((k) => !all.some((r) => r.t === n && r.k === k)).map((k) => n + ' ' + k)); if (extra.length) throw new Error('no such key: ' + extra.join(', ')); for (const [n, k] of [['Go to Drafts', 'G+D'], ['Go to Spam', 'G+!'], ['Label', 'L'], ['Expand / Collapse All Messages', 'Shift+O'], ['Select All From Here', 'Ctrl+Shift+A'], ['Settings', 'Ctrl+,'], ['New Todo', 'D'], ['Next Message', 'N']]) if (!lines.some(([x, ks]) => x === n && ks.includes(k))) throw new Error('no ' + n + ' ' + k); if (lines.filter(([n]) => n === 'Next Split Inbox').length !== 1) throw new Error('Tab split twice')`,
+    `const lines = [...document.querySelectorAll('.keys section > div')].map((d) => [d.firstElementChild.textContent, [...d.querySelectorAll('.ch')].map((c) => [...c.querySelectorAll('.key')].map((k) => k.textContent).join('+'))]), all = __keys(); const miss = all.filter((r) => !lines.some(([n, ks]) => n === r.t && ks.includes(r.k))).map((r) => r.t + ' ' + r.k); if (miss.length) throw new Error('not in the sheet: ' + miss.join(', ')); const extra = lines.flatMap(([n, ks]) => ks.filter((k) => !all.some((r) => r.t === n && r.k === k)).map((k) => n + ' ' + k)); if (extra.length) throw new Error('no such key: ' + extra.join(', ')); for (const [n, k] of [['Go to Drafts', 'G+D'], ['Go to Spam', 'G+!'], ['Label', 'L'], ['Expand / Collapse All Messages', 'Shift+O'], ['Select All From Here', 'Ctrl+Shift+A'], ['Settings', 'Ctrl+,'], ['New Todo', 'D'], ['Next Message', 'N'], ['Next in Side Pane', 'J'], ['Previous in Side Pane', '↑'], ['Open from Side Pane', 'Enter'], ['Leave Side Pane', '←'], ['Card Below', 'J'], ['Card Above', 'K'], ['Mark Todo Done', 'X'], ['Add Label', ','], ['Remove Last Label', 'Backspace'], ['Next Week', '→'], ['Save Open File', 'S']]) if (!lines.some(([x, ks]) => x === n && ks.includes(k))) throw new Error('no ' + n + ' ' + k); if (lines.filter(([n]) => n === 'Next Split Inbox').length !== 1) throw new Error('Tab split twice'); const group = (n) => [...document.querySelectorAll('.keys section')].filter((s) => [...s.querySelectorAll(':scope > div > span:first-child')].some((x) => x.textContent === n)).map((s) => s.querySelector('h5').textContent).join(); if (group('Next Day') !== 'go' || group('Previous Day') !== 'go') throw new Error('day keys in ' + group('Next Day'))`,
   ],
   ['keys close', `__key('Escape')`],
   ['keys board', `__key('?')`, '.keys h5'],

@@ -48,7 +48,7 @@ function whenRows(q: string, then: (at: number) => unknown): Row[] {
 /** the palette's pickers: what heads each (icon, title, placeholder) and its rows for the typed words */
 export const PICKERS: Record<PickerMode, { head: [keyof typeof ic, string, string]; items: (q: string) => Row[] }> = {
   split: {
-    head: ['cmd', 'new split', 'words. like from:github.com'],
+    head: ['cmd', 'new split', 'words. like from:github.com. Backspace goes back.'],
     items: (q) => {
       const t = current() || S.open,
         out: Row[] = [];

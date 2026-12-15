@@ -58,11 +58,10 @@ if (ORDER.length !== COMMANDS.length + 1 || !ORDER.includes(DYN) || COMMANDS.som
 }
 
 /**
- * Keys that are no command (the palette has no row for them): moving about, the writing box's and the board's. With
- * the commands' keys they make the keys sheet and the tooltips. A key that does what another row's does has a row of
- * the same name, and the sheet shows both keys on one line. These also work and are not shown: = as +, X as E and
- * J K as ↓ ↑ on the board, ← → for weeks on the week, and the keys inside a list (the palette, the folder menu,
- * suggestions, the side pane).
+ * Keys that are no command (the palette has no row for them): moving about, the side pane's, the writing box's and the
+ * board's. With the commands' keys they make the keys sheet and the tooltips. A key that does what another row's does
+ * has a row of the same name, and the sheet shows both keys on one line. These also work and are not shown: = as +,
+ * and the keys inside a list (the palette, the folder menu, suggestions). An empty split prompt says its Backspace.
  */
 export const KEYS = [
   { id: 'next-conversation', t: 'Next Conversation', k: ['J'] },
@@ -73,9 +72,16 @@ export const KEYS = [
   { id: 'previous-message-p', t: 'Previous Message', k: ['P'] },
   { id: 'open', t: 'Open', k: ['Enter'] },
   { id: 'back', t: 'Back', k: ['Esc'] },
+  { id: 'pane-next', t: 'Next in Side Pane', k: ['↓'] },
+  { id: 'pane-next-j', t: 'Next in Side Pane', k: ['J'] },
+  { id: 'pane-previous', t: 'Previous in Side Pane', k: ['↑'] },
+  { id: 'pane-previous-k', t: 'Previous in Side Pane', k: ['K'] },
+  { id: 'pane-open', t: 'Open from Side Pane', k: ['Enter'] },
+  { id: 'pane-leave', t: 'Leave Side Pane', k: ['←'] },
+  { id: 'pane-leave-esc', t: 'Leave Side Pane', k: ['Esc'] },
   { id: 'command', t: 'Command', k: [MOD, 'K'] },
   { id: 'show-new', t: 'Show New Messages', k: ['Shift', 'N'] },
-  { id: 'save-file', t: 'Save to Downloads', k: ['S'] },
+  { id: 'save-file', t: 'Save Open File', k: ['S'] },
   { id: 'quoted-text', t: 'Show Quoted Text', k: ['Tab'] },
   { id: 'leave-quote', t: 'Leave Quoted Text', k: ['Shift', 'Tab'] },
   { id: 'next-field', t: 'Next Field', k: ['Ctrl', 'Tab'] }, // Ctrl on a Mac too: ⌘ Tab is the system's
@@ -85,16 +91,25 @@ export const KEYS = [
   { id: 'code', t: 'Code', k: [MOD, 'E'] },
   { id: 'indent', t: 'Indent List or Code', k: ['Tab'] },
   { id: 'outdent', t: 'Outdent List or Code', k: ['Shift', 'Tab'] },
+  { id: 'next-week-right', t: 'Next Week', k: ['→'] },
+  { id: 'previous-week-left', t: 'Previous Week', k: ['←'] },
   { id: 'next-event-down', t: 'Next Event', k: ['↓'] },
   { id: 'previous-event-up', t: 'Previous Event', k: ['↑'] },
   { id: 'next-card', t: 'Next Card', k: ['Tab'] },
   { id: 'previous-card', t: 'Previous Card', k: ['Shift', 'Tab'] },
   { id: 'card-below', t: 'Card Below', k: ['↓'] },
+  { id: 'card-below-j', t: 'Card Below', k: ['J'] },
   { id: 'card-above', t: 'Card Above', k: ['↑'] },
+  { id: 'card-above-k', t: 'Card Above', k: ['K'] },
+  { id: 'mark-todo-done-x', t: 'Mark Todo Done', k: ['X'] },
+  { id: 'mark-event-done-x', t: 'Mark Event Done', k: ['X'] },
   { id: 'day-after', t: 'Day After', k: ['→'] },
   { id: 'day-before', t: 'Day Before', k: ['←'] },
   { id: 'todo-later', t: 'Todo a Day Later', k: ['Shift', '→'] },
   { id: 'todo-earlier', t: 'Todo a Day Earlier', k: ['Shift', '←'] },
+  { id: 'add-label', t: 'Add Label', k: ['Enter'] },
+  { id: 'add-label-comma', t: 'Add Label', k: [','] },
+  { id: 'remove-label', t: 'Remove Last Label', k: ['Backspace'] },
   { id: 'tick-task', t: 'Tick Task', k: ['Space'] },
   { id: 'open-mail', t: 'Open Mail', k: ['Enter'] },
 ] as const satisfies readonly (Keyed & { id: string })[];
@@ -117,8 +132,9 @@ export const SHEET = (
     [
       'go',
       `next-conversation previous-conversation next-message next-message-n previous-message previous-message-p open
-      back go-to-folder go-to-side-pane next-split previous-split search command keyboard-shortcuts settings
-      back-to-mail toggle-calendar open-week open-board show-new`,
+      back go-to-folder go-to-side-pane pane-next pane-next-j pane-previous pane-previous-k pane-open pane-leave
+      pane-leave-esc next-split previous-split search command keyboard-shortcuts settings back-to-mail toggle-calendar
+      previous-day next-day open-week open-board show-new`,
     ],
     [
       'mail',
@@ -137,14 +153,15 @@ export const SHEET = (
     ],
     [
       'calendar',
-      `create-event today previous-week next-week next-event next-event-down previous-event previous-event-up edit-event
-      previous-day next-day create-todo save-event attach-mail-to-event rsvp-event-yes rsvp-event-maybe rsvp-event-no`,
+      `create-event today previous-week previous-week-left next-week next-week-right next-event next-event-down
+      previous-event previous-event-up edit-event create-todo save-event attach-mail-to-event rsvp-event-yes
+      rsvp-event-maybe rsvp-event-no`,
     ],
     [
       'board',
-      `create-todo edit-todo mark-todo-done mark-event-done delete-todo next-card previous-card card-below card-above
-      day-after day-before todo-later todo-earlier today previous-week next-week save-todo attach-mail-to-todo
-      tick-task open-mail`,
+      `create-todo edit-todo mark-todo-done mark-todo-done-x mark-event-done mark-event-done-x delete-todo next-card
+      previous-card card-below card-below-j card-above card-above-k day-after day-before todo-later todo-earlier today
+      previous-week next-week save-todo attach-mail-to-todo add-label add-label-comma remove-label tick-task open-mail`,
     ],
   ] as const
 ).map(([g, ids]) => [g, ids.trim().split(/\s+/)] as const);
