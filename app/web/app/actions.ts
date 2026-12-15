@@ -4,12 +4,12 @@ import { onSettled } from 'solid-js';
 import type { Action } from '../api.ts';
 import { errText } from '../errors.ts';
 import { goto } from './commands.ts';
-import { leaveCompose } from './compose.ts';
+import { leaveCompose, stashReply } from './compose.ts';
 import { B, type Conv, change, LS, M, type Mail1, minus, plus, root, S, toast } from './core.ts';
 import { allSplits, current, load, readIndex, snoozes, visible } from './data.ts';
 import { searchSuggest } from './people.ts';
 import { render } from './render.tsx';
-import { closeThread, step } from './thread.ts';
+import { closeThread, step, tidyDrafts, withLocalDraft } from './thread.ts';
 
 const INVERSE: Partial<Record<Action, Action>> = {
   move: 'undone',
@@ -166,6 +166,11 @@ export function toggle(kind: 'star' | 'read') {
 export function openSearch() {
   if (S.screen === 'compose') {
     leaveCompose();
+  }
+  if (S.screen === 'thread' && S.open && S.composer) {
+    stashReply(); // the search leaves the conversation: a reply open there stays with it, as J/K leave it
+    S.composer = null;
+    S.msgs = tidyDrafts(S.open, withLocalDraft(S.open, S.msgs)); // and is its draft row when Esc comes back
   }
   if (S.screen !== 'search') {
     M.back = { screen: S.screen === 'thread' ? 'thread' : 'list', open: S.open, msgs: S.msgs, view: S.view };

@@ -164,7 +164,7 @@ export function tidyDrafts(t: Conv, list: Mail1[]): Mail1[] {
   return keep ? [...real, keep] : real;
 }
 
-function withLocalDraft(t: Conv, list: Mail1[]): Mail1[] {
+export function withLocalDraft(t: Conv, list: Mail1[]): Mail1[] {
   const c = S.replyDrafts.get(keyOf(t));
   const out = list.filter((m) => !(m.draft && c?.draftUid && m.uid === c.draftUid));
   if (c && !blankDraft(c)) {
