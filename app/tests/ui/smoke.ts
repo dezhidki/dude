@@ -1947,6 +1947,25 @@ const STEPS: [string, string, string?, number?][] = [
     '.row',
     0,
   ],
+  // two mails kept: C says so, and C again (once you leave the one it gave) brings the other; the last one says no more
+  [
+    'kept count',
+    `__run('compose', { to: ['maya.lindqvist@example.edu'], subject: 'Mail A', text: 'Mail A.' }); __key('Escape'); __run('compose', { to: ['maya.lindqvist@example.edu'], subject: 'Mail B', text: 'Mail B.' }); __key('Escape'); __key('c'); const v = __val('[data-c="text"]'), t = __toast(); if (!v.startsWith('Mail B.') || t !== '2 kept. C again for next.') throw new Error('C gave: ' + v + ', toast: ' + t)`,
+    undefined,
+    0,
+  ],
+  [
+    'kept count next',
+    `document.activeElement?.blur(); __key('Escape'); const t = __toast(); __key('c'); const v = __val('[data-c="text"]'); if (t !== 'draft kept. C for next.' || !v.startsWith('Mail A.') || __toast() !== '2 kept. C again for next.') throw new Error('left: ' + t + ', C gave: ' + v + ', ' + __toast())`,
+    undefined,
+    0,
+  ],
+  [
+    'kept count last',
+    `const n = () => [...document.querySelectorAll('#toast > div')].filter((d) => d.textContent.includes('for next')).length, was = n(); __key('D', { ctrlKey: true, shiftKey: true }); __key('c'); const v = __val('[data-c="text"]'); __key('D', { ctrlKey: true, shiftKey: true }); if (!v.startsWith('Mail B.') || n() !== was || __drafts.size) throw new Error('C gave: ' + v + ', toasts: ' + n() + ' (' + was + '); Drafts: ' + ${IN_DRAFTS})`,
+    '.row',
+    0,
+  ],
 ];
 
 const HELPERS = `
