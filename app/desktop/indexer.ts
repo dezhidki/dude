@@ -1,7 +1,7 @@
 // Fills the local search index from its own quiet IMAP connection, newest mail first. Tested by indexer.test.ts.
 import type { FetchMessageObject, ImapFlow, MailboxObject } from 'imapflow';
 import { isAuthError, isConnError, text } from './auth-errors.ts';
-import { imapClient, itemOf, ownFolders, roleMap } from './mail.ts';
+import { HEADERS, imapClient, itemOf, ownFolders, roleMap } from './mail.ts';
 import { decodePart, ownText, type TextPart, textPart } from './mailtext.ts';
 import type { Acct } from './oauth.ts';
 import { gLabel, type SearchDb } from './searchdb.ts';
@@ -14,15 +14,6 @@ export interface Indexer {
 
 const THROTTLE = /THROTTL|BYE|Too many/i,
   MERGE = 300; // FTS5 pages per merge step: at 100k mails ~10 ms (p99 ~35), and enough to keep up with the fill
-const HEADERS = [
-  'list-id',
-  'list-unsubscribe',
-  'precedence',
-  'auto-submitted',
-  'references',
-  'in-reply-to',
-  'thread-index',
-];
 
 export function startIndexer(
   acct: Acct,

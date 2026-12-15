@@ -287,6 +287,17 @@ function remember(k: string, v: Msg) {
   }
 }
 
+/** the headers a list row needs: the mailing list, auto-replies, and the reply chain (indexer.ts reads the same) */
+export const HEADERS = [
+  'list-id',
+  'list-unsubscribe',
+  'precedence',
+  'auto-submitted',
+  'references',
+  'in-reply-to',
+  'thread-index',
+];
+
 const LIST_Q = (gmail: boolean): FetchQueryObject => ({
   uid: true,
   envelope: true,
@@ -294,7 +305,7 @@ const LIST_Q = (gmail: boolean): FetchQueryObject => ({
   internalDate: true,
   bodyStructure: true,
   threadId: gmail,
-  headers: ['list-id', 'list-unsubscribe', 'precedence', 'auto-submitted', 'references', 'in-reply-to', 'thread-index'],
+  headers: HEADERS,
   source: { start: 0, maxLength: 12000 },
 });
 
@@ -347,14 +358,9 @@ async function fetchList(acct: Acct, view: string, criteria?: SearchObject): Pro
     }
     let range: string,
       byUid = true;
-    if (criteria) {
-      const uids = (await c.search(criteria, { uid: true })) as Found;
-      if (!uids?.length) {
-        return [];
-      }
-      range = uids.slice(-150).join(',');
-    } else if (view === 'starred' && folder === 'INBOX') {
-      const uids = (await c.search({ flagged: true }, { uid: true })) as Found;
+    const q = criteria || (view === 'starred' && folder === 'INBOX' ? { flagged: true } : null);
+    if (q) {
+      const uids = (await c.search(q, { uid: true })) as Found;
       if (!uids?.length) {
         return [];
       }
@@ -580,22 +586,9 @@ export async function related(acct: Acct, t: Thread, have: ChainOf[]): Promise<M
   if (e.gmail) {
     return []; // Gmail threads already come whole from All Mail
   }
-  const known = new Set<string>();
-  for (const m of have) {
-    if (m.messageId) {
-      known.add(m.messageId);
-    }
-    String(m.references || '')
-      .split(/\s+/)
-      .forEach((id) => {
-        if (id) {
-          known.add(id);
-        }
-      });
-    if (m.inReplyTo) {
-      known.add(m.inReplyTo);
-    }
-  }
+  const known = new Set(
+    have.flatMap((m) => [m.messageId, m.inReplyTo, ...String(m.references || '').split(/\s+/)]).filter(Boolean),
+  );
   if (!known.size) {
     return [];
   }
@@ -742,6 +735,20 @@ const files = (msg: OutMsg) =>
     contentType: f.type || undefined,
   }));
 
+/** what a sent mail and a saved draft both carry (each adds its subject and text) */
+const fields = (acct: Acct, msg: OutMsg) => ({
+  from: msg.fromName ? { name: msg.fromName, address: acct.email } : acct.email,
+  to: splitAddrs(msg.to),
+  cc: splitAddrs(msg.cc),
+  bcc: splitAddrs(msg.bcc),
+  replyTo: splitAddrs(msg.replyTo),
+  html: msg.html || undefined,
+  inReplyTo: msg.inReplyTo,
+  references: msg.references,
+  messageId: msg.messageId,
+  attachments: files(msg),
+});
+
 export async function send(acct: Acct, msg: OutMsg): Promise<{ ok: boolean; id: string }> {
   const p = PROVIDERS[acct.provider];
   const t = nodemailer.createTransport({
@@ -750,18 +757,9 @@ export async function send(acct: Acct, msg: OutMsg): Promise<{ ok: boolean; id: 
     auth: { type: 'OAuth2', user: acct.email, accessToken: await freshToken(acct) },
   });
   const info = await t.sendMail({
-    from: msg.fromName ? { name: msg.fromName, address: acct.email } : acct.email,
-    to: splitAddrs(msg.to),
-    cc: splitAddrs(msg.cc),
-    bcc: splitAddrs(msg.bcc),
-    replyTo: splitAddrs(msg.replyTo),
+    ...fields(acct, msg),
     subject: msg.subject,
     text: wrap(msg.text),
-    html: msg.html || undefined,
-    inReplyTo: msg.inReplyTo,
-    references: msg.references,
-    messageId: msg.messageId,
-    attachments: files(msg),
     icalEvent: msg.ics ? { method: msg.method || 'REQUEST', content: msg.ics } : undefined,
   });
   return { ok: true, id: info.messageId };
@@ -948,20 +946,7 @@ export async function saveDraft(acct: Acct, msg: OutMsg): Promise<{ uid: number 
   if (!folder) {
     throw new Error('this mailbox has no Drafts folder');
   }
-  const node = new MailComposer({
-    from: msg.fromName ? { name: msg.fromName, address: acct.email } : acct.email,
-    to: splitAddrs(msg.to),
-    cc: splitAddrs(msg.cc),
-    bcc: splitAddrs(msg.bcc),
-    replyTo: splitAddrs(msg.replyTo),
-    subject: msg.subject || '',
-    text: msg.text || '',
-    html: msg.html || undefined,
-    inReplyTo: msg.inReplyTo,
-    references: msg.references,
-    messageId: msg.messageId,
-    attachments: files(msg),
-  }).compile();
+  const node = new MailComposer({ ...fields(acct, msg), subject: msg.subject || '', text: msg.text || '' }).compile();
   node.keepBcc = true; // a draft keeps its Bcc so a reopen restores it; send never does
   const raw = await node.build();
   const res = (await e.client.append(folder, raw, ['\\Draft', '\\Seen'])) as AppendResponseObject | undefined; // false: as nothing
@@ -1159,12 +1144,6 @@ export function unwatch(email: string): void {
   try {
     w.client?.logout().catch(() => {});
   } catch {}
-}
-
-// After the computer wakes up the old connection is dead: start again at once.
-export function rewatch(acct: Acct, onChange: () => void): void {
-  unwatch(acct.email);
-  watch(acct, onChange);
 }
 
 export const pushLive = (email: string): boolean => !!watchers.get(email)?.live;

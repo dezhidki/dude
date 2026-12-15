@@ -15,7 +15,8 @@ fakeModules({
     export const imapClient = async () => { throw new Error('offline'); };
     export const ownFolders = () => [];
     export const roleMap = () => ({});
-    export const itemOf = () => ({});`,
+    export const itemOf = () => ({});
+    export const HEADERS = [];`,
 });
 const local = await import('../../desktop/local.ts');
 const { SearchDb, dbFile } = await import('../../desktop/searchdb.ts');

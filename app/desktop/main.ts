@@ -470,7 +470,8 @@ app.whenReady().then(() =>
     const a = accounts[0];
     if (a) {
       mail.forget(a.email);
-      mail.rewatch(a, mailChanged);
+      mail.unwatch(a.email); // the old connection is dead after a sleep: start again at once
+      mail.watch(a, mailChanged);
       setTimeout(mailChanged, 3000);
     }
   }),
