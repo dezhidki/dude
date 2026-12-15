@@ -91,7 +91,7 @@ fakeModules({
 });
 
 const mail = await import('../../desktop/mail.ts');
-const { toCriteria } = mail;
+const { toCriteria, pickFolder } = await import('../../desktop/criteria.ts');
 
 // ---------- the words, turned into an IMAP search (Outlook) ----------
 const NOW = Date.UTC(2026, 10, 18, 10, 30);
@@ -148,9 +148,9 @@ const fl = [
   { path: 'Work/Äiti', name: 'Äiti' },
   { path: 'Receipts', name: 'Receipts' },
 ];
-assert.strictEqual(mail.pickFolder(fl, 'aiti'), 'Work/Äiti'); // the query arrives folded
-assert.strictEqual(mail.pickFolder(fl, 'RECEIPTS'), 'Receipts');
-assert.strictEqual(mail.pickFolder(fl, 'Nope'), 'Nope');
+assert.strictEqual(pickFolder(fl, 'aiti'), 'Work/Äiti'); // the query arrives folded
+assert.strictEqual(pickFolder(fl, 'RECEIPTS'), 'Receipts');
+assert.strictEqual(pickFolder(fl, 'Nope'), 'Nope');
 assert.deepStrictEqual(toCriteria('in:starred'), { folder: 'all', criteria: { flagged: true }, post: {} });
 
 // sizes: bytes, k, m, g, with or without b, decimals; a bad size is left out
