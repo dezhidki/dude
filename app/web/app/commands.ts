@@ -477,8 +477,6 @@ export interface Command extends Row {
   creates?: true;
   /** outward or destructive; a function decides it from the inputs */
   marked?: true | ((v: Values) => boolean);
-  /** new to the palette: it lists this after every other row, folders too, so a typed word + Enter runs what it ran before */
-  late?: true;
   run: (v?: Values) => unknown;
 }
 
@@ -875,7 +873,6 @@ const TABLE = table([
   // its key is a hint: Enter is the board's own (todo.ts)
   takes({
     id: 'edit-event',
-    late: true,
     marked: guestsMarked,
     t: 'Edit Event',
     k: ['Enter'],
@@ -949,7 +946,6 @@ const TABLE = table([
   // its key is a hint: Mod+Enter is the composer's own (events.ts)
   takes({
     id: 'send',
-    late: true,
     marked: true,
     t: 'Send',
     k: [MOD, 'Enter'],
@@ -1050,7 +1046,6 @@ const TABLE = table([
   ...ANSWERS.map(([x, w, al]) =>
     takes({
       id: `rsvp-event-${x}`,
-      late: true as const,
       marked: true as const,
       t: `RSVP Event: ${w}`,
       k: [w.charAt(0)],
@@ -1223,7 +1218,6 @@ const TABLE = table([
   },
   {
     id: 'load-images',
-    late: true,
     t: 'Load Images',
     k: ['I'],
     a: ['show images', 'remote images', 'pictures'],
@@ -1232,7 +1226,6 @@ const TABLE = table([
   },
   ...['Sender', 'Domain'].map((w, j) => ({
     id: `always-load-images-${w.toLowerCase()}`,
-    late: true as const,
     t: `Always Load Images from ${w}`,
     a: ['images', 'remote images', 'pictures'],
     when: () => imagesOff(focusedMsg()) && imagesFrom(focusedMsg()).length > 0,
@@ -1314,7 +1307,6 @@ const TABLE = table([
   },
   {
     id: 'save-attachment',
-    late: true,
     t: 'Save Attachment',
     a: ['download', 'save file'],
     when: hasFiles,
@@ -1440,7 +1432,6 @@ const TABLE = table([
   }),
   takes({
     id: 'change-text',
-    late: true,
     t: 'Change Text',
     a: ['edit text', 'body'],
     when: () => !!S.composer,
@@ -1466,7 +1457,6 @@ const TABLE = table([
   // its key is a hint: Mod+Enter is the event form's own (events.ts)
   {
     id: 'save-event',
-    late: true,
     t: 'Save Event',
     k: [MOD, 'Enter'],
     when: () => !!S.eventForm && S.eventForm.kind !== 'theirs',
@@ -1483,7 +1473,6 @@ const TABLE = table([
   // the keys are hints: Enter and E are the board's own (todo.ts), Mod+Enter the todo form's
   takes({
     id: 'edit-todo',
-    late: true,
     t: 'Edit Todo',
     k: ['Enter'],
     a: ['open todo', 'change todo'],
@@ -1515,7 +1504,6 @@ const TABLE = table([
   }),
   takes({
     id: 'mark-event-done',
-    late: true,
     t: 'Mark Event Done',
     k: ['E'],
     a: ['tick event'],
@@ -1539,7 +1527,6 @@ const TABLE = table([
   }),
   {
     id: 'todo-from-event',
-    late: true,
     t: 'Make Todo from Event',
     a: ['task'],
     when: () => !!S.eventForm,
@@ -1547,7 +1534,6 @@ const TABLE = table([
   },
   {
     id: 'save-todo',
-    late: true,
     t: 'Save Todo',
     k: [MOD, 'Enter'],
     when: () => !!S.todoForm,
@@ -1832,6 +1818,39 @@ export const PICKERS: Record<PickerMode, { head: [keyof typeof ic, string, strin
   },
 };
 
+/** where the palette puts the rows made from your splits, snippets, folders and board labels */
+const DYN = '…dyn';
+/**
+ * The palette's rows, top to bottom, by id. A typed word and Enter run the first row that has the word, so a new
+ * command takes its place here on purpose: after DYN, below every other row, when it must not take over a word
+ * that an older row (a folder's too) answers.
+ */
+const ORDER = `
+  mark-done remind-me star mark-read mark-not-done trash mark-spam reply-all reply forward compose search
+  create-event open-week back-to-mail open-board create-todo todo-from-mail attach-mail-to-todo
+  attach-mail-to-event mark-todo-done move-todo-to-tomorrow move-todo-to-someday delete-todo today next-week
+  previous-week toggle-weekends toggle-declined toggle-week-start delete-event edit-series delete-series
+  toggle-calendar next-split previous-split new-split send-later discard-draft go-to-important go-to-other
+  go-to-starred go-to-drafts go-to-sent go-to-done go-to-reminders go-to-spam go-to-trash go-to-all-mail
+  select-conversation undo refresh switch-theme settings go-to-folder go-to-scheduled connect-calendar rsvp-yes
+  rsvp-maybe rsvp-no toggle-rsvp-and-done move label mute unmute block-sender unblock-sender remove-reminder
+  unsubscribe unsubscribe-and-mark-done get-me-to-zero toggle-unread-only select-all select-all-from-here
+  expand-all expand-message copy-subject copy-recipients copy-message copy-conversation copy-to-new-draft
+  open-attachment print compose-to-sender instant-intro send-and-mark-done toggle-send-and-done attach-files
+  change-to replies-to-all change-cc change-bcc change-subject use-snippet create-snippet jump-to-date
+  close-calendar theme-carbon theme-light notifications-important notifications-all notifications-off
+  refresh-calendar keyboard-shortcuts sign-out leave-demo
+  ${DYN}
+  edit-event send rsvp-event-yes rsvp-event-maybe rsvp-event-no load-images always-load-images-sender
+  always-load-images-domain save-attachment change-text save-event edit-todo mark-event-done todo-from-event
+  save-todo`
+  .trim()
+  .split(/\s+/);
+// each command once: one left out would never show in the palette
+if (ORDER.length !== COMMANDS.length + 1 || !ORDER.includes(DYN) || COMMANDS.some((c) => !ORDER.includes(c.id))) {
+  throw new Error('ORDER: each command once, and DYN.');
+}
+
 export function paletteItems(q0: string | undefined): Row[] {
   const ov = S.overlay,
     mode = ov?.kind === 'cmd' ? ov.mode : '';
@@ -1880,7 +1899,7 @@ export function paletteItems(q0: string | undefined): Row[] {
       });
     }
   }
-  const ok = [...COMMANDS.filter((c) => !c.late), ...dyn, ...COMMANDS.filter((c) => c.late)].filter(
+  const ok = ORDER.flatMap((id) => (id === DYN ? dyn : [COMMANDS.find((c) => c.id === id) as Command])).filter(
     (c) => !c.when || c.when(),
   );
   if (!q) {
