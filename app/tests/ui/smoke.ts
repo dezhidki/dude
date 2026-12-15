@@ -1315,6 +1315,12 @@ const STEPS: [string, string, string?, number?][] = [
   ['settings signature blur', `__key('Escape')`],
   ['settings close', `__key('Escape')`, '.row', 300],
   ['keys', `__key('?')`, '.keys'],
+  // every group can be reached: the sheet grows down, not off to the right, and has the focus, so ↓ ↑ and
+  // Page Down scroll it
+  [
+    'keys reach',
+    `const k = document.querySelector('.keys'), r = k.getBoundingClientRect(), off = [...k.querySelectorAll('h5')].filter((h) => h.getBoundingClientRect().left >= r.right - 1).map((h) => h.textContent); if (k.scrollWidth > k.clientWidth || off.length) throw new Error('off to the right: ' + off.join(', ')); if (document.activeElement !== k) throw new Error('focus on ' + document.activeElement?.tagName)`,
+  ],
   // the sheet is the table's keys: each command's and plain key's on its line, and no key the table lacks
   [
     'keys from table',

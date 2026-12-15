@@ -61,8 +61,14 @@ export function renderLayer(fresh?: boolean) {
     M.layerFrom = null;
   }
   if (o && o.kind !== 'cmd') {
-    // the keys sheet and the file viewer have no box: a key pressed under them must not land in a reply
+    // the keys sheet and the file viewer have no box: a key pressed under them must not land in a reply. The sheet
+    // takes the focus, so ↓ ↑ and Page Down scroll it.
     (document.activeElement as HTMLElement | null)?.blur();
+    if (o.kind === 'keys') {
+      onSettled(() => {
+        layer.querySelector<HTMLElement>('.keys')?.focus();
+      });
+    }
   }
   if (o?.kind !== 'file' && M.fileUrl) {
     URL.revokeObjectURL(M.fileUrl);
@@ -179,7 +185,7 @@ const KeysDialog = () => (
   <div class="scrim dim" data-a="close" onClick={on((e) => e.target === e.currentTarget && closeLayer())}>
     <div class="dlg" role="dialog" aria-label="keys" style="width:720px">
       <h2>keys</h2>
-      <div class="keys">
+      <div class="keys" tabindex="-1">
         <For each={sheet()}>
           {([g, lines]) => (
             <section>

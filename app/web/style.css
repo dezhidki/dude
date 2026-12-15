@@ -1151,13 +1151,18 @@ textarea {
   font: 400 17px / 24px var(--sans);
 }
 .keys {
-  columns: 2;
-  column-gap: 32px;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0 32px;
+  align-items: start;
   max-height: 62vh;
   overflow-y: auto;
 }
+/* it takes the focus only so ↓ ↑ and Page Down scroll it: the open sheet is the cue */
+.keys:focus-visible {
+  outline: none;
+}
 .keys section {
-  break-inside: avoid;
   margin-bottom: 14px;
 }
 .keys h5 {
@@ -1328,7 +1333,7 @@ textarea {
     padding: 0;
   }
   .keys {
-    columns: 1;
+    grid-template-columns: 1fr;
   }
   #toast {
     left: 12px;
