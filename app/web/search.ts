@@ -1,23 +1,21 @@
 // Search words: from: to: subject: domain: is:unread is:starred is:list,
 // "exact phrase", -word to exclude, plain words anywhere. matchQuery(conversation, words) says
 // whether one conversation matches: for splits and the demo's search. Also loaded by search.test.js.
+import { bytes, terms } from '../desktop/query.ts';
 import type { Folder, Person, Thread } from './api.ts';
 
-const SIZE: Record<string, number> = { '': 1, k: 1024, m: 1048576, g: 1073741824 };
+const IS = new Map<string, (t: Partial<Thread>) => boolean>([
+  ['unread', (t) => !!t.unread],
+  ['read', (t) => !t.unread],
+  ['starred', (t) => !!t.starred],
+  ['list', (t) => !!t.list],
+]);
 
 function matchQuery(t: Partial<Thread>, q: unknown) {
-  const toks = String(q || '').match(/-?\w+:"[^"]*"|-?\w+:\S+|-?"[^"]*"|\S+/g) || [];
   const lc = (x: unknown) => String(x || '').toLowerCase();
   const who = (p: Person | undefined) => lc(`${p?.name} ${p?.address}`);
-  return toks.every((tok) => {
-    const neg = tok.startsWith('-');
-    if (neg) {
-      tok = tok.slice(1);
-    }
-    let [k, v] = /^\w+:/.test(tok)
-      ? [tok.slice(0, tok.indexOf(':')).toLowerCase(), tok.slice(tok.indexOf(':') + 1)]
-      : ['', tok];
-    v = lc(v.replace(/^"|"$/g, ''));
+  return terms(q).every(({ neg, k, v: typed }) => {
+    const v = lc(typed);
     let ok: boolean;
     if (k === 'from') {
       ok = who(t.from).includes(v);
@@ -30,24 +28,14 @@ function matchQuery(t: Partial<Thread>, q: unknown) {
     } else if (k === 'subject') {
       ok = lc(t.subject).includes(v);
     } else if (k === 'is') {
-      ok =
-        v === 'unread'
-          ? !!t.unread
-          : v === 'read'
-            ? !t.unread
-            : v === 'starred'
-              ? !!t.starred
-              : v === 'list'
-                ? !!t.list
-                : false;
+      ok = IS.get(v)?.(t) ?? false;
     } else if (k === 'has') {
       ok = /^attachments?$/.test(v) ? !!t.atts?.length : v === 'list' ? !!t.list : false;
     } else if (k === 'filename') {
       ok = (t.atts || []).some((a) => lc(a.name).includes(v));
     } else if (k === 'larger' || k === 'smaller') {
-      const m = /^(\d+(?:\.\d+)?)([kmg]?)b?$/.exec(v),
-        n = m ? +(m[1] as string) * (SIZE[m[2] as string] as number) : 0;
-      ok = !!m && (k === 'larger' ? (t.size || 0) > n : (t.size || 0) < n);
+      const n = bytes(v);
+      ok = n !== null && (k === 'larger' ? (t.size || 0) > n : (t.size || 0) < n);
     } else {
       ok = `${lc(t.subject)} ${lc(t.snippet)} ${who(t.from)}`.includes(v);
     }

@@ -3,6 +3,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { DatabaseSync, type SQLInputValue, type StatementSync } from 'node:sqlite';
 import type { Person } from '../web/api.ts';
+import { ago, bytes, terms } from './query.ts';
 import type { Item } from './threads.ts';
 
 export interface Row extends Item {
@@ -323,19 +324,8 @@ export class SearchDb {
       }
       add(neg, `${s} OR id IN (SELECT rowid FROM body WHERE body MATCH ?)`, fts(v), `${fts(v)}*`);
     };
-    const ago = (v: string) => {
-      const m = /^(\d+)([dwmy])$/.exec(v);
-      return m ? Date.now() - ({ d: 1, w: 7, m: 30, y: 365 }[m[2] as 'd'] as number) * +(m[1] as string) * 864e5 : null;
-    };
     const day = (v: string) => new Date(v.replace(/-/g, '/')).setHours(0, 0, 0, 0); // local midnight
-    for (let tok of String(q).match(/-?\w+:"[^"]*"|-?\w+:\S+|-?"[^"]*"|\S+/g) || []) {
-      const neg = tok.startsWith('-');
-      if (neg) {
-        tok = tok.slice(1);
-      }
-      const i = tok.indexOf(':');
-      const k = i > 0 ? tok.slice(0, i).toLowerCase() : '',
-        v = (i > 0 ? tok.slice(i + 1) : tok).replace(/^"|"$/g, '');
+    for (const { neg, k, v } of terms(q)) {
       if (!v.trim()) {
         continue;
       }
@@ -371,10 +361,9 @@ export class SearchDb {
           unknown = true;
         }
       } else if (k === 'larger' || k === 'smaller') {
-        const m = /^(\d+(?:\.\d+)?)([kmg]?)b?$/i.exec(v);
-        if (m) {
-          const u = { '': 1, k: 1024, m: 1048576, g: 1073741824 }[(m[2] as string).toLowerCase() as ''];
-          add(false, `size ${k === 'larger' ? '>' : '<'} ?`, Math.round(+(m[1] as string) * u));
+        const n = bytes(v);
+        if (n !== null) {
+          add(false, `size ${k === 'larger' ? '>' : '<'} ?`, Math.round(n));
         }
       } else if (k === 'before' || k === 'after') {
         add(false, `date ${k === 'before' ? '<' : '>='} ?`, day(v));

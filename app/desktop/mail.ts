@@ -23,6 +23,7 @@ import { buildInvite } from './ics.ts';
 import { buildReply, firstAddr, parseInvite } from './invite.ts';
 import { htmlText } from './mailtext.ts';
 import { type Acct, freshToken, PROVIDERS } from './oauth.ts';
+import { ago, bytes, terms } from './query.ts';
 import { chainIds, group, type Item } from './threads.ts';
 import { wrap } from './wrap.ts';
 
@@ -813,34 +814,20 @@ export function toCriteria(q: string): {
   criteria: SearchObject;
   post: { list?: boolean; hasAtt?: boolean; filename?: string };
 } {
-  const toks = String(q).match(/-?\w+:"[^"]*"|-?\w+:\S+|-?"[^"]*"|\S+/g) || [];
   const c: SearchObject = {},
     words: string[] = [],
     not: SearchObject[] = [],
     post: { list?: boolean; hasAtt?: boolean; filename?: string } = {};
   let folder = 'all';
-  const ago = (v: string) => {
-    const m = /^(\d+)([dwmy])$/.exec(v);
-    if (!m) {
-      return null;
-    }
-    const d = ({ d: 1, w: 7, m: 30, y: 365 } as Record<string, number>)[m[2] as string] * +(m[1] as string);
-    return new Date(Date.now() - d * 864e5);
-  };
   // A typed day (2025/06/01, 2025-6-1, 06/01/2025) as that calendar day wherever you are: IMAP
   // compares dates without a time zone, and imapflow writes the UTC day.
   const day = (v: string) => {
     const d = new Date(v.replace(/-/g, '/'));
     return new Date(Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()));
   };
-  for (let tok of toks) {
-    const neg = tok.startsWith('-');
-    if (neg) {
-      tok = tok.slice(1);
-    }
-    const i = tok.indexOf(':');
-    let k = i > 0 ? tok.slice(0, i).toLowerCase() : '',
-      v = (i > 0 ? tok.slice(i + 1) : tok).replace(/^"|"$/g, '');
+  for (const t of terms(q)) {
+    const { neg } = t;
+    let { k, v } = t;
     if (k === 'domain') {
       k = 'from';
       v = `@${v.replace(/^@/, '')}`;
@@ -852,9 +839,7 @@ export function toCriteria(q: string): {
       } else {
         folder = ROLES.has(lc) ? lc : v;
       }
-      continue;
-    }
-    if (k === 'is') {
+    } else if (k === 'is') {
       v = v.toLowerCase();
       if (v === 'unread') {
         c.seen = neg;
@@ -865,59 +850,35 @@ export function toCriteria(q: string): {
       } else if (v === 'list') {
         post.list = !neg; // checked on the results
       }
-      continue;
-    }
-    if (k === 'from' || k === 'to' || k === 'subject' || k === 'cc' || k === 'bcc') {
+    } else if (k === 'from' || k === 'to' || k === 'subject' || k === 'cc' || k === 'bcc') {
       if (neg) {
         not.push({ [k]: v });
       } else {
         c[k] = v;
       }
-      continue;
-    }
-    if (k === 'before') {
+    } else if (k === 'before') {
       c.before = day(v);
-      continue;
-    }
-    if (k === 'after') {
+    } else if (k === 'after') {
       c.since = day(v);
-      continue;
-    }
-    if (k === 'older_than') {
+    } else if (k === 'older_than' || k === 'newer_than') {
       const d = ago(v);
-      if (d) {
-        c.before = d;
+      if (d !== null) {
+        c[k === 'older_than' ? 'before' : 'since'] = new Date(d);
       }
-      continue;
-    }
-    if (k === 'newer_than') {
-      const d = ago(v);
-      if (d) {
-        c.since = d;
-      }
-      continue;
-    }
-    if (k === 'has') {
+    } else if (k === 'has') {
       if (/^attachments?$/i.test(v)) {
-        post.hasAtt = !neg;
+        post.hasAtt = !neg; // checked on the results
       }
-      continue;
-    } // checked on the results
-    if (k === 'filename') {
+    } else if (k === 'filename') {
       post.filename = v.toLowerCase();
-      continue;
-    }
-    if (k === 'larger' || k === 'smaller') {
-      const m = /^(\d+(?:\.\d+)?)([kmg]?)b?$/i.exec(v);
-      if (m) {
-        c[k] = Math.round(
-          +(m[1] as string) *
-            ({ '': 1, k: 1024, m: 1048576, g: 1073741824 } as Record<string, number>)[(m[2] as string).toLowerCase()],
-        );
+    } else if (k === 'larger' || k === 'smaller') {
+      const n = bytes(v);
+      if (n !== null) {
+        c[k] = Math.round(n);
       }
-      continue;
+    } else {
+      ((neg ? not : words) as unknown[]).push(neg ? { text: v } : v);
     }
-    ((neg ? not : words) as unknown[]).push(neg ? { text: v } : v);
   }
   if (words.length) {
     c.text = words.join(' ');

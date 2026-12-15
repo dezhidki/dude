@@ -102,6 +102,8 @@ const DAY = 864e5;
 assert.deepStrictEqual(toCriteria(''), { folder: 'all', criteria: { all: true }, post: {} });
 assert.deepStrictEqual(crit('budget'), { text: 'budget' });
 assert.deepStrictEqual(crit('"exact phrase"'), { text: 'exact phrase' });
+// a key is a word before a colon: a quoted phrase holding one stays a phrase (the screens read it so too)
+assert.deepStrictEqual(crit('"re: lunch" a.b:c'), { text: 're: lunch a.b:c' });
 assert.deepStrictEqual(crit('from:maya'), { from: 'maya' });
 assert.deepStrictEqual(crit('FROM:"Maya Lindqvist"'), { from: 'Maya Lindqvist' });
 
