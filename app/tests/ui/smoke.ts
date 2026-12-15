@@ -191,6 +191,11 @@ const STEPS: [string, string, string?, number?][] = [
     `const ul = document.querySelector('.cmd ul'), n = ul.clientHeight / ul.querySelector('li').offsetHeight; if (n < 8) throw new Error(n + ' rows show')`,
   ],
   ['palette search', `__type('.cmd input', 'star')`, '.cmd li'],
+  // a screen reader hears the picked row: the box points at it
+  [
+    'palette aria',
+    `const i = document.querySelector('.cmd input'), on = document.getElementById(i.getAttribute('aria-activedescendant') || ''); if (i.getAttribute('role') !== 'combobox' || !on?.classList.contains('on') || on.getAttribute('role') !== 'option' || on.parentElement.id !== i.getAttribute('aria-controls')) throw new Error('picked row not told: ' + i.outerHTML.slice(0, 200))`,
+  ],
   // one way to set the theme: appearance finds both Set Theme rows, and Switch Theme is gone
   [
     'palette theme',
@@ -210,6 +215,11 @@ const STEPS: [string, string, string?, number?][] = [
   [
     'folder listed',
     `if (![...document.querySelectorAll('.sm-item')].some((b) => b.textContent.includes('Keepers'))) throw new Error('folder not listed')`,
+  ],
+  // the folder, split and app shown are current to a screen reader
+  [
+    'folder menu aria',
+    `const cur = [...document.querySelectorAll('.sm-item[aria-current]')].map((b) => b.textContent); if (cur.length !== 1 || !cur[0].startsWith('Important')) throw new Error('current: ' + cur.join(', ')); if (document.querySelector('[data-a="go-mail"]').getAttribute('aria-current') !== 'page' || document.querySelector('[data-a="go-cal"]').hasAttribute('aria-current') || document.querySelector('.split.on')?.getAttribute('aria-current') !== 'true') throw new Error('rail or split not current')`,
   ],
   // the folder J moves to carries the bar a picked mail row has, not just hover's grey
   [
@@ -243,6 +253,10 @@ const STEPS: [string, string, string?, number?][] = [
   [
     'search hint up',
     `__key('ArrowUp'); const on = document.querySelectorAll('.search-head .sugg .sg'); if (!on[on.length - 1]?.classList.contains('on')) throw new Error('up did not reach the last row'); __key('ArrowDown')`,
+  ],
+  [
+    'search hint aria',
+    `const i = document.querySelector('.sq'), on = document.getElementById(i.getAttribute('aria-activedescendant') || ''); if (i.getAttribute('role') !== 'combobox' || i.getAttribute('aria-expanded') !== 'true' || !on?.classList.contains('on') || on.parentElement.id !== i.getAttribute('aria-controls')) throw new Error('picked hint not told: ' + i.outerHTML.slice(0, 200))`,
   ],
   [
     'search hint take',
@@ -1272,6 +1286,10 @@ const STEPS: [string, string, string?, number?][] = [
     `const h = [...document.querySelectorAll('.settings .hint')].find((p) => p.textContent.includes('when mail lands'))?.textContent; if (h !== 'server tells dude when mail lands. timer is backup.') throw new Error('hint: ' + h)`,
   ],
   [
+    'settings pressed',
+    `const bad = [...document.querySelectorAll('.settings .seg')].filter((g) => [...g.children].some((b) => !b.hasAttribute('aria-pressed')) || g.querySelectorAll('[aria-pressed="true"]').length !== 1 || g.querySelector('[aria-pressed="true"]') !== g.querySelector('.on')); if (bad.length) throw new Error('not pressed: ' + bad.map((g) => g.textContent).join(', '))`,
+  ],
+  [
     'settings no index in demo',
     `if ([...document.querySelectorAll('h3')].some((h) => h.textContent === 'search index')) throw new Error('index section in the demo')`,
   ],
@@ -1749,6 +1767,19 @@ const STEPS: [string, string, string?, number?][] = [
     300,
   ],
   ['cmd files inbox', `__key('g'); __key('i')`, '.row', 400],
+  // a file card opens on Enter, as a button does: not a reply to all
+  [
+    'cmd file key open',
+    `[...document.querySelectorAll('.row')].find((r) => r.textContent.includes('Photos from the hike')).click()`,
+    '.att',
+    500,
+  ],
+  [
+    'cmd file key',
+    `document.querySelector('.att').focus(); __key('Enter'); if (__S.composer || __toast() !== 'demo. no real file.') throw new Error('Enter on the file: ' + (__S.composer ? 'a reply' : __toast())); document.activeElement.blur(); __key('Escape')`,
+    '.row',
+    300,
+  ],
   [
     'cmd files open',
     `[...document.querySelectorAll('.row')].find((r) => r.textContent.includes('Re: Poster layout')).click()`,

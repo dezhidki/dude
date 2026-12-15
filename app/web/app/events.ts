@@ -529,6 +529,12 @@ function onKey(e: KeyboardEvent) {
   if (typing(tgt)) {
     return;
   }
+  // a file card (role=button) opens on Enter or Space, as a button would, not as the mail's Enter
+  if ((k === 'Enter' || k === ' ') && tgt.getAttribute?.('role') === 'button') {
+    e.preventDefault();
+    tgt.click();
+    return;
+  }
   if (mod && k.toLowerCase() === 'a' && S.screen === 'list') {
     e.preventDefault();
     selectAll(e.shiftKey);

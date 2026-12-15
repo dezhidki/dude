@@ -51,7 +51,16 @@ export function Composer() {
     <div class="composer">
       <div class="crow">
         <b>To</b>
-        <input data-c="to" value={c().to ?? ''} autocomplete="off" aria-label="To" />
+        <input
+          data-c="to"
+          role="combobox"
+          aria-autocomplete="list"
+          aria-controls="sugg-to"
+          aria-expanded="false"
+          value={c().to ?? ''}
+          autocomplete="off"
+          aria-label="To"
+        />
         {c().cc || c().showCc ? null : (
           <button class="ccbtn" data-a="showcc" onClick={press('change-cc')} title={tip('change-cc')}>
             Cc
@@ -77,14 +86,32 @@ export function Composer() {
       {c().cc || c().showCc ? (
         <div class="crow">
           <b>Cc</b>
-          <input data-c="cc" value={c().cc ?? ''} autocomplete="off" aria-label="Cc" />
+          <input
+            data-c="cc"
+            role="combobox"
+            aria-autocomplete="list"
+            aria-controls="sugg-cc"
+            aria-expanded="false"
+            value={c().cc ?? ''}
+            autocomplete="off"
+            aria-label="Cc"
+          />
           <Sugg field="cc" />
         </div>
       ) : null}
       {(c().bcc || c().showBcc) && !c().rta ? (
         <div class="crow">
           <b>Bcc</b>
-          <input data-c="bcc" value={c().bcc || ''} autocomplete="off" aria-label="Bcc" />
+          <input
+            data-c="bcc"
+            role="combobox"
+            aria-autocomplete="list"
+            aria-controls="sugg-bcc"
+            aria-expanded="false"
+            value={c().bcc || ''}
+            autocomplete="off"
+            aria-label="Bcc"
+          />
           <Sugg field="bcc" />
         </div>
       ) : null}
@@ -149,7 +176,7 @@ export function Composer() {
                 <button
                   data-rmfile={j()}
                   title="Remove"
-                  aria-label={`remove ${f.name}`}
+                  aria-label={`Remove ${f.name}`}
                   onClick={on(() => {
                     S.composer?.files?.splice(j(), 1);
                     render();
@@ -186,14 +213,42 @@ export function Composer() {
 }
 
 // the people suggested under a To / Cc / Bcc / guests field (people.js fills S.sugg)
+const suggOf = (field: string) => (S.sugg?.el.dataset.c || S.sugg?.el.dataset.e || S.sugg?.el.dataset.a) === field;
+
 export const Sugg = (props: { field: string }) => (
-  <Show when={(S.sugg?.el.dataset.c || S.sugg?.el.dataset.e || S.sugg?.el.dataset.a) === props.field}>
-    <div class="sugg" role="listbox">
+  <Show when={suggOf(props.field)}>
+    <SuggList field={props.field} />
+  </Show>
+);
+
+// The open list tells its field (a combobox) which row is picked. Set on the field by hand: a binding there
+// would re-run the field's value binding and drop what's typed but not yet taken.
+function SuggList(props: { field: string }) {
+  let el: HTMLElement | undefined;
+  createRenderEffect(
+    () => [S.sugg?.el, S.sugg?.i ?? -1] as const,
+    ([f, i]) => {
+      el = f;
+      f?.setAttribute('aria-expanded', 'true');
+      if (i >= 0) {
+        f?.setAttribute('aria-activedescendant', `sugg-${props.field}-${i}`);
+      } else {
+        f?.removeAttribute('aria-activedescendant');
+      }
+    },
+  );
+  onCleanup(() => {
+    el?.setAttribute('aria-expanded', 'false');
+    el?.removeAttribute('aria-activedescendant');
+  });
+  return (
+    <div class="sugg" role="listbox" id={`sugg-${props.field}`}>
       <For each={S.sugg?.items}>
         {(p, i) => (
           // biome-ignore lint/a11y/useFocusableInteractive: focus stays in the field; ↑ ↓ move the choice
           <div
             class={['sg', { on: i() === S.sugg?.i }]}
+            id={`sugg-${props.field}-${i()}`}
             data-sg={i()}
             onMouseDown={on((e) => {
               e.preventDefault(); // the field keeps the focus
@@ -217,8 +272,8 @@ export const Sugg = (props: { field: string }) => (
         )}
       </For>
     </div>
-  </Show>
-);
+  );
+}
 
 export const ComposePage = () => (
   <div class="thread">

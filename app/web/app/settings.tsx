@@ -66,6 +66,7 @@ const Seg = <T extends string | number | boolean>(props: {
         <button
           {...{ [`data-${props.attr}`]: v }}
           class={{ on: String(v) === String(props.cur) }}
+          aria-pressed={String(v) === String(props.cur) ? 'true' : 'false'}
           onClick={on(() => props.pick(v))}
         >
           {l}

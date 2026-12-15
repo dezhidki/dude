@@ -538,7 +538,7 @@ export function MailRow(props: {
               <button
                 data-rmmail={m.id}
                 title="Remove"
-                aria-label={`remove ${m.subject}`}
+                aria-label={`Remove ${m.subject}`}
                 onClick={on((e: MouseEvent) => {
                   e.stopPropagation();
                   props.remove(m);
@@ -641,7 +641,16 @@ function EvForm() {
             <span>
               <ic.person />
             </span>
-            <input data-e="guests" value={f().guests ?? ''} placeholder="who" autocomplete="off" />
+            <input
+              data-e="guests"
+              role="combobox"
+              aria-autocomplete="list"
+              aria-controls="sugg-guests"
+              aria-expanded="false"
+              value={f().guests ?? ''}
+              placeholder="who"
+              autocomplete="off"
+            />
             <Sugg field="guests" />
           </label>
           <label class="evrow">
@@ -659,7 +668,15 @@ function EvForm() {
             <span>
               <ic.pin />
             </span>
-            <input data-e="where" value={f().where ?? ''} placeholder="where" />
+            <input
+              data-e="where"
+              role="combobox"
+              aria-autocomplete="list"
+              aria-controls="sugg-where"
+              aria-expanded="false"
+              value={f().where ?? ''}
+              placeholder="where"
+            />
             <Sugg field="where" />
           </label>
           {f().room ? (
@@ -675,7 +692,15 @@ function EvForm() {
               <ic.cal />
             </span>
             <span class="evshow-l">show as</span>
-            <input data-e="show" value={f().showAs ?? ''} spellcheck={false} />
+            <input
+              data-e="show"
+              role="combobox"
+              aria-autocomplete="list"
+              aria-controls="sugg-show"
+              aria-expanded="false"
+              value={f().showAs ?? ''}
+              spellcheck={false}
+            />
             <Sugg field="show" />
           </label>
           <label class="evrow">

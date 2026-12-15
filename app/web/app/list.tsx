@@ -34,6 +34,7 @@ export function List() {
                 <button
                   class={['split', { on: S.split === sp.id }]}
                   data-split={sp.id}
+                  aria-current={S.split === sp.id ? 'true' : undefined}
                   onClick={on(() => {
                     S.split = sp.id;
                     S.sel = 0;
@@ -193,7 +194,17 @@ function Row(props: { v: Conv[]; i: number }) {
 export const SearchPage = () => (
   <>
     <header class="head search-head">
-      <input class="sq" data-a="sq" placeholder="search" value={S.search?.q || ''} aria-label="Search" />
+      <input
+        class="sq"
+        data-a="sq"
+        role="combobox"
+        aria-autocomplete="list"
+        aria-controls="sugg-sq"
+        aria-expanded="false"
+        placeholder="search"
+        value={S.search?.q || ''}
+        aria-label="Search"
+      />
       <Sugg field="sq" />
       <button
         class="ibtn"

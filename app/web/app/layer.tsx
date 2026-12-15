@@ -101,12 +101,31 @@ function Palette(props: { o: Extract<Overlay, { kind: 'cmd' }> }) {
           {` ${head()[1]}`}
         </div>
         <div class="cmd-in">
-          <input placeholder={head()[2]} aria-label={head()[1]} data-a="cq" />
+          <input
+            placeholder={head()[2]}
+            aria-label={head()[1]}
+            data-a="cq"
+            role="combobox"
+            aria-autocomplete="list"
+            aria-expanded="true"
+            aria-controls="cmd-rows"
+            aria-activedescendant={`cmd-row-${cmd()?.i ?? 0}`}
+          />
         </div>
-        <ul>
+        {/* biome-ignore lint/a11y/noNoninteractiveElementToInteractiveRole: the rows the field picks from (↑ ↓) */}
+        <ul role="listbox" id="cmd-rows" aria-label={head()[1]}>
           <For each={paletteItems(cmd()?.q)} keyed={false}>
             {(c, i) => (
-              <li class={{ on: i === cmd()?.i }} data-ci={i} onClick={on(() => runCmd(c()))}>
+              // biome-ignore lint/a11y/useFocusableInteractive: focus stays in the field; ↑ ↓ move the choice
+              <li
+                class={{ on: i === cmd()?.i }}
+                id={`cmd-row-${i}`}
+                // biome-ignore lint/a11y/noNoninteractiveElementToInteractiveRole: a palette row is the field's option
+                role="option"
+                aria-selected={i === cmd()?.i ? 'true' : 'false'}
+                data-ci={i}
+                onClick={on(() => runCmd(c()))}
+              >
                 {props.o.mode ? null : <span class="ic" />}
                 <span class="t">{c().t}</span>
                 {c().lbl ? (

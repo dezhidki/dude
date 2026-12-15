@@ -370,7 +370,7 @@ export function TodoPane() {
                   <button
                     data-rmlabel={l}
                     title="Remove"
-                    aria-label={`remove ${l}`}
+                    aria-label={`Remove ${l}`}
                     onClick={remove((t) => {
                       t.labels = t.labels.filter((x) => x !== l);
                     })}
@@ -386,14 +386,22 @@ export function TodoPane() {
               placeholder={f().labels.length ? '' : 'labels'}
               aria-label="Add label"
               autocomplete="off"
+              role="combobox"
+              aria-autocomplete="list"
+              aria-controls="label-sugg"
+              aria-expanded={choices().length ? 'true' : 'false'}
+              aria-activedescendant={
+                choices().includes(typed()) ? `label-sugg-${choices().indexOf(typed())}` : undefined
+              }
             />
             {choices().length ? (
-              <div class="sugg" role="listbox">
+              <div class="sugg" role="listbox" id="label-sugg">
                 <For each={choices()}>
-                  {(id) => (
+                  {(id, i) => (
                     // biome-ignore lint/a11y/useFocusableInteractive: focus stays in the field; Enter takes what's typed
                     <div
                       class={['sg', { on: id === typed() }]}
+                      id={`label-sugg-${i()}`}
                       role="option"
                       aria-selected={id === typed() ? 'true' : 'false'}
                       onMouseDown={on((e: MouseEvent) => {
@@ -445,7 +453,7 @@ export function TodoPane() {
                   <span>{x.t}</span>
                   <button
                     title="Remove"
-                    aria-label={`remove ${x.t}`}
+                    aria-label={`Remove ${x.t}`}
                     onClick={remove((t) => {
                       t.tasks = t.tasks.filter((_, j) => j !== i());
                     })}

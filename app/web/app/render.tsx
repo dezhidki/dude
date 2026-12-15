@@ -34,6 +34,7 @@ function Shell() {
           <button
             class={{ on: S.screen !== 'calendar' && S.screen !== 'board' }}
             data-a="go-mail"
+            aria-current={S.screen !== 'calendar' && S.screen !== 'board' ? 'page' : undefined}
             onClick={press('back-to-mail')}
             title={tip('back-to-mail')}
             aria-label="Mail"
@@ -43,6 +44,7 @@ function Shell() {
           <button
             class={{ on: S.screen === 'calendar' }}
             data-a="go-cal"
+            aria-current={S.screen === 'calendar' ? 'page' : undefined}
             onClick={press('open-week')}
             title={tip('open-week')}
             aria-label="Week"
@@ -52,6 +54,7 @@ function Shell() {
           <button
             class={{ on: S.screen === 'board' }}
             data-a="go-board"
+            aria-current={S.screen === 'board' ? 'page' : undefined}
             onClick={press('open-board')}
             title={tip('open-board')}
             aria-label="Board"
