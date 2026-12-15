@@ -6,9 +6,9 @@ import type { Contact, Person, ShowAs } from '../api.ts';
 import { occurrences } from '../repeat.ts';
 import { completions, type Hint, matchRooms, roomLead } from '../search.ts';
 import { eventTimes, lastDay, noEnd, recentRooms, showChoices } from './calendar.ts';
-import { ensureFolders, isGmail } from './commands.ts';
+import { ensureFolders } from './commands.ts';
 import { meAddr } from './compose.ts';
-import { B, change, errText, fold, M, now, S, toast } from './core.ts';
+import { B, change, errText, fold, isGmail, M, now, S, toast } from './core.ts';
 
 let contactList: Contact[] | null = null,
   contactsAsked = false,

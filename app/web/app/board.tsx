@@ -6,8 +6,7 @@ import { createMemo, createSignal, For, onSettled } from 'solid-js';
 import { evCard, HUES, labelChoices, normLabel, type Todo } from '../todos.ts';
 import { addDays, dayKey, keyDay } from '../when.ts';
 import { openEvent } from './calendar.ts';
-import { MOD } from './commands.ts';
-import { type CalItem, firstOf, fmtTime, nameOf, now, on, root, S, type TodoForm } from './core.ts';
+import { type CalItem, firstOf, fmtTime, MOD, nameOf, now, on, root, S, type TodoForm } from './core.ts';
 import { press } from './events.ts';
 import { ic } from './icons.tsx';
 import {

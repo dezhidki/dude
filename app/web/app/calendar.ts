@@ -8,7 +8,6 @@ import { everyText, isEvery, occurrences, parseEvery, type Series, strayDate, wh
 import { dropsRoom } from '../search.ts';
 import { addDays, dayEnd, dayKey, dayStart, parseWhen, snapDay } from '../when.ts';
 import { act } from './actions.ts';
-import { isGmail } from './commands.ts';
 import { leaveCompose, meAddr, stashReply } from './compose.ts';
 import {
   B,
@@ -18,6 +17,7 @@ import {
   DAY,
   type EventForm,
   errText,
+  isGmail,
   LS,
   M,
   type Mail1,

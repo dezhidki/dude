@@ -16,8 +16,21 @@ import {
   startDrag,
   whenChanged,
 } from './calendar.ts';
-import { MOD } from './commands.ts';
-import { type CalItem, DAY, type EventForm, firstOf, fmtTime, fullDate, LS, linkify, M, now, on, S } from './core.ts';
+import {
+  type CalItem,
+  DAY,
+  type EventForm,
+  firstOf,
+  fmtTime,
+  fullDate,
+  LS,
+  linkify,
+  M,
+  MOD,
+  now,
+  on,
+  S,
+} from './core.ts';
 import { press } from './events.ts';
 import { ic } from './icons.tsx';
 import { render, Sugg } from './render.tsx';

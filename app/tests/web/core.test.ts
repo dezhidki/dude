@@ -1,4 +1,4 @@
-// core.ts's list dates, loaded with just enough of a page.
+// core.ts's list dates, loaded with just enough of a page (core imports no screen).
 import assert from 'node:assert';
 import { fakeModules } from '../desktop/fake-modules.ts';
 
@@ -8,7 +8,6 @@ Object.assign(globalThis, {
   localStorage: { getItem: () => null },
 });
 fakeModules({
-  './render.tsx': 'export const render = () => {}, renderLayer = () => {};',
   '../demo.ts': 'export const DemoBackend = {};',
 });
 const { firstOf, listDate } = await import('../../web/app/core.ts');

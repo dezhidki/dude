@@ -10,7 +10,7 @@ import { dayWord } from '../todos.ts';
 import { runSearch } from './actions.ts';
 import { Board, TodoPane } from './board.tsx';
 import { answerInvite, ensureCalDay, formDay, invOf, meetingOf, readInvites, rsvpOf, showTime } from './calendar.ts';
-import { ensureFolders, goto, gotoFolder, MOD, type Row as PaletteRow, paletteItems } from './commands.ts';
+import { ensureFolders, goto, gotoFolder, type Row as PaletteRow, paletteItems } from './commands.ts';
 import { meAddr, resumeDraft, scheduleDraftSave, scheduled, startCompose } from './compose.ts';
 import {
   type Conv,
@@ -30,6 +30,7 @@ import {
   listDate,
   M,
   type Mail1,
+  MOD,
   minus,
   nameOf,
   now,
@@ -37,6 +38,7 @@ import {
   on,
   openFile,
   plus,
+  redraws,
   root,
   S,
   toasts,
@@ -50,6 +52,9 @@ import { openSettings, Settings, SettingsPane } from './settings.tsx';
 import { alwaysImages, imagesFrom, imagesOff, imagesOn, openThread, showImages, toggleMsg } from './thread.ts';
 import { goBoard, openTodo, todosOf } from './todo.ts';
 import { CalSide, DayPane, HPX, Week } from './week.tsx';
+
+// core sits below the screens: it redraws through these
+Object.assign(redraws, { render, renderLayer });
 
 /** a line of the folder menu */
 interface MenuItem {

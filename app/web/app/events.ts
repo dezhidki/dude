@@ -27,7 +27,6 @@ import {
   COMMANDS,
   expandAll,
   goto,
-  isGmail,
   openFolderPick,
   openPalette,
   paletteItems,
@@ -46,7 +45,7 @@ import {
   sendComposer,
   startCompose,
 } from './compose.ts';
-import { B, change, errText, FOLDERS, LS, M, now, openFile, root, S, setBackend, toast } from './core.ts';
+import { B, change, errText, FOLDERS, isGmail, LS, M, now, openFile, root, S, setBackend, toast } from './core.ts';
 import { current, load, readIndex } from './data.ts';
 import { closeSugg, roomSuggest, searchSuggest, showSuggest, suggest, takeSugg } from './people.ts';
 import {

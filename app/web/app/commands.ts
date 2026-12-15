@@ -79,12 +79,14 @@ import {
   firstOf,
   fold,
   fullDate,
+  isGmail,
   keyOf,
   LS,
   layer,
   listDate,
   M,
   type MailFolder,
+  MOD,
   now,
   openFile,
   plus,
@@ -132,7 +134,6 @@ import {
 } from './todo.ts';
 import { isAllDay } from './week.tsx';
 
-export const MOD = /Mac|iPhone|iPad/.test(navigator.platform) ? '⌘' : 'Ctrl';
 const inList = () => S.screen === 'list' && !!current();
 const anyThread = () => (S.screen === 'thread' && !!S.open) || inList();
 // a todo on screen: on the week shown, and through the filter
@@ -1825,7 +1826,6 @@ export function openPalette() {
 }
 
 // ---------- more commands ----------
-export const isGmail = () => !!(S.account && S.account.provider === 'google');
 
 /** the focused message's first file, else the conversation's first */
 function firstFile(mode: 'open' | 'save') {

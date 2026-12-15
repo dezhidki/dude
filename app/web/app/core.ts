@@ -26,7 +26,6 @@ import { DemoBackend } from '../demo.ts';
 import type { Hint } from '../search.ts';
 import type { Todo, TodoMail, TodoTask } from '../todos.ts';
 import { dayStart } from '../when.ts';
-import { render, renderLayer } from './render.tsx';
 
 // ---------- the shapes of what's on screen ----------
 /** a conversation as the screens keep it (the list's own, plus what they mark on it) */
@@ -250,6 +249,10 @@ export const setBackend = (b: Backend) => {
 };
 
 export const DESKTOP = !!window.mail;
+export const MOD = /Mac|iPhone|iPad/.test(navigator.platform) ? '⌘' : 'Ctrl';
+
+/** render.tsx's redraws, handed over as it loads: core sits below every screen, so it imports none */
+export const redraws = { render: () => {}, renderLayer: () => {} };
 export const root = document.getElementById('root') as HTMLElement;
 export const layer = document.getElementById('layer') as HTMLElement;
 
@@ -316,6 +319,7 @@ const [store, setStore] = createStore<State>({
   folders: null,
 });
 export const S = store;
+export const isGmail = () => !!(S.account && S.account.provider === 'google');
 let changing = 0;
 export function change<T>(fn: () => T): T {
   let out: T | undefined;
@@ -409,7 +413,7 @@ export function setTheme(dark: boolean) {
   document.documentElement.classList.toggle('carbon', dark);
   LS.set('theme', dark ? 'carbon' : 'light');
   if (S.screen !== 'signin') {
-    render();
+    redraws.render();
   }
 }
 
@@ -541,7 +545,7 @@ export function needSignIn(info?: { email?: string; provider?: Provider }) {
       provider: info?.provider || (S.account as Account).provider,
     };
     if (S.screen !== 'signin') {
-      render();
+      redraws.render();
     }
   });
 }
@@ -602,7 +606,7 @@ async function viewFile(folder: string, uid: number, name: string, index: number
     M.fileUrl = url;
     change(() => {
       S.overlay = { kind: 'file', url, name: r.name, pdf: type === 'application/pdf', folder, uid, index };
-      renderLayer();
+      redraws.renderLayer();
     });
   } catch (e) {
     toast(`file no open: ${errText(e)}`);
