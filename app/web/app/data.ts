@@ -92,7 +92,7 @@ export function learnMyName(list: Pick<Thread, 'from' | 'to'>[]) {
     for (const p of [t.from, ...(t.to || [])]) {
       if (p?.name && (p.address || '').toLowerCase() === meAddr()) {
         acct.name = p.name;
-        LS.set(`myname:${meAddr()}`, p.name);
+        LS.cache(`myname:${meAddr()}`, p.name);
         return;
       }
     }
@@ -223,7 +223,7 @@ export async function load(view = S.view, keepSel = false) {
     if (view !== 'search' && view !== 'reminders') {
       M.cache[view] = S.threads;
       if (view === 'inbox' && !B.demo) {
-        LS.set(snapKey(), S.threads.slice(0, 150));
+        LS.cache(snapKey(), S.threads.slice(0, 150));
       }
     }
     learnMyName(S.threads);

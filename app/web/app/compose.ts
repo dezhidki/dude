@@ -11,6 +11,7 @@ import {
   keptSaid,
   lateFileSave,
   type Outgoing,
+  ownCopy,
   sortKept,
   unsure,
 } from '../draft.ts';
@@ -205,10 +206,13 @@ async function saveDraftNow(c: Composer | null) {
     });
     return;
   }
+  const key = c.draftKey || Math.random().toString(36).slice(2, 10),
+    id = newMessageId(`draft.${key}.`);
   change(() => {
     c.saving = true;
     c.savedAt = Date.now();
-    c.draftKey ||= Math.random().toString(36).slice(2, 10);
+    c.draftKey = key;
+    c.pendingId = id;
   });
   try {
     const r = await B.saveDraft({
@@ -221,7 +225,7 @@ async function saveDraftNow(c: Composer | null) {
       inReplyTo: c.inReplyTo,
       references: c.references,
       fromName: S.account?.name || '',
-      messageId: newMessageId(`draft.${c.draftKey}.`),
+      messageId: id,
       replaceUid: c.draftUid,
     });
     change(() => {
@@ -230,6 +234,7 @@ async function saveDraftNow(c: Composer | null) {
         void dropCopies(c, r?.uid);
       } else if (r?.uid) {
         c.draftUid = r.uid;
+        c.pendingId = undefined;
       }
     });
   } catch {
@@ -695,7 +700,7 @@ export async function keptBack() {
       out.some((x) => !x.ok),
     ),
   ]);
-  const { drafts, uidOf } = inDrafts(inD),
+  const { drafts, newest } = inDrafts(inD),
     // ponytail: Sent's list holds its newest 200 mails; a send further back comes back as maybe
     sent = inS && new Set(inS.flatMap((t) => [t.messageId, t.key, ...(t.mids || [])]).filter(Boolean));
   checking = []; // never got to if a quit or sign-out came first: it ended the era, and kept the list again
@@ -710,13 +715,18 @@ export async function keptBack() {
     return;
   }
   for (const x of back) {
+    const own = ownCopy(x.c, newest.get(x.c.draftKey || '')); // a save the quit started may have landed: its copy
     Object.assign(x.c, {
       files: x.c.files?.filter((f) => !f.loading),
       saving: false,
       again: false,
       sent: false,
-      draftUid: uidOf.get(x.c.draftKey || '') ?? x.c.draftUid, // a save the quit started may have landed: its copy
+      // a copy another app changed isn't replaced: this goes on as a draft of its own, under a new key
+      ...(own === 'theirs' ? { draftKey: undefined, pendingId: undefined } : { draftUid: own }),
     });
+    if (own === 'theirs') {
+      x.both = true;
+    }
     M.drafts.push(x.c);
     void saveDraftNow(x.c); // Drafts may hold older words of it, or none
   }
@@ -825,14 +835,21 @@ export async function sendDue() {
     setScheduled(list.filter((x) => x !== d));
     outbox(me, (l) => [...l, { c: scheduledDraft(d.msg), id }]);
     onWire.add(id);
-    try {
-      await B.send({ ...d.msg, messageId: id });
-    } catch {
-      LS.set(k, [...LS.get<Scheduled[]>(k, []), d]); // back on its account's list, whoever is in now: tried again later
+    const went = await B.send({ ...d.msg, messageId: id }).then(
+      () => true,
+      () => false,
+    );
+    onWire.delete(id);
+    if (!went) {
+      try {
+        LS.set(k, [...LS.get<Scheduled[]>(k, []), d]); // back on its account's list, whoever is in now: tried again later
+      } catch {
+        return; // no room: it stays in the outbox, and the account's next start gives it back for C
+      }
+    }
+    outbox(me, (l) => l.filter((x) => x.id !== id));
+    if (!went) {
       return;
-    } finally {
-      onWire.delete(id);
-      outbox(me, (l) => l.filter((x) => x.id !== id));
     }
     if (era === at) {
       toast('scheduled mail sent.');

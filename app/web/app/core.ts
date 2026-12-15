@@ -86,6 +86,8 @@ export interface Composer {
   draftUid?: number | null;
   /** its last save to Drafts failed: Drafts lacks its last words */
   unsaved?: boolean;
+  /** the Message-ID of its last save, until that save's uid comes back: a start after a quit knows that copy by it */
+  pendingId?: string;
   /** an old scheduled mail's: its account is not known, so it is saved to no Drafts until C resumes it */
   noAccount?: boolean;
   saving?: boolean;
@@ -312,6 +314,14 @@ export const LS = {
   del: (k: string) => {
     localStorage.removeItem(`dude:${k}`);
     setStored((n) => n + 1);
+  },
+  /** set, for what can go (a copy kept only to show at once): a full store drops it, and nothing stops */
+  cache: (k: string, v: unknown) => {
+    try {
+      LS.set(k, v);
+    } catch {
+      LS.del(k);
+    }
   },
 };
 

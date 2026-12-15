@@ -19,6 +19,10 @@ type Held = {
   saving?: boolean;
   /** an old scheduled mail's: its account is not known, so it is saved to no Drafts until C resumes it */
   noAccount?: boolean;
+  /** the Message-ID of its last save, until that save's uid comes back */
+  pendingId?: string;
+  /** when its last save began */
+  savedAt?: number;
   files?: { name: string; data: string }[];
 };
 
@@ -40,8 +44,9 @@ const rank = (x: { why?: keyof typeof WHY }) => (x.why ? Object.keys(WHY).indexO
 
 /** a mail kept for its account's next start. why: a send the quit or sign-out stopped in its undo wait, a scheduled mail
  * from before they were kept per account (noAccount says so, whatever kept it), a send that failed after the sign-out, or
- * one on the wire when the app went. lost: files left out to fit */
-export type Kept<C> = { c: C; why?: keyof typeof WHY; lost?: string[] };
+ * one on the wire when the app went. lost: files left out to fit. both: another app changed its copy in Drafts
+ * meanwhile, and that copy stays too */
+export type Kept<C> = { c: C; why?: keyof typeof WHY; lost?: string[]; both?: true };
 /** a send on its way, in the account's outbox from Send on: id its Message-ID, ok once the server took it */
 export type Outgoing<C> = Kept<C> & { id: string; ok?: true };
 
@@ -66,14 +71,17 @@ export function sortKept<C extends Held>(
   return { back: back.sort((a, b) => rank(a) - rank(b)), went };
 }
 
+/** a copy in Drafts: its uid, Message-ID and Date (when known) */
+type Copy = { uid: number; id?: string; date?: number };
+
 /** a row of the Drafts list, as the start reads it: a conversation, with each copy's uid and Message-ID */
-type DraftRow = { uid?: number; uids?: number[]; mids?: string[]; messageId?: string; key?: string };
+type DraftRow = { uid?: number; uids?: number[]; mids?: string[]; messageId?: string; key?: string; date?: number };
 
 /** What the Drafts list tells the start: the uids and draft keys in it (null when not known: not read, or full, so older
- * copies may be missing), and each key's newest copy, the one a save replaces */
+ * copies may be missing), and each key's newest copy, with its Message-ID and, when the row is dated by it, its Date */
 export function inDrafts(rows: DraftRow[] | null) {
   const drafts = new Set<unknown>(),
-    uidOf = new Map<string, number>();
+    newest = new Map<string, Copy>();
   for (const t of rows || []) {
     const uids = t.uids || [t.uid],
       mids = t.mids || [t.messageId]; // without mids, the first copy's
@@ -81,15 +89,30 @@ export function inDrafts(rows: DraftRow[] | null) {
     uids.forEach((u, i) => {
       const k = draftKeyOf(mids[i]);
       drafts.add(u).add(k);
-      if (k && u && u > (uidOf.get(k) || 0)) {
-        uidOf.set(k, u);
+      if (k && u && u > (newest.get(k)?.uid || 0)) {
+        newest.set(k, { uid: u, id: mids[i], date: mids[i] === t.key ? t.date : undefined });
       }
     });
   }
   drafts.delete(undefined);
   // ponytail: the desktop lists a folder's newest 200 mails; a full list says nothing of what's gone
   const full = (rows || []).reduce((n, t) => n + (t.uids?.length || 1), 0) >= 200;
-  return { drafts: rows && !full ? drafts : null, uidOf };
+  return { drafts: rows && !full ? drafts : null, newest };
+}
+
+/** The copy of c in Drafts its next save replaces: its key's newest copy, when dude saved it: no newer than c's uid, or
+ * the copy of a save whose uid never came back, dated by that save. A newer copy is another app's change, even under a
+ * Message-ID of dude's (an app can keep it): 'theirs', and both stay. No copy with its key: c's uid */
+export function ownCopy(c: Held, newest?: Copy) {
+  if (!newest) {
+    return c.draftUid;
+  }
+  // ponytail: dude's copy is dated as its save began; one dated over 2 min later is taken as changed elsewhere. A change
+  // that keeps the Message-ID and comes within those 2 min, or keeps the Date too, still passes as dude's
+  const dated = !newest.date || !c.savedAt || newest.date <= c.savedAt + 120e3;
+  return newest.uid <= (c.draftUid || 0) || (!!c.pendingId && newest.id === c.pendingId && dated)
+    ? newest.uid
+    : 'theirs';
 }
 
 /** what the start says of the mails that came back: the most pressing reason, how many, and files left out */
@@ -99,7 +122,7 @@ export function keptSaid(back: Kept<unknown>[]) {
     lost = back.flatMap((x) => x.lost || []),
     why =
       top === 'sched' && sched > 1 ? `${sched} old scheduled mails not sent. kept as drafts. ` : top ? WHY[top] : '';
-  return `${why}${back.length > (top === 'sched' ? sched : 1) ? `${back.length} kept. ` : top ? '' : 'draft kept. '}${lost.length ? `files not kept: ${lost.join(', ')}. add again. ` : ''}`;
+  return `${why}${back.length > (top === 'sched' ? sched : 1) ? `${back.length} kept. ` : top ? '' : 'draft kept. '}${back.some((x) => x.both) ? 'changed elsewhere too. both kept. ' : ''}${lost.length ? `files not kept: ${lost.join(', ')}. add again. ` : ''}`;
 }
 
 /** Writes the list. When it doesn't fit (localStorage holds about 5 MB), the mail with the most file data goes without

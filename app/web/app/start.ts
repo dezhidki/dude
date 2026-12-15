@@ -48,7 +48,7 @@ async function poll() {
     }
   }
   M.cache.inbox = list;
-  LS.set(snapKey(), list.slice(0, 150));
+  LS.cache(snapKey(), list.slice(0, 150));
   const mode = SET().notify || 'important',
     fresh: Conv[] = [];
   for (const t of list) {
