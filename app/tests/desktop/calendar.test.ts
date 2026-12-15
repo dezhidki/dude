@@ -24,6 +24,7 @@ const {
   detail,
   update,
   remove,
+  respond,
   events,
   parseRooms,
   setRoomsDir,
@@ -175,6 +176,18 @@ assert.ok(sent.includes('<t:ItemId Id="AAMk=1"/>'));
 await remove(goog, 'a/b');
 assert.strictEqual(call.method, 'DELETE');
 assert.ok(call.url.endsWith('/a%2Fb?sendUpdates=all'), call.url);
+// a refused Google token says so on every call: a new event and an answer too, not only a read
+{
+  const f = globalThis.fetch;
+  let st = [401];
+  globalThis.fetch = (async () =>
+    new Response('{"id":"e","attendees":[]}', { status: st.shift() ?? 401 })) as typeof fetch;
+  const no = { message: 'calendar sign-in refused', authenticationFailed: true };
+  await assert.rejects(create(goog, day as never), no);
+  st = [200, 401]; // the event is read, the answer refused
+  await assert.rejects(respond(goog, { gid: 'e' } as never, 'yes'), no);
+  globalThis.fetch = f;
+}
 // rooms: parsed from both replies; listed in parallel, deduplicated, sorted, kept a day in memory and on disk
 assert.deepStrictEqual(
   parseRooms(

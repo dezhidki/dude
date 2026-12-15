@@ -18,7 +18,7 @@ import type {
   Weekday,
 } from '../web/api.ts';
 import { localDate, stamp } from './ics.ts';
-import { type Acct, freshToken, type Login } from './oauth.ts';
+import { type Acct, freshToken } from './oauth.ts';
 
 // What Google Calendar's API answers (only the fields read here).
 interface GTime {
@@ -388,7 +388,10 @@ export function soap(body: string): string {
 }
 
 async function ews(acct: Acct, body: string) {
-  const token = await freshToken(acct.cal as Login); // callers check that the calendar is connected
+  if (!acct.cal) {
+    throw new Error('CAL_NOT_CONNECTED');
+  }
+  const token = await freshToken(acct.cal);
   const r = await fetch(EWS, {
     method: 'POST',
     headers: {
@@ -420,6 +423,34 @@ const ewsShown = (it: string) => ({
 });
 
 // Events between two times, oldest first: { id, title, start, end, allDay, where, organizer }.
+// Every Google calendar call. soft: a refusal other than the sign-in's is null (the event isn't there)
+async function gfetch(acct: Acct, url: string, opts: RequestInit = {}, soft = false): Promise<unknown> {
+  const r = await fetch(url, {
+    ...opts,
+    headers: { Authorization: `Bearer ${await freshToken(acct)}`, 'Content-Type': 'application/json' },
+  });
+  if (r.status === 401 || r.status === 403) {
+    throw refused('calendar sign-in refused');
+  }
+  const j = (await r.json().catch(() => ({}))) as GReply; // a 204 has no body: {}
+  if (!r.ok && soft) {
+    return null;
+  }
+  if (!r.ok && r.status !== 410) {
+    throw new Error(`calendar: ${j.error?.message || r.status}`);
+  }
+  return j;
+}
+
+// Google's answers as the invitation's (ICS) words, and back
+const G_STATUS: Record<string, string> = {
+  accepted: 'ACCEPTED',
+  tentative: 'TENTATIVE',
+  declined: 'DECLINED',
+  needsAction: 'NEEDS-ACTION',
+};
+const G_ANSWER = Object.fromEntries(Object.entries(G_STATUS).map(([g, s]) => [s, g]));
+
 export function parseEws(xml: string): CalEvent[] {
   const out: CalEvent[] = [];
   // typed ones too: a Book with Me booking comes as <t:CalendarItem xsi:type="t:BookingItemType">
@@ -455,25 +486,14 @@ const gShown = (e: GEvent) => {
 
 export async function events(acct: Acct, from: number, to: number): Promise<CalEvent[]> {
   if (acct.provider === 'google') {
-    const token = await freshToken(acct);
-    const u = new URL(GCAL);
-    Object.entries({
+    const q = new URLSearchParams({
       timeMin: iso(from),
       timeMax: iso(to),
       singleEvents: 'true',
       orderBy: 'startTime',
       maxResults: '250',
-    }).forEach(([k, v]) => {
-      u.searchParams.set(k, v);
     });
-    const r = await fetch(u, { headers: { Authorization: `Bearer ${token}` } });
-    const j = (await r.json().catch(() => ({}))) as GReply;
-    if (r.status === 401 || r.status === 403) {
-      throw refused('calendar sign-in refused');
-    }
-    if (!r.ok) {
-      throw new Error(`calendar: ${j.error?.message || r.status}`);
-    }
+    const j = (await gfetch(acct, `${GCAL}?${q}`)) as GReply;
     return (j.items || [])
       .filter((e) => e.status !== 'cancelled')
       .map((e) => ({
@@ -486,21 +506,9 @@ export async function events(acct: Acct, from: number, to: number): Promise<CalE
         isOrganizer: !e.organizer || !!e.organizer.self,
         response: (() => {
           const me = (e.attendees || []).find((a) => a.self);
-          return me
-            ? (
-                {
-                  accepted: 'Accept',
-                  tentative: 'Tentative',
-                  declined: 'Decline',
-                  needsAction: 'NoResponseReceived',
-                } as Record<string, string>
-              )[me.responseStatus as string] || ''
-            : 'Organizer';
+          return me ? ewsWord(G_STATUS[me.responseStatus as string]) : 'Organizer';
         })(),
       }));
-  }
-  if (!acct.cal) {
-    throw new Error('CAL_NOT_CONNECTED');
   }
   const xml = await ews(
     acct,
@@ -523,12 +531,10 @@ const seriesMade = (e: Error): never => {
 // A new event in your calendar; guests get real invitations from the calendar service.
 export async function create(acct: Acct, ev: EventInput): Promise<{ id: string }> {
   if (acct.provider === 'google') {
-    const token = await freshToken(acct);
     const rep = ev.repeat,
       zone = Intl.DateTimeFormat().resolvedOptions().timeZone;
-    const r = await fetch(`${GCAL}?sendUpdates=all`, {
+    const j = (await gfetch(acct, `${GCAL}?sendUpdates=all`, {
       method: 'POST',
-      headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
       body: JSON.stringify({
         summary: ev.title,
         location: ev.where || undefined,
@@ -537,19 +543,12 @@ export async function create(acct: Acct, ev: EventInput): Promise<{ id: string }
         ...(rep ? { recurrence: gRecurrence(rep, ev.start, !!ev.allDay, zone) } : {}),
         attendees: ev.guests.map((email) => ({ email })),
       }),
-    });
-    const j = (await r.json().catch(() => ({}))) as GReply;
-    if (!r.ok) {
-      throw new Error(`calendar: ${j.error?.message || r.status}`);
-    }
+    })) as GReply;
     const id = j.id as string;
     if (rep?.move?.length) {
       await gMoves(acct, id, rep.move, !!ev.allDay).catch(seriesMade);
     }
     return { id };
-  }
-  if (!acct.cal) {
-    throw new Error('CAL_NOT_CONNECTED');
   }
   const att = (ev.guests.length ? attendeesXml(ev.guests) : '') + (ev.room ? resourcesXml(ev.room) : '');
   const rep = ev.repeat;
@@ -617,6 +616,9 @@ const STATUS: Record<string, string> = {
   Organizer: 'ACCEPTED',
 };
 
+/** an ICS answer as Outlook's word for it (the first in STATUS) */
+const ewsWord = (s: string | undefined) => Object.keys(STATUS).find((w) => STATUS[w] === s) ?? '';
+
 export function parseMeeting(xml: string, id: string): Invite | null {
   const it =
     /<t:(MeetingRequest|MeetingCancellation|MeetingMessage|CalendarItem)\b[^>]*>([\s\S]*?)<\/t:\1>/.exec(xml) || [];
@@ -650,7 +652,7 @@ export function parseMeeting(xml: string, id: string): Invite | null {
 }
 
 export async function meeting(acct: Acct, id: string): Promise<Invite | null> {
-  if (acct.provider !== 'microsoft' || !acct.cal) {
+  if (acct.provider !== 'microsoft') {
     throw new Error('CAL_NOT_CONNECTED');
   }
   const xml = await ews(
@@ -672,17 +674,13 @@ export async function respond(acct: Acct, inv: Invite, answer: Answer): Promise<
     throw new Error('bad answer');
   }
   if (acct.provider === 'google') {
-    const token = await freshToken(acct),
-      H = { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' };
-    const r = await fetch(
+    const j = (await gfetch(
+      acct,
       inv.gid ? `${GCAL}/${encodeURIComponent(inv.gid)}` : `${GCAL}?iCalUID=${encodeURIComponent(inv.uid as string)}`,
-      { headers: H },
-    );
-    if (r.status === 401 || r.status === 403) {
-      throw refused('calendar sign-in refused');
-    }
-    const j = (await r.json().catch(() => ({}))) as GReply & GEvent,
-      ev = inv.gid ? (r.ok ? j : null) : (j.items || [])[0];
+      {},
+      true,
+    )) as (GReply & GEvent) | null;
+    const ev = inv.gid ? j : (j?.items || [])[0];
     if (!ev) {
       return null;
     }
@@ -692,18 +690,11 @@ export async function respond(acct: Acct, inv: Invite, answer: Answer): Promise<
     if (!attendees.some(mine)) {
       attendees.push({ email: acct.email, responseStatus: word[0] });
     }
-    const p = await fetch(`${GCAL}/${encodeURIComponent(ev.id)}?sendUpdates=all`, {
+    await gfetch(acct, `${GCAL}/${encodeURIComponent(ev.id)}?sendUpdates=all`, {
       method: 'PATCH',
-      headers: H,
       body: JSON.stringify({ attendees }),
     });
-    if (!p.ok) {
-      throw new Error(`calendar: ${p.status}`);
-    }
     return { ok: true };
-  }
-  if (!acct.cal) {
-    throw new Error('CAL_NOT_CONNECTED');
   }
   const answer1 = async (itemId: string) => {
     await ews(
@@ -983,21 +974,6 @@ async function gMoves(
 }
 
 // ---------- one event: read, change, delete ----------
-async function gfetch(acct: Acct, url: string, opts: RequestInit = {}): Promise<unknown> {
-  const r = await fetch(url, {
-    ...opts,
-    headers: { Authorization: `Bearer ${await freshToken(acct)}`, 'Content-Type': 'application/json' },
-  });
-  if (r.status === 401 || r.status === 403) {
-    throw refused('calendar sign-in refused');
-  }
-  const j = (await r.json().catch(() => ({}))) as GReply; // a 204 has no body: {}
-  if (!r.ok && r.status !== 410) {
-    throw new Error(`calendar: ${j.error?.message || r.status}`);
-  }
-  return j;
-}
-
 // The series a Google occurrence belongs to (an event that isn't one: itself).
 async function gSeries(acct: Acct, id: string): Promise<GEvent> {
   const e = (await gfetch(acct, `${GCAL}/${encodeURIComponent(id)}`)) as GEvent;
@@ -1009,25 +985,16 @@ async function gSeries(acct: Acct, id: string): Promise<GEvent> {
 export async function detail(acct: Acct, id: string, series = false): Promise<CalDetail | null> {
   if (acct.provider === 'google') {
     const e = series ? await gSeries(acct, id) : ((await gfetch(acct, `${GCAL}/${encodeURIComponent(id)}`)) as GEvent);
-    const st: Record<string, string> = {
-      accepted: 'ACCEPTED',
-      tentative: 'TENTATIVE',
-      declined: 'DECLINED',
-      needsAction: 'NEEDS-ACTION',
-    };
     return {
       notes: e.description || '',
       organizer: e.organizer ? { name: e.organizer.displayName || '', email: e.organizer.email || '' } : null,
       attendees: (e.attendees || []).map((a) => ({
         name: a.displayName || '',
         email: a.email || '',
-        status: st[a.responseStatus as string] || '',
+        status: G_STATUS[a.responseStatus as string] || '',
       })),
       ...(series ? { series: { ...gShown(e), repeat: parseRrule(e.recurrence ?? []) } } : {}),
     };
-  }
-  if (!acct.cal) {
-    throw new Error('CAL_NOT_CONNECTED');
   }
   const xml = await ews(
     acct,
@@ -1081,13 +1048,7 @@ export async function update(acct: Acct, id: string, ev: Partial<EventInput>, se
                 return a
                   ? {
                       email: a.email,
-                      responseStatus:
-                        (
-                          { ACCEPTED: 'accepted', TENTATIVE: 'tentative', DECLINED: 'declined' } as Record<
-                            string,
-                            string
-                          >
-                        )[a.status] || 'needsAction',
+                      responseStatus: G_ANSWER[a.status] || 'needsAction',
                     }
                   : { email: g };
               }),
@@ -1099,9 +1060,6 @@ export async function update(acct: Acct, id: string, ev: Partial<EventInput>, se
       await gMoves(acct, gid, rep.move, !!at.allDay);
     }
     return { ok: true };
-  }
-  if (!acct.cal) {
-    throw new Error('CAL_NOT_CONNECTED');
   }
   const z = at && zones(at, !!rep);
   const changes = [
@@ -1138,9 +1096,6 @@ export async function remove(acct: Acct, id: string, series = false): Promise<Ok
     const gid = series ? (await gSeries(acct, id)).id : id;
     await gfetch(acct, `${GCAL}/${encodeURIComponent(gid)}?sendUpdates=all`, { method: 'DELETE' });
     return { ok: true };
-  }
-  if (!acct.cal) {
-    throw new Error('CAL_NOT_CONNECTED');
   }
   await ews(acct, deleteXml([id], series));
   return { ok: true };

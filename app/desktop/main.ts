@@ -441,9 +441,6 @@ async function calendarCall<T>(fn: (a: Acct) => Promise<T>): Promise<T> {
     }
     return r;
   } catch (e) {
-    if (String((e as Error).message) === 'CAL_NOT_CONNECTED') {
-      throw e;
-    }
     if (isAuthError(e) && a.provider === 'microsoft') {
       a.cal = null;
       saveAccounts(accounts);
