@@ -1,7 +1,7 @@
 // Your real calendar, as main.ts calls it: each operation on events, for Microsoft 365 (Exchange Web Services,
 // ews.ts) and Google (Calendar API, gcal.ts). Rooms live in rooms.ts; main.ts reaches them through here.
 import type { Answer, CalDetail, CalEvent, EventInput, Guest, Invite, Ok, Person, Repeat } from '../web/api.ts';
-import { iso } from './calshared.ts';
+import { iso, localZone } from './calshared.ts';
 import {
   attendeesXml,
   del,
@@ -94,7 +94,7 @@ const seriesMade = (e: Error): never => {
 export async function create(acct: Acct, ev: EventInput): Promise<{ id: string }> {
   if (acct.provider === 'google') {
     const rep = ev.repeat,
-      zone = Intl.DateTimeFormat().resolvedOptions().timeZone;
+      zone = localZone();
     const j = (await gfetch(acct, `${GCAL}?sendUpdates=all`, {
       method: 'POST',
       body: JSON.stringify({
@@ -308,7 +308,7 @@ export async function update(acct: Acct, id: string, ev: Partial<EventInput>, se
   if (acct.provider === 'google') {
     const keep = new Map((ev.attendees || []).map((a) => [String(a.email).toLowerCase(), a]));
     const gid = series ? (await gSeries(acct, id)).id : id,
-      zone = Intl.DateTimeFormat().resolvedOptions().timeZone;
+      zone = localZone();
     await gfetch(acct, `${GCAL}/${encodeURIComponent(gid)}?sendUpdates=all`, {
       method: 'PATCH',
       body: JSON.stringify({

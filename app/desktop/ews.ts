@@ -3,7 +3,7 @@
 // recurrence) and reads back (events, meetings, a series' rule).
 import he from 'he';
 import type { CalEvent, EventInput, Guest, Invite, Repeat, ShowAs, Weekday } from '../web/api.ts';
-import { DAY, DAYS, iso, midnight, type Nth, refused, WD } from './calshared.ts';
+import { DAY, DAYS, iso, localZone, midnight, type Nth, refused, WD } from './calshared.ts';
 import { localDate } from './ics.ts';
 import { type Acct, freshToken } from './oauth.ts';
 
@@ -69,7 +69,7 @@ export function ewsZoneRules(el: 'StartTimeZone' | 'EndTimeZone', t: number): st
   if (!changes.length) {
     return ewsZone(el, t);
   }
-  const name = Intl.DateTimeFormat().resolvedOptions().timeZone,
+  const name = localZone(),
     id = `dude/${name}`;
   const std = Math.min(changes[0].from, changes[0].to),
     dst = Math.max(changes[0].from, changes[0].to);

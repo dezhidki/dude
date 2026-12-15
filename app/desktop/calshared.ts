@@ -16,3 +16,6 @@ export const iso = (t: number) => new Date(t).toISOString().replace(/\.\d{3}Z$/,
 export const refused = (msg: string) => Object.assign(new Error(msg), { authenticationFailed: true });
 
 export const DAY = 86400e3;
+
+// This computer's time zone (IANA), asked on each use: the zone can change while dude runs.
+export const localZone = () => Intl.DateTimeFormat().resolvedOptions().timeZone;
