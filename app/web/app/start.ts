@@ -3,7 +3,6 @@
 // keep the tray's unread count right, and refresh the inbox on screen without moving you.
 
 import { onSettled } from 'solid-js';
-import { autoClear } from './commands.ts';
 import { startCompose } from './compose.ts';
 import {
   B,
@@ -21,7 +20,7 @@ import {
   S,
   VIEWS,
 } from './core.ts';
-import { current, load, mergeMsgs, related, reselect, snapKey, snoozed, splitOf } from './data.ts';
+import { autoClear, current, load, mergeMsgs, related, reselect, snapKey, snoozed, splitOf } from './data.ts';
 import { loadContacts } from './people.ts';
 import { render } from './render.tsx';
 import { SET } from './settings.tsx';

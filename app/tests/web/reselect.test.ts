@@ -8,7 +8,6 @@ fakeModules({
   './core.ts':
     'export const S = globalThis.__S, M = {}, B = {}, change = (f) => f(), keyOf = (t) => t.id, LS = { get: (k, d) => d, set: () => {} }, now = () => 0, toast = () => {};',
   './render.tsx': 'export const render = () => {};',
-  './commands.ts': 'export const autoClear = (l) => l;',
   './compose.ts': 'export const meAddr = () => "", scheduled = () => [], whenLabel = () => "";',
 });
 const { reselect } = await import('../../web/app/data.ts');

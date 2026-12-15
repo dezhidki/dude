@@ -2,7 +2,6 @@
 
 import type { Msg, Thread } from '../api.ts';
 import { matchQuery } from '../search.ts';
-import { autoClear } from './commands.ts';
 import { meAddr, scheduled, whenLabel } from './compose.ts';
 import { B, type Conv, change, keyOf, LS, M, now, S, type Split, toast } from './core.ts';
 import { render } from './render.tsx';
@@ -297,4 +296,21 @@ export async function readIndex() {
       S.index = st;
     });
   }
+}
+
+/** the inbox without muted conversations and blocked senders' mail, which go to Done and Trash as it loads */
+export function autoClear<T extends Thread>(list: T[]): T[] {
+  const bl = new Set(LS.get<string[]>('blocked', [])),
+    mu = new Set(LS.get<string[]>('muted', []));
+  if (!bl.size && !mu.size) {
+    return list;
+  }
+  return list.filter((t) => {
+    const b = bl.has((t.from.address || '').toLowerCase()),
+      m = mu.has(keyOf(t));
+    if (b || m) {
+      B.act(t, b ? 'trash' : 'done').catch(() => {});
+    }
+    return !b && !m;
+  });
 }

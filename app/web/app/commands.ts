@@ -1,7 +1,7 @@
 // ---------- commands ----------
 
 import { snapshot } from 'solid-js';
-import type { Answer, Repeat, ShowAs, Thread } from '../api.ts';
+import type { Answer, Repeat, ShowAs } from '../api.ts';
 import {
   bool,
   oneOf,
@@ -1694,22 +1694,6 @@ function block(on: boolean) {
   } else {
     toast(`${a} unblocked.`);
   }
-}
-
-export function autoClear<T extends Thread>(list: T[]): T[] {
-  const bl = new Set(LS.get<string[]>('blocked', [])),
-    mu = new Set(LS.get<string[]>('muted', []));
-  if (!bl.size && !mu.size) {
-    return list;
-  }
-  return list.filter((t) => {
-    const b = bl.has((t.from.address || '').toLowerCase()),
-      m = mu.has(keyOf(t));
-    if (b || m) {
-      B.act(t, b ? 'trash' : 'done').catch(() => {});
-    }
-    return !b && !m;
-  });
 }
 
 function composeNew(p: Partial<Pick<Composer, 'to' | 'cc' | 'bcc' | 'subject' | 'text'>>) {
