@@ -154,9 +154,22 @@ export interface TodoForm {
 }
 
 export type Overlay =
-  | { kind: 'cmd'; mode: string; q: string; i: number }
+  | { kind: 'cmd'; mode: PickerMode | ''; q: string; i: number }
   | { kind: 'file'; url: string; name: string; pdf: boolean; folder: string; uid: number; index: number }
   | { kind: 'keys' };
+
+/** the palette's pickers: commands that ask for one more thing (commands.ts's PICKERS) */
+export type PickerMode =
+  | 'split'
+  | 'move'
+  | 'copy'
+  | 'zero'
+  | 'date'
+  | 'snippet'
+  | 'snipname'
+  | 'attach'
+  | 'remind'
+  | 'later';
 
 /** a hint in a list under a field; a room's carries the room, which taking it picks */
 export type SuggHint = Hint & { room?: Person };

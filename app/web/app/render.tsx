@@ -10,7 +10,7 @@ import { dayWord } from '../todos.ts';
 import { runSearch } from './actions.ts';
 import { Board, TodoPane } from './board.tsx';
 import { answerInvite, ensureCalDay, formDay, invOf, meetingOf, readInvites, rsvpOf, showTime } from './calendar.ts';
-import { ensureFolders, goto, gotoFolder, type Row as PaletteRow, paletteItems } from './commands.ts';
+import { ensureFolders, goto, gotoFolder, type Row as PaletteRow, PICKERS, paletteItems } from './commands.ts';
 import { meAddr, resumeDraft, scheduleDraftSave, scheduled, startCompose } from './compose.ts';
 import {
   type Conv,
@@ -37,6 +37,7 @@ import {
   type Overlay,
   on,
   openFile,
+  type PickerMode,
   plus,
   redraws,
   root,
@@ -1382,7 +1383,7 @@ export function runCmd(c: PaletteRow | undefined) {
   c?.run();
 }
 // A command palette: the whole list, or one asking for something (mode: remind, move, split, …).
-export function openCmd(mode = '') {
+export function openCmd(mode: PickerMode | '' = '') {
   S.overlay = { kind: 'cmd', mode, q: '', i: 0 };
   renderLayer(true);
 }
@@ -1427,24 +1428,11 @@ export function renderLayer(fresh?: boolean) {
   }
 }
 
-// icon (by name: ic is in icons.jsx, read when drawn), title, placeholder
-const HEADS: Record<string, [keyof typeof ic, string, string]> = {
-  move: ['cmd', 'move to', 'folder?'],
-  copy: ['cmd', 'label', 'label?'],
-  zero: ['check', 'get me to zero', 'how old?'],
-  date: ['cal', 'jump to date', 'when? friday, dec 3, next week'],
-  snippet: ['pen', 'use snippet', 'which?'],
-  snipname: ['pen', 'new snippet', 'name?'],
-  remind: ['clock', 'remind when', 'when? 8 am, 3 days, aug 7'],
-  later: ['clock', 'send when', 'when? 8 am, 3 days, aug 7'],
-  split: ['cmd', 'new split', 'words. like from:github.com'],
-  attach: ['mail', 'attach mail', 'which? maya, poster, grant'],
-};
-
 const cmd = () => (S.overlay?.kind === 'cmd' ? S.overlay : null);
 
 function Palette(props: { o: Extract<Overlay, { kind: 'cmd' }> }) {
-  const head = () => HEADS[props.o.mode] || ['cmd', 'dude command', ''];
+  const head = (): [keyof typeof ic, string, string] =>
+    props.o.mode ? PICKERS[props.o.mode].head : ['cmd', 'dude command', ''];
   return (
     <div class="scrim" data-a="close" onClick={on((e) => e.target === e.currentTarget && closeLayer())}>
       <div class="cmd" role="dialog" aria-label={head()[1]}>
