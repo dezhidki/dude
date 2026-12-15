@@ -87,14 +87,15 @@ function roots<T extends Item>(msgs: T[], idOf: (m: T) => string): (m: T) => str
 // chains. Unrelated mails that only share a subject stay separate.
 export function group(msgs: Item[], folder: string): Thread[] {
   const root = roots(msgs, (m) => `uid:${m.uid}`);
-  const map = new Map<string, Item & { folder: string; uids: number[]; count: number }>();
+  const map = new Map<string, Item & { folder: string; uids: number[]; mids: string[]; count: number }>();
   for (const m of msgs) {
     const k = root(m);
     const t = map.get(k);
     if (!t) {
-      map.set(k, { ...m, folder, uids: [m.uid], count: 1 });
+      map.set(k, { ...m, folder, uids: [m.uid], mids: [m.messageId || ''], count: 1 });
     } else {
       t.uids.push(m.uid);
+      t.mids.push(m.messageId || '');
       t.count++;
       if (m.atts?.length) {
         t.atts = [...(t.atts || []), ...m.atts.filter((x) => !(t.atts || []).some((y) => y.name === x.name))].slice(

@@ -2,18 +2,10 @@
 
 import { onSettled } from 'solid-js';
 import type { Msg } from '../api.ts';
+import { draftKeyOf } from '../draft.ts';
 import { errText, fullStop } from '../errors.ts';
 import { keptList, rtaOf } from '../reply.ts';
-import {
-  blankDraft,
-  draftKeyOf,
-  focusComposer,
-  meAddr,
-  scheduled,
-  scheduledDraft,
-  setScheduled,
-  stashReply,
-} from './compose.ts';
+import { blankDraft, focusComposer, meAddr, scheduled, scheduledDraft, setScheduled, stashReply } from './compose.ts';
 import {
   addrList,
   B,

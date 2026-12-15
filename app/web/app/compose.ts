@@ -1,8 +1,19 @@
 // ---------- compose ----------
 
 import { onSettled, snapshot } from 'solid-js';
-import type { Backend, OutFile, OutMsg, Person, Thread } from '../api.ts';
-import { draftDelay, fit, type Kept, keptSaid, lateFileSave, type Outgoing, sortKept, unsure } from '../draft.ts';
+import type { Backend, OutFile, OutMsg, Person } from '../api.ts';
+import {
+  draftDelay,
+  draftKeyOf,
+  fit,
+  inDrafts,
+  type Kept,
+  keptSaid,
+  lateFileSave,
+  type Outgoing,
+  sortKept,
+  unsure,
+} from '../draft.ts';
 import { edOf } from '../editor.ts';
 import { errText, fullStop } from '../errors.ts';
 import { toHtml } from '../markdown.ts';
@@ -173,8 +184,6 @@ export const blankDraft = (c: Composer | null | undefined) =>
 // Each save has a Message-ID of its own (Gmail would merge a save into an older copy of one Message-ID), with the draft's key in it.
 const newMessageId = (kind: string) =>
   `<dude.${kind}${Date.now().toString(36)}.${Math.random().toString(36).slice(2, 10)}@${meAddr().split('@')[1] || 'dude.local'}>`;
-/** the draft key in a saved copy's Message-ID */
-export const draftKeyOf = (id?: string) => /^<dude\.draft\.(\w+)\./.exec(id || '')?.[1];
 let draftTimer: ReturnType<typeof setTimeout> | undefined;
 
 export function scheduleDraftSave() {
@@ -515,12 +524,12 @@ export function sendComposer(done?: boolean) {
   const go = async () => {
     clearTimeout(timer);
     M.undo = M.undo.filter((u) => !('send' in u) || u.send !== timer);
-    const at = era;
+    onWire.add(messageId);
     try {
       await B.send(msg);
     } catch (e) {
-      if (era !== at) {
-        // signed out meanwhile: the account's next start says it didn't go, and C gives it
+      if (meAddr() !== me) {
+        // signed out meanwhile, and not back: the account's next start says it didn't go, and C gives it
         outbox(me, (l) => l.map((x) => (x.id === messageId ? { ...x, why: 'fail' } : x)));
         return;
       }
@@ -534,9 +543,11 @@ export function sendComposer(done?: boolean) {
         render();
       });
       return;
+    } finally {
+      onWire.delete(messageId);
     }
     outbox(me, (l) => l.map((x) => (x.id === messageId ? { ...x, ok: true } : x)));
-    if (era !== at) {
+    if (meAddr() !== me) {
       return; // its copies leave Drafts at the account's next start
     }
     if (mine) {
@@ -593,6 +604,8 @@ function keepUnsent(draft: Composer, inThread: Conv | null, said: string): Toast
 
 /** what keptBack is still checking: a quit or sign-out meanwhile keeps it again */
 let checking: Kept<Composer>[] = [];
+/** the Message-IDs of the sends on the wire: signed out and back in meanwhile, the start leaves them to their send */
+const onWire = new Set<string>();
 
 /** kept under k, as much as fits; none: no key */
 const keep = (k: string, list: Kept<Composer>[]) => fit(snapshot(list), (l) => (l.length ? LS.set(k, l) : LS.del(k)));
@@ -666,31 +679,25 @@ export async function keptBack() {
     LS.del('scheduled');
   }
   const kept = LS.get<Kept<Composer>[]>(k, []),
-    out = LS.get<Outgoing<Composer>[]>(`outbox:${me}`, []);
+    out = LS.get<Outgoing<Composer>[]>(`outbox:${me}`, []).filter((x) => !onWire.has(x.id));
   if (!kept.length && !out.length) {
     return;
   }
   checking = kept;
-  // ponytail: Drafts' and Sent's lists hold their newest 200 mails; a mail further back counts as not there
-  const ids = (view: string, need: boolean, of: (t: Thread) => unknown[]) =>
-    need
-      ? B.list(view).then(
-          (ts) => new Set(ts.flatMap(of).filter(Boolean)),
-          () => null,
-        )
-      : null;
-  const [drafts, sent] = await Promise.all([
-    ids(
+  const list = (view: string, need: boolean) => (need ? B.list(view).catch(() => null) : null);
+  const [inD, inS] = await Promise.all([
+    list(
       'drafts',
-      kept.some((x) => x.c.draftUid),
-      (t) => [t.uid, ...(t.uids || []), draftKeyOf(t.messageId), draftKeyOf(t.key)],
+      kept.some((x) => x.c.draftUid || x.c.draftKey),
     ),
-    ids(
+    list(
       'sent',
       out.some((x) => !x.ok),
-      (t) => [t.messageId, t.key],
     ),
   ]);
+  const { drafts, uidOf } = inDrafts(inD),
+    // ponytail: Sent's list holds its newest 200 mails; a send further back comes back as maybe
+    sent = inS && new Set(inS.flatMap((t) => [t.messageId, t.key, ...(t.mids || [])]).filter(Boolean));
   checking = []; // never got to if a quit or sign-out came first: it ended the era, and kept the list again
   LS.del(k);
   const { back, went } = sortKept(kept, out, drafts, sent);
@@ -703,7 +710,13 @@ export async function keptBack() {
     return;
   }
   for (const x of back) {
-    Object.assign(x.c, { files: x.c.files?.filter((f) => !f.loading), saving: false, again: false, sent: false });
+    Object.assign(x.c, {
+      files: x.c.files?.filter((f) => !f.loading),
+      saving: false,
+      again: false,
+      sent: false,
+      draftUid: uidOf.get(x.c.draftKey || '') ?? x.c.draftUid, // a save the quit started may have landed: its copy
+    });
     M.drafts.push(x.c);
     void saveDraftNow(x.c); // Drafts may hold older words of it, or none
   }
@@ -811,12 +824,14 @@ export async function sendDue() {
     const id = newMessageId('');
     setScheduled(list.filter((x) => x !== d));
     outbox(me, (l) => [...l, { c: scheduledDraft(d.msg), id }]);
+    onWire.add(id);
     try {
       await B.send({ ...d.msg, messageId: id });
     } catch {
       LS.set(k, [...LS.get<Scheduled[]>(k, []), d]); // back on its account's list, whoever is in now: tried again later
       return;
     } finally {
+      onWire.delete(id);
       outbox(me, (l) => l.filter((x) => x.id !== id));
     }
     if (era === at) {

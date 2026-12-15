@@ -65,6 +65,8 @@ export interface Thread {
   size: number;
   uid?: number;
   uids?: number[];
+  /** each message's Message-ID, in the order of uids */
+  mids?: string[];
   key?: string;
   threadId?: string;
   messageId?: string;

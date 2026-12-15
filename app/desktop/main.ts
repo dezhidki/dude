@@ -14,7 +14,7 @@ import {
   Tray,
 } from 'electron';
 import type { Mail, Msg, Note } from '../web/api.ts';
-import { isAuthError, isConnError } from './auth-errors.ts';
+import { isAuthError, tryAgain } from './auth-errors.ts';
 import * as calendar from './calendar.ts';
 import * as local from './local.ts';
 import * as mail from './mail.ts';
@@ -386,23 +386,23 @@ function logError(where: string, e: unknown) {
 }
 
 async function run(name: string, args: unknown[]) {
-  const h = (handlers as unknown as Record<string, Fn>)[name] as Fn;
+  const h = (handlers as unknown as Record<string, Fn>)[name] as Fn,
+    a = accounts[0]; // the account it runs as: tried again as this one, or not at all
   try {
     return await h(...args);
   } catch (e) {
     if (!['calEvents', 'meeting', 'people', 'contacts', 'calRooms', 'calRoomsFree'].includes(name)) {
       logError(name, e);
     }
-    const a = accounts[0];
     if (LOCAL.has(name) || !a) {
       throw e;
     }
-    const auth = isAuthError(e);
-    if (!auth && !(isConnError(e) && !NO_RESEND.has(name))) {
+    const again = tryAgain(e, !NO_RESEND.has(name), accounts[0] === a);
+    if (!again) {
       throw e;
     }
     mail.forget(a.email);
-    if (auth) {
+    if (again === 'auth') {
       a.expires = 0; // renew the access token before trying again
     }
     try {

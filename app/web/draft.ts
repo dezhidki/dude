@@ -22,6 +22,9 @@ type Held = {
   files?: { name: string; data: string }[];
 };
 
+/** the draft key in a saved copy's Message-ID */
+export const draftKeyOf = (id?: string) => /^<dude\.draft\.(\w+)\./.exec(id || '')?.[1];
+
 /** a mail the server may lack the last words of: never saved to Drafts, its last save failed, or one is on its way */
 export const unsure = (c: Held) => !c.draftUid || !!c.unsaved || !!c.saving;
 
@@ -63,11 +66,40 @@ export function sortKept<C extends Held>(
   return { back: back.sort((a, b) => rank(a) - rank(b)), went };
 }
 
+/** a row of the Drafts list, as the start reads it: a conversation, with each copy's uid and Message-ID */
+type DraftRow = { uid?: number; uids?: number[]; mids?: string[]; messageId?: string; key?: string };
+
+/** What the Drafts list tells the start: the uids and draft keys in it (null when not known: not read, or full, so older
+ * copies may be missing), and each key's newest copy, the one a save replaces */
+export function inDrafts(rows: DraftRow[] | null) {
+  const drafts = new Set<unknown>(),
+    uidOf = new Map<string, number>();
+  for (const t of rows || []) {
+    const uids = t.uids || [t.uid],
+      mids = t.mids || [t.messageId]; // without mids, the first copy's
+    drafts.add(draftKeyOf(t.key));
+    uids.forEach((u, i) => {
+      const k = draftKeyOf(mids[i]);
+      drafts.add(u).add(k);
+      if (k && u && u > (uidOf.get(k) || 0)) {
+        uidOf.set(k, u);
+      }
+    });
+  }
+  drafts.delete(undefined);
+  // ponytail: the desktop lists a folder's newest 200 mails; a full list says nothing of what's gone
+  const full = (rows || []).reduce((n, t) => n + (t.uids?.length || 1), 0) >= 200;
+  return { drafts: rows && !full ? drafts : null, uidOf };
+}
+
 /** what the start says of the mails that came back: the most pressing reason, how many, and files left out */
 export function keptSaid(back: Kept<unknown>[]) {
   const top = [...back].sort((a, b) => rank(b) - rank(a))[0]?.why,
-    lost = back.flatMap((x) => x.lost || []);
-  return `${top ? WHY[top] : ''}${back.length > 1 ? `${back.length} kept. ` : top ? '' : 'draft kept. '}${lost.length ? `files not kept: ${lost.join(', ')}. add again. ` : ''}`;
+    sched = back.filter((x) => x.why === 'sched').length,
+    lost = back.flatMap((x) => x.lost || []),
+    why =
+      top === 'sched' && sched > 1 ? `${sched} old scheduled mails not sent. kept as drafts. ` : top ? WHY[top] : '';
+  return `${why}${back.length > (top === 'sched' ? sched : 1) ? `${back.length} kept. ` : top ? '' : 'draft kept. '}${lost.length ? `files not kept: ${lost.join(', ')}. add again. ` : ''}`;
 }
 
 /** Writes the list. When it doesn't fit (localStorage holds about 5 MB), the mail with the most file data goes without
