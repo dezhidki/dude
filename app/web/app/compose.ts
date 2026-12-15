@@ -184,14 +184,8 @@ async function saveDraftNow(c: Composer | null) {
   });
   try {
     const r = await B.saveDraft({
-      to: c.to,
-      cc: c.cc || '',
-      bcc: c.bcc || '',
-      files: (c.files || []).filter((f) => !f.loading),
-      subject: c.subject,
       ...outgoing(c),
-      inReplyTo: c.inReplyTo,
-      references: c.references,
+      files: (c.files || []).filter((f) => !f.loading),
       fromName: S.account?.name || '',
       replaceUid: c.draftUid,
     });
@@ -363,26 +357,37 @@ const outgoing = (c: Composer) => {
   const q = c.quote?.trim() ? `\n\n${c.quote}` : '', // the quote box as it is now: emptied, nothing
     qh = q ? toHtml(q) : '';
   return {
+    to: c.to,
+    cc: c.cc || '',
+    bcc: c.bcc || '',
+    subject: c.subject,
     text: c.text + q,
     html: toHtml(c.text) + (qh && c.mode !== 'forward' ? `<div class="gmail_quote">${qh}</div>` : qh),
     replyTo: rtaReplyTo(c.rta, meAddr(), c.to, c.cc || '', c.bcc || '', c.list),
+    inReplyTo: c.inReplyTo,
+    references: c.references,
   };
 };
 
 export const filesLoading = (c: Composer) => (c.files || []).some((f) => f.loading);
 
-export function sendComposer(done?: boolean) {
-  const c = S.composer;
-  if (!c) {
-    return;
-  }
+// Send and Send Later: no one to send to, or files still coming, says so instead.
+function notReady(c: Composer) {
   if (!c.to.trim()) {
     toast('need who.');
     focusComposer('to');
-    return;
+    return true;
   }
   if (filesLoading(c)) {
     toast('files still coming. wait.');
+    return true;
+  }
+  return false;
+}
+
+export function sendComposer(done?: boolean) {
+  const c = S.composer;
+  if (!c || notReady(c)) {
     return;
   }
   const domain = meAddr().split('@')[1] || 'dude.local';
@@ -390,14 +395,8 @@ export function sendComposer(done?: boolean) {
   learnMyName(S.msgs.map((m) => ({ from: m.from, to: [...(m.to || []), ...(m.cc || [])] })));
   const out = outgoing(c);
   const msg: OutMsg = {
-    to: c.to,
-    cc: c.cc || '',
-    bcc: c.bcc || '',
-    files: c.files || [],
-    subject: c.subject,
     ...out,
-    inReplyTo: c.inReplyTo,
-    references: c.references,
+    files: c.files || [],
     messageId,
     fromName: S.account?.name || '',
   };
@@ -502,37 +501,14 @@ export const scheduled = () => LS.get<Scheduled[]>('scheduled', []);
 
 export function sendLater(at: number) {
   const c = S.composer;
-  if (!c) {
-    return;
-  }
-  if (!c.to.trim()) {
-    toast('need who.');
-    focusComposer('to');
-    return;
-  }
-  if (filesLoading(c)) {
-    toast('files still coming. wait.');
+  if (!c || notReady(c)) {
     return;
   }
   if ((c.files || []).length) {
     toast('files + later no work. send now.');
     return;
   }
-  LS.set('scheduled', [
-    ...scheduled(),
-    {
-      at,
-      msg: {
-        to: c.to,
-        cc: c.cc || '',
-        bcc: c.bcc || '',
-        subject: c.subject,
-        ...outgoing(c),
-        inReplyTo: c.inReplyTo,
-        references: c.references,
-      },
-    },
-  ]);
+  LS.set('scheduled', [...scheduled(), { at, msg: outgoing(c) }]);
   dropComposer(); // the mail waits here now, not in Drafts
   if (S.screen === 'compose') {
     leaveCompose(true);
