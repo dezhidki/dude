@@ -1563,6 +1563,31 @@ const STEPS: [string, string, string?, number?][] = [
     'draft lost kept',
     `document.activeElement?.blur(); __key('Escape'); return __until(() => __saves.length === 2).then(() => new Promise((r) => setTimeout(r))).then(() => { const D = __demo; Object.assign(D, { thread: __was.thread, attachmentData: __was.data }); delete D.saveDraft; delete D.deleteDraft; if (__dels.includes(77)) throw new Error('deleted 77, the copy holding contract.pdf'); })`,
   ],
+  // the same with two files of one name, and only the second never comes: the copy holding both is kept
+  ['draft twin list', `if (__S.screen === 'thread') __key('Escape')`, '.row', 300],
+  [
+    'draft twin open',
+    `const D = __demo, was = __was; window.__saves = []; window.__dels = []; D.saveDraft = async (m) => (__saves.push(m), { uid: 78 + __saves.length }); D.deleteDraft = async (u) => { __dels.push(u); }; D.attachmentData = (f, u, n, i) => (i === 1 ? Promise.reject(new Error('gone')) : was.data(f, u, n, i)); const scan = { filename: 'scan.pdf', type: 'application/pdf', size: 9 }; D.thread = async (t) => { const l = await was.thread(t), last = l.at(-1); return [...l, { ...last, id: t.id + '.d', uid: 77, folder: 'drafts', draft: true, messageId: '<d77@x>', inReplyTo: last.messageId, date: last.date + 1, text: 'here are the scans', attachments: [scan, scan] }]; }; const r = [...document.querySelectorAll('.row')].find((r) => !r.querySelector('.dr') && !r.textContent.includes(__it) && r.querySelector('.subj').textContent !== __lost); window.__twin = r.querySelector('.subj').textContent; r.click()`,
+    '.msg.draftrow',
+    500,
+  ],
+  ['draft twin resume', `__key('r'); return __until(() => __toast() === 'file not come: scan.pdf.')`],
+  [
+    'draft twin leave',
+    `document.activeElement?.blur(); __key('Escape'); return __until(() => __saves.length === 1).then(() => { if (__saves[0].replaceUid || __saves[0].files.map((f) => f.name).join() !== 'scan.pdf') throw new Error('saved: ' + JSON.stringify([__saves[0].replaceUid, __saves[0].files.map((f) => f.name)])); })`,
+  ],
+  ['draft twin out', `__key('Escape')`, '.row', 300],
+  [
+    'draft twin back',
+    `[...document.querySelectorAll('.row')].find((r) => r.querySelector('.subj').textContent === __twin).click()`,
+    '.msg.draftrow',
+    500,
+  ],
+  ['draft twin again', `__key('r')`, '[data-c="text"]', 300],
+  [
+    'draft twin kept',
+    `document.activeElement?.blur(); __key('Escape'); return __until(() => __saves.length === 2).then(() => new Promise((r) => setTimeout(r))).then(() => { const D = __demo; Object.assign(D, { thread: __was.thread, attachmentData: __was.data }); delete D.saveDraft; delete D.deleteDraft; if (__dels.includes(77)) throw new Error('deleted 77, the copy holding the second scan.pdf'); })`,
+  ],
   // in Done: Mute keeps a mail done, a plan step's Mark Done does nothing, and E puts it back in the inbox
   ['done view', `document.activeElement?.blur(); __key('Escape'); __key('g'); __key('e')`, '.row', 400],
   ['done view mute', `window.__n = document.querySelectorAll('.row').length; return __cmd('Mute')`, undefined, 400],
