@@ -1,0 +1,230 @@
+// The mail list (a folder, a split, or search results) and the search page.
+
+import { createMemo, For } from 'solid-js';
+import type { Person } from '../api.ts';
+import { runSearch } from './actions.ts';
+import { meAddr } from './compose.ts';
+import { Sugg } from './composer.tsx';
+import { type Conv, fileBits, groupOf, keyOf, LS, listDate, MOD, nameOf, on, openFile, S, VIEWS } from './core.ts';
+import { allSplits, counts, current, visible } from './data.ts';
+import { press } from './events.ts';
+import { ic } from './icons.tsx';
+import { firstName } from './message.tsx';
+import { render } from './render.tsx';
+import { openThread } from './thread.ts';
+
+// ---------- a folder, a split, or search results ----------
+const n150 = (x: number) => (x > 150 ? '150+' : x);
+
+export function List() {
+  const v = createMemo(() => visible()); // once per change; the rows read it
+  const c = createMemo(() => counts());
+  const zero = () => !S.loading && !v().length && S.view !== 'search' && !S.loadError;
+  return (
+    <>
+      <header class="head">
+        <button class="menu-btn" data-a="menu" onClick={press('menu')} title="Folders">
+          <ic.menu />
+        </button>
+        {S.view === 'inbox' ? (
+          <div class="splits">
+            <For each={allSplits()}>
+              {(sp) => (
+                <button
+                  class={['split', { on: S.split === sp.id }]}
+                  data-split={sp.id}
+                  onClick={on(() => {
+                    S.split = sp.id;
+                    S.sel = 0;
+                    render();
+                  })}
+                >
+                  {sp.name}
+                  {c()[sp.id] ? <span class="n">{n150(c()[sp.id])}</span> : null}
+                </button>
+              )}
+            </For>
+          </div>
+        ) : S.view === 'search' ? (
+          <>
+            <div class="splits">
+              <span class="split on">
+                {`search: ${S.search?.q || ''}`}
+                <span class="n">{v().length}</span>
+              </span>
+            </div>
+            <button class="ibtn" data-a="close-search" onClick={press('close-search')} title="Close search (Esc)">
+              ✕
+            </button>
+          </>
+        ) : (
+          <div class="splits">
+            <span class="split on">
+              {VIEWS[S.view] || S.view}
+              <span class="n">{v().length}</span>
+            </span>
+          </div>
+        )}
+        <div class="head-icons">
+          <button
+            class={['ibtn', { on: S.pane === 'calendar' }]}
+            data-a="cal"
+            onClick={press('toggle-calendar')}
+            title="Calendar (0)"
+          >
+            <ic.cal />
+          </button>
+          <button class="ibtn" data-a="compose" onClick={press('compose')} title="Compose (C)">
+            <ic.pen />
+          </button>
+          <button class="ibtn" data-a="search" onClick={press('search')} title="Search (/)">
+            <ic.search />
+          </button>
+        </div>
+      </header>
+      {zero() ? (
+        <div class="zero">
+          <h2>{S.view === 'inbox' ? 'inbox zero.' : 'empty.'}</h2>
+          <p>{S.view === 'inbox' ? 'nothing left. go outside.' : 'nothing here.'}</p>
+        </div>
+      ) : (
+        <div class="list">
+          {S.loading && !v().length ? (
+            <div class="note">loading…</div>
+          ) : v().length ? (
+            <For each={v()}>{(_, i) => <Row v={v()} i={i()} />}</For>
+          ) : S.loadError ? (
+            <div class="note">folder no load.</div>
+          ) : (
+            <div class="note">nothing.</div>
+          )}
+        </div>
+      )}
+    </>
+  );
+}
+
+function Row(props: { v: Conv[]; i: number }) {
+  const t = () => props.v[props.i] || {};
+  const group = () => groupOf(t().date);
+  const atts = () => (t().atts || []).slice(0, 4);
+  const who = () =>
+    S.view === 'sent' ||
+    S.view === 'drafts' ||
+    ((t().from?.address || '').toLowerCase() === meAddr() && (t().to || []).length)
+      ? `To: ${(t().to || []).map((p: Person) => firstName(p)).join(', ')}`
+      : nameOf(t().from);
+  return (
+    <>
+      {group() && group() !== (props.i ? groupOf(props.v[props.i - 1].date) : null) ? (
+        <div class="sep">{group()}</div>
+      ) : null}
+      <div
+        class={[
+          'row',
+          { sel: props.i === S.sel, unread: t().unread, picked: S.picked.has(t().id), 'with-atts': !!atts().length },
+        ]}
+        data-i={props.i}
+        onClick={on(() => {
+          S.sel = props.i;
+          void openThread(current());
+        })}
+      >
+        <span class="st" />
+        <span class="from">
+          {S.replyDrafts.has(keyOf(t())) ? <span class="dr">draft</span> : null}
+          {S.replyDrafts.has(keyOf(t())) && t().starred ? ' ' : null}
+          {t().starred ? <span class="star">★</span> : null}
+          {S.replyDrafts.has(keyOf(t())) && !t().starred ? ` ${who()}` : who()}
+          {t().count > 1 ? <span class="cnt">{t().count}</span> : null}
+        </span>
+        <span class="ss">
+          <span class="subj">{t().subject || '(no subject)'}</span>
+          {t().snippet}
+        </span>
+        <span class="meta">
+          <span class="date">{listDate(t().date)}</span>
+          <span class="acts">
+            <button data-a="row-done" onClick={press('mark-done', () => props.i)} title="Mark Done (E)">
+              <ic.check />
+            </button>
+            <button data-a="row-remind" onClick={press('remind-me', () => props.i)} title="Remind Me (H)">
+              <ic.clock />
+            </button>
+            <button data-a="cmd" onClick={press('cmd', () => props.i)} title={`Command (${MOD}+K)`}>
+              <ic.cmd />
+            </button>
+          </span>
+        </span>
+        {atts().length ? (
+          <span class="ratts">
+            <For each={atts()}>
+              {(a, k) => (
+                <button
+                  class="rchip"
+                  data-ratt={`${props.i}:${k()}`}
+                  title={`open ${a.name}`}
+                  onClick={on((e) => {
+                    e.stopPropagation();
+                    void openFile(a.folder || t().folder, a.uid, a.name, 0, 'open');
+                  })}
+                >
+                  <span class={['att-type', `t-${fileBits(a.name, a.type).kind}`]}>{fileBits(a.name, a.type).ext}</span>
+                  <span class="rchip-name">{fileBits(a.name, a.type).base}</span>
+                </button>
+              )}
+            </For>
+            {(t().atts || []).length > 4 ? <span class="rmore">{`+${(t().atts || []).length - 4}`}</span> : null}
+          </span>
+        ) : null}
+      </div>
+    </>
+  );
+}
+
+// ---------- search: its own page, with tips on the right; Enter searches the whole mailbox ----------
+export const SearchPage = () => (
+  <>
+    <header class="head search-head">
+      <input class="sq" data-a="sq" placeholder="search" value={S.search?.q || ''} aria-label="Search" />
+      <Sugg field="sq" />
+      <button class="ibtn" data-a="close-search" onClick={press('close-search')} title="Close (Esc)">
+        ✕
+      </button>
+    </header>
+    <div class="list">
+      {LS.get('recent', []).length ? (
+        <For each={LS.get('recent', [])}>
+          {(q) => (
+            <div class="recent" data-recent={q} onClick={on(() => runSearch(q))}>
+              {q}
+            </div>
+          )}
+        </For>
+      ) : (
+        <div class="note">type. hit Enter. tricks on right.</div>
+      )}
+    </div>
+  </>
+);
+
+export const TIPS = [
+  ['from:nicole', 'from Nicole'],
+  ['to:roman', 'to Roman'],
+  ['"be brilliant"', 'contains "be brilliant"'],
+  ['subject:lunch', 'subject contains "lunch"'],
+  ['domain:example.com', 'from that domain'],
+  ['has:attachment', 'has files'],
+  ['filename:pdf', 'file name has pdf'],
+  ['larger:5M', 'bigger than 5 mb'],
+  ['cc:anna', 'anna in copy'],
+  ['label:projects', 'in that folder'],
+  ['in:sent', 'in Sent'],
+  ['is:unread', 'unread conversations'],
+  ['is:starred', 'starred conversations'],
+  ['before:2025/06/01', 'before June 2025'],
+  ['after:2025/06/01', 'June 2025 or later'],
+  ['older_than:3d', 'more than 3 days ago'],
+  ['newer_than:1m', '1 month ago or later'],
+  ['-word', 'without that word'],
+];
