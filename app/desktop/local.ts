@@ -4,7 +4,7 @@ import fs from 'node:fs';
 import type { Action, IndexStatus, Person, Thread } from '../web/api.ts';
 import { roles } from './imap.ts';
 import { type Indexer, startIndexer, today } from './indexer.ts';
-import * as mail from './mail.ts';
+import { cachedRoles } from './lists.ts';
 import type { Acct } from './oauth.ts';
 import { dbFile, SearchDb } from './searchdb.ts';
 import { groupAcross } from './threads.ts';
@@ -55,7 +55,7 @@ async function ask(acct: Acct, q: string, limit?: number) {
   if (!o) {
     return null;
   }
-  const r = mail.cachedRoles(acct) ?? (await roles(acct));
+  const r = cachedRoles(acct) ?? (await roles(acct));
   try {
     const { rows, unknown } = o.db.query(q, { gmail: acct.provider === 'google', roles: r, limit });
     return unknown ? null : { rows, r };

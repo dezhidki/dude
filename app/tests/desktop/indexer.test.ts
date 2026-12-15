@@ -101,8 +101,6 @@ class FakeImap {
 (globalThis as { FakeImap?: typeof FakeImap }).FakeImap = FakeImap;
 fakeModules({
   imapflow: 'export const ImapFlow = globalThis.FakeImap;',
-  nodemailer: 'export default {};',
-  'nodemailer/lib/mail-composer/index.js': 'export default class {}',
   './oauth.ts':
     "export const PROVIDERS = { microsoft: { imap: {}, smtp: {} }, google: { imap: {}, smtp: {} } }; export const freshToken = async () => 't';",
 });

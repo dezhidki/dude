@@ -14,7 +14,7 @@ fakeModules({
     export const imapClient = async () => { throw new Error('offline'); };
     export const ownFolders = () => [];
     export const roleMap = () => ({});`,
-  './mail.ts': `
+  './lists.ts': `
     export const cachedRoles = () => globalThis.cached;
     export const itemOf = () => ({});
     export const HEADERS = [];`,

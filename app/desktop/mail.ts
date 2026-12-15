@@ -1,10 +1,8 @@
 // IMAP/SMTP engine over XOAUTH2: list conversations, open them, triage, send, invite.
-import fs from 'node:fs';
 import type {
   AppendResponseObject,
   CopyResponseObject,
   FetchMessageObject,
-  FetchQueryObject,
   ImapFlow,
   MailboxObject,
   MessageAddressObject,
@@ -15,143 +13,21 @@ import { type AddressObject, type Attachment, type ParsedMail, simpleParser } fr
 import nodemailer from 'nodemailer';
 import MailComposer from 'nodemailer/lib/mail-composer/index.js';
 import type { Action, Answer, Contact, EventInput, Folder, Invite, Msg, OutMsg, Thread } from '../web/api.ts';
-import { accountFile, filesIn, writeJson } from './files.ts';
 import { buildInvite } from './ics.ts';
-import { addr, connect, type Folders, imapClient, ownFolders, withBox, withOwnBox } from './imap.ts';
+import { addr, connect, imapClient, ownFolders, withBox, withOwnBox } from './imap.ts';
 import { buildReply, firstAddr, parseInvite } from './invite.ts';
+import { type Found, fetchList } from './lists.ts';
 import { htmlText } from './mailtext.ts';
 import { type Acct, freshToken, PROVIDERS } from './oauth.ts';
 import { ago, bytes, terms, unaccent } from './query.ts';
-import { chainIds, group, type Item } from './threads.ts';
+import { chainIds } from './threads.ts';
 import { wrap } from './wrap.ts';
-
-/** a folder's list as remembered: its UIDVALIDITY, newest listing, and what each message looked like */
-interface MetaList {
-  validity: string;
-  order?: number[];
-  byUid: Map<number, Item>;
-  savedAt?: number;
-}
-
-/** what's kept on disk per account (one file) */
-interface Saved {
-  v: number;
-  folders: Folders | null;
-  lists?: Record<string, { validity: string; order: number[]; items: Item[] }>;
-}
 
 /** the message parts a reply needs to find its conversation */
 type ChainOf = Pick<Msg, 'messageId' | 'inReplyTo' | 'references'>;
 
-/** a search's uids; imapflow answers false when the search failed, which reads as nothing found here */
-type Found = number[] | undefined;
-
 /** mailparser also reads the List-* headers (not in its types) */
 type Unsub = { url?: string | string[]; mail?: string | string[] };
-
-// What's been read before is remembered (per account, folder and message number), so a refresh
-// asks the server only for read/starred flags plus the messages that are new since last time.
-const metaCache = new Map<string, MetaList>(); // email|folder -> { validity, order: [uid] (newest listing), byUid: Map(uid -> item) }
-
-// ---------- folder lists kept on disk ----------
-// Each account's folder lists live in one file in the app's data folder, so any folder shows at once,
-// even right after start; the server is then asked only for flags and mail that's new since.
-let cacheDir: string | null = null;
-
-const restored = new Set<string>(),
-  savedFolders = new Map<string, Folders>(),
-  saveTimers = new Map<string, NodeJS.Timeout>();
-
-export function setCacheDir(d: string): void {
-  cacheDir = d;
-}
-
-const cacheFile = (email: string) => cacheDir && accountFile(cacheDir, email, '.json');
-
-function restore(email: string) {
-  if (restored.has(email) || !cacheDir) {
-    return;
-  }
-  restored.add(email);
-  try {
-    const j = JSON.parse(fs.readFileSync(cacheFile(email) as string, 'utf8')) as Saved;
-    if (j.v !== 1) {
-      return;
-    }
-    if (j.folders) {
-      savedFolders.set(email, j.folders);
-    }
-    for (const [folder, l] of Object.entries(j.lists || {})) {
-      const key = `${email}|${folder}`;
-      if (!metaCache.has(key)) {
-        metaCache.set(key, { validity: l.validity, order: l.order, byUid: new Map(l.items.map((it) => [it.uid, it])) });
-      }
-    }
-  } catch {
-    /* no copy yet */
-  }
-}
-
-function persist(email: string) {
-  if (!cacheDir) {
-    return;
-  }
-  clearTimeout(saveTimers.get(email));
-  saveTimers.set(
-    email,
-    setTimeout(() => {
-      const lists: NonNullable<Saved['lists']> = {};
-      for (const [k, mc] of metaCache) {
-        if (!k.startsWith(`${email}|`) || !mc.order) {
-          continue;
-        }
-        lists[k.slice(email.length + 1)] = {
-          validity: mc.validity,
-          order: mc.order,
-          items: mc.order.map((u) => mc.byUid.get(u)).filter(Boolean) as Item[],
-        };
-      }
-      try {
-        writeJson(cacheFile(email) as string, { v: 1, folders: savedFolders.get(email) || null, lists });
-      } catch {
-        /* tried again on the next change */
-      }
-    }, 2000),
-  );
-}
-
-/** the folder roles as remembered, so local search works offline */
-export function cachedRoles(acct: Acct): Folders | undefined {
-  restore(acct.email);
-  return savedFolders.get(acct.email);
-}
-
-// What a folder looked like last time, without asking the server.
-export function listCached(acct: Acct, view: string): Thread[] {
-  restore(acct.email);
-  const f: Folders = savedFolders.get(acct.email) || {},
-    folder = f[view] || (view === 'inbox' ? 'INBOX' : view);
-  const mc = metaCache.get(`${acct.email}|${folder}`);
-  if (!mc?.order) {
-    return [];
-  }
-  return group(mc.order.map((u) => mc.byUid.get(u)).filter(Boolean) as Item[], folder);
-}
-
-export function dropCache(email: string): void {
-  for (const k of [...metaCache.keys()]) {
-    if (k.startsWith(`${email}|`)) {
-      metaCache.delete(k);
-    }
-  }
-  savedFolders.delete(email);
-  restored.delete(email);
-  try {
-    if (cacheDir) {
-      fs.rmSync(cacheFile(email) as string, { force: true });
-    }
-  } catch {}
-}
 
 const msgCache = new Map<string, Msg>(); // email|folder|uid -> parsed message (most recent 500)
 
@@ -161,135 +37,6 @@ function remember(k: string, v: Msg) {
   if (msgCache.size > 500) {
     msgCache.delete(msgCache.keys().next().value as string);
   }
-}
-
-/** the headers a list row needs: the mailing list, auto-replies, and the reply chain (indexer.ts reads the same) */
-export const HEADERS = [
-  'list-id',
-  'list-unsubscribe',
-  'precedence',
-  'auto-submitted',
-  'references',
-  'in-reply-to',
-  'thread-index',
-];
-
-const LIST_Q = (gmail: boolean): FetchQueryObject => ({
-  uid: true,
-  envelope: true,
-  flags: true,
-  internalDate: true,
-  bodyStructure: true,
-  threadId: gmail,
-  headers: HEADERS,
-  source: { start: 0, maxLength: 12000 },
-});
-
-async function toItem(m: FetchMessageObject): Promise<Item> {
-  let snippet = '';
-  try {
-    const p = await simpleParser(m.source as Buffer, { skipHtmlToText: false, skipImageLinks: true });
-    snippet = (p.text || (p.html ? htmlText(p.html) : '')).replace(/\s+/g, ' ').trim().slice(0, 200);
-  } catch {}
-  return itemOf(m, snippet);
-}
-
-export function itemOf(m: FetchMessageObject, snippet: string): Item {
-  const h = (m.headers || '').toString().toLowerCase();
-  const env: Partial<MessageEnvelopeObject> = m.envelope || {};
-  return {
-    uid: m.uid,
-    key: env.messageId || String(m.uid),
-    threadId: m.threadId,
-    messageId: env.messageId,
-    chain: chainIds(m.headers),
-    subject: env.subject || '',
-    from: addr(env.from)[0] || { name: '', address: '' },
-    to: addr([...(env.to || []), ...(env.cc || [])]).slice(0, 8),
-    date: new Date(env.date || m.internalDate || Date.now()).getTime(),
-    unread: !(m.flags as Set<string>).has('\\Seen'),
-    starred: (m.flags as Set<string>).has('\\Flagged'),
-    list: /list-id:|list-unsubscribe:|precedence: *(bulk|list)|auto-submitted: *auto/.test(h),
-    snippet,
-    atts: filesIn(m.bodyStructure, m.uid).slice(0, 8),
-    size: m.size || 0,
-  };
-}
-
-async function fetchList(acct: Acct, view: string, criteria?: SearchObject): Promise<Thread[]> {
-  restore(acct.email);
-  const e = await connect(acct);
-  savedFolders.set(acct.email, e.folders);
-  const folder = e.folders[view] || view;
-  if (!folder) {
-    return [];
-  }
-  return withBox(acct, folder, async (c) => {
-    const key = `${acct.email}|${folder}`,
-      validity = String((c.mailbox as MailboxObject).uidValidity);
-    let mc = metaCache.get(key);
-    if (!mc || mc.validity !== validity) {
-      mc = { validity, byUid: new Map() };
-      metaCache.set(key, mc);
-    }
-    let range: string,
-      byUid = true;
-    const q = criteria || (view === 'starred' && folder === 'INBOX' ? { flagged: true } : null);
-    if (q) {
-      const uids = (await c.search(q, { uid: true })) as Found;
-      if (!uids?.length) {
-        return [];
-      }
-      range = uids.slice(-150).join(',');
-    } else {
-      const n = (c.mailbox as MailboxObject).exists;
-      if (!n) {
-        return [];
-      }
-      range = `${Math.max(1, n - 199)}:*`;
-      byUid = false;
-    }
-    const flags = new Map<number, Set<string>>();
-    for await (const m of c.fetch(range, { uid: true, flags: true }, { uid: byUid })) {
-      flags.set(m.uid, m.flags as Set<string>);
-    }
-    const missing = [...flags.keys()].filter((u) => !mc.byUid.has(u));
-    if (missing.length) {
-      for await (const m of c.fetch(missing.join(','), LIST_Q(e.gmail), { uid: true })) {
-        mc.byUid.set(m.uid, await toItem(m));
-      }
-    }
-    if (!criteria && byUid === false) {
-      // the folder's own listing: remember it (and forget mail that left)
-      const now = [...flags.keys()],
-        changed =
-          !mc.order ||
-          missing.length ||
-          now.length !== mc.order.length ||
-          now.some((u, i) => u !== (mc.order as number[])[i]);
-      mc.order = now;
-      for (const u of [...mc.byUid.keys()]) {
-        if (!flags.has(u)) {
-          mc.byUid.delete(u);
-        }
-      }
-      if (changed || Date.now() - (mc.savedAt || 0) > 60e3) {
-        mc.savedAt = Date.now();
-        persist(acct.email);
-      }
-    }
-    const out = [];
-    for (const [uid, f] of flags) {
-      const it = mc.byUid.get(uid);
-      if (!it) {
-        continue;
-      }
-      it.unread = !f.has('\\Seen');
-      it.starred = f.has('\\Flagged');
-      out.push(it);
-    }
-    return group(out, folder);
-  });
 }
 
 async function parseMsg(m: FetchMessageObject, draft = false): Promise<Msg> {
@@ -1015,4 +762,5 @@ export const pushLive = (email: string): boolean => !!watchers.get(email)?.live;
 
 // main.ts calls these through mail.ts.
 export { forget } from './imap.ts';
+export { dropCache, listCached, setCacheDir } from './lists.ts';
 export { fetchList as list };

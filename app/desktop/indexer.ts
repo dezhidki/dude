@@ -2,7 +2,7 @@
 import type { FetchMessageObject, ImapFlow, MailboxObject } from 'imapflow';
 import { isAuthError, isConnError, text } from './auth-errors.ts';
 import { imapClient, ownFolders, roleMap } from './imap.ts';
-import { HEADERS, itemOf } from './mail.ts';
+import { HEADERS, itemOf } from './lists.ts';
 import { decodePart, ownText, type TextPart, textPart } from './mailtext.ts';
 import type { Acct } from './oauth.ts';
 import { gLabel, type SearchDb } from './searchdb.ts';
