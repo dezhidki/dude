@@ -2052,6 +2052,33 @@ const STEPS: [string, string, string?, number?][] = [
     '.row',
     0,
   ],
+  // a reply's older copy left in Drafts (the delete after a save failed, or the server gives no uids): sending the
+  // reply takes every copy of it out of Drafts, so none comes back as the conversation's draft. Room booking's
+  // copies come in as other servers give them, by related
+  [
+    'reply copy',
+    `__B.deleteDraft = async (u, id) => { __drafts.delete(u); for (const [k, m] of __drafts) if (id && m.messageId === id) __drafts.delete(k); }; window.__rel = 0; __B.related = async (t) => { const r = t.subject.includes('Room booking') ? [...__drafts].filter(([, m]) => m.subject.startsWith('Re: ')).map(([u, m]) => ({ id: 'dr' + u, uid: u, folder: 'drafts', draft: true, subject: m.subject, messageId: m.messageId, date: Date.now(), from: { name: 'You', address: 'you@example.edu' }, to: [{ name: '', address: m.to }], text: m.text, attachments: [] })) : []; __rel++; return r; }; __key('g'); __key('i'); return __until(() => !!document.querySelector('.row')).then(() => { ${ROOM}; return __until(() => __S.msgs.length > 0); })`,
+    undefined,
+    0,
+  ],
+  [
+    'reply copy write',
+    `__run('reply', { text: 'Plan O.', target: __S.msgs[0].id }); document.activeElement?.blur(); __key('Escape'); return __until(() => __drafts.size === 1).then(() => { const [, m] = [...__drafts][0]; __drafts.set(990, { ...m, text: 'Plan O, older.' }); })`,
+    undefined,
+    0,
+  ],
+  [
+    'reply copy send',
+    `${ROOM}; return __until(() => document.querySelector('.draftrow')?.textContent.includes('Plan O.')).then(() => { document.activeElement?.blur(); __key('r'); return __until(() => __val('[data-c="text"]')?.startsWith('Plan O.')); }).then(() => { ${SEND_NOW} })`,
+    undefined,
+    0,
+  ],
+  [
+    'reply copy gone',
+    `document.activeElement?.blur(); __key('Escape'); const n = __rel; ${ROOM}; return __until(() => __rel > n).then(() => { const d = [...document.querySelectorAll('.draftrow')].map((r) => r.textContent); delete __B.related; if (d.length || __drafts.size) throw new Error('draft rows: ' + d + '; Drafts: ' + ${IN_DRAFTS}); })`,
+    undefined,
+    0,
+  ],
 ];
 
 const HELPERS = `
