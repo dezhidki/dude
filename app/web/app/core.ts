@@ -441,7 +441,12 @@ export const VIEWS: Record<string, string> = Object.fromEntries([
 // ---------- helpers ----------
 export const fmtTime = (t: number) => new Date(t).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
 
-const monthName = (d: Date, month: 'long' | 'short') => d.toLocaleDateString('en-US', { month }); // January, Jan
+// made once: a formatter built per call costs about 35 µs, and every list row asks on every change
+const MONTH = {
+  long: new Intl.DateTimeFormat('en-US', { month: 'long' }), // January
+  short: new Intl.DateTimeFormat('en-US', { month: 'short' }), // Jan
+};
+const monthName = (d: Date, month: 'long' | 'short') => MONTH[month].format(d);
 
 const ord = (n: number) =>
   n + (n % 10 === 1 && n !== 11 ? 'st' : n % 10 === 2 && n !== 12 ? 'nd' : n % 10 === 3 && n !== 13 ? 'rd' : 'th');
