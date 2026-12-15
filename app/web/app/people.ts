@@ -103,11 +103,11 @@ export function searchSuggest(el: HTMLInputElement) {
   S.sugg = { el, start: r.start, end: r.end, items: r.items, i: -1 };
   // people the index knows, after the local list (as suggest() does with B.people)
   const m = /(?:^|\s)-?(from|to|cc|bcc):"?([^\s"]*)$/i.exec(el.value.slice(0, pos));
-  clearTimeout(suggTimer);
+  askSoon();
   const indexPeople = B.indexPeople;
   if (indexPeople && m?.[2]) {
     const [, op, who] = m;
-    suggTimer = setTimeout(async () => {
+    askSoon(async () => {
       const more = await indexPeople(who).catch((): Person[] => []);
       const sg = S.sugg;
       if (document.activeElement !== el || !sg || sg.el !== el || sg.start !== r.start) {
@@ -156,10 +156,10 @@ export function suggest(el: HTMLInputElement | HTMLTextAreaElement) {
   };
   const local = matchPeople(tok);
   offer(local);
-  clearTimeout(suggTimer);
+  askSoon();
   const people = B.people;
   if (people && tok.length >= 3) {
-    suggTimer = setTimeout(async () => {
+    askSoon(async () => {
       const more = await people(tok).catch((): Person[] => []);
       if (document.activeElement !== el || el.value.slice(start, el.selectionStart as number).trim() !== tok) {
         return;
@@ -188,7 +188,7 @@ export function showSuggest(el: HTMLInputElement) {
 
 export function closeSugg() {
   S.sugg = null;
-  clearTimeout(suggTimer);
+  askSoon();
 }
 
 export function takeSugg(i?: number) {

@@ -1717,8 +1717,8 @@ export const PICKERS: Record<PickerMode, { head: [keyof typeof ic, string, strin
   },
   zero: {
     head: ['check', 'get me to zero', 'how old?'],
-    items: (q) => {
-      return (
+    items: (q) =>
+      (
         [
           ['older than 1 day', 1],
           ['older than 1 week', 7],
@@ -1739,8 +1739,7 @@ export const PICKERS: Record<PickerMode, { head: [keyof typeof ic, string, strin
             },
           };
         })
-        .filter((x) => !q || x.t.toLowerCase().includes(q.toLowerCase()));
-    },
+        .filter((x) => !q || x.t.toLowerCase().includes(q.toLowerCase())),
   },
   date: {
     head: ['cal', 'jump to date', 'when? friday, dec 3, next week'],
@@ -1794,18 +1793,16 @@ export const PICKERS: Record<PickerMode, { head: [keyof typeof ic, string, strin
   },
   snipname: {
     head: ['pen', 'new snippet', 'name?'],
-    items: (q) => {
-      return [
-        {
-          t: q ? `Save snippet: ${q}` : 'type a name, then Enter',
-          run: () => {
-            if (q) {
-              saveSnippet(q);
-            }
-          },
+    items: (q) => [
+      {
+        t: q ? `Save snippet: ${q}` : 'type a name, then Enter',
+        run: () => {
+          if (q) {
+            saveSnippet(q);
+          }
         },
-      ];
-    },
+      },
+    ],
   },
   attach: {
     head: ['mail', 'attach mail', 'which? maya, poster, grant'],
