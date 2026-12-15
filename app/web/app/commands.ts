@@ -43,7 +43,7 @@ export const ORDER = `
   open-attachment print compose-to-sender instant-intro send-and-mark-done toggle-send-and-done attach-files
   change-to replies-to-all change-cc change-bcc change-subject use-snippet create-snippet jump-to-date
   theme-carbon theme-light notifications-important notifications-all notifications-off
-  refresh-calendar keyboard-shortcuts sign-out leave-demo
+  refresh-calendar next-day previous-day keyboard-shortcuts sign-out leave-demo
   ${DYN}
   edit-event send rsvp-event-yes rsvp-event-maybe rsvp-event-no load-images always-load-images-sender
   always-load-images-domain save-attachment change-text save-event edit-todo mark-event-done todo-from-event

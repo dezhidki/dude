@@ -10,6 +10,7 @@ import {
   answerInvite,
   calToday,
   connectCalendar,
+  dayMove,
   deleteEvent,
   deleteEventSeries,
   ensureCalDay,
@@ -210,7 +211,7 @@ export const CALENDAR = table([
     id: 'next-week',
     t: 'Next Week',
     k: ['+'],
-    when: () => S.screen === 'calendar',
+    when: () => S.screen === 'calendar' || S.screen === 'board',
     run: () => weekMove(1),
   },
   {
@@ -231,8 +232,23 @@ export const CALENDAR = table([
     id: 'previous-week',
     t: 'Previous Week',
     k: ['-'],
-    when: () => S.screen === 'calendar',
+    when: () => S.screen === 'calendar' || S.screen === 'board',
     run: () => weekMove(-1),
+  },
+  // the day beside the mail
+  {
+    id: 'next-day',
+    t: 'Next Day',
+    k: ['+'],
+    when: () => (S.screen === 'list' || S.screen === 'thread') && S.pane === 'calendar',
+    run: () => dayMove(1),
+  },
+  {
+    id: 'previous-day',
+    t: 'Previous Day',
+    k: ['-'],
+    when: () => (S.screen === 'list' || S.screen === 'thread') && S.pane === 'calendar',
+    run: () => dayMove(-1),
   },
   {
     id: 'toggle-weekends',

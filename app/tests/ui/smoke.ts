@@ -380,6 +380,16 @@ const STEPS: [string, string, string?, number?][] = [
     'day plus moved',
     `if (document.querySelector('.cal-h .d').textContent === __d) throw new Error('+ did not move the day'); __key('-'); if (document.querySelector('.cal-h .d').textContent !== __d) throw new Error('- did not come back')`,
   ],
+  // the day's keys are palette rows too: Next Day (+), Previous Day (-)
+  ['day next row', `return __cmd('Next Day')`],
+  [
+    'day previous row',
+    `if (document.querySelector('.cal-h .d').textContent === __d) throw new Error('Next Day did not move the day'); return __cmd('Previous Day')`,
+  ],
+  [
+    'day rows back',
+    `if (document.querySelector('.cal-h .d').textContent !== __d) throw new Error('Previous Day did not come back')`,
+  ],
   // → steps into the side pane: ↓ ↑ (J K) move, Enter opens, ← goes back to the mail
   ['day pane go', `__key('ArrowRight')`],
   [
@@ -1084,6 +1094,16 @@ const STEPS: [string, string, string?, number?][] = [
   [
     'board plus moved',
     `if (document.querySelector('.tb-h h1').textContent === __d) throw new Error('+ did not move the week'); __key('-'); if (document.querySelector('.tb-h h1').textContent !== __d) throw new Error('- did not come back')`,
+  ],
+  // … and the board's: Next Week (+), Previous Week (-)
+  ['board next row', `return __cmd('Next Week')`],
+  [
+    'board previous row',
+    `if (document.querySelector('.tb-h h1').textContent === __d) throw new Error('Next Week did not move the board'); return __cmd('Previous Week')`,
+  ],
+  [
+    'board rows back',
+    `if (document.querySelector('.tb-h h1').textContent !== __d) throw new Error('Previous Week did not come back')`,
   ],
   ['board todos', '0', '.tb-card'],
   ['board events', '0', '.tb-ev'],
