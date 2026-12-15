@@ -66,9 +66,10 @@ import {
 import { current, load, readIndex } from './data.ts';
 import { goto, openFolderPick } from './folders.ts';
 import { closeLayer, openCmd, renderLayer, runCmd } from './layer.tsx';
+import { closeMenu, menuItems, openMenu, runMenu } from './menu.tsx';
 import { openPalette, paletteItems } from './palette.ts';
 import { closeSugg, srcOf, takeSugg } from './people.ts';
-import { closeMenu, menuItems, openMenu, refreshCal, render, renderSignin, runMenu } from './render.tsx';
+import { refreshCal, render, renderSignin } from './render.tsx';
 import { openSettings, type Prefs, setSetting } from './settings.tsx';
 import { snippetPick } from './snippets.ts';
 import { showNewMessages } from './start.ts';

@@ -10,14 +10,13 @@ import { dayWord } from '../todos.ts';
 import { runSearch } from './actions.ts';
 import { Board, TodoPane } from './board.tsx';
 import { answerInvite, ensureCalDay, formDay, invOf, meetingOf, readInvites, rsvpOf, showTime } from './calendar.ts';
-import { meAddr, resumeDraft, scheduleDraftSave, scheduled, startCompose } from './compose.ts';
+import { meAddr, resumeDraft, scheduleDraftSave, startCompose } from './compose.ts';
 import {
   type Conv,
   carbon,
   change,
   DESKTOP,
   type Composer as Draft,
-  FOLDERS,
   fileBits,
   firstOf,
   fmtTime,
@@ -42,105 +41,17 @@ import {
 } from './core.ts';
 import { allSplits, counts, current, visible } from './data.ts';
 import { press } from './events.ts';
-import { ensureFolders, goto, gotoFolder } from './folders.ts';
 import { ic } from './icons.tsx';
-import { Keys, renderLayer } from './layer.tsx';
+import { renderLayer } from './layer.tsx';
+import { Menu } from './menu.tsx';
 import { niceName, takeSugg } from './people.ts';
-import { openSettings, Settings, SettingsPane } from './settings.tsx';
+import { Settings, SettingsPane } from './settings.tsx';
 import { alwaysImages, imagesFrom, imagesOff, imagesOn, openThread, showImages, toggleMsg } from './thread.ts';
 import { goBoard, openTodo, todosOf } from './todo.ts';
 import { CalSide, DayPane, HPX, Week } from './week.tsx';
 
 // core sits below the screens: it redraws through these
 Object.assign(redraws, { render, renderLayer });
-
-/** a line of the folder menu */
-interface MenuItem {
-  label: string;
-  n?: number | '';
-  keys: string[];
-  run: () => void;
-  folder?: boolean;
-  settings?: boolean;
-}
-
-export function menuItems(): MenuItem[] {
-  const c = counts();
-  const n: Record<string, number | ''> = { inbox: c.important || 0, scheduled: scheduled().length || '' };
-  const base: MenuItem[] = FOLDERS.filter((f) => f.menu !== null).map((f) => ({
-    label: f.menu ?? f.name,
-    n: n[f.view],
-    keys: f.key ? ['G', f.key] : [],
-    run: goto(f.view, f.split),
-  }));
-  const own = (S.folders || []).map((f) => ({
-    label: f.name,
-    folder: true,
-    keys: [],
-    run: () => gotoFolder(f),
-  }));
-  return [...base, ...own, { label: 'Settings', keys: [MOD, ','], run: () => openSettings(), settings: true }];
-}
-
-// The menu is laid over the screen and filled in place when the folders arrive, so it slides in
-// once and nothing behind it blinks.
-export function openMenu() {
-  change(() => {
-    S.menu = { sel: 0, fresh: true };
-  });
-  void ensureFolders();
-}
-
-export function runMenu(i: number) {
-  const it = menuItems()[i];
-  closeMenu();
-  it?.run();
-  if (S.screen === 'list') {
-    render();
-  }
-}
-export function closeMenu() {
-  change(() => {
-    S.menu = null;
-  });
-}
-
-function Menu() {
-  const items = () => menuItems();
-  return (
-    <Show when={S.menu}>
-      <div class="sidemenu-scrim" data-a="close-menu" onClick={press('close-menu')} />
-      <nav class={['sidemenu', { fresh: S.menu?.fresh }]} aria-label="Folders">
-        <div class="sm-head">{S.account?.email || ''}</div>
-        <For each={items()} keyed={false}>
-          {(it, i) => (
-            <>
-              {i === items().findIndex((x) => x.folder) && <div class="sm-sep">Folders</div>}
-              {i === items().findIndex((x) => x.settings) && <div class="sm-gap" />}
-              <button class={['sm-item', { on: i === S.menu?.sel }]} data-menu={i} onClick={on(() => runMenu(i))}>
-                <span>
-                  {it().n ? `${it().label} ` : it().label}
-                  {it().n ? <span class="n">{(it().n as number) > 150 ? '150+' : it().n}</span> : null}
-                </span>
-                <span class="sm-keys">
-                  {it().keys.length === 2 && it().keys[0] === 'G' ? (
-                    <>
-                      <span class="key">G</span>
-                      <small>then</small>
-                      <span class="key">{it().keys[1]}</span>
-                    </>
-                  ) : (
-                    <Keys k={it().keys} />
-                  )}
-                </span>
-              </button>
-            </>
-          )}
-        </For>
-      </nav>
-    </Show>
-  );
-}
 
 // render() has run once: before that nothing is drawn (at start the desktop app first asks for
 // the account, then shows the inbox, not the sign-in screen)

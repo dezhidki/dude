@@ -23,7 +23,8 @@ import {
 import { current, load, snoozes, unRemind, visible } from '../data.ts';
 import { boxOf, fileTo, goto, openFolderPick } from '../folders.ts';
 import { openCmd } from '../layer.tsx';
-import { openMenu, render } from '../render.tsx';
+import { openMenu } from '../menu.tsx';
+import { render } from '../render.tsx';
 import { alwaysImages, expandAll, focusedMsg, imagesFrom, imagesOff, showImages, toggleMsg } from '../thread.ts';
 import { type Command, table, takes } from './command.ts';
 
