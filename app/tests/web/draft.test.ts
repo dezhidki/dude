@@ -70,8 +70,8 @@ const marked = { c: { noAccount: true } };
 assert.deepStrictEqual(sortKept<C>([marked, plain], [], null, null).back, [plain, { ...marked, why: 'sched' }]);
 console.log('sort kept ok');
 
-// What the Drafts list tells the start: the uids and draft keys in it, and the newest copy of each key, with its
-// Message-ID. A row is a conversation: every copy in it counts, not only its first and newest
+// What the Drafts list tells the start: the uids and draft keys in it, and every copy of each key, with its Message-ID.
+// A row is a conversation: every copy in it counts, not only its first and newest
 const { inDrafts } = await import('../../web/draft.ts');
 const mid = (k: string, n: number) => `<dude.draft.${k}.${n}.r@x.y>`;
 const seen = inDrafts([
@@ -81,40 +81,69 @@ const seen = inDrafts([
     mids: [mid('ka', 1), mid('kb', 2), mid('ka', 3)],
     messageId: mid('ka', 1),
     key: mid('ka', 3),
-    date: 30, // the newest copy's: the one key names
   },
-  { uid: 9, messageId: mid('kc', 4), key: mid('kc', 4), date: 40 }, // a backend that gives no mids
+  { uid: 9, messageId: mid('kc', 4), key: mid('kc', 4) }, // a backend that gives no mids
   { uid: 11 }, // not dude's
 ]);
 assert.deepStrictEqual(
-  [...seen.newest],
+  [...seen.copies],
   [
-    ['ka', { uid: 5, id: mid('ka', 3), date: 30 }],
-    ['kb', { uid: 7, id: mid('kb', 2), date: undefined }],
-    ['kc', { uid: 9, id: mid('kc', 4), date: 40 }],
+    [
+      'ka',
+      [
+        { uid: 3, id: mid('ka', 1) },
+        { uid: 5, id: mid('ka', 3) },
+      ],
+    ],
+    ['kb', [{ uid: 7, id: mid('kb', 2) }]],
+    ['kc', [{ uid: 9, id: mid('kc', 4) }]],
   ],
 );
 assert.ok(seen.drafts?.has('kb') && seen.drafts.has(5) && seen.drafts.has(11) && !seen.drafts.has(undefined));
 // a full list (the desktop gives a folder's newest 200) may lack older copies: it can't tell one went
 const full = inDrafts([...Array.from({ length: 199 }, (_, i) => ({ uid: i + 1 })), { uid: 300, uids: [300, 301] }]);
-assert.deepStrictEqual([full.drafts, inDrafts(null).drafts], [null, null]);
+assert.deepStrictEqual([full.drafts, full.copies.size, inDrafts(null).drafts], [null, 0, null]);
 console.log('in drafts ok');
 
-// The copy a kept mail's next save replaces: its key's newest copy, when dude saved it (its uid, or the Message-ID of a
-// save whose uid never came back). A newer copy dude didn't save is another app's change, even with a Message-ID of
-// dude's (that app kept it): both stay
+// The copy a kept mail's next save replaces. A mail in Drafts never changes: an edit elsewhere is a new uid. So dude's
+// own copy is the last one it knows it saved: its uid, or a save on its way at the quit (by that save's Message-ID).
+// There: that one. Gone, with another copy of its key there: another app changed it, so both stay. No Date decides
 const { ownCopy } = await import('../../web/draft.ts');
-assert.strictEqual(ownCopy({ draftUid: 4 }, { uid: 4, id: '<s1>' }), 4);
-assert.strictEqual(ownCopy({ draftUid: 4, pendingId: '<s2>' }, { uid: 6, id: '<s2>' }), 6); // the quit's save landed
-assert.strictEqual(ownCopy({ draftUid: 4, pendingId: '<s2>' }, { uid: 6, id: '<s1>' }), 'theirs');
-assert.strictEqual(ownCopy({ draftUid: 4 }, { uid: 6, id: '<s1>' }), 'theirs');
-assert.strictEqual(ownCopy({ pendingId: '<s2>' }, { uid: 6, id: '<s2>' }), 6); // its first save landed
-assert.strictEqual(ownCopy({ draftUid: 4 }, undefined), 4);
-assert.strictEqual(ownCopy({ draftUid: 8 }, { uid: 6, id: '<s0>' }), 6); // older than its own: one of dude's left behind
-// the quit's copy, but dated well after that save began: an app changed it and kept its Message-ID
-const quitSave = { draftUid: 4, pendingId: '<s2>', savedAt: 1e12 };
-assert.strictEqual(ownCopy(quitSave, { uid: 6, id: '<s2>', date: 1e12 + 1000 }), 6);
-assert.strictEqual(ownCopy(quitSave, { uid: 6, id: '<s2>', date: 1e12 + 600e3 }), 'theirs');
+const uids = (...n: number[]) => new Set<unknown>(n);
+assert.deepStrictEqual(ownCopy({ draftUid: 4 }, uids(4), [{ uid: 4, id: '<s1>' }]), { uid: 4, theirs: false });
+assert.deepStrictEqual(ownCopy({ draftUid: 4 }, uids(6), [{ uid: 6, id: '<s1>' }]), { uid: 4, theirs: true }); // kept dude's Message-ID
+assert.deepStrictEqual(ownCopy({ draftUid: 8 }, uids(6), [{ uid: 6, id: '<s0>' }]), { uid: 8, theirs: true }); // older, all the same
+// its own there: that one, whatever else is (a copy of dude's left behind, say)
+assert.deepStrictEqual(ownCopy({ draftUid: 4 }, uids(4, 6), [{ uid: 4 }, { uid: 6, id: '<s1>' }]), {
+  uid: 4,
+  theirs: false,
+});
+// a save on its way at the quit landed: its copy is dude's
+assert.deepStrictEqual(ownCopy({ draftUid: 4, pendingIds: ['<s2>'] }, uids(6), [{ uid: 6, id: '<s2>' }]), {
+  uid: 6,
+  theirs: false,
+});
+assert.deepStrictEqual(ownCopy({ pendingIds: ['<s2>'] }, uids(6), [{ uid: 6, id: '<s2>' }]), { uid: 6, theirs: false });
+assert.deepStrictEqual(ownCopy({ draftUid: 4, pendingIds: ['<s2>'] }, uids(7), [{ uid: 7, id: '<s9>' }]), {
+  uid: 4,
+  theirs: true,
+});
+// two saves whose uids never came back (one failed, but landed): the later one's copy
+const two = [
+  { uid: 6, id: '<s2>' },
+  { uid: 7, id: '<s3>' },
+];
+assert.deepStrictEqual(ownCopy({ draftUid: 4, pendingIds: ['<s2>', '<s3>'] }, uids(6, 7), two), {
+  uid: 7,
+  theirs: false,
+});
+assert.deepStrictEqual(ownCopy({ draftUid: 4 }, uids(), []), { uid: 4, theirs: false }); // gone: sortKept's call
+// Drafts not known (offline, or a full list): c's uid, unless the copy of a save on its way shows
+assert.deepStrictEqual(ownCopy({ draftUid: 4 }, null, [{ uid: 6, id: '<s1>' }]), { uid: 4, theirs: false });
+assert.deepStrictEqual(ownCopy({ draftUid: 4, pendingIds: ['<s2>'] }, null, [{ uid: 6, id: '<s2>' }]), {
+  uid: 6,
+  theirs: false,
+});
 console.log('own copy ok');
 
 // What the start says of them: the most pressing reason, how many, and files left out
@@ -125,10 +154,18 @@ assert.strictEqual(keptSaid([quit]), 'not sent: you quit before it went. ');
 assert.strictEqual(keptSaid([plain, byKey]), 'not sent: you signed out before it went. 2 kept. ');
 assert.strictEqual(keptSaid([sched]), 'old scheduled mail not sent. kept as draft. ');
 assert.strictEqual(keptSaid([sched, sched]), '2 old scheduled mails not sent. kept as drafts. ');
-assert.strictEqual(keptSaid([{ c: {}, both: true }]), 'draft kept. changed elsewhere too. both kept. ');
+assert.strictEqual(keptSaid([{ c: {}, both: true }]), 'changed elsewhere too. both copies kept. ');
 assert.strictEqual(
-  keptSaid([quit, { ...plain, both: true }]),
-  'not sent: you quit before it went. 2 kept. changed elsewhere too. both kept. ',
+  keptSaid([quit, { ...plain, both: true }, plain]),
+  'not sent: you quit before it went. 3 kept. one changed elsewhere too. both copies kept. ',
+);
+assert.strictEqual(
+  keptSaid([{ ...quit, both: true }]),
+  'not sent: you quit before it went. changed elsewhere too. both copies kept. ',
+);
+assert.strictEqual(
+  keptSaid([{ ...quit, both: true }, { ...plain, both: true }, plain]),
+  'not sent: you quit before it went. 3 kept. 2 changed elsewhere too. all copies kept. ',
 );
 assert.strictEqual(keptSaid([plain, sched]), 'old scheduled mail not sent. kept as draft. 2 kept. ');
 assert.strictEqual(keptSaid([{ ...cut, why: 'fail' }]), 'not sent: failed after you signed out. ');

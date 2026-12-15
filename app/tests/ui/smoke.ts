@@ -2351,8 +2351,7 @@ const STEPS: [string, string, string?, number?][] = [
     '.row',
     0,
   ],
-  // a mail open at the quit: the quit's save lands, but its uid never reaches the page. The next start's save replaces
-  // that copy, so Drafts holds the mail once
+  // a mail open at the quit: the next start's save replaces its copy, so Drafts holds the mail once
   [
     'dup write',
     `localStorage.removeItem('smoke:drafts'); window.__saves = 0; window.__dd = () => JSON.parse(localStorage.getItem('smoke:drafts') || '{}'); __B.saveDraft = async (m) => { __saves++; const d = __dd(), u = Math.max(800, ...Object.keys(d).map(Number)) + 1; d[u] = { subject: m.subject, messageId: m.messageId }; if (m.replaceUid) delete d[m.replaceUid]; localStorage.setItem('smoke:drafts', JSON.stringify(d)); return { uid: u }; }; __B.deleteDraft = async (u, k) => { const d = __dd(); for (const x of Object.keys(d)) if (+x === u || (k && d[x].messageId.includes('.' + k + '.'))) delete d[x]; localStorage.setItem('smoke:drafts', JSON.stringify(d)); }; window.__list1 = __B.list; __B.list = (v) => (v === 'drafts' ? Promise.resolve(Object.entries(__dd()).map(([u, m]) => ({ id: 'dr' + u, uid: +u, uids: [+u], folder: 'drafts', subject: m.subject, messageId: m.messageId, key: m.messageId, from: { name: 'Me', address: 'me@x.y' }, to: [], snippet: '', date: Date.now(), unread: false, count: 1 }))) : __list1.call(__B, v)); __run('compose', { to: ['maya.lindqvist@example.edu'], subject: 'Mail D', text: 'Mail D.' }); __key('Escape'); return __until(() => Object.keys(__dd()).length === 1).then(() => new Promise((r) => setTimeout(r))).then(() => { document.activeElement?.blur(); __key('c'); return __until(() => __val('[data-c="text"]')?.startsWith('Mail D.')); })`,
@@ -2366,8 +2365,38 @@ const STEPS: [string, string, string?, number?][] = [
     '.row',
     0,
   ],
-  // a mail open at the quit whose save fails, then changed in another app, which keeps its Message-ID: the next start
-  // doesn't put dude's words over that app's. Both stay in Drafts, and the start says so. Thrown away, dude's goes alone
+  // nothing is saved at the quit: the words typed since the last save wait in localStorage, and the next start puts them
+  // in Drafts over dude's own copy
+  [
+    'nosave write',
+    `localStorage.removeItem('smoke:drafts'); window.__saves = 0; window.__dd = () => JSON.parse(localStorage.getItem('smoke:drafts') || '{}'); __B.saveDraft = async (m) => { __saves++; const d = __dd(), u = Math.max(800, ...Object.keys(d).map(Number)) + 1; d[u] = { subject: m.subject, messageId: m.messageId, text: m.text }; if (m.replaceUid) delete d[m.replaceUid]; localStorage.setItem('smoke:drafts', JSON.stringify(d)); return { uid: u }; }; __B.deleteDraft = async (u, k) => { const d = __dd(); for (const x of Object.keys(d)) if (+x === u || (k && d[x].messageId.includes('.' + k + '.'))) delete d[x]; localStorage.setItem('smoke:drafts', JSON.stringify(d)); }; window.__list1 = __B.list; __B.list = (v) => (v === 'drafts' ? Promise.resolve(Object.entries(__dd()).map(([u, m]) => ({ id: 'dr' + u, uid: +u, uids: [+u], mids: [m.messageId], folder: 'drafts', subject: m.subject, messageId: m.messageId, key: m.messageId, from: { name: 'Me', address: 'me@x.y' }, to: [], snippet: '', date: Date.now(), unread: false, count: 1 }))) : __list1.call(__B, v)); __run('compose', { to: ['maya.lindqvist@example.edu'], subject: 'Mail G', text: 'Mail G.' }); __key('Escape'); return __until(() => Object.keys(__dd()).length === 1).then(() => new Promise((r) => setTimeout(r))).then(() => { document.activeElement?.blur(); __key('c'); return __until(() => __val('[data-c="text"]')?.startsWith('Mail G.')); }).then(() => { __type('[data-c="text"]', 'Mail G. More words.'); })`,
+    undefined,
+    0,
+  ],
+  ['nosave gone', 'location.reload()', undefined, 0],
+  [
+    'nosave back',
+    `const before = Object.values(JSON.parse(localStorage.getItem('smoke:drafts') || '{}')).map((m) => m.text.split('\\n')[0]); if (before.join() !== 'Mail G.') throw new Error('Drafts at the quit: ' + before); window.__saves = 0; window.__dd = () => JSON.parse(localStorage.getItem('smoke:drafts') || '{}'); __B.saveDraft = async (m) => { __saves++; const d = __dd(), u = Math.max(800, ...Object.keys(d).map(Number)) + 1; d[u] = { subject: m.subject, messageId: m.messageId, text: m.text }; if (m.replaceUid) delete d[m.replaceUid]; localStorage.setItem('smoke:drafts', JSON.stringify(d)); return { uid: u }; }; __B.deleteDraft = async (u, k) => { const d = __dd(); for (const x of Object.keys(d)) if (+x === u || (k && d[x].messageId.includes('.' + k + '.'))) delete d[x]; localStorage.setItem('smoke:drafts', JSON.stringify(d)); }; window.__list1 = __B.list; __B.list = (v) => (v === 'drafts' ? Promise.resolve(Object.entries(__dd()).map(([u, m]) => ({ id: 'dr' + u, uid: +u, uids: [+u], mids: [m.messageId], folder: 'drafts', subject: m.subject, messageId: m.messageId, key: m.messageId, from: { name: 'Me', address: 'me@x.y' }, to: [], snippet: '', date: Date.now(), unread: false, count: 1 }))) : __list1.call(__B, v)); return ${DEMO_IN}.then(() => __until(() => __toast() === 'draft kept. C resume.' && __saves > 0)).then(() => new Promise((r) => setTimeout(r, 50))).then(() => { const t = Object.values(__dd()).map((m) => m.text.split('\\n')[0]); if (t.join() !== 'Mail G. More words.') throw new Error('Drafts after the start: ' + t); document.activeElement?.blur(); __key('c'); const v = __val('[data-c="text"]') || ''; __key('D', { ctrlKey: true, shiftKey: true }); if (!v.startsWith('Mail G. More words.')) throw new Error('C gave: ' + v); })`,
+    '.row',
+    0,
+  ],
+  // a save on its way at the quit (its answer never came): its copy is dude's all the same, known by its Message-ID. The
+  // next start replaces it, so Drafts holds the mail once
+  [
+    'flight write',
+    `localStorage.removeItem('smoke:drafts'); window.__saves = 0; window.__dd = () => JSON.parse(localStorage.getItem('smoke:drafts') || '{}'); __B.saveDraft = async (m) => { __saves++; const d = __dd(), u = Math.max(800, ...Object.keys(d).map(Number)) + 1; d[u] = { subject: m.subject, messageId: m.messageId, text: m.text }; if (m.replaceUid) delete d[m.replaceUid]; localStorage.setItem('smoke:drafts', JSON.stringify(d)); return { uid: u }; }; __B.deleteDraft = async (u, k) => { const d = __dd(); for (const x of Object.keys(d)) if (+x === u || (k && d[x].messageId.includes('.' + k + '.'))) delete d[x]; localStorage.setItem('smoke:drafts', JSON.stringify(d)); }; window.__list1 = __B.list; __B.list = (v) => (v === 'drafts' ? Promise.resolve(Object.entries(__dd()).map(([u, m]) => ({ id: 'dr' + u, uid: +u, uids: [+u], mids: [m.messageId], folder: 'drafts', subject: m.subject, messageId: m.messageId, key: m.messageId, from: { name: 'Me', address: 'me@x.y' }, to: [], snippet: '', date: Date.now(), unread: false, count: 1 }))) : __list1.call(__B, v)); __run('compose', { to: ['maya.lindqvist@example.edu'], subject: 'Mail H', text: 'Mail H.' }); __key('Escape'); return __until(() => Object.keys(__dd()).length === 1).then(() => new Promise((r) => setTimeout(r))).then(() => { document.activeElement?.blur(); __key('c'); return __until(() => __val('[data-c="text"]')?.startsWith('Mail H.')); }).then(() => { __type('[data-c="text"]', 'Mail H. On its way.'); const save = __B.saveDraft; __B.saveDraft = (m) => { void save(m); return new Promise(() => {}); }; __key('Escape'); return __until(() => __saves === 2); })`,
+    undefined,
+    0,
+  ],
+  ['flight gone', 'location.reload()', undefined, 0],
+  [
+    'flight back',
+    `const before = Object.values(JSON.parse(localStorage.getItem('smoke:drafts') || '{}')).map((m) => m.text.split('\\n')[0]); if (before.join() !== 'Mail H. On its way.') throw new Error('Drafts at the quit: ' + before); window.__saves = 0; window.__dd = () => JSON.parse(localStorage.getItem('smoke:drafts') || '{}'); __B.saveDraft = async (m) => { __saves++; const d = __dd(), u = Math.max(800, ...Object.keys(d).map(Number)) + 1; d[u] = { subject: m.subject, messageId: m.messageId, text: m.text }; if (m.replaceUid) delete d[m.replaceUid]; localStorage.setItem('smoke:drafts', JSON.stringify(d)); return { uid: u }; }; __B.deleteDraft = async (u, k) => { const d = __dd(); for (const x of Object.keys(d)) if (+x === u || (k && d[x].messageId.includes('.' + k + '.'))) delete d[x]; localStorage.setItem('smoke:drafts', JSON.stringify(d)); }; window.__list1 = __B.list; __B.list = (v) => (v === 'drafts' ? Promise.resolve(Object.entries(__dd()).map(([u, m]) => ({ id: 'dr' + u, uid: +u, uids: [+u], mids: [m.messageId], folder: 'drafts', subject: m.subject, messageId: m.messageId, key: m.messageId, from: { name: 'Me', address: 'me@x.y' }, to: [], snippet: '', date: Date.now(), unread: false, count: 1 }))) : __list1.call(__B, v)); return ${DEMO_IN}.then(() => __until(() => __toast() === 'draft kept. C resume.' && __saves > 0)).then(() => new Promise((r) => setTimeout(r, 50))).then(() => { const t = Object.values(__dd()).map((m) => m.text.split('\\n')[0]); if (t.join() !== 'Mail H. On its way.') throw new Error('Drafts after the start: ' + t); document.activeElement?.blur(); __key('c'); const v = __val('[data-c="text"]') || ''; __key('D', { ctrlKey: true, shiftKey: true }); if (!v.startsWith('Mail H. On its way.')) throw new Error('C gave: ' + v); })`,
+    '.row',
+    0,
+  ],
+  // a mail open at the quit, then changed in another app, which keeps its Message-ID: the next start doesn't put dude's
+  // words over that app's. Both stay in Drafts, and the start says so. Thrown away, dude's goes alone
   [
     'theirs write',
     `localStorage.removeItem('smoke:drafts'); window.__saves = 0; window.__dd = () => JSON.parse(localStorage.getItem('smoke:drafts') || '{}'); __B.saveDraft = async (m) => { __saves++; const d = __dd(), u = Math.max(800, ...Object.keys(d).map(Number)) + 1; d[u] = { subject: m.subject, messageId: m.messageId, text: m.text }; if (m.replaceUid) delete d[m.replaceUid]; localStorage.setItem('smoke:drafts', JSON.stringify(d)); return { uid: u }; }; __B.deleteDraft = async (u, k) => { const d = __dd(); for (const x of Object.keys(d)) if (+x === u || (k && d[x].messageId.includes('.' + k + '.'))) delete d[x]; localStorage.setItem('smoke:drafts', JSON.stringify(d)); }; window.__list1 = __B.list; __B.list = (v) => (v === 'drafts' ? Promise.resolve(Object.entries(__dd()).map(([u, m]) => ({ id: 'dr' + u, uid: +u, uids: [+u], mids: [m.messageId], folder: 'drafts', subject: m.subject, messageId: m.messageId, key: m.messageId, from: { name: 'Me', address: 'me@x.y' }, to: [], snippet: '', date: Date.now(), unread: false, count: 1 }))) : __list1.call(__B, v)); __run('compose', { to: ['maya.lindqvist@example.edu'], subject: 'Mail E', text: 'Mail E.' }); __key('Escape'); return __until(() => Object.keys(__dd()).length === 1).then(() => new Promise((r) => setTimeout(r))).then(() => { document.activeElement?.blur(); __key('c'); return __until(() => __val('[data-c="text"]')?.startsWith('Mail E.')); }).then(() => { __B.saveDraft = () => Promise.reject(new Error('offline')); })`,
@@ -2377,7 +2406,7 @@ const STEPS: [string, string, string?, number?][] = [
   ['theirs gone', 'location.reload()', undefined, 0],
   [
     'theirs back',
-    `const d = JSON.parse(localStorage.getItem('smoke:drafts')), [u] = Object.keys(d); d[+u + 1] = { ...d[u], text: 'Phone words.' }; delete d[u]; localStorage.setItem('smoke:drafts', JSON.stringify(d)); window.__saves = 0; window.__dd = () => JSON.parse(localStorage.getItem('smoke:drafts') || '{}'); __B.saveDraft = async (m) => { __saves++; const d = __dd(), u = Math.max(800, ...Object.keys(d).map(Number)) + 1; d[u] = { subject: m.subject, messageId: m.messageId, text: m.text }; if (m.replaceUid) delete d[m.replaceUid]; localStorage.setItem('smoke:drafts', JSON.stringify(d)); return { uid: u }; }; __B.deleteDraft = async (u, k) => { const d = __dd(); for (const x of Object.keys(d)) if (+x === u || (k && d[x].messageId.includes('.' + k + '.'))) delete d[x]; localStorage.setItem('smoke:drafts', JSON.stringify(d)); }; window.__list1 = __B.list; __B.list = (v) => (v === 'drafts' ? Promise.resolve(Object.entries(__dd()).map(([u, m]) => ({ id: 'dr' + u, uid: +u, uids: [+u], mids: [m.messageId], folder: 'drafts', subject: m.subject, messageId: m.messageId, key: m.messageId, from: { name: 'Me', address: 'me@x.y' }, to: [], snippet: '', date: Date.now(), unread: false, count: 1 }))) : __list1.call(__B, v)); return ${DEMO_IN}.then(() => __until(() => __toast() === 'draft kept. changed elsewhere too. both kept. C resume.' && __saves > 0)).then(() => new Promise((r) => setTimeout(r, 50))).then(() => { const t = Object.values(__dd()).map((m) => m.text.split('\\n')[0]); if (t.length !== 2 || !t.includes('Phone words.')) throw new Error('Drafts: ' + t); document.activeElement?.blur(); __key('c'); const v = __val('[data-c="text"]') || ''; __key('D', { ctrlKey: true, shiftKey: true }); if (!v.startsWith('Mail E.')) throw new Error('C gave: ' + v); return __until(() => Object.keys(__dd()).length === 1); }).then(() => { const t = Object.values(__dd()).map((m) => m.text); if (t[0] !== 'Phone words.') throw new Error('Drafts after the throw away: ' + t); })`,
+    `const d = JSON.parse(localStorage.getItem('smoke:drafts')), [u] = Object.keys(d); d[+u + 1] = { ...d[u], text: 'Phone words.' }; delete d[u]; localStorage.setItem('smoke:drafts', JSON.stringify(d)); window.__saves = 0; window.__dd = () => JSON.parse(localStorage.getItem('smoke:drafts') || '{}'); __B.saveDraft = async (m) => { __saves++; const d = __dd(), u = Math.max(800, ...Object.keys(d).map(Number)) + 1; d[u] = { subject: m.subject, messageId: m.messageId, text: m.text }; if (m.replaceUid) delete d[m.replaceUid]; localStorage.setItem('smoke:drafts', JSON.stringify(d)); return { uid: u }; }; __B.deleteDraft = async (u, k) => { const d = __dd(); for (const x of Object.keys(d)) if (+x === u || (k && d[x].messageId.includes('.' + k + '.'))) delete d[x]; localStorage.setItem('smoke:drafts', JSON.stringify(d)); }; window.__list1 = __B.list; __B.list = (v) => (v === 'drafts' ? Promise.resolve(Object.entries(__dd()).map(([u, m]) => ({ id: 'dr' + u, uid: +u, uids: [+u], mids: [m.messageId], folder: 'drafts', subject: m.subject, messageId: m.messageId, key: m.messageId, from: { name: 'Me', address: 'me@x.y' }, to: [], snippet: '', date: Date.now(), unread: false, count: 1 }))) : __list1.call(__B, v)); return ${DEMO_IN}.then(() => __until(() => __toast() === 'changed elsewhere too. both copies kept. C resume.' && __saves > 0)).then(() => new Promise((r) => setTimeout(r, 50))).then(() => { const t = Object.values(__dd()).map((m) => m.text.split('\\n')[0]); if (t.length !== 2 || !t.includes('Phone words.')) throw new Error('Drafts: ' + t); document.activeElement?.blur(); __key('c'); const v = __val('[data-c="text"]') || ''; __key('D', { ctrlKey: true, shiftKey: true }); if (!v.startsWith('Mail E.')) throw new Error('C gave: ' + v); return __until(() => Object.keys(__dd()).length === 1); }).then(() => { const t = Object.values(__dd()).map((m) => m.text); if (t[0] !== 'Phone words.') throw new Error('Drafts after the throw away: ' + t); })`,
     '.row',
     0,
   ],
@@ -2399,7 +2428,7 @@ const STEPS: [string, string, string?, number?][] = [
   ],
   [
     'full poll',
-    `window.__fill = () => { let n = 0; for (const size of [1 << 18, 1 << 12, 1 << 6]) { try { for (;;) localStorage.setItem('smoke:fill' + n++, 'x'.repeat(size)); } catch {} } }; window.__unfill = () => { for (const k of Object.keys(localStorage)) if (k.startsWith('smoke:fill')) localStorage.removeItem(k); }; window.__unread = null; window.mail = { notify: async () => {}, setUnread: async (n) => { __unread = n; } }; __B.demo = false; __fill(); let p; try { p = __poll(); } finally { __B.demo = true; delete window.mail; } return p.then(() => null, (e) => e).then((e) => { __unfill(); if (e || __unread === null) throw new Error('the check stopped: ' + (e?.name || 'no unread count')); })`,
+    `window.__fill = () => { let n = 0, k = ''; for (const size of [1 << 18, 1 << 12, 1 << 6]) { try { for (;;) { localStorage.setItem('smoke:fill' + n, 'x'.repeat(size)); k = 'smoke:fill' + n++; } } catch {} } let lo = localStorage.getItem(k).length, hi = lo + 256; while (lo < hi) { const m = (lo + hi + 1) >> 1; try { localStorage.setItem(k, 'x'.repeat(m)); lo = m; } catch { hi = m - 1; } } }; window.__unfill = () => { for (const k of Object.keys(localStorage)) if (k.startsWith('smoke:fill')) localStorage.removeItem(k); }; window.__unread = null; window.mail = { notify: async () => {}, setUnread: async (n) => { __unread = n; } }; __B.demo = false; __fill(); let p; try { p = __poll(); } finally { __B.demo = true; delete window.mail; } return p.then(() => null, (e) => e).then((e) => { __unfill(); if (e || __unread === null) throw new Error('the check stopped: ' + (e?.name || 'no unread count')); })`,
     undefined,
     0,
   ],
@@ -2407,6 +2436,47 @@ const STEPS: [string, string, string?, number?][] = [
     'full load',
     `document.activeElement?.blur(); __key('g'); __key('a'); return __until(() => __S.view === 'all' && !__S.loading).then(() => { __B.demo = false; __fill(); __key('g'); __key('i'); return __until(() => __S.view === 'inbox' && !__S.loading && !!document.querySelector('.row')); }).then(() => new Promise((r) => setTimeout(r, 50))).finally(() => { __B.demo = true; __unfill(); })`,
     '.row',
+    0,
+  ],
+  // with localStorage full, what the user does still happens: a search runs, the calendar pane opens, and an event with
+  // a mail on it goes into the calendar once. Only the recent search, the pane for the next start and the link to the
+  // mail are left out, and the event says so. What can't happen without the store (a mute) says so
+  [
+    'full search',
+    `window.__fill = () => { let n = 0, k = ''; for (const size of [1 << 18, 1 << 12, 1 << 6]) { try { for (;;) { localStorage.setItem('smoke:fill' + n, 'x'.repeat(size)); k = 'smoke:fill' + n++; } } catch {} } let lo = localStorage.getItem(k).length, hi = lo + 256; while (lo < hi) { const m = (lo + hi + 1) >> 1; try { localStorage.setItem(k, 'x'.repeat(m)); lo = m; } catch { hi = m - 1; } } }; window.__unfill = () => { for (const k of Object.keys(localStorage)) if (k.startsWith('smoke:fill')) localStorage.removeItem(k); }; document.activeElement?.blur(); __key('/'); return __until(() => !!document.querySelector('.sq')).then(() => { __type('.sq', 'maya'); __fill(); try { __key('Enter'); } finally { __unfill(); } return __until(() => __S.search?.q === 'maya', 2000); }).then(() => { document.activeElement?.blur(); __key('Escape'); })`,
+    '.row',
+    300,
+  ],
+  [
+    'full pane',
+    `document.activeElement?.blur(); if (__S.pane === 'calendar') __key('0'); if (__S.pane === 'calendar') throw new Error('calendar open'); __fill(); try { __key('0'); } finally { __unfill(); } if (__S.pane !== 'calendar') throw new Error('pane ' + __S.pane); if (__toast() === 'storage full. not done.') throw new Error('toast: ' + __toast()); __key('0')`,
+    undefined,
+    300,
+  ],
+  [
+    'full mute',
+    `document.activeElement?.blur(); __key('k', { ctrlKey: true }); return new Promise((r) => setTimeout(r, 100)).then(() => { __type('.cmd input', 'Mute'); return new Promise((r) => setTimeout(r, 50)); }).then(() => { const li = [...document.querySelectorAll('.cmd li')].find((l) => l.querySelector('.t')?.textContent === 'Mute'); if (!li) throw new Error('no palette row Mute'); window.__m0 = localStorage.getItem('dude:muted'); __fill(); try { li.click(); } finally { __unfill(); } return __until(() => __toast() === 'storage full. not done.', 1000); }).then(() => { if (localStorage.getItem('dude:muted') !== __m0) throw new Error('muted'); })`,
+    undefined,
+    0,
+  ],
+  [
+    'full event week',
+    `document.activeElement?.blur(); __key('Escape'); if (__S.screen !== 'calendar') __key('2')`,
+    '.wk',
+    400,
+  ],
+  ['full event form', `document.activeElement?.blur(); __key('b')`, '[data-e="title"]', 300],
+  [
+    'full event picker',
+    `__type('[data-e="title"]', 'Full event'); return __cmd('Attach Mail to Event')`,
+    '.cmd input',
+    200,
+  ],
+  ['full event pick', `__key('Enter')`, '.evform .tb-mail', 300],
+  [
+    'full event save',
+    `window.__w0 = __calWrites.length; __fill(); document.activeElement.blur(); __key('Enter', { ctrlKey: true }); return __until(() => /^event|^calendar no take/.test(__toast()), 3000).finally(() => __unfill()).then(() => { if (__toast() !== 'event in calendar. storage full: mail not on it.') throw new Error('toast: ' + __toast()); if (__calWrites.length !== __w0 + 1) throw new Error('writes: ' + __calWrites.slice(__w0)); })`,
+    undefined,
     0,
   ],
 ];
