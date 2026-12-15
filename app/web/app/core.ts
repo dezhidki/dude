@@ -641,7 +641,7 @@ export async function openFile(
     return;
   }
   if (!folder || !uid) {
-    toast('server copy not here. open it from Sent.'); // a mail you sent, shown from here: the server's copy may never come here (Gmail splits off a new subject)
+    toast('this copy no open. once sent, open it from Sent.'); // dude's copy of your mail, maybe still sending: the server's may never come here (Gmail splits off a new subject)
     return;
   }
   if (mode === 'open' && B.attachmentData && previewable(name, '')) {

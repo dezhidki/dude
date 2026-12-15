@@ -444,6 +444,13 @@ export function sendComposer(done?: boolean) {
     }
     const k = keyOf(inThread);
     M.sentIn[k] = (M.sentIn[k] || []).filter((m) => m !== mine);
+    const kept = M.tcache.get(inThread.id); // left meanwhile: opened again, it shows no copy saying Sending…
+    if (kept) {
+      M.tcache.set(
+        inThread.id,
+        kept.filter((m) => m.messageId !== messageId),
+      );
+    }
     const i = S.msgs.findIndex((m) => m.messageId === messageId); // the store's copy of mine
     if (i >= 0) {
       S.msgs.splice(i, 1);
