@@ -208,7 +208,8 @@ async function saveDraftNow(c: Composer | null) {
     return;
   }
   const key = c.draftKey || Math.random().toString(36).slice(2, 10),
-    id = newMessageId(`draft.${key}.`);
+    id = newMessageId(`draft.${key}.`),
+    files = (c.files || []).filter((f) => !f.loading);
   change(() => {
     c.saving = true;
     c.savedAt = Date.now();
@@ -221,7 +222,7 @@ async function saveDraftNow(c: Composer | null) {
       to: c.to,
       cc: c.cc || '',
       bcc: c.bcc || '',
-      files: (c.files || []).filter((f) => !f.loading),
+      files,
       subject: c.subject,
       ...outgoing(c),
       inReplyTo: c.inReplyTo,
@@ -237,6 +238,9 @@ async function saveDraftNow(c: Composer | null) {
       } else if (r?.uid) {
         c.draftUid = r.uid;
         c.pendingIds = undefined;
+        for (const f of files) {
+          f.saved = true; // a quit with no room for it says its copy in Drafts has it
+        }
       }
     });
   } catch {
@@ -459,7 +463,7 @@ export function sendComposer(done?: boolean) {
   const draft = c,
     me = meAddr();
   // in the outbox from now, not only once it goes: a page that crashes in the undo wait leaves it for the next start
-  outbox(me, (l) => [...l, { c: draft, id: messageId }]);
+  journal(me, draft, messageId);
   const inThread = S.screen === 'thread' && S.open && c.mode !== 'new' ? S.open : null;
   const parse = (list: unknown): Person[] =>
     splitList(list).map((x) => {
@@ -614,9 +618,17 @@ let checking: Kept<Composer>[] = [];
 /** the Message-IDs of the sends on the wire: signed out and back in meanwhile, the start leaves them to their send */
 const onWire = new Set<string>();
 
-/** kept under k, as much as fits (false: not even the text), leaving room if given; none: no key */
-const keep = (k: string, list: Kept<Composer>[], room?: () => void) =>
-  fit(snapshot(list), (l) => (l.length ? LS.set(k, l) : LS.del(k)), room);
+/** kept under k, as much as fits (fit), leaving room if given; none: no key. What doesn't fit at first frees the inbox
+ * list kept for the next start's first look, and is tried again. Gives the mails left out */
+const keep = (k: string, list: Kept<Composer>[], room?: () => void, drop?: boolean) => {
+  const put = () => fit(snapshot(list), (l) => (l.length ? LS.set(k, l) : LS.del(k)), room, drop),
+    gone = put();
+  if (!gone.length) {
+    return gone;
+  }
+  LS.del(snapKey());
+  return put();
+};
 
 /** throws unless localStorage has about 1M characters free (of about 49M in the desktop app): what a quit keeps
  * (keepForLater) needs them */
@@ -625,10 +637,19 @@ const roomLeft = () => {
   localStorage.removeItem('dude:room');
 };
 
-/** the account's outbox, changed by f. Read afresh: a send and keptBack can both change it. A big send's files go
- * from it before they'd leave a quit no room */
+/** the account's outbox, changed by f; false if the change isn't kept. Read afresh: a send and keptBack can both
+ * change it. A big send's files go from it before they'd leave a quit no room, and no send there goes for another: it
+ * may be on the wire */
 const outbox = (me: string, f: (l: Outgoing<Composer>[]) => Outgoing<Composer>[]) =>
-  keep(`outbox:${me}`, f(LS.get<Outgoing<Composer>[]>(`outbox:${me}`, [])), roomLeft);
+  !keep(`outbox:${me}`, f(LS.get<Outgoing<Composer>[]>(`outbox:${me}`, [])), roomLeft, false).length;
+
+/** a send goes into the outbox. With no room there it goes all the same (nothing in dude frees localStorage), and dude
+ * says so: a quit before it's sent leaves no word of it */
+const journal = (me: string, c: Composer, id: string) => {
+  if (!outbox(me, (l) => [...l, { c, id }])) {
+    toast('storage full: keep dude open till sent.', 8000);
+  }
+};
 
 /** Quitting or signing out, all at once (a quit gives no time to wait): a send waiting out its undo stops and does not
  * go, and each mail the server may lack (a send that stopped, the one being written, one never saved or whose last save
@@ -660,13 +681,7 @@ export function keepForLater(why: 'quit' | 'out') {
       ...[...held].filter((c) => c === open || unsure(c)).map((c) => ({ c })), // the open one's last words: since its last save
       ...stopped.map((u) => ({ c: u.c, why })),
     ];
-  let gone = keep(k, list);
-  if (gone.length) {
-    // no room for all their words: the inbox list kept for the next start's first look goes, and it's tried again.
-    // What still doesn't fit, the biggest first, is left out, and that start says which
-    LS.del(snapKey());
-    gone = keep(k, list);
-  }
+  const gone = keep(k, list); // what doesn't fit, the biggest first, is left out, and the next start says which
   if (gone.length) {
     // ponytail: with no inbox list to free and no room even for this, nothing is said. A send's journal leaves room
     // (roomLeft), so only the user's own data fills the store then, and each change says storage full. not done.
@@ -707,7 +722,9 @@ export async function keptBack() {
   const unkept = LS.get<{ why: 'quit' | 'out'; subjects: string[] } | null>(`unkept:${me}`, null);
   if (unkept) {
     LS.del(`unkept:${me}`);
-    const which = unkept.subjects.map((s) => (s.trim() ? `“${s.trim()}”` : 'a mail')).join(', ');
+    const which = Array.isArray(unkept.subjects) // an older build kept a count
+      ? unkept.subjects.map((s) => (s.trim() ? `“${s.trim()}”` : 'a mail')).join(', ')
+      : 'mail';
     toast(`storage full at ${unkept.why === 'out' ? 'sign-out' : 'quit'}: ${which} not kept. check Drafts.`, 8000);
   }
   const kept = LS.get<Kept<Composer>[]>(k, []),
@@ -743,8 +760,10 @@ export async function keptBack() {
   }
   for (const x of back) {
     const own = ownCopy(x.c, drafts, copies.get(x.c.draftKey || '')),
-      // its files didn't fit here: the copy in Drafts, which has them, isn't replaced by one without
-      spare = !own.theirs && !!own.uid && !!x.lost?.length;
+      // its files didn't fit here: a copy in Drafts that may have some isn't replaced by one without. Dude's last copy
+      // has those its save carried (saved); one a save on its way at the quit made may have any
+      mayHave = own.uid === x.c.draftUid ? x.saved : [...(x.lost || []), ...(x.saved || [])],
+      spare = !own.theirs && !!own.uid && !!mayHave?.length;
     if (x.c.draftUid && own.uid !== x.c.draftUid && drafts?.has(x.c.draftUid)) {
       void B.deleteDraft?.(x.c.draftUid)?.catch(() => {}); // a save on its way at the quit landed, its delete of the copy before didn't
     }
@@ -761,8 +780,9 @@ export async function keptBack() {
     if (own.theirs) {
       x.both = true;
     }
-    if (spare) {
-      x.old = true;
+    if (!spare && x.saved) {
+      x.lost = [...(x.lost || []), ...x.saved]; // the copy that has them is replaced, or isn't dude's
+      x.saved = undefined;
     }
     M.drafts.push(x.c);
     void saveDraftNow(x.c); // Drafts may hold older words of it, or none
@@ -871,7 +891,7 @@ export async function sendDue() {
     }
     const id = newMessageId('');
     setScheduled(list.filter((x) => x !== d));
-    outbox(me, (l) => [...l, { c: scheduledDraft(d.msg), id }]);
+    journal(me, scheduledDraft(d.msg), id);
     onWire.add(id);
     const went = await B.send({ ...d.msg, messageId: id }).then(
       () => true,

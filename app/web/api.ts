@@ -140,6 +140,8 @@ export interface OutFile {
   data: string; // base64
   /** a forwarded file still coming: not sent yet */
   loading?: boolean;
+  /** in its mail's copy in Drafts: the last save that came back carried it */
+  saved?: true;
 }
 
 /** an email to send or keep as a draft */

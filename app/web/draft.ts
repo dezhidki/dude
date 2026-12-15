@@ -21,7 +21,7 @@ type Held = {
   noAccount?: boolean;
   /** the Message-IDs of its saves since the last whose uid came back: one may have landed, at a quit say */
   pendingIds?: string[];
-  files?: { name: string; data: string }[];
+  files?: { name: string; data: string; saved?: true }[];
 };
 
 /** the draft key in a saved copy's Message-ID */
@@ -42,9 +42,10 @@ const rank = (x: { why?: keyof typeof WHY }) => (x.why ? Object.keys(WHY).indexO
 
 /** a mail kept for its account's next start. why: a send the quit or sign-out stopped in its undo wait, a scheduled mail
  * from before they were kept per account (noAccount says so, whatever kept it), a send that failed after the sign-out, or
- * one on the wire when the app went. lost: files left out to fit. both: another app changed its copy in Drafts
- * meanwhile, and that copy stays too. old: its copy in Drafts, which has the lost files, stays beside it */
-export type Kept<C> = { c: C; why?: keyof typeof WHY; lost?: string[]; both?: true; old?: true };
+ * one on the wire when the app went. lost: files left out to fit. saved: those left out that its copy in Drafts has
+ * (the last save that came back carried them); the start puts them in lost when it replaces that copy. both: another
+ * app changed its copy in Drafts meanwhile, and that copy stays too */
+export type Kept<C> = { c: C; why?: keyof typeof WHY; lost?: string[]; saved?: string[]; both?: true };
 /** a send on its way, in the account's outbox from Send on: id its Message-ID, ok once the server took it */
 export type Outgoing<C> = Kept<C> & { id: string; ok?: true };
 
@@ -116,8 +117,8 @@ export function keptSaid(back: Kept<unknown>[]) {
     sched = back.filter((x) => x.why === 'sched').length,
     both = back.filter((x) => x.both).length,
     many = back.length > (top === 'sched' ? sched : 1),
-    lost = back.flatMap((x) => (x.old ? [] : x.lost || [])),
-    withCopy = back.flatMap((x) => (x.old ? x.lost || [] : [])),
+    lost = back.flatMap((x) => x.lost || []),
+    withCopy = back.flatMap((x) => x.saved || []),
     why =
       top === 'sched' && sched > 1 ? `${sched} old scheduled mails not sent. kept as drafts. ` : top ? WHY[top] : '',
     changed = both
@@ -128,9 +129,11 @@ export function keptSaid(back: Kept<unknown>[]) {
 
 /** Writes the list, and leaves room (room throws when there's too little) if given. When it doesn't fit
  * (localStorage holds about 5M characters in a browser, about 49M in the desktop app), the mail with the most file
- * data goes without its files, their names kept to say so. With no files left, the biggest mail goes whole, and the
- * rest is tried again, files and all. Gives the mails left out; too little room alone leaves none out */
-export function fit<T extends Kept<Held>>(all: T[], write: (l: T[]) => void, room?: () => void) {
+ * data goes without its files, their names kept to say so (saved: those in Drafts). With no files left, the biggest
+ * mail goes whole, and the rest is tried again, files and all; unless drop is false (the outbox: an older send there
+ * may be on the wire), when nothing is written and all are given. Gives the mails left out; too little room alone
+ * leaves none out */
+export function fit<T extends Kept<Held>>(all: T[], write: (l: T[]) => void, room?: () => void, drop = true) {
   const bytes = (x: T) => (x.c.files || []).reduce((n, f) => n + f.data.length, 0),
     size = (x: T) => JSON.stringify(x).length,
     gone: T[] = [];
@@ -145,12 +148,14 @@ export function fit<T extends Kept<Held>>(all: T[], write: (l: T[]) => void, roo
     } catch {
       const big = list.reduce<T | undefined>((b, x) => (bytes(x) > (b ? bytes(b) : 0) ? x : b), undefined);
       if (big) {
-        const { files, ...c } = big.c;
-        list = list.map((x) =>
-          x === big ? { ...x, c, lost: [...(x.lost || []), ...(files || []).map((f) => f.name)] } : x,
-        );
+        const { files = [], ...c } = big.c,
+          lost = [...(big.lost || []), ...files.filter((f) => !f.saved).map((f) => f.name)],
+          saved = [...(big.saved || []), ...files.filter((f) => f.saved).map((f) => f.name)];
+        list = list.map((x) => (x === big ? { ...x, c, lost, ...(saved.length ? { saved } : {}) } : x));
       } else if (wrote || !list.length) {
         return gone;
+      } else if (!drop) {
+        return all;
       } else {
         const rest = all.filter((x) => !gone.includes(x)); // list is rest, some without their files
         gone.push(rest[list.reduce((b, x, i) => (size(x) > size(list[b]) ? i : b), 0)]);
