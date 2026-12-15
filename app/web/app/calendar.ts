@@ -3,7 +3,7 @@
 // refreshed when older than 5 minutes; your local events show too.
 
 import { onSettled } from 'solid-js';
-import type { Answer, Backend, CalDetail, EventInput, Invite, Ok, Person, Repeat, ShowAs } from '../api.ts';
+import type { Answer, Backend, CalDetail, EventInput, Invite, Person, Repeat, ShowAs } from '../api.ts';
 import { everyText, isEvery, occurrences, parseEvery, type Series, strayDate, whenText } from '../repeat.ts';
 import { dropsRoom } from '../search.ts';
 import { addDays, dayEnd, dayKey, dayStart, parseWhen, snapDay } from '../when.ts';
@@ -35,9 +35,6 @@ import { leaveTodoMail } from './thread.ts';
 import { HPX, weekStartOf } from './week.tsx';
 
 async function calStatus() {
-  if (!B.calStatus) {
-    return null;
-  }
   if (!S.cal.status) {
     let st: { connected: boolean; canConnect: boolean };
     try {
@@ -64,7 +61,7 @@ export function ensureCalDay(force?: boolean) {
 
 async function ensureCalRange(from: number, n: number, force?: boolean) {
   const st = await calStatus();
-  if (!st?.connected || !B.calEvents) {
+  if (!st?.connected) {
     return;
   }
   const days = Array.from({ length: n }, (_, i) => addDays(from, i));
@@ -274,22 +271,6 @@ export async function createSeries(ev: EventInput & { repeat: Repeat }): Promise
   return B.calCreate(ev);
 }
 
-/** changes a whole series from any of its dates: the action (typed input, no UI); start, end and allDay go only with repeat */
-export async function updateSeries(occurrenceId: string, ev: Partial<EventInput>): Promise<Ok> {
-  if (!B.calUpdateSeries) {
-    throw new Error('no series here.');
-  }
-  return B.calUpdateSeries(occurrenceId, ev);
-}
-
-/** deletes a whole series from any of its dates: the action (typed input, no UI) */
-export async function deleteSeries(occurrenceId: string): Promise<Ok> {
-  if (!B.calDeleteSeries) {
-    throw new Error('no series here.');
-  }
-  return B.calDeleteSeries(occurrenceId);
-}
-
 const sent = (n: number) => (n ? ` ${n} invite${n > 1 ? 's' : ''} sent.` : '');
 
 export function closeEvent() {
@@ -387,7 +368,7 @@ export async function saveEvent() {
       if (f.whole) {
         // its time and rule only when the when text changed: a title or the like keeps the single-date changes
         const { id: _, start, end, allDay, ...keep } = upd;
-        await updateSeries(f.id, whenChanged(f) ? { ...keep, start, end, allDay, repeat: tm.repeat } : keep);
+        await B.calUpdateSeries(f.id, whenChanged(f) ? { ...keep, start, end, allDay, repeat: tm.repeat } : keep);
       } else {
         await B.calUpdate(f.id, upd);
       }
@@ -503,7 +484,7 @@ export async function openEvent(id: string) {
   render();
   const f = S.eventForm,
     whereAt = f.where;
-  if (!x.server || !B.calDetail) {
+  if (!x.server) {
     return;
   }
   try {
@@ -546,7 +527,7 @@ function fillDetail(f: EventForm, d: CalDetail, readOnly: boolean, whereAt: stri
 // Edit Series: the form changes the whole series the open date belongs to, its rule as every … text.
 export async function openSeries() {
   const f = S.eventForm;
-  if (!f?.id || !f.series || f.whole || f.readOnly || !B.calSeries) {
+  if (!f?.id || !f.series || f.whole || f.readOnly) {
     return;
   }
   const { id, series } = f,
@@ -601,7 +582,7 @@ export async function deleteEvent(whole = !!S.eventForm?.whole) {
   S.cal.days = new Map([...S.cal.days].map(([k, d]) => [k, { ...d, list: (d.list || []).filter((x) => !gone(x)) }]));
   render();
   try {
-    await (whole ? deleteSeries(f.id) : B.calDelete(f.id));
+    await (whole ? B.calDeleteSeries(f.id) : B.calDelete(f.id));
     toast(whole ? 'series gone.' : 'event gone.');
   } catch (e) {
     toast(`delete fail: ${errText(e)}`, 8000);
@@ -623,7 +604,7 @@ const SAID: Record<Answer, string> = { yes: 'going.', maybe: 'maybe.', no: 'not 
 
 export async function answerEvent(ans: Answer) {
   const f = S.eventForm;
-  if (!f?.readOnly || !B.rsvp) {
+  if (!f?.readOnly) {
     return;
   }
   const before = f.said;
@@ -859,9 +840,6 @@ export async function answerInvite(i: number, ans: Answer) {
   let v = m?.invite;
   if (!v) {
     return toast('no invite here.');
-  }
-  if (!B.rsvp) {
-    return toast('no answer in this mode.');
   }
   if (v.cancelled) {
     return toast('event cancelled. nothing to answer.');

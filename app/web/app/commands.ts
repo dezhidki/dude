@@ -790,7 +790,7 @@ export const COMMANDS: Command[] = [
     marked: guestsMarked,
     t: 'Edit Series',
     a: ['change series', 'repeat', 'recurring'],
-    when: () => !!(S.eventForm?.series && !S.eventForm.whole && !S.eventForm.readOnly && B.calSeries),
+    when: () => !!(S.eventForm?.series && !S.eventForm.whole && !S.eventForm.readOnly),
     inputs: schema({ target: ref('event', 'any date of the series'), ...EV, repeat: REPEAT }, ['target']),
     run: (v) => {
       if (!v) {
@@ -828,7 +828,7 @@ export const COMMANDS: Command[] = [
     marked: true,
     t: 'Delete Series',
     a: ['remove series', 'cancel series', 'recurring'],
-    when: () => !!(S.eventForm?.series && !S.eventForm.readOnly && B.calDeleteSeries),
+    when: () => !!(S.eventForm?.series && !S.eventForm.readOnly),
     inputs: schema({ target: ref('event', 'any date of the series') }, ['target']),
     run: (v) => {
       if (v) {
@@ -981,7 +981,7 @@ export const COMMANDS: Command[] = [
       return `RSVP: ${w}${SET().rsvpAndDone ? ' and Mark Done' : ''}`;
     },
     a: ['invite', ...al],
-    when: () => invIdx() >= 0 && !!B.rsvp,
+    when: () => invIdx() >= 0,
     inputs: schema({ target: ref('message', 'the invitation mail in the open conversation') }, ['target']),
     run: (v?: Values) => {
       if (!v) {
@@ -1017,7 +1017,7 @@ export const COMMANDS: Command[] = [
     t: `RSVP Event: ${w}`,
     k: [w.charAt(0)],
     a: ['invite', ...al],
-    when: () => !!S.eventForm?.readOnly && !!B.rsvp,
+    when: () => !!S.eventForm?.readOnly,
     inputs: schema({ target: ref('event', 'an event you are invited to') }, ['target']),
     run: (v?: Values) => {
       if (v) {
@@ -1557,7 +1557,6 @@ export const COMMANDS: Command[] = [
     id: 'refresh-calendar',
     t: 'Refresh Calendar',
     a: ['calendar sync'],
-    when: () => !!B.calEvents,
     run: () => {
       S.cal.days = new Map();
       void ensureCalDay(true);
@@ -1868,7 +1867,7 @@ export function ensureFolders(): Promise<void> {
   }
   foldersLoading ||= (async () => {
     try {
-      const f = (await B.folders?.()) ?? [];
+      const f = (await B.folders()) ?? [];
       change(() => {
         S.folders = f;
         if (S.overlay?.kind === 'cmd') {

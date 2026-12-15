@@ -177,7 +177,7 @@ export function roomSuggest(el: HTMLInputElement) {
     roomFree.clear();
     lastAsk = '';
   }
-  if (!B.calRooms || !f || (f.id && !f.server) || (f.room && el.value === f.room.name)) {
+  if (!f || (f.id && !f.server) || (f.room && el.value === f.room.name)) {
     return closeSugg(); // an event kept here books nothing; a room just taken: its name is the text
   }
   // per account and calendar link: a list asked before Connect Calendar is empty
@@ -251,7 +251,7 @@ export function roomSuggest(el: HTMLInputElement) {
     ask = asking.filter((r) => !roomFree.has(key(r))),
     sig = `${addrs(asking)}|${tm.start}|${tm.end}|${rule}`,
     free = B.calRoomsFree;
-  if (!free || !tm.ok || !ask.length || sig === lastAsk || noEnd(tm.repeat) || (spans && !spans.length)) {
+  if (!tm.ok || !ask.length || sig === lastAsk || noEnd(tm.repeat) || (spans && !spans.length)) {
     return; // asked already for these rooms and time, even if still waiting, failed or answered in part; no end: save refuses
   }
   suggTimer = setTimeout(async () => {

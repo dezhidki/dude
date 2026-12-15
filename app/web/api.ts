@@ -363,11 +363,16 @@ type Always =
   | 'folderCreate'
   | 'rsvp'
   | 'calStatus'
+  | 'calRooms'
+  | 'calRoomsFree'
   | 'calEvents'
   | 'calCreate'
   | 'calDetail'
   | 'calUpdate'
-  | 'calDelete';
+  | 'calDelete'
+  | 'calSeries'
+  | 'calUpdateSeries'
+  | 'calDeleteSeries';
 
 /** what the screens talk to: the desktop engine or the demo */
 export type Backend = Pick<Mail, Always> & Partial<Omit<Mail, Always>> & { demo?: boolean };
