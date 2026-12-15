@@ -7,13 +7,14 @@ export function filesIn(node: MessageStructureObject | undefined, uid: number, o
   if (!node) {
     return out;
   }
-  if (node.childNodes) {
+  const type = (node.type || '').toLowerCase();
+  if (node.childNodes && type !== 'message/rfc822') {
+    // an attached mail is one file: the files inside it don't open on their own
     node.childNodes.forEach((n) => {
       filesIn(n, uid, out);
     });
     return out;
   }
-  const type = (node.type || '').toLowerCase();
   const name = node.dispositionParameters?.filename || node.parameters?.name || '';
   const attached = node.disposition === 'attachment';
   const bodyText = /^text\/(plain|html)$/.test(type) && !attached;
