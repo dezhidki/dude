@@ -20,7 +20,7 @@ import {
   takesMail,
   weekMove,
 } from './calendar.ts';
-import { attachFiles, type CommandId, command, expandAll, selectAll } from './commands.ts';
+import { attachFiles, type CommandId, command, selectAll } from './commands.ts';
 import {
   discardComposer,
   focusComposer,
@@ -71,7 +71,7 @@ import {
 import { openSettings, type Prefs, setSetting } from './settings.tsx';
 import { snippetPick } from './snippets.ts';
 import { showNewMessages } from './start.ts';
-import { closeThread, moveFocus, openThread, showImages, step, toggleMsg } from './thread.ts';
+import { closeThread, expandAll, moveFocus, openThread, showImages, step, toggleMsg } from './thread.ts';
 import { boardKey, closeTodo, deleteTodo, goBoard, newTodo, quickAdd, todoFormKey, todoFromMail } from './todo.ts';
 
 async function signIn(provider: Exclude<Provider, 'demo'>) {

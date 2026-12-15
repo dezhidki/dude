@@ -391,6 +391,12 @@ export function toggleMsg(i = S.focus) {
   render();
 }
 
+export function expandAll() {
+  const all = S.msgs.every((_, i) => S.expanded.has(i));
+  S.expanded = all ? new Set([S.focus]) : new Set(S.msgs.map((_, i) => i));
+  render();
+}
+
 function scrollSel() {
   const r = root.querySelector('.row.sel');
   if (r) {

@@ -100,7 +100,16 @@ import { boxOf, fileTo, goto, openFolderPick } from './folders.ts';
 import { openCmd, openMenu, render, renderLayer } from './render.tsx';
 import { openSettings, SET, setSetting, sigBlock } from './settings.tsx';
 import { snippetPick } from './snippets.ts';
-import { alwaysImages, focusedMsg, imagesFrom, imagesOff, lastRealIndex, showImages, toggleMsg } from './thread.ts';
+import {
+  alwaysImages,
+  expandAll,
+  focusedMsg,
+  imagesFrom,
+  imagesOff,
+  lastRealIndex,
+  showImages,
+  toggleMsg,
+} from './thread.ts';
 import {
   boardCols,
   deleteTodo,
@@ -1594,12 +1603,6 @@ function copy(text: string, what: string) {
     () => toast(`${what} copied.`),
     () => toast('copy no work.'),
   );
-}
-
-export function expandAll() {
-  const all = S.msgs.every((_, i) => S.expanded.has(i));
-  S.expanded = all ? new Set([S.focus]) : new Set(S.msgs.map((_, i) => i));
-  render();
 }
 
 export function selectAll(fromHere: boolean) {
