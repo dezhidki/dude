@@ -1,16 +1,8 @@
 // IMAP/SMTP engine over XOAUTH2: list conversations, open them, triage, send, invite.
-import type {
-  AppendResponseObject,
-  CopyResponseObject,
-  FetchMessageObject,
-  ImapFlow,
-  MailboxObject,
-  MessageAddressObject,
-  MessageEnvelopeObject,
-} from 'imapflow';
+import type { AppendResponseObject, CopyResponseObject, FetchMessageObject, ImapFlow, MailboxObject } from 'imapflow';
 import { type AddressObject, type Attachment, type ParsedMail, simpleParser } from 'mailparser';
 import MailComposer from 'nodemailer/lib/mail-composer/index.js';
-import type { Action, Contact, Folder, Invite, Msg, OutMsg, Thread } from '../web/api.ts';
+import type { Action, Folder, Invite, Msg, OutMsg, Thread } from '../web/api.ts';
 import { pickFolder, ROLES, toCriteria } from './criteria.ts';
 import { addr, connect, imapClient, ownFolders, withBox, withOwnBox } from './imap.ts';
 import { parseInvite } from './invite.ts';
@@ -457,66 +449,6 @@ export async function attachment(
   return { name: a.filename || name || 'attachment', content: a.content, type: a.contentType };
 }
 
-// People you write to (Sent counts most) and hear from, for the To/Cc suggestions.
-const contactCache = new Map<string, { at: number; list: Contact[] }>();
-
-export async function contacts(acct: Acct): Promise<Contact[]> {
-  const hit = contactCache.get(acct.email);
-  if (hit && Date.now() - hit.at < 30 * 60e3) {
-    return hit.list;
-  }
-  const e = await connect(acct),
-    seen = new Map<string, Contact>(),
-    me = acct.email.toLowerCase();
-  const add = (p: MessageAddressObject | undefined, w: number, d: number) => {
-    if (!p?.address) {
-      return;
-    }
-    const k = p.address.toLowerCase();
-    if (k === me || /(^|[.-])(no-?reply|do-?not-?reply|notifications?|mailer-daemon|bounce)/.test(k)) {
-      return;
-    }
-    const c = seen.get(k) || { name: '', address: p.address, score: 0, last: 0 };
-    if (p.name && !c.name) {
-      c.name = p.name;
-    }
-    c.score += w;
-    c.last = Math.max(c.last, d);
-    seen.set(k, c);
-  };
-  for (const [f, w, who] of [
-    [e.folders.sent, 3, ['to', 'cc', 'bcc']],
-    ['INBOX', 1, ['from', 'cc']],
-    [e.folders.done, 1, ['from']],
-  ] as const) {
-    if (!f) {
-      continue;
-    }
-    try {
-      await withBox(acct, f, async (c) => {
-        const n = (c.mailbox as MailboxObject).exists;
-        if (!n) {
-          return;
-        }
-        for await (const m of c.fetch(`${Math.max(1, n - 1500)}:*`, { envelope: true })) {
-          const env: Partial<MessageEnvelopeObject> = m.envelope || {},
-            d = new Date(env.date || 0).getTime();
-          who.forEach((k) => {
-            (env[k] || []).forEach((p) => {
-              add(p, w, d);
-            });
-          });
-        }
-      });
-    } catch {
-      /* fewer suggestions */
-    }
-  }
-  const list = [...seen.values()].sort((a, b) => b.score - a.score || b.last - a.last).slice(0, 4000);
-  contactCache.set(acct.email, { at: Date.now(), list });
-  return list;
-}
-
 // ---------- push: the server says when the inbox changes ----------
 // A second, quiet connection keeps the inbox open in IMAP IDLE (Outlook and Gmail both support it),
 // so new mail shows within seconds instead of at the next check. It reconnects by itself after
@@ -583,6 +515,7 @@ export function unwatch(email: string): void {
 
 export const pushLive = (email: string): boolean => !!watchers.get(email)?.live;
 
+export { contacts } from './contacts.ts';
 // main.ts calls these through mail.ts.
 export { forget } from './imap.ts';
 export { dropCache, listCached, setCacheDir } from './lists.ts';
