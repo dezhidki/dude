@@ -203,7 +203,8 @@ function openNotified(id: string) {
 }
 
 if (!DESKTOP) {
-  Object.assign(window, { __notified: openNotified, __sendDue: sendDue }); // the smoke test clicks a notification and sends what's due with these
+  // the smoke test clicks a notification, sends what's due and checks the inbox as the desktop does with these
+  Object.assign(window, { __notified: openNotified, __sendDue: sendDue, __poll: poll });
 }
 
 // Runs once every module has loaded (../main.js calls it): show the first screen, start the timers.

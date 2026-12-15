@@ -2089,6 +2089,20 @@ const STEPS: [string, string, string?, number?][] = [
     undefined,
     0,
   ],
+  // a look at the conversation that answers only after its reply went, with the reply's copy from before it left
+  // Drafts: that copy shows no draft row, then or when the conversation opens again (R on it would send it twice)
+  [
+    'late copy write',
+    `window.__lates = []; window.__holdRel = false; __B.related = (t) => { const r = t.subject.includes('Room booking') ? [...__drafts].filter(([, m]) => m.subject.startsWith('Re: ')).map(([u, m]) => ({ id: 'dr' + u, uid: u, folder: 'drafts', draft: true, subject: m.subject, messageId: m.messageId, date: Date.now(), from: { name: 'You', address: 'you@example.edu' }, to: [{ name: '', address: m.to }], text: m.text, attachments: [] })) : []; return __holdRel ? new Promise((ok) => __lates.push(() => ok(r))) : Promise.resolve(r); }; __run('reply', { text: 'Plan L.', target: __S.msgs[0].id }); document.activeElement?.blur(); __key('Escape'); return __until(() => __drafts.size === 1).then(() => new Promise((r) => setTimeout(r)))`,
+    undefined,
+    0,
+  ],
+  [
+    'late copy send',
+    `__holdRel = true; ${ROOM}; return __until(() => __lates.length > 0).then(() => { document.activeElement?.blur(); __key('r'); return __until(() => __val('[data-c="text"]')?.startsWith('Plan L.')); }).then(() => { ${SEND_NOW} }).then(() => { __holdRel = false; for (const f of __lates) f(); return new Promise((r) => setTimeout(r, 50)); }).then(() => { const d = [...document.querySelectorAll('.draftrow')].map((r) => r.textContent); if (d.length || __drafts.size) throw new Error('draft rows: ' + d + '; Drafts: ' + ${IN_DRAFTS}); document.activeElement?.blur(); __key('Escape'); ${ROOM}; return __until(() => __S.open?.subject.includes('Room booking') && __S.msgs.length > 0); }).then(() => new Promise((r) => setTimeout(r, 50))).then(() => { const d = [...document.querySelectorAll('.draftrow')].map((r) => r.textContent); delete __B.related; if (d.length) throw new Error('opened again, draft rows: ' + d); })`,
+    undefined,
+    0,
+  ],
   // Sign Out: what's kept (a mail for C, a conversation's reply) stays with its account. The next account's C gives none
   // of it, its conversations show no draft of it, and no save or delete of it reaches that account. Signed in again,
   // the first account finds them in Drafts (the reply its conversation's draft), and C gives back only what earlier
@@ -2112,10 +2126,11 @@ const STEPS: [string, string, string?, number?][] = [
     0,
   ],
   // quit while two sends wait out their undo: neither goes. At the next start the one never saved comes back for C, with
-  // word of why; the one whose copy left Drafts meanwhile (sent from the phone) doesn't, then or after another restart
+  // word of why; the one whose copy left Drafts meanwhile (sent from the phone) doesn't, then or after another restart.
+  // Its save's answer is in before it's sent: a few microtasks after the copy lands
   [
     'quit wait',
-    `document.activeElement?.blur(); __key('Escape'); delete __B.related; __drafts.clear(); localStorage.setItem('smoke:wire', '[]'); window.__send0 = __B.send; __B.send = (m) => (localStorage.setItem('smoke:wire', JSON.stringify([...JSON.parse(localStorage.getItem('smoke:wire')), m.subject])), __send0.call(__B, m)); __run('compose', { to: ['maya.lindqvist@example.edu'], subject: 'Mail V', text: 'Mail V.' }); __key('Escape'); return __until(() => __drafts.size === 1).then(() => { __key('c'); ${SEND_60}; __run('compose', { to: ['maya.lindqvist@example.edu'], subject: 'Mail Q', text: 'Mail Q.' }); ${SEND_60}; if (__S.composer || JSON.parse(localStorage.getItem('smoke:wire')).length) throw new Error('not waiting'); })`,
+    `document.activeElement?.blur(); __key('Escape'); delete __B.related; __drafts.clear(); localStorage.setItem('smoke:wire', '[]'); window.__send0 = __B.send; __B.send = (m) => (localStorage.setItem('smoke:wire', JSON.stringify([...JSON.parse(localStorage.getItem('smoke:wire')), m.subject])), __send0.call(__B, m)); __run('compose', { to: ['maya.lindqvist@example.edu'], subject: 'Mail V', text: 'Mail V.' }); __key('Escape'); return __until(() => __drafts.size === 1).then(() => new Promise((r) => setTimeout(r))).then(() => { __key('c'); ${SEND_60}; __run('compose', { to: ['maya.lindqvist@example.edu'], subject: 'Mail Q', text: 'Mail Q.' }); ${SEND_60}; if (__S.composer || JSON.parse(localStorage.getItem('smoke:wire')).length) throw new Error('not waiting'); })`,
     undefined,
     0,
   ],
@@ -2162,7 +2177,7 @@ const STEPS: [string, string, string?, number?][] = [
     0,
   ],
   // a send on the wire when you sign out, and it fails: the next account gets none of it; back on its account it comes
-  // back for C, with word that it may not have gone
+  // back for C, with word that it didn't go
   [
     'sign out cut',
     `window.__me = __S.account.email; window.__acc = __B.accounts; window.__send1 = __B.send; window.__wire = 0; window.__failed = false; __B.send = () => (__wire++, new Promise((_, no) => setTimeout(() => { __failed = true; no(new Error('no network')); }, 300))); __run('compose', { to: ['maya.lindqvist@example.edu'], subject: 'Mail H', text: 'Mail H.' }); ${SEND_0}; return __until(() => __wire === 1).then(() => { window.__said = []; window.__sayObs = new MutationObserver((ms) => ms.forEach((m) => __said.push(...m.addedNodes))); __sayObs.observe(document.getElementById('toast'), { childList: true }); __B.accounts = async () => [{ ...(await __acc.call(__B))[0], email: 'other@example.edu' }]; return __run('sign-out'); }).then(() => ${DEMO_IN}).then(() => __until(() => __S.account?.email === 'other@example.edu' && !!document.querySelector('.row'))).then(() => __until(() => __failed)).then(() => { document.activeElement?.blur(); __key('c'); const v = __val('[data-c="text"]') || '', said = __said.map((n) => n.textContent).filter((t) => /not sent|kept/.test(t)); __key('Escape'); if (v.includes('Mail H') || said.length) throw new Error('the next account got it: ' + [v.split('\\n')[0], ...said]); })`,
@@ -2171,7 +2186,7 @@ const STEPS: [string, string, string?, number?][] = [
   ],
   [
     'sign out cut back',
-    `__B.accounts = __acc; __B.send = __send1; __said.length = 0; return Promise.resolve(__run('sign-out')).then(() => ${DEMO_IN}).then(() => __until(() => __said.some((n) => n.textContent === 'maybe not sent. check Sent. C resume.'))).then(() => { __sayObs.disconnect(); __key('c'); const v = __val('[data-c="text"]') || ''; __key('D', { ctrlKey: true, shiftKey: true }); if (!v.startsWith('Mail H.')) throw new Error('C gave: ' + v); })`,
+    `__B.accounts = __acc; __B.send = __send1; __said.length = 0; return Promise.resolve(__run('sign-out')).then(() => ${DEMO_IN}).then(() => __until(() => __said.some((n) => n.textContent === 'not sent: failed after you signed out. C resume.'))).then(() => { __sayObs.disconnect(); __key('c'); const v = __val('[data-c="text"]') || ''; __key('D', { ctrlKey: true, shiftKey: true }); if (!v.startsWith('Mail H.')) throw new Error('C gave: ' + v); })`,
     '.row',
     0,
   ],
@@ -2188,11 +2203,11 @@ const STEPS: [string, string, string?, number?][] = [
     undefined,
     0,
   ],
-  // signed out, nothing of the account's mail (its list, the conversation open) nor its calendar stays; signed in as
-  // another, its mail never shows, not even until the new list comes
+  // signed out, nothing of the account's mail (its list, the conversation open, its folders) nor its calendar stays;
+  // signed in as another, its mail never shows, not even until the new list comes
   [
     'switch clean',
-    `window.__me = __S.account.email; window.__acc = __B.accounts; __key('g'); __key('a'); return __until(() => ${LISTED}).then(() => { ${ROOM}; return __until(() => __S.open?.subject.includes('Room booking') && __S.msgs.length > 0); }).then(() => { __B.accounts = async () => [{ ...(await __acc.call(__B))[0], email: 'other@example.edu' }]; return __run('sign-out'); }).then(() => __until(() => __S.screen === 'signin')).then(() => { const left = [__S.threads.length && 'list ' + __S.threads.length, __S.open && 'open ' + __S.open.subject, __S.msgs.length && 'mails ' + __S.msgs.length, __S.cal.days.size && 'calendar days ' + __S.cal.days.size].filter(Boolean); if (left.length) throw new Error('kept after sign-out: ' + left.join(', ')); })`,
+    `window.__me = __S.account.email; window.__acc = __B.accounts; __key('g'); __key('a'); return __until(() => ${LISTED}).then(() => { __key('k', { ctrlKey: true }); return __until(() => __S.folders); }).then(() => { __key('Escape'); ${ROOM}; return __until(() => __S.open?.subject.includes('Room booking') && __S.msgs.length > 0); }).then(() => { __B.accounts = async () => [{ ...(await __acc.call(__B))[0], email: 'other@example.edu' }]; return __run('sign-out'); }).then(() => __until(() => __S.screen === 'signin')).then(() => { const left = [__S.threads.length && 'list ' + __S.threads.length, __S.open && 'open ' + __S.open.subject, __S.msgs.length && 'mails ' + __S.msgs.length, __S.cal.days.size && 'calendar days ' + __S.cal.days.size, __S.folders && 'folders', __S.cal.status && 'calendar status'].filter(Boolean); if (left.length) throw new Error('kept after sign-out: ' + left.join(', ')); })`,
     undefined,
     0,
   ],
@@ -2225,8 +2240,71 @@ const STEPS: [string, string, string?, number?][] = [
   ],
   [
     'scheduled back',
-    `__B.accounts = __acc; localStorage.setItem('dude:scheduled', JSON.stringify([{ at: Date.now() + 864e5, msg: { to: 'maya.lindqvist@example.edu', subject: 'Mail O', text: 'Mail O.' } }])); return Promise.resolve(__run('sign-out')).then(() => ${DEMO_IN}).then(() => __until(() => __S.account?.email === __me && !!document.querySelector('.row'))).then(() => __until(() => __toast() === 'scheduled mail kept as draft. check account. C resume.')).then(() => { __run('go-to-scheduled'); return __until(() => __S.view === 'scheduled' && !__S.loading && !!document.querySelector('.row')); }).then(() => { const rows = [...document.querySelectorAll('.row')].map((r) => r.textContent); if (!rows.some((r) => r.includes('Mail S')) || rows.some((r) => r.includes('Mail O'))) throw new Error('scheduled: ' + rows.map((r) => r.slice(0, 40))); const now = Date.now; Date.now = () => now() + 3 * 864e5; return __sendDue().finally(() => { Date.now = now; }); }).then(() => { __B.send = __send; if (!__sent.includes(__me + ' Mail S') || __sent.some((x) => !x.startsWith(__me + ' ') || x.endsWith(' Mail O'))) throw new Error('sent: ' + __sent); document.activeElement?.blur(); __key('c'); const v = __val('[data-c="text"]') || ''; __key('D', { ctrlKey: true, shiftKey: true }); if (!v.startsWith('Mail O.')) throw new Error('C gave: ' + v); __key('g'); __key('i'); })`,
+    `__B.accounts = __acc; localStorage.setItem('dude:scheduled', JSON.stringify([{ at: Date.now() + 864e5, msg: { to: 'maya.lindqvist@example.edu', subject: 'Mail O', text: 'Mail O.' } }])); return Promise.resolve(__run('sign-out')).then(() => ${DEMO_IN}).then(() => __until(() => __S.account?.email === __me && !!document.querySelector('.row'))).then(() => __until(() => __toast() === 'old scheduled mail not sent. kept as draft. C resume.')).then(() => { __run('go-to-scheduled'); return __until(() => __S.view === 'scheduled' && !__S.loading && !!document.querySelector('.row')); }).then(() => { const rows = [...document.querySelectorAll('.row')].map((r) => r.textContent); if (!rows.some((r) => r.includes('Mail S')) || rows.some((r) => r.includes('Mail O'))) throw new Error('scheduled: ' + rows.map((r) => r.slice(0, 40))); const now = Date.now; Date.now = () => now() + 3 * 864e5; return __sendDue().finally(() => { Date.now = now; }); }).then(() => { __B.send = __send; if (!__sent.includes(__me + ' Mail S') || __sent.some((x) => !x.startsWith(__me + ' ') || x.endsWith(' Mail O'))) throw new Error('sent: ' + __sent); document.activeElement?.blur(); __key('c'); const v = __val('[data-c="text"]') || ''; __key('D', { ctrlKey: true, shiftKey: true }); if (!v.startsWith('Mail O.')) throw new Error('C gave: ' + v); __key('g'); __key('i'); })`,
     undefined,
+    0,
+  ],
+  // a check of the inbox on its way when you sign out (the minute's poll): its answer never reaches the next account,
+  // not even as the list shown until that account's own comes; nor do the last account's searches. The demo never
+  // polls, so the page plays the desktop for that one poll
+  [
+    'poll cut',
+    `window.__me = __S.account.email; window.__acc = __B.accounts; window.__list = __B.list; window.__held = 0; __B.list = (v) => (__held === 0 ? new Promise((r) => { window.__held = () => r(__list.call(__B, v)); }) : __list.call(__B, v)); window.mail = { notify: async () => {}, setUnread: async () => {} }; __B.demo = false; __poll(); __B.demo = true; delete window.mail; if (typeof __held !== 'function') throw new Error('no poll on its way'); __B.accounts = async () => [{ ...(await __acc.call(__B))[0], email: 'other@example.edu' }]; return Promise.resolve(__run('sign-out')).then(() => { __held(); return new Promise((r) => setTimeout(r, 50)); })`,
+    undefined,
+    0,
+  ],
+  [
+    'poll cut none',
+    `window.__seen = []; window.__obs = new MutationObserver(() => { for (const r of document.querySelectorAll('.row')) if (!r.textContent.includes('Other only')) __seen.push(r.textContent.slice(0, 40)); }); __obs.observe(document.body, { childList: true, subtree: true, characterData: true }); __B.list = (v) => (__S.account?.email === 'other@example.edu' ? new Promise((r) => setTimeout(() => r([{ id: 'oo1', uid: 1, folder: 'inbox', subject: 'Other only', from: { name: 'O', address: 'o@x.y' }, to: [], snippet: '', date: Date.now(), unread: false, starred: false, list: false, count: 1, size: 1 }]), 300)) : __list.call(__B, v)); return ${DEMO_IN}.then(() => __until(() => __S.account?.email === 'other@example.edu' && !__S.loading)).then(() => { __obs.disconnect(); if (__seen.length) throw new Error('the last account poll shown: ' + __seen.slice(0, 3)); document.activeElement?.blur(); __key('/'); return __until(() => __S.screen === 'search'); }).then(() => { const r = [...document.querySelectorAll('.recent')].map((x) => x.textContent); __key('Escape'); if (r.length) throw new Error('the last account searches: ' + r); })`,
+    undefined,
+    0,
+  ],
+  [
+    'poll cut back',
+    `window.__obs?.disconnect(); __B.list = __list; __B.accounts = __acc; return Promise.resolve(__run('sign-out')).then(() => ${DEMO_IN}).then(() => __until(() => __S.account?.email === __me && !!document.querySelector('.row')))`,
+    '.row',
+    0,
+  ],
+  // a login that died goes with its account: signed out and in as another, no bar asks to log the last one in again
+  [
+    'login gone',
+    `window.__me = __S.account.email; window.__acc = __B.accounts; window.__list = __B.list; __B.list = () => Promise.reject(new Error('SIGNIN_NEEDED Token has been expired or revoked.')); document.activeElement?.blur(); __key('g'); __key('a'); return __until(() => !!document.querySelector('.authbar')).then(() => { __B.list = __list; __B.accounts = async () => [{ ...(await __acc.call(__B))[0], email: 'other@example.edu' }]; return __run('sign-out'); }).then(() => ${DEMO_IN}).then(() => __until(() => __S.account?.email === 'other@example.edu' && !!document.querySelector('.row'))).then(() => { const bar = document.querySelector('.authbar'); if (bar) throw new Error('bar: ' + bar.textContent); })`,
+    undefined,
+    0,
+  ],
+  [
+    'login gone back',
+    `__B.accounts = __acc; return Promise.resolve(__run('sign-out')).then(() => ${DEMO_IN}).then(() => __until(() => __S.account?.email === __me && !!document.querySelector('.row')))`,
+    '.row',
+    0,
+  ],
+  // quit while a scheduled mail goes: at the next start it comes back for C, with word that it may not have gone
+  [
+    'sched cut',
+    `__B.send = () => new Promise(() => {}); __run('compose', { to: ['maya.lindqvist@example.edu'], subject: 'Mail T', text: 'Mail T.' }); return Promise.resolve(__run('send-later', { at: __day(1) + 'T08:00' })).then(() => { const now = Date.now; Date.now = () => now() + 3 * 864e5; void __sendDue(); Date.now = now; if (JSON.parse(localStorage.getItem('dude:scheduled:' + __S.account.email) || '[]').length) throw new Error('not going'); })`,
+    undefined,
+    0,
+  ],
+  ['sched cut gone', 'location.reload()', undefined, 0],
+  [
+    'sched cut back',
+    `return ${DEMO_IN}.then(() => __until(() => __toast() === 'maybe not sent. check Sent. C resume.')).then(() => { __key('c'); const v = __val('[data-c="text"]') || ''; __key('D', { ctrlKey: true, shiftKey: true }); if (!v.startsWith('Mail T.')) throw new Error('C gave: ' + v); })`,
+    '.row',
+    0,
+  ],
+  // the page dies (a crash: nothing it writes at the end is kept) while a send waits out its undo: at the next start it
+  // comes back for C, with word that it may not have gone
+  [
+    'crash wait',
+    `__run('compose', { to: ['maya.lindqvist@example.edu'], subject: 'Mail X', text: 'Mail X.' }); ${SEND_60}; if (__S.composer) throw new Error('not waiting'); Storage.prototype.setItem = Storage.prototype.removeItem = () => {}`,
+    undefined,
+    0,
+  ],
+  ['crash wait gone', 'location.reload()', undefined, 0],
+  [
+    'crash wait back',
+    `return ${DEMO_IN}.then(() => __until(() => __toast() === 'maybe not sent. check Sent. C resume.')).then(() => { __key('c'); const v = __val('[data-c="text"]') || ''; __key('D', { ctrlKey: true, shiftKey: true }); if (!v.startsWith('Mail X.')) throw new Error('C gave: ' + v); })`,
+    '.row',
     0,
   ],
 ];

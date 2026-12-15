@@ -27,7 +27,7 @@ console.log('unsure ok');
 
 // The next start: what comes back for C (the last first) and what was sent, whose copies leave Drafts
 const { sortKept } = await import('../../web/draft.ts');
-type C = { draftUid?: number; draftKey?: string; unsaved?: boolean };
+type C = { draftUid?: number; draftKey?: string; unsaved?: boolean; saving?: boolean };
 const quit = { c: { draftUid: 7, draftKey: 'k7' }, why: 'quit' as const }, // stopped in its undo wait; its copy in Drafts
   gone = { c: { draftUid: 8, draftKey: 'k8' }, why: 'quit' as const }, // its copy left Drafts: sent from the phone
   byKey = { c: { draftUid: 6, draftKey: 'k6' }, why: 'out' as const }, // its copy saved again elsewhere: another uid, its key
@@ -48,9 +48,15 @@ assert.deepStrictEqual(r.went, [went, done]);
 const u = sortKept<C>([gone], [cut, done], null, null);
 assert.deepStrictEqual(u.back, [gone, { ...cut, why: 'maybe' }]);
 assert.deepStrictEqual(u.went, [done]);
-// a mail the server may lack comes back even with its copy gone
-const unsaved = { c: { draftUid: 8, unsaved: true }, why: 'quit' as const };
-assert.deepStrictEqual(sortKept([unsaved], [], new Set(), null).back, [unsaved]);
+// a mail open at the quit (its last save on its way, or failed) had a copy too: with that copy gone it went elsewhere
+// (sent from the phone), so it stays gone; with a copy there, or never saved, it comes back
+const atQuit = { c: { draftUid: 41, draftKey: 'k41', saving: true } },
+  unsaved = { c: { draftUid: 8, unsaved: true }, why: 'quit' as const };
+assert.deepStrictEqual(sortKept<C>([atQuit, unsaved], [], new Set(), null).back, []);
+assert.deepStrictEqual(sortKept<C>([atQuit, plain], [], new Set(['k41']), null).back, [atQuit, plain]);
+// a send that failed after a sign-out: known not sent, and said so
+const failed = { ...cut, why: 'fail' as const };
+assert.deepStrictEqual(sortKept([], [failed], null, new Set()).back, [failed]);
 console.log('sort kept ok');
 
 // What the start says of them: the most pressing reason, how many, and files left out
@@ -59,7 +65,8 @@ assert.strictEqual(keptSaid([plain]), 'draft kept. ');
 assert.strictEqual(keptSaid([plain, plain]), '2 kept. ');
 assert.strictEqual(keptSaid([quit]), 'not sent: you quit before it went. ');
 assert.strictEqual(keptSaid([plain, byKey]), 'not sent: you signed out before it went. 2 kept. ');
-assert.strictEqual(keptSaid([sched]), 'scheduled mail kept as draft. check account. ');
+assert.strictEqual(keptSaid([sched]), 'old scheduled mail not sent. kept as draft. ');
+assert.strictEqual(keptSaid([{ ...cut, why: 'fail' }]), 'not sent: failed after you signed out. ');
 assert.strictEqual(keptSaid([{ ...cut, why: 'maybe' }, quit]), 'maybe not sent. check Sent. 2 kept. ');
 assert.strictEqual(
   keptSaid([{ c: {}, lost: ['plan.pdf', 'map.png'] }]),
