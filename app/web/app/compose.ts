@@ -212,7 +212,8 @@ async function saveDraftNow(c: Composer | null) {
     c.saving = true;
     c.savedAt = Date.now();
     c.draftKey = key;
-    c.pendingId = id;
+    // ponytail: the last 10. An older failed save that landed is taken for another app's copy: both stay
+    c.pendingIds = [...(c.pendingIds || []), id].slice(-10);
   });
   try {
     const r = await B.saveDraft({
@@ -234,7 +235,7 @@ async function saveDraftNow(c: Composer | null) {
         void dropCopies(c, r?.uid);
       } else if (r?.uid) {
         c.draftUid = r.uid;
-        c.pendingId = undefined;
+        c.pendingIds = undefined;
       }
     });
   } catch {
@@ -620,10 +621,11 @@ const outbox = (me: string, f: (l: Outgoing<Composer>[]) => Outgoing<Composer>[]
   keep(`outbox:${me}`, f(LS.get<Outgoing<Composer>[]>(`outbox:${me}`, [])));
 
 /** Quitting or signing out, all at once (a quit gives no time to wait): a send waiting out its undo stops and does not
- * go, what's being written is kept, and each mail the server may lack (a send that stopped, one never saved or whose last
- * save failed or is on its way) is kept here for this account's next start (keptBack). The rest is in Drafts, and a
- * send on the wire is in the outbox already. Then the account's era ends: no answer to what it asked comes now, the
- * saves started here included */
+ * go, and each mail the server may lack (a send that stopped, the one being written, one never saved or whose last save
+ * failed or is on its way) is kept here for this account's next start (keptBack), which saves it to Drafts. No save
+ * starts here: one whose copy lands with no word back would leave the start unsure which copy is dude's. The rest is in
+ * Drafts, and a send on the wire is in the outbox already. Then the account's era ends: no answer to what it asked
+ * comes now */
 export function keepForLater(why: 'quit' | 'out') {
   if (!S.account) {
     return;
@@ -635,20 +637,16 @@ export function keepForLater(why: 'quit' | 'out') {
   }
   M.undo = M.undo.filter((u) => !('send' in u));
   outbox(meAddr(), (l) => l.filter((x) => !stopped.some((u) => u.id === x.id))); // kept below, with why
-  change(() => {
-    if (S.screen === 'compose') {
-      leaveCompose();
-    } else {
-      stashReply();
-      S.composer = null;
-    }
-  });
+  clearTimeout(draftTimer);
+  if (open && blankDraft(open)) {
+    change(() => discardDraft(open)); // as leaving it does
+  }
   const held = new Set(
     [open, ...S.replyDrafts.values(), ...M.drafts].filter((c): c is Composer => !!c && !c.discarded && !blankDraft(c)),
   );
   keep(`kept:${meAddr()}`, [
     ...checking,
-    ...[...held].filter(unsure).map((c) => ({ c })),
+    ...[...held].filter((c) => c === open || unsure(c)).map((c) => ({ c })), // the open one's last words: since its last save
     ...stopped.map((u) => ({ c: u.c, why })),
   ]);
   endEra();
@@ -700,7 +698,7 @@ export async function keptBack() {
       out.some((x) => !x.ok),
     ),
   ]);
-  const { drafts, newest } = inDrafts(inD),
+  const { drafts, copies } = inDrafts(inD),
     // ponytail: Sent's list holds its newest 200 mails; a send further back comes back as maybe
     sent = inS && new Set(inS.flatMap((t) => [t.messageId, t.key, ...(t.mids || [])]).filter(Boolean));
   checking = []; // never got to if a quit or sign-out came first: it ended the era, and kept the list again
@@ -715,16 +713,17 @@ export async function keptBack() {
     return;
   }
   for (const x of back) {
-    const own = ownCopy(x.c, newest.get(x.c.draftKey || '')); // a save the quit started may have landed: its copy
+    const own = ownCopy(x.c, drafts, copies.get(x.c.draftKey || ''));
     Object.assign(x.c, {
       files: x.c.files?.filter((f) => !f.loading),
       saving: false,
       again: false,
       sent: false,
+      draftUid: own.uid,
       // a copy another app changed isn't replaced: this goes on as a draft of its own, under a new key
-      ...(own === 'theirs' ? { draftKey: undefined, pendingId: undefined } : { draftUid: own }),
+      ...(own.theirs ? { draftKey: undefined } : {}),
     });
-    if (own === 'theirs') {
+    if (own.theirs) {
       x.both = true;
     }
     M.drafts.push(x.c);
@@ -751,6 +750,7 @@ export function forget() {
   }
   M.drafts = [];
   M.undo = [];
+  M.back = null;
   M.cache = {};
   M.tcache.clear();
   M.sentIn = {};

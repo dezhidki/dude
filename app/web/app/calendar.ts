@@ -149,7 +149,7 @@ export const recentRooms = () => LS.get<Person[]>(`rooms:${meAddr()}`, []);
 
 function rememberRoom(r: Person) {
   const a = r.address.toLowerCase();
-  LS.set(`rooms:${meAddr()}`, [r, ...recentRooms().filter((x) => x.address.toLowerCase() !== a)].slice(0, 8));
+  LS.cache(`rooms:${meAddr()}`, [r, ...recentRooms().filter((x) => x.address.toLowerCase() !== a)].slice(0, 8));
 }
 
 export function eventDialog(at: { start?: number; end?: number } = {}) {
@@ -296,10 +296,16 @@ export function closeEvent() {
   render();
 }
 
-// the mail held on a new event, kept under its id now it has one (dude only: no B.cal*)
+// the mail held on a new event, kept under its id now it has one (dude only: no B.cal*). On a full store the event is
+// made all the same, and this gives the note its toast adds
 function keepMails(id: string, f: EventForm) {
-  if (f.mails?.length) {
-    LS.set('eventMails', { ...LS.get<EventMails>('eventMails', {}), [id]: f.mails });
+  try {
+    if (f.mails?.length) {
+      LS.set('eventMails', { ...LS.get<EventMails>('eventMails', {}), [id]: f.mails });
+    }
+    return '';
+  } catch {
+    return ' storage full: mail not on it.';
   }
 }
 
@@ -347,7 +353,7 @@ export async function saveEvent() {
   M.calScroll = undefined;
   if (S.screen !== 'calendar') {
     S.pane = 'calendar';
-    LS.set('pane', S.pane);
+    LS.cache('pane', S.pane);
   }
   if (tm.repeat && !f.whole) {
     render();
@@ -408,10 +414,10 @@ export async function saveEvent() {
     // straight into your real calendar; the calendar service sends the invitations
     render();
     try {
-      const made = await B.calCreate(f.room ? { ...ev, room: f.room } : ev);
-      keepMails(made.id, f);
+      const made = await B.calCreate(f.room ? { ...ev, room: f.room } : ev),
+        noMail = keepMails(made.id, f);
       void ensureCalDay(true);
-      toast(`event in calendar.${sent(ev.guests.length)}`);
+      toast(`event in calendar.${sent(ev.guests.length)}${noMail}`);
       return;
     } catch (e) {
       if (/CAL_SIGNIN_NEEDED/.test(String((e as Error).message))) {
@@ -423,17 +429,17 @@ export async function saveEvent() {
     }
   }
   LS.set('events', [...events(), ev]);
-  keepMails(ev.id, f);
+  const noMail = keepMails(ev.id, f);
   render();
   try {
     await B.invite(ev);
     toast(
-      ev.guests.length
+      (ev.guests.length
         ? `invite sent. ${ev.guests.length} ${ev.guests.length > 1 ? 'guests' : 'guest'}.`
-        : 'event made. invite in your mail.',
+        : 'event made. invite in your mail.') + noMail,
     );
   } catch (e) {
-    toast(`event kept. invite fail: ${errText(e)}`);
+    toast(`event kept. invite fail: ${errText(e)}${noMail}`);
   }
 }
 

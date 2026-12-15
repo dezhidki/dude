@@ -146,7 +146,7 @@ export const ACTIONS = {
   'go-inbox': () => {
     if (S.pane === 'calendar' && window.innerWidth <= 768) {
       S.pane = 'contact';
-      LS.set('pane', S.pane);
+      LS.cache('pane', S.pane);
     }
     goto('inbox', S.split)();
   },

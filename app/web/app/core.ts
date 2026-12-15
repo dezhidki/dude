@@ -86,8 +86,8 @@ export interface Composer {
   draftUid?: number | null;
   /** its last save to Drafts failed: Drafts lacks its last words */
   unsaved?: boolean;
-  /** the Message-ID of its last save, until that save's uid comes back: a start after a quit knows that copy by it */
-  pendingId?: string;
+  /** the Message-IDs of its saves since the last whose uid came back: a start after a quit knows their copies by them */
+  pendingIds?: string[];
   /** an old scheduled mail's: its account is not known, so it is saved to no Drafts until C resumes it */
   noAccount?: boolean;
   saving?: boolean;
@@ -315,7 +315,8 @@ export const LS = {
     localStorage.removeItem(`dude:${k}`);
     setStored((n) => n + 1);
   },
-  /** set, for what can go (a copy kept only to show at once): a full store drops it, and nothing stops */
+  /** set, for what can go (a copy kept only to show at once, a recent list, the pane open): a full store drops it, and
+   * nothing stops */
   cache: (k: string, v: unknown) => {
     try {
       LS.set(k, v);
@@ -471,7 +472,7 @@ document.documentElement.classList.toggle('carbon', LS.get('theme', 'carbon') ==
 // Open emails follow the theme: their pages (srcdoc in render.tsx) read carbon().
 export function setTheme(dark: boolean) {
   document.documentElement.classList.toggle('carbon', dark);
-  LS.set('theme', dark ? 'carbon' : 'light');
+  LS.cache('theme', dark ? 'carbon' : 'light');
   if (S.screen !== 'signin') {
     render();
   }

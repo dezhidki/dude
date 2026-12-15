@@ -5,7 +5,22 @@
 import { onSettled } from 'solid-js';
 import { autoClear } from './commands.ts';
 import { keepForLater, keptBack, leaveCompose, sendDue, startCompose } from './compose.ts';
-import { B, type Conv, change, DESKTOP, keyOf, LS, M, nameOf, needSignIn, plus, root, S, VIEWS } from './core.ts';
+import {
+  B,
+  type Conv,
+  change,
+  DESKTOP,
+  keyOf,
+  LS,
+  M,
+  nameOf,
+  needSignIn,
+  plus,
+  root,
+  S,
+  toast,
+  VIEWS,
+} from './core.ts';
 import { current, load, snapKey, snoozes, splitOf, visible } from './data.ts';
 import { loadContacts } from './people.ts';
 import { render } from './render.tsx';
@@ -280,6 +295,15 @@ export function start() {
   // The app quits (or the page reloads): a send waiting out its undo stops, and what the server may lack is kept for the
   // next start. Only when the page really goes: a navigation the app stops never gets here
   addEventListener('pagehide', () => keepForLater('quit'));
+  // localStorage full (a big send's journal can fill it for a while): what you did isn't kept, and says so
+  const full = (e: Event, x: unknown) => {
+    if ((x as Error)?.name === 'QuotaExceededError') {
+      e.preventDefault();
+      toast('storage full. not done.');
+    }
+  };
+  addEventListener('error', (e) => full(e, e.error));
+  addEventListener('unhandledrejection', (e) => full(e, e.reason));
   if (window.mail?.onOpen) {
     window.mail.onOpen(openNotified);
     window.mail.onDo((what) => {

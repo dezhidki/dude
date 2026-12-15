@@ -873,7 +873,7 @@ export const COMMANDS: Command[] = [
     a: ['calendar', 'agenda', 'open day', 'day view'],
     run: () => {
       S.pane = S.pane === 'calendar' ? 'contact' : 'calendar';
-      LS.set('pane', S.pane);
+      LS.cache('pane', S.pane);
       render();
     },
   },
@@ -1589,7 +1589,7 @@ export const COMMANDS: Command[] = [
     when: () => S.pane === 'calendar' && !S.eventForm,
     run: () => {
       S.pane = 'contact';
-      LS.set('pane', S.pane);
+      LS.cache('pane', S.pane);
       render();
     },
   },
@@ -1790,7 +1790,7 @@ export function paletteItems(q0: string | undefined): Row[] {
           S.calDay = dayStart(at);
           M.calScroll = undefined;
           S.pane = 'calendar';
-          LS.set('pane', S.pane);
+          LS.cache('pane', S.pane);
           render();
         },
       }));

@@ -199,7 +199,7 @@ export function runSearch(text: string) {
   if (!q) {
     return;
   }
-  LS.set(`recent:${meAddr()}`, [q, ...recentSearches().filter((x) => x !== q)].slice(0, 8));
+  LS.cache(`recent:${meAddr()}`, [q, ...recentSearches().filter((x) => x !== q)].slice(0, 8));
   S.search = { q };
   S.screen = 'list';
   void load('search');
