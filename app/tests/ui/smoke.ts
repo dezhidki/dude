@@ -468,6 +468,14 @@ const STEPS: [string, string, string?, number?][] = [
     200,
   ],
   ['ev mail new esc held', `__key('Enter')`, '.evform .tb-mail', 300],
+  ['ev mail new esc rm', `__click('.evform [data-rmmail]')`, undefined, 200],
+  [
+    'ev mail new esc rm gone',
+    `if (document.querySelector('.evform .tb-mail')) throw new Error('held mail still there'); if (!document.querySelector('.evform [data-a="attach-mail"]')) throw new Error('no attach button'); __key('M', { ctrlKey: true, shiftKey: true })`,
+    '.cmd input',
+    200,
+  ],
+  ['ev mail new esc again', `__key('Enter')`, '.evform .tb-mail', 300],
   [
     'ev mail new esc close',
     `document.activeElement.blur(); __key('Escape'); if (document.querySelector('.evform')) throw new Error('form open'); if (localStorage.getItem('dude:eventMails') !== __k1) throw new Error('stored on Esc')`,
@@ -1604,7 +1612,7 @@ let step = 'load';
 setTimeout(() => {
   console.error(`smoke: stuck at "${step}"`);
   app.exit(1);
-}, 180e3); // the whole run; a retried open alone waits 5 s
+}, 240e3); // the whole run (the cleanup branch's shorter waits bring it back under 2 minutes); a retried open alone waits 5 s
 
 process.env.ELECTRON_DISABLE_SECURITY_WARNINGS = 'true'; // about running unpackaged, not about the app
 

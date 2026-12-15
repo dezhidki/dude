@@ -22,7 +22,6 @@ import {
   whenText,
   whenToDay,
   withEventMail,
-  withEventMails,
   withoutEventMail,
 } from '../../web/todos.ts';
 
@@ -182,4 +181,3 @@ assert.deepStrictEqual(withEventMail(one, 'e2', m2), { e1: [m1], e2: [m2] }); //
 assert.deepStrictEqual(one, { e1: [m1] }); // not mutated
 assert.deepStrictEqual(withoutEventMail({ e1: [m1, m2] }, 'e1', 'c1'), { e1: [m2] });
 assert.deepStrictEqual(withoutEventMail({ e1: [m1] }, 'e1', 'c1'), {}); // empty list: key gone
-assert.deepStrictEqual(withEventMails({ e1: [m1] }, 'e2', [m1, m2, m1]), { e1: [m1], e2: [m1, m2] }); // a new event's held mails, once each

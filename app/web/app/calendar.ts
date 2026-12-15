@@ -6,7 +6,7 @@ import { onSettled } from 'solid-js';
 import type { Answer, Backend, CalDetail, EventInput, Invite, Ok, Person, Repeat, ShowAs } from '../api.ts';
 import { everyText, isEvery, occurrences, parseEvery, type Series, strayDate, whenText } from '../repeat.ts';
 import { dropsRoom } from '../search.ts';
-import { dayKey, type EventMails, withEventMails } from '../todos.ts';
+import { dayKey, type EventMails } from '../todos.ts';
 import { parseWhen, snapDay } from '../when.ts';
 import { act } from './actions.ts';
 import { isGmail } from './commands.ts';
@@ -297,8 +297,11 @@ export function closeEvent() {
 }
 
 // the mail held on a new event, kept under its id now it has one (dude only: no B.cal*)
-const keepMails = (id: string, f: EventForm) =>
-  f.mails?.length && LS.set('eventMails', withEventMails(LS.get<EventMails>('eventMails', {}), id, f.mails));
+function keepMails(id: string, f: EventForm) {
+  if (f.mails?.length) {
+    LS.set('eventMails', { ...LS.get<EventMails>('eventMails', {}), [id]: f.mails });
+  }
+}
 
 export async function saveEvent() {
   const f = S.eventForm;
