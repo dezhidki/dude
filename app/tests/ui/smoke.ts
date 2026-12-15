@@ -2260,10 +2260,11 @@ async function run() {
   await w.webContents.executeJavaScript(`${HELPERS}; 0`); // 0: a value that can come back
   for (const [name, js, expect, wait = 250] of STEPS) {
     step = name;
-    const reload = js === 'location.reload()' && new Promise((r) => w.webContents.once('did-finish-load', r));
+    const reload =
+      js === 'location.reload()' ? new Promise<void>((r) => w.webContents.once('did-finish-load', () => r())) : null;
     try {
       await w.webContents.executeJavaScript(`(() => { ${js}; })()`);
-      if (reload) {
+      if (reload !== null) {
         await reload;
         await w.webContents.executeJavaScript(`${HELPERS}; 0`); // a new page: the helpers again
       }
