@@ -41,8 +41,7 @@ export function openSettings() {
     leaveCompose();
   }
   if (S.screen === 'thread') {
-    M.threadFrom = null; // a todo's or event's mail closes like any mail: its form is put away, not back beside settings
-    closeThread();
+    closeThread(); // a todo's or event's mail brings its form back, typing and all: it waits out of sight (Pane)
   }
   if (S.screen !== 'settings') {
     M.back = { screen: 'list' };

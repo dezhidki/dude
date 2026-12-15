@@ -19,7 +19,9 @@ export const paneItems = () => [...root.querySelectorAll<HTMLElement>(PANE)];
 export function Pane() {
   return (
     <>
-      {S.todoForm ? (
+      {S.screen === 'settings' ? (
+        <SettingsPane />
+      ) : S.todoForm ? (
         <TodoPane />
       ) : S.screen === 'board' ? (
         <CalSide />
@@ -63,8 +65,6 @@ export function Pane() {
             ) : null}
           </div>
         </aside>
-      ) : S.screen === 'settings' ? (
-        <SettingsPane />
       ) : S.screen === 'compose' ? (
         <aside class="pane contact-pane">
           <div class="contact">
