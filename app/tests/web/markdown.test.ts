@@ -145,8 +145,27 @@ assert.match(
   /see <a href="https:\/\/a.com">https:\/\/a.com<\/a><a href="https:\/\/b.com">x<\/a> now/,
 );
 assert.match(toHtml('nul \u00000\u0000 then [a](https://evil.example)'), /nul 0 then <a /);
-// a quoted line of 288 KB of <https:// with no >: well under a second (a lazy match took 13 s, on every save)
-const t0 = performance.now();
-toHtml(`> ${'<https://'.repeat(32000)}`);
-const ms = performance.now() - t0;
-assert.ok(ms < 500, `${Math.round(ms)} ms`);
+// a bold or strike after the last close is left as typed
+assert.match(toHtml('**a** x **b ~~c~~ ~~d'), /<b>a<\/b> x \*\*b <s>c<\/s> ~~d/);
+// hostile quotes of 200 KB, each well under a second: a draft save renders the quote of the mail you reply to, and
+// a rule that reads on to the end from each [, ** or quote took 2 to 100 s on one (a lazy <https:// match took 13 s)
+const rep = (u: string) => u.repeat(Math.ceil(200_000 / u.length));
+for (const s of [
+  `> ${rep('<https://')}`, // no >
+  `> ${rep('[')}`, // no ]
+  `> ${rep('[a](mailto:')}`, // no )
+  `> ${rep('**a ')}`, // no close
+  `> ${rep('__a ')}`,
+  `> ${rep('~~a ')}`,
+  `> \`\`\`${rep(' ')}!`, // not a fence: spaces, then no name
+  `> - ${rep(' ')}\u2028`, // not a list item: . doesn't take U+2028
+  `> # ${rep(' ')}\u2028`,
+  rep('>'), // quotes nested 200,000 deep
+  ...['\\"', "\\'", '\\`', '/* '].map((u) => `> \`\`\`\n> ${rep(u)}\n> \`\`\``), // code: a string or comment that never closes
+  `> \`\`\`js\n> ${rep('(*')}\n> \`\`\``, // Lezer's error recovery: 64 KB took 32 s
+]) {
+  const t0 = performance.now();
+  toHtml(s);
+  const ms = performance.now() - t0;
+  assert.ok(ms < 500, `${JSON.stringify(s.slice(0, 16))}: ${Math.round(ms)} ms`);
+}
