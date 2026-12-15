@@ -20,6 +20,26 @@ const TEAM = `[...document.querySelectorAll('.cal-chip')].find((c) => c.textCont
 // the week shown isn't today's: Edit Series didn't send it to the series' first date
 const AWAY = `if (document.querySelector('.wk-dh.today')) throw new Error('week went to the first date')`;
 
+// a reply with the file `file` (the file picker stubbed), sent at once (no undo wait)
+const replyWithFile = (n: string, file: string): [string, string, string?, number?][] => [
+  [
+    `${n} attach`,
+    `__run('reply', { text: 'Plan attached.' }); const click = HTMLInputElement.prototype.click; HTMLInputElement.prototype.click = function () { HTMLInputElement.prototype.click = click; const d = new DataTransfer(); d.items.add(new File(['plan'], '${file}', { type: 'text/plain' })); this.files = d.files; this.onchange(); }; __run('attach-files')`,
+    '.cfile',
+    300,
+  ],
+  [
+    `${n} send`,
+    `const set = localStorage.getItem('dude:settings'); localStorage.setItem('dude:settings', JSON.stringify({ ...JSON.parse(set), undoSeconds: 0 })); __run('send'); return new Promise((r) => setTimeout(r, 100)).then(() => { localStorage.setItem('dude:settings', set); if (__toast() !== 'sent.') throw new Error('toast: ' + __toast()); })`,
+    undefined,
+    200,
+  ],
+];
+// the open conversation's file chip by name, clicked
+const FILE = (name: string) =>
+  `[...document.querySelectorAll('.att')].find((a) => a.textContent.includes('${name}')).click()`;
+const ROOM = `[...document.querySelectorAll('.row')].find((r) => r.textContent.includes('Room booking')).click()`;
+
 // [what, js run in the page, a selector that must then be there, ms to wait first]
 const STEPS: [string, string, string?, number?][] = [
   ['sign-in screen', '0', '[data-a="start"]'],
@@ -1462,6 +1482,40 @@ const STEPS: [string, string, string?, number?][] = [
   [
     'cmd intro draft',
     `if (!__S.msgs.some((m) => m.draft)) throw new Error('no draft kept'); return __fails('instant-intro', { target: __S.open.id }, 'reply draft here already. send or discard it first.')`,
+    undefined,
+    0,
+  ],
+  // a file on a reply you sent opens from the server's copy (uid 901 on), which the backend here keeps once
+  // __via says how it comes: in the conversation as Gmail gives it, or from Sent by reply chain as other servers do
+  [
+    'sent file setup',
+    `document.activeElement?.blur(); __key('Escape'); __key('g'); __key('i'); window.__sent = []; window.__file = null; window.__was = { send: __B.send, thread: __B.thread }; const copies = () => __sent.map((m, i) => ({ id: String(901 + i), uid: 901 + i, folder: 'sent', messageId: m.messageId, subject: m.subject, date: Date.now(), from: { name: 'You', address: 'you@example.edu' }, to: [], text: m.text, attachments: m.files.map((f) => ({ filename: f.name, type: f.type, size: f.size })) })); __B.send = (m) => __was.send(m).then((r) => (__sent.push(m), r)); __B.thread = (t, o) => __was.thread(t, o).then((got) => (window.__via === 'thread' ? [...got, ...copies()] : got)); __B.related = async () => (window.__via === 'related' ? copies() : []); __B.attachment = async (folder, uid, name, index, mode) => ((window.__file = { folder, uid, name, mode }), { name })`,
+    '.row',
+    400,
+  ],
+  ['sent file open', ROOM, '.msg', 500],
+  ...replyWithFile('sent file', 'plan-a.txt'),
+  // not on the server yet: the chip says so, and asks nothing of the backend
+  [
+    'sent file not yet',
+    `${FILE('plan-a')}; if (__toast() !== 'not on server yet. try again soon.' || __file) throw new Error('toast: ' + __toast())`,
+    undefined,
+    0,
+  ],
+  // the server has it now: open again, the copy kept from before gives way to the server's
+  ['sent file leave', `window.__via = 'thread'; __key('Escape')`, '.row', 300],
+  ['sent file back', ROOM, '.msg', 500],
+  [
+    'sent file opens',
+    `${FILE('plan-a')}; if (__file?.uid !== 901 || __file.folder !== 'sent') throw new Error('file: ' + JSON.stringify(__file) + ', toast: ' + __toast()); window.__via = 'related'`,
+    undefined,
+    0,
+  ],
+  // the server has it as the send ends: its copy comes in without leaving the conversation
+  ...replyWithFile('sent file again', 'plan-b.txt'),
+  [
+    'sent file opens at once',
+    `${FILE('plan-b')}; if (__file?.uid !== 902 || __file.folder !== 'sent') throw new Error('file: ' + JSON.stringify(__file) + ', toast: ' + __toast()); Object.assign(__B, __was); delete __B.related; delete __B.attachment`,
     undefined,
     0,
   ],
