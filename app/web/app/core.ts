@@ -568,7 +568,8 @@ const [toasts, setToasts] = createSignal<{ msg: ToastMsg }[]>([]);
 
 export { toasts };
 export function toast(msg: ToastMsg, ms = 4000) {
-  if (/SIGNIN_NEEDED/.test(String(msg))) {
+  if (/\bSIGNIN_NEEDED/.test(String(msg))) {
+    // the mail's login (CAL_SIGNIN_NEEDED is the calendar's): the bar says it
     needSignIn();
     return;
   }
