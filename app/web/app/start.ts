@@ -4,7 +4,7 @@
 
 import { onSettled } from 'solid-js';
 import { autoClear } from './commands.ts';
-import { startCompose } from './compose.ts';
+import { leaveCompose, startCompose } from './compose.ts';
 import { B, type Conv, change, DESKTOP, keyOf, LS, M, nameOf, needSignIn, plus, root, S, VIEWS } from './core.ts';
 import { current, load, snapKey, snoozes, splitOf, visible } from './data.ts';
 import { loadContacts } from './people.ts';
@@ -192,6 +192,9 @@ function openNotified(id: string) {
     return;
   }
   change(() => {
+    if (S.screen === 'compose') {
+      leaveCompose(); // the mail being written is kept (C), as / keeps it
+    }
     if (S.screen !== 'list' && S.screen !== 'thread') {
       S.screen = 'list';
     }
