@@ -1588,6 +1588,21 @@ const STEPS: [string, string, string?, number?][] = [
     'draft twin kept',
     `document.activeElement?.blur(); __key('Escape'); return __until(() => __saves.length === 2).then(() => new Promise((r) => setTimeout(r))).then(() => { const D = __demo; Object.assign(D, { thread: __was.thread, attachmentData: __was.data }); delete D.saveDraft; delete D.deleteDraft; if (__dels.includes(77)) throw new Error('deleted 77, the copy holding the second scan.pdf'); })`,
   ],
+  // a crafted mail of 128 KB: Forward shows its quote box within a second, takes a key, and the window doesn't
+  // freeze after (lezer-markdown read it as one paragraph, in one step of 17 s)
+  ['huge forward list', `if (__S.screen === 'thread') __key('Escape')`, '.row', 300],
+  [
+    'huge forward open',
+    `window.__thrH = __demo.thread; __demo.thread = async (t) => { const l = await __thrH(t); return [...l.slice(0, -1), { ...l.at(-1), html: null, text: ']*'.repeat(65536), attachments: [] }]; }; [...document.querySelectorAll('.row')].find((r) => !r.querySelector('.dr')).click()`,
+    '.msg',
+    500,
+  ],
+  ['huge forward', `window.__t0 = performance.now(); __key('f')`, '[data-c="quote"]', 1000],
+  [
+    'huge forward usable',
+    `const shown = performance.now() - __t0, ed = __ed(document.querySelector('[data-c="quote"]')); if (ed.text().length < 131072) throw new Error('quote holds ' + ed.text().length); const t = performance.now(); ed.view.dispatch({ changes: { from: ed.text().length, insert: '.' }, userEvent: 'input.type' }); const key = performance.now() - t; if (shown + key > 1000) throw new Error('quote box after ' + Math.round(shown) + ' ms, a key ' + Math.round(key) + ' ms'); let last = performance.now(), worst = 0; const iv = setInterval(() => { worst = Math.max(worst, performance.now() - last); last = performance.now(); }, 20); return new Promise((r) => setTimeout(r, 1000)).then(() => { clearInterval(iv); if (worst > 500) throw new Error('window froze ' + Math.round(worst) + ' ms after'); })`,
+  ],
+  ['huge forward discard', `__demo.thread = __thrH; __click('[data-a="discard"]')`, '.msg', 300],
   // in Done: Mute keeps a mail done, a plan step's Mark Done does nothing, and E puts it back in the inbox
   ['done view', `document.activeElement?.blur(); __key('Escape'); __key('g'); __key('e')`, '.row', 400],
   ['done view mute', `window.__n = document.querySelectorAll('.row').length; return __cmd('Mute')`, undefined, 400],

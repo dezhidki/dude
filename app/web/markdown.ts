@@ -2,7 +2,7 @@
 // (with simple colouring), > quotes, - / * / 1. lists, # headings, [text](url) and bare links.
 // toHtml() gives email-safe HTML (inline styles only, as mail apps drop <style>). Also loaded by markdown.test.js.
 import { highlightTree, tagHighlighter, tags } from '@lezer/highlight';
-import { langFor } from './langs.ts';
+import { FENCE, langFor } from './langs.ts';
 
 const ESC: Record<string, string> = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' };
 const esc = (s: unknown) => String(s).replace(/[&<>"]/g, (c) => ESC[c] as string);
@@ -145,25 +145,23 @@ const hl = tagHighlighter([
   { tag: [tags.tagName, tags.propertyName, tags.attributeName], class: '#b8262d' },
 ]);
 
-// Lezer's error recovery slows with each token on some broken code: 64 KB of (* in a js block takes 32 s. One
-// toHtml gives Lezer 100 ms in all (4 KB of real code takes 10), and code past that gets highlight(), as
-// CodeMirror's own ensureSyntaxTree stops at a timeout. The step running at 100 ms ends first: when a stack is 2800
-// deep Lezer cuts it in one step, about 300 ms here (200 KB of --= in a ts block takes 350 ms in all).
+// Lezer's error recovery slows with each token on broken code, in short steps: 2 KB of --... in a js block takes
+// 3.6 s, 64 KB of (* 32 s. One toHtml gives Lezer 100 ms in all, checked before each step (4 KB of real code takes
+// 10), and code past that gets highlight(), as CodeMirror's own ensureSyntaxTree stops at a timeout. No step is
+// long: Lezer reads no fence over FENCE (langs.ts).
 let lezerUntil = 0;
 
-// Colours code of a known language with its Lezer parse; other languages get highlight().
+// Colours code of a known language with its Lezer parse; other languages, and a fence over FENCE, get highlight().
 function colour(code: string, info: string, plain = false) {
   if (plain) {
     return esc(code);
   }
   const lang = langFor(info);
-  // lezer-markdown reads a whole paragraph in one step, in time that grows with its square (128 KB of ]* took 25 s,
-  // and no budget stops a step), and nests a level for each > (5000 overflow the stack): md over 2 KB gets highlight()
-  if (!lang || (lang.name === 'markdown' && code.length > 2000)) {
+  if (!lang || code.length > FENCE) {
     return highlight(code);
   }
   const parse = lang.parser.startParse(code);
-  let tree = parse.advance();
+  let tree = null;
   while (!tree) {
     if (performance.now() > lezerUntil) {
       return highlight(code);
@@ -172,10 +170,14 @@ function colour(code: string, info: string, plain = false) {
   }
   let out = '',
     at = 0;
-  highlightTree(tree, hl, (from, to, color) => {
-    out += `${esc(code.slice(at, from))}<span style="color:${color}">${esc(code.slice(from, to))}</span>`;
-    at = to;
-  });
+  try {
+    highlightTree(tree, hl, (from, to, color) => {
+      out += `${esc(code.slice(at, from))}<span style="color:${color}">${esc(code.slice(from, to))}</span>`;
+      at = to;
+    });
+  } catch {
+    return highlight(code); // a tree too deep to walk: a save never fails on what a mail holds
+  }
   return out + esc(code.slice(at));
 }
 

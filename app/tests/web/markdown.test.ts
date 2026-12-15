@@ -147,9 +147,14 @@ assert.match(
 assert.match(toHtml('nul \u00000\u0000 then [a](https://evil.example)'), /nul 0 then <a /);
 // a bold or strike after the last close is left as typed
 assert.match(toHtml('**a** x **b ~~c~~ ~~d'), /<b>a<\/b> x \*\*b <s>c<\/s> ~~d/);
-// hostile quotes of 200 KB, each under a second (3 to 350 ms here): a draft save renders the quote of the mail you
-// reply to, and a rule that reads on to the end from each [, ** or quote took 2 to 360 s on one
-const rep = (u: string) => u.repeat(Math.ceil(200_000 / u.length));
+// Hostile quotes: a draft save renders the quote of the mail you reply to, so each of these is a window frozen
+// (2 s to 6 min) or a save and a send that throw. Every one together renders in under a second, none throws.
+const rep = (u: string, n = 200_000) => u.repeat(Math.ceil(n / u.length)).slice(0, n);
+const q = (s: string, d = 1) => s.replace(/^/gm, `${'>'.repeat(d)} `);
+const f = (lang: string, body: string) => `\`\`\`${lang}\n${body}\n\`\`\``;
+const fences = (k: number, lang: string, body: string) => Array(k).fill(f(lang, body)).join('\n');
+let total = 0;
+const took: string[] = [];
 for (const s of [
   `> ${rep('<https://')}`, // no >
   `> ${rep('[')}`, // no ]
@@ -161,14 +166,27 @@ for (const s of [
   `> - ${rep(' ')}\u2028`, // not a list item: . doesn't take U+2028
   `> # ${rep(' ')}\u2028`,
   rep('>'), // quotes nested 200,000 deep
-  ...['\\"', "\\'", '\\`', '/* '].map((u) => `> \`\`\`\n> ${rep(u)}\n> \`\`\``), // code: a string or comment that never closes
-  `> \`\`\`js\n> ${rep('(*')}\n> \`\`\``, // Lezer's error recovery: 64 KB took 32 s
-  `> \`\`\`ts\n> ${rep('--=')}\n> \`\`\``, // its stack cut: one step of 300 ms every 8 KB, past the 100 ms
-  `> \`\`\`md\n> ${rep(']*')}\n> \`\`\``, // lezer-markdown: one step per paragraph, 128 KB took 25 s
-  `> \`\`\`md\n> ${rep('>')}\n> \`\`\``, // its quotes nested 5000 deep overflowed the stack
+  ...['\\"', "\\'", '\\`', '/* '].map((u) => q(f('', rep(u)))), // code: a string or comment that never closes
+  q(f('js', rep('(*'))), // Lezer's error recovery: 64 KB took 32 s
+  q(fences(100, 'js', rep('--...', 2000))), // 2 KB of it took 3.6 s
+  q(f('ts', rep('--='))), // a stack 2800 deep: Lezer cuts it in one step of 300 ms
+  q(f('js', rep('+'))), // the same, up to 0.9 s
+  q(f('js', rep('-'))),
+  q(f('md', rep(']*'))), // lezer-markdown: one step per paragraph, 128 KB took 25 s
+  q(fences(99, 'md', rep(']*', 2000))),
+  q(`${f('js', rep('+', 9000))}\n${fences(95, 'md', rep(']*', 2000))}`),
+  q(f('md', rep('>'))), // its quotes nested 5000 deep overflowed the stack
+  q(f('md', rep('>', 1990)), 99),
+  q(f('yaml', rep('[', 1000)), 99), // a tree that builds but is too deep to walk under 99 quotes
+  // a yaml tree too deep to build: these threw
+  ...Object.entries({ '[': [700, 1200, 1500], '{': [1700], '[{': [1400], '? ': [2800], '- ': [3800] }).flatMap(
+    ([u, ns]) => ns.map((n) => q(f('yaml', rep(u, n)))),
+  ),
 ]) {
   const t0 = performance.now();
-  toHtml(s);
+  assert.doesNotThrow(() => toHtml(s), JSON.stringify(s.slice(0, 30)));
   const ms = performance.now() - t0;
-  assert.ok(ms < 1000, `${JSON.stringify(s.slice(0, 16))}: ${Math.round(ms)} ms`);
+  total += ms;
+  took.push(`${JSON.stringify(s.slice(0, 16))} ${Math.round(ms)}`);
 }
+assert.ok(total < 1000, `${Math.round(total)} ms in all: ${took.join(', ')}`);

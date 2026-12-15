@@ -11,8 +11,9 @@ import { pythonLanguage } from '@codemirror/lang-python';
 import { rustLanguage } from '@codemirror/lang-rust';
 import { StandardSQL } from '@codemirror/lang-sql';
 import { yamlLanguage } from '@codemirror/lang-yaml';
-import { type Language, StreamLanguage } from '@codemirror/language';
+import { Language, StreamLanguage } from '@codemirror/language';
 import { shell } from '@codemirror/legacy-modes/mode/shell';
+import { type Input, NodeType, Parser, type PartialParse, Tree, type TreeFragment } from '@lezer/common';
 
 const shLanguage = StreamLanguage.define(shell);
 
@@ -49,8 +50,53 @@ const LANGS: Record<string, Language> = {
   markdown: markdownLanguage,
 };
 
+// Lezer reads a fence of at most FENCE characters. On hostile text one parse step can run for seconds, and no time
+// check between steps stops it: lezer-markdown reads a paragraph in one step, in time that grows with its square
+// (128 KB of ]* took 25 s), and Lezer cuts an LR stack 2800 deep in one step (0.3 to 0.9 s). Under 2000
+// characters no stack gets that deep, and no step of 3,000 patterns in 15 languages took over 90 ms.
+const FENCE = 2000;
+
+// A parse that reads at most FENCE characters and never throws: a longer input, or one whose tree is too deep to
+// build (1,200 [ in yaml overflow the stack), comes back as one plain node, so the code shows uncoloured.
+class Capped extends Parser {
+  inner: Parser;
+  constructor(inner: Parser) {
+    super();
+    this.inner = inner;
+  }
+  createParse(input: Input, fragments: readonly TreeFragment[], ranges: readonly { from: number; to: number }[]) {
+    const from = ranges[0].from,
+      to = ranges[ranges.length - 1].to;
+    let parse: PartialParse | null =
+      ranges.reduce((n, r) => n + r.to - r.from, 0) > FENCE ? null : this.inner.createParse(input, fragments, ranges);
+    return {
+      get parsedPos() {
+        return parse ? parse.parsedPos : to;
+      },
+      get stoppedAt() {
+        return parse ? parse.stoppedAt : null;
+      },
+      stopAt: (pos: number) => parse?.stopAt(pos),
+      advance: () => {
+        try {
+          if (parse) {
+            return parse.advance();
+          }
+        } catch {
+          parse = null;
+        }
+        return new Tree(NodeType.none, [], [], to - from);
+      },
+    };
+  }
+}
+const capped = new Map(
+  [...new Set(Object.values(LANGS))].map((l) => [l, new Language(l.data, new Capped(l.parser), [], l.name)]),
+);
+
 function langFor(info: string): Language | null {
-  return Object.hasOwn(LANGS, info.trim().toLowerCase()) ? LANGS[info.trim().toLowerCase()] : null;
+  const k = info.trim().toLowerCase();
+  return Object.hasOwn(LANGS, k) ? (capped.get(LANGS[k]) as Language) : null;
 }
 
-export { langFor };
+export { FENCE, langFor };

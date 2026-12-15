@@ -273,6 +273,19 @@ const toggleMark =
     return true;
   };
 
+// setup's keymap continues lists; no closing tag added to typed HTML, and a pasted URL over a selection makes a link
+const md = markdown({
+  base: markdownLanguage,
+  codeLanguages: langFor,
+  addKeymap: false,
+  htmlTagLanguage: html({ matchClosingTags: false, autoCloseTags: false }),
+  pasteURLAsLink: true,
+  extensions: [
+    { remove: ['SetextHeading', 'IndentedCode'] }, // not sent as a heading or code
+    { props: [styleTags({ 'Link/URL': tags.special(tags.url) })] }, // a link's own URL is dimmed, not link-coloured
+  ],
+});
+
 // What every box has, whatever it holds (editor.test.ts builds a state with it).
 export const setup = [
   history(),
@@ -290,26 +303,19 @@ export const setup = [
     { key: 'Mod-e', run: toggleMark('`') },
     ...standardKeymap.filter((b) => b.key !== 'Enter'),
   ]),
-  // the keymap above continues lists; no closing tag added to typed HTML, and a pasted URL over a selection makes a link
-  markdown({
-    base: markdownLanguage,
-    codeLanguages: langFor,
-    addKeymap: false,
-    htmlTagLanguage: html({ matchClosingTags: false, autoCloseTags: false }),
-    pasteURLAsLink: true,
-    extensions: [
-      { remove: ['SetextHeading', 'IndentedCode'] }, // not sent as a heading or code
-      { props: [styleTags({ 'Link/URL': tags.special(tags.url) })] }, // a link's own URL is dimmed, not link-coloured
-    ],
-  }),
+  md,
   EditorView.lineWrapping,
   syntaxHighlighting(style),
   lines,
 ];
+// lezer-markdown reads a paragraph in one step, in time that grows with its square, and CodeMirror can't stop a step:
+// a crafted mail of 128 KB froze Forward for 7 s, and each key in its quote for 7 more. A box that opens on over 8000
+// characters (a long mail's quote, a draft that holds one) gets no markdown and shows plain: the worst 8000 characters
+// found open in about 0.1 s.
+const plain = setup.filter((e) => e !== md);
 
 export function mountEditor(parent: HTMLElement, o: EdOpts): Ed {
-  const extensions = [
-    setup,
+  const own = [
     o.placeholder ? placeholder(o.placeholder) : [],
     EditorView.contentAttributes.of({ spellcheck: 'true', ...o.attrs }),
     EditorView.updateListener.of((u) => {
@@ -318,7 +324,7 @@ export function mountEditor(parent: HTMLElement, o: EdOpts): Ed {
       }
     }),
   ];
-  const fresh = (doc: string) => EditorState.create({ doc, extensions });
+  const fresh = (doc: string) => EditorState.create({ doc, extensions: [doc.length > 8000 ? plain : setup, own] });
   const view = new EditorView({ state: fresh(o.doc), parent });
   const text = () => view.state.doc.toString();
   const ed: Ed = {

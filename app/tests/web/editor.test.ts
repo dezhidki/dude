@@ -26,6 +26,23 @@ const names = (doc: string) => {
 assert.ok(!names('Hi\n---').includes('SetextHeading2'));
 assert.ok(!names('a\n\n    code').includes('CodeBlock'));
 
+// A code block whose tree is too deep to build (1,200 [ in yaml overflowed the stack) opens and takes keys, uncoloured;
+// so does one long enough for a parse step of 0.75 s (8 KB of + in js). A short one is still coloured.
+for (const doc of [
+  `\`\`\`yaml\n${'['.repeat(1200)}\n\`\`\``,
+  `\`\`\`yaml\n${'['.repeat(1500)}\n\`\`\``,
+  `\`\`\`js\n${'+'.repeat(8192)}\n\`\`\``,
+]) {
+  let state = EditorState.create({ doc, extensions: setup });
+  const t0 = performance.now();
+  for (let i = 0; i < 5; i++) {
+    state = state.update({ changes: { from: doc.length >> 1, insert: 'x' } }).state;
+  }
+  assert.ok(performance.now() - t0 < 500, `${doc.slice(0, 12)}: ${Math.round(performance.now() - t0)} ms for 5 keys`);
+}
+const inner = syntaxTree(EditorState.create({ doc: '```js\nlet a = 1;\n```', extensions: setup })).resolveInner(10, 1);
+assert.strictEqual(inner.name, 'VariableDefinition');
+
 // CR and CRLF from outside become \n
 assert.strictEqual(nl('a\r\nb\rc\n'), 'a\nb\nc\n');
 
