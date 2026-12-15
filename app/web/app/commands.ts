@@ -1,107 +1,24 @@
 // ---------- commands ----------
+// The command table: each screen's commands (commands/*.ts) in one list, found by id; the palette's order of them;
+// and runCommand, which runs one with inputs, as a plan step does.
 
 import { schema, schemaError, type Values, valuesError } from '../inputs.ts';
-import { undo } from './actions.ts';
+import { APP } from './commands/app.ts';
 import { CALENDAR } from './commands/calendar.ts';
-import { type Command, table } from './commands/command.ts';
+import type { Command } from './commands/command.ts';
 import { COMPOSE } from './commands/compose.ts';
 import { MAIL } from './commands/mail.ts';
 import { TODO } from './commands/todo.ts';
-import { B, change, DESKTOP, MOD, S, setBackend, setTheme, toast } from './core.ts';
-import { render, renderLayer } from './render.tsx';
-import { openSettings, SET, setSetting } from './settings.tsx';
+import { B, change, DESKTOP, S } from './core.ts';
 
-const TABLE = table([
-  { id: 'undo', t: 'Undo', k: ['Z'], run: () => undo() },
-  {
-    id: 'switch-theme',
-    t: 'Switch Theme',
-    a: ['dark', 'light', 'carbon', 'appearance'],
-    run: () => setTheme(!document.documentElement.classList.contains('carbon')),
-  },
-  {
-    id: 'settings',
-    t: 'Settings',
-    k: [MOD, ','],
-    a: ['preferences', 'signature', 'signatures', 'undo send', 'theme'],
-    run: () => openSettings(),
-  },
-  {
-    id: 'theme-carbon',
-    t: 'Set Theme: Carbon',
-    a: ['dark theme', 'dark mode'],
-    run: () => setTheme(true),
-  },
-  {
-    id: 'theme-light',
-    t: 'Set Theme: Light',
-    a: ['light theme', 'light mode', 'snow'],
-    run: () => setTheme(false),
-  },
-  ...(
-    [
-      ['important', 'Important Only'],
-      ['all', 'All Mail'],
-      ['off', 'Off'],
-    ] as const
-  ).map(([v, l]) => ({
-    id: `notifications-${v}`,
-    t: `Notifications: ${l}`,
-    a: ['notification settings', 'alerts'],
-    when: () => (SET().notify || 'important') !== v,
-    run: () => {
-      setSetting('notify', v);
-      toast(`notifications ${v}.`);
-    },
-  })),
-  {
-    id: 'keyboard-shortcuts',
-    t: 'Keyboard Shortcuts',
-    k: ['?'],
-    a: ['help', 'keys'],
-    run: () => {
-      S.overlay = { kind: 'keys' };
-      renderLayer();
-    },
-  },
-  {
-    id: 'sign-out',
-    t: 'Sign Out',
-    a: ['logout', 'account'],
-    when: () => !B.demo,
-    run: async () => {
-      await B.signOut(S.account?.email ?? '');
-      change(() => {
-        S.account = null;
-        S.screen = 'signin';
-        S.more = false;
-        render();
-      });
-    },
-  },
-  {
-    id: 'leave-demo',
-    t: 'Leave Demo',
-    when: () => !!B.demo,
-    run: () => {
-      if (window.mail) {
-        setBackend(window.mail);
-      }
-      S.account = null;
-      S.screen = 'signin';
-      S.more = false;
-      render();
-    },
-  },
-]);
-export const COMMANDS: readonly Command[] = [...TABLE, ...MAIL, ...COMPOSE, ...TODO, ...CALENDAR];
+export const COMMANDS: readonly Command[] = [...MAIL, ...COMPOSE, ...CALENDAR, ...TODO, ...APP];
 type OwnId<C> = C extends { id: infer I } ? (string extends I ? never : I) : never;
 export type CommandId = OwnId<
-  | (typeof TABLE)[number]
   | (typeof MAIL)[number]
   | (typeof COMPOSE)[number]
-  | (typeof TODO)[number]
   | (typeof CALENDAR)[number]
+  | (typeof TODO)[number]
+  | (typeof APP)[number]
 >;
 export const command = (id: CommandId) => COMMANDS.find((c) => c.id === id) as Command;
 

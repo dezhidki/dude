@@ -254,7 +254,7 @@ export type Undo =
   | { todos: Todo[] };
 
 // The mail engine: the desktop's (over IPC, which copies what it's given: snapshot() turns the store's
-// objects back into plain ones) or the demo's. commands.ts and events.ts switch it.
+// objects back into plain ones) or the demo's. commands/app.ts and events.ts switch it.
 const bridge = (m: Mail): Backend =>
   Object.fromEntries(
     Object.entries(m).map(([k, f]: [string, (...a: unknown[]) => unknown]) => [
