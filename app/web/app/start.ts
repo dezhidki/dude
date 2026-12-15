@@ -10,7 +10,7 @@ import { current, load, snapKey, snoozes, splitOf, visible } from './data.ts';
 import { loadContacts } from './people.ts';
 import { render } from './render.tsx';
 import { SET } from './settings.tsx';
-import { openThread, tidyDrafts } from './thread.ts';
+import { openThread, takeServerCopies, tidyDrafts } from './thread.ts';
 
 const seenMail = new Set();
 let pollReady = false;
@@ -133,6 +133,7 @@ async function checkThread() {
     if (S.open !== t) {
       return;
     }
+    change(() => takeServerCopies(t, got)); // a mail you sent from here, on the server now
     for (let i = got.length - 1; i >= 0; i--) {
       if (got[i].draft) {
         got.splice(i, 1);

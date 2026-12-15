@@ -87,17 +87,18 @@ export async function openThread(t0: Conv | undefined, plain = false) {
     }
   }
   if (got) {
+    const fresh = got;
     if (early && S.open === t) {
       // already showing: only redraw if the server knows more than we did
+      change(() => takeServerCopies(t, fresh));
       const ids = new Set(S.msgs.map((m) => m.messageId || m.id));
-      if (got.every((m) => ids.has(m.messageId || m.id))) {
+      if (fresh.every((m) => ids.has(m.messageId || m.id))) {
         return mergeRelated(t);
       }
     }
     if (S.open !== t) {
       return;
     }
-    const fresh = got;
     change(() => {
       const have = new Set(fresh.map((m) => m.messageId).filter(Boolean));
       const extra = (M.sentIn[keyOf(t)] || []).filter((m) => !have.has(m.messageId));
@@ -187,7 +188,33 @@ async function mergeRelated(t: Conv) {
   }
   change(() => mergeIn(t, more));
 }
+
+/** after a send from here: the server's copy of it, if the server has it yet, takes its place */
+export async function refetchSent(t: Conv) {
+  if (S.open !== t) {
+    return;
+  }
+  const got = await B.thread(t, { peek: true }).catch((): Msg[] => []); // Gmail's: the conversation comes whole
+  if (S.open === t) {
+    change(() => takeServerCopies(t, got));
+  }
+  return mergeRelated(t); // other servers': from Sent
+}
+
+/** a mail you sent, shown from here before the server had it, gives way to the server's copy (same
+ * Message-ID, with a uid): its files open from there. In place, so what's open and in focus stays */
+export function takeServerCopies(t: Conv, got: Msg[]) {
+  S.msgs.forEach((m, i) => {
+    const copy = !m.uid && m.messageId && got.find((x) => x.uid && x.messageId === m.messageId);
+    if (copy) {
+      S.msgs[i] = copy;
+      M.tcache.set(t.id, S.msgs);
+    }
+  });
+}
+
 function mergeIn(t: Conv, more: Mail1[]) {
+  takeServerCopies(t, more);
   const have = new Set(S.msgs.map((m) => m.messageId).filter(Boolean));
   const localUid = (S.composer && S.open === t && S.composer.draftUid) || S.replyDrafts.get(keyOf(t))?.draftUid;
   const add = more.filter(

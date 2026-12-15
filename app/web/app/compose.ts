@@ -34,7 +34,7 @@ import {
 import { learnMyName, snoozes, visible } from './data.ts';
 import { openCmd, render, renderLayer } from './render.tsx';
 import { SET, sigBlock } from './settings.tsx';
-import { closeThread, lastRealIndex } from './thread.ts';
+import { closeThread, lastRealIndex, refetchSent } from './thread.ts';
 
 export const meAddr = () => (S.account?.email || '').toLowerCase();
 
@@ -467,6 +467,9 @@ export function sendComposer(done?: boolean) {
             render();
           }
         });
+        if (inThread) {
+          void refetchSent(inThread);
+        }
       }
       toast('sent.');
       if (draft.draftUid && B.deleteDraft) {

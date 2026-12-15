@@ -636,8 +636,12 @@ export async function openFile(
   index: number,
   mode: 'open' | 'save',
 ) {
-  if (!B.attachment || !folder || !uid) {
+  if (!B.attachment) {
     toast('demo. no real file.');
+    return;
+  }
+  if (!folder || !uid) {
+    toast('not on server yet. try again soon.'); // a mail you sent, shown from here until the server's copy comes
     return;
   }
   if (mode === 'open' && B.attachmentData && previewable(name, '')) {
