@@ -1846,6 +1846,63 @@ const STEPS: [string, string, string?, number?][] = [
     undefined,
     0,
   ],
+  // a forward on a conversation that keeps a reply, then left: the reply stays its draft and C brings back the
+  // forward. Drafts can't be reached (offline), so a draft dude lets go of is gone
+  ['forward over reply', `__B.saveDraft = () => Promise.reject(new Error('offline')); ${ROOM}`, '.msg', 500],
+  ['forward over reply write', `__run('reply', { text: 'Plan B.', target: __S.msgs[0].id })`, '[data-c="text"]', 300],
+  ['forward over reply leave', `document.activeElement?.blur(); __key('Escape')`, '.row', 300],
+  ['forward over reply back', ROOM, '.draftrow', 500],
+  [
+    'forward over reply forward',
+    `__run('forward', { to: ['a@b.c'], text: 'See this.', target: __S.msgs[0].id })`,
+    '[data-c="text"]',
+    300,
+  ],
+  [
+    'forward over reply left',
+    `document.activeElement?.blur(); __key('Escape'); if (__toast() !== 'draft kept. C resume.') throw new Error('toast: ' + __toast())`,
+    '.row',
+    300,
+  ],
+  ['forward over reply row', ROOM, '.draftrow', 500],
+  [
+    'forward over reply kept',
+    `const d = [...document.querySelectorAll('.draftrow')].map((r) => r.textContent); document.activeElement?.blur(); __key('c'); if (d.length !== 1 || !d[0].includes('Plan B.')) throw new Error('draft rows: ' + d)`,
+    '[data-c="text"]',
+    300,
+  ],
+  [
+    'forward over reply forward back',
+    `const v = __val('[data-c="text"]'), m = __S.composer.mode; __key('D', { ctrlKey: true, shiftKey: true }); if (!v.startsWith('See this.') || m !== 'forward') throw new Error(m + ': ' + v)`,
+    '.draftrow',
+    300,
+  ],
+  // a forward sent from there: the reply stays its draft
+  [
+    'forward sent over reply',
+    `__run('forward', { to: ['a@b.c'], text: 'See this.', target: __S.msgs[0].id })`,
+    '[data-c="text"]',
+    300,
+  ],
+  [
+    'forward sent over reply send',
+    `const set = localStorage.getItem('dude:settings'); localStorage.setItem('dude:settings', JSON.stringify({ ...JSON.parse(set), undoSeconds: 0 })); __run('send'); return new Promise((r) => setTimeout(r, 100)).then(() => { localStorage.setItem('dude:settings', set); if (__toast() !== 'sent.') throw new Error('toast: ' + __toast()); document.activeElement?.blur(); __key('Escape'); })`,
+    '.row',
+    300,
+  ],
+  ['forward sent over reply back', ROOM, '.draftrow', 500],
+  [
+    'forward sent over reply kept',
+    `const d = [...document.querySelectorAll('.draftrow')].map((r) => r.textContent); document.activeElement?.blur(); __key('r'); if (d.length !== 1 || !d[0].includes('Plan B.')) throw new Error('draft rows: ' + d)`,
+    '[data-c="text"]',
+    300,
+  ],
+  [
+    'forward sent over reply clean',
+    `const v = __val('[data-c="text"]'); __key('D', { ctrlKey: true, shiftKey: true }); delete __B.saveDraft; if (!v.startsWith('Plan B.')) throw new Error('reply: ' + v)`,
+    undefined,
+    300,
+  ],
 ];
 
 const HELPERS = `
