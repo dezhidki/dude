@@ -8,6 +8,18 @@ import { B, type Conv, change, keyOf, LS, M, now, S, type Split, toast } from '.
 import { render } from './render.tsx';
 
 export const snoozes = () => LS.get<Record<string, number>>('snooze', {});
+/** reminders at `until` for these conversations; null: their reminders go */
+export function setSnoozes(keys: string[], until: number | null) {
+  const sn = snoozes();
+  for (const k of keys) {
+    if (until === null) {
+      delete sn[k];
+    } else {
+      sn[k] = until;
+    }
+  }
+  LS.set('snooze', sn);
+}
 /** a test for many conversations: waiting on a reminder at that time */
 export const snoozed = () => {
   const at = now(),

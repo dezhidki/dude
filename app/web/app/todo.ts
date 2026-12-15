@@ -52,13 +52,13 @@ export function labels(): Label[] {
   return normLabels(LS.get('todo:labels', []));
 }
 
-/** keeps the todos; Z brings back the ones before, unless not undoable. A change ends the last one's arrival. */
-function setTodos(next: Todo[], undoable = true) {
+/** keeps the todos; Z brings back the ones before. A change ends the last one's arrival; Z itself (not undoable) doesn't. */
+export function setTodos(next: Todo[], undoable = true) {
   if (undoable) {
     M.undo.push({ todos: todos() });
     M.undo.splice(0, M.undo.length - 50); // the last 50 steps: the tray app runs for days
+    S.todoFresh = null;
   }
-  S.todoFresh = null;
   LS.set('todos', next);
 }
 

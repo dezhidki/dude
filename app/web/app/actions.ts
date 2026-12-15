@@ -9,6 +9,7 @@ import { allSplits, current, load, readIndex, visible } from './data.ts';
 import { searchSuggest } from './people.ts';
 import { render } from './render.tsx';
 import { closeThread, step } from './thread.ts';
+import { setTodos } from './todo.ts';
 
 const INVERSE: Partial<Record<Action, Action>> = {
   move: 'undone',
@@ -135,7 +136,7 @@ export async function undo() {
     return unRemind(u.snooze);
   }
   if ('todos' in u) {
-    LS.set('todos', u.todos);
+    setTodos(u.todos, false);
     toast('undone.');
     return render();
   }

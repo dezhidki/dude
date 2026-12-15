@@ -29,7 +29,7 @@ import {
   type Scheduled,
   toast,
 } from './core.ts';
-import { learnMyName, snoozes, visible } from './data.ts';
+import { learnMyName, setSnoozes, visible } from './data.ts';
 import { openCmd, render, renderLayer } from './render.tsx';
 import { SET, sigBlock } from './settings.tsx';
 import { closeThread, lastRealIndex } from './thread.ts';
@@ -617,11 +617,7 @@ export function remind(until: number, list = targets()) {
   if (!list.length) {
     return;
   }
-  const sn = snoozes();
-  list.forEach((t) => {
-    sn[keyOf(t)] = until;
-  });
-  LS.set('snooze', sn);
+  setSnoozes(list.map(keyOf), until);
   M.undo.push({ snooze: list.map(keyOf) });
   S.overlay = null;
   if (S.screen === 'thread') {

@@ -102,7 +102,7 @@ import {
   toast,
   VIEWS,
 } from './core.ts';
-import { addSplit, current, customSplits, load, removeSplit, snoozes, visible } from './data.ts';
+import { addSplit, current, customSplits, load, removeSplit, setSnoozes, snoozes, visible } from './data.ts';
 import { openCmd, openMenu, render, renderLayer } from './render.tsx';
 import { openSettings, SET, setSetting, sigBlock } from './settings.tsx';
 import {
@@ -1948,11 +1948,7 @@ async function fileTo(list: Conv[], name: string, mode: 'move' | 'copy') {
 
 /** the reminders with these keys dropped, so they show in the inbox again */
 export function unRemind(keys: string[]) {
-  const sn = snoozes();
-  keys.forEach((k) => {
-    delete sn[k];
-  });
-  LS.set('snooze', sn);
+  setSnoozes(keys, null);
   toast('remind gone.');
   return load(S.view, true);
 }
