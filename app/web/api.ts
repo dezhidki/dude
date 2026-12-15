@@ -308,7 +308,8 @@ export interface Mail {
   send(msg: OutMsg): Promise<Ok>;
   invite(ev: EventInput): Promise<Ok>;
   saveDraft(msg: OutMsg): Promise<{ uid: number | null }>;
-  deleteDraft(uid: number): Promise<void>;
+  /** key: every other copy of that draft too */
+  deleteDraft(uid: number | null, key?: string): Promise<void>;
   folders(): Promise<Folder[]>;
   folderCreate(path: string): Promise<Folder>;
   calStatus(): Promise<{ connected: boolean; canConnect: boolean }>;

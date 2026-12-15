@@ -66,7 +66,8 @@ export interface Composer {
   text: string;
   inReplyTo?: string;
   references?: string;
-  messageId?: string;
+  /** in the Message-ID of each of its saves in Drafts: a copy with it and another uid is an older one */
+  draftKey?: string;
   quoteOf?: Msg;
   /** the quoted text, a box you can edit; what is in it goes out */
   quote?: string;

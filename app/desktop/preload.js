@@ -33,7 +33,7 @@ contextBridge.exposeInMainWorld(
     send: (msg) => call('send', msg),
     invite: (ev) => call('invite', ev),
     saveDraft: (msg) => call('saveDraft', msg),
-    deleteDraft: (uid) => call('deleteDraft', uid),
+    deleteDraft: (uid, key) => call('deleteDraft', uid, key),
     folders: () => call('folders'),
     folderCreate: (p) => call('folderCreate', p),
     calStatus: () => call('calStatus'),

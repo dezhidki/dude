@@ -4,7 +4,7 @@ import { onSettled } from 'solid-js';
 import type { Msg } from '../api.ts';
 import { errText, fullStop } from '../errors.ts';
 import { keptList, rtaOf } from '../reply.ts';
-import { blankDraft, focusComposer, meAddr, scheduled, stashReply } from './compose.ts';
+import { blankDraft, draftKeyOf, focusComposer, meAddr, scheduled, stashReply } from './compose.ts';
 import {
   addrList,
   B,
@@ -157,8 +157,10 @@ export function tidyDrafts(t: Conv, list: Mail1[]): Mail1[] {
   if (composing) {
     return real;
   }
-  const held = new Set([S.composer, S.replyDrafts.get(keyOf(t)), ...M.drafts].map((c) => c?.draftUid).filter(Boolean));
-  const drafts = list.filter((m) => m.draft && (m.local || !held.has(m.uid)));
+  const held = new Set(
+    [S.composer, S.replyDrafts.get(keyOf(t)), ...M.drafts].flatMap((c) => [c?.draftUid, c?.draftKey]).filter(Boolean),
+  );
+  const drafts = list.filter((m) => m.draft && (m.local || !(held.has(m.uid) || held.has(draftKeyOf(m.messageId)))));
   drafts.sort((a, b) => (b.local ? 1 : 0) - (a.local ? 1 : 0) || b.date - a.date);
   const keep = drafts[0];
   return keep ? [...real, keep] : real;
@@ -267,7 +269,8 @@ async function openServerDraft(t: Conv) {
     M.back = { screen: 'list' };
     change(() => {
       // a draft dude holds already (C's, or a conversation's) opens as itself, not as a second copy of it
-      const mine = (c: Composer) => !!m.uid && c.draftUid === m.uid,
+      const mine = (c: Composer) =>
+          (!!m.uid && c.draftUid === m.uid) || (!!c.draftKey && c.draftKey === draftKeyOf(m.messageId)),
         i = M.drafts.findIndex(mine),
         kept = [...S.replyDrafts].find(([, c]) => mine(c));
       if (kept) {
@@ -284,6 +287,7 @@ async function openServerDraft(t: Conv) {
           inReplyTo: m.inReplyTo,
           references: m.references,
           draftUid: m.uid,
+          draftKey: draftKeyOf(m.messageId),
           rta: rtaOf(m, meAddr()),
           list: keptList(meAddr(), addrList(m.to), addrList(m.replyTo)),
         };

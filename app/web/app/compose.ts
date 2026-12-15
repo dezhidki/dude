@@ -161,6 +161,11 @@ export const blankDraft = (c: Composer | null | undefined) =>
   );
 
 // Drafts are saved in the mailbox's Drafts folder a moment after you stop typing.
+// Each save has a Message-ID of its own (Gmail would merge a save into an older copy of one Message-ID), with the draft's key in it.
+const newMessageId = (kind: string) =>
+  `<dude.${kind}${Date.now().toString(36)}.${Math.random().toString(36).slice(2, 10)}@${meAddr().split('@')[1] || 'dude.local'}>`;
+/** the draft key in a saved copy's Message-ID */
+export const draftKeyOf = (id?: string) => /^<dude\.draft\.(\w+)\./.exec(id || '')?.[1];
 let draftTimer: ReturnType<typeof setTimeout> | undefined;
 
 export function scheduleDraftSave() {
@@ -185,6 +190,7 @@ async function saveDraftNow(c: Composer | null) {
   change(() => {
     c.saving = true;
     c.savedAt = Date.now();
+    c.draftKey ||= Math.random().toString(36).slice(2, 10);
   });
   try {
     const r = await B.saveDraft({
@@ -197,13 +203,12 @@ async function saveDraftNow(c: Composer | null) {
       inReplyTo: c.inReplyTo,
       references: c.references,
       fromName: S.account?.name || '',
+      messageId: newMessageId(`draft.${c.draftKey}.`),
       replaceUid: c.draftUid,
     });
     change(() => {
       if (c.sent || c.discarded) {
-        if (r?.uid) {
-          B.deleteDraft?.(r.uid).catch(() => {});
-        }
+        dropCopies(c, r?.uid);
       } else if (r?.uid) {
         c.draftUid = r.uid;
       }
@@ -230,10 +235,15 @@ function discardDraft(c: Composer | null) {
   }
   c.discarded = true;
   clearTimeout(draftTimer);
-  if (c.draftUid && B.deleteDraft) {
-    B.deleteDraft(c.draftUid).catch(() => {});
-  }
+  dropCopies(c);
   unkeep(c);
+}
+
+/** c's saved copies leave Drafts: uid's, and every older one with its key */
+function dropCopies(c: Composer, uid = c.draftUid) {
+  if (B.deleteDraft && (uid || c.draftKey)) {
+    B.deleteDraft(uid || null, c.draftKey).catch(() => {});
+  }
 }
 
 /** the open conversation stops keeping c as its draft. Only c: a reply kept there stays through a forward's send or discard */
@@ -289,6 +299,7 @@ export function resumeDraft(i: number) {
     inReplyTo: m.inReplyTo,
     references: m.references,
     draftUid: m.uid,
+    draftKey: draftKeyOf(m.messageId),
     rta: rtaOf(m, meAddr()),
     list: keptList(meAddr(), addrList(m.to), addrList(m.replyTo)),
   };
@@ -391,8 +402,7 @@ export function sendComposer(done?: boolean) {
     toast('files still coming. wait.');
     return;
   }
-  const domain = meAddr().split('@')[1] || 'dude.local';
-  const messageId = `<dude.${Date.now().toString(36)}.${Math.random().toString(36).slice(2, 10)}@${domain}>`;
+  const messageId = newMessageId('');
   learnMyName(S.msgs.map((m) => ({ from: m.from, to: [...(m.to || []), ...(m.cc || [])] })));
   const out = outgoing(c);
   const msg: OutMsg = {
@@ -499,9 +509,7 @@ export function sendComposer(done?: boolean) {
         }
       }
       toast('sent.');
-      if (draft.draftUid && B.deleteDraft) {
-        B.deleteDraft(draft.draftUid).catch(() => {});
-      }
+      dropCopies(draft);
     } catch (e) {
       const why = errText(e),
         login = /SIGNIN_NEEDED/.test(why); // toast() would say nothing but the bar: this toast says where the mail went
