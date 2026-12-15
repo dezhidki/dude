@@ -63,6 +63,35 @@ const marked = { c: { noAccount: true } };
 assert.deepStrictEqual(sortKept<C>([marked, plain], [], null, null).back, [plain, { ...marked, why: 'sched' }]);
 console.log('sort kept ok');
 
+// What the Drafts list tells the start: the uids and draft keys in it, and the newest copy of each key, the one a save
+// replaces. A row is a conversation: every copy in it counts, not only its first and newest
+const { inDrafts } = await import('../../web/draft.ts');
+const mid = (k: string, n: number) => `<dude.draft.${k}.${n}.r@x.y>`;
+const seen = inDrafts([
+  {
+    uid: 3,
+    uids: [3, 7, 5],
+    mids: [mid('ka', 1), mid('kb', 2), mid('ka', 3)],
+    messageId: mid('ka', 1),
+    key: mid('ka', 3),
+  },
+  { uid: 9, messageId: mid('kc', 4), key: mid('kc', 4) }, // a backend that gives no mids
+  { uid: 11 }, // not dude's
+]);
+assert.deepStrictEqual(
+  [...seen.uidOf],
+  [
+    ['ka', 5],
+    ['kb', 7],
+    ['kc', 9],
+  ],
+);
+assert.ok(seen.drafts?.has('kb') && seen.drafts.has(5) && seen.drafts.has(11) && !seen.drafts.has(undefined));
+// a full list (the desktop gives a folder's newest 200) may lack older copies: it can't tell one went
+const full = inDrafts([...Array.from({ length: 199 }, (_, i) => ({ uid: i + 1 })), { uid: 300, uids: [300, 301] }]);
+assert.deepStrictEqual([full.drafts, inDrafts(null).drafts], [null, null]);
+console.log('in drafts ok');
+
 // What the start says of them: the most pressing reason, how many, and files left out
 const { keptSaid } = await import('../../web/draft.ts');
 assert.strictEqual(keptSaid([plain]), 'draft kept. ');
@@ -70,6 +99,8 @@ assert.strictEqual(keptSaid([plain, plain]), '2 kept. ');
 assert.strictEqual(keptSaid([quit]), 'not sent: you quit before it went. ');
 assert.strictEqual(keptSaid([plain, byKey]), 'not sent: you signed out before it went. 2 kept. ');
 assert.strictEqual(keptSaid([sched]), 'old scheduled mail not sent. kept as draft. ');
+assert.strictEqual(keptSaid([sched, sched]), '2 old scheduled mails not sent. kept as drafts. ');
+assert.strictEqual(keptSaid([plain, sched]), 'old scheduled mail not sent. kept as draft. 2 kept. ');
 assert.strictEqual(keptSaid([{ ...cut, why: 'fail' }]), 'not sent: failed after you signed out. ');
 assert.strictEqual(keptSaid([{ ...cut, why: 'maybe' }, quit]), 'maybe not sent. check Sent. 2 kept. ');
 assert.strictEqual(

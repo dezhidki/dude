@@ -26,6 +26,15 @@ const g = group(msgs, 'INBOX');
 const sizes = g.map((t) => t.count).sort();
 assert.deepStrictEqual(sizes, [1, 2, 3], JSON.stringify(g.map((t) => t.uids)));
 assert.ok(g.every((t) => !('chain' in t)));
+// every message's Message-ID, in the order of its uids: the start finds a kept mail's copy in Drafts by any of them
+const three = g.find((t) => t.count === 3);
+assert.deepStrictEqual(
+  [three?.uids, three?.mids],
+  [
+    [1, 2, 3],
+    ['<a@x>', '<b@x>', '<c@x>'],
+  ],
+);
 
 assert.strictEqual(
   g

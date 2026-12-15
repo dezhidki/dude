@@ -2337,6 +2337,35 @@ const STEPS: [string, string, string?, number?][] = [
     '.row',
     0,
   ],
+  // sign out and back in while two sends are on the wire: neither comes back for C, and nothing says it may not have
+  // gone. Then one lands and says sent., and the other fails and comes back for C, with word why, as on any send
+  [
+    'wire back',
+    `window.__me = __S.account.email; window.__held = []; window.__send3 = __B.send; __B.send = (m) => new Promise((ok, no) => __held.push({ s: m.subject, ok, no })); __run('compose', { to: ['maya.lindqvist@example.edu'], subject: 'Mail Y', text: 'Mail Y.' }); ${SEND_0}; __run('compose', { to: ['maya.lindqvist@example.edu'], subject: 'Mail Z', text: 'Mail Z.' }); ${SEND_0}; return __until(() => __held.length === 2).then(() => { window.__said = []; window.__sayObs = new MutationObserver((ms) => ms.forEach((m) => __said.push(...m.addedNodes))); __sayObs.observe(document.getElementById('toast'), { childList: true }); return __run('sign-out'); }).then(() => ${DEMO_IN}).then(() => __until(() => __S.account?.email === __me && !!document.querySelector('.row'))).then(() => new Promise((r) => setTimeout(r, 300))).then(() => { document.activeElement?.blur(); __key('c'); const v = __val('[data-c="subject"]'), said = __said.map((n) => n.textContent).filter((t) => /not sent|kept/.test(t)); __key('Escape'); if (v || said.length) throw new Error('offered while on the wire: ' + [v, ...said]); })`,
+    '.row',
+    0,
+  ],
+  [
+    'wire back lands',
+    `__held.find((x) => x.s === 'Mail Y').ok(); return __until(() => __toast() === 'sent.').then(() => { __held.find((x) => x.s === 'Mail Z').no(new Error('no network')); return __until(() => __toast() === 'not sent: no network. draft kept. C resume.'); }).then(() => { __sayObs.disconnect(); __B.send = __send3; document.activeElement?.blur(); __key('c'); const v = __val('[data-c="text"]') || ''; __key('D', { ctrlKey: true, shiftKey: true }); if (!v.startsWith('Mail Z.')) throw new Error('C gave: ' + v); const left = localStorage.getItem('dude:outbox:' + __me); if (left) throw new Error('outbox: ' + left); })`,
+    '.row',
+    0,
+  ],
+  // a mail open at the quit: the quit's save lands, but its uid never reaches the page. The next start's save replaces
+  // that copy, so Drafts holds the mail once
+  [
+    'dup write',
+    `localStorage.removeItem('smoke:drafts'); window.__saves = 0; window.__dd = () => JSON.parse(localStorage.getItem('smoke:drafts') || '{}'); __B.saveDraft = async (m) => { __saves++; const d = __dd(), u = Math.max(800, ...Object.keys(d).map(Number)) + 1; d[u] = { subject: m.subject, messageId: m.messageId }; if (m.replaceUid) delete d[m.replaceUid]; localStorage.setItem('smoke:drafts', JSON.stringify(d)); return { uid: u }; }; __B.deleteDraft = async (u, k) => { const d = __dd(); for (const x of Object.keys(d)) if (+x === u || (k && d[x].messageId.includes('.' + k + '.'))) delete d[x]; localStorage.setItem('smoke:drafts', JSON.stringify(d)); }; window.__list1 = __B.list; __B.list = (v) => (v === 'drafts' ? Promise.resolve(Object.entries(__dd()).map(([u, m]) => ({ id: 'dr' + u, uid: +u, uids: [+u], folder: 'drafts', subject: m.subject, messageId: m.messageId, key: m.messageId, from: { name: 'Me', address: 'me@x.y' }, to: [], snippet: '', date: Date.now(), unread: false, count: 1 }))) : __list1.call(__B, v)); __run('compose', { to: ['maya.lindqvist@example.edu'], subject: 'Mail D', text: 'Mail D.' }); __key('Escape'); return __until(() => Object.keys(__dd()).length === 1).then(() => new Promise((r) => setTimeout(r))).then(() => { document.activeElement?.blur(); __key('c'); return __until(() => __val('[data-c="text"]')?.startsWith('Mail D.')); })`,
+    undefined,
+    0,
+  ],
+  ['dup gone', 'location.reload()', undefined, 0],
+  [
+    'dup back',
+    `window.__saves = 0; window.__dd = () => JSON.parse(localStorage.getItem('smoke:drafts') || '{}'); __B.saveDraft = async (m) => { __saves++; const d = __dd(), u = Math.max(800, ...Object.keys(d).map(Number)) + 1; d[u] = { subject: m.subject, messageId: m.messageId }; if (m.replaceUid) delete d[m.replaceUid]; localStorage.setItem('smoke:drafts', JSON.stringify(d)); return { uid: u }; }; __B.deleteDraft = async (u, k) => { const d = __dd(); for (const x of Object.keys(d)) if (+x === u || (k && d[x].messageId.includes('.' + k + '.'))) delete d[x]; localStorage.setItem('smoke:drafts', JSON.stringify(d)); }; window.__list1 = __B.list; __B.list = (v) => (v === 'drafts' ? Promise.resolve(Object.entries(__dd()).map(([u, m]) => ({ id: 'dr' + u, uid: +u, uids: [+u], folder: 'drafts', subject: m.subject, messageId: m.messageId, key: m.messageId, from: { name: 'Me', address: 'me@x.y' }, to: [], snippet: '', date: Date.now(), unread: false, count: 1 }))) : __list1.call(__B, v)); return ${DEMO_IN}.then(() => __until(() => __toast() === 'draft kept. C resume.' && __saves > 0)).then(() => new Promise((r) => setTimeout(r, 50))).then(() => { const d = Object.entries(__dd()); if (d.length !== 1) throw new Error('copies in Drafts: ' + d.map(([u, m]) => u + ' ' + m.subject)); document.activeElement?.blur(); __key('c'); const v = __val('[data-c="text"]') || ''; __key('D', { ctrlKey: true, shiftKey: true }); if (!v.startsWith('Mail D.')) throw new Error('C gave: ' + v); })`,
+    '.row',
+    0,
+  ],
 ];
 
 const HELPERS = `
