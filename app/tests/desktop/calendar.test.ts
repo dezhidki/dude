@@ -10,13 +10,6 @@ import { fakeModules } from './fake-modules.ts';
 
 fakeModules({ './oauth.ts': "export const freshToken = async () => 't';" }); // no Electron here
 const {
-  parseEws,
-  parseMeeting,
-  soap,
-  ewsZone,
-  ewsZoneRules,
-  recurrenceXml,
-  parseRecurrence,
   create,
   detail,
   update,
@@ -30,6 +23,9 @@ const {
   parseFreeBusy,
   roomsFree,
 } = await import('../../desktop/calendar.ts');
+const { parseEws, parseMeeting, soap, ewsZone, ewsZoneRules, recurrenceXml, parseRecurrence } = await import(
+  '../../desktop/ews.ts'
+);
 const { gWhen, gRecurrence, parseRrule } = await import('../../desktop/gcal.ts');
 
 const reply = `<m:FindItemResponseMessage ResponseClass="Success"><m:RootFolder><t:Items>
