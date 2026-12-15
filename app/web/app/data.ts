@@ -228,20 +228,21 @@ export async function load(view = S.view, keepSel = false) {
       }
     }
     learnMyName(S.threads);
-    // keep the same conversation selected when the list refreshes underneath you
-    const v = visible(),
-      at = selId
-        ? v.findIndex(
-            (t) =>
-              t.id === selId || (t.uids || []).some((u) => (selId?.split(':')[1] || '').split(',').includes(String(u))),
-          )
-        : -1;
-    S.sel = at >= 0 && keepSel ? at : Math.min(S.sel, Math.max(0, v.length - 1));
+    reselect(keepSel ? selId : undefined);
     if (S.screen === 'list') {
       render();
     }
     prefetch(current());
   });
+}
+
+/** after the list changes underneath you: the conversation selId again, by its id or by one of its messages (new
+ * mail gives it a new id); else the same row */
+export function reselect(selId: string | undefined) {
+  const v = visible(),
+    uids = (selId?.split(':')[1] || '').split(','),
+    at = selId ? v.findIndex((t) => t.id === selId || (t.uids || []).some((u) => uids.includes(String(u)))) : -1;
+  S.sel = at >= 0 ? at : Math.min(S.sel, Math.max(0, v.length - 1));
 }
 
 // Fetch the conversation you're on before you open it (without marking it read).

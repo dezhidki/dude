@@ -21,7 +21,7 @@ import {
   S,
   VIEWS,
 } from './core.ts';
-import { current, load, mergeMsgs, related, snapKey, snoozed, splitOf, visible } from './data.ts';
+import { current, load, mergeMsgs, related, reselect, snapKey, snoozed, splitOf } from './data.ts';
 import { loadContacts } from './people.ts';
 import { render } from './render.tsx';
 import { SET } from './settings.tsx';
@@ -99,8 +99,7 @@ async function poll() {
     change(() => {
       const selId = current()?.id;
       S.threads = list;
-      const i = visible().findIndex((t) => t.id === selId);
-      S.sel = i >= 0 ? i : Math.min(S.sel, Math.max(0, visible().length - 1));
+      reselect(selId);
       render();
     });
   }

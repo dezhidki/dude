@@ -1,0 +1,35 @@
+// The list refreshing underneath you (a load, or poll's new mail) keeps the conversation you're on selected.
+import assert from 'node:assert';
+import { fakeModules } from '../desktop/fake-modules.ts';
+
+const S = { view: 'inbox', split: 'important', unreadOnly: false, threads: [] as object[], sel: 0 };
+Object.assign(globalThis, { __S: S });
+fakeModules({
+  './core.ts':
+    'export const S = globalThis.__S, M = {}, B = {}, change = (f) => f(), keyOf = (t) => t.id, LS = { get: (k, d) => d, set: () => {} }, now = () => 0, toast = () => {};',
+  './render.tsx': 'export const render = () => {};',
+  './commands.ts': 'export const autoClear = (l) => l;',
+  './compose.ts': 'export const meAddr = () => "", scheduled = () => [], whenLabel = () => "";',
+});
+const { reselect } = await import('../../web/app/data.ts');
+const conv = (...uids: number[]) => ({ id: `INBOX:${uids.join(',')}`, folder: 'INBOX', uids });
+
+// You're on 1,2 (the second row). New mail 7 joins it, so its id is now INBOX:1,2,7 and it moves to the top:
+// the selection follows it, not the row (poll kept the row, so the highlight jumped to 3).
+S.threads = [conv(1, 2, 7), conv(3)];
+S.sel = 1;
+reselect('INBOX:1,2');
+assert.strictEqual(S.sel, 0);
+
+// by id when it's unchanged
+S.threads = [conv(4), conv(3), conv(1, 2)];
+reselect('INBOX:1,2');
+assert.strictEqual(S.sel, 2);
+
+// gone: the same row, or the last one
+S.threads = [conv(4), conv(3)];
+reselect('INBOX:1,2');
+assert.strictEqual(S.sel, 1);
+S.sel = 0;
+reselect(undefined);
+assert.strictEqual(S.sel, 0);
