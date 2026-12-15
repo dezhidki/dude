@@ -246,7 +246,7 @@ export const Settings = () => (
         ) : (
           <p class="hint">only important + other.</p>
         )}
-        <button class="link" data-a="new-split" onClick={press('new-split')}>
+        <button class="link" data-a="new-split" onClick={press('settings-new-split')}>
           new split
         </button>
       </section>
@@ -312,7 +312,7 @@ export const Settings = () => (
         <div class="setrow">
           <span>{S.account?.email || ''}</span>
           {B.demo ? null : (
-            <button data-a="signout" onClick={press('signout')}>
+            <button data-a="signout" onClick={press('sign-out')}>
               logout
             </button>
           )}
@@ -320,7 +320,7 @@ export const Settings = () => (
       </section>
       <section>
         <h3>keys</h3>
-        <button class="link" data-a="keys" onClick={press('keys')}>
+        <button class="link" data-a="keys" onClick={press('keyboard-shortcuts')}>
           all keys
         </button>
       </section>

@@ -107,7 +107,9 @@ export function closeMenu() {
   });
 }
 
-const Keys = (props: { k?: string[] }) => <For each={props.k || []}>{(x) => <span class="key">{x}</span>}</For>;
+const Keys = (props: { k?: readonly string[] }) => (
+  <For each={props.k || []}>{(x) => <span class="key">{x}</span>}</For>
+);
 
 function Menu() {
   const items = () => menuItems();
@@ -158,7 +160,7 @@ function Shell() {
           <button
             class={{ on: S.screen !== 'calendar' && S.screen !== 'board' }}
             data-a="go-mail"
-            onClick={press('go-mail')}
+            onClick={press('back-to-mail')}
             title="Mail (1)"
             aria-label="Mail"
           >
@@ -167,7 +169,7 @@ function Shell() {
           <button
             class={{ on: S.screen === 'calendar' }}
             data-a="go-cal"
-            onClick={press('go-cal')}
+            onClick={press('open-week')}
             title="Calendar (2)"
             aria-label="Calendar"
           >
@@ -176,7 +178,7 @@ function Shell() {
           <button
             class={{ on: S.screen === 'board' }}
             data-a="go-board"
-            onClick={press('go-board')}
+            onClick={press('open-board')}
             title="Todo board (3)"
             aria-label="Todo board"
           >
@@ -227,10 +229,10 @@ function Shell() {
         <button data-a="compose" onClick={press('compose')}>
           Compose
         </button>
-        <button data-a="cal" onClick={press('cal')}>
+        <button data-a="cal" onClick={press('toggle-calendar')}>
           Calendar
         </button>
-        <button data-a="go-board" onClick={press('go-board')}>
+        <button data-a="go-board" onClick={press('open-board')}>
           Board
         </button>
         <button data-a="cmd" onClick={press('cmd')}>
@@ -449,7 +451,7 @@ function List() {
           <button
             class={['ibtn', { on: S.pane === 'calendar' }]}
             data-a="cal"
-            onClick={press('cal')}
+            onClick={press('toggle-calendar')}
             title="Calendar (0)"
           >
             <ic.cal />
@@ -525,10 +527,10 @@ function Row(props: { v: Conv[]; i: number }) {
         <span class="meta">
           <span class="date">{listDate(t().date)}</span>
           <span class="acts">
-            <button data-a="row-done" onClick={press('row-done', () => props.i)} title="Mark Done (E)">
+            <button data-a="row-done" onClick={press('mark-done', () => props.i)} title="Mark Done (E)">
               <ic.check />
             </button>
-            <button data-a="row-remind" onClick={press('row-remind', () => props.i)} title="Remind Me (H)">
+            <button data-a="row-remind" onClick={press('remind-me', () => props.i)} title="Remind Me (H)">
               <ic.clock />
             </button>
             <button data-a="cmd" onClick={press('cmd', () => props.i)} title={`Command (${MOD}+K)`}>
@@ -707,7 +709,7 @@ function Contact() {
           </div>
           <div class="pane-foot">
             <b>{S.account?.email || ''}</b>
-            <button class="ibtn" data-a="keys" onClick={press('keys')} title="Shortcuts (?)">
+            <button class="ibtn" data-a="keys" onClick={press('keyboard-shortcuts')} title="Shortcuts (?)">
               ?
             </button>
           </div>
@@ -752,10 +754,10 @@ function Thread() {
         <div class="thead">
           <h1>{S.open?.subject || '(no subject)'}</h1>
           <div class="tacts">
-            <button class="ibtn" data-a="done" onClick={press('done')} title="Mark Done (E)">
+            <button class="ibtn" data-a="done" onClick={press('mark-done')} title="Mark Done (E)">
               <ic.check />
             </button>
-            <button class="ibtn" data-a="remind" onClick={press('remind')} title="Remind Me (H)">
+            <button class="ibtn" data-a="remind" onClick={press('remind-me')} title="Remind Me (H)">
               <ic.clock />
             </button>
             <button class="ibtn" data-a="cmd" onClick={press('cmd')} title="Command">
@@ -812,7 +814,7 @@ function Thread() {
           <Composer />
         ) : S.msgs.length ? (
           <div class="replybar">
-            <button data-a="replyall" onClick={press('replyall')}>
+            <button data-a="replyall" onClick={press('reply-all')}>
               reply all <span class="key">Enter</span>
             </button>
             <button data-a="reply" onClick={press('reply')}>
@@ -821,10 +823,10 @@ function Thread() {
             <button data-a="forward" onClick={press('forward')}>
               forward <span class="key">F</span>
             </button>
-            <button data-a="event" onClick={press('event')}>
+            <button data-a="event" onClick={press('create-event')}>
               event <span class="key">B</span>
             </button>
-            <button data-a="todo" onClick={press('todo')} title="Make todo (D)">
+            <button data-a="todo" onClick={press('todo-from-mail')} title="Make todo (D)">
               todo <span class="key">D</span>
             </button>
           </div>
@@ -1032,7 +1034,7 @@ function Invite(props: { i: number }) {
                   'rsvp',
                   <>
                     {'outlook invite. need calendar. '}
-                    <button class="inv-b" data-a="cal-connect" onClick={press('cal-connect')}>
+                    <button class="inv-b" data-a="cal-connect" onClick={press('connect-calendar')}>
                       connect
                     </button>
                   </>,
@@ -1168,19 +1170,19 @@ function Composer() {
         <b>To</b>
         <input data-c="to" value={c().to ?? ''} autocomplete="off" aria-label="To" />
         {c().cc || c().showCc ? null : (
-          <button class="ccbtn" data-a="showcc" onClick={press('showcc')} title={`Cc (${MOD}+Shift+C)`}>
+          <button class="ccbtn" data-a="showcc" onClick={press('change-cc')} title={`Cc (${MOD}+Shift+C)`}>
             Cc
           </button>
         )}
         {c().bcc || c().showBcc || c().rta ? null : (
-          <button class="ccbtn" data-a="showbcc" onClick={press('showbcc')} title={`Bcc (${MOD}+Shift+B)`}>
+          <button class="ccbtn" data-a="showbcc" onClick={press('change-bcc')} title={`Bcc (${MOD}+Shift+B)`}>
             Bcc
           </button>
         )}
         <button
           class={c().rta ? 'ccbtn on' : 'ccbtn'}
           data-a="rta"
-          onClick={press('rta')}
+          onClick={press('replies-to-all')}
           onMouseDown={(e) => e.preventDefault()}
           aria-pressed={c().rta ? 'true' : 'false'}
           title={`Replies go to all (${MOD}+Shift+E)`}
@@ -1281,17 +1283,17 @@ function Composer() {
         <button class="primary" data-a="send" onClick={press('send')} title={`Send (${MOD}+Enter)`}>
           send
         </button>
-        <button data-a="later" onClick={press('later')} title={`Send later (${MOD}+Shift+L)`}>
+        <button data-a="later" onClick={press('send-later')} title={`Send later (${MOD}+Shift+L)`}>
           later
         </button>
         <span class="grow" />
-        <button class="ibtn" data-a="attach" onClick={press('attach')} title={`Attach (${MOD}+Shift+A)`}>
+        <button class="ibtn" data-a="attach" onClick={press('attach-files')} title={`Attach (${MOD}+Shift+A)`}>
           <ic.clip />
         </button>
-        <button class="ibtn" data-a="event" onClick={press('event')} title="Create event (B)">
+        <button class="ibtn" data-a="event" onClick={press('create-event')} title="Create event (B)">
           <ic.cal />
         </button>
-        <button class="ibtn" data-a="discard" onClick={press('discard')} title={`Discard (${MOD}+Shift+D)`}>
+        <button class="ibtn" data-a="discard" onClick={press('discard-draft')} title={`Discard (${MOD}+Shift+D)`}>
           <ic.trash />
         </button>
       </div>

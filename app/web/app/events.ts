@@ -10,9 +10,7 @@ import {
   answerEvent,
   calToday,
   closeEvent,
-  connectCalendar,
   dayMove,
-  deleteEvent,
   eventDialog,
   goCal,
   goMail,
@@ -23,7 +21,8 @@ import {
 } from './calendar.ts';
 import {
   attachFiles,
-  COMMANDS,
+  type CommandId,
+  command,
   expandAll,
   goto,
   openFolderPick,
@@ -66,19 +65,7 @@ import {
 import { openSettings, type Prefs, setSetting } from './settings.tsx';
 import { showNewMessages } from './start.ts';
 import { closeThread, moveFocus, openThread, showImages, step, toggleMsg } from './thread.ts';
-import {
-  boardKey,
-  closeTodo,
-  deleteTodo,
-  goBoard,
-  newTodo,
-  newTodoHere,
-  quickAdd,
-  saveTodo,
-  todoFormKey,
-  todoFromEvent,
-  todoFromMail,
-} from './todo.ts';
+import { boardKey, closeTodo, deleteTodo, goBoard, newTodo, quickAdd, todoFormKey, todoFromMail } from './todo.ts';
 
 async function signIn(provider: Exclude<Provider, 'demo'>) {
   const email = (S.email || '').trim();
@@ -109,15 +96,19 @@ function monthMove(n: number) {
   render();
 }
 
-// A button's action (onClick={press('send')}): the click is that button's alone; a button in a
-// row of the list acts on that row.
-export const press = (name: keyof typeof ACTIONS, row?: () => number) => (e: Event) => {
+// A button's action (onClick={press('send')}): a command's id runs that command, as its key does; else what
+// only that button does (ACTIONS). The click is the button's alone; a button in a row of the list acts on that row.
+export const press = (name: CommandId | keyof typeof ACTIONS, row?: () => number) => (e: Event) => {
   e.stopPropagation();
   change(() => {
     if (row) {
       S.sel = row(); // the row's place now (rows move when others leave)
     }
-    ACTIONS[name]();
+    if (name in ACTIONS) {
+      ACTIONS[name as keyof typeof ACTIONS]();
+    } else {
+      command(name as CommandId).run();
+    }
   });
 };
 
@@ -148,7 +139,6 @@ export const ACTIONS = {
     }
     goto('inbox', S.split)();
   },
-  cal: (): unknown => COMMANDS.find((c) => c.k?.[0] === '0')?.run(),
   menu: () => (S.menu ? closeMenu() : openMenu()),
   'close-menu': () => closeMenu(),
   'close-settings': () => {
@@ -160,12 +150,11 @@ export const ACTIONS = {
       .then(readIndex)
       .then(() => toast('index gone. fill again.'));
   },
-  'new-split': () => {
+  'settings-new-split': () => {
     S.screen = 'list';
     render();
     openCmd('split');
   },
-  signout: (): unknown => COMMANDS.find((c) => c.t === 'Sign Out')?.run(),
   relogin: async () => {
     const a = S.authNeeded;
     if (!a) {
@@ -185,18 +174,6 @@ export const ACTIONS = {
     }
   },
   cmd: () => openPalette(),
-  search: () => openSearch(),
-  compose: () => startCompose('new'),
-  'row-done': () => toggleDone(),
-  'row-remind': () => openWhen('remind'),
-  done: () => toggleDone(),
-  remind: () => openWhen('remind'),
-  later: () => openWhen('later'),
-  showcc: () => showCc(),
-  showbcc: () => showBcc(),
-  rta: () => toggleRta(),
-  attach: () => attachFiles(),
-  'cal-connect': () => connectCalendar(),
   'file-close': () => closeLayer(),
   'file-save': () => {
     const o = S.overlay;
@@ -211,12 +188,6 @@ export const ACTIONS = {
   back: () => closeThread(),
   prev: () => step(-1),
   next: () => step(1),
-  reply: () => startCompose('reply'),
-  replyall: () => startCompose('replyall'),
-  forward: () => startCompose('forward'),
-  event: () => eventDialog(),
-  send: () => sendComposer(),
-  discard: () => discardComposer(),
   'day-prev': () => dayMove(-1),
   'day-next': () => dayMove(1),
   'day-today': () => {
@@ -224,32 +195,16 @@ export const ACTIONS = {
     M.calScroll = undefined;
     render();
   },
-  'go-cal': () => goCal(),
-  'go-mail': () => goMail(),
-  'go-board': () => goBoard(),
-  'cal-today': () => calToday(),
-  'wk-prev': () => weekMove(-1),
-  'wk-next': () => weekMove(1),
   'mm-prev': () => monthMove(-1),
   'mm-next': () => monthMove(1),
-  'delete-event': () => deleteEvent(),
-  keys: () => {
-    S.overlay = { kind: 'keys' };
-    renderLayer();
-  },
-  'save-event': () => saveEvent(),
-  'new-todo': () => newTodoHere(),
-  'save-todo': () => saveTodo(),
   'close-todo': () => closeTodo(),
-  'delete-todo': () => {
+  'delete-open-todo': () => {
     if (S.todoForm?.id) {
       deleteTodo(S.todoForm.id);
     }
   },
-  todo: () => todoFromMail(),
   'attach-mail': () => openCmd('attach'),
-  'event-todo': () => todoFromEvent(),
-} satisfies Record<string, () => unknown>;
+} satisfies Record<string, () => unknown> & { [K in CommandId]?: never }; // a command's id means the command
 
 function onInput(e: Event) {
   const el = e.target as HTMLInputElement;
@@ -516,13 +471,13 @@ function onKey(e: KeyboardEvent) {
       sendComposer();
     } else if (mod && e.shiftKey && kl === 'c') {
       e.preventDefault();
-      ACTIONS.showcc();
+      showCc();
     } else if (mod && e.shiftKey && kl === 'b') {
       e.preventDefault();
-      ACTIONS.showbcc();
+      showBcc();
     } else if (mod && e.shiftKey && kl === 'e') {
       e.preventDefault();
-      ACTIONS.rta();
+      toggleRta();
     } else if (mod && e.shiftKey && kl === 'a') {
       e.preventDefault();
       attachFiles();
@@ -531,7 +486,7 @@ function onKey(e: KeyboardEvent) {
       openWhen('later');
     } else if (mod && e.shiftKey && kl === 'd') {
       e.preventDefault();
-      ACTIONS.discard();
+      discardComposer();
     } else if (k === 'Tab' && !e.shiftKey && !e.defaultPrevented && tgt.dataset?.c === 'text' && S.composer.quoteOf) {
       e.preventDefault();
       S.composer.showQuote = true;
@@ -551,7 +506,7 @@ function onKey(e: KeyboardEvent) {
       if (S.screen === 'compose') {
         leaveCompose();
       } else if (!S.composer.text.trim()) {
-        ACTIONS.discard();
+        discardComposer();
       } else {
         tgt.blur?.();
       }
@@ -611,7 +566,7 @@ function onKey(e: KeyboardEvent) {
         1: goMail,
         3: goBoard,
         c: () => startCompose('new'),
-        '?': () => ACTIONS.keys(),
+        '?': () => command('keyboard-shortcuts').run(),
       } as Record<string, () => unknown>
     )[k];
     if (fn) {
@@ -706,7 +661,7 @@ function onKey(e: KeyboardEvent) {
         startCompose('new');
         return true;
       case 'd':
-        ACTIONS.todo();
+        todoFromMail();
         return true;
       case '/':
         openSearch();
@@ -719,7 +674,7 @@ function onKey(e: KeyboardEvent) {
         switchSplit(e.shiftKey ? -1 : 1);
         return true;
       case '0':
-        ACTIONS.cal();
+        command('toggle-calendar').run();
         return true;
       case '2':
         goCal();
@@ -738,7 +693,7 @@ function onKey(e: KeyboardEvent) {
         dayMove(1);
         return true;
       case '?':
-        ACTIONS.keys();
+        command('keyboard-shortcuts').run();
         return true;
       case 'o':
         if (thread) {

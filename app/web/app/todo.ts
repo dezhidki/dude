@@ -29,9 +29,9 @@ import {
 import { addDays, dayKey, dayStart, keyDay } from '../when.ts';
 import { undo } from './actions.ts';
 import { calToday, closeEvent, eventTimes, goCal, goMail, leaveMail, openEvent, weekMove } from './calendar.ts';
+import { command } from './commands.ts';
 import { B, type CalItem, type Conv, LS, M, now, root, S, type TodoForm, toast } from './core.ts';
 import { current } from './data.ts';
-import { ACTIONS } from './events.ts';
 import { openCmd, render } from './render.tsx';
 import { openThread } from './thread.ts';
 import { dayEvents, isAllDay, weekDays, weekStartOf } from './week.tsx';
@@ -466,7 +466,7 @@ export function boardKey(e: KeyboardEvent): boolean {
       S.boardAdd = null; // a quick add left open
       return true;
     case '?':
-      ACTIONS.keys();
+      command('keyboard-shortcuts').run();
       return true;
     case '1':
       goMail();

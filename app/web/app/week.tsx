@@ -220,7 +220,7 @@ function CalNote(props: { t: number; wide?: boolean }) {
       {S.cal.status?.canConnect && !S.cal.status.connected ? (
         <div class={cls()}>
           calendar not linked.{' '}
-          <button data-a="cal-connect" onClick={press('cal-connect')}>
+          <button data-a="cal-connect" onClick={press('connect-calendar')}>
             connect
           </button>
         </div>
@@ -252,18 +252,18 @@ export function Week() {
   return (
     <div class="wk" style={`--n:${days().length}`}>
       <header class="wk-h">
-        <button class="cal-btn" data-a="cal-today" onClick={press('cal-today')} title="Today (T)">
+        <button class="cal-btn" data-a="cal-today" onClick={press('today')} title="Today (T)">
           today
         </button>
-        <button class="ibtn" data-a="wk-prev" onClick={press('wk-prev')} title="Previous week (-)">
+        <button class="ibtn" data-a="wk-prev" onClick={press('previous-week')} title="Previous week (-)">
           <ic.left />
         </button>
-        <button class="ibtn" data-a="wk-next" onClick={press('wk-next')} title="Next week (=)">
+        <button class="ibtn" data-a="wk-next" onClick={press('next-week')} title="Next week (=)">
           <ic.right />
         </button>
         <h1>{title()}</h1>
         <span class="grow" />
-        <button class="ibtn" data-a="event" onClick={press('event')} title="Create event (B)">
+        <button class="ibtn" data-a="event" onClick={press('create-event')} title="Create event (B)">
           +
         </button>
         <button class="ibtn" data-a="cmd" onClick={press('cmd')} title={`Command (${MOD}+K)`}>
@@ -378,7 +378,7 @@ export function CalSide() {
                 {S.cal.status?.connected ? (
                   'linked'
                 ) : S.cal.status?.canConnect ? (
-                  <button data-a="cal-connect" onClick={press('cal-connect')}>
+                  <button data-a="cal-connect" onClick={press('connect-calendar')}>
                     connect
                   </button>
                 ) : (
@@ -390,7 +390,7 @@ export function CalSide() {
           <div class="grow" />
           <div class="pane-foot">
             <b>{S.account?.email || ''}</b>
-            <button class="ibtn" data-a="event" onClick={press('event')} title="Create Event (B)">
+            <button class="ibtn" data-a="event" onClick={press('create-event')} title="Create Event (B)">
               +
             </button>
           </div>
@@ -423,7 +423,7 @@ export function DayPane() {
             today
           </button>
         ) : null}
-        <button class="cal-btn" data-a="go-cal" onClick={press('go-cal')} title="Open week (2)">
+        <button class="cal-btn" data-a="go-cal" onClick={press('open-week')} title="Open week (2)">
           week
         </button>
       </div>
@@ -447,7 +447,7 @@ export function DayPane() {
       ) : (
         <div class="pane-foot">
           <b>{S.account?.email || ''}</b>
-          <button class="ibtn" data-a="event" onClick={press('event')} title="Create Event (B)">
+          <button class="ibtn" data-a="event" onClick={press('create-event')} title="Create Event (B)">
             +
           </button>
         </div>
@@ -653,7 +653,7 @@ const EvBtns = () => (
         <button data-a="cancel-event" onClick={press('cancel-event')}>
           close
         </button>
-        <button data-a="event-todo" onClick={press('event-todo')} title="Make todo">
+        <button data-a="event-todo" onClick={press('todo-from-event')} title="Make todo">
           todo
         </button>
         <span>Esc</span>
@@ -666,7 +666,7 @@ const EvBtns = () => (
         <button data-a="cancel-event" onClick={press('cancel-event')}>
           nope
         </button>
-        <button data-a="event-todo" onClick={press('event-todo')} title="Make todo">
+        <button data-a="event-todo" onClick={press('todo-from-event')} title="Make todo">
           todo
         </button>
         {S.eventForm?.id ? (

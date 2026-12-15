@@ -257,13 +257,13 @@ export function Board() {
   return (
     <div class={['tb', { editing: !!S.todoForm }]}>
       <header class="tb-h">
-        <button class="cal-btn" data-a="cal-today" onClick={press('cal-today')} title="This week (T)">
+        <button class="cal-btn" data-a="cal-today" onClick={press('today')} title="This week (T)">
           today
         </button>
-        <button class="ibtn" data-a="wk-prev" onClick={press('wk-prev')} title="Previous week (-)">
+        <button class="ibtn" data-a="wk-prev" onClick={press('previous-week')} title="Previous week (-)">
           <ic.left />
         </button>
-        <button class="ibtn" data-a="wk-next" onClick={press('wk-next')} title="Next week (=)">
+        <button class="ibtn" data-a="wk-next" onClick={press('next-week')} title="Next week (=)">
           <ic.right />
         </button>
         <h1>{title()}</h1>
@@ -284,7 +284,7 @@ export function Board() {
             )}
           </For>
         </div>
-        <button class="ibtn" data-a="new-todo" onClick={press('new-todo')} title="New todo (D)">
+        <button class="ibtn" data-a="new-todo" onClick={press('create-todo')} title="New todo (D)">
           +
         </button>
         <button class="ibtn" data-a="cmd" onClick={press('cmd')} title={`Command (${MOD}+K)`}>
@@ -466,7 +466,7 @@ export function TodoPane() {
           nope
         </button>
         {f().id ? (
-          <button data-a="delete-todo" onClick={press('delete-todo')} title="Delete todo">
+          <button data-a="delete-todo" onClick={press('delete-open-todo')} title="Delete todo">
             delete
           </button>
         ) : null}

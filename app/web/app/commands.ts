@@ -442,8 +442,8 @@ export const goto = (view: string, split?: string) => () => {
 /** a line in the palette: its name, keys, other words it's found by, when it shows, what it does */
 export interface Row {
   t: string;
-  k?: string[];
-  a?: (string | undefined)[];
+  k?: readonly string[];
+  a?: readonly (string | undefined)[];
   lbl?: string;
   when?: () => boolean;
   run: () => unknown;
@@ -467,7 +467,9 @@ export interface Command extends Row {
   run: (v?: Values) => unknown;
 }
 
-export const COMMANDS: Command[] = [
+// written out in full (not the rows made from folders and the like): their ids are CommandId
+const table = <const T extends readonly Command[]>(t: T) => t;
+const TABLE = table([
   {
     id: 'mark-done',
     t: 'Mark Done',
@@ -1608,7 +1610,11 @@ export const COMMANDS: Command[] = [
       render();
     },
   },
-];
+]);
+export const COMMANDS: readonly Command[] = TABLE;
+type OwnId<C> = C extends { id: infer I } ? (string extends I ? never : I) : never;
+export type CommandId = OwnId<(typeof TABLE)[number]>;
+export const command = (id: CommandId) => COMMANDS.find((c) => c.id === id) as Command;
 
 export function paletteItems(q0: string | undefined): Row[] {
   const ov = S.overlay;
