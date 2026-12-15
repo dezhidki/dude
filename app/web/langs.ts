@@ -90,13 +90,13 @@ class Capped extends Parser {
     };
   }
 }
-const capped = new Map(
-  [...new Set(Object.values(LANGS))].map((l) => [l, new Language(l.data, new Capped(l.parser), [], l.name)]),
-);
+/** the language with its parse capped as above */
+const capLang = (l: Language) => new Language(l.data, new Capped(l.parser), [], l.name);
+const capped = new Map([...new Set(Object.values(LANGS))].map((l) => [l, capLang(l)]));
 
 function langFor(info: string): Language | null {
   const k = info.trim().toLowerCase();
   return Object.hasOwn(LANGS, k) ? (capped.get(LANGS[k]) as Language) : null;
 }
 
-export { FENCE, langFor };
+export { capLang, FENCE, langFor };

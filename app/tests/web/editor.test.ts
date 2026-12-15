@@ -1,5 +1,5 @@
 import assert from 'node:assert';
-import { syntaxTree } from '@codemirror/language';
+import { ensureSyntaxTree, syntaxTree } from '@codemirror/language';
 import { EditorState, type Transaction } from '@codemirror/state';
 import { EditorView, keymap } from '@codemirror/view';
 import { diff, isQuoteLine, nl, setup } from '../../web/editor.ts';
@@ -39,6 +39,28 @@ for (const doc of [
     state = state.update({ changes: { from: doc.length >> 1, insert: 'x' } }).state;
   }
   assert.ok(performance.now() - t0 < 500, `${doc.slice(0, 12)}: ${Math.round(performance.now() - t0)} ms for 5 keys`);
+}
+// HTML in a box (a Forward's quote, Reply + Tab's > lines) nests JS: 7,600 + in a <script> gave a parse step of
+// 0.3 s, then a throw, and every key after it threw. Parsed to the end in 1 ms slices, then 5 keys.
+for (const doc of [
+  `<script>\n${'+'.repeat(7600)}\n</script>`,
+  `<script>\n${'+'.repeat(7600)}\n</script>`.replace(/^/gm, '> '),
+  `x <a onclick="${'+'.repeat(7600)}">y</a>`,
+]) {
+  let state = EditorState.create({ doc, extensions: setup }),
+    slowest = 0;
+  for (let t0 = performance.now(); performance.now() - t0 < 10e3; ) {
+    const t = performance.now(),
+      done = ensureSyntaxTree(state, doc.length, 1);
+    slowest = Math.max(slowest, performance.now() - t);
+    if (done) {
+      break;
+    }
+  }
+  for (let i = 0; i < 5; i++) {
+    state = state.update({ changes: { from: doc.length >> 1, insert: 'x' } }).state;
+  }
+  assert.ok(slowest < 100, `${doc.slice(0, 12)}: a parse step of ${Math.round(slowest)} ms`);
 }
 const inner = syntaxTree(EditorState.create({ doc: '```js\nlet a = 1;\n```', extensions: setup })).resolveInner(10, 1);
 assert.strictEqual(inner.name, 'VariableDefinition');

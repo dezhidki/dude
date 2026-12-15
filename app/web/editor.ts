@@ -18,7 +18,7 @@ import {
   markdown,
   markdownLanguage,
 } from '@codemirror/lang-markdown';
-import { HighlightStyle, indentUnit, syntaxHighlighting, syntaxTree } from '@codemirror/language';
+import { HighlightStyle, indentUnit, LanguageSupport, syntaxHighlighting, syntaxTree } from '@codemirror/language';
 import {
   Annotation,
   ChangeSet,
@@ -40,7 +40,7 @@ import {
 } from '@codemirror/view';
 import type { SyntaxNode } from '@lezer/common';
 import { styleTags, tags } from '@lezer/highlight';
-import { langFor } from './langs.ts';
+import { capLang, langFor } from './langs.ts';
 
 interface EdOpts {
   doc: string;
@@ -273,12 +273,15 @@ const toggleMark =
     return true;
   };
 
+// HTML's <script>, <style>, style= and on…= nest JS and CSS: its parse is capped as a fence's is
+const tagLang = html({ matchClosingTags: false, autoCloseTags: false });
+
 // setup's keymap continues lists; no closing tag added to typed HTML, and a pasted URL over a selection makes a link
 const md = markdown({
   base: markdownLanguage,
   codeLanguages: langFor,
   addKeymap: false,
-  htmlTagLanguage: html({ matchClosingTags: false, autoCloseTags: false }),
+  htmlTagLanguage: new LanguageSupport(capLang(tagLang.language), tagLang.support),
   pasteURLAsLink: true,
   extensions: [
     { remove: ['SetextHeading', 'IndentedCode'] }, // not sent as a heading or code
