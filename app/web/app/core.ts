@@ -511,7 +511,7 @@ export const firstOf = (p: Person | null | undefined) => {
   const n = String(p?.name || '')
     .replace(/"/g, '')
     .trim();
-  const m = /^([^,]+),\s*(\S+)/.exec(n);
+  const m = /^([^,]+),\s*([^\s,]+)/.exec(n); // "Virtanen, Matti, TkT" is Matti
   if (m) {
     return m[2];
   }

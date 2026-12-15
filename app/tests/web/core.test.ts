@@ -11,7 +11,18 @@ fakeModules({
   './render.tsx': 'export const render = () => {}, renderLayer = () => {};',
   '../demo.ts': 'export const DemoBackend = {};',
 });
-const { listDate } = await import('../../web/app/core.ts');
+const { firstOf, listDate } = await import('../../web/app/core.ts');
+
+// a sender's first name, as the board, the palette and {first_name} show it
+for (const [name, address, first] of [
+  ['Maya Lindqvist', 'maya@x.edu', 'Maya'],
+  ['"Lindqvist, Maya"', 'maya@x.edu', 'Maya'],
+  ['Virtanen, Matti, TkT', 'matti@x.fi', 'Matti'],
+  ['Smith, Jr., John', 'js@x.com', 'Jr.'],
+  ['', 'jun.park@x.com', 'Jun'],
+]) {
+  assert.strictEqual(firstOf({ name, address }), first, name);
+}
 
 const y = new Date().getFullYear();
 assert.strictEqual(listDate(new Date(y - 1, 10, 5, 12).getTime()), `5 Nov ${y - 1}`);
