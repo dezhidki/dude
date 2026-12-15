@@ -98,19 +98,19 @@ function Shell() {
           Inbox
         </button>
         <button data-a="search" onClick={press('search')}>
-          Search
+          search
         </button>
         <button data-a="compose" onClick={press('compose')}>
-          Compose
+          compose
         </button>
         <button data-a="cal" onClick={press('toggle-calendar')}>
-          Calendar
+          calendar
         </button>
         <button data-a="go-board" onClick={press('open-board')}>
-          Board
+          board
         </button>
         <button data-a="cmd" onClick={press('cmd')}>
-          More
+          more
         </button>
       </div>
     </>

@@ -72,7 +72,7 @@ export function Menu() {
         <For each={items()} keyed={false}>
           {(it, i) => (
             <>
-              {i === items().findIndex((x) => x.folder) && <div class="sm-sep">Folders</div>}
+              {i === items().findIndex((x) => x.folder) && <div class="sm-sep">folders</div>}
               {i === items().findIndex((x) => x.settings) && <div class="sm-gap" />}
               <button class={['sm-item', { on: i === S.menu?.sel }]} data-menu={i} onClick={on(() => runMenu(i))}>
                 <span>

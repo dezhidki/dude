@@ -128,15 +128,11 @@ export const Settings = () => (
       <section>
         <h3>check mail</h3>
         <p class="hint">
-          {S.pushLive === true || S.pushLive === false
-            ? 'outlook tells dude when mail lands: '
-            : 'outlook tells dude when mail lands. timer is backup.'}
+          {S.pushLive === undefined
+            ? 'server tells dude when mail lands. timer is backup.'
+            : 'server tells dude when mail lands: '}
           {S.pushLive === true ? <b>live</b> : S.pushLive === false ? <b>not live now</b> : null}
-          {S.pushLive === true
-            ? '. timer is backup.'
-            : S.pushLive === false
-              ? ', checks on timer. timer is backup.'
-              : null}
+          {S.pushLive === true ? '. timer is backup.' : S.pushLive === false ? ', checks on timer.' : null}
         </p>
         <Seg
           attr="poll"

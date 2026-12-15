@@ -42,9 +42,9 @@ function splitQuote(text: string) {
 
 const HTML_QUOTE = /gmail_quote|type="?cite|divRplyFwdMsg|appendonsend|moz-cite-prefix/i;
 
-/** core's firstOf, but a sender with no name shows the whole address, and no sender "Unknown" */
+/** core's firstOf, but a sender with no name shows the whole address, and no sender "unknown" */
 export const firstName = (p: Person | null | undefined) =>
-  p?.name?.replace(/"/g, '').trim() ? firstOf(p) : p?.address || 'Unknown';
+  p?.name?.replace(/"/g, '').trim() ? firstOf(p) : p?.address || 'unknown';
 
 const isMe = (p: Person | null | undefined) => !!p && (p.address || '').toLowerCase() === meAddr();
 
@@ -240,7 +240,7 @@ function OpenMsg(props: { i: number; focus: boolean }) {
             ↪
           </button>
         </span>
-        <span class="dt">{m().pending ? 'Sending…' : listDate(m().date)}</span>
+        <span class="dt">{m().pending ? 'sending…' : listDate(m().date)}</span>
       </div>
       {m().invite ? <Invite i={props.i} /> : null}
       {imagesOff(m()) ? (

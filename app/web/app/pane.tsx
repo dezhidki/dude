@@ -94,7 +94,7 @@ function Contact() {
             <div class="em">{t()?.from.address}</div>
             <div class="sec">
               <div class="sec-h">
-                <ic.mail /> Mail
+                <ic.mail /> mail
               </div>
               <For each={S.threads.filter((x) => (x.from.address || '').toLowerCase() === addr()).slice(0, 4)}>
                 {(x) => (

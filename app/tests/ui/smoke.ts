@@ -57,7 +57,7 @@ const backToDraft = (n: string, file: string): [string, string, string?, number?
   [`${n} room`, ROOM, '.draftrow', 500],
   [
     `${n} kept`,
-    `if ([...document.querySelectorAll('.att')].some((a) => a.textContent.includes('${file}')) || [...document.querySelectorAll('.msg .dt')].some((d) => d.textContent === 'Sending…')) throw new Error('a copy of it shows'); if (!document.querySelector('.draftrow').textContent.includes('Plan attached.')) throw new Error('draft row: ' + document.querySelector('.draftrow').textContent); document.activeElement?.blur(); __key('r')`,
+    `if ([...document.querySelectorAll('.att')].some((a) => a.textContent.includes('${file}')) || [...document.querySelectorAll('.msg .dt')].some((d) => d.textContent === 'sending…')) throw new Error('a copy of it shows'); if (!document.querySelector('.draftrow').textContent.includes('Plan attached.')) throw new Error('draft row: ' + document.querySelector('.draftrow').textContent); document.activeElement?.blur(); __key('r')`,
     '[data-c="text"]',
     300,
   ],
@@ -1266,6 +1266,11 @@ const STEPS: [string, string, string?, number?][] = [
   ['stale back', `__key('Escape')`, '.tb', 300],
   ['settings', `__key(',', { ctrlKey: true })`, '.thread', 300],
   ['tips settings', `__tips()`],
+  // any server tells dude when mail lands (IMAP IDLE), not only Outlook
+  [
+    'settings push hint',
+    `const h = [...document.querySelectorAll('.settings .hint')].find((p) => p.textContent.includes('when mail lands'))?.textContent; if (h !== 'server tells dude when mail lands. timer is backup.') throw new Error('hint: ' + h)`,
+  ],
   [
     'settings no index in demo',
     `if ([...document.querySelectorAll('h3')].some((h) => h.textContent === 'search index')) throw new Error('index section in the demo')`,

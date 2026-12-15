@@ -119,7 +119,7 @@ function Row(props: { v: Conv[]; i: number }) {
     S.view === 'sent' ||
     S.view === 'drafts' ||
     ((t().from?.address || '').toLowerCase() === meAddr() && (t().to || []).length)
-      ? `To: ${(t().to || []).map((p: Person) => firstName(p)).join(', ')}`
+      ? `to: ${(t().to || []).map((p: Person) => firstName(p)).join(', ')}`
       : nameOf(t().from);
   return (
     <>

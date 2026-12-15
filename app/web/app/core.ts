@@ -525,7 +525,7 @@ export const fullDate = (t: number, year?: 'numeric') =>
     minute: '2-digit',
   });
 
-export const nameOf = (p: Person | null | undefined) => (p && (p.name || p.address)) || 'Unknown';
+export const nameOf = (p: Person | null | undefined) => (p && (p.name || p.address)) || 'unknown';
 
 export const addrList = (a: Person[] | null | undefined) =>
   (a || [])
