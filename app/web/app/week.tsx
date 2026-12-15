@@ -419,10 +419,10 @@ export function DayPane() {
         <span class="d">
           {new Date(t()).toLocaleDateString([], { weekday: 'short', month: 'short', day: 'numeric' })}
         </span>
-        <button class="ibtn" data-a="day-prev" onClick={press('day-prev')} title="Previous Day (-)">
+        <button class="ibtn" data-a="day-prev" onClick={press('previous-day')} title="Previous Day (-)">
           <ic.left />
         </button>
-        <button class="ibtn" data-a="day-next" onClick={press('day-next')} title="Next Day (+)">
+        <button class="ibtn" data-a="day-next" onClick={press('next-day')} title="Next Day (+)">
           <ic.right />
         </button>
         <span class="grow" />

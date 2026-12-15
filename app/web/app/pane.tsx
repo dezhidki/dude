@@ -12,8 +12,9 @@ import { SettingsPane } from './settings.tsx';
 import { openThread } from './thread.ts';
 import { CalSide, DayPane } from './week.tsx';
 
-/** what → reaches in the side pane: the day's events, or the sender's other mail */
-export const PANE = '.pane [data-ev], .contact [data-open]';
+/** what → reaches in the side pane: the day's events (not an invitation's own block: its box answers it), or the
+ * sender's other mail */
+export const PANE = '.pane [data-ev]:not([data-ev="inv"]), .contact [data-open]';
 export const paneItems = () => [...root.querySelectorAll<HTMLElement>(PANE)];
 
 export function Pane() {

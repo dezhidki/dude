@@ -1705,6 +1705,20 @@ const STEPS: [string, string, string?, number?][] = [
     '.msg',
     500,
   ],
+  // → in the day beside an invitation reaches the day's events, not the invitation's own block
+  [
+    'cmd invite pane',
+    `if (!document.querySelector('.pane [data-ev="inv"]')) throw new Error('no invitation block'); __key('ArrowRight'); for (let i = 0; i < 9; i++) { if (document.activeElement?.dataset.ev === 'inv') throw new Error('→ reached the invitation'); __key('ArrowDown'); } document.activeElement.blur()`,
+  ],
+  // - and + move that day with the pane set to the sender, so their rows show too
+  [
+    'cmd invite day row',
+    `window.__pane0 = __S.pane; if (__S.pane === 'calendar') __key('0'); window.__d = document.querySelector('.cal-h .d')?.textContent; return __cmd('Next Day')`,
+  ],
+  [
+    'cmd invite day moved',
+    `if (!__d || document.querySelector('.cal-h .d')?.textContent === __d) throw new Error('Next Day did not move the day'); return __cmd('Previous Day').then(() => { if (__S.pane !== __pane0) __key('0'); })`,
+  ],
   [
     'cmd rsvp',
     `return __fails('rsvp-yes', { target: 'nope' }, 'no such message here.').then(() => __run('rsvp-maybe', { target: __S.msgs.find((m) => m.invite).id }))`,

@@ -19,6 +19,7 @@ import {
   formFor,
   goCal,
   invIdx,
+  invOf,
   noEnd,
   openEvent,
   openSeries,
@@ -155,6 +156,9 @@ function everyWhen(repeat: Repeat, first: Omit<Series, 'repeat'>): string {
   return when;
 }
 
+// the day beside the mail: the pane set to it, or the day of an invitation open
+const dayBeside = () => (S.screen === 'list' || S.screen === 'thread') && (S.pane === 'calendar' || !!invOf());
+
 export const CALENDAR = table([
   takes({
     id: 'create-event',
@@ -240,14 +244,14 @@ export const CALENDAR = table([
     id: 'next-day',
     t: 'Next Day',
     k: ['+'],
-    when: () => (S.screen === 'list' || S.screen === 'thread') && S.pane === 'calendar',
+    when: dayBeside,
     run: () => dayMove(1),
   },
   {
     id: 'previous-day',
     t: 'Previous Day',
     k: ['-'],
-    when: () => (S.screen === 'list' || S.screen === 'thread') && S.pane === 'calendar',
+    when: dayBeside,
     run: () => dayMove(-1),
   },
   {
