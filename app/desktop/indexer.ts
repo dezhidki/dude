@@ -1,7 +1,8 @@
 // Fills the local search index from its own quiet IMAP connection, newest mail first. Tested by indexer.test.ts.
 import type { FetchMessageObject, ImapFlow, MailboxObject } from 'imapflow';
 import { isAuthError, isConnError, text } from './auth-errors.ts';
-import { HEADERS, imapClient, itemOf, ownFolders, roleMap } from './mail.ts';
+import { imapClient, ownFolders, roleMap } from './imap.ts';
+import { HEADERS, itemOf } from './mail.ts';
 import { decodePart, ownText, type TextPart, textPart } from './mailtext.ts';
 import type { Acct } from './oauth.ts';
 import { gLabel, type SearchDb } from './searchdb.ts';

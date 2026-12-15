@@ -1,4 +1,4 @@
-// Run: node tests/desktop/local.test.ts (a fake mail.ts whose connection never opens; rows go straight into the db)
+// Run: node tests/desktop/local.test.ts (fake mail files whose connection never opens; rows go straight into the db)
 import assert from 'node:assert';
 import fs from 'node:fs';
 import os from 'node:os';
@@ -9,12 +9,13 @@ import { fakeModules } from './fake-modules.ts';
 
 const g = globalThis as { cached?: unknown; offline?: boolean; gate?: Promise<void> };
 fakeModules({
-  './mail.ts': `
-    export const cachedRoles = () => globalThis.cached;
+  './imap.ts': `
     export const roles = async () => { await globalThis.gate; if (globalThis.offline) throw new Error('offline'); return { inbox: 'INBOX', done: 'Archive', sent: 'Sent', spam: 'Junk', trash: 'Trash' }; };
     export const imapClient = async () => { throw new Error('offline'); };
     export const ownFolders = () => [];
-    export const roleMap = () => ({});
+    export const roleMap = () => ({});`,
+  './mail.ts': `
+    export const cachedRoles = () => globalThis.cached;
     export const itemOf = () => ({});
     export const HEADERS = [];`,
 });

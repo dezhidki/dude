@@ -1,17 +1,15 @@
 // IMAP/SMTP engine over XOAUTH2: list conversations, open them, triage, send, invite.
 import fs from 'node:fs';
-import {
-  type AppendResponseObject,
-  type CopyResponseObject,
-  type FetchMessageObject,
-  type FetchQueryObject,
+import type {
+  AppendResponseObject,
+  CopyResponseObject,
+  FetchMessageObject,
+  FetchQueryObject,
   ImapFlow,
-  type ImapFlowOptions,
-  type ListResponse,
-  type MailboxObject,
-  type MessageAddressObject,
-  type MessageEnvelopeObject,
-  type SearchObject,
+  MailboxObject,
+  MessageAddressObject,
+  MessageEnvelopeObject,
+  SearchObject,
 } from 'imapflow';
 import { type AddressObject, type Attachment, type ParsedMail, simpleParser } from 'mailparser';
 import nodemailer from 'nodemailer';
@@ -19,21 +17,13 @@ import MailComposer from 'nodemailer/lib/mail-composer/index.js';
 import type { Action, Answer, Contact, EventInput, Folder, Invite, Msg, OutMsg, Thread } from '../web/api.ts';
 import { accountFile, filesIn, writeJson } from './files.ts';
 import { buildInvite } from './ics.ts';
+import { addr, connect, type Folders, imapClient, ownFolders, withBox, withOwnBox } from './imap.ts';
 import { buildReply, firstAddr, parseInvite } from './invite.ts';
 import { htmlText } from './mailtext.ts';
 import { type Acct, freshToken, PROVIDERS } from './oauth.ts';
 import { ago, bytes, terms, unaccent } from './query.ts';
 import { chainIds, group, type Item } from './threads.ts';
 import { wrap } from './wrap.ts';
-
-/** the account's special folders by role (inbox, done, sent, drafts, trash, spam, all, starred) */
-type Folders = Record<string, string | undefined>;
-
-interface Conn {
-  client: ImapFlow;
-  folders: Folders;
-  gmail: boolean;
-}
 
 /** a folder's list as remembered: its UIDVALIDITY, newest listing, and what each message looked like */
 interface MetaList {
@@ -58,106 +48,6 @@ type Found = number[] | undefined;
 
 /** mailparser also reads the List-* headers (not in its types) */
 type Unsub = { url?: string | string[]; mail?: string | string[] };
-
-const clients = new Map<string, Conn>(); // email -> { client, folders }
-
-export const imapClient = async (acct: Acct, extra?: Partial<ImapFlowOptions>) =>
-  new ImapFlow({
-    ...PROVIDERS[acct.provider].imap,
-    auth: { user: acct.email, accessToken: await freshToken(acct) },
-    logger: false,
-    ...extra,
-  });
-
-/** the folder roles, from a LIST answer */
-export function roleMap(list: ListResponse[], gmail: boolean) {
-  const use = (u: string) => list.find((f) => f.specialUse === u)?.path;
-  const byName = (re: RegExp) => list.find((f) => re.test(f.path))?.path;
-  return {
-    inbox: 'INBOX',
-    done: use('\\Archive') || (gmail ? use('\\All') : null) || byName(/^archive$/i) || 'Archive',
-    sent: use('\\Sent') || byName(/sent/i),
-    drafts: use('\\Drafts') || byName(/drafts/i),
-    trash: use('\\Trash') || byName(/trash|deleted/i),
-    spam: use('\\Junk') || byName(/junk|spam/i),
-    all: use('\\All') || 'INBOX',
-    starred: use('\\Flagged') || 'INBOX',
-  };
-}
-
-/** your own folders in a LIST answer: not special, not unselectable, not Exchange's calendar and friends */
-export function ownFolders(list: ListResponse[], special: Set<string | undefined>): ListResponse[] {
-  // Exchange also lists its calendar, contacts, notes and tasks stores: they hold no mail.
-  const notMail =
-    /^(Calendar|Contacts|Journal|Notes|Tasks|Outbox|Conversation History|Sync Issues|RSS Feeds|RSS Subscriptions|Suggested Contacts|Social Activity Notifications|Files|Yammer Root|ExternalContacts|PersonMetadata|Snoozed)(\/|$)/i;
-  return list.filter(
-    (f) =>
-      !f.specialUse &&
-      !special.has(f.path) &&
-      !f.flags?.has('\\Noselect') &&
-      f.path !== 'INBOX' &&
-      !notMail.test(f.path),
-  );
-}
-
-async function connect(acct: Acct): Promise<Conn> {
-  const c = clients.get(acct.email);
-  if (c?.client.usable) {
-    return c;
-  }
-  // A connection dropped mid-way (network gone) still reads usable, and every open waits behind it
-  // until the socket times out: 30 s of no reply to a command, not imapflow's 5 min. Quiet while idle is fine.
-  // ponytail: a server-side search quiet for 30 s fails too; raise this if one ever needs longer
-  const client = await imapClient(acct, { socketTimeout: 30e3 });
-  client.on('error', () => clients.delete(acct.email));
-  client.on('close', () => clients.delete(acct.email));
-  await client.connect();
-  const list = await client.list();
-  const paths = roleMap(list, acct.provider === 'google');
-  const gmail = acct.provider === 'google';
-  if (!list.some((f) => f.path === paths.done)) {
-    await client.mailboxCreate(paths.done).catch(() => {});
-  }
-  const entry = { client, folders: paths, gmail };
-  clients.set(acct.email, entry);
-  return entry;
-}
-
-// A separate short-lived connection, so background reading never queues behind what you're doing.
-async function withOwnBox<T>(acct: Acct, folder: string, fn: (c: ImapFlow) => Promise<T>): Promise<T> {
-  const client = await imapClient(acct);
-  client.on('error', () => {});
-  await client.connect();
-  try {
-    const lock = await client.getMailboxLock(folder);
-    try {
-      return await fn(client);
-    } finally {
-      lock.release();
-    }
-  } finally {
-    await client.logout().catch(() => {});
-  }
-}
-
-async function withBox<T>(acct: Acct, folder: string, fn: (c: ImapFlow, e: Conn) => Promise<T>): Promise<T> {
-  let e: Conn;
-  try {
-    e = await connect(acct);
-  } catch (err) {
-    clients.delete(acct.email);
-    throw err;
-  }
-  const lock = await e.client.getMailboxLock(folder);
-  try {
-    return await fn(e.client, e);
-  } finally {
-    lock.release();
-  }
-}
-
-const addr = (a: MessageAddressObject[] | undefined) =>
-  (a || []).map((x) => ({ name: x.name || '', address: x.address || '' }));
 
 // What's been read before is remembered (per account, folder and message number), so a refresh
 // asks the server only for read/starred flags plus the messages that are new since last time.
@@ -951,9 +841,6 @@ export async function deleteDraft(acct: Acct, uid: number): Promise<void> {
   msgCache.delete(`${acct.email}|${e.folders.drafts}|${uid}`);
 }
 
-/** The special folders by role, for the indexer. */
-export const roles = async (acct: Acct): Promise<Folders> => (await connect(acct)).folders;
-
 // Your own folders/labels, for the side menu (special folders are shown by name already).
 export async function folders(acct: Acct): Promise<Folder[]> {
   const e = await connect(acct);
@@ -998,14 +885,6 @@ export async function attachment(
     throw new Error(`${name} not in that mail`);
   }
   return { name: a.filename || name || 'attachment', content: a.content, type: a.contentType };
-}
-
-export function forget(email: string): void {
-  const c = clients.get(email);
-  if (c) {
-    c.client.logout().catch(() => {});
-  }
-  clients.delete(email);
 }
 
 // People you write to (Sent counts most) and hear from, for the To/Cc suggestions.
@@ -1134,4 +1013,6 @@ export function unwatch(email: string): void {
 
 export const pushLive = (email: string): boolean => !!watchers.get(email)?.live;
 
+// main.ts calls these through mail.ts.
+export { forget } from './imap.ts';
 export { fetchList as list };

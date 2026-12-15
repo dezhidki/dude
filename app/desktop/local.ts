@@ -2,6 +2,7 @@
 // from it, and keeps it in step with what dude does. Tested by local.test.ts.
 import fs from 'node:fs';
 import type { Action, IndexStatus, Person, Thread } from '../web/api.ts';
+import { roles } from './imap.ts';
 import { type Indexer, startIndexer, today } from './indexer.ts';
 import * as mail from './mail.ts';
 import type { Acct } from './oauth.ts';
@@ -54,7 +55,7 @@ async function ask(acct: Acct, q: string, limit?: number) {
   if (!o) {
     return null;
   }
-  const r = mail.cachedRoles(acct) ?? (await mail.roles(acct));
+  const r = mail.cachedRoles(acct) ?? (await roles(acct));
   try {
     const { rows, unknown } = o.db.query(q, { gmail: acct.provider === 'google', roles: r, limit });
     return unknown ? null : { rows, r };
