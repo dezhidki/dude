@@ -2967,12 +2967,20 @@ textarea {
   color: var(--text);
   white-space: nowrap;
 }
-.tb-mail button {
+.tb-go {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  text-align: left;
+}
+.tb-mail [data-rmmail] {
   color: var(--text-2);
   padding: 0 4px;
   font-size: 11px;
 }
-.tb-mail button:hover {
+.tb-mail [data-rmmail]:hover {
   color: var(--text);
 }
 /* under a mail: the todos it's on */

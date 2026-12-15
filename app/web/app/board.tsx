@@ -29,11 +29,12 @@ import { dayEvents, evCls, isAllDay, MailRow, weekStartOf } from './week.tsx';
 
 const DRAG = 'application/x-dude-todo'; // what a dragged card carries: its id
 
-// the tick: a click on it is its own, not the card's
-const Ring = (props: { on: boolean; title: string; onClick: () => void }) => (
+// the tick: a click on it is its own, not the card's. A card's is skipped by Tab (E ticks the card); a task's
+// in the open todo takes Tab, and Space or Enter ticks it (tab)
+const Ring = (props: { on: boolean; title: string; onClick: () => void; tab?: boolean }) => (
   <button
     class={['tb-ring', { on: props.on }]}
-    tabindex="-1"
+    tabindex={props.tab ? undefined : '-1'}
     title={props.title}
     aria-pressed={props.on ? 'true' : 'false'}
     onClick={on((e: MouseEvent) => {
@@ -422,8 +423,9 @@ export function TodoPane() {
               {(x, i) => (
                 <div class={['tb-task', { done: x.done }]}>
                   <Ring
+                    tab
                     on={x.done}
-                    title={x.done ? 'Not done' : 'Done'}
+                    title={x.done ? 'Not done (Space)' : 'Done (Space)'}
                     onClick={() => {
                       x.done = !x.done;
                     }}

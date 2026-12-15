@@ -490,7 +490,8 @@ function timeLine(f: EventForm) {
     : `${fullDate(ft.start, year)} – ${fullDate(ft.end, year)}`;
 }
 
-// a form's mail row (the todo's and the event's): the mails, ✕ on each, and the attach button
+// a form's mail row (the todo's and the event's): the mails, ✕ on each, and the attach button. A mail's click opens
+// it; its sender and subject are a button, so Tab reaches it and Enter (a click) opens it too
 export function MailRow(props: { mails: TodoMail[]; open: (m: TodoMail) => unknown; remove: (m: TodoMail) => void }) {
   return (
     <div class="evrow">
@@ -500,9 +501,11 @@ export function MailRow(props: { mails: TodoMail[]; open: (m: TodoMail) => unkno
       <div class="tb-row-body tb-mails">
         <For each={props.mails}>
           {(m) => (
-            <div class="tb-mail" title={`open: ${m.subject}`} onClick={on(() => props.open(m))}>
-              <b>{firstOf(m.from)}</b>
-              <span>{m.subject}</span>
+            <div class="tb-mail" onClick={on(() => props.open(m))}>
+              <button class="tb-go" title="Open Mail (Enter)">
+                <b>{firstOf(m.from)}</b>
+                <span>{m.subject}</span>
+              </button>
               <button
                 data-rmmail={m.id}
                 title="remove"

@@ -481,7 +481,13 @@ const STEPS: [string, string, string?, number?][] = [
     `const has = (t) => [...document.querySelectorAll('.cal-ev')].find((c) => c.textContent.includes(t)).querySelector('[aria-label="has mail"]'); if (!has('Lunch with Jun')) throw new Error('no mark'); if (has('Standup')) throw new Error('mark on an event with no mail')`,
   ],
   ['ev mail reopen', `__ev_click('Lunch with Jun')`, '.evform .tb-mail', 300],
-  ['ev mail go', `__click('.evform .tb-mail')`, '.msg', 500],
+  // the mail row is a button: Tab reaches it, Enter opens the mail
+  [
+    'ev mail go',
+    `const b = document.querySelector('.evform .tb-mail button:not([data-rmmail])'); if (!b || b.tabIndex < 0) throw new Error('no button to Tab to'); b.focus(); __enter()`,
+    '.msg',
+    500,
+  ],
   [
     'ev mail thread',
     `if (__S.screen !== 'thread') throw new Error('screen ' + __S.screen); if (document.querySelector('.evform')) throw new Error('event form over the mail'); __key('Escape')`,
@@ -592,7 +598,7 @@ const STEPS: [string, string, string?, number?][] = [
   ['ev mail pane open', `__ev_click('Lunch with Jun')`, '.cal-pane .evform', 300],
   ['ev mail pane picker', `return __cmd('Attach Mail to Event')`, '.cmd input', 200],
   ['ev mail pane pick', `__key('Enter')`, '.cal-pane .tb-mail', 300],
-  ['ev mail pane go', `__click('.cal-pane .tb-mail')`, '.msg', 500],
+  ['ev mail pane go', `document.querySelector('.cal-pane .tb-mail button:not([data-rmmail])').focus(); __enter()`, '.msg', 500],
   ['ev mail pane back', `__key('Escape')`, '.cal-pane .evform .tb-mail', 300],
   [
     'ev mail pane back on',
@@ -1046,6 +1052,13 @@ const STEPS: [string, string, string?, number?][] = [
   ['todo label add', `__key('Enter')`, '.tb-chip'],
   ['todo task', `__type('[data-todo="taskq"]', 'check margins')`],
   ['todo task add', `__key('Enter')`, '.tb-task'],
+  // a task's ring: Tab reaches it, Space ticks it, Enter unticks it
+  [
+    'todo task tick',
+    `const r = document.querySelector('.tb-task .tb-ring'); if (r.tabIndex < 0) throw new Error('Tab skips the ring'); if (r.title !== 'Done (Space)') throw new Error('tooltip: ' + r.title); r.focus(); if (r.dispatchEvent(new KeyboardEvent('keydown', { key: ' ', bubbles: true, cancelable: true }))) r.click()`,
+    '.tb-task.done',
+  ],
+  ['todo task untick', `__enter(); if (document.querySelector('.tb-task.done')) throw new Error('Enter did not untick')`],
   // the new card, not the quick add's: someday's fresh card with its task
   ['todo save', `__key('Enter', { ctrlKey: true })`, '.tb-col.someday .tb-card.fresh .pg', 300],
   ['todo open', `__key('Enter')`, '[data-todo="title"]', 300],
@@ -1106,7 +1119,7 @@ const STEPS: [string, string, string?, number?][] = [
   // mail), and one Esc brings back the board with the form and what was typed in it
   ['form mail open', `__click('.tb-card:not([data-todo-id="stale"]):has(.ml)')`, '[data-todo="notes"]', 300],
   ['form mail note', `__type('[data-todo="notes"]', 'kept note')`],
-  ['form mail', `__click('.tb-mail')`, '.msg', 600],
+  ['form mail', `document.querySelector('.tb-mail button:not([data-rmmail])').focus(); __enter()`, '.msg', 600],
   ['form mail aside', `if (document.querySelector('.todo-pane')) throw new Error('the form covers the mail')`],
   ['form mail back', `__key('Escape')`, '.tb', 300],
   [

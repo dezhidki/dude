@@ -91,6 +91,8 @@ Search words: `/` opens search. empty box lists the common words. completions sh
 | `3` | todo board |
 | `Tab` / `Shift Tab` (board) | next / previous card |
 | `D` | new todo. On a mail: todo with that mail |
+| `Tab` then `Space` | in an open todo: tick a task |
+| `Tab` then `Enter` | in an open todo or event: open its mail |
 
 ## Try it in a browser
 

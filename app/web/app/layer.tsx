@@ -228,6 +228,8 @@ const keyGroups = (): [string, [string, string][]][] => [
       ['Delete', '#'],
       ['This week', 'T'],
       ['Save', `${MOD} Enter`],
+      ['Tick task (open todo)', 'Tab Space'],
+      ['Open mail on todo or event', 'Tab Enter'],
     ],
   ],
   [
