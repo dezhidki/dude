@@ -201,6 +201,11 @@ const STEPS: [string, string, string?, number?][] = [
     'palette theme',
     `__type('.cmd input', 'appearance'); const t = [...document.querySelectorAll('.cmd li .t')].map((x) => x.textContent).join(' | '); if (t !== 'Set Theme: Carbon | Set Theme: Light') throw new Error('rows: ' + t)`,
   ],
+  // with no row, the box points at none
+  [
+    'palette aria none',
+    `__type('.cmd input', 'qqxzzq'); const i = document.querySelector('.cmd input'), id = i.getAttribute('aria-activedescendant'); if (document.querySelector('.cmd li') || (id && !document.getElementById(id))) throw new Error('points at ' + id)`,
+  ],
   // the split prompt says what Backspace in it does: back to the palette
   ['split prompt', `__type('.cmd input', 'new split inbox'); __key('Enter')`, undefined, 100],
   [
@@ -301,6 +306,11 @@ const STEPS: [string, string, string?, number?][] = [
   [
     'compose row cue',
     `const c = getComputedStyle(document.querySelector('[data-c="to"]').closest('.crow').querySelector(':scope > b')).color; if (document.activeElement !== document.querySelector('[data-c="to"]') || c !== __brand()) throw new Error('To ' + c + ', not ' + __brand())`,
+  ],
+  // only the field lights its name: not the Cc button beside it
+  [
+    'compose row cue button',
+    `document.querySelector('[data-a="showcc"]').focus(); const c = getComputedStyle(document.querySelector('[data-c="to"]').closest('.crow').querySelector(':scope > b')).color; if (c === __brand()) throw new Error('To lit with the focus on Cc')`,
   ],
   // on the compose page B is a letter: its event button names no key
   [

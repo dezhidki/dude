@@ -1736,9 +1736,10 @@ textarea {
 .evrow input:focus-visible {
   outline: none;
 }
-/* those fields' cue: the row's icon or name lights up, as the caret's field */
+/* those fields' cue: the row's icon or name lights up, as the caret's field (the composer's: its field's, not a
+   button's beside it; :focus-within, as Chromium leaves :focus off in a window without the system's focus) */
 .evrow:focus-within > span:first-child,
-.crow:focus-within > b {
+.crow:has(> input:focus-within) > b {
   color: var(--brand);
 }
 

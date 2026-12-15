@@ -115,7 +115,7 @@ function Palette(props: { o: Extract<Overlay, { kind: 'cmd' }> }) {
             aria-autocomplete="list"
             aria-expanded="true"
             aria-controls="cmd-rows"
-            aria-activedescendant={`cmd-row-${cmd()?.i ?? 0}`}
+            aria-activedescendant={paletteItems(cmd()?.q).length ? `cmd-row-${cmd()?.i ?? 0}` : undefined}
           />
         </div>
         {/* biome-ignore lint/a11y/noNoninteractiveElementToInteractiveRole: the rows the field picks from (↑ ↓) */}
