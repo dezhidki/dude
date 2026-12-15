@@ -446,12 +446,9 @@ export const VIEWS: Record<string, string> = Object.fromEntries([
 // ---------- helpers ----------
 export const fmtTime = (t: number) => new Date(t).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
 
-// made once: a formatter built per call costs about 35 µs, and every list row asks on every change
-const MONTH = {
-  long: new Intl.DateTimeFormat('en-US', { month: 'long' }), // January
-  short: new Intl.DateTimeFormat('en-US', { month: 'short' }), // Jan
-};
-const monthName = (d: Date, month: 'long' | 'short') => MONTH[month].format(d);
+// Not Intl: a formatter made per call costs about 35 µs on every list row, and one made once keeps the
+// time zone dude started in (a mail near a month's end shows the wrong month after you travel).
+const MONTHS = 'January February March April May June July August September October November December'.split(' ');
 
 const ord = (n: number) =>
   n + (n % 10 === 1 && n !== 11 ? 'st' : n % 10 === 2 && n !== 12 ? 'nd' : n % 10 === 3 && n !== 13 ? 'rd' : 'th');
@@ -464,7 +461,7 @@ export function listDate(t: number) {
   return (
     d.getDate() +
     ' ' +
-    monthName(d, 'short') +
+    MONTHS[d.getMonth()].slice(0, 3) +
     (d.getFullYear() !== new Date(now()).getFullYear() ? ` ${d.getFullYear()}` : '')
   );
 }
@@ -480,7 +477,7 @@ export function groupOf(t: number) {
   }
   const d = new Date(t);
   if (days === 2) {
-    return `${monthName(d, 'long')} ${ord(d.getDate())}`;
+    return `${MONTHS[d.getMonth()]} ${ord(d.getDate())}`;
   }
   if (days < 7) {
     return 'Last 7 days';
@@ -488,7 +485,7 @@ export function groupOf(t: number) {
   if (days < 30) {
     return 'Last 30 days';
   }
-  return d.getFullYear() === new Date(now()).getFullYear() ? monthName(d, 'long') : String(d.getFullYear());
+  return d.getFullYear() === new Date(now()).getFullYear() ? MONTHS[d.getMonth()] : String(d.getFullYear());
 }
 
 export const fullDate = (t: number, year?: 'numeric') =>
