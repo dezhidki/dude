@@ -1982,7 +1982,7 @@ const STEPS: [string, string, string?, number?][] = [
   // a kept mail C brought back, cleared and left: it goes, and its copy in Drafts goes too
   [
     'cleared draft',
-    `__run('compose', { to: ['maya.lindqvist@example.edu'], subject: 'Mail W', text: 'Mail W.' }); __key('Escape'); __key('c'); __type('[data-c="to"]', ''); __type('[data-c="subject"]', ''); __type('[data-c="text"]', ''); document.activeElement?.blur(); __key('Escape'); if (__drafts.size) throw new Error('left in Drafts: ' + ${IN_DRAFTS})`,
+    `__run('compose', { to: ['maya.lindqvist@example.edu'], subject: 'Mail W', text: 'Mail W.' }); __key('Escape'); return __until(() => __drafts.size === 1).then(() => { __key('c'); __type('[data-c="to"]', ''); __type('[data-c="subject"]', ''); __type('[data-c="text"]', ''); document.activeElement?.blur(); __key('Escape'); return __until(() => !__drafts.size, 1000).catch(() => { throw new Error('left in Drafts: ' + ${IN_DRAFTS}); }); })`,
     '.row',
     0,
   ],
