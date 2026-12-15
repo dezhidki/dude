@@ -408,18 +408,35 @@ export function setTheme(dark: boolean) {
   }
 }
 
-export const VIEWS: Record<string, string> = {
-  scheduled: 'Scheduled',
-  inbox: 'Inbox',
-  starred: 'Starred',
-  drafts: 'Drafts',
-  sent: 'Sent',
-  done: 'Done',
-  reminders: 'Reminders',
-  spam: 'Spam',
-  trash: 'Trash',
-  all: 'All Mail',
-};
+/** the mail's own folders, in the side menu's order: its view (and split), G key, name and palette words */
+export interface MailFolder {
+  view: string;
+  split?: string;
+  key?: string;
+  name: string;
+  /** the side menu's row, when not the name; null: none */
+  menu?: string | null;
+  a?: string[];
+}
+export const FOLDERS: MailFolder[] = [
+  { view: 'inbox', split: 'important', key: 'I', name: 'Important', menu: 'Important · Other', a: ['inbox'] },
+  { view: 'inbox', split: 'other', key: 'O', name: 'Other', menu: null },
+  { view: 'starred', key: 'S', name: 'Starred' },
+  { view: 'drafts', key: 'D', name: 'Drafts' },
+  { view: 'sent', key: 'T', name: 'Sent' },
+  { view: 'done', key: 'E', name: 'Done', a: ['archive'] },
+  { view: 'scheduled', name: 'Scheduled', a: ['send later'] },
+  { view: 'reminders', key: 'H', name: 'Reminders', a: ['snoozed'] },
+  { view: 'spam', key: '!', name: 'Spam', a: ['junk'] },
+  { view: 'trash', key: '#', name: 'Trash', a: ['deleted'] },
+  { view: 'all', key: 'A', name: 'All Mail' },
+];
+
+/** a view's title; your own folders join as they're opened */
+export const VIEWS: Record<string, string> = Object.fromEntries([
+  ['inbox', 'Inbox'],
+  ...FOLDERS.filter((f) => !f.split).map((f) => [f.view, f.name]),
+]);
 
 // ---------- helpers ----------
 export const fmtTime = (t: number) => new Date(t).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });

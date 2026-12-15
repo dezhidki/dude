@@ -46,7 +46,7 @@ import {
   sendComposer,
   startCompose,
 } from './compose.ts';
-import { B, change, errText, LS, M, now, openFile, root, S, setBackend, toast } from './core.ts';
+import { B, change, errText, FOLDERS, LS, M, now, openFile, root, S, setBackend, toast } from './core.ts';
 import { current, load, readIndex } from './data.ts';
 import { closeSugg, roomSuggest, searchSuggest, showSuggest, suggest, takeSugg } from './people.ts';
 import {
@@ -627,22 +627,10 @@ function onKey(e: KeyboardEvent) {
 
   if (M.g) {
     M.g = false;
-    const map: Record<string, [string, string?]> = {
-      i: ['inbox', 'important'],
-      o: ['inbox', 'other'],
-      s: ['starred'],
-      d: ['drafts'],
-      t: ['sent'],
-      e: ['done'],
-      h: ['reminders'],
-      '!': ['spam'],
-      '#': ['trash'],
-      a: ['all'],
-    };
-    const m = map[k.toLowerCase()] || map[k];
-    if (m) {
+    const f = FOLDERS.find((x) => x.key?.toLowerCase() === k.toLowerCase());
+    if (f) {
       e.preventDefault();
-      goto(m[0], m[1])();
+      goto(f.view, f.split)();
     }
     return;
   }

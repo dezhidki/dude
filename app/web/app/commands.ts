@@ -75,6 +75,7 @@ import {
   DESKTOP,
   type EventForm,
   errText,
+  FOLDERS,
   firstOf,
   fold,
   fullDate,
@@ -83,6 +84,7 @@ import {
   layer,
   listDate,
   M,
+  type MailFolder,
   now,
   openFile,
   plus,
@@ -390,6 +392,15 @@ export function gotoFolder(f: Folder) {
   VIEWS[f.path] ||= f.name;
   goto(f.path)();
 }
+
+// a folder's palette row: "Go to Sent" (G T)
+const goTo = (f: MailFolder): Command => ({
+  id: `go-to-${f.name.toLowerCase().replace(' ', '-')}`,
+  t: `Go to ${f.name}`,
+  ...(f.key && { k: ['G', f.key] }),
+  ...(f.a && { a: f.a }),
+  run: goto(f.view, f.split),
+});
 
 export const goto = (view: string, split?: string) => () => {
   if (S.screen === 'thread') {
@@ -915,22 +926,7 @@ export const COMMANDS: Command[] = [
       return ACTIONS.discard();
     },
   },
-  {
-    id: 'go-to-important',
-    t: 'Go to Important',
-    k: ['G', 'I'],
-    a: ['inbox'],
-    run: goto('inbox', 'important'),
-  },
-  { id: 'go-to-other', t: 'Go to Other', k: ['G', 'O'], run: goto('inbox', 'other') },
-  { id: 'go-to-starred', t: 'Go to Starred', k: ['G', 'S'], run: goto('starred') },
-  { id: 'go-to-drafts', t: 'Go to Drafts', k: ['G', 'D'], run: goto('drafts') },
-  { id: 'go-to-sent', t: 'Go to Sent', k: ['G', 'T'], run: goto('sent') },
-  { id: 'go-to-done', t: 'Go to Done', k: ['G', 'E'], a: ['archive'], run: goto('done') },
-  { id: 'go-to-reminders', t: 'Go to Reminders', k: ['G', 'H'], a: ['snoozed'], run: goto('reminders') },
-  { id: 'go-to-spam', t: 'Go to Spam', k: ['G', '!'], a: ['junk'], run: goto('spam') },
-  { id: 'go-to-trash', t: 'Go to Trash', k: ['G', '#'], a: ['deleted'], run: goto('trash') },
-  { id: 'go-to-all-mail', t: 'Go to All Mail', k: ['G', 'A'], run: goto('all') },
+  ...FOLDERS.filter((f) => f.key).map(goTo),
   { id: 'select-conversation', t: 'Select Conversation', k: ['X'], when: inList, run: () => pick() },
   { id: 'undo', t: 'Undo', k: ['Z'], run: () => undo() },
   { id: 'refresh', t: 'Refresh', a: ['sync', 'reload'], run: () => load(S.view, true) },
@@ -954,7 +950,7 @@ export const COMMANDS: Command[] = [
     a: ['folders', 'labels', 'menu'],
     run: () => openMenu(),
   },
-  { id: 'go-to-scheduled', t: 'Go to Scheduled', a: ['send later'], run: goto('scheduled') },
+  ...FOLDERS.filter((f) => !f.key).map(goTo), // Scheduled: no G key, so here, where it always was
   {
     id: 'connect-calendar',
     t: 'Connect Calendar',

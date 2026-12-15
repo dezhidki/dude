@@ -19,6 +19,7 @@ import {
   change,
   DESKTOP,
   type Composer as Draft,
+  FOLDERS,
   fileBits,
   fmtTime,
   groupOf,
@@ -62,18 +63,13 @@ interface MenuItem {
 
 export function menuItems(): MenuItem[] {
   const c = counts();
-  const base: MenuItem[] = [
-    { label: 'Important · Other', n: c.important || 0, keys: ['G', 'I'], run: goto('inbox', 'important') },
-    { label: 'Starred', keys: ['G', 'S'], run: goto('starred') },
-    { label: 'Drafts', keys: ['G', 'D'], run: goto('drafts') },
-    { label: 'Sent', keys: ['G', 'T'], run: goto('sent') },
-    { label: 'Done', keys: ['G', 'E'], run: goto('done') },
-    { label: 'Scheduled', n: scheduled().length || '', keys: [], run: goto('scheduled') },
-    { label: 'Reminders', keys: ['G', 'H'], run: goto('reminders') },
-    { label: 'Spam', keys: ['G', '!'], run: goto('spam') },
-    { label: 'Trash', keys: ['G', '#'], run: goto('trash') },
-    { label: 'All Mail', keys: ['G', 'A'], run: goto('all') },
-  ];
+  const n: Record<string, number | ''> = { inbox: c.important || 0, scheduled: scheduled().length || '' };
+  const base: MenuItem[] = FOLDERS.filter((f) => f.menu !== null).map((f) => ({
+    label: f.menu ?? f.name,
+    n: n[f.view],
+    keys: f.key ? ['G', f.key] : [],
+    run: goto(f.view, f.split),
+  }));
   const own = (S.folders || []).map((f) => ({
     label: f.name,
     folder: true,
