@@ -39,19 +39,19 @@ Builds are unsigned. First run:
 - **Undo send**: off, 3, 5, 10 or 20 s.
 - **Send later**: kept locally. App must be open when due. No attachments.
 - **Typed times** for remind, send later, events, jump to date: `8 am`, `2h`, `3 days`, `mon 9:30`, `aug 7`, `next week`, `this weekend`, `tomorrow 2 pm 30 min`, `dec 9 - 11`, `9.12.`, `dec 9 2027`, `all day`, `2-3pm`.
-- **Calendar**: day pane beside mail, week view, create/edit/delete events, all-day and multi-day events. Show as: free, maybe, busy, away, elsewhere. Google: free, busy only. Guests get real invites. Google: Calendar API, no extra step. Microsoft 365: run **Connect Calendar** once (Exchange Web Services). Microsoft 365: type a letter or digit in where for rooms. names with a word starting with it come first. empty where shows rooms you booked here. rooms show free or busy. `↓` then `Enter` picks one. saving books it. Repeats: a when that starts with every makes one series, one invite. `every tue 13.30 until feb 2`, `every weekday 9-10 10 times`, `every 2 weeks on mon`, `every month on the last fri`. open one date, then **Edit Series** or **Delete Series**. needs a linked calendar. a room on a series needs an end. Not connected: event kept locally, invite sent as iCalendar mail. Events carry mail too: open one or make one, `Ctrl+Shift+M` attaches. kept here only, never on the server. not in Edit Series, not on a new repeat.
+- **Calendar**: day pane beside mail, week view, create/edit/delete events, all-day and multi-day events. Show as: free, maybe, busy, away, elsewhere. Google: free, busy only. Guests get real invites. Google: Calendar API, no extra step. Microsoft 365: run **Connect Calendar** once (Exchange Web Services). Microsoft 365: type a letter or digit in where for rooms. names with a word starting with it come first. empty where shows rooms you booked here. rooms show free or busy. `↓` then `Enter` picks one. saving books it. Repeats: a when that starts with every makes one series, one invite. `every tue 13.30 until feb 2`, `every weekday 9-10 10 times`, `every 2 weeks on mon`, `every month on the last fri`. open one date, then **Edit Series** or **Delete Series**. needs a connected calendar. a room on a series needs an end. Not connected: event kept locally, invite sent as iCalendar mail. Events carry mail too: open one or make one, `Ctrl+Shift+M` attaches. kept here only, never on the server. not in Edit Series, not on a new repeat.
 - **Todo board**: week as columns, one per day, plus someday. Todos carry labels, tasks, notes and mail. `D` on a mail makes one. Drag a card to move it. Filter by label. Settings: weekends, declined events, week start, for week and board.
 - **Invites**: RSVP yes/maybe/no from the mail. Answered in your calendar when connected, else by iCalendar reply mail.
 - **Files**: PDF and image viewer inside the app. Open or save to Downloads. A file that can run code (`.exe`, `.js`, `.lnk`, `.docm`…): save only.
 - **Desktop**: tray icon with unread count, new-mail notifications (important / all / off), close hides to tray, one instance only.
 - **Command palette**: every action, searchable by name.
-- **Themes**: dark (carbon) or light.
+- **Themes**: carbon or light.
 
 Search words: `/` opens search. empty box lists your recent searches, then the common words. completions show as you type. `Tab` takes one. `Enter` on a recent one runs it. `from:` `to:` `cc:` `bcc:` `subject:` `domain:` `"phrase"` `-word` `in:` `label:` `is:unread` `is:read` `is:starred` `has:attachment` `filename:` `larger:5M` `smaller:` `before:2025/06/01` `after:` `older_than:3d` `newer_than:`. Search runs on a local index of all your mail. While it fills, the server helps: Gmail gets the query as is. Microsoft 365 without `in:` searches Inbox, Done and Sent.
 
 ## Keys
 
-`Mod` = `Ctrl`, or `⌘` on macOS. `?` shows all keys in the app.
+`Mod` = `Ctrl`, or `⌘` on macOS. `?` shows all keys in the app, from the same list as the palette.
 
 | Key | Action |
 |---|---|
@@ -76,11 +76,15 @@ Search words: `/` opens search. empty box lists your recent searches, then the c
 | `C` / `R` / `F` | compose / reply / forward |
 | `;` | insert snippet |
 | `Tab` / `Shift Tab` | in composer: into / out of quoted text (reply, forward) |
-| `Mod Enter` | send. In event form: save |
+| `Mod Enter` | send. In event or todo form: save |
 | `Mod Shift L` | send later |
 | `Mod Shift C` / `Mod Shift B` | add Cc / Bcc |
 | `Mod Shift A` | attach (in composer) |
 | `Mod Shift D` | discard draft |
+| `Mod B` / `Mod I` / `Mod E` | bold / italic / code (composer) |
+| `Tab` / `Shift Tab` | in a composer list or code block: indent / outdent |
+| `Ctrl Tab` / `Ctrl Shift Tab` | next / previous field (`Ctrl` on macOS too) |
+| `S` | open file: save to Downloads |
 | `Mod ,` | settings |
 | `G` then `I` `O` `S` `D` `T` `E` `H` `A` `!` `#` | Important, Other, Starred, Drafts, Sent, Done, Reminders, All Mail, Spam, Trash |
 | `0` | day calendar beside mail |
@@ -89,10 +93,14 @@ Search words: `/` opens search. empty box lists your recent searches, then the c
 | `-` / `+` | previous / next day (`=` works too). Week view and board: previous / next week, week view also `←` `→` |
 | `J` / `K` or `↓` `↑` | week view: next / previous event. `Enter` opens it |
 | `T` | today (week view) |
-| `Y` / `M` / `N` | answer an open invite |
+| `Y` / `M` / `N` | rsvp an open invite or event |
 | `3` | todo board |
 | `Tab` / `Shift Tab` (board) | next / previous card |
 | `D` | new todo. On a mail: todo with that mail |
+| `Enter` / `E` / `#` (board) | open / done / delete the todo (`E` ticks an event too) |
+| `→` `←` / `↓` `↑` (board) | day after / before, card below / above |
+| `Shift →` / `Shift ←` (board) | todo a day later / earlier |
+| `Mod Shift M` | in an open todo or event: attach a mail |
 | `Tab` then `Space` | in an open todo: tick a task |
 | `Tab` then `Enter` | in an open todo or event: open its mail |
 
@@ -138,7 +146,7 @@ git tag v0.4.0 && git push --tags
 - No dude server. App talks only to Google or Microsoft: sign-in, IMAP, SMTP, calendar.
 - Tokens: encrypted with the OS keychain (Electron `safeStorage`). No keychain available? Stored unencrypted in a file only your user can read (mode `0600`), and settings says so. Linux: no keyring found (Electron falls back to `basic_text`) counts as none.
 - Folder-list cache, reminders, snippets, todos, settings, `dude.log`: local, in the profile folder.
-- Search index: headers and the first words of each mail kept on this computer for fast search (profile folder, only your user can read it). Gone on logout. Off in settings.
+- Search index: headers and the first words of each mail kept on this computer for fast search (profile folder, only your user can read it). Gone on sign out. Off in settings.
 - HTML mail renders in a sandboxed frame. It reaches no local files. Remote images and backgrounds stay off: `I` or `show` loads them once, `always from` for a sender or domain (settings lists these, each removable). Images inside the mail always show.
 
 ## License
