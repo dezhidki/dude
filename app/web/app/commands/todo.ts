@@ -6,7 +6,7 @@ import { bool, ref, schema, str, strs, todoDay } from '../../inputs.ts';
 import { keepTicks, mailRef, normLabel, type Todo } from '../../todos.ts';
 import { addDays, dayKey, dayStart } from '../../when.ts';
 import { MOD, now, S } from '../core.ts';
-import { openCmd } from '../render.tsx';
+import { openCmd } from '../layer.tsx';
 import {
   boardCols,
   deleteTodo,

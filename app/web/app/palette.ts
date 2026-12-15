@@ -11,7 +11,8 @@ import { DAY, firstOf, fold, LS, listDate, M, now, type PickerMode, S, toast } f
 import { addSplit, current, customSplits, removeSplit, visible } from './data.ts';
 import { BOXES, ensureFolders, gotoFolder, makeFolder, moveTo } from './folders.ts';
 import type { ic } from './icons.tsx';
-import { openCmd, render } from './render.tsx';
+import { openCmd } from './layer.tsx';
+import { render } from './render.tsx';
 import { rememberCaret, saveSnippet, snippets, useSnippet } from './snippets.ts';
 import { attachMail, boardFilter, eventMails, labels, todos } from './todo.ts';
 

@@ -5,7 +5,8 @@ import type { Action, Folder } from '../api.ts';
 import { act, targets } from './actions.ts';
 import { B, type Conv, change, errText, fold, S, toast, VIEWS } from './core.ts';
 import { load } from './data.ts';
-import { openCmd, render, renderLayer } from './render.tsx';
+import { openCmd, renderLayer } from './layer.tsx';
+import { render } from './render.tsx';
 import { closeThread } from './thread.ts';
 
 /** the folders every account has, as Move offers them */

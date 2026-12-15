@@ -3,7 +3,8 @@
 
 import { undo } from '../actions.ts';
 import { B, change, MOD, S, setBackend, setTheme, toast } from '../core.ts';
-import { render, renderLayer } from '../render.tsx';
+import { renderLayer } from '../layer.tsx';
+import { render } from '../render.tsx';
 import { openSettings, SET, setSetting } from '../settings.tsx';
 import { table } from './command.ts';
 

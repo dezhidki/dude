@@ -31,7 +31,8 @@ import {
   whenChanged,
 } from '../calendar.ts';
 import { B, type CalItem, calOpt, change, type EventForm, LS, MOD, S, toast } from '../core.ts';
-import { openCmd, render } from '../render.tsx';
+import { openCmd } from '../layer.tsx';
+import { render } from '../render.tsx';
 import { SET, setSetting } from '../settings.tsx';
 import { evOf, isEvDone, toggleEvDone } from '../todo.ts';
 import { isAllDay } from '../week.tsx';

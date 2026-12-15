@@ -5,7 +5,8 @@ import './app/calendar.ts';
 import './app/people.ts';
 import './app/events.ts';
 import { render } from '@solidjs/web';
-import { App, Layer, Toasts } from './app/render.tsx';
+import { Layer, Toasts } from './app/layer.tsx';
+import { App } from './app/render.tsx';
 import { start } from './app/start.ts';
 
 render(App, document.getElementById('root') as HTMLElement);

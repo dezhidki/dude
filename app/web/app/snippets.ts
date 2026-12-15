@@ -5,7 +5,8 @@ import { edOf } from '../editor.ts';
 import { toPeople } from '../reply.ts';
 import { scheduleDraftSave, startCompose } from './compose.ts';
 import { change, firstOf, LS, layer, root, S, toast } from './core.ts';
-import { openCmd, render } from './render.tsx';
+import { openCmd } from './layer.tsx';
+import { render } from './render.tsx';
 import { sigBlock } from './settings.tsx';
 
 // Snippets: saved bits of text; {first_name} becomes the first person's first name.

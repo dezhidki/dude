@@ -20,7 +20,8 @@ import {
   toggleRta,
 } from '../compose.ts';
 import { addrList, type Composer, type Conv, firstOf, MOD, S, toast } from '../core.ts';
-import { openCmd, render } from '../render.tsx';
+import { openCmd } from '../layer.tsx';
+import { render } from '../render.tsx';
 import { SET, setSetting, sigBlock } from '../settings.tsx';
 import { snippetPick } from '../snippets.ts';
 import { focusedMsg, lastRealIndex } from '../thread.ts';

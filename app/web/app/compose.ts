@@ -31,7 +31,8 @@ import {
   toast,
 } from './core.ts';
 import { learnMyName, setSnoozes, visible } from './data.ts';
-import { openCmd, render, renderLayer } from './render.tsx';
+import { openCmd, renderLayer } from './layer.tsx';
+import { render } from './render.tsx';
 import { SET, sigBlock } from './settings.tsx';
 import { closeThread, lastRealIndex, refetchSent } from './thread.ts';
 
