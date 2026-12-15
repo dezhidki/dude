@@ -174,10 +174,15 @@ assert.strictEqual(
   keptSaid([{ c: {}, lost: ['plan.pdf', 'map.png'] }]),
   'draft kept. files not kept: plan.pdf, map.png. add again. ',
 );
-// its copy in Drafts has them still (the start didn't replace it)
+// its copy in Drafts has those the last save that came back carried (the start didn't replace it); not those added
+// after it
 assert.strictEqual(
-  keptSaid([{ c: {}, lost: ['plan.pdf'], old: true }]),
+  keptSaid([{ c: {}, lost: [], saved: ['plan.pdf'] }]),
   'draft kept. files not kept: plan.pdf. copy in Drafts has them. ',
+);
+assert.strictEqual(
+  keptSaid([{ c: {}, lost: ['big.txt'], saved: ['plan.pdf'] }]),
+  'draft kept. files not kept: big.txt. add again. files not kept: plan.pdf. copy in Drafts has them. ',
 );
 console.log('kept said ok');
 
@@ -200,6 +205,22 @@ assert.deepStrictEqual(fit([small, long], write), [long]);
 assert.deepStrictEqual(wrote.at(-1), [small]);
 assert.deepStrictEqual(fit([long], write), [long]);
 assert.deepStrictEqual(wrote.at(-1), []);
+// not dropping whole mails (the outbox: an older send may be on the wire): nothing is written, and all are given
+const before = wrote.length;
+assert.deepStrictEqual(fit([small, long], write, undefined, false), [small, long]);
+assert.strictEqual(wrote.length, before);
+// a file the last save that came back carried is in Drafts: its name is kept apart from those that are only here
+const mixed = {
+  c: {
+    text: 'c',
+    files: [
+      { name: 'plan.pdf', data: 'p'.repeat(150), saved: true as const },
+      { name: 'big.txt', data: 'x'.repeat(100) },
+    ],
+  },
+};
+assert.deepStrictEqual(fit([mixed], write), []);
+assert.deepStrictEqual(wrote.at(-1), [{ c: { text: 'c' }, lost: ['big.txt'], saved: ['plan.pdf'] }]);
 // with room to leave (a send's journal leaves it for what a quit keeps): files go until the room is there too
 wrote.length = 0;
 const room = () => {

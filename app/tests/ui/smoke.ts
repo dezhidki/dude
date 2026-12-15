@@ -2574,6 +2574,57 @@ const STEPS: [string, string, string?, number?][] = [
     '.row',
     0,
   ],
+  // a send whose copy for the next start doesn't fit even without its files: no older send on the wire leaves the
+  // outbox for it. The inbox list kept for the next start's first look goes first; still no room, it goes all the same,
+  // and dude says to stay open till it's sent
+  [
+    'outbox keep',
+    `window.__fill = () => { let n = 0, k = ''; for (const size of [1 << 18, 1 << 12, 1 << 6]) { try { for (;;) { localStorage.setItem('smoke:fill' + n, 'x'.repeat(size)); k = 'smoke:fill' + n++; } } catch {} } let lo = localStorage.getItem(k).length, hi = lo + 256; while (lo < hi) { const m = (lo + hi + 1) >> 1; try { localStorage.setItem(k, 'x'.repeat(m)); lo = m; } catch { hi = m - 1; } } }; window.__unfill = () => { for (const k of Object.keys(localStorage)) if (k.startsWith('smoke:fill')) localStorage.removeItem(k); }; const me = __S.account.email; window.__ob = () => JSON.parse(localStorage.getItem('dude:outbox:' + me) || '[]').map((x) => x.c.subject).join(); window.__set7 = localStorage.getItem('dude:settings'); localStorage.setItem('dude:settings', JSON.stringify({ ...JSON.parse(__set7), undoSeconds: 0 })); window.__send7 = __B.send; __B.send = () => new Promise(() => {}); document.activeElement?.blur(); __run('compose', { to: ['maya.lindqvist@example.edu'], subject: 'Mail W', text: 'Mail W. ' + 'w'.repeat(20000) }); __run('send'); if (__ob() !== 'Mail W') throw new Error('outbox: ' + __ob()); localStorage.setItem('dude:snap:' + me, JSON.stringify([{ snippet: 's'.repeat(60000) }])); __run('compose', { to: ['maya.lindqvist@example.edu'], subject: 'Mail X', text: 'Mail X.' }); __fill(); __run('send'); __unfill(); const t = [...document.querySelectorAll('#toast > div')].map((d) => d.textContent); if (__S.composer) throw new Error('not sent'); if (__ob() !== 'Mail W,Mail X') throw new Error('outbox: ' + __ob()); if (localStorage.getItem('dude:snap:' + me)) throw new Error('inbox list kept'); if (t.includes('storage full: keep dude open till sent.')) throw new Error('warned')`,
+    undefined,
+    0,
+  ],
+  [
+    'outbox warn',
+    `window.__fill = () => { let n = 0, k = ''; for (const size of [1 << 18, 1 << 12, 1 << 6]) { try { for (;;) { localStorage.setItem('smoke:fill' + n, 'x'.repeat(size)); k = 'smoke:fill' + n++; } } catch {} } let lo = localStorage.getItem(k).length, hi = lo + 256; while (lo < hi) { const m = (lo + hi + 1) >> 1; try { localStorage.setItem(k, 'x'.repeat(m)); lo = m; } catch { hi = m - 1; } } }; window.__unfill = () => { for (const k of Object.keys(localStorage)) if (k.startsWith('smoke:fill')) localStorage.removeItem(k); }; document.activeElement?.blur(); __run('compose', { to: ['maya.lindqvist@example.edu'], subject: 'Mail Y', text: 'Mail Y.' }); __fill(); __run('send'); __unfill(); const t = [...document.querySelectorAll('#toast > div')].map((d) => d.textContent); if (__S.composer) throw new Error('not sent'); if (!t.includes('storage full: keep dude open till sent.')) throw new Error('toasts: ' + t); if (__ob() !== 'Mail W,Mail X') throw new Error('outbox: ' + __ob())`,
+    undefined,
+    0,
+  ],
+  [
+    'outbox due',
+    `window.__fill = () => { let n = 0, k = ''; for (const size of [1 << 18, 1 << 12, 1 << 6]) { try { for (;;) { localStorage.setItem('smoke:fill' + n, 'x'.repeat(size)); k = 'smoke:fill' + n++; } } catch {} } let lo = localStorage.getItem(k).length, hi = lo + 256; while (lo < hi) { const m = (lo + hi + 1) >> 1; try { localStorage.setItem(k, 'x'.repeat(m)); lo = m; } catch { hi = m - 1; } } }; window.__unfill = () => { for (const k of Object.keys(localStorage)) if (k.startsWith('smoke:fill')) localStorage.removeItem(k); }; document.activeElement?.blur(); __run('compose', { to: ['maya.lindqvist@example.edu'], subject: 'Mail Z', text: 'Mail Z.' }); return Promise.resolve(__run('send-later', { at: __day(1) + 'T08:00' })).then(() => { const warns = () => [...document.querySelectorAll('#toast > div')].map((d) => d.textContent).filter((x) => x === 'storage full: keep dude open till sent.').length, n = warns(), now = Date.now; __fill(); Date.now = () => now() + 3 * 864e5; void __sendDue(); Date.now = now; __unfill(); if (warns() !== n + 1) throw new Error('toasts: ' + [...document.querySelectorAll('#toast > div')].map((d) => d.textContent)); if (__ob() !== 'Mail W,Mail X') throw new Error('outbox: ' + __ob()); })`,
+    undefined,
+    0,
+  ],
+  [
+    'outbox clean',
+    `__B.send = __send7; localStorage.setItem('dude:settings', __set7); localStorage.removeItem('dude:outbox:' + __S.account.email); __unfill()`,
+    undefined,
+    0,
+  ],
+  // a file added after the last save that came back, then a quit with no room for it: no copy in Drafts has it, so the
+  // next start says to add it again, and replaces the copy as ever
+  [
+    'later write',
+    `window.__fill = () => { let n = 0, k = ''; for (const size of [1 << 18, 1 << 12, 1 << 6]) { try { for (;;) { localStorage.setItem('smoke:fill' + n, 'x'.repeat(size)); k = 'smoke:fill' + n++; } } catch {} } let lo = localStorage.getItem(k).length, hi = lo + 256; while (lo < hi) { const m = (lo + hi + 1) >> 1; try { localStorage.setItem(k, 'x'.repeat(m)); lo = m; } catch { hi = m - 1; } } }; window.__unfill = () => { for (const k of Object.keys(localStorage)) if (k.startsWith('smoke:fill')) localStorage.removeItem(k); }; localStorage.removeItem('smoke:drafts'); window.__saves = 0; window.__dd = () => JSON.parse(localStorage.getItem('smoke:drafts') || '{}'); __B.saveDraft = async (m) => { __saves++; const d = __dd(), u = Math.max(800, ...Object.keys(d).map(Number)) + 1; d[u] = { subject: m.subject, messageId: m.messageId, text: m.text, files: (m.files || []).length }; if (m.replaceUid) delete d[m.replaceUid]; localStorage.setItem('smoke:drafts', JSON.stringify(d)); return { uid: u }; }; __B.deleteDraft = async (u, k) => { const d = __dd(); for (const x of Object.keys(d)) if (+x === u || (k && d[x].messageId.includes('.' + k + '.'))) delete d[x]; localStorage.setItem('smoke:drafts', JSON.stringify(d)); }; window.__list1 = __B.list; __B.list = (v) => (v === 'drafts' ? Promise.resolve(Object.entries(__dd()).map(([u, m]) => ({ id: 'dr' + u, uid: +u, uids: [+u], mids: [m.messageId], folder: 'drafts', subject: m.subject, messageId: m.messageId, key: m.messageId, from: { name: 'Me', address: 'me@x.y' }, to: [], snippet: '', date: Date.now(), unread: false, count: 1 }))) : __list1.call(__B, v)); document.activeElement?.blur(); __run('compose', { to: ['maya.lindqvist@example.edu'], subject: 'Mail L', text: 'Mail L.' }); __key('Escape'); return __until(() => Object.values(__dd()).some((m) => m.subject === 'Mail L')).then(() => new Promise((r) => setTimeout(r))).then(() => { document.activeElement?.blur(); __key('c'); return __until(() => __val('[data-c="text"]')?.startsWith('Mail L.')); }).then(() => { const click = HTMLInputElement.prototype.click; HTMLInputElement.prototype.click = function () { HTMLInputElement.prototype.click = click; const d = new DataTransfer(); d.items.add(new File(['b'.repeat(30000)], 'big.txt', { type: 'text/plain' })); this.files = d.files; this.onchange(); }; __run('attach-files'); return __until(() => __S.composer?.files?.length === 1 && !__S.composer.files[0].loading); }).then(() => { if (__saves !== 1) throw new Error('saves: ' + __saves); __fill(); const k = 'smoke:fill0'; localStorage.setItem(k, 'x'.repeat(localStorage.getItem(k).length - 10000)); })`,
+    undefined,
+    0,
+  ],
+  ['later gone', 'location.reload()', undefined, 0],
+  [
+    'later back',
+    `window.__fill = () => { let n = 0, k = ''; for (const size of [1 << 18, 1 << 12, 1 << 6]) { try { for (;;) { localStorage.setItem('smoke:fill' + n, 'x'.repeat(size)); k = 'smoke:fill' + n++; } } catch {} } let lo = localStorage.getItem(k).length, hi = lo + 256; while (lo < hi) { const m = (lo + hi + 1) >> 1; try { localStorage.setItem(k, 'x'.repeat(m)); lo = m; } catch { hi = m - 1; } } }; window.__unfill = () => { for (const k of Object.keys(localStorage)) if (k.startsWith('smoke:fill')) localStorage.removeItem(k); }; __unfill(); window.__saves = 0; window.__dd = () => JSON.parse(localStorage.getItem('smoke:drafts') || '{}'); __B.saveDraft = async (m) => { __saves++; const d = __dd(), u = Math.max(800, ...Object.keys(d).map(Number)) + 1; d[u] = { subject: m.subject, messageId: m.messageId, text: m.text, files: (m.files || []).length }; if (m.replaceUid) delete d[m.replaceUid]; localStorage.setItem('smoke:drafts', JSON.stringify(d)); return { uid: u }; }; __B.deleteDraft = async (u, k) => { const d = __dd(); for (const x of Object.keys(d)) if (+x === u || (k && d[x].messageId.includes('.' + k + '.'))) delete d[x]; localStorage.setItem('smoke:drafts', JSON.stringify(d)); }; window.__list1 = __B.list; __B.list = (v) => (v === 'drafts' ? Promise.resolve(Object.entries(__dd()).map(([u, m]) => ({ id: 'dr' + u, uid: +u, uids: [+u], mids: [m.messageId], folder: 'drafts', subject: m.subject, messageId: m.messageId, key: m.messageId, from: { name: 'Me', address: 'me@x.y' }, to: [], snippet: '', date: Date.now(), unread: false, count: 1 }))) : __list1.call(__B, v)); return ${DEMO_IN}.then(() => __until(() => / C resume\\.$/.test(__toast()) && __saves > 0)).then(() => new Promise((r) => setTimeout(r, 50))).then(() => { if (__toast() !== 'draft kept. files not kept: big.txt. add again. C resume.') throw new Error('toast: ' + __toast()); const d = Object.values(__dd()).map((m) => m.text.split('\\n')[0] + ' ' + m.files); if (d.join() !== 'Mail L. 0') throw new Error('Drafts after the start: ' + d); document.activeElement?.blur(); __key('c'); const v = __val('[data-c="text"]') || ''; __key('D', { ctrlKey: true, shiftKey: true }); if (!v.startsWith('Mail L.')) throw new Error('C gave: ' + v); })`,
+    '.row',
+    0,
+  ],
+  // what an older build left to say at the next start (a count, not the subjects) is said, and doesn't stop the start
+  ['unkept write', `localStorage.setItem('dude:unkept:' + __S.account.email, '1')`, undefined, 0],
+  ['unkept gone', 'location.reload()', undefined, 0],
+  [
+    'unkept back',
+    `return ${DEMO_IN}.then(() => __until(() => [...document.querySelectorAll('#toast > div')].map((d) => d.textContent).includes('storage full at quit: mail not kept. check Drafts.')))`,
+    '.row',
+    0,
+  ],
 ];
 
 const HELPERS = `
