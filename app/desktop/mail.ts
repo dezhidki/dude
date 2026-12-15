@@ -1,4 +1,6 @@
-// IMAP/SMTP engine over XOAUTH2: list conversations, open them, triage, send, invite.
+// Mail in your mailbox, over IMAP: open a conversation (with your replies from Sent and Archive), triage, search,
+// drafts, your folders and a mail's files. main.ts reaches the whole mail engine through here: the connection
+// (imap.ts), folder lists (lists.ts), sending (outgoing.ts), suggestions (contacts.ts) and push (push.ts).
 import type { AppendResponseObject, CopyResponseObject, FetchMessageObject, MailboxObject } from 'imapflow';
 import { type AddressObject, type Attachment, type ParsedMail, simpleParser } from 'mailparser';
 import MailComposer from 'nodemailer/lib/mail-composer/index.js';
