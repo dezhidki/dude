@@ -222,8 +222,13 @@ function discardDraft(c: Composer | null) {
   if (c.draftUid && B.deleteDraft) {
     B.deleteDraft(c.draftUid).catch(() => {});
   }
+  unkeep(c);
+}
+
+/** the open conversation stops keeping c as its draft. Only c: a reply kept there stays through a forward's send or discard */
+function unkeep(c: Composer) {
   if (S.open && S.replyDrafts.get(keyOf(S.open)) === c) {
-    S.replyDrafts = minus(S.replyDrafts, keyOf(S.open)); // only its own: a forward's discard keeps the reply kept here
+    S.replyDrafts = minus(S.replyDrafts, keyOf(S.open));
   }
 }
 
@@ -241,11 +246,18 @@ export function stashReply() {
   }
   if (blankDraft(c)) {
     discardDraft(c);
-  } else {
-    S.replyDrafts = plus(S.replyDrafts, keyOf(S.open), c);
-    void saveDraftNow(c);
-    clearTimeout(draftTimer); // the save above is the last one for this composer
+    return;
   }
+  const k = keyOf(S.open),
+    kept = S.replyDrafts.get(k);
+  if (kept && kept !== c) {
+    M.drafts.push(c); // the conversation keeps the reply it holds already (a forward on it): C brings this one back
+    toast(['draft kept. ', 'C', ' resume.']);
+  } else {
+    S.replyDrafts = plus(S.replyDrafts, k, c);
+  }
+  void saveDraftNow(c);
+  clearTimeout(draftTimer); // the save above is the last one for this composer
 }
 
 export function resumeDraft(i: number) {
@@ -381,9 +393,7 @@ export function sendComposer(done?: boolean) {
   };
   c.sent = true;
   clearTimeout(draftTimer);
-  if (S.open) {
-    S.replyDrafts = minus(S.replyDrafts, keyOf(S.open));
-  }
+  unkeep(c);
   const draft = c;
   const inThread = S.screen === 'thread' && S.open && c.mode !== 'new' ? S.open : null;
   const parse = (list: unknown): Person[] =>
