@@ -631,7 +631,7 @@ export function keptBack() {
 }
 
 /** signed out: what was kept is for that account alone (keepForLater kept it), so none of it, nor a save of it still on
- * its way, reaches the next one */
+ * its way, reaches the next one; nor does its list, the conversation open or its calendar, not even for a moment */
 export function forget() {
   clearTimeout(draftTimer);
   for (const c of [S.composer, ...M.drafts, ...S.replyDrafts.values()]) {
@@ -651,6 +651,12 @@ export function forget() {
   M.sentIn = {};
   S.composer = null;
   S.replyDrafts = new Map();
+  S.threads = [];
+  S.open = null;
+  S.msgs = [];
+  S.expanded = new Set();
+  S.search = null;
+  S.cal.days = new Map();
 }
 
 // Send later: kept here and sent by the app when it's due (the app has to be open then).
