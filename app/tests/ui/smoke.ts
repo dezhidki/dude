@@ -1513,7 +1513,7 @@ const STEPS: [string, string, string?, number?][] = [
   ],
   [
     'cmd todo edit',
-    `window.__td = JSON.parse(localStorage.getItem('dude:todos')).find((t) => t.title === 'Cmd todo'); if (__td?.day !== __day(0) || __td.tasks.length !== 2 || __td.labels.join() !== 'work' || __td.mails.length !== 1) throw new Error(JSON.stringify(__td)); return __run('edit-todo', { target: __td.id, title: 'Cmd todo 2', day: __day(1), tasks: ['one', 'three'] })`,
+    `window.__td = JSON.parse(localStorage.getItem('dude:todos')).find((t) => t.title === 'Cmd todo'); if (__td?.day !== __day(0) || __td.tasks.length !== 2 || __td.labels.join() !== 'work' || __td.mails.length !== 1 || !localStorage.getItem('dude:todo:labels').includes('"work"')) throw new Error(JSON.stringify(__td)); return __run('edit-todo', { target: __td.id, title: 'Cmd todo 2', day: __day(1), tasks: ['one', 'three'] })`,
     undefined,
     0,
   ],

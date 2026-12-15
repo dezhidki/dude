@@ -24,7 +24,7 @@ import {
 } from '../inputs.ts';
 import { everyText, type Series } from '../repeat.ts';
 import { splitList, toPeople } from '../reply.ts';
-import { addLabel, keepTicks, mailRef, normLabel, type Todo } from '../todos.ts';
+import { keepTicks, mailRef, normLabel, type Todo } from '../todos.ts';
 import { addDays, dayKey, dayStart, parseWhen } from '../when.ts';
 import { act, openSearch, pick, switchSplit, targets, toggle, toggleDone, undo } from './actions.ts';
 import {
@@ -380,13 +380,12 @@ function todoOf(id: unknown): Todo {
 /** what a todo command acts on: the todo a plan step names, or (from keys and the palette) the selected one */
 const todoId = (v?: Values) => (v ? todoOf(v.target).id : (S.todoSel as string));
 
-/** a plan step's label names as todos wear them; new ones join the labels kept. It writes: call it after every check. */
+/** a plan step's label names as todos wear them (saveTodo keeps the new ones) */
 function labelIds(names: string[]): string[] {
   const bad = names.find((n) => !normLabel(n));
   if (bad !== undefined) {
     throw new Error(`label? “${bad}”.`);
   }
-  LS.set('todo:labels', names.reduce(addLabel, labels()));
   return [...new Set(names.map(normLabel))];
 }
 
@@ -664,7 +663,7 @@ const TABLE = table([
       }
       const day = v.day ? todoDay(v.day as string) : dayKey(now()),
         refs = v.mail === undefined ? [] : [mailRef(snapshot(mailOf(v.mail)))],
-        ids = labelIds((v.labels as string[] | undefined) ?? []); // the last check: it keeps new labels
+        ids = labelIds((v.labels as string[] | undefined) ?? []);
       newTodo(day, {
         title: v.title as string,
         mails: refs,
@@ -1478,7 +1477,7 @@ const TABLE = table([
           day,
           notes: (v.notes as string | undefined) ?? t.notes,
           tasks: v.tasks ? keepTicks(t.tasks, v.tasks as string[]) : t.tasks,
-          labels: names ? labelIds(names) : t.labels, // the last check: it keeps new labels
+          labels: names ? labelIds(names) : t.labels,
         }),
       );
       return saveTodo();

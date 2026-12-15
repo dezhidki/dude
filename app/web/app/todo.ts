@@ -222,6 +222,11 @@ export function saveTodo() {
     };
   // the same day keeps its place; another day gets it at the end, as a move does
   setTodos(old?.day === t.day ? todos().map((x) => (x.id === id ? t : x)) : [...todos().filter((x) => x.id !== id), t]);
+  const known = labels(),
+    all = t.labels.reduce(addLabel, known);
+  if (all !== known) {
+    LS.set('todo:labels', all); // a plan step's new labels; the form keeps its own as it takes them
+  }
   if (!shown(t)) {
     S.boardFilter = null; // it lost the filter's label: show it
   }
