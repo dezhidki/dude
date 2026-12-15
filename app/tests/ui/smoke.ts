@@ -15,9 +15,9 @@ const editSeries = (n: string, find: string): [string, string, string?, number?]
   [`${n} pick`, `__type('.cmd input', 'edit series')`, '.cmd li', 100],
   [`${n} go`, `__key('Enter')`, undefined, 300],
 ];
-// what 'ev calls' sends, as 0.5.13's form sent it (times from tomorrow's midnight, the new event's ids as ID and EV)
+// what 'ev calls' sends, as 0.5.13's form sent it (times as tomorrow's clock reads them, the new event's ids as ID and EV)
 const EV_CALLS =
-  '[["calCreate",{"id":"EV","title":"Probe ev","start":36000000,"end":39600000,"allDay":false,"showAs":"busy","where":"","notes":"n1","guests":["pat@x.com"]}],["calUpdate","ID",{"id":"EV","title":"Probe ev","start":43200000,"end":46800000,"allDay":false,"showAs":"busy","where":"","notes":"n1","attendees":[]}],["calUpdate","ID",{"id":"EV","title":"Probe ev","start":43200000,"end":46800000,"allDay":false,"showAs":"busy","where":"","notes":"n1","guests":["pat@x.com","sam@x.com"],"attendees":[]}],["calRoomsFree",["u357@example.edu"],43200000,46800000,null],["calUpdate","ID",{"id":"EV","title":"Probe ev","start":43200000,"end":46800000,"allDay":false,"showAs":"busy","where":"Main building, U357 (Studio) [8]","notes":"n1","attendees":[],"room":{"name":"Main building, U357 (Studio) [8]","address":"u357@example.edu"}}]]';
+  '[["calCreate",{"id":"EV","title":"Probe ev","start":"10:00","end":"11:00","allDay":false,"showAs":"busy","where":"","notes":"n1","guests":["pat@x.com"]}],["calUpdate","ID",{"id":"EV","title":"Probe ev","start":"12:00","end":"13:00","allDay":false,"showAs":"busy","where":"","notes":"n1","attendees":[]}],["calUpdate","ID",{"id":"EV","title":"Probe ev","start":"12:00","end":"13:00","allDay":false,"showAs":"busy","where":"","notes":"n1","guests":["pat@x.com","sam@x.com"],"attendees":[]}],["calRoomsFree",["u357@example.edu"],"12:00","13:00",null],["calUpdate","ID",{"id":"EV","title":"Probe ev","start":"12:00","end":"13:00","allDay":false,"showAs":"busy","where":"Main building, U357 (Studio) [8]","notes":"n1","attendees":[],"room":{"name":"Main building, U357 (Studio) [8]","address":"u357@example.edu"}}]]';
 const SERIES = `[...document.querySelectorAll('.cal-ev')].find((c) => c.textContent.includes('Series test'))`;
 const TEAM = `[...document.querySelectorAll('.cal-chip')].find((c) => c.textContent === 'Team day')`;
 // the week shown isn't today's: Edit Series didn't send it to the series' first date
@@ -1870,7 +1870,7 @@ const STEPS: [string, string, string?, number?][] = [
   ],
   [
     'ev calls same',
-    `const t0 = new Date(__day(1) + 'T00:00').getTime(), id = __evId('Probe ev'); const got = JSON.stringify(__evCalls, (_, v) => (typeof v === 'number' && v > 1e12 ? v - t0 : v === id ? 'ID' : typeof v === 'string' && /^ev\\d+$/.test(v) ? 'EV' : v)); if (got !== ${JSON.stringify(EV_CALLS)}) throw new Error(got)`,
+    `const day = new Date(__day(1) + 'T00:00').toDateString(), at = (d) => (d.toDateString() === day ? '' : d.toDateString() + ' ') + d.toTimeString().slice(0, 5), id = __evId('Probe ev'); const got = JSON.stringify(__evCalls, (_, v) => (typeof v === 'number' && v > 1e12 ? at(new Date(v)) : v === id ? 'ID' : typeof v === 'string' && /^ev\\d+$/.test(v) ? 'EV' : v)); if (got !== ${JSON.stringify(EV_CALLS)}) throw new Error(got)`,
   ],
   // a file on a reply you sent opens from the server's copy (uid 901 on), which the backend here keeps once
   // __via says how it comes: in the conversation as Gmail gives it, or from Sent by reply chain as other servers do
