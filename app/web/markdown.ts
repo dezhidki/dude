@@ -1,5 +1,5 @@
 // Light markdown for writing mail: **bold**, *italic* / _italic_, ~~strike~~, `code`, ```code blocks```
-// (with simple colouring), > quotes, - / * / 1. lists, # headings, [text](url) and bare links.
+// (coloured as the writing box colours them), > quotes, - / * / 1. lists, # headings, [text](url) and bare links.
 // toHtml() gives email-safe HTML (inline styles only, as mail apps drop <style>). Also loaded by markdown.test.js.
 import { highlightTree, tagHighlighter } from '@lezer/highlight';
 import { CODE_TAGS, FENCE, langFor } from './langs.ts';
@@ -7,12 +7,6 @@ import { CODE_TAGS, FENCE, langFor } from './langs.ts';
 // the one escaper, for sent HTML and the window (core.ts)
 const ESC: Record<string, string> = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' };
 export const esc = (s: unknown) => String(s ?? '').replace(/[&<>"']/g, (c) => ESC[c] as string);
-
-const KW = new Set(
-  'if else for while do return function const let var class new import from export default async await try catch finally throw switch case break continue def lambda elif in is not and or None True False null undefined true false this self public private static void int string bool fn pub struct impl use mod match enum type interface select where insert update delete create table join on as with yield'.split(
-    ' ',
-  ),
-);
 
 const C = {
   kw: '#a626a4',
@@ -23,58 +17,6 @@ const C = {
   type: '#0f6e78',
   tag: '#b8262d',
 };
-
-// Colours code with inline styles: comments, strings, numbers, keywords, function calls, one token at a time. A
-// string or /* comment that never closes stays plain, and its text is not read again from each quote or /* in it:
-// no /* past the last */ closes, and a string opened at a quote the failed one ran over stops where it stopped.
-function highlight(code: string) {
-  const str = /(["'`])(?:\\.|(?!\1)[^\\])*(\1?)/y, // to the closing quote, or to where it stops without one
-    word = /\b(?:(\d+(?:\.\d+)?)\b|([A-Za-z_]\w*)(?=\s*\()|([A-Za-z_]\w*)\b)/y,
-    lastClose = code.lastIndexOf('*/'),
-    dead: Record<string, number> = {}; // a string opened before dead[quote] never closes
-  let out = '',
-    last = 0;
-  for (let i = 0; i < code.length; i++) {
-    const c = code[i];
-    let end = -1,
-      color: string | null = null;
-    if (code.startsWith('//', i) || code.startsWith('--', i) || c === '#') {
-      const nl = code.indexOf('\n', i);
-      end = nl < 0 ? code.length : nl;
-      color = C.com;
-    } else if (code.startsWith('/*', i)) {
-      if (lastClose >= i + 2) {
-        end = code.indexOf('*/', i + 2) + 2;
-        color = C.com;
-      }
-    } else if (c === '"' || c === "'" || c === '`') {
-      if (i >= (dead[c] ?? 0)) {
-        str.lastIndex = i;
-        const m = str.exec(code) as RegExpExecArray;
-        if (m[2]) {
-          end = str.lastIndex;
-          color = C.str;
-        } else {
-          dead[c] = str.lastIndex;
-        }
-      }
-    } else {
-      word.lastIndex = i;
-      const m = word.exec(code);
-      if (m) {
-        end = word.lastIndex;
-        color = m[1] ? C.num : m[2] ? (KW.has(m[2]) ? C.kw : C.fn) : KW.has(m[3]) ? C.kw : null;
-      }
-    }
-    if (end > i) {
-      const t = esc(code.slice(i, end));
-      out += esc(code.slice(last, i)) + (color ? `<span style="color:${color}">${t}</span>` : t);
-      last = end;
-      i = end - 1;
-    }
-  }
-  return out + esc(code.slice(last));
-}
 
 // A bold or a strike ends at the first close after it (x** with x not a space), so none starts past the last close.
 // Only the text up to it is searched: a run of ** with no close would be read to its end from each one.
@@ -130,24 +72,22 @@ const hl = tagHighlighter(CODE_TAGS.map(([tag, role]) => ({ tag, class: C[role] 
 
 // Lezer's error recovery slows with each token on broken code, in short steps: 2 KB of --... in a js block takes
 // 3.6 s, 64 KB of (* 32 s. One toHtml gives Lezer 100 ms in all, checked before each step (4 KB of real code takes
-// 10), and code past that gets highlight(), as CodeMirror's own ensureSyntaxTree stops at a timeout. No step is
-// long: Lezer reads no fence over FENCE (langs.ts).
+// 10), and code past that goes plain, as CodeMirror's own ensureSyntaxTree stops at a timeout. No step is long:
+// Lezer reads no fence over FENCE (langs.ts).
 let lezerUntil = 0;
 
-// Colours code of a known language with its Lezer parse; other languages, and a fence over FENCE, get highlight().
+// Colours code of a known language with its Lezer parse. Code the writing box shows plain goes out plain: another
+// language, a fence over FENCE, a parse past its time, a tree too deep to walk (a save never fails on what a mail holds).
 function colour(code: string, info: string, plain = false) {
-  if (plain) {
-    return esc(code);
-  }
   const lang = langFor(info);
-  if (!lang || code.length > FENCE) {
-    return highlight(code);
+  if (plain || !lang || code.length > FENCE) {
+    return esc(code);
   }
   const parse = lang.parser.startParse(code);
   let tree = null;
   while (!tree) {
     if (performance.now() > lezerUntil) {
-      return highlight(code);
+      return esc(code);
     }
     tree = parse.advance();
   }
@@ -159,7 +99,7 @@ function colour(code: string, info: string, plain = false) {
       at = to;
     });
   } catch {
-    return highlight(code); // a tree too deep to walk: a save never fails on what a mail holds
+    return esc(code);
   }
   return out + esc(code.slice(at));
 }

@@ -55,9 +55,14 @@ const plain = (s: string) =>
     .replace(/&quot;/g, '"')
     .replace(/&amp;/g, '&');
 assert.ok(plain(html).includes('<script>alert("x&y")</script>'));
-// unknown or missing language: today's generic highlight()
-assert.match(toHtml('```nope\nif x\n```'), /<span style="color:#a626a4">if<\/span>/);
-assert.match(toHtml('```\nif x\n```'), /<span style="color:#a626a4">if<\/span>/);
+// code goes out plain wherever the editor shows it plain: an unknown or missing language, a fence over FENCE
+// (2000 characters, langs.ts), a parse over its time, a tree too deep to walk
+const uncoloured = (s: string) => !toHtml(s).includes('<span');
+assert.ok(uncoloured('```nope\nif x // c\n```'));
+assert.ok(uncoloured('```\nreturn "s" 1\n```'));
+const css = 'a { color: #fff; }\n'.repeat(120); // 2280 characters: each #hex greyed the rest of its line
+assert.ok(uncoloured(`\`\`\`css\n${css}\`\`\``) && toHtml(`\`\`\`css\n${css}\`\`\``).includes('a { color: #fff; }'));
+assert.ok(!uncoloured('```css\na { color: #fff; }\n```'));
 // only the Lezer parse can colour these: a tag name and a type name
 assert.match(toHtml('```html\n<div>x</div>\n```'), /<span style="color:#b8262d">div<\/span>/);
 assert.match(toHtml('```ts\nlet a: Foo\n```'), /<span style="color:#0f6e78">Foo<\/span>/);
@@ -68,7 +73,7 @@ const L = (s: string) => toHtml(s).replace(/ style="[^"]*"/g, ''); // structure 
 assert.match(toHtml('a'), /<div style="max-width:640px">[\s\S]*<\/div>/);
 assert.strictEqual(toHtml('> q').match(/max-width:640px/g)?.length, 1); // no column inside the quote
 assert.match(toHtml('```\nx\n```'), /color:#141413/);
-assert.match(toHtml('```zz\nreturn 1\n```'), /<span style="color:#a626a4">return<\/span>/); // highlight() fallback, light
+assert.match(toHtml('```zz\nreturn 1\n```'), /color:#141413[^>]*><code>return 1<\/code>/); // plain, light
 assert.match(L('- a\n    - b\n    - c\n- d'), /<ul><li>a<ul><li>b<\/li><li>c<\/li><\/ul><\/li><li>d<\/li><\/ul>/);
 assert.match(L('- a\n  - b'), /<ul><li>a<ul><li>b<\/li><\/ul><\/li><\/ul>/); // 2-space nesting
 assert.match(L('- a\n\t- b'), /<ul><li>a<ul><li>b<\/li><\/ul><\/li><\/ul>/); // a tab counts 4
