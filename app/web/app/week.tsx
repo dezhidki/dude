@@ -507,6 +507,8 @@ export function MailRow(props: {
   open: (m: TodoMail) => unknown;
   remove: (m: TodoMail) => void;
   attach: 'attach-mail-to-todo' | 'attach-mail-to-event';
+  /** a series': ✕ takes it off every date */
+  every?: boolean;
 }) {
   return (
     <div class="evrow">
@@ -523,8 +525,8 @@ export function MailRow(props: {
               </button>
               <button
                 data-rmmail={m.id}
-                title="Remove"
-                aria-label={`Remove ${m.subject}`}
+                title={props.every ? 'Remove from every date' : 'Remove'}
+                aria-label={`Remove ${m.subject}${props.every ? ' from every date' : ''}`}
                 onClick={on((e: MouseEvent) => {
                   e.stopPropagation();
                   props.remove(m);
@@ -550,6 +552,7 @@ const EvMail = () => (
       <MailRow
         attach="attach-mail-to-event"
         mails={S.eventForm?.id ? eventMails(S.eventForm) : (S.eventForm?.mails ?? [])}
+        every={!!S.eventForm?.series}
         open={openEventMail}
         remove={(m) => {
           const f = S.eventForm;

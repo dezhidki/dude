@@ -3969,6 +3969,11 @@ const STEPS: [string, string, string?, number?][] = [
   ['smail open', `${MAILSER}[0].click()`, '[data-e="title"]', 300],
   ['smail picker', `return __cmd('Attach Mail to Event')`, '.cmd input', 200],
   ['smail pick', `window.__subj = __S.threads[0].subject; __key('Enter')`, '.evform .tb-mail', 300],
+  // AK11: the window says the mail is on every date, and so does ✕
+  [
+    'smail every',
+    `if (__toast() !== 'mail on every date.') throw new Error('toast: ' + __toast()); const t = document.querySelector('.evform [data-rmmail]')?.title; if (t !== 'Remove from every date') throw new Error('✕ title: ' + t)`,
+  ],
   ['smail other', `document.activeElement.blur(); __key('Escape'); ${MAILSER}[1].click()`, '.evform .tb-mail', 300],
   [
     'smail on all',
