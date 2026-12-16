@@ -3723,6 +3723,19 @@ const STEPS: [string, string, string?, number?][] = [
     '.row',
     0,
   ],
+  // a throw-away whose undo wait runs out without Z: its copy leaves Drafts then, not before
+  [
+    'z expiry',
+    `${UNDO(1)}; __drafts.clear(); __drafts.set(990, { to: 'maya.lindqvist@example.edu', subject: 'Mail W', text: 'Mail W.', messageId: '<dude.draft.kw1.a@x.y>', files: [] }); document.activeElement?.blur(); __key('Escape'); ${OPEN_DRAFT('Mail W.')}`,
+    undefined,
+    0,
+  ],
+  [
+    'z expiry gone',
+    `document.querySelector('[data-c="text"]').focus(); __key('D', { ctrlKey: true, shiftKey: true }); if (__toast() !== 'draft gone. Z undo') throw new Error('toast: ' + __toast()); if (!__drafts.has(990)) throw new Error('gone before the wait'); return __until(() => !__drafts.size, 1500).catch(() => { throw new Error('Drafts after the wait: ' + ${IN_DRAFTS}); }).then(() => { ${UNDO(3)}; })`,
+    '.row',
+    0,
+  ],
 ];
 
 const HELPERS = `
