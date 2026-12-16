@@ -1,6 +1,7 @@
 // Your organisation's bookable rooms (Microsoft, calendar connected): every room of every room list, kept a day
 // in memory and on disk, and which of them are free over an event's times.
 import fs from 'node:fs';
+import path from 'node:path';
 import type { Person } from '../web/api.ts';
 import { DAY } from './calshared.ts';
 import { ews, tag, x } from './ews.ts';
@@ -32,7 +33,8 @@ export function setRoomsDir(dir: string): void {
   roomsDir = dir;
 }
 
-const roomsFile = (email: string) => roomsDir && accountFile(roomsDir, `rooms-${email}`, '.json');
+// in a folder of their own: dir/rooms-x@y.json is the folder lists of an account named rooms-x@y (lists.ts)
+const roomsFile = (email: string) => roomsDir && accountFile(path.join(roomsDir, 'rooms'), email, '.json');
 
 async function loadRooms(acct: Acct, key: string): Promise<Rooms> {
   const gen = roomsGen.get(key) || 0;

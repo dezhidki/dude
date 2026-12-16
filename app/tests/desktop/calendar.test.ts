@@ -5,6 +5,7 @@ import assert from 'node:assert';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import { accountFile } from '../../desktop/files.ts';
 import type { Acct } from '../../desktop/oauth.ts';
 import type { EventInput, Invite, Repeat } from '../../web/api.ts';
 import { fakeModules } from './fake-modules.ts';
@@ -193,7 +194,7 @@ assert.deepStrictEqual(
   const keep = globalThis.fetch;
   const dir = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'rooms-')), 'cache');
   setRoomsDir(dir);
-  const file = path.join(dir, 'rooms-me@example.edu.json');
+  const file = path.join(dir, 'rooms', 'me@example.edu.json');
   let calls = 0,
     failLists = false,
     failB = false,
@@ -233,6 +234,10 @@ assert.deepStrictEqual(
   await rooms(ms365);
   assert.strictEqual(calls, 3); // cached
   assert.strictEqual(fs.statSync(file).mode & 0o777, 0o600);
+  // an account named rooms-me@example.edu keeps its folder lists in the same folder (lists.ts): signing it out
+  // deletes its file, not me@example.edu's rooms
+  fs.rmSync(accountFile(dir, 'rooms-me@example.edu', '.json'), { force: true });
+  assert.ok(fs.existsSync(file));
   dropRooms('me@example.edu');
   assert.ok(!fs.existsSync(file));
   calls = 0;
@@ -241,7 +246,7 @@ assert.deepStrictEqual(
   assert.strictEqual(calls, 0);
   // other accounts, so memory from the run above is not shared
   const acct = (email: string): Acct => ({ ...ms365, email });
-  const fileOf = (email: string) => path.join(dir, `rooms-${email}.json`);
+  const fileOf = (email: string) => path.join(dir, 'rooms', `${email}.json`);
   const names = async (a: Acct) => (await rooms(a)).map((r) => r.address);
 
   // a cold start reads a fresh file, no call
