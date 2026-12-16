@@ -350,8 +350,10 @@ export function moveFocus(d: number) {
 
 // A mail's remote images and CSS backgrounds (tracking pixels among them) stay off until you show them:
 // once (I), or always for its sender or domain, kept in settings. Inline images are data: URLs and show.
-// Only https: the frame never loads http.
-const REMOTE = /\b(?:src|srcset|background)\s*=\s*["']?https:|url\(\s*(?:["']|&quot;)?https:/i;
+// Only https: the frame never loads http. The frame's CSP keeps them off; this only says whether there are any:
+// an https: in any tag but a link (a srcset's second size, image-set(), an SVG image, a poster, a base address) or in
+// a style block. Misses: a link's own style, and a tag with a > in a quoted value before the https:
+const REMOTE = /<(?!(?:a|area)[\s>])[^<>]*https:|<style\b[^<>]*>[^<]*https:/i;
 // by where the server keeps it: the sender writes the Message-ID, and could copy one you showed
 const msgId = (m: Mail1) => `${m.folder}:${m.id}`;
 

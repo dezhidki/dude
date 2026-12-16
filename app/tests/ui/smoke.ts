@@ -1674,6 +1674,21 @@ const STEPS: [string, string, string?, number?][] = [
     300,
   ],
   ['images odd out', `__key('Escape')`, '.row', 300],
+  // remote images written any way a mail can (a second srcset candidate, image-set(), an SVG image, a poster, a base
+  // address) get the bar, so Load Images (I) can show them; a mail with links only gets none
+  [
+    'images kinds',
+    `window.__thr = __demo.thread; const kinds = ['<img srcset="data:image/gif;base64,R0 1x, https://weeklybyte.example/p.gif 2x">', '<div style="background:image-set(\\'https://weeklybyte.example/p.gif\\' 1x)">x</div>', '<svg><image href="https://weeklybyte.example/p.gif"/></svg>', '<video poster="https://weeklybyte.example/p.gif"></video>', '<base href="https://weeklybyte.example/"><img src="p.gif">', '<p>see <a href="https://weeklybyte.example/">https://weeklybyte.example/</a> or go to https://weeklybyte.example/x now.</p>']; __demo.thread = async (t) => { const l = await __thr(t), m = l.find((x) => x.html?.includes('weeklybyte')); return m ? kinds.map((html, i) => ({ ...m, id: m.id + '.k' + i, messageId: '<k' + i + '@x>', date: m.date + i, html })) : l; }; [...document.querySelectorAll('.row')].find((r) => r.textContent.includes('keyboard tricks')).click()`,
+    '[data-m="5"]',
+    600,
+  ],
+  ['images kinds all', `__key('O')`, '.msg.open[data-m="5"]', 300],
+  [
+    'images kinds bar',
+    `const no = [0, 1, 2, 3, 4].filter((i) => !document.querySelector('[data-m="' + i + '"] .imgbar')), links = !!document.querySelector('[data-m="5"] .imgbar'); __demo.thread = __thr; __key('Escape'); if (no.length) throw new Error('no bar: ' + no); if (links) throw new Error('a bar for links')`,
+    '.row',
+    300,
+  ],
   // a reply shows the mail it answers under the writing box, folded like quoted text in a message
   // the dots under a message say what a click does, and whether the quote shows
   ['dots list', `__key('1'); __key('g'); __key('i')`, '.row', 400],
