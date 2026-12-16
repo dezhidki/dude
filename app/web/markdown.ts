@@ -34,21 +34,20 @@ function inline(s: string) {
   const kept: string[] = [];
   const keep = (html: string) => `\u0000${kept.push(html) - 1}\u0000`;
   const link = (url: string) => keep(`<a href="${url}">${url}</a>`);
-  // a NUL typed or quoted would pass for a marker
-  s = s
-    .replaceAll('\u0000', '')
-    .replace(/`([^`\n]+)`/g, (_, c: string) =>
-      keep(
-        `<code style="font-family:Menlo,Consolas,monospace;font-size:13px;background:#f2f0eb;border-radius:3px;padding:1px 4px">${esc(c)}</code>`,
-      ),
-    );
+  s = s.replace(/`([^`\n]+)`/g, (_, c: string) =>
+    keep(
+      `<code style="font-family:Menlo,Consolas,monospace;font-size:13px;background:#f2f0eb;border-radius:3px;padding:1px 4px">${esc(c)}</code>`,
+    ),
+  );
   s = esc(s)
     // a URL may hold one level of brackets: wiki/Foo_(bar). No URL takes in a marker (NUL), or it would carry it out raw
     // A [ that starts no link is passed over to its ], as no [ before that ] starts one either: each would read on to
     // the same ], or to the end. A mailto address stops at ( too, so it never reads on into the next [x](mailto:
     .replace(
       /\[([^\]]+)(?:\]\((https?:\/\/(?:[^\s()\0]|\([^\s()\0]*\))+|mailto:[^\s()\0]+)\))?/g,
-      (all, t: string, u?: string) => (u ? keep(`<a href="${u}">`) + t + keep('</a>') : all),
+      // its label is text: an address in it is set aside, so no link sits in another
+      (all, t: string, u?: string) =>
+        u ? keep(`<a href="${u}">`) + t.replace(/https?:|mailto:/g, (m) => keep(m)) + keep('</a>') : all,
     )
     // <https://…>, as a quoted HTML mail writes a link's address after its text. The address ends at the next
     // &lt; or &gt;, so a run of &lt;https:// with no &gt; is read once, not rescanned to its end from each one
@@ -118,8 +117,11 @@ function toHtml(text: unknown): string {
   const wrapIt = (body: string) =>
     `<!--[if mso]><table role="presentation" width="640" cellpadding="0" cellspacing="0" border="0"><tr><td><![endif]--><div style="max-width:640px">${body}</div><!--[if mso]></td></tr></table><![endif]-->`;
   lezerUntil = performance.now() + 100;
-  const html = wrapIt(render(text));
-  return html.length > CLIP ? wrapIt(render(text, true)) : html;
+  // no NUL goes out: a code span or link address set aside behind NUL markers (inline) and a NUL typed or quoted,
+  // which would pass for one, alike
+  const t = String(text || '').replaceAll('\u0000', ''),
+    html = wrapIt(render(t));
+  return html.length > CLIP ? wrapIt(render(t, true)) : html;
 }
 
 // Quotes nest 100 deep at most; a deeper > is text. Each level copies its lines, and a line of > alone would nest

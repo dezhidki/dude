@@ -166,6 +166,18 @@ assert.match(
   /see <a href="https:\/\/a.com">https:\/\/a.com<\/a><a href="https:\/\/b.com">x<\/a> now/,
 );
 assert.match(toHtml('nul \u00000\u0000 then [a](https://evil.example)'), /nul 0 then <a /);
+// nor in a fence, coloured or not
+for (const s of ['```\na\u0000b\n```', '```js\nconst a = "\u0000";\n```']) {
+  assert.ok(!toHtml(s).includes('\u0000'), JSON.stringify(s));
+}
+// a link's label is text: an address in it is no link of its own, so no link sits in another
+for (const [s, label] of [
+  ['[see https://b.com](https://a.com)', 'see https://b.com'],
+  ['[see <https://b.com>](https://a.com)', 'see &lt;https://b.com&gt;'],
+  ['[mail mailto:x@y.z](https://a.com)', 'mail mailto:x@y.z'],
+]) {
+  assert.match(toHtml(s), new RegExp(`<div><a href="https://a.com">${label}</a></div>`), s);
+}
 // a bold or strike after the last close is left as typed
 assert.match(toHtml('**a** x **b ~~c~~ ~~d'), /<b>a<\/b> x \*\*b <s>c<\/s> ~~d/);
 // Hostile quotes: a draft save renders the quote of the mail you reply to, so each of these is a window frozen
