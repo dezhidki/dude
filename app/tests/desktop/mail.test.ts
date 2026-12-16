@@ -11,6 +11,7 @@ type FakeMsg = ReturnType<typeof msg>;
 
 let boxes: Record<string, FakeMsg[]> = {},
   searched: [string, unknown][] = [],
+  labelled: [string, string, string[], boolean][] = [],
   created: string[] = [],
   failing: string | null = null;
 const appended: string[] = [];
@@ -84,6 +85,9 @@ class FakeImap {
         yield m;
       }
     }
+  }
+  async messageFlagsRemove(range: string, flags: string[], o?: { useLabels?: boolean }) {
+    labelled.push([this.box, String(range), flags, !!o?.useLabels]);
   }
   async messageDelete(range: string) {
     const uids = String(range).split(',').map(Number);
@@ -596,6 +600,29 @@ assert.deepStrictEqual(searched, [['[Gmail]/All Mail', { header: { 'message-id':
 searched = [];
 assert.deepStrictEqual(await mail.related(gmail, planT, [{ messageId: '<1@x>', uid: 1 }]), []);
 assert.deepStrictEqual(searched, []);
+// Gmail's Done is All Mail, which holds inbox mail too: its list says which conversations are still in the inbox (the
+// Inbox label), and done on one takes that label off (a move to All Mail, where it already is, did nothing)
+reset();
+const lab = (m: FakeMsg, ...labels: string[]) => Object.assign(m, { labels: new Set(labels) });
+assert.deepStrictEqual(
+  (await mail.list(outlook, 'done')).map((t) => `${t.subject} ${t.inbox}`),
+  ['Old thesis notes undefined'], // Outlook's Done (Archive) holds no inbox mail
+);
+delete boxes.Archive; // Gmail has none: Done is All Mail
+mail.forget(gmail.email);
+boxes['[Gmail]/All Mail'] = [
+  lab(msg(461, 'In inbox', maya, NOW), '\\Inbox', '\\Important'),
+  lab(msg(462, 'Archived', news, NOW - DAY), 'Work'),
+];
+const gDone = await mail.list(gmail, 'done');
+assert.deepStrictEqual(
+  gDone.map((t) => `${t.subject} ${t.inbox}`),
+  ['In inbox true', 'Archived false'],
+);
+const gDoneNow = await mail.act(gmail, gDone[0], 'done');
+assert.deepStrictEqual(labelled, [['[Gmail]/All Mail', '461', ['\\Inbox'], true]]);
+assert.deepStrictEqual([gDoneNow.id, gDoneNow.inbox], [gDone[0].id, false]);
+labelled = [];
 // the window's bridge (preload.js, a script) passes each mail's uid: only a mail sent from here is looked for, not
 // every mail of the conversation each time it opens
 const bridged: unknown[][] = [];

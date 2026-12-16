@@ -224,9 +224,11 @@ export async function fetchList(acct: Acct, view: string, criteria?: SearchObjec
       range = `${Math.max(1, n - 199)}:*`;
       byUid = false;
     }
-    const flags = new Map<number, Set<string>>();
-    for await (const m of c.fetch(range, { uid: true, flags: true }, { uid: byUid })) {
+    const flags = new Map<number, Set<string>>(),
+      labels = new Map<number, Set<string> | undefined>();
+    for await (const m of c.fetch(range, { uid: true, flags: true, labels: e.gmail }, { uid: byUid })) {
       flags.set(m.uid, m.flags as Set<string>);
+      labels.set(m.uid, m.labels);
     }
     const missing = [...flags.keys()].filter((u) => !mc.byUid.has(u));
     if (missing.length) {
@@ -261,6 +263,9 @@ export async function fetchList(acct: Acct, view: string, criteria?: SearchObjec
       }
       it.unread = !f.has('\\Seen');
       it.starred = f.has('\\Flagged');
+      if (e.gmail) {
+        it.inbox = !!labels.get(uid)?.has('\\Inbox');
+      }
       out.push(it);
     }
     return group(out, folder);

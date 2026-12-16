@@ -369,6 +369,11 @@ export async function act(acct: Acct, t: Thread, action: Action, folder?: string
     throw new Error(`unsupported action ${action}`);
   }
   if (dest === t.folder) {
+    if (e.gmail && action === 'done') {
+      // All Mail, Gmail's Done, holds inbox mail too: done takes its Inbox label off
+      await withBox(acct, t.folder, (c) => c.messageFlagsRemove(range, ['\\Inbox'], { uid: true, useLabels: true }));
+      return { ...t, inbox: false };
+    }
     return t;
   }
   return withBox(acct, t.folder, async (c) => {

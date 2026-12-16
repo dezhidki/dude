@@ -17,6 +17,8 @@ export interface Item {
   snippet: string;
   atts: FileInfo[];
   size: number;
+  /** Gmail: it has the Inbox label (All Mail, Gmail's Done, holds inbox mail too) */
+  inbox?: boolean;
 }
 
 // Groups messages into conversations (no mail server needed; tested by threads.test.ts).
@@ -105,6 +107,7 @@ export function group(msgs: Item[], folder: string): Thread[] {
       }
       t.unread = t.unread || m.unread;
       t.starred = t.starred || m.starred;
+      t.inbox = t.inbox || m.inbox;
       if (m.date > t.date) {
         Object.assign(t, { date: m.date, from: m.from, snippet: m.snippet, key: m.key, subject: m.subject });
       }

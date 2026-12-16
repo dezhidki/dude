@@ -49,9 +49,9 @@ export function targets(): Conv[] {
   return v[S.sel] ? [v[S.sel]] : [];
 }
 
-// Done already: listed in Done and not in the inbox. Inbox mail opened in Done (from a notification or the board) isn't.
-// ponytail: Gmail's Done is All Mail, which holds inbox mail too; dude reads no Gmail labels, so there the view decides.
-const doneAlready = (t: Conv) => S.view === 'done' && !/^inbox$/i.test(t.folder);
+// Done already: listed in Done and not in the inbox. Inbox mail opened in Done (from a notification or the board) isn't,
+// nor is a row of Gmail's Done (All Mail) that still has the Inbox label.
+const doneAlready = (t: Conv) => S.view === 'done' && !t.inbox && !/^inbox$/i.test(t.folder);
 
 export async function act(action: Action, list = targets(), quiet = false, folder?: string) {
   if (action === 'done' && list.some(doneAlready)) {

@@ -72,6 +72,8 @@ export interface Thread {
   key?: string;
   threadId?: string;
   messageId?: string;
+  /** Gmail: in the inbox too (All Mail, Gmail's Done, holds inbox mail); elsewhere the folder says */
+  inbox?: boolean;
 }
 
 /** a calendar invitation inside an email (parsed .ics, or an Outlook meeting request by its id) */
