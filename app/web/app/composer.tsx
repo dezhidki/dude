@@ -132,7 +132,7 @@ export function Composer() {
           })}
         />
       </div>
-      {c().quoteOf ? (
+      {c().quote !== undefined ? (
         <>
           <button
             class="dots"

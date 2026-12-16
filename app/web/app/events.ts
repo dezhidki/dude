@@ -489,7 +489,13 @@ function onKey(e: KeyboardEvent) {
     } else if (mod && e.shiftKey && kl === 'd') {
       e.preventDefault();
       discardComposer();
-    } else if (k === 'Tab' && !e.shiftKey && !e.defaultPrevented && tgt.dataset?.c === 'text' && S.composer.quoteOf) {
+    } else if (
+      k === 'Tab' &&
+      !e.shiftKey &&
+      !e.defaultPrevented &&
+      tgt.dataset?.c === 'text' &&
+      S.composer.quote !== undefined
+    ) {
       e.preventDefault();
       S.composer.showQuote = true;
       render();

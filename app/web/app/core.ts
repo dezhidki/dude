@@ -70,8 +70,7 @@ export interface Composer {
   references?: string;
   /** in the Message-ID of each of its saves in Drafts: a copy with it and another uid is an older one */
   draftKey?: string;
-  quoteOf?: Msg;
-  /** the quoted text, a box you can edit; what is in it goes out */
+  /** the quoted text, a box you can edit (a reply's and a forward's only); what is in it goes out */
   quote?: string;
   /** the quote box is open under the writing box */
   showQuote?: boolean;

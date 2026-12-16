@@ -3572,6 +3572,20 @@ const STEPS: [string, string, string?, number?][] = [
     '.row',
     0,
   ],
+  // a reply resumed from Drafts has its quote back in the quote box, folded, so it goes out wrapped for mail apps to
+  // fold: split at dude's own head line only
+  [
+    'resume quote',
+    `__drafts.set(990, { to: 'maya.lindqvist@example.edu', subject: 'Re: Plan', text: 'Mail Q2.\\n\\nOn Mon 14 Dec 2026 10:00, Maya wrote:\\n> the plan\\n> \\n> more\\n', messageId: '<dude.draft.kq9.a@x.y>', inReplyTo: '<plan@x>' }); document.activeElement?.blur(); __key('Escape'); ${OPEN_DRAFT('Mail Q2.')}`,
+    undefined,
+    0,
+  ],
+  [
+    'resume quote box',
+    `const v = __val('[data-c="text"]'), q = __S.composer?.quote; if (v !== 'Mail Q2.' || q !== 'On Mon 14 Dec 2026 10:00, Maya wrote:\\n> the plan\\n> \\n> more' || !document.querySelector('[data-a="cquote"]')) { ${AWAY_0}; return __until(() => !__drafts.size).then(() => { throw new Error(JSON.stringify([v, q])); }); } __type('[data-c="text"]', 'Mail Q2. Edited.'); return __until(() => [...__drafts.values()].find((m) => m.text.startsWith('Mail Q2. Edited.')), 5000).then((m) => { if (!m.html.includes('gmail_quote') || !m.text.endsWith('> more')) throw new Error(m.text + ' / ' + m.html); ${AWAY_0}; return __until(() => !__drafts.size); })`,
+    '.row',
+    0,
+  ],
   // a quit with a copy open as it was: nothing to keep, and the next start says nothing and saves nothing
   [
     'as is quit',

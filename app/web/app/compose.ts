@@ -94,12 +94,10 @@ export function startCompose(mode: Composer['mode'], fresh?: Composer) {
     subject: (mode === 'forward' ? 'Fwd: ' : 'Re: ') + base,
     inReplyTo: mode === 'forward' ? undefined : m.messageId,
     references: mode === 'forward' ? undefined : refs,
-    quoteOf: m,
+    quote: quoteText(mode, m),
     list: m.list,
     showQuote: mode === 'forward',
   };
-  c.quote = quoteText(c);
-  c.quoteOf = { ...m, text: '', html: null }; // read only for the quote above: the rest goes, so a kept reply stays small
   leaveOld();
   S.composer = c;
   if (mode === 'forward') {
@@ -409,11 +407,16 @@ export function resumeDraft(i: number) {
   focusComposer('text');
 }
 
+// dude's head line, then > lines to the end: a quote outgoing() put after the text
+const QUOTED = /\n\n(On [^\n]* wrote:(?:\n>[^\n]*)+)\s*$/;
+
 /** a copy in Drafts that dude doesn't hold, open to write on as it is there, files and all. Saved over only if dude
  * wrote it (its Message-ID has a draft key): another app's may hold what dude can't show (formatting, pictures), so
  * saves go beside it, and a send or a throw-away takes it out by its uid (theirCopy). Nothing saves it till it changes
  * (asIs) */
 export function openCopy(m: Msg, mode: Composer['mode']) {
+  // a reply of dude's has its quote back in the box, as it went in (quoteText): the reply goes out with it wrapped
+  const quoted = mode === 'reply' && draftKeyOf(m.messageId) ? QUOTED.exec(m.text || '') : null;
   const away = M.undo.find(
     (u) =>
       'away' in u &&
@@ -433,7 +436,8 @@ export function openCopy(m: Msg, mode: Composer['mode']) {
     cc: addrList(m.cc),
     bcc: addrList(m.bcc),
     subject: m.subject || '',
-    text: m.text || '',
+    text: quoted ? (m.text || '').slice(0, quoted.index) : m.text || '',
+    quote: quoted?.[1],
     inReplyTo: m.inReplyTo,
     references: m.references,
     draftUid: draftKeyOf(m.messageId) ? m.uid : undefined,
@@ -526,13 +530,9 @@ export function toggleRta() {
 }
 
 // the quote as it first stands in the box
-function quoteText(c: Composer) {
-  const m = c.quoteOf;
-  if (!m) {
-    return '';
-  }
+function quoteText(mode: Composer['mode'], m: Msg) {
   const body = (m.text || '').trim();
-  if (c.mode === 'forward') {
+  if (mode === 'forward') {
     return `---------- Forwarded message ----------\nFrom: ${addrList([m.from])}\nDate: ${fullDate(m.date)}\nSubject: ${m.subject || S.open?.subject || ''}\nTo: ${addrList(m.to)}\n\n${body}`;
   }
   return (
