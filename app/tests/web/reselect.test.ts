@@ -33,3 +33,15 @@ assert.strictEqual(S.sel, 1);
 S.sel = 0;
 reselect(undefined);
 assert.strictEqual(S.sel, 0);
+
+// A search lists conversations from many folders, and a uid is only unique in its folder: you're on Sent:4, and
+// INBOX:4 (another conversation) lists first. The highlight stays on Sent:4, so E or # acts on what you were on
+const at = (folder: string, ...uids: number[]) => ({ id: `${folder}:${uids.join(',')}`, folder, uids });
+S.view = 'search';
+S.threads = [at('INBOX', 4), at('Sent', 9), at('Sent', 4, 8)];
+reselect('Sent:4');
+assert.strictEqual(S.sel, 2);
+// a folder whose name holds a colon
+S.threads = [at('INBOX', 4), at('Work:2026', 4)];
+reselect('Work:2026:4,5');
+assert.strictEqual(S.sel, 1);

@@ -275,11 +275,18 @@ export async function load(view = S.view, keepSel = false) {
 }
 
 /** after the list changes underneath you: the conversation selId again, by its id or by one of its messages (new
- * mail gives it a new id); else the same row */
+ * mail gives it a new id, in the same folder: a search lists many, and a uid is only unique in its own); else the
+ * same row */
 export function reselect(selId: string | undefined) {
   const v = visible(),
-    uids = (selId?.split(':')[1] || '').split(','),
-    at = selId ? v.findIndex((t) => t.id === selId || (t.uids || []).some((u) => uids.includes(String(u)))) : -1;
+    cut = selId?.lastIndexOf(':') ?? -1,
+    folder = selId?.slice(0, cut),
+    uids = cut < 0 ? [] : (selId as string).slice(cut + 1).split(','),
+    at = selId
+      ? v.findIndex(
+          (t) => t.id === selId || (t.folder === folder && (t.uids || []).some((u) => uids.includes(String(u)))),
+        )
+      : -1;
   S.sel = at >= 0 ? at : Math.min(S.sel, Math.max(0, v.length - 1));
 }
 
