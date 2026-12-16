@@ -7,6 +7,7 @@ import { createCipheriv, createDecipheriv, randomBytes, scrypt } from 'node:cryp
 import fs from 'node:fs';
 import path from 'node:path';
 import type { KeyStatus, Store } from '../web/api.ts';
+import { writeFile, writeJson } from './files.ts';
 
 /** the system keyring, as Electron's safeStorage gives it */
 export interface Keyring {
@@ -100,11 +101,15 @@ function decode(raw: Buffer, ring: Keyring, lk?: Lock): string {
   return ring.decrypt(raw);
 }
 
+/** text kept the way picked; it goes in only once it reads back the same, so a file that doesn't never replaces one that
+ * does */
 function write(file: string, text: string, how: Store, ring: Keyring, lk?: Lock): void {
   const raw = how === 'keyring' ? ring.encrypt(text) : how === 'passphrase' && lk ? seal(text, lk) : Buffer.from(text);
-  fs.mkdirSync(path.dirname(file), { recursive: true });
-  fs.writeFileSync(`${file}.tmp`, raw, { mode: 0o600 });
-  fs.renameSync(`${file}.tmp`, file);
+  writeFile(file, raw, (tmp) => {
+    if (decode(fs.readFileSync(tmp), ring, lk) !== text) {
+      throw new Error('the new sign-in file reads back wrong');
+    }
+  });
 }
 
 export class Vault {
@@ -143,6 +148,9 @@ export class Vault {
       this.picked = 'passphrase';
       return null;
     }
+    if (this.picked === 'passphrase') {
+      this.picked = null; // a switch off it cut short: its file isn't locked, there is nothing to unlock
+    }
     try {
       const text = decode(raw, this.ring);
       this.settle(text);
@@ -172,8 +180,7 @@ export class Vault {
     }
   }
 
-  /** keep it another way from now on. The old file stays as .bak until the new one reads back the same, and comes
-   * back if it doesn't. */
+  /** keep it another way from now on; the old file stays unless the new one reads back the same */
   async choose(store: Store, text: string, pass = ''): Promise<void> {
     if (this.kind === 'passphrase' && !this.lk) {
       throw new Error('locked');
@@ -184,33 +191,15 @@ export class Vault {
     if (store === 'passphrase' && !pass) {
       throw new Error('need passphrase');
     }
-    const lk = store === 'passphrase' ? await lock(pass) : undefined,
-      bak = `${this.file}.bak`,
-      had = fs.existsSync(this.file);
-    if (had) {
-      fs.copyFileSync(this.file, bak);
-    }
-    try {
-      write(this.file, text, store, this.ring, lk);
-      if (decode(fs.readFileSync(this.file), this.ring, lk) !== text) {
-        throw new Error('the new sign-in file reads back wrong');
-      }
-    } catch (e) {
-      if (had) {
-        fs.renameSync(bak, this.file);
-      } else {
-        fs.rmSync(this.file, { force: true });
-      }
-      throw e;
-    }
-    fs.rmSync(bak, { force: true });
-    fs.writeFileSync(this.picks, JSON.stringify({ store }), { mode: 0o600 });
+    const lk = store === 'passphrase' ? await lock(pass) : undefined;
+    write(this.file, text, store, this.ring, lk);
+    writeJson(this.picks, { store });
     Object.assign(this, { picked: store, kind: store, lk, lost: false });
   }
 
   /** a forgotten passphrase: the sign-in goes, and the start asks again */
   forget(): void {
-    for (const f of [this.file, `${this.file}.bak`, this.picks]) {
+    for (const f of [this.file, this.picks]) {
       fs.rmSync(f, { force: true });
     }
     Object.assign(this, { picked: null, kind: null, lk: undefined, lost: false });
@@ -240,20 +229,15 @@ export class Vault {
     return s === 'plain' || this.kind !== 'keyring' ? 'plain' : null; // nothing picked, no keyring: plain, as before
   }
 
-  /** read: it goes the way picked (plain from before, with a keyring now: into it), and an old backup goes */
+  /** read: it goes the way picked (plain from before, with a keyring now: into it), or stays as it was */
   private settle(text: string): void {
     const how = this.how();
     if (how && how !== this.kind) {
       try {
         write(this.file, text, how, this.ring, this.lk);
-        if (decode(fs.readFileSync(this.file), this.ring, this.lk) === text) {
-          this.kind = how;
-        } else {
-          write(this.file, text, this.kind as Store, this.ring, this.lk);
-        }
+        this.kind = how;
       } catch {}
     }
-    fs.rmSync(`${this.file}.bak`, { force: true });
   }
 }
 

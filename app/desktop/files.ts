@@ -12,12 +12,23 @@ export const accountFile = (dir: string, email: string, ext: string) =>
       .replace(/[^a-z0-9@._-]/g, '_')}${ext}`,
   );
 
-/** data as JSON in file, readable by you alone, swapped in whole (a temp file renamed over it) */
-export function writeJson(file: string, data: unknown) {
+/** bytes in file, readable by you alone, swapped in whole: a temp file, read back by check if given (it throws to keep
+ * the file as it was), then renamed over it */
+export function writeFile(file: string, data: string | Buffer, check?: (tmp: string) => void) {
+  const tmp = `${file}.tmp`;
   fs.mkdirSync(path.dirname(file), { recursive: true, mode: 0o700 });
-  fs.writeFileSync(`${file}.tmp`, JSON.stringify(data), { mode: 0o600 });
-  fs.renameSync(`${file}.tmp`, file);
+  fs.writeFileSync(tmp, data, { mode: 0o600 });
+  try {
+    check?.(tmp);
+  } catch (e) {
+    fs.rmSync(tmp, { force: true });
+    throw e;
+  }
+  fs.renameSync(tmp, file);
 }
+
+/** data as JSON in file, as writeFile */
+export const writeJson = (file: string, data: unknown) => writeFile(file, JSON.stringify(data));
 
 // Attached files from a message's structure: parts marked as attachments, or parts with a file name
 // that aren't images shown inside the text.

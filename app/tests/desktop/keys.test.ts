@@ -121,7 +121,31 @@ const bad = new Vault(file, broken, true);
 bad.open();
 await assert.rejects(bad.choose('keyring', TOKENS), /reads back wrong|Invalid|no keyring/);
 assert.strictEqual(raw(), inRing);
-assert.ok(!fs.existsSync(`${file}.bak`));
+assert.deepStrictEqual(fs.readdirSync(dir), ['accounts.json']); // no temp file or copy left
+
+// AJ10: a plain file moving into a keyring that can't read back what it wrote stays as it was, and opens next start
+reset();
+fs.mkdirSync(dir);
+fs.writeFileSync(file, TOKENS);
+const deaf: Keyring = {
+  available: true,
+  encrypt: ring.encrypt,
+  decrypt: () => {
+    throw new Error('no read back');
+  },
+};
+assert.strictEqual(new Vault(file, deaf, true).open(), TOKENS);
+assert.strictEqual(raw(), TOKENS);
+assert.strictEqual(new Vault(file, deaf, true).open(), TOKENS);
+assert.deepStrictEqual(fs.readdirSync(dir), ['accounts.json']); // no temp file or copy left
+// AJ11: a switch off the passphrase cut short after the new file went in: a pick of passphrase with a file it doesn't
+// lock has nothing to unlock, and a renewed token still saves
+fs.writeFileSync(picks, JSON.stringify({ store: 'passphrase' }));
+up = false;
+({ v, text } = fresh());
+assert.deepStrictEqual([text, v.status().locked], [TOKENS, false]);
+v.save(TOKENS.replace('rt-', 'rt3-'));
+assert.strictEqual(raw(), TOKENS.replace('rt-', 'rt3-'));
 
 // Chromium's own pick stays on KDE; elsewhere a keyring on the bus is asked for by name
 const names = ['org.freedesktop.DBus', 'org.freedesktop.secrets', 'org.kde.kwalletd6'];
