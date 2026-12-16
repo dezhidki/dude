@@ -186,6 +186,20 @@ assert.strictEqual(
 );
 console.log('kept said ok');
 
+// The start keeps a kept mail's copy in Drafts beside it, not under a save without its files left out here, only if
+// that copy is still there and may have some of them
+const { keepBeside } = await import('../../web/draft.ts');
+const withSaved = { c: { draftUid: 4 }, lost: [], saved: ['plan.pdf'] },
+  onlyLost = { c: { draftUid: 4 }, lost: ['big.txt'] };
+assert.strictEqual(keepBeside(withSaved, { uid: 4, theirs: false }, new Set([4])), true);
+assert.strictEqual(keepBeside(withSaved, { uid: 4, theirs: false }, null), true); // Drafts not read: it may be there
+assert.strictEqual(keepBeside(withSaved, { uid: 4, theirs: false }, new Set([9])), false); // gone meanwhile (the phone)
+assert.strictEqual(keepBeside(withSaved, { uid: 4, theirs: true }, new Set([4, 6])), false); // another app's: kept anyway
+assert.strictEqual(keepBeside(onlyLost, { uid: 4, theirs: false }, new Set([4])), false); // dude's last copy lacks them
+assert.strictEqual(keepBeside(onlyLost, { uid: 6, theirs: false }, new Set([4, 6])), true); // a save on its way made 6
+assert.strictEqual(keepBeside({ c: {}, lost: ['big.txt'] }, { theirs: false }, new Set()), false); // never saved
+console.log('keep beside ok');
+
 // Too big for localStorage: only the mail with the most file data goes without its files, their names kept
 const { fit } = await import('../../web/draft.ts');
 const wrote: unknown[] = [],

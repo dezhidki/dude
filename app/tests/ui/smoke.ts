@@ -2762,7 +2762,7 @@ const STEPS: [string, string, string?, number?][] = [
   ],
   [
     'as is theirs edit',
-    `__type('[data-c="text"]', 'Mail G. Edited.'); return __until(() => [...document.querySelectorAll('#toast > div')].map((d) => d.textContent).includes('edits save beside the copy in Drafts. it stays as it was.')).then(() => __until(() => [...__drafts.values()].find((m) => m.text.startsWith('Mail G. Edited.')), 5000)).then(() => { if (__drafts.get(990)?.text !== 'Mail G.' || __drafts.size !== 2) throw new Error('Drafts: ' + ${IN_DRAFTS}); __key('D', { ctrlKey: true, shiftKey: true }); return __until(() => __drafts.size === 1); }).then(() => { if (!__drafts.has(990)) throw new Error('Drafts: ' + ${IN_DRAFTS}); __drafts.clear(); })`,
+    `__type('[data-c="text"]', 'Mail G. Edited.'); return __until(() => [...document.querySelectorAll('#toast > div')].map((d) => d.textContent).includes('edits save beside the copy in Drafts. it stays as it was.')).then(() => __until(() => [...__drafts.values()].find((m) => m.text.startsWith('Mail G. Edited.')), 5000)).then(() => { if (__drafts.get(990)?.text !== 'Mail G.' || __drafts.size !== 2) throw new Error('Drafts: ' + ${IN_DRAFTS}); __key('D', { ctrlKey: true, shiftKey: true }); return __until(() => !__drafts.size).catch(() => { throw new Error('Drafts: ' + ${IN_DRAFTS}); }); })`,
     '.row',
     0,
   ],
@@ -2778,6 +2778,60 @@ const STEPS: [string, string, string?, number?][] = [
     'as is quit back',
     `window.__saves = 0; window.__dd = () => JSON.parse(localStorage.getItem('smoke:drafts') || '{}'); __B.saveDraft = async (m) => { __saves++; const d = __dd(), u = Math.max(800, ...Object.keys(d).map(Number)) + 1; d[u] = { subject: m.subject, messageId: m.messageId, text: m.text, files: (m.files || []).length }; if (m.replaceUid) delete d[m.replaceUid]; localStorage.setItem('smoke:drafts', JSON.stringify(d)); return { uid: u }; }; __B.deleteDraft = async (u, k) => { const d = __dd(); for (const x of Object.keys(d)) if (+x === u || (k && d[x].messageId.includes('.' + k + '.'))) delete d[x]; localStorage.setItem('smoke:drafts', JSON.stringify(d)); }; window.__list1 = __B.list; __B.list = (v) => (v === 'drafts' ? Promise.resolve(Object.entries(__dd()).map(([u, m]) => ({ id: 'dr' + u, uid: +u, uids: [+u], mids: [m.messageId], folder: 'drafts', subject: m.subject, messageId: m.messageId, key: m.messageId, from: { name: 'Me', address: 'me@x.y' }, to: [], snippet: '', date: Date.now(), unread: false, count: 1 }))) : __list1.call(__B, v)); return ${DEMO_IN}.then(() => __until(() => document.querySelector('.row'))).then(() => new Promise((r) => setTimeout(r, 1500))).then(() => { const t = [...document.querySelectorAll('#toast > div')].map((d) => d.textContent); if (t.some((x) => x.includes('kept')) || __saves || Object.keys(__dd()).join() !== '990') throw new Error('toasts: ' + t + '; saves: ' + __saves); localStorage.removeItem('smoke:drafts'); })`,
     '.row',
+    0,
+  ],
+  // thrown away on purpose (Ctrl+Shift+D), another app's copy the user opened goes, by the uid they saw (edited, with
+  // dude's copy beside it: as is theirs edit)
+  [
+    'away theirs',
+    `${DRAFTS}; const th = __B.thread; __B.thread = (t, o) => th(t, o).then((ms) => (String(t.id).startsWith('dr') ? ms.map((m) => ({ ...m, attachments: (__drafts.get(m.uid)?.files || []).map((f) => ({ filename: f.name, size: 4, type: f.type })) })) : ms)); __drafts.set(990, { to: 'maya.lindqvist@example.edu', subject: 'Mail E', text: 'Mail E.', messageId: '<CAgmail456@mail.gmail.com>', files: [] }); document.activeElement?.blur(); __key('Escape'); ${OPEN_DRAFT('Mail E.')}`,
+    undefined,
+    0,
+  ],
+  [
+    'away theirs gone',
+    `__key('D', { ctrlKey: true, shiftKey: true }); return __until(() => !__drafts.size).catch(() => { throw new Error('Drafts: ' + ${IN_DRAFTS}); })`,
+    '.row',
+    0,
+  ],
+  // sent, it goes too: edited, with dude's copy beside it
+  [
+    'away sent',
+    `__drafts.set(990, { to: 'maya.lindqvist@example.edu', subject: 'Mail F', text: 'Mail F.', messageId: '<CAgmail789@mail.gmail.com>', files: [] }); document.activeElement?.blur(); ${OPEN_DRAFT('Mail F.')}`,
+    undefined,
+    0,
+  ],
+  [
+    'away sent gone',
+    `__type('[data-c="text"]', 'Mail F. Edited.'); return __until(() => [...__drafts.values()].find((m) => m.text.startsWith('Mail F. Edited.')), 5000).then(() => { ${SEND_NOW}; }).then(() => __until(() => !__drafts.size).catch(() => { throw new Error('Drafts: ' + ${IN_DRAFTS}); }))`,
+    '.row',
+    0,
+  ],
+  // but not one whose file didn't come: it has the file (copy in Drafts has it.), so it stays, as dude's do
+  [
+    'away fail',
+    `__drafts.set(990, { to: 'maya.lindqvist@example.edu', subject: 'Mail H', text: 'Mail H.', messageId: '<CAgmail790@mail.gmail.com>', files: [{ name: 'plan.pdf', type: 'application/pdf', data: 'cGxhbg==' }] }); window.__ad = __B.attachmentData; __B.attachmentData = async () => { throw new Error('offline'); }; document.activeElement?.blur(); ${OPEN_DRAFT('Mail H.')}`,
+    undefined,
+    0,
+  ],
+  [
+    'away fail kept',
+    `return __until(() => [...document.querySelectorAll('#toast > div')].some((d) => d.textContent === 'file not come: plan.pdf. copy in Drafts has it.')).then(() => { __key('D', { ctrlKey: true, shiftKey: true }); return new Promise((r) => setTimeout(r, 1500)); }).then(() => { __B.attachmentData = __ad; if ([...__drafts.keys()].join() !== '990') throw new Error('Drafts: ' + ${IN_DRAFTS}); __drafts.clear(); })`,
+    '.row',
+    0,
+  ],
+  // Esc on a reply's copy opened with R, left as it was with no words in it: it stays in Drafts (Esc throws away only an
+  // empty reply being written). Its own uid: a sent mail's uids are no drafts (M.sentDrafts), and away sent sent 990
+  [
+    'away esc',
+    `__drafts.set(9990, { to: 'maya.lindqvist@example.edu', subject: 'Re: Room booking', text: '', messageId: '<dude.draft.ke1.a@x.y>', files: [{ name: 'map.png', type: 'image/png', data: 'bWFw' }] }); __B.attachmentData = async (folder, u, name) => ({ name, type: 'image/png', data: 'bWFw' }); __B.related = async (t) => (t.subject.includes('Room booking') ? [...__drafts].filter(([, m]) => m.subject.startsWith('Re: ')).map(([u, m]) => ({ id: 'dr' + u, uid: u, folder: 'drafts', draft: true, subject: m.subject, messageId: m.messageId, date: Date.now(), from: { name: 'You', address: 'you@example.edu' }, to: [{ name: '', address: m.to }], text: m.text, attachments: (m.files || []).map((f) => ({ filename: f.name, size: 3, type: f.type })) })) : []); document.activeElement?.blur(); __key('Escape'); __key('g'); __key('a'); return __until(() => ${LISTED}).then(() => { ${ROOM}; return __until(() => document.querySelector('.draftrow')); }).then(() => { document.activeElement?.blur(); __key('r'); return __until(() => __S.composer?.files?.length === 1 && !__S.composer.files[0].loading); })`,
+    undefined,
+    0,
+  ],
+  [
+    'away esc kept',
+    `document.querySelector('[data-c="text"]').focus(); __key('Escape'); return new Promise((r) => setTimeout(r, 1000)).then(() => { if (!__drafts.has(9990)) throw new Error('Esc threw the copy away'); if (!__S.composer) throw new Error('the reply went'); document.querySelector('[data-c="text"]').focus(); __key('D', { ctrlKey: true, shiftKey: true }); return __until(() => !__drafts.size); })`,
+    undefined,
     0,
   ],
 ];
