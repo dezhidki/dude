@@ -84,11 +84,25 @@ fs.writeFileSync(file, JSON.stringify({ ...s, v: 2 }));
 await assert.rejects(fresh().v.unlock('correct horse'), /unknown kind/);
 fs.writeFileSync(file, JSON.stringify(s));
 
+// AJ16: a tag cut short opens nothing; AJ17: a file cut short says so, not a JSON error
+const tag4 = Buffer.from(s.tag, 'base64').subarray(0, 4).toString('base64');
+fs.writeFileSync(file, JSON.stringify({ ...s, tag: tag4 }));
+await assert.rejects(fresh().v.unlock('correct horse'), /wrong passphrase/);
+fs.writeFileSync(file, JSON.stringify(s).slice(0, 40));
+await assert.rejects(fresh().v.unlock('correct horse'), /^Error: sign-in file broken\. forgot: sign in again\.$/);
+fs.writeFileSync(file, JSON.stringify(s));
+
 // forgot: the sign-in goes, and the start asks again
 ({ v } = fresh());
 v.forget();
 assert.ok(!fs.existsSync(file) && !fs.existsSync(picks));
 assert.deepStrictEqual([fresh().text, fresh().v.status().ask], [null, true]);
+
+// AJ15: an empty file (a power cut after a rename) is no file: the start asks how to keep it, not for a keyring
+fs.writeFileSync(file, '');
+({ v, text } = fresh());
+assert.deepStrictEqual([text, v.status().lost, v.status().ask, v.status().store], [null, false, true, 'plain']);
+fs.rmSync(file);
 
 // plain text picked: kept so, asked no more
 await v.choose('plain', TOKENS);

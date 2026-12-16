@@ -39,6 +39,7 @@ interface Sealed extends Cost {
 const COST: Cost = { N: 2 ** 17, r: 8, p: 1 };
 
 export const WRONG = 'wrong passphrase';
+const BROKEN = 'sign-in file broken. forgot: sign in again.';
 
 const kindOf = (raw: Buffer): Store => (raw[0] === 0x5b ? 'plain' : raw[0] === 0x7b ? 'passphrase' : 'keyring'); // [ {
 
@@ -68,7 +69,12 @@ function seal(text: string, lk: Lock): Buffer {
 }
 
 function sealed(raw: Buffer): Sealed {
-  const s = JSON.parse(raw.toString()) as Sealed;
+  let s: Sealed;
+  try {
+    s = JSON.parse(raw.toString());
+  } catch {
+    throw new Error(BROKEN); // cut short; a changed letter in it reads as a wrong passphrase, which GCM can't tell apart
+  }
   if (s.v !== 1 || s.kdf !== 'scrypt') {
     throw new Error(`sign-in file of an unknown kind (${s.v} ${s.kdf}): from a newer dude?`);
   }
@@ -76,11 +82,11 @@ function sealed(raw: Buffer): Sealed {
 }
 
 function unseal(raw: Buffer, lk: Lock): string {
-  const s = sealed(raw),
-    d = createDecipheriv('aes-256-gcm', lk.key, Buffer.from(s.iv, 'base64'))
+  const s = sealed(raw);
+  try {
+    const d = createDecipheriv('aes-256-gcm', lk.key, Buffer.from(s.iv, 'base64'), { authTagLength: 16 }) // whole tag
       .setAAD(aad(s))
       .setAuthTag(Buffer.from(s.tag, 'base64'));
-  try {
     return Buffer.concat([d.update(Buffer.from(s.data, 'base64')), d.final()]).toString('utf8');
   } catch {
     throw new Error(WRONG);
@@ -147,6 +153,9 @@ export class Vault {
     let raw: Buffer;
     try {
       raw = fs.readFileSync(this.file);
+      if (!raw.length) {
+        throw new Error('empty'); // a power cut after a rename: none
+      }
     } catch {
       this.picked = this.picked === 'passphrase' ? null : this.picked; // its file is gone: there is nothing to unlock
       return null;
