@@ -295,21 +295,28 @@ async function copies(acct: Acct, f: string, uids: number[], draft = false): Pro
   return uids.map((u) => msgCache.get(k + u)).filter(Boolean) as Msg[];
 }
 
+/** these Message-IDs' mails in folder f, as the server finds them: however far back they are */
+async function byMessageId(acct: Acct, f: string, ids: string[]): Promise<Msg[]> {
+  const uids = await withBox(acct, f, async (c) => {
+    const out: number[] = [];
+    for (const id of ids) {
+      out.push(...(((await c.search({ header: { 'message-id': id } }, { uid: true })) as Found) || []));
+    }
+    return out;
+  });
+  return copies(acct, f, uids);
+}
+
 /** A todo's or event's mail moved since it was put there (done, or back in the inbox, here or elsewhere): its uids are
  * gone from the folder it names. Its copies are where E moves mail, the inbox or Done, found by Message-ID (Gmail's come
  * whole from All Mail by its thread id) */
 async function moved(acct: Acct, roles: Folders, t: Thread): Promise<Msg[]> {
-  const ids = new Set((t.mids || []).filter(Boolean));
+  const ids = [...new Set((t.mids || []).filter(Boolean))];
   for (const f of [roles.inbox, roles.done]) {
-    if (!f || f === t.folder || !ids.size) {
+    if (!f || f === t.folder || !ids.length) {
       continue;
     }
-    const chains = await folderChains(acct, f, 300).catch(() => new Map<number, string[]>());
-    const got = await copies(
-      acct,
-      f,
-      [...chains].filter(([, c]) => ids.has(c[0] as string)).map(([u]) => u),
-    );
+    const got = await byMessageId(acct, f, ids).catch(() => []);
     if (got.length) {
       return got;
     }
@@ -321,21 +328,7 @@ async function moved(acct: Acct, roles: Folders, t: Thread): Promise<Msg[]> {
  * sent from here (dude's copy has no uid) comes from All Mail by its Message-ID, so its files open */
 async function gmailSent(acct: Acct, all: string | null | undefined, have: ChainOf[]): Promise<Msg[]> {
   const ids = have.filter((m) => !m.uid && m.messageId).map((m) => m.messageId as string);
-  if (!all || !ids.length) {
-    return [];
-  }
-  return withBox(acct, all, async (c) => {
-    const out: Msg[] = [];
-    for (const id of ids) {
-      const uids = (await c.search({ header: { 'message-id': id } }, { uid: true })) as Found;
-      if (uids?.length) {
-        for await (const m of c.fetch(uids.join(','), { uid: true, source: true }, { uid: true })) {
-          out.push({ ...(await parseMsg(m)), folder: all });
-        }
-      }
-    }
-    return out;
-  });
+  return all && ids.length ? byMessageId(acct, all, ids) : [];
 }
 
 export async function thread(acct: Acct, t: Thread, opts: { peek?: boolean; unread?: boolean } = {}): Promise<Msg[]> {

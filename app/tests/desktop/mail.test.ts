@@ -78,10 +78,11 @@ class FakeImap {
     const id = (criteria as { header?: Record<string, string> }).header?.['message-id'];
     return (boxes[this.box] || []).filter((m) => !id || m.envelope.messageId === id).map((m) => m.uid);
   }
-  async *fetch(range: string) {
-    const uids = String(range).split(',').map(Number);
-    for (const m of boxes[this.box] || []) {
-      if (range === '1:*' || uids.includes(m.uid)) {
+  async *fetch(range: string, _q?: unknown, o?: { uid?: boolean }) {
+    const uids = String(range).split(',').map(Number),
+      from = /^(\d+):\*$/.exec(String(range))?.[1]; // n:*: by sequence number, or by uid
+    for (const [i, m] of (boxes[this.box] || []).entries()) {
+      if (from ? (o?.uid ? m.uid : i + 1) >= Number(from) : uids.includes(m.uid)) {
         yield m;
       }
     }
@@ -674,6 +675,16 @@ const stale = { folder: 'INBOX', uids: [5], mids: ['<5@x>'] } as unknown as Thre
 assert.deepStrictEqual(
   (await mail.thread(outlook, stale, { peek: true })).map((m) => `${m.folder} ${m.uid}`),
   ['Archive 77'],
+);
+// AJ3: found however far back in Done it went, not only among its newest 300
+reset();
+const deep = msg(78, 'Long done', maya, NOW - 30 * DAY);
+deep.envelope.messageId = '<deep@x>';
+boxes.Archive = [deep, ...[...Array(400)].map((_, i) => msg(1000 + i, 'Done since', news, NOW - i))];
+const stale2 = { folder: 'INBOX', uids: [8], mids: ['<deep@x>'] } as unknown as Thread;
+assert.deepStrictEqual(
+  (await mail.thread(outlook, stale2, { peek: true })).map((m) => `${m.folder} ${m.uid}`),
+  ['Archive 78'],
 );
 // done here: the mail it named is not read from memory again (it would show, and E would act on nothing)
 reset();
