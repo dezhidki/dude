@@ -22,7 +22,7 @@ contextBridge.exposeInMainWorld(
       call(
         'related',
         t,
-        have.map((m) => ({ messageId: m.messageId, inReplyTo: m.inReplyTo, references: m.references })),
+        have.map((m) => ({ uid: m.uid, messageId: m.messageId, inReplyTo: m.inReplyTo, references: m.references })),
       ),
     act: (t, action, folder) => call('act', t, action, folder),
     contacts: () => call('contacts'),

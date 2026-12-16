@@ -1,5 +1,6 @@
 // Run: node tests/desktop/mail.test.ts (no network: a fake mail server stands in for Outlook and Gmail)
 import assert from 'node:assert';
+import { readFileSync } from 'node:fs';
 import type { Acct } from '../../desktop/oauth.ts';
 import { wrap } from '../../desktop/wrap.ts';
 import type { Invite, Person, Thread } from '../../web/api.ts';
@@ -554,4 +555,24 @@ assert.deepStrictEqual(searched, [['[Gmail]/All Mail', { header: { 'message-id':
 searched = [];
 assert.deepStrictEqual(await mail.related(gmail, planT, [{ messageId: '<1@x>', uid: 1 }]), []);
 assert.deepStrictEqual(searched, []);
+// the window's bridge (preload.js, a script) passes each mail's uid: only a mail sent from here is looked for, not
+// every mail of the conversation each time it opens
+const bridged: unknown[][] = [];
+let api: { related: (t: unknown, have: unknown[]) => Promise<unknown> } | undefined;
+new Function('require', readFileSync(new URL('../../desktop/preload.js', import.meta.url), 'utf8'))(() => ({
+  contextBridge: { exposeInMainWorld: (_: string, v: typeof api) => (api = v) },
+  ipcRenderer: { invoke: async (...a: unknown[]) => bridged.push(a) },
+}));
+await api?.related(planT, [{ uid: 1, messageId: '<1@x>', text: 'long' }, { messageId: '<sent1@gmail.example>' }]);
+assert.deepStrictEqual(bridged, [
+  [
+    'mail',
+    'related',
+    planT,
+    [
+      { uid: 1, messageId: '<1@x>', inReplyTo: undefined, references: undefined },
+      { uid: undefined, messageId: '<sent1@gmail.example>', inReplyTo: undefined, references: undefined },
+    ],
+  ],
+]);
 console.log('mail search ok');
