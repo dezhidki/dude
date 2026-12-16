@@ -648,7 +648,8 @@ export const firstOf = (p: Person | null | undefined) => {
 
 export const keyOf = (t: Thread) => t.key || t.id;
 
-export const linkify = (s: unknown) => links(esc(s), (u) => `<a href="${u}" target="_blank" rel="noopener">${u}</a>`);
+export const linkify = (s: unknown) =>
+  links(esc(s), (u) => `<a href="${u}" target="_blank" rel="noopener">${u}</a>`, true);
 
 export function needSignIn(info?: { email?: string; provider?: Provider }) {
   if (!S.account) {

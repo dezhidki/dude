@@ -30,6 +30,39 @@ for (const [text, out] of [
     out,
   );
 }
+// AJ4: an address opened after a quote ends at that quote, so bold round it stays bold
+assert.match(
+  toHtml('**"https://x.com/a"**'),
+  /<b>&quot;<a href="https:\/\/x.com\/a">https:\/\/x.com\/a<\/a>&quot;<\/b>/,
+);
+assert.strictEqual(
+  links(esc('"https://x.com/a"b'), (u) => `[${u}]`),
+  '&quot;[https://x.com/a]&quot;b',
+);
+// AJ5: the window also links an address right after any mark (: = [ > …) or CJK text, and a ] after one is not its
+// own; sent HTML doesn't, so *https://…* stays emphasis
+for (const [text, out] of [
+  ['Link:https://x.com/a', 'Link:[https://x.com/a]'],
+  ['Lisätietoja:https://x.fi/a', 'Lisätietoja:[https://x.fi/a]'],
+  ['url=https://x.com/a', 'url=[https://x.com/a]'],
+  ['[https://x.com/a]', '[[https://x.com/a]]'],
+  ['>https://x.com/a', '&gt;[https://x.com/a]'],
+  ['詳細はhttps://x.com/a', '詳細は[https://x.com/a]'],
+  ['say "https://x.com/a"b', 'say &quot;[https://x.com/a]&quot;b'],
+]) {
+  assert.strictEqual(
+    links(esc(text), (u) => `[${u}]`, true),
+    out,
+  );
+}
+assert.strictEqual(
+  links(esc('Link:https://x.com/a'), (u) => `[${u}]`),
+  'Link:https://x.com/a',
+);
+assert.strictEqual(
+  links(esc('Join<https://x.com/j>'), (u) => `<a href="${u}">${u}</a>`, true),
+  'Join<a href="https://x.com/j">https://x.com/j</a>', // the link just made is not linked again
+);
 
 const h = toHtml(
   'Hi **Venla**, see *this* and `x<y`.\n> quoted\n- one\n- two\n```js\nconst a = "s"; // c\n```\n[site](https://example.org) https://a.fi/x.',

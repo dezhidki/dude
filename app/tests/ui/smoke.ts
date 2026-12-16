@@ -1729,13 +1729,13 @@ const STEPS: [string, string, string?, number?][] = [
   // Message-ID: an open thread redraws only for a mail it didn't have)
   [
     'text links',
-    `window.__thr = __demo.thread; __demo.thread = async (t) => { const l = await __thr(t), m = l.find((x) => x.html?.includes('weeklybyte')); return m ? [{ ...m, id: m.id + '.t', messageId: '<t@x>', html: undefined, text: 'Join the meeting<https://zoom.us/j/123?pwd=abc> or see "https://x.example/a".' }] : l; }; [...document.querySelectorAll('.row')].find((r) => r.textContent.includes('keyboard tricks')).click()`,
+    `window.__thr = __demo.thread; __demo.thread = async (t) => { const l = await __thr(t), m = l.find((x) => x.html?.includes('weeklybyte')); return m ? [{ ...m, id: m.id + '.t', messageId: '<t@x>', html: undefined, text: 'Join the meeting<https://zoom.us/j/123?pwd=abc> or see "https://x.example/a". Link:https://x.example/b [https://x.example/c]' }] : l; }; [...document.querySelectorAll('.row')].find((r) => r.textContent.includes('keyboard tricks')).click()`,
     '.msg.open pre a',
     600,
   ],
   [
     'text links href',
-    `const h = [...document.querySelectorAll('.msg.open pre a')].map((a) => a.getAttribute('href')).join(' '); __demo.thread = __thr; __key('Escape'); if (h !== 'https://zoom.us/j/123?pwd=abc https://x.example/a') throw new Error(h)`,
+    `const h = [...document.querySelectorAll('.msg.open pre a')].map((a) => a.getAttribute('href')).join(' '); __demo.thread = __thr; __key('Escape'); if (h !== 'https://zoom.us/j/123?pwd=abc https://x.example/a https://x.example/b https://x.example/c') throw new Error(h)`,
     '.row',
     300,
   ],

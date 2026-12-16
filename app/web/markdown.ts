@@ -32,14 +32,22 @@ function upToLastClose(s: string, mark: string, re: RegExp, to: string) {
 /** the links in escaped text, each made by `a`: the writing box's, and the window's in plain-text mail and an event's
  * notes. <https://…>, as a quoted HTML mail or Outlook's text writes a link's address after its text: the address ends
  * at the next &lt; or &gt;, so a run of &lt;https:// with no &gt; is read once, not rescanned to its end from each one.
- * A bare address, after a space, a ( or a quote, takes an escape (&amp; &#39; …) whole, and never ends on one: a ' or &
- * typed after it is not its */
-export const links = (s: string, a: (url: string) => string) =>
+ * A bare address, after a space, a ( or a quote, takes an escape (&amp; &#39; …) whole, and never ends on one or on a ]:
+ * a ' or & typed after it is not its. After a quote it ends at that quote ("https://…"b). wide (the window): after any
+ * mark too (Link:https://…, [https://…], 詳細はhttps://…), not a raw " or > (escaped text has none: they are a link
+ * made just before); sent HTML keeps *https://…* emphasis */
+export const links = (s: string, a: (url: string) => string, wide = false) =>
   s
     .replace(/&lt;((?:https?:\/\/|mailto:)(?:[^\s&\0]|&(?![lg]t;))+)&gt;/g, (_, u: string) => a(u))
     .replace(
-      /(^|[\s(]|&quot;|&#39;)(https?:\/\/(?:[^\s<()&\0]|&(?:amp|lt|gt|quot|#39);|\([^\s<()\0]*\))*(?:[^\s<.,;:!?()&\0]|\([^\s<()\0]*\)))/g,
-      (_, b: string, u: string) => b + a(u),
+      /(^|[^\w/">]|&quot;|&#39;)(https?:\/\/(?:[^\s<()&\0]|&(?:amp|lt|gt|quot|#39);|\([^\s<()\0]*\))*(?:[^\s<.,;:!?()&\0\]]|\([^\s<()\0]*\)))/g,
+      (all, b: string, u: string) => {
+        if (!wide && !/^(|[\s(]|&quot;|&#39;)$/.test(b)) {
+          return all;
+        }
+        const q = b.length > 1 ? u.indexOf(b) : -1;
+        return q < 0 ? b + a(u) : b + a(u.slice(0, q)) + u.slice(q);
+      },
     );
 
 function inline(s: string) {
