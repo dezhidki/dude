@@ -60,6 +60,12 @@ for (const n of [
   'x.PYW',
   'x.pyz',
   'x.PYZW',
+  // B7: a macOS link, old Excel and Word macro and query files, AutoHotkey, Java Web Start, script components,
+  // Windows update, provisioning, troubleshooter, sandbox and Office add-in files, PowerShell console and format
+  // files, a macOS profile, a cabinet, a Linux installer, a Remmina connection
+  ...'webloc xla xlt xlm dot slk iqy ahk jnlp wsc sct msu ppkg diagcab wsb vsto psc1 mobileconfig ps1xml cab run remmina'
+    .split(' ')
+    .map((e) => `x.${e}`),
 ]) {
   assert.ok(runsCode(n), n);
 }
