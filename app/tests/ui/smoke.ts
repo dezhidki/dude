@@ -4028,6 +4028,16 @@ const STEPS: [string, string, string?, number?][] = [
     'smail rm gone',
     `const l = [...document.querySelectorAll('.evform .tb-mail span')].map((x) => x.textContent); document.activeElement.blur(); __key('Escape'); if (l.includes(__subj)) throw new Error('back on the date: ' + l)`,
   ],
+  // AK15: a series' new title on its way keeps every date on the week, under that title
+  ...editSeries('series title', `${MAILSER}[1]`),
+  [
+    'series title save',
+    `window.__us0 = __B.calUpdateSeries; window.__held = []; __B.calUpdateSeries = (...a) => new Promise((r) => __held.push(() => r(__us0.apply(__B, a)))); __type('[data-e="title"]', 'Mail series 2'); __key('Enter', { ctrlKey: true }); return __until(() => !__S.eventForm && __held.length === 1).then(() => { const n = ${MAILSER}.filter((c) => c.textContent.includes('Mail series 2')).length; __held.forEach((f) => f()); __B.calUpdateSeries = __us0; if (n !== 3) throw new Error(n + ' dates on the week while it is on its way'); })`,
+  ],
+  [
+    'series title done',
+    `return __until(() => !__S.cal.loading.size && ${MAILSER}.length === 3 && ${MAILSER}.every((c) => c.textContent.includes('Mail series 2')))`,
+  ],
   // AK13: a todo's mail kept from another account is not opened here, where its uid names some other mail: said so
   [
     'acct todo',

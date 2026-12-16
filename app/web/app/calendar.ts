@@ -391,9 +391,9 @@ function saveLocal(ev: EventInput, f: EventForm) {
   render();
 }
 
-/** changes sent and not answered yet: one event's by its id, as saved; a whole series' by its series, its dates off the
- * week (null: their new times come with the reload after the answer). The week and a form opened again show them, so a
- * save again never sends what was there before */
+/** changes sent and not answered yet: one event's by its id, as saved; a whole series' by its series, each date with
+ * its own times, or off the week when the times change (null: they come with the reload after the answer). The week
+ * and a form opened again show them, so a save again never sends what was there before */
 const saving = new Map<string, { as: Partial<CalItem> | null }>();
 
 /** x as the changes on their way leave it; null: off the week for now */
@@ -435,7 +435,9 @@ async function saveServer(ev: EventInput, tm: Times, f: EventForm, roomChanged: 
     whole = f.kind === 'series',
     key = whole ? (f.series as string) : id,
     { id: _id, attendees: _att, room: _room, ...shown } = upd, // what the week and the form show of it, as sent
-    mine = { as: whole ? null : Object.fromEntries(Object.entries(shown).filter(([, v]) => v !== undefined)) };
+    { start: _s, end: _e, allDay: _a, ...same } = shown, // what every date of a series shows the same
+    as = whole ? (whenChanged(f) ? null : same) : shown,
+    mine = { as: as && Object.fromEntries(Object.entries(as).filter(([, v]) => v !== undefined)) };
   saving.set(key, mine);
   showSaving();
   render();
