@@ -52,6 +52,7 @@ async function parseMsg(m: FetchMessageObject, draft = false): Promise<Msg> {
   const text = owa || draft || !p.html ? p.text : htmlText(p.html).trim() || p.text; // image-only HTML: the plain part stays
   const lh = p.headers.get('list') as { unsubscribe?: Unsub; post?: { mail?: string } } | undefined; // List-* headers live only here
   const un = lh?.unsubscribe;
+  const odd = oddFrom(p);
   return {
     invite: inv,
     unsub: un
@@ -66,7 +67,8 @@ async function parseMsg(m: FetchMessageObject, draft = false): Promise<Msg> {
     subject: p.subject || '',
     date: (p.date || new Date()).getTime(),
     from: addr(p.from?.value)[0] || { name: '', address: '' },
-    oddFrom: oddFrom(p),
+    oddFrom: odd,
+    froms: odd ? fromsOf(p) : undefined,
     to: addr((p.to as AddressObject | undefined)?.value),
     cc: addr((p.cc as AddressObject | undefined)?.value),
     replyTo: p.replyTo ? addr(p.replyTo.value) : undefined,
@@ -103,6 +105,20 @@ function oddFrom(p: ParsedMail): boolean {
     !/^[^\s"<>@(),;:\\[\]]+@[^\s"<>@(),;:\\[\]]+$/.test(a) ||
     a.toLowerCase() !== (p.from?.value[0]?.address || '').toLowerCase()
   );
+}
+
+/** an odd From's addresses, for the window to show each: mailparser's, then each a@b in the header as written, once
+ * each, 10 at most. Split, not matched: a long From is read once */
+function fromsOf(p: ParsedMail): string[] {
+  const raw = p.headerLines
+    .filter((h) => h.key === 'from')
+    .map((h) => h.line)
+    .join(' ')
+    .split(/[\s"<>(),;:\\[\]]+/);
+  const seen = new Set<string>();
+  return [...addr(p.from?.value).map((a) => a.address), ...raw]
+    .filter((a) => /.@./.test(a) && !seen.has(a.toLowerCase()) && !!seen.add(a.toLowerCase()))
+    .slice(0, 10);
 }
 
 // a mail's invitation, when its calendar part asks (REQUEST, CANCEL): replies and published calendars aren't questions

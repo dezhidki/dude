@@ -113,6 +113,8 @@ export interface Msg {
   from: Person;
   /** the From header is not one plain address (two lines, a list, a comment, a route): no "always from" for it */
   oddFrom?: boolean;
+  /** an odd From's addresses, each shown: a second one in it is plain to see */
+  froms?: string[];
   /** the server's id of the mail, the same in each folder it's in (Gmail's X-GM-MSGID) */
   emailId?: string;
   to: Person[];

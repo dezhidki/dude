@@ -455,6 +455,17 @@ const fm = await mail.thread(outlook, fromT, { peek: true });
 for (const [i, [from, odd]] of froms.entries()) {
   assert.strictEqual(!!fm.find((m) => m.uid === 100 + i)?.oddFrom, odd, from);
 }
+// an odd From shows each address in it, so a second one is plain to see; a plain From has none to show
+const shown = (from: string) => fm.find((m) => m.uid === 100 + froms.findIndex(([f]) => f === from))?.froms;
+assert.strictEqual(shown('From: Bob <bob@x.com>'), undefined);
+assert.deepStrictEqual(shown('From: bob@x.com, evil@attacker.example'), ['bob@x.com', 'evil@attacker.example']);
+assert.deepStrictEqual(shown('From: bob@x.com\r\nFrom: evil@attacker.example')?.sort(), [
+  'bob@x.com',
+  'evil@attacker.example',
+]);
+assert.deepStrictEqual(shown('From: evil@attacker.example <bob@x.com>'), ['bob@x.com', 'evil@attacker.example']);
+assert.deepStrictEqual(shown('From: bob@x.com (evil@attacker.example)'), ['bob@x.com', 'evil@attacker.example']);
+assert.deepStrictEqual(shown('From: <@attacker.example:bob@x.com>'), ['bob@x.com']);
 const t0 = performance.now(); // a long From is read once, not rescanned from each start
 for (const [i, from] of [`From: ${'a'.repeat(200000)}`, `From: <${'a'.repeat(200000)}`].entries()) {
   const f = msg(120 + i, 'Long from', maya, NOW);
@@ -462,6 +473,7 @@ for (const [i, from] of [`From: ${'a'.repeat(200000)}`, `From: <${'a'.repeat(200
   boxes.INBOX = [f];
   const [lf] = await mail.thread(outlook, { folder: 'INBOX', uids: [120 + i] } as unknown as Thread, { peek: true });
   assert.strictEqual(lf?.oddFrom, true);
+  assert.ok((lf?.froms?.length ?? 0) <= 1);
 }
 assert.ok(performance.now() - t0 < 2000, `${Math.round(performance.now() - t0)} ms`);
 // a file opens by its name, never another file of the mail; the index tells apart two of one name

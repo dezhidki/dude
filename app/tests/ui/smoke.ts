@@ -1710,6 +1710,20 @@ const STEPS: [string, string, string?, number?][] = [
     200,
   ],
   ['images freemail out', `__demo.thread = __thr; __key('Escape')`, '.row', 300],
+  // an odd From shows each address in it as a pill, and says odd from. when there's more than one
+  [
+    'odd from',
+    `window.__thr = __demo.thread; __demo.thread = async (t) => { const l = await __thr(t), m = l.find((x) => x.html?.includes('weeklybyte')); return m ? [{ ...m, from: { name: 'Bob', address: 'bob@weeklybyte.example' }, oddFrom: true, froms: ['bob@weeklybyte.example', 'evil@attacker.example'] }, { ...m, id: m.id + '.p', messageId: '<p@x>', date: m.date + 1, from: { name: 'Bob', address: 'bob@x.com' }, oddFrom: true, froms: ['bob@xn--x-.com'] }] : l; }; [...document.querySelectorAll('.row')].find((r) => r.textContent.includes('keyboard tricks')).click()`,
+    '[data-m="1"]',
+    600,
+  ],
+  ['odd from all', `__key('O')`, '.msg.open[data-m="0"] .froms', 300],
+  [
+    'odd from pills',
+    `const t = [0, 1].map((i) => { const f = document.querySelector('[data-m="' + i + '"] .froms'); return f ? [f.textContent, [...f.querySelectorAll('.pill')].map((x) => x.textContent).join()] : null; }); __demo.thread = __thr; __key('Escape'); if (t[0]?.[1] !== 'bob@weeklybyte.example,evil@attacker.example' || !t[0][0].startsWith('odd from.') || t[1]?.[1] !== 'bob@xn--x-.com' || t[1][0].includes('odd from')) throw new Error(JSON.stringify(t))`,
+    '.row',
+    300,
+  ],
   // a reply shows the mail it answers under the writing box, folded like quoted text in a message
   // the dots under a message say what a click does, and whether the quote shows
   ['dots list', `__key('1'); __key('g'); __key('i')`, '.row', 400],

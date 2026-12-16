@@ -242,6 +242,12 @@ function OpenMsg(props: { i: number; focus: boolean }) {
         </span>
         <span class="dt">{m().pending ? 'sending…' : listDate(m().date)}</span>
       </div>
+      {m().froms?.length ? (
+        <div class="froms">
+          {(m().froms?.length ?? 0) > 1 ? 'odd from.' : null}
+          <For each={m().froms}>{(a) => <span class="pill">{a}</span>}</For>
+        </div>
+      ) : null}
       {m().invite ? <Invite i={props.i} /> : null}
       {imagesOff(m()) ? (
         <div class="imgbar">

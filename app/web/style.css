@@ -637,6 +637,24 @@ textarea {
   color: var(--text);
 }
 /* a mail's remote images are off: one line above it to show them */
+/* an odd From's addresses, each its own pill: a second one in it is plain to see */
+.froms {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 6px;
+  margin-top: 8px;
+  font: 700 13px / 16px var(--sans);
+  color: var(--text-2);
+}
+.froms .pill {
+  padding: 2px 8px;
+  border: 1px solid var(--line-2);
+  border-radius: var(--r-s);
+  font: 400 12px / 16px var(--mono);
+  color: var(--text);
+  overflow-wrap: anywhere;
+}
 .imgbar {
   display: flex;
   flex-wrap: wrap;
