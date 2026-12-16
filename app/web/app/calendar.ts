@@ -8,7 +8,7 @@ import { errText } from '../errors.ts';
 import { everyText, isEvery, occurrences, parseEvery, type Series, strayDate, whenText } from '../repeat.ts';
 import { dropsRoom, sameRoom } from '../rooms.ts';
 import type { EventMails } from '../todos.ts';
-import { addDays, dayEnd, dayKey, dayStart, parseWhen, snapDay } from '../when.ts';
+import { addDays, dayEnd, dayKey, dayStart, keyDay, parseWhen, snapDay } from '../when.ts';
 import { act } from './actions.ts';
 import { leaveCompose, meAddr, stashReply } from './compose.ts';
 import {
@@ -87,10 +87,12 @@ async function ensureCalRange(from: number, n: number, force?: boolean) {
   } catch (e) {
     failed = String((e as Error).message || e);
   }
-  // an all-day event sits on local midnights, whatever zone the server counted its dates in
-  const snapped = list.map((x) =>
-    x.allDay ? { ...x, start: snapDay(x.start), end: Math.max(snapDay(x.end), addDays(snapDay(x.start), 1)) } : x,
-  );
+  // an all-day event sits on local midnights, whatever zone the server counted its dates in; a change on its way shows
+  const snapped = list
+    .flatMap((x) => pending(x) ?? [])
+    .map((x) =>
+      x.allDay ? { ...x, start: snapDay(x.start), end: Math.max(snapDay(x.end), addDays(snapDay(x.start), 1)) } : x,
+    );
   change(() => {
     if (failed === undefined) {
       need.forEach((t) => {
@@ -373,9 +375,39 @@ function saveLocal(ev: EventInput, f: EventForm) {
   render();
 }
 
+/** changes sent and not answered yet: one event's by its id, as saved; a whole series' by its series, its dates off the
+ * week (null: their new times come with the reload after the answer). The week and a form opened again show them, so a
+ * save again never sends what was there before */
+const saving = new Map<string, { as: Partial<CalItem> | null }>();
+
+/** x as the changes on their way leave it; null: off the week for now */
+const pending = (x: CalItem): CalItem | null => {
+  const s = saving.get(x.id) ?? (x.series === undefined ? undefined : saving.get(x.series));
+  return s ? s.as && { ...x, ...s.as } : x;
+};
+
+/** the loaded days with the changes on their way: each changed event in the days it now spans; inside change() */
+function showSaving() {
+  const moved = new Map<string, CalItem | null>();
+  for (const d of S.cal.days.values()) {
+    for (const x of d.list) {
+      if (pending(x) !== x) {
+        moved.set(x.id, pending(x));
+      }
+    }
+  }
+  S.cal.days = new Map(
+    [...S.cal.days].map(([k, d]) => {
+      const t = keyDay(k),
+        e = dayEnd(t),
+        here = [...moved.values()].filter((x): x is CalItem => !!x && x.start < e && x.end > t);
+      return [k, { ...d, list: [...d.list.filter((x) => !moved.has(x.id)), ...here] }];
+    }),
+  );
+}
+
 /** a change to an event in the linked calendar, or to the whole series */
 async function saveServer(ev: EventInput, tm: Times, f: EventForm, roomChanged: boolean) {
-  render();
   const upd = {
     ...ev,
     notes: f.loaded || f.typed?.notes ? ev.notes : undefined, // never loaded (slow or failed): the server keeps its notes
@@ -384,7 +416,13 @@ async function saveServer(ev: EventInput, tm: Times, f: EventForm, roomChanged: 
     room: roomChanged ? (f.room ?? null) : undefined,
   };
   const id = f.id as string,
-    whole = f.kind === 'series';
+    whole = f.kind === 'series',
+    key = whole ? (f.series as string) : id,
+    { id: _id, attendees: _att, room: _room, ...shown } = upd, // what the week and the form show of it, as sent
+    mine = { as: whole ? null : Object.fromEntries(Object.entries(shown).filter(([, v]) => v !== undefined)) };
+  saving.set(key, mine);
+  showSaving();
+  render();
   try {
     if (whole) {
       // its time and rule only when the when text changed: a title or the like keeps the single-date changes
@@ -396,6 +434,9 @@ async function saveServer(ev: EventInput, tm: Times, f: EventForm, roomChanged: 
     toast(whole ? 'series changed.' : 'event changed.');
   } catch (e) {
     toast(`change fail: ${errText(e)}`, 8000);
+  }
+  if (saving.get(key) === mine) {
+    saving.delete(key); // a save again since: its own answer ends it
   }
   reloadCal();
 }
@@ -496,9 +537,14 @@ export async function openEvent(id: string) {
   if (!x) {
     return;
   }
-  const readOnly = theirs(x);
+  const readOnly = theirs(x),
+    was = saving.get(id)?.as;
   S.todoForm = null;
   S.eventForm = formFor(x);
+  if (was) {
+    // a change on its way: its notes and guests stay as sent when the server's (maybe older) details come in
+    S.eventForm.typed = { notes: was.notes !== undefined, guests: was.guests !== undefined };
+  }
   M.paneBefore = S.pane;
   if (S.screen !== 'calendar') {
     S.pane = 'calendar';
@@ -804,6 +850,7 @@ const meetings = new Map<string, Invite | 'busy' | 'fail'>(); // Outlook item id
 /** signed out: none of the account's calendar stays, nor a read of it still on its way (it never answers); inside change() */
 export function forgetCalendar() {
   meetings.clear();
+  saving.clear();
   S.cal.days = new Map();
   S.cal.loading = new Set();
   S.cal.status = null;

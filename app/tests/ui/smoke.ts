@@ -3880,6 +3880,28 @@ const STEPS: [string, string, string?, number?][] = [
     'when invite says',
     `const t = document.querySelector('.invite .inv-when').textContent; __B.list = __l0; __B.thread = __t0; if (!/ – .+ · all day$/.test(t) || !t.split(' – ')[1].includes(String(__last)) || /day\\b/.test(t.replace('all day', ''))) throw new Error('when: ' + t)`,
   ],
+  // AH1: an event opened again while its change is unanswered shows the times just saved, and saving it again sends
+  // them, never the times before
+  [
+    'saving hold',
+    `document.activeElement?.blur(); window.__upd0 = __B.calUpdate; window.__held = []; window.__sent = []; __B.calUpdate = (...a) => (__sent.push(a[1]), new Promise((r) => __held.push(() => r(__upd0.apply(__B, a))))); __key('2'); return __until(() => __S.screen === 'calendar' && document.querySelector('.cal-ev')).then(() => __ev_click('Lunch with Jun'))`,
+    '[data-e="when"]',
+    300,
+  ],
+  [
+    'saving save',
+    `__type('[data-e="when"]', 'today 15-16'); __key('Enter', { ctrlKey: true }); return __until(() => !__S.eventForm && __sent.length === 1).then(() => __ev_click('Lunch with Jun'))`,
+    '[data-e="when"]',
+    300,
+  ],
+  [
+    'saving reopened',
+    `const t = document.querySelector('.evparsed').textContent; if (!/15[:.]00/.test(t) || /12[:.]15/.test(t)) throw new Error('opened as ' + t); __type('[data-e="title"]', 'Lunch with Jun'); __key('Enter', { ctrlKey: true }); return __until(() => !__S.eventForm && __sent.length === 2).then(() => { if (new Date(__sent[1].start).getHours() !== 15) throw new Error('sent again: ' + new Date(__sent[1].start)); })`,
+  ],
+  [
+    'saving answered',
+    `__held.forEach((f) => f()); __B.calUpdate = __upd0; return __until(() => __S.cal.days.size && !__S.cal.loading.size && [...document.querySelectorAll('.cal-ev')].some((c) => c.textContent.includes('Lunch with Jun') && /15[:.]00/.test(c.textContent)), 2000)`,
+  ],
 ];
 
 const HELPERS = `
@@ -4021,8 +4043,8 @@ window.__day = (n) => {
   d.setDate(d.getDate() + n);
   return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
 };
-// 'ev calls': the backend answered n saves and the form is closed. Answered, not only asked: the week shows the event as
-// it was till the save's answer reloads it, and a block opened before that holds the times before
+// 'ev calls': the backend answered n saves and the form is closed. Answered, not only asked: a block opened before the
+// answer holds what was just saved, but the next step's notes come from the server's details
 window.__evSaved = (n) => !__S.eventForm && __evCalls.filter((c) => c[0] !== 'calRoomsFree').length === n && __evAnswered === n;
 // the probe event's block, opened once the week shows it; true when its form has the notes the server keeps
 window.__evOpen = () => {
