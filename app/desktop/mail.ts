@@ -15,8 +15,8 @@ import { fields } from './outgoing.ts';
 import { unaccent } from './query.ts';
 import { chainIds } from './threads.ts';
 
-/** the message parts a reply needs to find its conversation */
-type ChainOf = Pick<Msg, 'messageId' | 'inReplyTo' | 'references'>;
+/** the message parts a reply needs to find its conversation, and its uid: none on a mail sent from here */
+type ChainOf = Pick<Msg, 'messageId' | 'inReplyTo' | 'references' | 'uid'>;
 
 /** mailparser also reads the List-* headers (not in its types) */
 type Unsub = { url?: string | string[]; mail?: string | string[] };
@@ -72,6 +72,7 @@ async function parseMsg(m: FetchMessageObject, draft = false): Promise<Msg> {
     replyTo: p.replyTo ? addr(p.replyTo.value) : undefined,
     bcc: p.bcc ? addr((p.bcc as AddressObject).value) : undefined,
     messageId: p.messageId,
+    emailId: m.emailId,
     inReplyTo: p.inReplyTo,
     references: ([] as string[]).concat(p.references || []).join(' '),
     text: text || '',
@@ -199,7 +200,7 @@ export async function warm(acct: Acct): Promise<void> {
 export async function related(acct: Acct, t: Thread, have: ChainOf[]): Promise<Msg[]> {
   const e = await connect(acct);
   if (e.gmail) {
-    return []; // Gmail threads already come whole from All Mail
+    return gmailSent(acct, e.folders.all, have); // Gmail threads already come whole from All Mail
   }
   const known = new Set(
     have.flatMap((m) => [m.messageId, m.inReplyTo, ...String(m.references || '').split(/\s+/)]).filter(Boolean),
@@ -244,6 +245,27 @@ export async function related(acct: Acct, t: Thread, have: ChainOf[]): Promise<M
   return out;
 }
 
+/** Gmail threads a reply with a new subject, or a forward, apart from its conversation: the server's copy of a mail
+ * sent from here (dude's copy has no uid) comes from All Mail by its Message-ID, so its files open */
+async function gmailSent(acct: Acct, all: string | null | undefined, have: ChainOf[]): Promise<Msg[]> {
+  const ids = have.filter((m) => !m.uid && m.messageId).map((m) => m.messageId as string);
+  if (!all || !ids.length) {
+    return [];
+  }
+  return withBox(acct, all, async (c) => {
+    const out: Msg[] = [];
+    for (const id of ids) {
+      const uids = (await c.search({ header: { 'message-id': id } }, { uid: true })) as Found;
+      if (uids?.length) {
+        for await (const m of c.fetch(uids.join(','), { uid: true, source: true }, { uid: true })) {
+          out.push({ ...(await parseMsg(m)), folder: all });
+        }
+      }
+    }
+    return out;
+  });
+}
+
 export async function thread(acct: Acct, t: Thread, opts: { peek?: boolean; unread?: boolean } = {}): Promise<Msg[]> {
   const e = await connect(acct);
   const k = `${acct.email}|${t.folder}|`;
@@ -281,9 +303,13 @@ export async function thread(acct: Acct, t: Thread, opts: { peek?: boolean; unre
       /* fall back to the inbox copies */
     }
   }
+  // one mail shows once: by its Message-ID, or with none, by the server's id (a Gmail mail's inbox and All Mail copies)
   const seen = new Set();
   return msgs
-    .filter((m) => !m.messageId || (!seen.has(m.messageId) && seen.add(m.messageId)))
+    .filter((m) => {
+      const id = m.messageId || m.emailId;
+      return !id || (!seen.has(id) && seen.add(id));
+    })
     .sort((a, b) => a.date - b.date);
 }
 

@@ -195,7 +195,7 @@ const handlers = {
   indexPeople: (q) => local.people(active().email, String(q)),
   thread: (t, opts) => mail.thread(active(), t, opts),
   // preload.js sends only the reply-chain fields of the messages
-  related: (t, have: Pick<Msg, 'messageId' | 'inReplyTo' | 'references'>[]) => mail.related(active(), t, have),
+  related: (t, have: Pick<Msg, 'messageId' | 'inReplyTo' | 'references' | 'uid'>[]) => mail.related(active(), t, have),
   act: async (t, action, folder) => {
     const r = await mail.act(active(), t, action, folder);
     local.afterAct(active(), t, action, r);

@@ -65,7 +65,8 @@ class FakeImap {
     if (this.box === failing) {
       throw new Error('server said no');
     }
-    return (boxes[this.box] || []).map((m) => m.uid);
+    const id = (criteria as { header?: Record<string, string> }).header?.['message-id'];
+    return (boxes[this.box] || []).filter((m) => !id || m.envelope.messageId === id).map((m) => m.uid);
   }
   async *fetch(range: string) {
     const uids = String(range).split(',').map(Number);
@@ -504,4 +505,41 @@ assert.deepStrictEqual(
   boxes.Drafts.map((m) => m.uid),
   [94],
 );
+// Gmail: a mail with no Message-ID shows once, as its inbox copy, not again as its All Mail copy (one X-GM-MSGID,
+// imapflow's emailId)
+reset();
+const gid = (m: FakeMsg, emailId: string) => Object.assign(m, { emailId });
+boxes.INBOX = [gid(msg(341, 'No id', maya, NOW), 'g1'), gid(msg(342, 'No id either', maya, NOW + 1), 'g2')];
+boxes['[Gmail]/All Mail'] = [
+  gid(msg(441, 'No id', maya, NOW), 'g1'),
+  gid(msg(442, 'No id either', maya, NOW + 1), 'g2'),
+  gid(msg(443, 'Archived reply', maya, NOW + 2), 'g3'),
+];
+const noIds = await mail.thread(gmail, { folder: 'INBOX', uids: [341, 342], threadId: 't1' } as unknown as Thread, {
+  peek: true,
+});
+assert.deepStrictEqual(
+  noIds.map((m) => `${m.folder} ${m.uid}`),
+  ['INBOX 341', 'INBOX 342', '[Gmail]/All Mail 443'],
+);
+// Gmail threads a reply with a new subject, or a forward, apart from its conversation: the copy of one sent from here
+// (no uid yet) comes from All Mail by its Message-ID, and nothing is asked when none was sent
+reset();
+const mineSent = msg(451, 'New subject', { name: 'Me', address: 'me@gmail.example' }, NOW);
+mineSent.envelope.messageId = '<sent1@gmail.example>';
+mineSent.source = Buffer.from('Message-ID: <sent1@gmail.example>\r\nSubject: New subject\r\n\r\nhello');
+boxes['[Gmail]/All Mail'] = [mineSent, msg(452, 'Other', maya, NOW)];
+const planT = { folder: 'INBOX', uids: [1], threadId: 't2', subject: 'Plan' } as unknown as Thread;
+const sentHere = await mail.related(gmail, planT, [
+  { messageId: '<1@x>', uid: 1 },
+  { messageId: '<sent1@gmail.example>' },
+]);
+assert.deepStrictEqual(
+  sentHere.map((m) => `${m.folder} ${m.uid} ${m.messageId}`),
+  ['[Gmail]/All Mail 451 <sent1@gmail.example>'],
+);
+assert.deepStrictEqual(searched, [['[Gmail]/All Mail', { header: { 'message-id': '<sent1@gmail.example>' } }]]);
+searched = [];
+assert.deepStrictEqual(await mail.related(gmail, planT, [{ messageId: '<1@x>', uid: 1 }]), []);
+assert.deepStrictEqual(searched, []);
 console.log('mail search ok');
