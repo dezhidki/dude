@@ -123,6 +123,8 @@ assert.strictEqual('atts' in mailRef({ ...thread, atts: [] }), false);
 const row = mailRef({ ...thread, sched: { at: 1, msg: { to: 'a@x.example' } }, _leaving: true } as Thread);
 assert.strictEqual('sched' in row, false);
 assert.strictEqual('_leaving' in row, false);
+// AK13: and with the account it is in: its uid names some other mail in another one
+assert.strictEqual(mailRef(thread, 'me@x.example').acct, 'me@x.example');
 assert.strictEqual(evIsDone('d|1', 100, 200, [], []), true); // past: done
 assert.strictEqual(evIsDone('d|1', 100, 200, [], ['d|1']), false); // past, unticked
 assert.strictEqual(evIsDone('d|1', 300, 200, [], []), false); // future

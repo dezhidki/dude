@@ -258,7 +258,11 @@ export function saveTodo() {
 
 /** D on a mail: a todo for today, named after it, with the mail on it */
 export function todoFromThread(t: Thread) {
-  newTodo(dayKey(now()), { title: todoTitle(t.subject), mails: [mailRef(snapshot(t))], fromMail: t.id });
+  newTodo(dayKey(now()), {
+    title: todoTitle(t.subject),
+    mails: [mailRef(snapshot(t), S.account?.email)],
+    fromMail: t.id,
+  });
 }
 
 /** the mail picked in the palette (Ctrl+Shift+M) onto the open todo; once */
@@ -267,15 +271,18 @@ export function attachMail(t: Thread) {
     e = S.eventForm;
   if (f) {
     if (!f.mails.some((m) => m.id === t.id)) {
-      f.mails = [...f.mails, mailRef(snapshot(t))];
+      f.mails = [...f.mails, mailRef(snapshot(t), S.account?.email)];
     }
     toast('mail on todo.');
   } else if (e?.id) {
-    LS.set('eventMails', withEventMail(LS.get<EventMails>('eventMails', {}), mailKey(e), mailRef(snapshot(t)))); // dude only: no B.cal*
+    LS.set(
+      'eventMails',
+      withEventMail(LS.get<EventMails>('eventMails', {}), mailKey(e), mailRef(snapshot(t), S.account?.email)),
+    ); // dude only: no B.cal*
     toast(e.series ? 'mail on every date.' : 'mail on event.');
   } else if (e) {
     if (!e.mails?.some((m) => m.id === t.id)) {
-      e.mails = [...(e.mails ?? []), mailRef(snapshot(t))]; // held until it is saved
+      e.mails = [...(e.mails ?? []), mailRef(snapshot(t), S.account?.email)]; // held until it is saved
     }
     toast('mail on event.');
   }
@@ -293,9 +300,21 @@ export const eventMails = (x: { id?: string; series?: string }): TodoMail[] =>
 export const detachMail = (x: { id?: string; series?: string }, mailId: string) =>
   LS.set('eventMails', withoutEventMail(LS.get<EventMails>('eventMails', {}), mailKey(x), mailId, !!x.series));
 
+/** a mail kept from another account is not opened here, where its uid names some other mail: said so */
+function elsewhere(m: TodoMail) {
+  if (m.acct && m.acct !== S.account?.email) {
+    toast(`mail in ${m.acct}. sign in there to open.`);
+    return true;
+  }
+  return false;
+}
+
 /** a todo's mail, read as a conversation (whatever the list shows); Esc goes back to the board it was
  * opened from, with the todo open there (put away meanwhile: on a narrow window it would cover the mail). */
 export async function openTodoMail(m: TodoMail) {
+  if (elsewhere(m)) {
+    return;
+  }
   if (S.screen === 'board') {
     M.threadFrom = { form: S.todoForm ? snapshot(S.todoForm) : null, screen: 'board' };
     S.todoForm = null;
@@ -331,6 +350,9 @@ function follow(m: TodoMail) {
 
 /** an event's mail, the same way: Esc goes back to the calendar with the event open (the week, or the day pane) */
 export async function openEventMail(m: TodoMail) {
+  if (elsewhere(m)) {
+    return;
+  }
   if (S.eventForm) {
     // back to the week, or the list with the day pane (a mail read beside it comes back too); from anywhere else, the list
     const scr = S.screen === 'calendar' || S.screen === 'board' || S.screen === 'thread' ? S.screen : 'list';
@@ -615,7 +637,7 @@ function seedDemo() {
   }
   const mail = (subject: string) => {
     const t = S.threads.find((x) => x.subject === subject);
-    return t ? [mailRef(t)] : [];
+    return t ? [mailRef(t, S.account?.email)] : [];
   };
   const today = dayStart(now());
   LS.set('todo:labels', addLabel(addLabel(labels(), 'thesis'), 'poster'));

@@ -4011,6 +4011,17 @@ const STEPS: [string, string, string?, number?][] = [
     'smail rm gone',
     `const l = [...document.querySelectorAll('.evform .tb-mail span')].map((x) => x.textContent); document.activeElement.blur(); __key('Escape'); if (l.includes(__subj)) throw new Error('back on the date: ' + l)`,
   ],
+  // AK13: a todo's mail kept from another account is not opened here, where its uid names some other mail: said so
+  [
+    'acct todo',
+    `document.activeElement?.blur(); const t = __S.threads[0], l = JSON.parse(localStorage.getItem('dude:todos')) || []; l.push({ id: 'acct', title: 'acct', day: null, mails: [{ id: t.id, folder: t.folder, uids: t.uids, subject: t.subject, from: t.from, to: [], date: 0, unread: false, starred: false, list: false, count: 1, snippet: '', size: 0, acct: 'other@example.edu' }] }); localStorage.setItem('dude:todos', JSON.stringify(l)); __key('3')`,
+    '[data-todo-id="acct"]',
+    400,
+  ],
+  [
+    'acct open',
+    `__click('[data-todo-id="acct"] .ml'); return new Promise((r) => setTimeout(r, 300)).then(() => { if (__S.screen !== 'board' || __toast() !== 'mail in other@example.edu. sign in there to open.') throw new Error(__S.screen + ': ' + __toast()); })`,
+  ],
 ];
 
 const HELPERS = `

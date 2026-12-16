@@ -3,6 +3,8 @@ import type { Thread } from './api.ts';
 import { DAYS, dayKey, keyDay, MONTHS, parseWhen } from './when.ts';
 
 export type TodoMail = Omit<Thread, 'atts'> & {
+  /** the account it is in: its uid names some other mail in another */
+  acct?: string;
   /** taken off a series (✕): kept so a date's key from before doesn't bring it back, and not shown */
   gone?: boolean;
 };
@@ -155,15 +157,16 @@ export function todoTitle(subject: string): string {
   return subject.replace(/^(\s*(re|fwd?)\s*:\s*)+/i, '').trim();
 }
 
-/** a mail as a todo keeps it: not a list row's own marks (a scheduled send, a row on its way out) */
-export function mailRef(t: Thread): TodoMail {
+/** a mail as a todo keeps it, with the account it is in: not a list row's own marks (a scheduled send, a row on its way
+ * out) */
+export function mailRef(t: Thread, acct?: string): TodoMail {
   const {
     atts: _atts,
     sched: _sched,
     _leaving: _gone,
     ...rest
   } = t as Thread & { sched?: unknown; _leaving?: boolean };
-  return rest;
+  return acct ? { ...rest, acct } : rest;
 }
 
 /** mail on calendar events, by the event's key (mailKey: a series' for each date of it, else its own id): kept in dude

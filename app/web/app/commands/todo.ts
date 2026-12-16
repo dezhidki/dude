@@ -87,7 +87,7 @@ export const TODO = table([
         return newTodoHere();
       }
       const day = v.day ? todoDay(v.day) : dayKey(now()),
-        refs = v.mail === undefined ? [] : [mailRef(snapshot(mailOf(v.mail)))],
+        refs = v.mail === undefined ? [] : [mailRef(snapshot(mailOf(v.mail)), S.account?.email)],
         ids = labelIds(v.labels ?? []);
       newTodo(day, {
         title: v.title,
