@@ -200,7 +200,9 @@ export async function respond(acct: Acct, inv: Invite, answer: Answer): Promise<
   if (acct.provider === 'google') {
     const j = (await gfetch(
       acct,
-      inv.gid ? `${GCAL}/${encodeURIComponent(inv.gid)}` : `${GCAL}?iCalUID=${encodeURIComponent(inv.uid as string)}`,
+      inv.gid
+        ? `${GCAL}/${encodeURIComponent(inv.gid)}`
+        : `${GCAL}?iCalUID=${encodeURIComponent(inv.uid as string)}&showDeleted=true`, // a cancelled one too
       {},
       true,
     )) as (GReply & GEvent) | null;

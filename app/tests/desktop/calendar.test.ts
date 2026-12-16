@@ -218,7 +218,14 @@ assert.ok(call.url.endsWith('/a%2Fb?sendUpdates=all'), call.url);
   let answer = '';
   globalThis.fetch = (async (u: unknown, o?: RequestInit) => {
     calls.push({ url: String(u), method: o?.method, body: o?.body as string });
-    return new Response(o?.method === 'PATCH' || String(o?.body).includes('AcceptItem') ? '{}' : answer);
+    // AK5: as Google, a list leaves cancelled events out unless asked for them
+    const listed =
+      String(u).includes('showDeleted=true') || !answer.startsWith('{"items"')
+        ? answer
+        : JSON.stringify({
+            items: JSON.parse(answer).items.filter((e: { status: string }) => e.status !== 'cancelled'),
+          });
+    return new Response(o?.method === 'PATCH' || String(o?.body).includes('AcceptItem') ? '{}' : listed);
   }) as typeof fetch;
   const gone = { message: 'event cancelled. nothing to rsvp.' };
   answer = '{"id":"e","status":"cancelled"}';
