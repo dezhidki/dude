@@ -210,6 +210,37 @@ assert.ok(call.url.endsWith('/a%2Fb?sendUpdates=all'), call.url);
   await assert.rejects(update(goog, 'o', day), { message: 'calendar sign-in refused', authenticationFailed: true });
   globalThis.fetch = f;
 }
+// B11: an rsvp to an event the calendar has as cancelled is refused, not sent: the organiser never gets an answer to
+// it. Found by its UID, the first copy that isn't cancelled is the one answered
+{
+  const f = globalThis.fetch;
+  const calls: { url: string; method?: string; body?: string }[] = [];
+  let answer = '';
+  globalThis.fetch = (async (u: unknown, o?: RequestInit) => {
+    calls.push({ url: String(u), method: o?.method, body: o?.body as string });
+    return new Response(o?.method === 'PATCH' || String(o?.body).includes('AcceptItem') ? '{}' : answer);
+  }) as typeof fetch;
+  const gone = { message: 'event cancelled. nothing to rsvp.' };
+  answer = '{"id":"e","status":"cancelled"}';
+  await assert.rejects(respond(goog, { gid: 'e' }, 'yes'), gone);
+  answer = '{"items":[{"id":"c","status":"cancelled"}]}';
+  await assert.rejects(respond(goog, { uid: 'U' }, 'yes'), gone);
+  assert.ok(!calls.some((c) => c.method === 'PATCH'));
+  answer = '{"items":[{"id":"c","status":"cancelled"},{"id":"ok","status":"confirmed","attendees":[]}]}';
+  await respond(goog, { uid: 'U' }, 'yes');
+  assert.ok(calls.at(-1)?.method === 'PATCH' && calls.at(-1)?.url.includes('/ok?'), calls.at(-1)?.url);
+  calls.length = 0;
+  const item = (id: string, cancelled: boolean) =>
+    `<t:CalendarItem><t:ItemId Id="${id}"/><t:UID>U</t:UID><t:IsCancelled>${cancelled}</t:IsCancelled></t:CalendarItem>`;
+  answer = item('X1', true);
+  const inv = { uid: 'U', start: s0, end: e0 };
+  await assert.rejects(respond(ms365, inv, 'yes'), gone);
+  assert.ok(!calls.some((c) => c.body?.includes('AcceptItem')));
+  answer = item('X1', true) + item('X2', false);
+  await respond(ms365, inv, 'yes');
+  assert.ok(calls.at(-1)?.body?.includes('<t:ReferenceItemId Id="X2"/>'), calls.at(-1)?.body);
+  globalThis.fetch = f;
+}
 // rooms: parsed from both replies; listed in parallel, deduplicated, sorted, kept a day in memory and on disk
 assert.deepStrictEqual(
   parseRooms(

@@ -180,8 +180,11 @@ export async function meeting(acct: Acct, id: string): Promise<Invite | null> {
   return parseMeeting(xml, id);
 }
 
+const cancelled = () => new Error('event cancelled. nothing to rsvp.');
+
 // Answer an invitation in your own calendar, so it's marked there and the organiser hears back.
-// Returns null when the calendar doesn't have that event (then it's answered by mail).
+// Returns null when the calendar doesn't have that event (then it's answered by mail). One it has only as cancelled is
+// refused, not answered by mail either: the organiser never gets an answer to it.
 export async function respond(acct: Acct, inv: Invite, answer: Answer): Promise<Ok | null> {
   const word = {
     yes: ['accepted', 'AcceptItem'],
@@ -201,7 +204,11 @@ export async function respond(acct: Acct, inv: Invite, answer: Answer): Promise<
       {},
       true,
     )) as (GReply & GEvent) | null;
-    const ev = inv.gid ? j : (j?.items || [])[0];
+    const found = inv.gid ? (j ? [j] : []) : j?.items || [],
+      ev = found.find((e) => e.status !== 'cancelled');
+    if (found.length && !ev) {
+      throw cancelled();
+    }
     if (!ev) {
       return null;
     }
@@ -229,13 +236,17 @@ export async function respond(acct: Acct, inv: Invite, answer: Answer): Promise<
   }
   const xml = await ews(
     acct,
-    `<m:FindItem Traversal="Shallow"><m:ItemShape><t:BaseShape>IdOnly</t:BaseShape><t:AdditionalProperties><t:FieldURI FieldURI="calendar:UID"/></t:AdditionalProperties></m:ItemShape>
+    `<m:FindItem Traversal="Shallow"><m:ItemShape><t:BaseShape>IdOnly</t:BaseShape><t:AdditionalProperties><t:FieldURI FieldURI="calendar:UID"/><t:FieldURI FieldURI="calendar:IsCancelled"/></t:AdditionalProperties></m:ItemShape>
     <m:CalendarView MaxEntriesReturned="100" StartDate="${iso((inv.start as number) - 60e3)}" EndDate="${iso((inv.end as number) + 60e3)}"/>
     <m:ParentFolderIds><t:DistinguishedFolderId Id="calendar"/></m:ParentFolderIds></m:FindItem>`,
   );
-  const item = [...xml.matchAll(/<t:CalendarItem(?:\s[^>]*)?>([\s\S]*?)<\/t:CalendarItem>/g)]
+  const found = [...xml.matchAll(/<t:CalendarItem(?:\s[^>]*)?>([\s\S]*?)<\/t:CalendarItem>/g)]
     .map((m) => m[1])
-    .find((it) => tag(it, 'UID').toLowerCase() === (inv.uid as string).toLowerCase());
+    .filter((it) => tag(it, 'UID').toLowerCase() === (inv.uid as string).toLowerCase());
+  const item = found.find((it) => tag(it, 'IsCancelled') !== 'true');
+  if (found.length && !item) {
+    throw cancelled();
+  }
   const id = item && (/<t:ItemId Id="([^"]+)"/.exec(item) || [])[1];
   if (!id) {
     return null;

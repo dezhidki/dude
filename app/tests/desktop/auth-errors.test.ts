@@ -46,5 +46,6 @@ assert.strictEqual(tryAgain(err('Mailbox does not exist'), true, true), null);
   assert.ok(calendarSaidNo(err('calendar: HTTP 500')));
   assert.ok(calendarSaidNo(err('CAL_NOT_CONNECTED')));
   assert.ok(calendarSaidNo(err('CAL_SIGNIN_NEEDED calendar sign-in refused (401)')));
+  assert.ok(!calendarSaidNo(err('event cancelled. nothing to rsvp.'))); // B11: not answered by mail either
 }
 console.log('auth-errors ok');
