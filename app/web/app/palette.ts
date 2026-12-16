@@ -2,6 +2,7 @@
 // The command palette's rows: the commands in ORDER (commands.ts), the rows made from your splits, snippets,
 // folders and labels, and the pickers, which ask for one more thing.
 
+import { sameMail } from '../todos.ts';
 import { dayStart, parseWhen } from '../when.ts';
 import { act } from './actions.ts';
 import type { Command, Row } from './commands/command.ts';
@@ -185,7 +186,7 @@ export const PICKERS: Record<PickerMode, { head: [keyof typeof ic, string, strin
       return S.threads
         .filter(
           (t) =>
-            !have.some((m) => m.id === t.id) && fold(`${t.subject} ${t.from?.name} ${t.from?.address}`).includes(ql),
+            !have.some((m) => sameMail(m, t)) && fold(`${t.subject} ${t.from?.name} ${t.from?.address}`).includes(ql),
         )
         .map((t) => ({
           t: t.subject || '(no subject)',

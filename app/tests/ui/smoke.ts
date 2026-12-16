@@ -4072,6 +4072,35 @@ const STEPS: [string, string, string?, number?][] = [
     'acct open',
     `__click('[data-todo-id="acct"] .ml'); return new Promise((r) => setTimeout(r, 300)).then(() => { if (__S.screen !== 'board' || __toast() !== 'mail in other@example.edu. sign in there to open.') throw new Error(__S.screen + ': ' + __toast()); })`,
   ],
+  // AK20: the picker offers no mail the event has already, under another id: a Message-ID in common
+  [
+    'mids list',
+    `document.activeElement?.blur(); window.__l1 = __B.list; __B.list = async (...a) => (await __l1.apply(__B, a)).map((t, i) => (i < 2 ? { ...t, mids: ['<ak20@x>'] } : t)); __key('1'); return __until(() => __S.screen === 'list' || __S.screen === 'thread').then(() => { if (__S.screen === 'thread') __key('Escape'); return __until(() => __S.screen === 'list'); }).then(() => __run('refresh')).then(() => __until(() => !!__S.threads[1]?.mids))`,
+  ],
+  [
+    'mids new',
+    `window.__subj1 = __S.threads[1].subject; __key('2'); return __until(() => __S.screen === 'calendar').then(() => __key('b'))`,
+    '[data-e="title"]',
+    300,
+  ],
+  [
+    'mids picker',
+    `__type('[data-e="title"]', 'Mids'); document.activeElement.blur(); return __cmd('Attach Mail to Event')`,
+    '.cmd input',
+    200,
+  ],
+  ['mids pick', `__key('Enter')`, '.evform .tb-mail', 300],
+  ['mids again', `document.activeElement?.blur(); return __cmd('Attach Mail to Event')`, '.cmd input', 200],
+  [
+    'mids offered',
+    `const l = [...document.querySelectorAll('.cmd li .t')].map((x) => x.textContent); __key('Escape'); __B.list = __l1; if (!l.length || l.includes(__subj1)) throw new Error('offered: ' + l.slice(0, 3))`,
+  ],
+  [
+    'mids close',
+    `document.activeElement?.blur(); __key('Escape'); if (document.querySelector('.evform')) throw new Error('form open')`,
+    undefined,
+    200,
+  ],
 ];
 
 const HELPERS = `

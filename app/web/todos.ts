@@ -174,7 +174,7 @@ export function mailRef(t: Thread, acct?: string): TodoMail {
 export type EventMails = Record<string, TodoMail[]>;
 
 /** one mail twice: the same conversation, or a Message-ID in common (one copy followed where it went) */
-const sameMail = (a: TodoMail, b: TodoMail) => a.id === b.id || !!a.mids?.some((m) => b.mids?.includes(m));
+export const sameMail = (a: TodoMail, b: TodoMail) => a.id === b.id || !!a.mids?.some((m) => b.mids?.includes(m));
 
 /** m on the event, once; one taken off it before (gone) is on it again */
 export function withEventMail(all: EventMails, id: string, m: TodoMail): EventMails {
