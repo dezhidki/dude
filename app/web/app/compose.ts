@@ -660,24 +660,42 @@ export function attachFiles() {
   const inp = document.createElement('input');
   inp.type = 'file';
   inp.multiple = true;
-  inp.onchange = async () => {
+  // each file is on the mail at once, still coming: a copy as it was in Drafts is changed from here, so leaving it
+  // keeps it (C), and a file read after that is saved with the mail it's on
+  inp.onchange = () => {
     for (const f of inp.files ?? []) {
       if (f.size > 25 * 1048576) {
         toast(`${f.name} too big. 25 mb max.`);
         continue;
       }
-      const data = await new Promise<string>((r) => {
-        const fr = new FileReader();
-        fr.onload = () => r(String(fr.result).split(',')[1] || '');
-        fr.onerror = () => r('');
-        fr.readAsDataURL(f);
-      });
       change(() => {
         c.files = [
           ...(c.files || []),
-          { name: f.name, type: f.type || 'application/octet-stream', size: f.size, data },
+          { name: f.name, type: f.type || 'application/octet-stream', size: f.size, data: '', loading: true },
         ];
       });
+      const row = c.files?.at(-1) as OutFile; // the store's: found again by it, not by name
+      const fr = new FileReader();
+      fr.onload = () =>
+        change(() => {
+          const x = c.files?.find((y) => y === row); // ✕ took it off already
+          if (x) {
+            x.data = String(fr.result).split(',')[1] || '';
+            x.loading = false;
+            if (S.composer === c) {
+              scheduleDraftSave();
+            } else {
+              void saveDraftNow(c); // left already: its saved copy lacks this file (not once sent or discarded)
+            }
+          }
+        });
+      fr.onerror = () => {
+        change(() => {
+          c.files = (c.files || []).filter((y) => y !== row);
+        });
+        toast(`file not come: ${f.name}.`);
+      };
+      fr.readAsDataURL(f);
     }
     if (S.composer === c) {
       render();

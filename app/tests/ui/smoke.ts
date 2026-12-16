@@ -2800,7 +2800,7 @@ const STEPS: [string, string, string?, number?][] = [
   ],
   [
     'login dead kept',
-    `__B.send = __wasSend; __click('[data-a="relogin"]'); return __until(() => !document.querySelector('.authbar')).then(() => { __key('c'); const v = __val('[data-c="text"]'); __key('D', { ctrlKey: true, shiftKey: true }); if (!v.startsWith('Mail L.')) throw new Error('C gave: ' + v); })`,
+    `__B.send = __wasSend; __click('[data-a="relogin"]'); return __until(() => !document.querySelector('.authbar')).then(() => { __key('c'); const v = __val('[data-c="text"]'); __key('D', { ctrlKey: true, shiftKey: true }); if (!v.startsWith('Mail L.')) throw new Error('C gave: ' + v); return __until(() => ![...__drafts.values()].some((m) => m.subject === 'Mail L'), 4000); })`, // the 3 s undo, then its copy goes
     '.row',
     0,
   ],
@@ -3458,7 +3458,7 @@ const STEPS: [string, string, string?, number?][] = [
   ],
   [
     'as is x go',
-    `return __until(() => __S.composer?.files?.length === 2 && !__S.composer.files[0].loading).then(() => { __click('[data-rmfile="1"]'); return __until(() => __bigGone); }).then(() => { const t = [...document.querySelectorAll('#toast > div')].map((d) => d.textContent); if (t.some((x) => x.startsWith('file not come'))) throw new Error('toasts: ' + t); __type('[data-c="text"]', 'Mail R2. Edited.'); return __until(() => [...__drafts.values()].find((m) => m.text.startsWith('Mail R2. Edited.')), 5000); }).then(() => { const d = [...__drafts.values()]; if (d.length !== 1 || d[0].files.map((f) => f.name).join() !== 'plan.pdf') throw new Error('Drafts: ' + ${IN_DRAFTS}); ${AWAY_0}; return __until(() => !__drafts.size); })`,
+    `return __until(() => __S.composer?.files?.length === 2 && !__S.composer.files[0].loading).then(() => { __click('[data-rmfile="1"]'); return __until(() => __bigGone, 2000); }).then(() => { const t = [...document.querySelectorAll('#toast > div')].map((d) => d.textContent); if (t.some((x) => x.startsWith('file not come'))) throw new Error('toasts: ' + t); __type('[data-c="text"]', 'Mail R2. Edited.'); return __until(() => [...__drafts.values()].find((m) => m.text.startsWith('Mail R2. Edited.')), 5000); }).then(() => { const d = [...__drafts.values()]; if (d.length !== 1 || d[0].files.map((f) => f.name).join() !== 'plan.pdf') throw new Error('Drafts: ' + ${IN_DRAFTS}); ${AWAY_0}; return __until(() => !__drafts.size); })`,
     '.row',
     0,
   ],
@@ -3505,6 +3505,20 @@ const STEPS: [string, string, string?, number?][] = [
   [
     'as is theirs edit',
     `__type('[data-c="text"]', 'Mail G. Edited.'); return __until(() => [...document.querySelectorAll('#toast > div')].map((d) => d.textContent).includes('edits save beside the copy in Drafts. it stays as it was.')).then(() => __until(() => [...__drafts.values()].find((m) => m.text.startsWith('Mail G. Edited.')), 5000)).then(() => { if (__drafts.get(990)?.text !== 'Mail G.' || __drafts.size !== 2) throw new Error('Drafts: ' + ${IN_DRAFTS}); ${AWAY_0}; return __until(() => !__drafts.size).catch(() => { throw new Error('Drafts: ' + ${IN_DRAFTS}); }); })`,
+    '.row',
+    0,
+  ],
+  // a file picked on a copy as it was, still being read at the Esc: the copy is saved with it, and C brings it back.
+  // A file that can't be read is not attached empty: dude says so
+  [
+    'as is pick',
+    `__drafts.set(990, { to: 'maya.lindqvist@example.edu', subject: 'Mail P', text: 'Mail P.', messageId: '<dude.draft.kp1.a@x.y>', files: [] }); document.activeElement?.blur(); __key('Escape'); ${OPEN_DRAFT('Mail P.')}`,
+    undefined,
+    0,
+  ],
+  [
+    'as is pick leave',
+    `${PICK('late.txt')}; document.activeElement?.blur(); __key('Escape'); return __until(() => [...__drafts.values()].some((m) => m.files?.map((f) => f.name).join() === 'late.txt')).then(() => { if (__drafts.size !== 1) throw new Error('Drafts: ' + ${IN_DRAFTS}); __key('c'); const f = __S.composer?.files?.map((f) => f.name).join(); if (f !== 'late.txt') throw new Error('C gave files: ' + f); const read = FileReader.prototype.readAsDataURL; FileReader.prototype.readAsDataURL = function () { FileReader.prototype.readAsDataURL = read; setTimeout(() => this.onerror?.(new ProgressEvent('error'))); }; ${PICK('gone.txt')}; return __until(() => __toast() === 'file not come: gone.txt.'); }).then(() => { const f = __S.composer?.files?.map((f) => f.name).join(); if (f !== 'late.txt') throw new Error('files: ' + f); ${AWAY_0}; return __until(() => !__drafts.size); })`,
     '.row',
     0,
   ],
@@ -3725,8 +3739,9 @@ window.__contrast = (el) => {
   return (hi + 0.05) / (lo + 0.05);
 };
 window.__toast = () => [...document.querySelectorAll('#toast > div')].at(-1)?.textContent ?? '';
-// a step's wait: resolves with f()'s first true value, checked every 20 ms (a throw counts as not yet); fails after ms
-window.__until = (f, ms = 3000) =>
+// a step's wait: resolves with f()'s first true value, checked every 20 ms (a throw counts as not yet); fails after ms,
+// 1 s so a failing step says so soon. A wait on a timer of its own (an undo, a slow stub) gives its own ms
+window.__until = (f, ms = 1000) =>
   new Promise((ok, no) => {
     const t0 = Date.now();
     const tick = () => {
