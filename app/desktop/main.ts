@@ -158,7 +158,10 @@ function loadAccounts(): Acct[] {
 }
 
 function saveAccounts(list: Acct[]) {
-  vault.save(JSON.stringify(list));
+  const e = vault.save(JSON.stringify(list));
+  if (e) {
+    logError('save sign-in', e); // the call it follows worked: it isn't failed for this, nor sent again
+  }
 }
 
 let accounts: Acct[] = [];

@@ -184,6 +184,13 @@ assert.strictEqual(new Vault(file, deaf, true).open(), TOKENS);
 assert.strictEqual(raw(), TOKENS);
 assert.strictEqual(new Vault(file, deaf, true).open(), TOKENS);
 assert.deepStrictEqual(fs.readdirSync(dir), ['accounts.json']); // no temp file or copy left
+// AK19: a save there (after each mail call) gives back why it failed, not thrown into the call that worked; the file
+// stays
+const dv = new Vault(file, deaf, true);
+dv.open();
+assert.match(String(dv.save(TOKENS.replace('rt-', 'rt9-'))), /no read back/);
+assert.strictEqual(raw(), TOKENS);
+assert.deepStrictEqual(fs.readdirSync(dir), ['accounts.json']);
 // AJ11: a switch off the passphrase cut short after the new file went in: a pick of passphrase with a file it doesn't
 // lock has nothing to unlock, and a renewed token still saves
 fs.writeFileSync(picks, JSON.stringify({ store: 'passphrase' }));

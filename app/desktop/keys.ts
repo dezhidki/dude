@@ -212,16 +212,22 @@ export class Vault {
     return text;
   }
 
-  /** the sign-in kept the way picked; as it is already, nothing is written */
-  save(text: string): void {
+  /** the sign-in kept the way picked; as it is already, nothing is written. A write that fails (a keyring that can't
+   * read back what it wrote) is given back, not thrown: the call it follows worked, and the file before stays */
+  save(text: string): Error | undefined {
     const how = this.how();
     if (how && !(text === this.text && how === this.kind)) {
-      if (text === '[]' && this.kind) {
-        fs.rmSync(`${this.file}.unread`, { force: true }); // the last account signed out: the set-aside one too
+      try {
+        if (text === '[]' && this.kind) {
+          fs.rmSync(`${this.file}.unread`, { force: true }); // the last account signed out: the set-aside one too
+        }
+        this.kind = write(this.file, text, how, this.ring, this.lk);
+        this.text = text;
+      } catch (e) {
+        return e as Error;
       }
-      this.kind = write(this.file, text, how, this.ring, this.lk);
-      this.text = text;
     }
+    return undefined;
   }
 
   /** keep it another way from now on; the old file stays unless the new one reads back the same */
