@@ -258,7 +258,8 @@ export interface State {
 
 /** a step Z takes back: a triage action, a send still waiting, a reminder, or the todos before a change */
 export type Undo =
-  | { action: Action | undefined; threads: Conv[]; reload: boolean }
+  /** threads: where the mail is once the server has answered; null if it failed */
+  | { action: Action | undefined; threads: Promise<Conv[] | null>; reload: boolean }
   | { send: ReturnType<typeof setTimeout>; stop: (said: string) => ToastMsg; c: Composer; id: string }
   /** a mail thrown away: its copies leave Drafts when away fires. back puts it back where it was */
   | { away: ReturnType<typeof setTimeout>; c: Composer; back: () => ToastMsg }

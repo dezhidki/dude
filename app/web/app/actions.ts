@@ -4,7 +4,7 @@ import { onSettled } from 'solid-js';
 import type { Action } from '../api.ts';
 import { errText } from '../errors.ts';
 import { leaveCompose, meAddr, stashReply } from './compose.ts';
-import { B, type Conv, change, LS, M, type Mail1, minus, plus, root, S, toast } from './core.ts';
+import { B, type Conv, change, LS, M, type Mail1, minus, plus, root, S, toast, type Undo } from './core.ts';
 import { allSplits, current, load, readIndex, unRemind, visible } from './data.ts';
 import { goto } from './folders.ts';
 import { searchSuggest } from './people.ts';
@@ -70,6 +70,17 @@ export async function act(action: Action, list = targets(), quiet = false, folde
   if (!list.length) {
     return;
   }
+  // Z undoes steps in the order you took them: this one is on the stack from the key press, and the server's answer
+  // (where the mail went) fills it in. A throw-away pressed meanwhile goes on top, so Z undoes that first
+  let answered: (threads: Conv[] | null) => void = () => {};
+  const u: Undo = {
+    action: INVERSE[action],
+    threads: new Promise((r) => {
+      answered = r;
+    }),
+    reload: removes,
+  };
+  M.undo.push(u);
   if (removes && S.screen === 'list' && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
     const ids = new Set(list.map((t) => t.id)),
       v = visible();
@@ -121,8 +132,10 @@ export async function act(action: Action, list = targets(), quiet = false, folde
   }
   try {
     const res = await Promise.all(list.map((t) => B.act(t, action, folder)));
-    M.undo.push({ action: INVERSE[action], threads: res.map((r, i) => (r?.id ? r : list[i])), reload: removes });
+    answered(res.map((r, i) => (r?.id ? r : list[i])));
   } catch (e) {
+    answered(null);
+    M.undo = M.undo.filter((x) => x !== u);
     toast(`no work: ${errText(e)}`);
     void load(S.view, true);
   }
@@ -158,7 +171,11 @@ export async function undo() {
     render();
     return;
   }
-  await Promise.all(u.threads.map((t) => B.act(t, u.action as Action))); // ponytail: a copy has no inverse (undefined), as before
+  const threads = await u.threads;
+  if (!threads) {
+    return; // it failed: nothing to undo, and its toast said so
+  }
+  await Promise.all(threads.map((t) => B.act(t, u.action as Action))); // ponytail: a copy has no inverse (undefined), as before
   toast('undone.');
   void load(S.view, true);
 }

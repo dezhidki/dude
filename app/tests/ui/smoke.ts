@@ -3736,6 +3736,20 @@ const STEPS: [string, string, string?, number?][] = [
     '.row',
     0,
   ],
+  // Z undoes steps in the order you took them: Done pressed just before a throw-away, answered by the server after it,
+  // sits under it. Z brings the mail back, and the next Z undoes the Done
+  [
+    'z order',
+    `${UNDO(30)}; window.__act0 = __B.act; window.__acted = 0; __B.act = (...a) => new Promise((r) => setTimeout(r, 800)).then(() => __act0.apply(__B, a)).finally(() => __acted++); document.activeElement?.blur(); __key('Escape'); __key('g'); __key('i'); return __until(() => __S.screen === 'list' && __S.view === 'inbox' && !__S.loading && __S.threads.length > 2)`,
+  ],
+  [
+    'z order press',
+    `const was = __S.threads.map((t) => t.id); __key('e'); return __until(() => __S.threads.length === was.length - 1 && document.querySelector('.row.sel')).then(() => { window.__doneId = was.find((id) => !__S.threads.some((t) => t.id === id)); __key('Enter'); return __until(() => __S.open && __S.msgs.length); }).then(() => { __key('r'); return __until(() => document.querySelector('[data-c="text"]')); }).then(() => { __type('[data-c="text"]', 'Plan O.'); document.querySelector('[data-c="text"]').focus(); __key('D', { ctrlKey: true, shiftKey: true }); if (__acted) throw new Error('Done was answered before the throw-away: the step proves nothing'); if (__toast() !== 'draft gone. Z undo') throw new Error('toast: ' + __toast()); return __until(() => __acted === 1, 2000); })`,
+  ],
+  [
+    'z order back',
+    `document.activeElement?.blur(); __key('z'); const back = __S.composer?.text; return __until(() => __S.composer || __acted === 2, 2000).then(() => { __B.act = __act0; if (!back?.startsWith('Plan O.')) throw new Error('Z undid the Done, not the throw-away: ' + back); document.querySelector('[data-c="text"]').focus(); ${AWAY_0}; document.activeElement?.blur(); __key('z'); return __until(() => __S.threads.some((t) => t.id === __doneId), 2000).catch(() => { throw new Error('the second Z left the Done'); }); })`,
+  ],
 ];
 
 const HELPERS = `
