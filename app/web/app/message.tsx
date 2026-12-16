@@ -248,7 +248,8 @@ function OpenMsg(props: { i: number; focus: boolean }) {
       {m().froms?.length ? (
         <div class="froms">
           {saysOdd(m()) ? 'odd from.' : null}
-          <For each={m().froms}>{(a) => <span class="pill">{a}</span>}</For>
+          <For each={m().froms?.slice(0, 10)}>{(a) => <span class="pill">{a}</span>}</For>
+          {(m().froms?.length ?? 0) > 10 ? `+${(m().froms?.length ?? 0) - 10} more.` : null}
         </div>
       ) : null}
       {m().invite ? <Invite i={props.i} /> : null}

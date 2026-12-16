@@ -120,9 +120,9 @@ function oddFrom(p: ParsedMail): boolean {
   );
 }
 
-/** an odd From's addresses, for the window to show each: mailparser's, then each a@b in the header as written and in
- * its names as decoded (an address only in an encoded word), once each, 10 at most. Split, not matched: a long From is
- * read once */
+/** an odd From's addresses, for the window to show (10) and count: mailparser's, then each a@b in the header as written
+ * and in its names as decoded (an address only in an encoded word), once each, each 254 characters at most (an
+ * address's longest). Split, not matched: a long From is read once */
 function fromsOf(p: ParsedMail): string[] {
   const raw = [
     ...p.headerLines.filter((h) => h.key === 'from').map((h) => asSent(h.line)),
@@ -132,8 +132,10 @@ function fromsOf(p: ParsedMail): string[] {
     .split(/[\s"<>(),;:\\[\]]+/);
   const seen = new Set<string>();
   return [...addr(p.from?.value).map((a) => a.address), ...raw]
-    .filter((a) => /.@./.test(a) && !seen.has(a.toLowerCase()) && !!seen.add(a.toLowerCase()))
-    .slice(0, 10);
+    .filter((a) => /.@./.test(a))
+    .map((a) => a.slice(0, 254))
+    .filter((a) => !seen.has(a.toLowerCase()) && !!seen.add(a.toLowerCase()))
+    .slice(0, 1000); // ponytail: a count past 1000 reads as 990 more
 }
 
 // a mail's invitation, when its calendar part asks (REQUEST, CANCEL): replies and published calendars aren't questions

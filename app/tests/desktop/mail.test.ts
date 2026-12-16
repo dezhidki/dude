@@ -549,6 +549,16 @@ assert.deepStrictEqual(shown('From: =?UTF-8?B?Ym9iQHguY29tLCBldmlsQGF0dGFja2VyLm
   'bob@x.com',
   'evil@attacker.example',
 ]);
+// every address, for the window to count past the 10 it shows; none longer than an address can be (254)
+const many = msg(219, 'Many from', maya, NOW);
+many.source = Buffer.from(
+  `From: ${[...Array(11)].map((_, i) => `bob${i}@x.com`).join(', ')}, evil@attacker.example, ${'a'.repeat(300)}@x.com\r\nSubject: t\r\n\r\nhi`,
+);
+boxes.INBOX = [many];
+const [mf] = await mail.thread(outlook, { folder: 'INBOX', uids: [219] } as unknown as Thread, { peek: true });
+assert.strictEqual(mf?.froms?.length, 13);
+assert.ok(mf?.froms?.includes('evil@attacker.example'));
+assert.strictEqual(Math.max(...(mf?.froms ?? []).map((a) => a.length)), 254);
 const t0 = performance.now(); // a long From is read once, not rescanned from each start
 for (const [i, from] of [`From: ${'a'.repeat(200000)}`, `From: <${'a'.repeat(200000)}`].entries()) {
   const f = msg(220 + i, 'Long from', maya, NOW); // past the Froms above
