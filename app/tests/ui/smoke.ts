@@ -3641,6 +3641,19 @@ const STEPS: [string, string, string?, number?][] = [
     '.row',
     0,
   ],
+  // AJ20: its wrapper's class written another way (a server that rewrites a draft's HTML) folds back too
+  [
+    'resume quote bare',
+    `__drafts.set(992, { to: 'maya.lindqvist@example.edu', subject: 'Re: Plan', text: 'Mail Q4.\\n\\nOn Mon 14 Dec 2026 10:00, Maya wrote:\\n> the plan\\n', html: '<p>Mail Q4.</p><div class=gmail_quote>On Mon 14 Dec 2026 10:00, Maya wrote:<blockquote>the plan</blockquote></div>', messageId: '<dude.draft.kq7.a@x.y>', inReplyTo: '<plan@x>' }); document.activeElement?.blur(); __key('Escape'); ${OPEN_DRAFT('Mail Q4.')}`,
+    undefined,
+    0,
+  ],
+  [
+    'resume quote bare box',
+    `const v = __val('[data-c="text"]'), q = __S.composer?.quote; ${AWAY_0}; return __until(() => !__drafts.size).then(() => { if (v !== 'Mail Q4.' || q !== 'On Mon 14 Dec 2026 10:00, Maya wrote:\\n> the plan') throw new Error(JSON.stringify([v, q])); })`,
+    '.row',
+    0,
+  ],
   // a quote you wrote yourself, with the quote box emptied, stays in the writing box: only dude's own quote box (its
   // gmail_quote wrapper) folds back
   [

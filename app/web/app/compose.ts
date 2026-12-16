@@ -418,7 +418,7 @@ const QUOTED = /\n\n(On [^\n]* wrote:(?:\n>[^\n]*)+)\s*$/;
 export function openCopy(m: Msg, mode: Composer['mode']) {
   // a reply of dude's has its quote back in the box, as it went in (quoteText): the reply goes out with it wrapped
   const quoted =
-    mode === 'reply' && draftKeyOf(m.messageId) && /class="gmail_quote"/.test(m.html || '')
+    mode === 'reply' && draftKeyOf(m.messageId) && /class=["']?gmail_quote\b/.test(m.html || '')
       ? QUOTED.exec(m.text || '')
       : null;
   const away = M.undo.find(
