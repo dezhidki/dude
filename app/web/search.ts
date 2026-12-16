@@ -1,6 +1,7 @@
 // Search words: from: to: subject: domain: is:unread is:starred is:list,
 // "exact phrase", -word to exclude, plain words anywhere. matchQuery(conversation, words) says
-// whether one conversation matches: for splits and the demo's search. Also loaded by search.test.js.
+// whether one conversation matches: for splits and the demo's search. Also loaded by search.test.js. `me` is the
+// signed-in address, which from:me, to:me, cc:me and bcc:me mean (as in Gmail), not a name with "me" in it.
 import { bytes, terms, unaccent } from '../desktop/query.ts';
 import type { Folder, Person, Thread } from './api.ts';
 
@@ -11,20 +12,21 @@ const IS = new Map<string, (t: Partial<Thread>) => boolean>([
   ['list', (t) => !!t.list],
 ]);
 
-function matchQuery(t: Partial<Thread>, q: unknown) {
+function matchQuery(t: Partial<Thread>, q: unknown, me = '') {
   const lc = (x: unknown) => String(x || '').toLowerCase();
-  const who = (p: Person | undefined) => lc(`${p?.name} ${p?.address}`);
   return terms(q).every(({ neg, k, v: typed }) => {
     const v = lc(typed);
+    const who = (p: Person | undefined) =>
+      v === 'me' && me ? lc(p?.address) === lc(me) : lc(`${p?.name} ${p?.address}`).includes(v);
     let ok: boolean;
     if (k === 'from') {
-      ok = who(t.from).includes(v);
+      ok = who(t.from);
     } else if (k === 'domain') {
       const d = lc(t.from?.address).split('@')[1] || '',
         w = v.replace(/^@/, '');
       ok = !w || d === w || d.endsWith(`.${w}`); // example.com, or mail.example.com, not badexample.com
     } else if (k === 'to' || k === 'cc' || k === 'bcc') {
-      ok = (t.to || []).some((p) => who(p).includes(v));
+      ok = (t.to || []).some(who);
     } else if (k === 'subject') {
       ok = lc(t.subject).includes(v);
     } else if (k === 'is') {
@@ -37,7 +39,7 @@ function matchQuery(t: Partial<Thread>, q: unknown) {
       const n = bytes(v);
       ok = n !== null && (k === 'larger' ? (t.size || 0) > n : (t.size || 0) < n);
     } else {
-      ok = `${lc(t.subject)} ${lc(t.snippet)} ${who(t.from)}`.includes(v);
+      ok = `${lc(t.subject)} ${lc(t.snippet)} ${lc(t.from?.name)} ${lc(t.from?.address)}`.includes(v);
     }
     return neg ? !ok : ok;
   });

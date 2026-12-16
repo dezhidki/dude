@@ -44,7 +44,7 @@ export const allSplits = (): Split[] => [
 
 export function splitOf(t: Thread) {
   for (const sp of customSplits()) {
-    if (matchQuery(t, sp.q)) {
+    if (matchQuery(t, sp.q, meAddr())) {
       return sp.id;
     }
   }

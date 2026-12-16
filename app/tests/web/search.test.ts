@@ -70,6 +70,25 @@ assert.strictEqual(hits('bcc:"lena v"'), 'maya');
 assert.strictEqual(hits('to:me@example.edu'), 'maya news');
 assert.strictEqual(hits('-to:lena'), 'news bare');
 
+// me (Gmail's from:me, to:me) is the signed-in address, not James or meetings@
+{
+  const james = {
+    from: { name: 'James', address: 'james@example.edu' },
+    to: [{ name: '', address: 'meetings@example.edu' }],
+  };
+  const mine = { from: { name: 'Lena V', address: 'Me@Example.edu' }, to: [{ name: 'Maya', address: 'maya@x.y' }] };
+  const of = { james, mine, maya };
+  const me = (q: string) =>
+    (Object.keys(of) as (keyof typeof of)[])
+      .filter((k) => matchQuery(of[k] as Partial<Thread>, q, 'me@example.edu'))
+      .join(' ');
+  assert.strictEqual(me('from:me'), 'mine');
+  assert.strictEqual(me('FROM:Me'), 'mine');
+  assert.strictEqual(me('to:me'), 'maya');
+  assert.strictEqual(me('-from:me'), 'james maya');
+  assert.strictEqual(me('from:james'), 'james'); // other words as before
+}
+
 // subject: only the subject
 assert.strictEqual(hits('subject:chapter'), 'maya');
 assert.strictEqual(hits('subject:brilliant'), '');
