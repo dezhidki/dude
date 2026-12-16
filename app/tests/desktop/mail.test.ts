@@ -39,11 +39,19 @@ const msg = (
 });
 
 class FakeImap {
+  static made = 0;
   declare box: string;
   declare mailbox: { uidValidity: bigint; exists: number };
   usable = true;
-  on() {}
+  h: Record<string, () => void> = {};
+  constructor() {
+    FakeImap.made++;
+  }
+  on(ev: string, f: () => void) {
+    this.h[ev] = f;
+  }
   async connect() {}
+  async logout() {}
   async list() {
     const use: Record<string, string> = { Archive: '\\Archive', Sent: '\\Sent', '[Gmail]/All Mail': '\\All' };
     return Object.keys(boxes).map((path) => ({ path, specialUse: use[path], flags: new Set() }));
@@ -264,6 +272,23 @@ await assert.rejects(mail.search(outlook, 'thesis'), /server said no/);
 reset();
 assert.strictEqual(subjects(await mail.search(gmail, 'from:maya has:attachment Isomöttönen')), 'Gmail thesis');
 assert.deepStrictEqual(searched, [['[Gmail]/All Mail', { gmraw: 'from:maya has:attachment Isomöttönen' }]]);
+
+// Two calls at once on a cold start share one connection: each used to open its own, and the one the pool lost
+// stayed open, never logged out, until quit (one per race; Gmail allows 15)
+{
+  const imap = await import('../../desktop/imap.ts');
+  const acct = { email: 'race@example.edu', provider: 'microsoft' } as Acct;
+  const was = FakeImap.made;
+  const [a, b] = await Promise.all([imap.connect(acct), imap.connect(acct)]);
+  assert.strictEqual(FakeImap.made - was, 1);
+  assert.strictEqual(a, b);
+  // an old connection closing after a new one took its place (forget, then connect) leaves the new one in the pool
+  imap.forget(acct.email);
+  const c = await imap.connect(acct);
+  (a.client as unknown as FakeImap).h.close?.();
+  assert.strictEqual(await imap.connect(acct), c);
+  assert.strictEqual(FakeImap.made - was, 2);
+}
 
 // a new folder: `a/b` is made in parts, the server joins them
 assert.deepStrictEqual(await mail.folderCreate(outlook, 'Work/Receipts'), { path: 'Work/Receipts', name: 'Receipts' });

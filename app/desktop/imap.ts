@@ -13,6 +13,7 @@ interface Conn {
 }
 
 const clients = new Map<string, Conn>(); // email -> { client, folders }
+const opening = new Map<string, Promise<Conn>>(); // email -> a connect under way, which a call meanwhile joins
 
 export const imapClient = async (acct: Acct, extra?: Partial<ImapFlowOptions>) =>
   new ImapFlow({
@@ -53,17 +54,27 @@ export function ownFolders(list: ListResponse[], special: Set<string | undefined
   );
 }
 
-export async function connect(acct: Acct): Promise<Conn> {
+export function connect(acct: Acct): Promise<Conn> {
   const c = clients.get(acct.email);
   if (c?.client.usable) {
-    return c;
+    return Promise.resolve(c);
   }
+  let p = opening.get(acct.email);
+  if (!p) {
+    p = open(acct).finally(() => opening.delete(acct.email));
+    opening.set(acct.email, p);
+  }
+  return p;
+}
+
+async function open(acct: Acct): Promise<Conn> {
   // A connection dropped mid-way (network gone) still reads usable, and every open waits behind it
   // until the socket times out: 30 s of no reply to a command, not imapflow's 5 min. Quiet while idle is fine.
   // ponytail: a server-side search quiet for 30 s fails too; raise this if one ever needs longer
   const client = await imapClient(acct, { socketTimeout: 30e3 });
-  client.on('error', () => clients.delete(acct.email));
-  client.on('close', () => clients.delete(acct.email));
+  const gone = () => clients.get(acct.email)?.client === client && clients.delete(acct.email); // not a newer one
+  client.on('error', gone);
+  client.on('close', gone);
   await client.connect();
   const list = await client.list();
   const gmail = acct.provider === 'google';
