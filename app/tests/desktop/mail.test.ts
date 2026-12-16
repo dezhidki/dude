@@ -509,6 +509,19 @@ const froms = [
   ['From: "bob@x.com" <bob@x.com>', false], // its own
   ['From: =?UTF-8?B?Qm9iIDxib2JAeC5jb20+?=', true], // addresses only in an encoded word
   ['From: =?UTF-8?B?Ym9iQHguY29tLCBldmlsQGF0dGFja2VyLmV4YW1wbGU=?=', true],
+  // AJ2: a name holding the sender's own address too still shows another one, after no-break or plain spaces
+  [
+    `From: =?UTF-8?B?${Buffer.from(`Bob <bob@x.com>${'\u00a0'.repeat(120)}evil@attacker.example`).toString('base64')}?= <evil@attacker.example>`,
+    true,
+  ],
+  ['From: "PayPal <service@paypal.com> evil@attacker.example" <evil@attacker.example>', true],
+  ['From: "service@paypal.com (sent by evil@attacker.example)" <evil@attacker.example>', true],
+  ['From: "service\uff20paypal.com" <evil@attacker.example>', true], // a full-width @ reads as one
+  ['From: "\'bob@x.com\' via golang-nuts" <golang-nuts@googlegroups.com>', true],
+  // AJ6: a handle or a host with no dot is no address
+  ['From: "Bob (@bobsmith)" <bob@x.com>', false],
+  ['From: "ops@prod alerts" <alerts@acme.example>', false],
+  ['From: "\'Bob Smith\' via golang-nuts" <golang-nuts@googlegroups.com>', false],
 ] as const;
 reset();
 for (const [i, [from]] of froms.entries()) {
@@ -545,6 +558,10 @@ assert.deepStrictEqual(shown('From: =?UTF-8?B?c3VwcG9ydEBwYXlwYWwuY29t?= <evil@a
   'support@paypal.com',
 ]);
 assert.deepStrictEqual(shown('From: =?UTF-8?B?Qm9iIDxib2JAeC5jb20+?='), ['bob@x.com']);
+assert.deepStrictEqual(shown(`From: "'bob@x.com' via golang-nuts" <golang-nuts@googlegroups.com>`), [
+  'golang-nuts@googlegroups.com',
+  'bob@x.com', // no quotes round it
+]);
 assert.deepStrictEqual(shown('From: =?UTF-8?B?Ym9iQHguY29tLCBldmlsQGF0dGFja2VyLmV4YW1wbGU=?='), [
   'bob@x.com',
   'evil@attacker.example',

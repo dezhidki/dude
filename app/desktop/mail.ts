@@ -97,11 +97,28 @@ function asSent(line: string): string {
   }
 }
 
+/** a From's words, split at what no address holds (a no-break space too), each with its quotes off ('bob@x.com' via
+ * Group): split, not matched, so a long From is read once */
+function words(s: string): string[] {
+  return s.split(/[\s"<>(),;:\\[\]]+/).map((w) => {
+    let a = 0,
+      b = w.length;
+    while (w[a] === "'") {
+      a++;
+    }
+    while (b > a && w[b - 1] === "'") {
+      b--;
+    }
+    return w.slice(a, b);
+  });
+}
+
 // From must be one line holding one plain address, the address the window gets. mailparser tidies a second line, a
 // list, a comment or a route down to one address, and decodes an encoded word or punycode in it (bob@xn--x-.com is
-// bob@x.com to the window), and the server's sender check may have read another one. A name that holds another
-// address ("Bob <bob@x.com>" <evil@…>) shows that one. Such a mail never counts for "always from". Each pattern stops at
-// a character the one before it can't take, so a long line is read once.
+// bob@x.com to the window), and the server's sender check may have read another one. A name that holds any other
+// address ("Bob <bob@x.com>" <evil@…>, even beside the sender's own) shows that one; a full-width ＠ counts, a handle
+// (@bob) or a host with no dot (ops@prod) doesn't. Such a mail never counts for "always from". Each pattern stops at a
+// character the one before it can't take, so a long line is read once.
 function oddFrom(p: ParsedMail): boolean {
   const [one, more] = p.headerLines.filter((h) => h.key === 'from');
   const v =
@@ -116,20 +133,22 @@ function oddFrom(p: ParsedMail): boolean {
   return (
     !/^[^\s"<>@(),;:\\[\]]+@[^\s"<>@(),;:\\[\]]+$/.test(a) ||
     a.toLowerCase() !== address ||
-    (p.from?.value || []).some((x) => /[^\s<>"]@[^\s<>"]/.test(x.name) && !x.name.toLowerCase().includes(address))
+    (p.from?.value || []).some((x) =>
+      words(x.name.normalize('NFKC')).some((w) => /^[^@]+@[^@.]+(?:\.[^@.]+)+$/.test(w) && w.toLowerCase() !== address),
+    )
   );
 }
 
 /** an odd From's addresses, for the window to show (10) and count: mailparser's, then each a@b in the header as written
  * and in its names as decoded (an address only in an encoded word), once each, each 254 characters at most (an
- * address's longest). Split, not matched: a long From is read once */
+ * address's longest) */
 function fromsOf(p: ParsedMail): string[] {
-  const raw = [
-    ...p.headerLines.filter((h) => h.key === 'from').map((h) => asSent(h.line)),
-    ...(p.from?.value || []).map((a) => a.name),
-  ]
-    .join(' ')
-    .split(/[\s"<>(),;:\\[\]]+/);
+  const raw = words(
+    [
+      ...p.headerLines.filter((h) => h.key === 'from').map((h) => asSent(h.line)),
+      ...(p.from?.value || []).map((a) => a.name),
+    ].join(' '),
+  );
   const seen = new Set<string>();
   return [...addr(p.from?.value).map((a) => a.address), ...raw]
     .filter((a) => /.@./.test(a))
