@@ -2391,6 +2391,11 @@ const STEPS: [string, string, string?, number?][] = [
     'done view gmail e',
     `const id = __S.threads[0].id; __key('e'); return __until(() => __toast().startsWith('done.')).then(() => new Promise((r) => setTimeout(r, 300))).then(() => { __B.list = __list2; const t = __S.threads.find((x) => x.id === id); if (t?.inbox !== false) throw new Error('row: ' + (t ? 'inbox ' + t.inbox : 'gone')); })`,
   ],
+  // and E again puts it back in the inbox, where All Mail still lists it: it stays too, in the inbox (AK9)
+  [
+    'done view gmail e back',
+    `const id = __S.threads[0].id; __key('e'); return __until(() => __toast().startsWith('back in inbox.')).then(() => new Promise((r) => setTimeout(r, 300))).then(() => { const t = __S.threads.find((x) => x.id === id); if (t?.inbox !== true) throw new Error('row: ' + (t ? 'inbox ' + t.inbox : 'gone')); })`,
+  ],
   // inbox mail opened in Done (a todo's, from the board) is not done: E marks it done
   ['done view board', `__key('3')`, '.tb-card', 400],
   ['done view board mail', `__click('.tb-card:not([data-todo-id="stale"]) .ml')`, '.msg', 600],
