@@ -250,6 +250,9 @@ export function start() {
       if (k?.ask) {
         openLock({ step: 'ask', lost: k.lost });
       }
+      if (k?.aside) {
+        toast('sign-in in keyring not readable. sign in again.', 8000);
+      }
       const acc = DESKTOP ? await B.accounts() : [];
       return opened(acc);
     } catch {}

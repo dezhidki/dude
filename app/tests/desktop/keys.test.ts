@@ -43,6 +43,7 @@ assert.deepStrictEqual(v.status(), {
   ring: false,
   locked: false,
   lost: false,
+  aside: false,
   ask: true,
   choices: ['passphrase', 'plain'],
 });
@@ -146,6 +147,46 @@ up = false;
 assert.deepStrictEqual([text, v.status().locked], [TOKENS, false]);
 v.save(TOKENS.replace('rt-', 'rt3-'));
 assert.strictEqual(raw(), TOKENS.replace('rt-', 'rt3-'));
+
+// AJ1: a keyring that answers with another key (a reset keyring, another keyring, another machine): the file it can't
+// read is set aside, not deleted, and a new sign-in saves; said once. On Linux and elsewhere
+const other: Keyring = {
+  available: true,
+  encrypt: (t) => Buffer.from(`v12${Buffer.from(t).toString('base64')}`),
+  decrypt: (b) => {
+    if (!b.toString().startsWith('v12')) {
+      throw new Error('another key');
+    }
+    return Buffer.from(b.toString().slice(3), 'base64').toString();
+  },
+};
+const unread = `${file}.unread`,
+  ringFile = ring.encrypt(TOKENS).toString();
+for (const linux of [true, false]) {
+  reset();
+  fs.mkdirSync(dir);
+  fs.writeFileSync(file, ringFile);
+  v = new Vault(file, other, linux);
+  assert.strictEqual(v.open(), null);
+  assert.deepStrictEqual([v.status().aside, v.status().lost, v.status().ask], [true, false, false]);
+  assert.strictEqual(fs.readFileSync(unread, 'utf8'), ringFile);
+  v.save(TOKENS.replace('rt-', 'rt4-')); // the new sign-in
+  v = new Vault(file, other, linux);
+  assert.strictEqual(v.open(), TOKENS.replace('rt-', 'rt4-'));
+  assert.strictEqual(v.status().aside, false);
+}
+// none there, and the keyring reads the one set aside again (it was late, or locked, that start): it comes back
+fs.rmSync(file);
+up = true;
+assert.strictEqual(new Vault(file, ring, true).open(), TOKENS);
+assert.ok(!fs.existsSync(unread));
+// the keyring late at a start, then P or T: its file is set aside, not written over
+up = false;
+({ v } = fresh());
+assert.strictEqual(v.status().lost, true);
+await v.choose('plain', '[]');
+assert.strictEqual(fs.readFileSync(unread, 'utf8'), ringFile);
+assert.strictEqual(raw(), '[]');
 
 // Chromium's own pick stays on KDE; elsewhere a keyring on the bus is asked for by name
 const names = ['org.freedesktop.DBus', 'org.freedesktop.secrets', 'org.kde.kwalletd6'];

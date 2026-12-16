@@ -116,6 +116,7 @@ export class Vault {
   private picked: Store | null = null;
   private kind: Store | null = null; // the file's (null: there is none)
   private lost = false;
+  private aside = false;
   private lk: Lock | undefined;
   private readonly file: string;
   private readonly picks: string;
@@ -135,6 +136,13 @@ export class Vault {
       this.picked = (JSON.parse(fs.readFileSync(this.picks, 'utf8')) as { store: Store }).store;
     } catch {
       this.picked = null;
+    }
+    const unread = `${this.file}.unread`;
+    if (!fs.existsSync(this.file) && fs.existsSync(unread)) {
+      try {
+        this.ring.decrypt(fs.readFileSync(unread)); // set aside at a start its keyring was late or locked: it reads now
+        fs.renameSync(unread, this.file);
+      } catch {}
     }
     let raw: Buffer;
     try {
@@ -156,7 +164,12 @@ export class Vault {
       this.settle(text);
       return text;
     } catch {
-      this.lost = true; // the keyring's, and it does not answer (or another keyring's)
+      if (this.ring.available) {
+        this.setAside(); // a keyring that answers with another key: it never reads here, and a new sign-in saves
+        this.aside = true;
+      } else {
+        this.lost = true; // the keyring's, and it does not answer now
+      }
       return null;
     }
   }
@@ -192,6 +205,9 @@ export class Vault {
       throw new Error('need passphrase');
     }
     const lk = store === 'passphrase' ? await lock(pass) : undefined;
+    if (this.lost) {
+      this.setAside(); // the keyring's, late this start: kept for when it answers
+    }
     write(this.file, text, store, this.ring, lk);
     writeJson(this.picks, { store });
     Object.assign(this, { picked: store, kind: store, lk, lost: false });
@@ -212,9 +228,16 @@ export class Vault {
       ring,
       locked: this.kind === 'passphrase' && !this.lk,
       lost: this.lost,
+      aside: this.aside,
       ask: this.linux && !ring && this.picked !== 'passphrase' && this.picked !== 'plain',
       choices: this.linux ? (['keyring', 'passphrase', 'plain'] as const).filter((s) => s !== 'keyring' || ring) : [],
     };
+  }
+
+  /** a file no keyring here reads: never deleted, set aside (the newest one), and dude goes on as if there were none */
+  private setAside(): void {
+    fs.renameSync(this.file, `${this.file}.unread`);
+    Object.assign(this, { kind: null, lost: false });
   }
 
   /** how a save writes; null: not at all (it would hide the sign-in from the passphrase or keyring that has it) */
