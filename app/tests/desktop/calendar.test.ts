@@ -248,6 +248,35 @@ assert.ok(call.url.endsWith('/a%2Fb?sendUpdates=all'), call.url);
   assert.ok(calls.at(-1)?.body?.includes('<t:ReferenceItemId Id="X2"/>'), calls.at(-1)?.body);
   globalThis.fetch = f;
 }
+// AK8: the answer itself lost on the way (a dropped line, a gateway's 5xx) may have gone: said so (RSVP_LOST), so it
+// isn't sent again, nor by mail. A lost look-up sent nothing, and says it failed
+{
+  const f = globalThis.fetch;
+  let lose: 'look' | 'answer' | '' = '';
+  globalThis.fetch = (async (u: unknown, o?: RequestInit) => {
+    const answering = o?.method === 'PATCH' || String(o?.body).includes('AcceptItem');
+    if (lose === (answering ? 'answer' : 'look')) {
+      throw new TypeError('fetch failed');
+    }
+    if (answering && String(u).includes('/EWS/')) {
+      return new Response('', { status: 504 });
+    }
+    return new Response(
+      String(u).includes('/EWS/')
+        ? '<t:CalendarItem><t:ItemId Id="X"/><t:UID>U</t:UID><t:IsCancelled>false</t:IsCancelled></t:CalendarItem>'
+        : '{"items":[{"id":"ok","status":"confirmed","attendees":[]}]}',
+    );
+  }) as typeof fetch;
+  const inv = { uid: 'U', start: s0, end: e0 };
+  lose = 'answer';
+  await assert.rejects(respond(goog, inv, 'yes'), { message: 'RSVP_LOST fetch failed' });
+  lose = '';
+  await assert.rejects(respond(ms365, inv, 'yes'), { message: 'RSVP_LOST calendar: HTTP 504' });
+  lose = 'look';
+  await assert.rejects(respond(goog, inv, 'yes'), { message: 'fetch failed' });
+  await assert.rejects(respond(ms365, inv, 'yes'), { message: 'fetch failed' });
+  globalThis.fetch = f;
+}
 // rooms: parsed from both replies; listed in parallel, deduplicated, sorted, kept a day in memory and on disk
 assert.deepStrictEqual(
   parseRooms(

@@ -1,6 +1,7 @@
 // Your real calendar, as main.ts calls it: each operation on events, for Microsoft 365 (Exchange Web Services,
 // ews.ts) and Google (Calendar API, gcal.ts). Rooms live in rooms.ts; main.ts reaches them through here.
 import type { Answer, CalDetail, CalEvent, EventInput, Guest, Invite, Ok, Person, Repeat } from '../web/api.ts';
+import { calendarSaidNo } from './auth-errors.ts';
 import { iso, localZone } from './calshared.ts';
 import {
   attendeesXml,
@@ -182,6 +183,12 @@ export async function meeting(acct: Acct, id: string): Promise<Invite | null> {
 
 const cancelled = () => new Error('event cancelled. nothing to rsvp.');
 
+/** the answer itself: one lost on the way may have gone, so the window says so (RSVP_LOST) and it isn't sent again */
+const answered = <T>(p: Promise<T>) =>
+  p.catch((e) => {
+    throw calendarSaidNo(e) ? e : new Error(`RSVP_LOST ${(e as Error).message}`);
+  });
+
 // Answer an invitation in your own calendar, so it's marked there and the organiser hears back.
 // Returns null when the calendar doesn't have that event (then it's answered by mail). One it has only as cancelled is
 // refused, not answered by mail either: the organiser never gets an answer to it.
@@ -220,16 +227,20 @@ export async function respond(acct: Acct, inv: Invite, answer: Answer): Promise<
     if (!attendees.some(mine)) {
       attendees.push({ email: acct.email, responseStatus: word[0] });
     }
-    await gfetch(acct, `${GCAL}/${encodeURIComponent(ev.id)}?sendUpdates=all`, {
-      method: 'PATCH',
-      body: JSON.stringify({ attendees }),
-    });
+    await answered(
+      gfetch(acct, `${GCAL}/${encodeURIComponent(ev.id)}?sendUpdates=all`, {
+        method: 'PATCH',
+        body: JSON.stringify({ attendees }),
+      }),
+    );
     return { ok: true };
   }
   const answer1 = async (itemId: string) => {
-    await ews(
-      acct,
-      `<m:CreateItem MessageDisposition="SendAndSaveCopy"><m:Items><t:${word[1]}><t:ReferenceItemId Id="${x(itemId)}"/></t:${word[1]}></m:Items></m:CreateItem>`,
+    await answered(
+      ews(
+        acct,
+        `<m:CreateItem MessageDisposition="SendAndSaveCopy"><m:Items><t:${word[1]}><t:ReferenceItemId Id="${x(itemId)}"/></t:${word[1]}></m:Items></m:CreateItem>`,
+      ),
     );
     return { ok: true };
   };

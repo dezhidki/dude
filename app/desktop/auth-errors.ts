@@ -39,9 +39,11 @@ export function isConnError(e: unknown): boolean {
 }
 
 /** a calendar call the calendar answered with no: a refused sign-in, an error it sent back (calendar: …), or none
- * connected (CAL_…). Not a call whose answer was lost (a dropped line, an answer cut off): the calendar may have done it */
+ * connected (CAL_…). Not a call whose answer was lost (a dropped line, an answer cut off, a 5xx with no text of the
+ * calendar's: a gateway's): the calendar may have done it */
 export function calendarSaidNo(e: unknown): boolean {
-  return isAuthError(e) || /^(calendar: |CAL_)/.test((e as ErrLike)?.message ?? '');
+  const m = (e as ErrLike)?.message ?? '';
+  return isAuthError(e) || (/^(calendar: |CAL_)/.test(m) && !/^calendar: (HTTP )?5\d\d$/.test(m));
 }
 
 /** whether a failed mail call is tried once more: after a refused token ('auth', renewed first) or a dropped line

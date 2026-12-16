@@ -4,7 +4,7 @@
 
 import { onSettled } from 'solid-js';
 import type { Answer, Backend, CalDetail, EventInput, Invite, Repeat, ShowAs } from '../api.ts';
-import { errText } from '../errors.ts';
+import { errText, rsvpFail } from '../errors.ts';
 import { everyText, isEvery, occurrences, parseEvery, type Series, strayDate, whenText } from '../repeat.ts';
 import { dropsRoom, sameRoom } from '../rooms.ts';
 import { type EventMails, toSeries } from '../todos.ts';
@@ -699,7 +699,7 @@ export async function answerEvent(ans: Answer) {
     change(() => {
       f.said = before;
     });
-    toast(`rsvp fail: ${errText(e)}`, 8000);
+    toast(rsvpFail(e), 8000);
   }
 }
 
@@ -979,6 +979,6 @@ export async function answerInvite(i: number, ans: Answer) {
     reloadCal();
   } catch (e) {
     keep(before);
-    toast(`rsvp fail: ${errText(e)}`, 8000);
+    toast(rsvpFail(e), 8000);
   }
 }

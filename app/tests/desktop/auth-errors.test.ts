@@ -43,7 +43,11 @@ assert.strictEqual(tryAgain(err('Mailbox does not exist'), true, true), null);
   }
   assert.ok(calendarSaidNo(err('calendar sign-in refused', { authenticationFailed: true })));
   assert.ok(calendarSaidNo(err('calendar: Shared properties can only be changed by the organizer of the event.')));
-  assert.ok(calendarSaidNo(err('calendar: HTTP 500')));
+  assert.ok(calendarSaidNo(err('calendar: HTTP 400')));
+  // AK8: a 5xx with no text of the calendar's (a gateway's timeout) may come after the calendar did it
+  for (const m of ['calendar: HTTP 500', 'calendar: HTTP 504', 'calendar: 502']) {
+    assert.ok(!calendarSaidNo(err(m)), m);
+  }
   assert.ok(calendarSaidNo(err('CAL_NOT_CONNECTED')));
   assert.ok(calendarSaidNo(err('CAL_SIGNIN_NEEDED calendar sign-in refused (401)')));
   assert.ok(!calendarSaidNo(err('event cancelled. nothing to rsvp.'))); // B11: not answered by mail either
