@@ -192,6 +192,13 @@ const merged = toSeries(old, [d1, d2, { id: 'e9' }]);
 assert.deepStrictEqual(merged, { s2_100: [m2], e9: [m1], s1: [{ ...m1, mids: ['<m1@x>'] }, m2, m3] });
 assert.strictEqual(toSeries(merged, [d1, d2]), merged); // once: nothing left to move
 assert.deepStrictEqual(toSeries({ s1: [m2], s1_100: [m2, m1] }, [d1]), { s1: [m2, m1] });
+// AK2: Google's "this and following" makes a series of its own, <old>_R<time>: its mail stays with it, while a date of
+// the old one (<old>_<start>) still moves
+const s1R = 's1_R20261216T090000';
+assert.deepStrictEqual(
+  toSeries({ s1_20261209T090000Z: [m1], [s1R]: [m2] }, [d1, { id: `${s1R}_20261216T090000Z`, series: s1R }]),
+  { s1: [m1], [s1R]: [m2] },
+);
 // an Outlook date: its id (an ItemId) shares nothing with its series (the UID)
 assert.deepStrictEqual(toSeries({ AAMkOcc: [m1], AAMkOther: [m2] }, [{ id: 'AAMkOcc', series: 'UID1' }]), {
   AAMkOther: [m2],

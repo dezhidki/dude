@@ -176,13 +176,13 @@ export function withEventMail(all: EventMails, id: string, m: TodoMail): EventMa
 }
 
 /** mail kept on one date of a series (as dude kept it before 2026-12-16) moved onto the series, each mail once: the
- * dates' own ids, and a Google date's of an older time (<series>_<start>, its id before a move). The same object when
- * none moved */
+ * dates' own ids, and a Google date's of an older time (<series>_<start>, its id before a move; not <series>_R<time>,
+ * a series split off it). The same object when none moved */
 export function toSeries(all: EventMails, dates: { id: string; series?: string }[]): EventMails {
   let out = all;
   for (const { id, series: s } of dates.filter((d) => d.series)) {
     for (const k of Object.keys(out)) {
-      if (k !== s && (k === id || k.startsWith(`${s}_`))) {
+      if (k !== s && (k === id || (k.startsWith(`${s}_`) && /^\d+(T\d+Z?)?$/.test(k.slice(String(s).length + 1))))) {
         const { [k]: moving = [], ...rest } = out;
         out = moving.reduce((o, m) => withEventMail(o, String(s), m), rest);
       }
