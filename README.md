@@ -36,7 +36,7 @@ Builds are unsigned. First run:
 - **Triage**: done, remind me (snooze), star, read/unread, trash, spam, move, label (Gmail), mute, block sender, unsubscribe, "Get Me To Zero" bulk done.
 - **Folders**: move (V) to a folder, or make a new one there. Go to any folder from the palette.
 - **Compose**: markdown (bold, italic, code, lists, links), signature, To/Cc suggestions from your mail, snippets, attachments up to 25 MB each, drafts saved to the server.
-- **Undo send**: off, 3, 5, 10 or 20 s.
+- **Undo send and discard**: off, 3, 5, 10 or 20 s. Discard keeps the Drafts copy till then.
 - **Send later**: kept locally. App must be open when due. No attachments.
 - **Typed times** for remind, send later, events, jump to date: `8 am`, `2h`, `3 days`, `mon 9:30`, `aug 7`, `next week`, `this weekend`, `tomorrow 2 pm 30 min`, `dec 9 - 11`, `9.12.`, `dec 9 2027`, `all day`, `2-3pm`.
 - **Calendar**: day pane beside mail, week view, create/edit/delete events, all-day and multi-day events. Show as: free, maybe, busy, away, elsewhere. Google: free, busy only. Guests get real invites. Google: Calendar API, no extra step. Microsoft 365: run **Connect Calendar** once (Exchange Web Services). Microsoft 365: type a letter or digit in where for rooms. names with a word starting with it come first. empty where shows rooms you booked here. rooms show free or busy. `↓` then `Enter` picks one. saving books it. Repeats: a when that starts with every makes one series, one invite. `every tue 13.30 until feb 2`, `every weekday 9-10 10 times`, `every 2 weeks on mon`, `every month on the last fri`. open one date, then **Edit Series** or **Delete Series**. needs a linked calendar. a room on a series needs an end. Not connected: event kept locally, invite sent as iCalendar mail. Events carry mail too: open one or make one, `Ctrl+Shift+M` attaches. kept here only, never on the server. not in Edit Series, not on a new repeat.
@@ -69,7 +69,7 @@ Search words: `/` opens search. empty box lists the common words. completions sh
 | `#` / `!` | trash / spam |
 | `V` / `L` | move / label (Gmail) |
 | `X` / `Mod A` / `Mod Shift A` | select / select all / select all from here |
-| `Z` | undo (also undo send) |
+| `Z` | undo (also undo send, discard) |
 | `O` / `Shift O` | expand message / all messages |
 | `Shift N` | show new messages in thread |
 | `C` / `R` / `F` | compose / reply / forward |

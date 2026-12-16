@@ -50,6 +50,7 @@ import {
   splitList,
   type ToastMsg,
   toast,
+  type Undo,
 } from './core.ts';
 import { learnMyName, prefetch, snapKey, snoozes, visible } from './data.ts';
 import { forgetPeople } from './people.ts';
@@ -339,6 +340,62 @@ export function dropComposer() {
   S.composer = null;
 }
 
+/** nothing a throw-away could lose: no copy in Drafts or on its way there, and no words or files of its own (a reply's
+ * addresses and subject came with it) */
+const nothingToLose = (c: Composer) =>
+  !c.draftUid &&
+  !c.theirCopy &&
+  !c.saving &&
+  !c.pendingIds?.length &&
+  blankDraft(c.mode === 'new' ? c : { ...c, to: '', cc: '', bcc: '', subject: '' });
+
+/** Thrown away on purpose (Ctrl+Shift+D, Discard, Esc on an empty reply): gone from here at once, and from Drafts once Z
+ * can't bring it back, as a send waits out its undo. Z puts it back where it was, copies and all (keepUnsent). A quit
+ * or sign-out meanwhile leaves its copies in Drafts (keepForLater). With no undo wait it goes at once, and one with
+ * nothing to lose just goes */
+export function throwAway() {
+  const c = S.composer,
+    wait = SET().undoSeconds * 1000,
+    lose = !!c && !nothingToLose(c);
+  if (!c || !lose || !wait) {
+    if (S.screen === 'compose') {
+      leaveCompose(true);
+    } else {
+      dropComposer();
+      render();
+    }
+    if (lose) {
+      toast('draft gone.'); // no undo wait: no Z
+    }
+    return;
+  }
+  const inThread = S.screen === 'thread' && S.open && c.mode !== 'new' ? S.open : null,
+    me = meAddr();
+  clearTimeout(draftTimer);
+  unkeep(c);
+  S.composer = null;
+  const u: Undo = {
+    away: setTimeout(() => {
+      M.undo = M.undo.filter((x) => x !== u);
+      if (meAddr() === me) {
+        change(() => {
+          c.discarded = true;
+        });
+        void dropCopies(c);
+      }
+    }, wait),
+    c,
+    back: () => keepUnsent(c, inThread, 'undone.'),
+  };
+  M.undo.push(u);
+  if (S.screen === 'compose') {
+    leaveCompose(true);
+  } else {
+    render();
+  }
+  toast(['draft gone. ', 'Z', ' undo'], wait);
+}
+
 // A reply you leave behind stays with its conversation, as "Draft to …".
 export function stashReply() {
   const c = S.composer;
@@ -387,6 +444,19 @@ export function resumeDraft(i: number) {
  * saves go beside it, and a send or a throw-away takes it out by its uid (theirCopy). Nothing saves it till it changes
  * (asIs) */
 export function openCopy(m: Mail1, mode: Composer['mode']) {
+  const away = M.undo.find(
+    (u) =>
+      'away' in u &&
+      ((!!m.uid && (u.c.draftUid === m.uid || u.c.theirCopy === m.uid)) ||
+        (!!u.c.draftKey && u.c.draftKey === draftKeyOf(m.messageId))),
+  );
+  if (away && 'away' in away) {
+    // thrown away, its copy not gone yet: it opens as itself, and stays (a new copy's saves would go with it)
+    clearTimeout(away.away);
+    M.undo = M.undo.filter((u) => u !== away);
+    S.composer = away.c;
+    return;
+  }
   S.composer = {
     mode,
     to: addrList(m.to),
@@ -723,10 +793,10 @@ export function keepForLater(why: 'quit' | 'out') {
   }
   const stopped = M.undo.flatMap((u) => ('send' in u ? [u] : [])),
     open = S.composer; // read here: a write to the store inside a caller's change() shows only after it
-  for (const u of stopped) {
-    clearTimeout(u.send);
+  for (const u of M.undo) {
+    clearTimeout('send' in u ? u.send : 'away' in u ? u.away : undefined); // thrown away: its copies stay in Drafts
   }
-  M.undo = M.undo.filter((u) => !('send' in u));
+  M.undo = M.undo.filter((u) => !('send' in u) && !('away' in u));
   outbox(meAddr(), (l) => l.filter((x) => !stopped.some((u) => u.id === x.id))); // kept below, with why
   clearTimeout(draftTimer);
   if (open && !open.asIs && blankDraft(open)) {

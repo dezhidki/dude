@@ -258,7 +258,8 @@ async function openServerDraft(t: Conv) {
     change(() => {
       // a draft dude holds already (C's, or a conversation's) opens as itself, not as a second copy of it
       const mine = (c: Composer) =>
-          (!!m.uid && c.draftUid === m.uid) || (!!c.draftKey && c.draftKey === draftKeyOf(m.messageId)),
+          (!!m.uid && (c.draftUid === m.uid || c.theirCopy === m.uid)) ||
+          (!!c.draftKey && c.draftKey === draftKeyOf(m.messageId)),
         i = M.drafts.findIndex(mine),
         kept = [...S.replyDrafts].find(([, c]) => mine(c));
       if (kept) {

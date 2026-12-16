@@ -241,6 +241,8 @@ export interface State {
 export type Undo =
   | { action: Action | undefined; threads: Conv[]; reload: boolean }
   | { send: ReturnType<typeof setTimeout>; stop: (said: string) => ToastMsg; c: Composer; id: string }
+  /** a mail thrown away: its copies leave Drafts when away fires. back puts it back where it was */
+  | { away: ReturnType<typeof setTimeout>; c: Composer; back: () => ToastMsg }
   | { snooze: string[] }
   | { todos: Todo[] };
 

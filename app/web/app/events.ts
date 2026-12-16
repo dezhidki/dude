@@ -37,7 +37,6 @@ import {
   snippetPick,
 } from './commands.ts';
 import {
-  dropComposer,
   focusComposer,
   focusNow,
   keptBack,
@@ -48,6 +47,7 @@ import {
   scheduleDraftSave,
   sendComposer,
   startCompose,
+  throwAway,
 } from './compose.ts';
 import { B, change, dayStart, LS, M, now, openFile, root, S, setBackend, toast } from './core.ts';
 import { current, load, readIndex } from './data.ts';
@@ -248,14 +248,7 @@ export const ACTIONS = {
   forward: () => startCompose('forward'),
   event: () => eventDialog(),
   send: () => sendComposer(),
-  discard: () => {
-    if (S.screen === 'compose') {
-      leaveCompose(true);
-    } else {
-      dropComposer();
-      render();
-    }
-  },
+  discard: () => throwAway(),
   'day-prev': () => dayMove(-1),
   'day-next': () => dayMove(1),
   'day-today': () => {

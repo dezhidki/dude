@@ -150,6 +150,12 @@ export async function undo() {
     render();
     return;
   }
+  if ('away' in u) {
+    clearTimeout(u.away);
+    toast(u.back());
+    render();
+    return;
+  }
   await Promise.all(u.threads.map((t) => B.act(t, u.action as Action))); // ponytail: a copy has no inverse (undefined), as before
   toast('undone.');
   void load(S.view, true);
