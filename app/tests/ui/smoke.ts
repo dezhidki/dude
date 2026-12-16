@@ -2359,14 +2359,14 @@ const STEPS: [string, string, string?, number?][] = [
     `__key('k', { ctrlKey: true }); return __until(() => document.querySelector('.cmd input')).then(() => { __type('.cmd input', 'get me to zero'); const r = [...document.querySelectorAll('.cmd li .t')].map((x) => x.textContent); __key('Escape'); if (r.includes('Get Me To Zero')) throw new Error('Get Me To Zero offered in Done'); })`,
   ],
   // Gmail's Done is All Mail, which holds inbox mail too: a row there that still has the Inbox label is not done, so E
-  // marks it done, not "back in inbox."
+  // marks it done, not "back in inbox.", and it stays, done: the next load lists it there too (AJ13)
   [
     'done view gmail',
     `window.__list2 = __B.list; __B.list = (v) => __list2.call(__B, v).then((l) => (v === 'done' ? l.map((t, i) => (i ? t : { ...t, inbox: true })) : l)); __key('g'); __key('e'); return __until(() => __S.view === 'done' && !__S.loading && __S.threads[0]?.inbox && __S.sel === 0)`,
   ],
   [
     'done view gmail e',
-    `const id = __S.threads[0].id; __key('e'); return __until(() => !__S.threads.some((t) => t.id === id)).then(() => { __B.list = __list2; if (!__toast().startsWith('done.')) throw new Error('toast: ' + __toast()); })`,
+    `const id = __S.threads[0].id; __key('e'); return __until(() => __toast().startsWith('done.')).then(() => new Promise((r) => setTimeout(r, 300))).then(() => { __B.list = __list2; const t = __S.threads.find((x) => x.id === id); if (t?.inbox !== false) throw new Error('row: ' + (t ? 'inbox ' + t.inbox : 'gone')); })`,
   ],
   // inbox mail opened in Done (a todo's, from the board) is not done: E marks it done
   ['done view board', `__key('3')`, '.tb-card', 400],

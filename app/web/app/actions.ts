@@ -63,7 +63,9 @@ export async function act(action: Action, list = targets(), quiet = false, folde
   if (!list.length) {
     return;
   }
-  const removes = REMOVES.has(action) && !(action === 'undone' && S.view === 'inbox');
+  // Gmail's Done (All Mail) still lists inbox mail made done: it stays there, done
+  const stays = action === 'done' && S.view === 'done' && list.every((t) => t.inbox),
+    removes = REMOVES.has(action) && !(action === 'undone' && S.view === 'inbox') && !stays;
   if (removes) {
     list = list.filter((t) => !t._leaving);
   }
@@ -121,6 +123,9 @@ export async function act(action: Action, list = targets(), quiet = false, folde
         }
         if (action === 'read' || action === 'unread') {
           t.unread = action === 'unread';
+        }
+        if (stays) {
+          t.inbox = false;
         }
       });
     }
