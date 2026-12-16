@@ -205,3 +205,10 @@ assert.deepStrictEqual(toSeries({ AAMkOcc: [m1], AAMkOther: [m2] }, [{ id: 'AAMk
   UID1: [m1],
 });
 assert.deepStrictEqual(withEventMail({ s1: [moved1] }, 's1', { ...m1, mids: ['<m1@x>'] }), { s1: [moved1] });
+// AK12: ✕ on a series' mail keeps it as gone, so an Outlook date's key from before that still holds it doesn't bring it
+// back as that date loads; attached again, it is back
+const m5 = { id: 'INBOX:5', subject: 'plan', mids: ['<plan@x>'] } as TodoMail;
+let o1 = toSeries({ AAMkDate1: [m5], AAMkDate5: [m5] }, [{ id: 'AAMkDate1', series: 'UID-S' }]);
+o1 = toSeries(withoutEventMail(o1, 'UID-S', 'INBOX:5', true), [{ id: 'AAMkDate5', series: 'UID-S' }]);
+assert.deepStrictEqual(o1, { 'UID-S': [{ ...m5, gone: true }] });
+assert.deepStrictEqual(withEventMail(o1, 'UID-S', m5), { 'UID-S': [m5] });

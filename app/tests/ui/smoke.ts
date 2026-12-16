@@ -3998,6 +3998,19 @@ const STEPS: [string, string, string?, number?][] = [
     'smail old row',
     `const n = document.querySelectorAll('.evform .tb-mail').length; document.activeElement.blur(); __key('Escape'); if (n !== 2) throw new Error(n + ' mails on the date')`,
   ],
+  // AK12: ✕ takes a series' mail off every date for good: a date's key from before that still holds it doesn't bring it
+  // back when the dates load again
+  ['smail rm open', `${MAILSER}[0].click()`, '.evform .tb-mail', 300],
+  [
+    'smail rm',
+    `const all = JSON.parse(localStorage.getItem('dude:eventMails')), m = all[__sid].find((x) => x.subject === __subj), ids = ${MAILSER}.map((c) => c.dataset.ev); all[ids[2]] = [m]; localStorage.setItem('dude:eventMails', JSON.stringify(all)); const b = [...document.querySelectorAll('.evform .tb-mail')].find((r) => r.querySelector('span').textContent === __subj)?.querySelector('[data-rmmail]'); if (!b) throw new Error('no ✕ on it'); b.click(); document.activeElement?.blur(); __key('Escape'); __run('refresh-calendar'); return __until(() => __S.cal.days.size && !__S.cal.loading.size && ${MAILSER}.length === 3).then(() => ${MAILSER}[0].click())`,
+    '.evform .tb-mail',
+    300,
+  ],
+  [
+    'smail rm gone',
+    `const l = [...document.querySelectorAll('.evform .tb-mail span')].map((x) => x.textContent); document.activeElement.blur(); __key('Escape'); if (l.includes(__subj)) throw new Error('back on the date: ' + l)`,
+  ],
 ];
 
 const HELPERS = `

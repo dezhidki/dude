@@ -2,7 +2,10 @@
 import type { Thread } from './api.ts';
 import { DAYS, dayKey, keyDay, MONTHS, parseWhen } from './when.ts';
 
-export type TodoMail = Omit<Thread, 'atts'>;
+export type TodoMail = Omit<Thread, 'atts'> & {
+  /** taken off a series (✕): kept so a date's key from before doesn't bring it back, and not shown */
+  gone?: boolean;
+};
 export interface TodoTask {
   t: string;
   done: boolean;
@@ -170,9 +173,12 @@ export type EventMails = Record<string, TodoMail[]>;
 /** one mail twice: the same conversation, or a Message-ID in common (one copy followed where it went) */
 const sameMail = (a: TodoMail, b: TodoMail) => a.id === b.id || !!a.mids?.some((m) => b.mids?.includes(m));
 
+/** m on the event, once; one taken off it before (gone) is on it again */
 export function withEventMail(all: EventMails, id: string, m: TodoMail): EventMails {
   const have = all[id] ?? [];
-  return have.some((x) => sameMail(x, m)) ? all : { ...all, [id]: [...have, m] };
+  return have.some((x) => !x.gone && sameMail(x, m))
+    ? all
+    : { ...all, [id]: [...have.filter((x) => !sameMail(x, m)), m] };
 }
 
 /** mail kept on one date of a series (as dude kept it before 2026-12-16) moved onto the series, each mail once: the
@@ -184,15 +190,22 @@ export function toSeries(all: EventMails, dates: { id: string; series?: string }
     for (const k of Object.keys(out)) {
       if (k !== s && (k === id || (k.startsWith(`${s}_`) && /^\d+(T\d+Z?)?$/.test(k.slice(String(s).length + 1))))) {
         const { [k]: moving = [], ...rest } = out;
-        out = moving.reduce((o, m) => withEventMail(o, String(s), m), rest);
+        out = moving.reduce(
+          (o, m) => (o[String(s)]?.some((x) => x.gone && sameMail(x, m)) ? o : withEventMail(o, String(s), m)),
+          rest,
+        );
       }
     }
   }
   return out;
 }
 
-export function withoutEventMail(all: EventMails, id: string, mailId: string): EventMails {
+/** ✕ on an event's mail; on a series' (series) it stays there as gone: Outlook's dates move their mail from before onto
+ * the series each as it loads, and one of those would bring it back */
+export function withoutEventMail(all: EventMails, id: string, mailId: string, series = false): EventMails {
   const { [id]: have = [], ...rest } = all;
-  const left = have.filter((x) => x.id !== mailId);
+  const left = series
+    ? have.map((x) => (x.id === mailId ? { ...x, gone: true } : x))
+    : have.filter((x) => x.id !== mailId);
   return left.length ? { ...rest, [id]: left } : rest;
 }

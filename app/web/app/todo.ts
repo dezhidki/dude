@@ -285,13 +285,13 @@ export function attachMail(t: Thread) {
  * through a move of the series); else its own id */
 const mailKey = (x: { id?: string; series?: string }) => (x.series || x.id) as string;
 
-/** the mail on an event */
+/** the mail on an event (not one taken off it: see withoutEventMail) */
 export const eventMails = (x: { id?: string; series?: string }): TodoMail[] =>
-  LS.get<EventMails>('eventMails', {})[mailKey(x)] ?? [];
+  (LS.get<EventMails>('eventMails', {})[mailKey(x)] ?? []).filter((m) => !m.gone);
 
 /** ✕ on an event's mail */
 export const detachMail = (x: { id?: string; series?: string }, mailId: string) =>
-  LS.set('eventMails', withoutEventMail(LS.get<EventMails>('eventMails', {}), mailKey(x), mailId));
+  LS.set('eventMails', withoutEventMail(LS.get<EventMails>('eventMails', {}), mailKey(x), mailId, !!x.series));
 
 /** a todo's mail, read as a conversation (whatever the list shows); Esc goes back to the board it was
  * opened from, with the todo open there (put away meanwhile: on a narrow window it would cover the mail). */
