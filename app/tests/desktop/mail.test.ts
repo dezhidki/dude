@@ -54,7 +54,7 @@ class FakeImap {
   async logout() {}
   async list() {
     const use: Record<string, string> = { Archive: '\\Archive', Sent: '\\Sent', '[Gmail]/All Mail': '\\All' };
-    return Object.keys(boxes).map((path) => ({ path, specialUse: use[path], flags: new Set() }));
+    return Object.keys(boxes).map((path) => ({ path, delimiter: '/', specialUse: use[path], flags: new Set() }));
   }
   async mailboxCreate(p: string | string[]) {
     created.push(...[p].flat());
@@ -293,6 +293,22 @@ assert.deepStrictEqual(searched, [['[Gmail]/All Mail', { gmraw: 'from:maya has:a
 // a new folder: `a/b` is made in parts, the server joins them
 assert.deepStrictEqual(await mail.folderCreate(outlook, 'Work/Receipts'), { path: 'Work/Receipts', name: 'Receipts' });
 assert.deepStrictEqual(created, ['Work', 'Receipts']);
+// made, but its answer lost on a dropped line: main.ts's run() asks again, and a server that says no without
+// RFC 5530's ALREADYEXISTS (which imapflow takes as made) still gives the folder, not "exists"
+{
+  const make = FakeImap.prototype.mailboxCreate;
+  FakeImap.prototype.mailboxCreate = async () => {
+    throw Object.assign(new Error('Command failed'), { responseText: 'Mailbox already exists' });
+  };
+  boxes['Work/Receipts'] = [];
+  assert.deepStrictEqual(await mail.folderCreate(outlook, 'Work/Receipts'), {
+    path: 'Work/Receipts',
+    name: 'Receipts',
+  });
+  await assert.rejects(mail.folderCreate(outlook, 'Work/Nope'), /Command failed/); // not there: the no stands
+  FakeImap.prototype.mailboxCreate = make;
+  delete boxes['Work/Receipts'];
+}
 
 // an invite mail names an all-day event's days, not midnight; a timed one keeps its time
 const day = (d: number) => new Date(2026, 11, d).toLocaleDateString();

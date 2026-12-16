@@ -478,8 +478,19 @@ export async function folders(acct: Acct): Promise<Folder[]> {
 export async function folderCreate(acct: Acct, name: string): Promise<Folder> {
   const e = await connect(acct);
   const parts = name.split('/').filter(Boolean);
-  const r = await e.client.mailboxCreate(parts);
-  return { path: r.path, name: parts.at(-1) as string };
+  try {
+    const r = await e.client.mailboxCreate(parts);
+    return { path: r.path, name: parts.at(-1) as string };
+  } catch (err) {
+    // made, but its answer lost on a dropped line, so run() asked again: a server that says no without
+    // ALREADYEXISTS (which imapflow takes as made) has it all the same
+    const list = await e.client.list().catch(() => []);
+    const f = list.find((x) => x.path.split(x.delimiter || '/').join('/') === parts.join('/'));
+    if (!f) {
+      throw err;
+    }
+    return { path: f.path, name: parts.at(-1) as string };
+  }
 }
 
 export async function attachment(
