@@ -1711,6 +1711,20 @@ const STEPS: [string, string, string?, number?][] = [
     200,
   ],
   ['images freemail out', `__demo.thread = __thr; __key('Escape')`, '.row', 300],
+  // Microsoft's and Yahoo's other free-mail domains too
+  [
+    'images freemail more',
+    `window.__thr = __demo.thread; const ds = ['msn.com', 'windowslive.com', 'ymail.com', 'rocketmail.com']; __demo.thread = async (t) => { const l = await __thr(t), m = l.find((x) => x.html?.includes('weeklybyte')); return m ? ds.map((d, i) => ({ ...m, id: m.id + '.f' + i, messageId: '<f' + i + '@x>', date: m.date + i, from: { name: 'Ann', address: 'ann@' + d } })) : l; }; [...document.querySelectorAll('.row')].find((r) => r.textContent.includes('keyboard tricks')).click()`,
+    '[data-m="3"]',
+    600,
+  ],
+  ['images freemail more all', `__key('O')`, '.msg.open[data-m="0"] .imgbar', 300],
+  [
+    'images freemail more bar',
+    `const ds = ['msn.com', 'windowslive.com', 'ymail.com', 'rocketmail.com'], dom = ds.filter((d) => document.querySelector('[data-imgfrom="' + d + '"]')), who = ds.filter((d) => !document.querySelector('[data-imgfrom="ann@' + d + '"]')); __demo.thread = __thr; __key('Escape'); if (dom.length || who.length) throw new Error('domains offered: ' + dom + '; senders not: ' + who)`,
+    '.row',
+    300,
+  ],
   // a plain-text mail's links: Outlook's text<https://…> and a quoted address link without the > or the quote (a new
   // Message-ID: an open thread redraws only for a mail it didn't have)
   [
