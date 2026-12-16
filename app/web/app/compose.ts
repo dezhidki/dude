@@ -8,6 +8,7 @@ import {
   fit,
   inDrafts,
   type Kept,
+  keepBeside,
   keptSaid,
   lateFileSave,
   type Outgoing,
@@ -184,8 +185,10 @@ function mailFiles(c: Composer, m: Mail1, copy?: boolean) {
       change(() => {
         c.files = (c.files || []).filter((x) => x !== row);
         if (copy) {
-          c.draftUid = undefined; // its saves go beside the copy that has it, not over it
+          // it goes on beside the copy that has the file: no save, send or throw-away takes that copy out
+          c.draftUid = undefined;
           c.draftKey = undefined;
+          c.theirCopy = undefined;
           save();
         }
       });
@@ -310,14 +313,17 @@ function discardDraft(c: Composer | null) {
   unkeep(c);
 }
 
-/** c's saved copies leave Drafts: uid's, and every older one with its key. True once they're gone (or it had none) */
+/** c's saved copies leave Drafts: uid's, and every older one with its key, and another app's copy it was opened from (by
+ * the uid the user saw, never by key). True once they're gone (or it had none) */
 function dropCopies(c: Composer, uid = c.draftUid): Promise<boolean> {
-  return B.deleteDraft && (uid || c.draftKey)
-    ? B.deleteDraft(uid || null, c.draftKey).then(
-        () => true,
-        () => false,
-      )
-    : Promise.resolve(true);
+  const drop = (u?: number | null, key?: string) =>
+    B.deleteDraft && (u || key)
+      ? B.deleteDraft(u || null, key).then(
+          () => true,
+          () => false,
+        )
+      : Promise.resolve(true);
+  return Promise.all([drop(uid, c.draftKey), drop(c.theirCopy)]).then((r) => r.every(Boolean));
 }
 
 /** the open conversation stops keeping c as its draft. Only c: a reply kept there stays through a forward's send or discard */
@@ -378,7 +384,8 @@ export function resumeDraft(i: number) {
 
 /** a copy in Drafts that dude doesn't hold, open to write on as it is there, files and all. Saved over only if dude
  * wrote it (its Message-ID has a draft key): another app's may hold what dude can't show (formatting, pictures), so
- * saves go beside it. Nothing saves it till it changes (asIs) */
+ * saves go beside it, and a send or a throw-away takes it out by its uid (theirCopy). Nothing saves it till it changes
+ * (asIs) */
 export function openCopy(m: Mail1, mode: Composer['mode']) {
   S.composer = {
     mode,
@@ -394,6 +401,7 @@ export function openCopy(m: Mail1, mode: Composer['mode']) {
     rta: rtaOf(m, meAddr()),
     list: keptList(meAddr(), addrList(m.to), addrList(m.replyTo)),
     asIs: true,
+    theirCopy: draftKeyOf(m.messageId) ? undefined : m.uid,
   };
   mailFiles(S.composer as Composer, m, true); // the store's copy: writes to a plain one would not draw
 }
@@ -507,7 +515,7 @@ export function sendComposer(done?: boolean) {
   c.sent = true;
   clearTimeout(draftTimer);
   unkeep(c);
-  for (const x of [c.draftUid, c.draftKey]) {
+  for (const x of [c.draftUid, c.draftKey, c.theirCopy]) {
     if (x) {
       M.sentDrafts.add(x);
     }
@@ -818,10 +826,7 @@ export async function keptBack() {
     x.lost = [...(x.lost || []), ...coming.filter((f) => !f.saved).map((f) => f.name)];
     x.saved = [...(x.saved || []), ...coming.filter((f) => f.saved).map((f) => f.name)];
     const own = ownCopy(x.c, drafts, copies.get(x.c.draftKey || '')),
-      // its files didn't fit here: a copy in Drafts that may have some isn't replaced by one without. Dude's last copy
-      // has those its save carried (saved); one a save on its way at the quit made may have any
-      mayHave = own.uid === x.c.draftUid ? x.saved : [...(x.lost || []), ...(x.saved || [])],
-      spare = !own.theirs && !!own.uid && !!mayHave?.length;
+      spare = keepBeside(x, own, drafts);
     if (x.c.draftUid && own.uid !== x.c.draftUid && drafts?.has(x.c.draftUid)) {
       void B.deleteDraft?.(x.c.draftUid)?.catch(() => {}); // a save on its way at the quit landed, its delete of the copy before didn't
     }

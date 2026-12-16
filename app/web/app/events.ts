@@ -603,8 +603,8 @@ function onKey(e: KeyboardEvent) {
       e.preventDefault();
       if (S.screen === 'compose') {
         leaveCompose();
-      } else if (!S.composer.text.trim()) {
-        ACTIONS.discard();
+      } else if (!S.composer.text.trim() && !S.composer.asIs) {
+        ACTIONS.discard(); // an empty reply being written goes; a copy opened from Drafts and left as it was stays there
       } else {
         tgt.blur?.();
       }

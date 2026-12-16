@@ -86,6 +86,9 @@ export interface Composer {
   draftUid?: number | null;
   /** opened from Drafts and not changed since: that copy is as it is, so nothing saves or keeps this */
   asIs?: boolean;
+  /** the uid of another app's copy in Drafts it was opened from: no save writes over it (dude's go beside), but a send or
+   * a throw-away takes it out, as it does dude's */
+  theirCopy?: number;
   /** its last save to Drafts failed: Drafts lacks its last words */
   unsaved?: boolean;
   /** the Message-IDs of its saves since the last whose uid came back: a start after a quit knows their copies by them */

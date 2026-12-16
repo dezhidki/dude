@@ -111,6 +111,14 @@ export function ownCopy(c: Held, drafts: Set<unknown> | null, copies: Copy[] = [
   };
 }
 
+/** At the start, a kept mail some of whose files didn't fit: its copy in Drafts isn't replaced by a save without them,
+ * but stays beside it (the mail goes on under a new key), if that copy is there still and may have some. Dude's last
+ * copy has those its save carried (saved); one a save on its way at the quit made may have any. own: ownCopy's */
+export function keepBeside(x: Kept<Held>, own: { uid?: number; theirs: boolean }, drafts: Set<unknown> | null) {
+  const mayHave = own.uid === x.c.draftUid ? x.saved : [...(x.lost || []), ...(x.saved || [])];
+  return !own.theirs && !!own.uid && (!drafts || drafts.has(own.uid)) && !!mayHave?.length;
+}
+
 /** what the start says of the mails that came back: the most pressing reason, how many, and files left out */
 export function keptSaid(back: Kept<unknown>[]) {
   const top = [...back].sort((a, b) => rank(b) - rank(a))[0]?.why,
