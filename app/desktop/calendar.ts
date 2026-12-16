@@ -65,7 +65,7 @@ export async function events(acct: Acct, from: number, to: number): Promise<CalE
         organizer: (e.organizer && (e.organizer.displayName || e.organizer.email)) || '',
         server: true,
         ...(e.recurringEventId ? { series: e.recurringEventId } : {}),
-        isMeeting: (e.attendees || []).length > 0,
+        isMeeting: (e.attendees || []).length > 0 || !!(e.organizer && !e.organizer.self), // someone else's: theirs, guests or none
         isOrganizer: !e.organizer || !!e.organizer.self,
         response: (() => {
           const me = (e.attendees || []).find((a) => a.self);

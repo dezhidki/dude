@@ -39,7 +39,7 @@ export interface GEvent {
 export interface GReply {
   id?: string;
   items?: GEvent[];
-  error?: { message?: string };
+  error?: { message?: string; errors?: { reason?: string }[] };
 }
 
 export const transp = (ev: { showAs?: ShowAs }) =>
@@ -172,16 +172,18 @@ export function parseRrule(lines: string[]): Repeat | null {
 }
 
 // Every Google calendar call. soft: a refusal other than the sign-in's is null (the event isn't there). A delete of
-// an event already gone (410) is done; any other call on one throws.
+// an event already gone (410) is done; any other call on one throws. The sign-in is refused by a 401, or a 403 for a
+// token without the calendar's scope; any other 403 (a change only the organiser may make, a rate limit) is the
+// calendar's own no.
 export async function gfetch(acct: Acct, url: string, opts: RequestInit = {}, soft = false): Promise<unknown> {
   const r = await fetch(url, {
     ...opts,
     headers: { Authorization: `Bearer ${await freshToken(acct)}`, 'Content-Type': 'application/json' },
   });
-  if (r.status === 401 || r.status === 403) {
+  const j = (await r.json().catch(() => ({}))) as GReply; // a 204 has no body: {}
+  if (r.status === 401 || (r.status === 403 && j.error?.errors?.some((e) => e.reason === 'insufficientPermissions'))) {
     throw refused('calendar sign-in refused');
   }
-  const j = (await r.json().catch(() => ({}))) as GReply; // a 204 has no body: {}
   if (!r.ok && soft) {
     return null;
   }

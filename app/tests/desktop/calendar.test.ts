@@ -177,6 +177,36 @@ assert.ok(call.url.endsWith('/a%2Fb?sendUpdates=all'), call.url);
   await assert.rejects(respond(goog, { gid: 'e' }, 'yes'), { message: 'calendar: 410' });
   globalThis.fetch = f;
 }
+// B10: a Google event someone else organised is theirs, guests or none: the window opens it to answer, not to change.
+// Google's 403 for a change only the organiser may make is the calendar's no, not a refused sign-in; a token without
+// the calendar's scope still is one
+{
+  const f = globalThis.fetch;
+  let res = { body: '', status: 200 };
+  globalThis.fetch = (async () => new Response(res.body, { status: res.status })) as typeof fetch;
+  res = {
+    body: '{"items":[{"id":"o","organizer":{"email":"maya@example.edu"},"start":{"dateTime":"2026-11-18T10:00:00Z"},"end":{"dateTime":"2026-11-18T11:00:00Z"}},{"id":"m","organizer":{"email":"me@example.edu","self":true},"start":{"dateTime":"2026-11-18T12:00:00Z"},"end":{"dateTime":"2026-11-18T13:00:00Z"}}]}',
+    status: 200,
+  };
+  const [o, m] = await events(goog, s0, e0);
+  assert.deepStrictEqual([o.isMeeting, o.isOrganizer], [true, false]);
+  assert.deepStrictEqual([m.isMeeting, m.isOrganizer], [false, true]);
+  res = {
+    body: '{"error":{"errors":[{"domain":"calendar","reason":"forbiddenForNonOrganizer","message":"Shared properties can only be changed by the organizer of the event."}],"code":403,"message":"Shared properties can only be changed by the organizer of the event."}}',
+    status: 403,
+  };
+  await assert.rejects(update(goog, 'o', day), (e: Error & { authenticationFailed?: boolean }) => {
+    assert.strictEqual(e.message, 'calendar: Shared properties can only be changed by the organizer of the event.');
+    assert.ok(!e.authenticationFailed);
+    return true;
+  });
+  res = {
+    body: '{"error":{"code":403,"message":"Request had insufficient authentication scopes.","errors":[{"message":"Insufficient Permission","domain":"global","reason":"insufficientPermissions"}],"status":"PERMISSION_DENIED"}}',
+    status: 403,
+  };
+  await assert.rejects(update(goog, 'o', day), { message: 'calendar sign-in refused', authenticationFailed: true });
+  globalThis.fetch = f;
+}
 // rooms: parsed from both replies; listed in parallel, deduplicated, sorted, kept a day in memory and on disk
 assert.deepStrictEqual(
   parseRooms(
