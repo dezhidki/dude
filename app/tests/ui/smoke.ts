@@ -3960,6 +3960,23 @@ const STEPS: [string, string, string?, number?][] = [
     'saving answered',
     `__held.forEach((f) => f()); __B.calUpdate = __upd0; return __until(() => __S.cal.days.size && !__S.cal.loading.size && [...document.querySelectorAll('.cal-ev')].some((c) => c.textContent.includes('Lunch with Jun') && /15[:.]00/.test(c.textContent)), 2000)`,
   ],
+  // AK14: a week's load asked before a save's answer, and landing after it, is dropped: the week shows the times just
+  // saved, not the ones the load found before
+  [
+    'saving late open',
+    `window.__ev0 = __B.calEvents; window.__evHeld = []; window.__evOpen = false; __B.calEvents = (...a) => { const p = __ev0.apply(__B, a); return __evOpen ? p : new Promise((r) => __evHeld.push(() => r(p))); }; window.__held = []; window.__answered = false; __B.calUpdate = (...a) => new Promise((r) => __held.push(() => r(__upd0.apply(__B, a).finally(() => (__answered = true))))); __ev_click('Lunch with Jun')`,
+    '[data-e="when"]',
+    300,
+  ],
+  [
+    'saving late save',
+    `__type('[data-e="when"]', 'in 7 days 15-16'); __key('Enter', { ctrlKey: true }); return __until(() => !__S.eventForm && __held.length === 1 && __evHeld.length > 0)`,
+  ],
+  [
+    'saving late lands',
+    `__evOpen = true; __held.forEach((f) => f()); return __until(() => __answered).then(() => new Promise((r) => setTimeout(r, 100))).then(() => { __evHeld.forEach((f) => f()); __B.calEvents = __ev0; __B.calUpdate = __upd0; return __until(() => __S.cal.days.size && !__S.cal.loading.size && [...document.querySelectorAll('.cal-ev')].some((c) => c.textContent.includes('Lunch with Jun') && /15[:.]00/.test(c.textContent)), 2000); })`,
+  ],
+  ['saving late back', `__run('today'); return __until(() => document.querySelector('.wk-dh.today'))`],
   // C12: mail on one date of a series is on every date, and in Edit Series, kept by the series: it stays when dude
   // moves the series (each date's id changes). Mail kept on single dates before goes onto the series once
   [

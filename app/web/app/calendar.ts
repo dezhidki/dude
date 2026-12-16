@@ -62,6 +62,9 @@ export function ensureCalDay(force?: boolean) {
     : ensureCalRange(S.calDay, 1, force);
 }
 
+/** a reload's number (reloadCal): a load asked before it never lands */
+let calGen = 0;
+
 async function ensureCalRange(from: number, n: number, force?: boolean) {
   const st = await calStatus();
   if (!st?.connected) {
@@ -80,12 +83,16 @@ async function ensureCalRange(from: number, n: number, force?: boolean) {
       S.cal.loading = plus(S.cal.loading, dayKey(t));
     }),
   );
+  const gen = calGen;
   let list: CalItem[] = [],
     failed: string | undefined;
   try {
     list = await B.calEvents(need[0] as number, dayEnd(need[need.length - 1] as number));
   } catch (e) {
     failed = String((e as Error).message || e);
+  }
+  if (gen !== calGen) {
+    return; // asked before a reload, which asked its days again: what it has may be from before a change
   }
   // an all-day event sits on local midnights, whatever zone the server counted its dates in; a change on its way shows
   const snapped = list
@@ -671,8 +678,10 @@ export const deleteEventSeries = () => deleteEvent(true);
 
 /** the calendar asked again: every day shown is dropped and loads anew */
 function reloadCal() {
+  calGen++;
   change(() => {
     S.cal.days = new Map();
+    S.cal.loading = new Set(); // asked again, not skipped as on their way
   });
   void ensureCalDay(true);
 }
