@@ -180,6 +180,14 @@ export class Vault {
       return text;
     } catch {
       if (this.ring.available) {
+        try {
+          const back = this.ring.decrypt(fs.readFileSync(unread)); // its key went back to the set-aside file's: swap them
+          fs.renameSync(this.file, `${unread}.swap`);
+          fs.renameSync(unread, this.file);
+          fs.renameSync(`${unread}.swap`, unread);
+          this.settle(back);
+          return back;
+        } catch {}
         this.setAside(); // a keyring that answers with another key: it never reads here, and a new sign-in saves
         this.aside = true;
       } else {
@@ -203,6 +211,9 @@ export class Vault {
   save(text: string): void {
     const how = this.how();
     if (how) {
+      if (text === '[]' && this.kind) {
+        fs.rmSync(`${this.file}.unread`, { force: true }); // the last account signed out: the set-aside one too
+      }
       this.kind = write(this.file, text, how, this.ring, this.lk);
     }
   }
@@ -238,7 +249,7 @@ export class Vault {
 
   /** a forgotten passphrase: the sign-in goes, and the start asks again */
   forget(): void {
-    for (const f of [this.file, this.picks]) {
+    for (const f of [this.file, `${this.file}.unread`, this.picks]) {
       fs.rmSync(f, { force: true });
     }
     Object.assign(this, { picked: null, kind: null, lk: undefined, lost: false });

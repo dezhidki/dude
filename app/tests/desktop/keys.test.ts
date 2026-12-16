@@ -216,6 +216,25 @@ assert.strictEqual(v.status().lost, true);
 await v.choose('plain', '[]');
 assert.strictEqual(fs.readFileSync(unread, 'utf8'), ringFile);
 assert.ok(!fs.existsSync(file));
+// AK3: then a sign-in, and a sign-out of the last account, ends the sign-in set aside too: no start brings it back
+v.save(TOKENS.replace('rt-', 'rt5-'));
+up = true;
+assert.strictEqual(fresh().text, TOKENS.replace('rt-', 'rt5-'));
+fresh().v.save('[]');
+assert.deepStrictEqual([fresh().text, fs.existsSync(unread)], [null, false]);
+// and so does forgot.
+fs.writeFileSync(file, TOKENS);
+fs.writeFileSync(unread, ringFile);
+fresh().v.forget();
+assert.deepStrictEqual([fresh().text, fs.existsSync(unread)], [null, false]);
+// a keyring whose key went back to the one the set-aside file was written with: that file opens, and the other is set
+// aside in its place, not lost
+fs.writeFileSync(file, ringFile);
+fs.writeFileSync(unread, other.encrypt(TOKENS.replace('rt-', 'rt6-')));
+v = new Vault(file, other, true);
+assert.deepStrictEqual([v.open(), v.status().aside], [TOKENS.replace('rt-', 'rt6-'), false]);
+assert.strictEqual(fs.readFileSync(unread, 'utf8'), ringFile);
+assert.deepStrictEqual(fs.readdirSync(dir).sort(), ['accounts.json', 'accounts.json.unread']); // no copy left
 
 // Chromium's own pick stays on KDE, and the bus is not asked there; elsewhere a keyring on the bus is asked for by name:
 // the Secret Service running or started on demand, KDE's wallet only running (AJ9: one merely installed opens its own
