@@ -116,9 +116,10 @@ function words(s: string): string[] {
 // From must be one line holding one plain address, the address the window gets. mailparser tidies a second line, a
 // list, a comment or a route down to one address, and decodes an encoded word or punycode in it (bob@xn--x-.com is
 // bob@x.com to the window), and the server's sender check may have read another one. A name that holds any other
-// address ("Bob <bob@x.com>" <evil@…>, even beside the sender's own) shows that one; a full-width ＠ counts, a handle
-// (@bob) or a host with no dot (ops@prod) doesn't. Such a mail never counts for "always from". Each pattern stops at a
-// character the one before it can't take, so a long line is read once.
+// address ("Bob <bob@x.com>" <evil@…>, even beside the sender's own) shows that one; a full-width ＠ counts, and so
+// does any host but one plain word (a dot at its end, a look-alike dot), while a handle (@bob) or a one-word host
+// (ops@prod) doesn't. Such a mail never counts for "always from". Each pattern stops at a character the one before it
+// can't take, so a long line is read once.
 function oddFrom(p: ParsedMail): boolean {
   const [one, more] = p.headerLines.filter((h) => h.key === 'from');
   const v =
@@ -134,7 +135,9 @@ function oddFrom(p: ParsedMail): boolean {
     !/^[^\s"<>@(),;:\\[\]]+@[^\s"<>@(),;:\\[\]]+$/.test(a) ||
     a.toLowerCase() !== address ||
     (p.from?.value || []).some((x) =>
-      words(x.name.normalize('NFKC')).some((w) => /^[^@]+@[^@.]+(?:\.[^@.]+)+$/.test(w) && w.toLowerCase() !== address),
+      words(x.name.normalize('NFKC')).some(
+        (w) => /^[^@]+@(?![\p{L}\p{M}0-9-]+$).+$/u.test(w) && w.replace(/\.$/, '').toLowerCase() !== address,
+      ),
     )
   );
 }
@@ -146,7 +149,7 @@ function fromsOf(p: ParsedMail): string[] {
   const raw = words(
     [
       ...p.headerLines.filter((h) => h.key === 'from').map((h) => asSent(h.line)),
-      ...(p.from?.value || []).map((a) => a.name),
+      ...(p.from?.value || []).map((a) => a.name.normalize('NFKC')),
     ].join(' '),
   );
   const seen = new Set<string>();

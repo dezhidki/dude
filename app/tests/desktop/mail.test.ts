@@ -545,6 +545,17 @@ const froms = [
   ['From: "Bob (@bobsmith)" <bob@x.com>', false],
   ['From: "ops@prod alerts" <alerts@acme.example>', false],
   ['From: "\'Bob Smith\' via golang-nuts" <golang-nuts@googlegroups.com>', false],
+  // AK4: an address in a name with a dot at its end, a look-alike dot or a second @ shows another one too; a name that
+  // is no address (a host of one word, an @ with spaces round it) or the sender's own with a dot at its end doesn't
+  ['From: "PayPal <service@paypal.com.>" <evil@attacker.example>', true],
+  ['From: "PayPal <service@paypal\u0660com>" <evil@attacker.example>', true],
+  ['From: "service@paypal\u3002com" <evil@attacker.example>', true],
+  ['From: "service@@paypal.com" <evil@attacker.example>', true],
+  ['From: "bob@x.com." <bob@x.com>', false],
+  ['From: "ops@prod-eu alerts" <alerts@acme.example>', false],
+  ['From: "\u7530\u4e2d\uff20\u55b6\u696d\u90e8" <tanaka@acme.example>', false],
+  ['From: "Team @ Acme" <team@acme.example>', false],
+  ['From: "service\ufe6bpaypal.com" <evil@attacker.example>', true], // a small @ (AK6)
 ] as const;
 reset();
 for (const [i, [from]] of froms.entries()) {
@@ -585,6 +596,17 @@ assert.deepStrictEqual(shown(`From: "'bob@x.com' via golang-nuts" <golang-nuts@g
   'golang-nuts@googlegroups.com',
   'bob@x.com', // no quotes round it
 ]);
+assert.deepStrictEqual(shown('From: "PayPal <service@paypal.com.>" <evil@attacker.example>'), [
+  'evil@attacker.example',
+  'service@paypal.com.',
+]);
+// AK6: a full-width or small @ in a name shows its address, as it reads, so the window says odd from.
+for (const at of ['\uff20', '\ufe6b']) {
+  assert.deepStrictEqual(shown(`From: "service${at}paypal.com" <evil@attacker.example>`), [
+    'evil@attacker.example',
+    'service@paypal.com',
+  ]);
+}
 assert.deepStrictEqual(shown('From: =?UTF-8?B?Ym9iQHguY29tLCBldmlsQGF0dGFja2VyLmV4YW1wbGU=?='), [
   'bob@x.com',
   'evil@attacker.example',
