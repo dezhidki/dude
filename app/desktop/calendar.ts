@@ -188,8 +188,11 @@ export async function respond(acct: Acct, inv: Invite, answer: Answer): Promise<
     maybe: ['tentative', 'TentativelyAcceptItem'],
     no: ['declined', 'DeclineItem'],
   }[answer];
-  if (!word || !inv || !(inv.uid || inv.ews || inv.gid)) {
+  if (!word || !inv) {
     throw new Error('bad answer');
+  }
+  if (!(inv.uid || inv.ews || inv.gid)) {
+    return null; // nothing to find it by
   }
   if (acct.provider === 'google') {
     const j = (await gfetch(

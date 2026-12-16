@@ -14,7 +14,7 @@ import {
   Tray,
 } from 'electron';
 import type { Mail, Msg, Note } from '../web/api.ts';
-import { isAuthError, tryAgain } from './auth-errors.ts';
+import { calendarSaidNo, isAuthError, tryAgain } from './auth-errors.ts';
 import * as calendar from './calendar.ts';
 import { download } from './files.ts';
 import { busNames, keyringFor, Vault } from './keys.ts';
@@ -286,7 +286,8 @@ const handlers = {
   calUpdateSeries: async (id, ev) => calendarCall((a) => calendar.update(a, id, ev, true)),
   calDeleteSeries: async (id) => calendarCall((a) => calendar.remove(a, id, true)),
   meeting: async (id) => calendarCall((a) => calendar.meeting(a, id)),
-  // Answering an invitation: in your calendar when it's connected (so it's marked there too), else by mail.
+  // Answering an invitation: in your calendar when it's connected (so it's marked there too), else by mail. By mail
+  // only when the calendar said no: an answer lost on a dropped line may have been taken, and the organiser hears once.
   rsvp: async (inv, answer, fromName) => {
     const a = active();
     let calErr = null;
@@ -296,6 +297,9 @@ const handlers = {
           return { via: 'calendar' };
         }
       } catch (e) {
+        if (!calendarSaidNo(e)) {
+          throw e;
+        }
         calErr = e;
         logError('rsvp via calendar', e);
       }

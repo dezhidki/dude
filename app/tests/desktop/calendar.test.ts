@@ -175,6 +175,9 @@ assert.ok(call.url.endsWith('/a%2Fb?sendUpdates=all'), call.url);
   assert.deepStrictEqual(await remove(goog, 'e'), { ok: true });
   st = [200, 410];
   await assert.rejects(respond(goog, { gid: 'e' }, 'yes'), { message: 'calendar: 410' });
+  // an invitation with nothing to find it by isn't in the calendar: null, so main.ts answers by mail (a throw now
+  // answers by mail only when it is the calendar's no)
+  assert.strictEqual(await respond(goog, { title: 'x' }, 'yes'), null);
   globalThis.fetch = f;
 }
 // B10: a Google event someone else organised is theirs, guests or none: the window opens it to answer, not to change.
