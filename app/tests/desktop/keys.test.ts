@@ -4,6 +4,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { type Keyring, keyringFor, Vault } from '../../desktop/keys.ts';
+import type { Store } from '../../web/api.ts';
 
 const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'dude-keys-')),
   file = path.join(dir, 'accounts.json'),
@@ -91,6 +92,17 @@ await assert.rejects(fresh().v.unlock('correct horse'), /wrong passphrase/);
 fs.writeFileSync(file, JSON.stringify(s).slice(0, 40));
 await assert.rejects(fresh().v.unlock('correct horse'), /^Error: sign-in file broken\. forgot: sign in again\.$/);
 fs.writeFileSync(file, JSON.stringify(s));
+
+// AJ19: no account left (the last signed out) is no file: no start asks a passphrase to open nothing
+({ v } = fresh());
+await v.unlock('correct horse');
+v.save('[]');
+assert.ok(!fs.existsSync(file));
+v.save(TOKENS); // signed in again in the same run: under the passphrase
+assert.ok(!raw().includes('rt-'));
+// AJ18: a way to keep it that isn't one is refused, not written as plain text
+await assert.rejects(v.choose('x' as Store, TOKENS), /no such way/);
+assert.ok(!raw().includes('rt-'));
 
 // forgot: the sign-in goes, and the start asks again
 ({ v } = fresh());
@@ -200,7 +212,7 @@ up = false;
 assert.strictEqual(v.status().lost, true);
 await v.choose('plain', '[]');
 assert.strictEqual(fs.readFileSync(unread, 'utf8'), ringFile);
-assert.strictEqual(raw(), '[]');
+assert.ok(!fs.existsSync(file));
 
 // Chromium's own pick stays on KDE, and the bus is not asked there; elsewhere a keyring on the bus is asked for by name:
 // the Secret Service running or started on demand, KDE's wallet only running (AJ9: one merely installed opens its own

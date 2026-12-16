@@ -108,14 +108,19 @@ function decode(raw: Buffer, ring: Keyring, lk?: Lock): string {
 }
 
 /** text kept the way picked; it goes in only once it reads back the same, so a file that doesn't never replaces one that
- * does */
-function write(file: string, text: string, how: Store, ring: Keyring, lk?: Lock): void {
+ * does. No account is no file: no start asks a passphrase, or a keyring, to open nothing. The file's kind after */
+function write(file: string, text: string, how: Store, ring: Keyring, lk?: Lock): Store | null {
+  if (text === '[]') {
+    fs.rmSync(file, { force: true });
+    return null;
+  }
   const raw = how === 'keyring' ? ring.encrypt(text) : how === 'passphrase' && lk ? seal(text, lk) : Buffer.from(text);
   writeFile(file, raw, (tmp) => {
     if (decode(fs.readFileSync(tmp), ring, lk) !== text) {
       throw new Error('the new sign-in file reads back wrong');
     }
   });
+  return how;
 }
 
 export class Vault {
@@ -197,8 +202,7 @@ export class Vault {
   save(text: string): void {
     const how = this.how();
     if (how) {
-      write(this.file, text, how, this.ring, this.lk);
-      this.kind = how;
+      this.kind = write(this.file, text, how, this.ring, this.lk);
     }
   }
 
@@ -206,6 +210,9 @@ export class Vault {
   async choose(store: Store, text: string, pass = ''): Promise<void> {
     if (this.kind === 'passphrase' && !this.lk) {
       throw new Error('locked');
+    }
+    if (!['keyring', 'passphrase', 'plain'].includes(store)) {
+      throw new Error('no such way to keep it'); // the window asks, and isn't trusted
     }
     if (store === 'keyring' && !this.ring.available) {
       throw new Error('no keyring');
@@ -217,9 +224,9 @@ export class Vault {
     if (this.lost) {
       this.setAside(); // the keyring's, late this start: kept for when it answers
     }
-    write(this.file, text, store, this.ring, lk);
+    const kind = write(this.file, text, store, this.ring, lk);
     writeJson(this.picks, { store });
-    Object.assign(this, { picked: store, kind: store, lk, lost: false });
+    Object.assign(this, { picked: store, kind, lk, lost: false });
   }
 
   /** a forgotten passphrase: the sign-in goes, and the start asks again */
@@ -266,8 +273,7 @@ export class Vault {
     const how = this.how();
     if (how && how !== this.kind) {
       try {
-        write(this.file, text, how, this.ring, this.lk);
-        this.kind = how;
+        this.kind = write(this.file, text, how, this.ring, this.lk);
       } catch {}
     }
   }
