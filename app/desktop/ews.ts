@@ -26,7 +26,7 @@ export const x = (s: string | null | undefined) =>
     (c) => (({ '<': '&lt;', '>': '&gt;', '&': '&amp;', "'": '&apos;', '"': '&quot;' }) as Record<string, string>)[c],
   );
 
-const unx = (s: string | undefined) => he.decode(String(s || '')).replace(/\r/g, '');
+export const unx = (s: string | undefined) => he.decode(String(s || '')).replace(/\r/g, '');
 
 const offsetAt = (t: number) => -new Date(t).getTimezoneOffset(); // minutes east of UTC
 

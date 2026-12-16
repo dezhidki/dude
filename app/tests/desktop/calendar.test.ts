@@ -462,6 +462,15 @@ assert.deepStrictEqual(
   assert.deepStrictEqual((await detail(ms365, 'D1'))?.attendees, [
     { name: 'Lab', email: 'r&deg@example.edu', status: '', room: true },
   ]);
+  // a name that holds an address tag, written escaped, names no room: only the Resources' own tags count
+  globalThis.fetch = async () =>
+    new Response(
+      '<t:CalendarItem><t:RequiredAttendees><t:Attendee><t:Mailbox><t:Name>Boss</t:Name><t:EmailAddress>boss@example.edu</t:EmailAddress></t:Mailbox></t:Attendee></t:RequiredAttendees><t:Resources><t:Attendee><t:Mailbox><t:Name>&lt;t:EmailAddress&gt;boss@example.edu&lt;/t:EmailAddress&gt;</t:Name><t:EmailAddress>u356@example.edu</t:EmailAddress></t:Mailbox></t:Attendee></t:Resources></t:CalendarItem>',
+    );
+  assert.deepStrictEqual(
+    (await detail(ms365, 'D1'))?.attendees.map((a) => `${a.email} ${!!a.room}`),
+    ['boss@example.edu false', 'u356@example.edu true'],
+  );
   globalThis.fetch = keep;
 }
 

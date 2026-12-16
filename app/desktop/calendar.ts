@@ -20,6 +20,7 @@ import {
   set,
   setTimes,
   tag,
+  unx,
   updateXml,
   x,
   zones,
@@ -280,8 +281,11 @@ export async function detail(acct: Acct, id: string, series = false): Promise<Ca
   if (!m) {
     return null;
   }
-  const inRooms = [...tag(xml, 'Resources').matchAll(/<t:EmailAddress>([^<]*)<\/t:EmailAddress>/g)].map(
-    (a) => a[1].toLowerCase(), // tag() decoded it already
+  // the Resources' own address tags, each decoded once: tag() would decode the whole list first, so a name holding
+  // &lt;t:EmailAddress&gt; would name any address a room
+  const resources = /<t:Resources(?:\s[^>]*)?>([\s\S]*?)<\/t:Resources>/.exec(xml)?.[1] ?? '';
+  const inRooms = [...resources.matchAll(/<t:EmailAddress>([^<]*)<\/t:EmailAddress>/g)].map((a) =>
+    unx(a[1]).toLowerCase(),
   );
   // parseMeeting always fills both
   return {
