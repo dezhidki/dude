@@ -119,6 +119,14 @@ r.prepare("UPDATE meta SET v='0' WHERE k='schema'").run();
 r.close();
 fd = new SearchDb(file);
 assert.deepStrictEqual(fd.uids('INBOX'), []);
+// a file of schema 2 is read again from the start: its mail kept raw &rsquo; and an attached mail's inner.pdf chip
+fd.put([row('INBOX', 1, 'Old', 'old words')]);
+fd.close();
+const r2 = new DatabaseSync(file);
+r2.prepare("UPDATE meta SET v='2' WHERE k='schema'").run();
+r2.close();
+fd = new SearchDb(file);
+assert.deepStrictEqual(fd.uids('INBOX'), []);
 fd.put([row('INBOX', 2, 'New', 'new words')]);
 assert.deepStrictEqual(fd.uids('INBOX'), [2]);
 fd.close();

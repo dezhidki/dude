@@ -21,7 +21,9 @@ interface FolderState {
   total: number;
 }
 
-const SCHEMA = 2;
+// a file of another schema is read again from the start. 3: an older index kept raw &rsquo; (decoded since da46af7),
+// and listed an attached mail's inner.pdf, which won't open (one file since 261477e)
+const SCHEMA = 3;
 
 export const dbFile = (dir: string, email: string) => accountFile(dir, email, '.db');
 
