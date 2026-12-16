@@ -41,6 +41,8 @@ const msg = (
 
 class FakeImap {
   static made = 0;
+  static holds: Promise<void>[] = []; // a connect takes the next one, and lands when it does
+  out = false;
   declare box: string;
   declare mailbox: { uidValidity: bigint; exists: number };
   usable = true;
@@ -51,8 +53,12 @@ class FakeImap {
   on(ev: string, f: () => void) {
     this.h[ev] = f;
   }
-  async connect() {}
-  async logout() {}
+  async connect() {
+    await FakeImap.holds.shift();
+  }
+  async logout() {
+    this.out = true;
+  }
   async list() {
     const use: Record<string, string> = { Archive: '\\Archive', Sent: '\\Sent', '[Gmail]/All Mail': '\\All' };
     return Object.keys(boxes).map((path) => ({ path, delimiter: '/', specialUse: use[path], flags: new Set() }));
@@ -293,7 +299,8 @@ assert.deepStrictEqual(searched, [['[Gmail]/All Mail', { gmraw: 'from:maya has:a
 // stayed open, never logged out, until quit (one per race; Gmail allows 15)
 {
   const imap = await import('../../desktop/imap.ts');
-  const acct = { email: 'race@example.edu', provider: 'microsoft' } as Acct;
+  const acct = { email: 'race@example.edu', provider: 'microsoft' } as Acct,
+    acct2 = { email: 'sleep@example.edu', provider: 'microsoft' } as Acct;
   const was = FakeImap.made;
   const [a, b] = await Promise.all([imap.connect(acct), imap.connect(acct)]);
   assert.strictEqual(FakeImap.made - was, 1);
@@ -304,6 +311,21 @@ assert.deepStrictEqual(searched, [['[Gmail]/All Mail', { gmraw: 'from:maya has:a
   (a.client as unknown as FakeImap).h.close?.();
   assert.strictEqual(await imap.connect(acct), c);
   assert.strictEqual(FakeImap.made - was, 2);
+  // AJ12: forgotten while a connect is under way (a sign-out, a wake from sleep): a call after that opens afresh, not
+  // joining it, and the old one, when it lands, is logged out, not pooled
+  let land!: () => void;
+  FakeImap.holds.push(new Promise((r) => (land = r)));
+  const before = imap.connect(acct2);
+  imap.forget(acct2.email);
+  const after = await Promise.race([
+    imap.connect(acct2),
+    new Promise<never>((_, no) => setTimeout(() => no(new Error('joined the connect under way')), 500)),
+  ]);
+  land();
+  const old = await before;
+  assert.notStrictEqual(after, old);
+  assert.ok((old.client as unknown as FakeImap).out, 'the forgotten connect stays open');
+  assert.strictEqual(await imap.connect(acct2), after);
 }
 
 // a new folder: `a/b` is made in parts, the server joins them

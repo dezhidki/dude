@@ -61,7 +61,17 @@ export function connect(acct: Acct): Promise<Conn> {
   }
   let p = opening.get(acct.email);
   if (!p) {
-    p = open(acct).finally(() => opening.delete(acct.email));
+    const mine: Promise<Conn> = open(acct)
+      .then((e) => {
+        if (opening.get(acct.email) === mine) {
+          clients.set(acct.email, e);
+        } else {
+          e.client.logout().catch(() => {}); // forgotten meanwhile (a sign-out, a wake from sleep): not pooled
+        }
+        return e;
+      })
+      .finally(() => opening.get(acct.email) === mine && opening.delete(acct.email));
+    p = mine;
     opening.set(acct.email, p);
   }
   return p;
@@ -82,9 +92,7 @@ async function open(acct: Acct): Promise<Conn> {
   if (!list.some((f) => f.path === paths.done)) {
     await client.mailboxCreate(paths.done).catch(() => {});
   }
-  const entry = { client, folders: paths, gmail };
-  clients.set(acct.email, entry);
-  return entry;
+  return { client, folders: paths, gmail };
 }
 
 // A separate short-lived connection, so background reading never queues behind what you're doing.
@@ -126,10 +134,12 @@ export const addr = (a: MessageAddressObject[] | undefined) =>
 /** The special folders by role, for the indexer. */
 export const roles = async (acct: Acct): Promise<Folders> => (await connect(acct)).folders;
 
+/** the account's connection goes, and a connect under way is not pooled when it lands */
 export function forget(email: string): void {
   const c = clients.get(email);
   if (c) {
     c.client.logout().catch(() => {});
   }
   clients.delete(email);
+  opening.delete(email);
 }
