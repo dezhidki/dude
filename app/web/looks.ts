@@ -28,9 +28,12 @@ function ask<T>(a: Ask): Promise<T | null> {
       done(null);
       worker?.terminate();
       worker = null;
-      if (jobs.size) {
-        start();
-      }
+      // one new worker after every job that ran out at this moment, not one per job: each would kill the last
+      setTimeout(() => {
+        if (!worker && jobs.size) {
+          start();
+        }
+      });
     }, DEADLINE);
     jobs.set(id, {
       ask: a,

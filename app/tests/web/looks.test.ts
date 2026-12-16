@@ -74,17 +74,24 @@ const held = [];
 globalThis.postMessage = (m, o) => parentPort.postMessage(m, o?.transfer);
 parentPort.on('message', (data) => (globalThis.onmessage ? globalThis.onmessage({ data }) : held.push(data)));
 import(${JSON.stringify(new URL('../../web/looks-worker.ts', import.meta.url).href)}).then(() => {
+  parentPort.postMessage('up');
   for (const data of held) globalThis.onmessage({ data });
 });`;
-let started = 0;
+let started = 0,
+  up = () => {};
+const first = new Promise<void>((done) => {
+  up = done;
+}); // the first worker loaded: in node that takes 0.1 s to seconds on a busy machine (the app's bundle loads in 80 ms)
+const posted: [number, unknown][] = []; // [which worker, what was asked]
 globalThis.Worker = class {
   w = new NodeWorker(boot, { eval: true });
   onmessage: ((e: { data: unknown }) => void) | null = null;
+  n = ++started;
   constructor() {
-    started++;
-    this.w.on('message', (data) => this.onmessage?.({ data }));
+    this.w.on('message', (data) => (data === 'up' ? up() : this.onmessage?.({ data })));
   }
   postMessage(m: unknown) {
+    posted.push([this.n, (m as { ask: unknown }).ask]);
     this.w.postMessage(m);
   }
   terminate() {
@@ -92,6 +99,7 @@ globalThis.Worker = class {
   }
 } as unknown as typeof Worker;
 const { html, marks } = await import('../../web/looks.ts');
+await first;
 
 assert.strictEqual(await html('a **b**'), toHtml('a **b**'));
 assert.ok(((await marks('**b**')) as Marks).cls.includes('md-strong'));
@@ -117,12 +125,27 @@ const t0 = performance.now(),
     q(f('md', rep('>'))), // its quotes nested 5000 deep overflowed the stack
   ].map((s) => html(s).then((out) => [s, out, performance.now() - t0] as const)),
   box = marks(rep(']*')).then((out) => [']*', out, performance.now() - t0] as const), // the same in a box
-  later = new Promise((done) => setTimeout(() => done(html('a **b**')), 500));
+  later = new Promise<readonly [string | null, number]>((done) =>
+    setTimeout(() => {
+      const t = performance.now();
+      void html('a **b**').then((out) => done([out, performance.now() - t]));
+    }, 500),
+  );
 for (const [s, out, ms] of await Promise.all([...slow, box])) {
   assert.strictEqual(out, null, JSON.stringify(s.slice(0, 20)));
   assert.ok(ms < 1150, `${JSON.stringify(s.slice(0, 20))}: answered after ${Math.round(ms)} ms`);
 }
-assert.strictEqual(await later, toHtml('a **b**'));
+// the job asked meanwhile went to a new worker, with what was left of its own 1 s: answered there, or (that worker still
+// starting on a busy machine) null at its own deadline, never at the slow jobs'
+const [again, againMs] = await later;
+assert.ok(
+  again === toHtml('a **b**') || (again === null && againMs >= 995),
+  `answered ${again} after ${Math.round(againMs)} ms`,
+);
 assert.ok(started > 1, 'a slow job ended its worker');
+assert.ok(
+  posted.some(([n, a]) => n > 1 && (a as { html?: string }).html === 'a **b**'),
+  'not asked again of a new worker',
+);
 console.log('looks ok', started, 'workers');
 process.exit(0);

@@ -55,26 +55,40 @@ for (const [name, doc] of [
   ['html script + quoted', `<script>\n${rep('+', 7600)}\n</script>`.replace(/^/gm, '> ')],
   ['html onclick +', `x <a onclick="${rep('+')}">y</a>`],
 ]) {
-  let slowest = 0;
-  const parsed = (st: EditorState, what: string) => {
-    for (let t0 = performance.now(); performance.now() - t0 < 10e3; ) {
-      const t = performance.now(),
-        done = ensureSyntaxTree(st, st.doc.length, 1);
-      slowest = Math.max(slowest, performance.now() - t);
-      assert.ok(slowest < 100, `${name}, ${what}: a parse step of ${Math.round(slowest)} ms`);
-      if (done) {
-        return st;
+  const pin = () => {
+    let slowest = 0;
+    const parsed = (st: EditorState, what: string) => {
+      for (let t0 = performance.now(); performance.now() - t0 < 10e3; ) {
+        const t = performance.now(),
+          done = ensureSyntaxTree(st, st.doc.length, 1);
+        slowest = Math.max(slowest, performance.now() - t);
+        assert.ok(slowest < 100, `${name}, ${what}: a parse step of ${Math.round(slowest)} ms`);
+        if (done) {
+          return st;
+        }
+      }
+      assert.fail(`${name}, ${what}: not parsed in 10 s`);
+    };
+    let state = parsed(EditorState.create({ doc, extensions: setup }), 'open');
+    for (let i = 0; i < 20; i++) {
+      state = parsed(state.update({ changes: { from: (doc.length >> 1) + i, insert: 'x' } }).state, `key ${i}`);
+    }
+    parsed(state.update({ changes: { from: 0, to: state.doc.length, insert: `${doc}y` } }).state, 'setText');
+    const hi = parsed(EditorState.create({ doc: 'Hi,\n\n', extensions: setup }), 'open');
+    parsed(hi.update({ changes: { from: 5, insert: doc }, userEvent: 'input.paste' }).state, 'paste');
+  };
+  // up to 3 tries: npm test runs the files side by side, and other work can stall a step; a step slow in itself fails
+  // each time, at its first slow step
+  for (let k = 0; ; k++) {
+    try {
+      pin();
+      break;
+    } catch (e) {
+      if (k === 2) {
+        throw e;
       }
     }
-    assert.fail(`${name}, ${what}: not parsed in 10 s`);
-  };
-  let state = parsed(EditorState.create({ doc, extensions: setup }), 'open');
-  for (let i = 0; i < 20; i++) {
-    state = parsed(state.update({ changes: { from: (doc.length >> 1) + i, insert: 'x' } }).state, `key ${i}`);
   }
-  parsed(state.update({ changes: { from: 0, to: state.doc.length, insert: `${doc}y` } }).state, 'setText');
-  const hi = parsed(EditorState.create({ doc: 'Hi,\n\n', extensions: setup }), 'open');
-  parsed(hi.update({ changes: { from: 5, insert: doc }, userEvent: 'input.paste' }).state, 'paste');
 }
 // CR and CRLF from outside become \n
 assert.strictEqual(nl('a\r\nb\rc\n'), 'a\nb\nc\n');
