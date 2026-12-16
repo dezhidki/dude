@@ -25,7 +25,7 @@ import type {
 } from '../api.ts';
 import { DemoBackend } from '../demo.ts';
 import { errText } from '../errors.ts';
-import { esc, links } from '../markdown.ts';
+import { esc, links } from '../links.ts';
 import type { Hint } from '../search.ts';
 import type { Todo, TodoMail, TodoTask } from '../todos.ts';
 import { addDays, dayStart } from '../when.ts';

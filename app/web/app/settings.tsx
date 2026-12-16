@@ -1,7 +1,8 @@
 // ---------- settings ----------
 
-import { For } from 'solid-js';
-import { toHtml } from '../markdown.ts';
+import { createEffect, createSignal, For } from 'solid-js';
+import { esc } from '../links.ts';
+import { html } from '../looks.ts';
 import { setCalOpt } from './calendar.ts';
 import { tip } from './commands.ts';
 import { leaveCompose } from './compose.ts';
@@ -339,12 +340,21 @@ export const Settings = () => (
   </div>
 );
 
-// beside it: the signature as it will look
-export const SettingsPane = () => (
-  <aside class="pane contact-pane">
-    <div class="contact">
-      <div class="nm">looks like</div>
-      <div class="sigprev" innerHTML={toHtml(SET().signature)} />
-    </div>
-  </aside>
-);
+// beside it: the signature as it will look, its HTML from the looks worker (plain text if none comes in 1 s)
+export function SettingsPane() {
+  const [sig, setSig] = createSignal('');
+  createEffect(
+    () => SET().signature,
+    (s) => {
+      void html(s).then((h) => setSig(h ?? esc(s)));
+    },
+  );
+  return (
+    <aside class="pane contact-pane">
+      <div class="contact">
+        <div class="nm">looks like</div>
+        <div class="sigprev" innerHTML={sig()} />
+      </div>
+    </aside>
+  );
+}

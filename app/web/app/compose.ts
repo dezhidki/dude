@@ -4,7 +4,7 @@ import { onSettled } from 'solid-js';
 import type { Msg, OutFile } from '../api.ts';
 import { draftDelay, draftKeyOf } from '../draft.ts';
 import { edOf } from '../editor.ts';
-import { toHtml } from '../markdown.ts';
+import { html } from '../looks.ts';
 import { keptList, replyRecipients, rtaOf, rtaReplyTo } from '../reply.ts';
 import { parseWhen } from '../when.ts';
 import { targets } from './actions.ts';
@@ -15,6 +15,7 @@ import {
   type Conv,
   change,
   DAY,
+  era,
   fullDate,
   keyOf,
   layer,
@@ -226,7 +227,9 @@ export async function saveDraftNow(c: Composer | null) {
   }
   const key = c.draftKey || Math.random().toString(36).slice(2, 10),
     id = newMessageId(`draft.${key}.`),
-    files = (c.files || []).filter((f) => !f.loading);
+    files = (c.files || []).filter((f) => !f.loading),
+    out = outgoing(c),
+    at = era;
   change(() => {
     c.saving = true;
     c.savedAt = Date.now();
@@ -235,8 +238,13 @@ export async function saveDraftNow(c: Composer | null) {
     c.pendingIds = [...(c.pendingIds || []), id].slice(-10);
   });
   try {
+    const h = await out.html;
+    if (era !== at || c.sent || c.discarded) {
+      return; // sent, thrown away, or a quit or sign-out (keepForLater kept it) while its HTML came: no save starts
+    }
     const r = await B.saveDraft({
-      ...outgoing(c),
+      ...out,
+      html: h,
       files,
       fromName: S.account?.name || '',
       messageId: id,
@@ -548,17 +556,21 @@ function quoteText(mode: Composer['mode'], m: Msg) {
   );
 }
 
-// The mail as it goes out. A reply's quote is wrapped as Gmail wraps it, so mail apps fold it; your own > lines and a forward's part stay in view.
+// The mail as it goes out, read from c now. Its HTML comes a moment later from the looks worker (looks.ts), within 1 s:
+// with none by then it is '', and the mail goes as plain text. A reply's quote is wrapped as Gmail wraps it, so mail
+// apps fold it; your own > lines and a forward's part stay in view.
 export const outgoing = (c: Composer) => {
   const q = c.quote?.trim() ? `\n\n${c.quote}` : '', // the quote box as it is now: emptied, nothing
-    qh = q ? toHtml(q) : '';
+    wrap = c.mode !== 'forward';
   return {
     to: c.to,
     cc: c.cc || '',
     bcc: c.bcc || '',
     subject: c.subject,
     text: c.text + q,
-    html: toHtml(c.text) + (qh && c.mode !== 'forward' ? `<div class="gmail_quote">${qh}</div>` : qh),
+    html: Promise.all([html(c.text), q ? html(q) : '']).then(([th, qh]) =>
+      th === null || qh === null ? '' : th + (qh && wrap ? `<div class="gmail_quote">${qh}</div>` : qh),
+    ),
     replyTo: rtaReplyTo(c.rta, meAddr(), c.to, c.cc || '', c.bcc || '', c.list),
     inReplyTo: c.inReplyTo,
     references: c.references,

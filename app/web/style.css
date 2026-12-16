@@ -1592,6 +1592,52 @@ textarea {
 .cm-content::selection {
   background: rgba(110, 160, 230, 0.35);
 }
+/* a box's marks and code colours, from the looks worker (looks-worker.ts) */
+.md-em {
+  font-style: italic;
+}
+.md-strong {
+  font-weight: bold;
+}
+.md-h1 {
+  font-weight: bold;
+  font-size: 20px;
+}
+.md-h2 {
+  font-weight: bold;
+  font-size: 17px;
+}
+.md-mono {
+  font-family: var(--mono);
+}
+.md-link {
+  color: var(--link);
+}
+/* the marks and a link's URL: after .md-link, so a link's [ ] ( ) dim too */
+.md-dim {
+  color: var(--text-3);
+}
+.hl-kw {
+  color: var(--hl-kw);
+}
+.hl-str {
+  color: var(--hl-str);
+}
+.hl-num {
+  color: var(--hl-num);
+}
+.hl-com {
+  color: var(--hl-com);
+}
+.hl-fn {
+  color: var(--hl-fn);
+}
+.hl-type {
+  color: var(--hl-type);
+}
+.hl-tag {
+  color: var(--hl-tag);
+}
 
 /* ---------- Drafts inside a conversation and in the list ---------- */
 .dr {

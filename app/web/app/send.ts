@@ -76,6 +76,7 @@ export function sendComposer(done?: boolean) {
   const out = outgoing(c);
   const msg: OutMsg = {
     ...out,
+    html: '', // go() puts in its HTML
     files: c.files || [],
     messageId,
     fromName: S.account?.name || '',
@@ -103,10 +104,23 @@ export function sendComposer(done?: boolean) {
     date: Date.now(),
     subject: c.subject,
     text: out.text,
-    html: out.html,
+    html: '',
     references: [c.references, c.inReplyTo].filter(Boolean).join(' '),
     attachments: (c.files || []).map((f) => ({ filename: f.name, size: f.size as number, type: f.type })),
   };
+  if (mine) {
+    // shown as plain text till its HTML comes
+    void out.html.then((h) =>
+      change(() => {
+        mine.html = h;
+        for (const m of S.msgs) {
+          if (m.messageId === messageId) {
+            m.html = h;
+          }
+        }
+      }),
+    );
+  }
   S.composer = null;
   if (mine && inThread) {
     const k = keyOf(inThread);
@@ -156,6 +170,10 @@ export function sendComposer(done?: boolean) {
     return keepUnsent(draft, inThread, said);
   };
   const go = async () => {
+    msg.html = await out.html; // at most 1 s after the send
+    if (!M.undo.some((u) => 'send' in u && u.send === timer)) {
+      return; // Z, a quit or a sign-out came meanwhile: they took it back
+    }
     clearTimeout(timer);
     M.undo = M.undo.filter((u) => !('send' in u) || u.send !== timer);
     onWire.add(messageId);
@@ -452,7 +470,20 @@ export function sendLater(at: number) {
     toast('files + later no work. send now.');
     return;
   }
-  setScheduled([...scheduled(), { at, msg: outgoing(c) }]);
+  const out = outgoing(c),
+    k = schedKey(),
+    sched = { at, msg: { ...out, html: '' } };
+  setScheduled([...scheduled(), sched]);
+  // its HTML, when it comes: with none (or no room for it) it goes as plain text
+  void out.html.then((h) => {
+    const same = JSON.stringify(sched);
+    try {
+      LS.set(
+        k,
+        LS.get<Scheduled[]>(k, []).map((x) => (JSON.stringify(x) === same ? { ...x, msg: { ...x.msg, html: h } } : x)),
+      );
+    } catch {}
+  });
   dropComposer(); // the mail waits here now, not in Drafts
   if (S.screen === 'compose') {
     leaveCompose(true);

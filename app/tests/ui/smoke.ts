@@ -146,7 +146,7 @@ const STEPS: [string, string, string?, number?][] = [
   ],
   [
     'paste link made',
-    `if (__val('[data-c="text"]') !== 'see [docs](https://a.fi)') throw new Error('paste gave ' + __val('[data-c="text"]'))`,
+    `return __until(() => __val('[data-c="text"]') === 'see [docs](https://a.fi)', 2000).catch(() => { throw new Error('paste gave ' + __val('[data-c="text"]')); })`,
   ],
   [
     'paste plain',
@@ -159,7 +159,7 @@ const STEPS: [string, string, string?, number?][] = [
   // a bare URL is link-coloured; the URL and the brackets of a link are dimmed
   [
     'link colours',
-    `__type('[data-c="text"]', '[docs](https://a.fi) https://b.fi'); const l = document.querySelector('[data-c="text"] .cm-line'), sp = (x) => [...l.querySelectorAll('span')].find((e) => e.textContent === x); const a = sp('https://a.fi'), b = sp('https://b.fi'); if (!a || !b) throw new Error('no url spans'); const lk = getComputedStyle(l).getPropertyValue('--link').trim(), c = (e) => getComputedStyle(e).color; const probe = document.createElement('i'); probe.style.color = lk; l.append(probe); const want = c(probe); probe.remove(); if (c(b) !== want) throw new Error('bare url is ' + c(b) + ', want ' + want); if (c(a) === want) throw new Error('url in a link is link-coloured'); const br = [...l.querySelectorAll('span')].find((e) => e.textContent.includes('(')); if (!br || c(br) === want) throw new Error('( of a link is link-coloured')`,
+    `__type('[data-c="text"]', '[docs](https://a.fi) https://b.fi'); const l = document.querySelector('[data-c="text"] .cm-line'), sp = (x) => [...l.querySelectorAll('span')].find((e) => e.textContent === x); return __until(() => sp('https://a.fi') && sp('https://b.fi'), 2000).catch(() => { throw new Error('no url spans'); }).then(() => { const a = sp('https://a.fi'), b = sp('https://b.fi'); const lk = getComputedStyle(l).getPropertyValue('--link').trim(), c = (e) => getComputedStyle(e).color; const probe = document.createElement('i'); probe.style.color = lk; l.append(probe); const want = c(probe); probe.remove(); if (c(b) !== want) throw new Error('bare url is ' + c(b) + ', want ' + want); if (c(a) === want) throw new Error('url in a link is link-coloured'); const br = [...l.querySelectorAll('span')].find((e) => e.textContent.includes('(')); if (!br || c(br) === want) throw new Error('( of a link is link-coloured'); })`,
   ],
   // a format key in the real box: Ctrl+B on a selected word
   [
@@ -174,6 +174,18 @@ const STEPS: [string, string, string?, number?][] = [
   [
     'editor sends as typed',
     `if (!window.__lastSent?.text.startsWith('a\\tb  \\n\\n*c* \`d\`')) throw new Error('sent ' + JSON.stringify(window.__lastSent?.text))`,
+  ],
+  // the HTML that goes out comes from the looks worker
+  [
+    'editor sends html',
+    `if (!window.__lastSent?.html.includes('<i>c</i>')) throw new Error('sent html ' + JSON.stringify(window.__lastSent?.html.slice(0, 120)))`,
+  ],
+  // code whose parse takes seconds (it froze the window): the worker is stopped 1 s after the send asked, and the mail
+  // goes then, as plain text
+  ['slow code compose', `__key('c')`, '[data-c="to"]', 300],
+  [
+    'slow code send',
+    `__type('[data-c="to"]', 'a@b.c'); __type('[data-c="text"]', '\`\`\`js\\n' + '(*'.repeat(40000) + '\\n\`\`\`'); const set = localStorage.getItem('dude:settings'); localStorage.setItem('dude:settings', JSON.stringify({ ...JSON.parse(set), undoSeconds: 0 })); const was = window.__lastSent, t0 = Date.now(); __run('send'); localStorage.setItem('dude:settings', set); return __until(() => window.__lastSent !== was, 3000).then(() => { const ms = Date.now() - t0, m = window.__lastSent; if (ms > 2000 || m.html !== '' || !m.text.startsWith('\`\`\`js')) throw new Error(ms + ' ms, html ' + m.html.length + ', text ' + JSON.stringify(m.text.slice(0, 9))); })`,
   ],
   // a forward in place of a reply: the box starts afresh, and undo never brings back the reply's text
   ['editor swap reply', `__key('r')`, '[data-c="text"]', 300],
@@ -2795,7 +2807,7 @@ const STEPS: [string, string, string?, number?][] = [
   ],
   [
     'held draft sent',
-    `__run('compose', { to: ['maya.lindqvist@example.edu'], subject: 'Mail X', text: 'Mail X.' }); __key('Escape'); ${OPEN_DRAFT('Mail X.')}`,
+    `__run('compose', { to: ['maya.lindqvist@example.edu'], subject: 'Mail X', text: 'Mail X.' }); __key('Escape'); return __until(() => [...__drafts.values()].some((m) => m.text.startsWith('Mail X.'))).then(() => { ${OPEN_DRAFT('Mail X.')} })`,
     undefined,
     0,
   ],

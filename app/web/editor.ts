@@ -11,14 +11,13 @@ import {
   isolateHistory,
   standardKeymap,
 } from '@codemirror/commands';
-import { html } from '@codemirror/lang-html';
 import {
   deleteMarkupBackward,
   insertNewlineContinueMarkupCommand,
   markdown,
   markdownLanguage,
 } from '@codemirror/lang-markdown';
-import { HighlightStyle, indentUnit, LanguageSupport, syntaxHighlighting, syntaxTree } from '@codemirror/language';
+import { indentUnit, LanguageSupport, LRLanguage, syntaxTree } from '@codemirror/language';
 import {
   Annotation,
   ChangeSet,
@@ -26,7 +25,9 @@ import {
   EditorSelection,
   EditorState,
   type Range,
+  RangeSetBuilder,
   type StateCommand,
+  StateEffect,
 } from '@codemirror/state';
 import {
   type Command,
@@ -39,8 +40,9 @@ import {
   type ViewUpdate,
 } from '@codemirror/view';
 import type { SyntaxNode } from '@lezer/common';
-import { styleTags, tags } from '@lezer/highlight';
-import { CODE_TAGS, capLang, langFor } from './langs.ts';
+import { parser as htmlParser } from '@lezer/html';
+import { linkable, marks } from './looks.ts';
+import type { Marks } from './looks-worker.ts';
 
 interface EdOpts {
   doc: string;
@@ -79,19 +81,140 @@ export const isQuoteLine = (t: string) => /^\s{0,3}>/.test(t);
 
 const outside = Annotation.define<boolean>(); // setText's changes: not the user's, so no onChange
 
-const style = HighlightStyle.define([
-  { tag: tags.emphasis, fontStyle: 'italic' },
-  { tag: tags.strong, fontWeight: 'bold' },
-  { tag: tags.heading, fontWeight: 'bold' },
-  { tag: tags.heading1, fontWeight: 'bold', fontSize: '20px' },
-  { tag: tags.heading2, fontWeight: 'bold', fontSize: '17px' },
-  { tag: tags.monospace, fontFamily: 'var(--mono)' },
-  { tag: tags.link, color: 'var(--link)' }, // a link's text, and a bare URL
-  { tag: tags.url, color: 'var(--link)' },
-  { tag: tags.special(tags.url), color: 'var(--text-3)' }, // the URL inside a link: a mark
-  { tag: [tags.processingInstruction, tags.meta], color: 'var(--text-3)' }, // marks: after link, so a link's [ ] ( ) dim too
-  ...CODE_TAGS.map(([tag, role]) => ({ tag, color: `var(--hl-${role})` })),
-]);
+// The marks and code colours come from the looks worker (looks-worker.ts), for the text as it was when the box asked;
+// till the answer comes, the last ones, moved with the edits. With no answer in 1 s the box shows plain till its next
+// edit. Only the marks on screen are drawn, at most PER_LINE a line: a long line is on screen whole, and 32 KB of ]*
+// holds 7,490 marks, which took 60-170 ms a frame to draw.
+const PER_LINE = 1000;
+const looks = StateEffect.define<DecorationSet>();
+const markOf = new Map<string, Decoration>();
+function decorate(m: Marks): DecorationSet {
+  const b = new RangeSetBuilder<Decoration>();
+  for (let i = 0; i < m.toks.length; i += 3) {
+    const c = m.cls[m.toks[i + 2] as number] as string;
+    let d = markOf.get(c);
+    if (!d) {
+      d = Decoration.mark({ class: c });
+      markOf.set(c, d);
+    }
+    b.add(m.toks[i] as number, m.toks[i + 1] as number, d);
+  }
+  return b.finish();
+}
+function onScreen(v: EditorView, all: DecorationSet): DecorationSet {
+  const b = new RangeSetBuilder<Decoration>();
+  for (const { from, to } of v.visibleRanges) {
+    for (let p = from; p <= to; ) {
+      const l = v.state.doc.lineAt(p),
+        lo = Math.max(l.from, from),
+        hi = Math.min(l.to, to);
+      let n = 0;
+      all.between(lo, hi, (f, t, d) => {
+        if (Math.min(t, hi) > Math.max(f, lo)) {
+          b.add(Math.max(f, lo), Math.min(t, hi), d);
+        }
+        n++;
+        return n < PER_LINE ? undefined : false; // past PER_LINE, the rest of the line is plain
+      });
+      p = l.to + 1;
+    }
+  }
+  return b.finish();
+}
+const workerLooks = ViewPlugin.fromClass(
+  class {
+    view: EditorView;
+    all = Decoration.none;
+    decorations = Decoration.none;
+    asked = false; // the worker has this box's text
+    again = false; // and the text changed since: ask again when it answers
+    gone = false;
+    constructor(v: EditorView) {
+      this.view = v;
+      this.ask();
+    }
+    update(u: ViewUpdate) {
+      let got = false;
+      for (const tr of u.transactions) {
+        for (const e of tr.effects) {
+          if (e.is(looks)) {
+            this.all = e.value;
+            got = true;
+          }
+        }
+      }
+      if (u.docChanged) {
+        this.all = this.all.map(u.changes);
+        this.ask();
+      }
+      if (got || u.docChanged || u.viewportChanged) {
+        this.decorations = onScreen(u.view, this.all);
+      }
+    }
+    ask() {
+      if (this.asked) {
+        this.again = true;
+        return;
+      }
+      this.asked = true;
+      const doc = this.view.state.doc;
+      void marks(doc.toString()).then((m) => {
+        this.asked = false;
+        if (this.gone) {
+          return;
+        }
+        if (this.again) {
+          this.again = false;
+          this.ask();
+        } else if (this.view.state.doc === doc) {
+          this.view.dispatch({ effects: looks.of(m ? decorate(m) : Decoration.none) });
+        }
+      });
+    }
+    destroy() {
+      this.gone = true;
+    }
+  },
+  { decorations: (p) => p.decorations },
+);
+
+// A URL pasted over a selection makes a link wherever @codemirror/lang-markdown's pasteURLAsLink would: the looks worker
+// reads the full parse. Its answer comes a moment later; with none, or with the box changed meanwhile, the URL goes in
+// as the box's own paste puts it (replay).
+let replay = false;
+const pasteLink = EditorView.domEventHandlers({
+  paste(e, v) {
+    const sel = v.state.selection.main,
+      doc = v.state.doc,
+      text = e.clipboardData?.getData('text/plain') ?? '';
+    if (replay || sel.empty || !/^(https?:\/\/|mailto:|xmpp:|www\.)/.test(text)) {
+      return false;
+    }
+    void linkable(doc.toString(), sel.from, sel.to).then((ok) => {
+      if (!v.dom.isConnected) {
+        return;
+      }
+      if (ok && v.state.doc === doc && v.state.selection.main.eq(sel)) {
+        const url = text.startsWith('www.') ? `https://${text}` : text;
+        v.dispatch({
+          changes: [
+            { from: sel.from, insert: '[' },
+            { from: sel.to, insert: `](${url})` },
+          ],
+          userEvent: 'input.paste',
+          scrollIntoView: true,
+        });
+        return;
+      }
+      const dt = new DataTransfer();
+      dt.setData('text/plain', text);
+      replay = true;
+      v.contentDOM.dispatchEvent(new ClipboardEvent('paste', { clipboardData: dt, bubbles: true, cancelable: true }));
+      replay = false;
+    });
+    return true;
+  },
+});
 
 // Whole-line looks: a quote's bar, a code block's background.
 const LINE: Record<string, Decoration> = {
@@ -248,19 +371,41 @@ const toggleMark =
     return true;
   };
 
-// HTML's <script>, <style>, style= and on…= nest JS and CSS: its parse is capped as a fence's is
-const tagLang = html({ matchClosingTags: false, autoCloseTags: false });
-
-// setup's keymap continues lists; no closing tag added to typed HTML, and a pasted URL over a selection makes a link
+// The box's own parse is of blocks only (lists, quotes, fences, HTML blocks), for Enter, Backspace, Tab and the quote and
+// code lines; its looks come from the full parse in the looks worker. No inline parse runs here (lezer-markdown reads a
+// paragraph in one step, in time that grows with its square: 32 KB of ]* froze each key for 0.8 s), and no code
+// language. An HTML block gets the HTML parse alone, without the JS and CSS in it: as in the full parse, it is not
+// markdown to Enter and Backspace. setup's keymap continues lists.
+const DEPTH = 20; // nested blocks (cx.depth counts the document too): past them a line opens no more, as lezer-markdown checks each open block on each line
 const md = markdown({
   base: markdownLanguage,
-  codeLanguages: langFor,
   addKeymap: false,
-  htmlTagLanguage: new LanguageSupport(capLang(tagLang.language), tagLang.support),
-  pasteURLAsLink: true,
+  completeHTMLTags: false,
+  pasteURLAsLink: false, // pasteLink
+  htmlTagLanguage: new LanguageSupport(LRLanguage.define({ parser: htmlParser })),
   extensions: [
     { remove: ['SetextHeading', 'IndentedCode'] }, // not sent as a heading or code
-    { props: [styleTags({ 'Link/URL': tags.special(tags.url) })] }, // a link's own URL is dimmed, not link-coloured
+    {
+      remove: ['Escape', 'Entity', 'InlineCode', 'HTMLTag', 'Emphasis', 'HardBreak', 'Link', 'Image', 'LinkEnd'],
+    },
+    { remove: ['Strikethrough', 'Autolink', 'Subscript', 'Superscript', 'Emoji'] },
+    {
+      defineNodes: ['DeepLine'],
+      parseBlock: [
+        {
+          name: 'DeepLine',
+          before: 'FencedCode',
+          parse(cx, line) {
+            if (cx.depth <= DEPTH) {
+              return false;
+            }
+            cx.addElement(cx.elt('DeepLine', cx.lineStart + line.pos, cx.lineStart + line.text.length));
+            cx.nextLine();
+            return true;
+          },
+        },
+      ],
+    },
   ],
 });
 
@@ -283,14 +428,10 @@ export const setup = [
   ]),
   md,
   EditorView.lineWrapping,
-  syntaxHighlighting(style),
   lines,
+  workerLooks,
+  pasteLink,
 ];
-// lezer-markdown reads a paragraph in one step, in time that grows with its square, and CodeMirror can't stop a step:
-// a crafted mail of 128 KB froze Forward for 7 s, and each key in its quote for 7 more. A box that opens on over 8000
-// characters (a long mail's quote, a draft that holds one) gets no markdown and shows plain: the worst 8000 characters
-// found open in about 0.1 s.
-const plain = setup.filter((e) => e !== md);
 
 export function mountEditor(parent: HTMLElement, o: EdOpts): Ed {
   const own = [
@@ -302,7 +443,7 @@ export function mountEditor(parent: HTMLElement, o: EdOpts): Ed {
       }
     }),
   ];
-  const fresh = (doc: string) => EditorState.create({ doc, extensions: [doc.length > 8000 ? plain : setup, own] });
+  const fresh = (doc: string) => EditorState.create({ doc, extensions: [setup, own] });
   const view = new EditorView({ state: fresh(o.doc), parent });
   const text = () => view.state.doc.toString();
   const ed: Ed = {

@@ -1,12 +1,9 @@
 // Light markdown for writing mail: **bold**, *italic* / _italic_, ~~strike~~, `code`, ```code blocks```
 // (coloured as the writing box colours them), > quotes, - / * / 1. lists, # headings, [text](url) and bare links.
-// toHtml() gives email-safe HTML (inline styles only, as mail apps drop <style>). Also loaded by markdown.test.js.
-import { highlightTree, tagHighlighter } from '@lezer/highlight';
-import { CODE_TAGS, FENCE, langFor } from './langs.ts';
-
-// the one escaper, for sent HTML and the window (core.ts)
-const ESC: Record<string, string> = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' };
-export const esc = (s: unknown) => String(s ?? '').replace(/[&<>"']/g, (c) => ESC[c] as string);
+// toHtml() gives email-safe HTML (inline styles only, as mail apps drop <style>). It runs in the looks worker (the
+// window asks for it with looks.ts html()). Also loaded by markdown.test.ts.
+import { codeRuns } from './langs.ts';
+import { esc, links } from './links.ts';
 
 const C = {
   kw: '#a626a4',
@@ -28,30 +25,6 @@ function upToLastClose(s: string, mark: string, re: RegExp, to: string) {
   const end = j > 0 ? j + mark.length : 0;
   return s.slice(0, end).replace(re, to) + s.slice(end);
 }
-
-/** the links in escaped text, each made by `a`: the writing box's, and the window's in plain-text mail and an event's
- * notes. One pass, so a link made is never read again: an address inside one would make another, whose " ends the
- * first one's href, and the rest would be the mail's own attributes. <https://…>, as a quoted HTML mail or Outlook's
- * text writes a link's address after its text: the address ends at the next &lt; or &gt;, so a run of &lt;https://
- * with no &gt; is read once, not rescanned to its end from each one. A bare address, after a space, a ( or a quote,
- * takes an escape (&amp; &#39; …) whole, and never ends on one, on a closing bracket or quote (”https://…”, 「…」) or
- * on a *: a ' or & typed after it is not its. It may end on (1) or [1]. It stops at a &lt;, as Outlook's text writes
- * https://…<https://…>. After a quote it ends at that quote ("https://…"b). wide
- * (the window): after any mark too (Link:https://…, [https://…], 詳細はhttps://…); sent HTML keeps *https://…* emphasis */
-export const links = (s: string, a: (url: string) => string, wide = false) =>
-  s.replace(
-    /&lt;((?:https?:\/\/|mailto:)(?:[^\s&\0]|&(?![lg]t;))+)&gt;|(^|[^\w/]|&quot;|&#39;)(https?:\/\/(?:[^\s<()&\0]|&(?:amp|gt|quot|#39);|\([^\s<()\0]*\))*(?:[^\s<.,;:!?()&\0\]\p{Pe}\p{Pf}*]|\([^\s<()\0]*\)|\[[^\s<()[\]\0]*\]))/gu,
-    (all, angle: string | undefined, b: string, u: string) => {
-      if (angle) {
-        return a(angle);
-      }
-      if (!wide && !/^(|[\s(]|&quot;|&#39;)$/.test(b)) {
-        return all;
-      }
-      const q = b[0] === '&' ? u.indexOf(b) : -1; // after &quot; or &#39;
-      return q < 0 ? b + a(u) : b + a(u.slice(0, q)) + u.slice(q);
-    },
-  );
 
 function inline(s: string) {
   // code spans and link addresses are set aside behind NUL markers so the rules below leave them alone
@@ -84,38 +57,13 @@ function inline(s: string) {
   return s.replace(marker, (_, i: string) => kept[+i] as string);
 }
 
-const hl = tagHighlighter(CODE_TAGS.map(([tag, role]) => ({ tag, class: C[role] })));
-
-// Lezer's error recovery slows with each token on broken code, in short steps: 2 KB of --... in a js block takes
-// 3.6 s, 64 KB of (* 32 s. One toHtml gives Lezer 100 ms in all, checked before each step (4 KB of real code takes
-// 10), and code past that goes plain, as CodeMirror's own ensureSyntaxTree stops at a timeout. No step is long:
-// Lezer reads no fence over FENCE (langs.ts).
-let lezerUntil = 0;
-
-// Colours code of a known language with its Lezer parse. Code the writing box shows plain goes out plain: another
-// language, a fence over FENCE, a parse past its time, a tree too deep to walk (a save never fails on what a mail holds).
+// code of a known language coloured (langs.ts codeRuns), in the light theme's colours
 function colour(code: string, info: string) {
-  const lang = langFor(info);
-  if (!lang || code.length > FENCE) {
-    return esc(code);
-  }
-  const parse = lang.parser.startParse(code);
-  let tree = null;
-  while (!tree) {
-    if (performance.now() > lezerUntil) {
-      return esc(code);
-    }
-    tree = parse.advance();
-  }
   let out = '',
     at = 0;
-  try {
-    highlightTree(tree, hl, (from, to, color) => {
-      out += `${esc(code.slice(at, from))}<span style="color:${color}">${esc(code.slice(from, to))}</span>`;
-      at = to;
-    });
-  } catch {
-    return esc(code);
+  for (const [from, to, role] of codeRuns(code, info)) {
+    out += `${esc(code.slice(at, from))}<span style="color:${C[role]}">${esc(code.slice(from, to))}</span>`;
+    at = to;
   }
   return out + esc(code.slice(at));
 }
@@ -134,7 +82,6 @@ const CLIP = 60_000;
 function toHtml(text: unknown): string {
   const wrapIt = (body: string) =>
     `<!--[if mso]><table role="presentation" width="640" cellpadding="0" cellspacing="0" border="0"><tr><td><![endif]--><div style="max-width:640px">${body}</div><!--[if mso]></td></tr></table><![endif]-->`;
-  lezerUntil = performance.now() + 100;
   // no NUL goes out: a code span or link address set aside behind NUL markers (inline) and a NUL typed or quoted,
   // which would pass for one, alike
   const t = String(text || '').replaceAll('\u0000', ''),

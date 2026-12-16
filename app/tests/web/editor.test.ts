@@ -1,8 +1,9 @@
 import assert from 'node:assert';
-import { ensureSyntaxTree, syntaxTree } from '@codemirror/language';
-import { EditorState, type Transaction } from '@codemirror/state';
+import { ensureSyntaxTree, LanguageSupport, syntaxTree } from '@codemirror/language';
+import { EditorState, type Extension, type Transaction } from '@codemirror/state';
 import { EditorView, keymap } from '@codemirror/view';
 import { diff, isQuoteLine, nl, setup } from '../../web/editor.ts';
+import { full } from '../../web/looks-worker.ts';
 
 assert.deepStrictEqual(diff('abc', 'abc'), { from: 3, to: 3, insert: '' });
 assert.deepStrictEqual(diff('ab', 'aXb'), { from: 1, to: 1, insert: 'X' });
@@ -26,51 +27,61 @@ const names = (doc: string) => {
 assert.ok(!names('Hi\n---').includes('SetextHeading2'));
 assert.ok(!names('a\n\n    code').includes('CodeBlock'));
 
-// A code block whose tree is too deep to build (1,200 [ in yaml overflowed the stack) opens and takes keys, uncoloured;
-// so does one long enough for a parse step of 0.75 s (8 KB of + in js). A short one is still coloured.
-for (const doc of [
-  `\`\`\`yaml\n${'['.repeat(1200)}\n\`\`\``,
-  `\`\`\`yaml\n${'['.repeat(1500)}\n\`\`\``,
-  `\`\`\`js\n${'+'.repeat(8192)}\n\`\`\``,
-]) {
-  let state = EditorState.create({ doc, extensions: setup });
-  const t0 = performance.now();
-  for (let i = 0; i < 5; i++) {
-    state = state.update({ changes: { from: doc.length >> 1, insert: 'x' } }).state;
+// The box parses blocks only, on the window's thread; marks and code colours come from the looks worker. On the
+// spike's crafted texts no parse step, in 1 ms slices as CodeMirror runs them, takes 100 ms: at a box's first open, at a
+// paste into it, at each of 20 keys, at setText. Before, one step of 32 KB of ]* took 0.8 s, at every key.
+const rep = (u: string, n = 200_000) => u.repeat(Math.ceil(n / u.length)).slice(0, n);
+const stair = (line: (i: number) => string) => {
+  let s = '';
+  for (let i = 1; s.length < 200_000; i++) {
+    s += line(i);
   }
-  assert.ok(performance.now() - t0 < 500, `${doc.slice(0, 12)}: ${Math.round(performance.now() - t0)} ms for 5 keys`);
-}
-// HTML in a box (a Forward's quote, Reply + Tab's > lines) nests JS: 7,600 + in a <script> gave a parse step of
-// 0.3 s, then a throw, and every key after it threw. Parsed to the end in 1 ms slices, then 5 keys.
-for (const doc of [
-  `<script>\n${'+'.repeat(7600)}\n</script>`,
-  `<script>\n${'+'.repeat(7600)}\n</script>`.replace(/^/gm, '> '),
-  `x <a onclick="${'+'.repeat(7600)}">y</a>`,
+  return s;
+};
+const fence = (lang: string, body: string) => `\`\`\`${lang}\n${body}\n\`\`\``;
+for (const [name, doc] of [
+  ['md ]* 32K', rep(']*', 32_000)],
+  ['md ]* 200K', rep(']*')],
+  ['md ]* reply', `On x, y wrote:\n> ${rep(']*')}`],
+  ['md - - 1', `${rep('- ', 199_999)}1`],
+  ['md *_ nest', `${rep('*_', 100_000)}a${rep('_*', 100_000)}`],
+  ['md quote stair', stair((i) => `${'>'.repeat(i)} a\n`)],
+  ['md list stair', stair((i) => `${'  '.repeat(i)}- a\n`)],
+  ['prose', rep('Hi **Venla**, see [the site](https://a.fi) and `code`, *this* <b>tag</b>.\n\n')],
+  ['js + fence', fence('js', rep('+'))],
+  ['js --... fences', rep(`${fence('js', rep('--...', 2000))}\n`)],
+  ['yaml [ fence', fence('yaml', rep('[', 1500))],
+  ['html script +', `<script>\n${rep('+')}\n</script>`],
+  ['html script + quoted', `<script>\n${rep('+', 7600)}\n</script>`.replace(/^/gm, '> ')],
+  ['html onclick +', `x <a onclick="${rep('+')}">y</a>`],
 ]) {
-  let state = EditorState.create({ doc, extensions: setup }),
-    slowest = 0;
-  for (let t0 = performance.now(); performance.now() - t0 < 10e3; ) {
-    const t = performance.now(),
-      done = ensureSyntaxTree(state, doc.length, 1);
-    slowest = Math.max(slowest, performance.now() - t);
-    if (done) {
-      break;
+  let slowest = 0;
+  const parsed = (st: EditorState, what: string) => {
+    for (let t0 = performance.now(); performance.now() - t0 < 10e3; ) {
+      const t = performance.now(),
+        done = ensureSyntaxTree(st, st.doc.length, 1);
+      slowest = Math.max(slowest, performance.now() - t);
+      assert.ok(slowest < 100, `${name}, ${what}: a parse step of ${Math.round(slowest)} ms`);
+      if (done) {
+        return st;
+      }
     }
+    assert.fail(`${name}, ${what}: not parsed in 10 s`);
+  };
+  let state = parsed(EditorState.create({ doc, extensions: setup }), 'open');
+  for (let i = 0; i < 20; i++) {
+    state = parsed(state.update({ changes: { from: (doc.length >> 1) + i, insert: 'x' } }).state, `key ${i}`);
   }
-  for (let i = 0; i < 5; i++) {
-    state = state.update({ changes: { from: doc.length >> 1, insert: 'x' } }).state;
-  }
-  assert.ok(slowest < 100, `${doc.slice(0, 12)}: a parse step of ${Math.round(slowest)} ms`);
+  parsed(state.update({ changes: { from: 0, to: state.doc.length, insert: `${doc}y` } }).state, 'setText');
+  const hi = parsed(EditorState.create({ doc: 'Hi,\n\n', extensions: setup }), 'open');
+  parsed(hi.update({ changes: { from: 5, insert: doc }, userEvent: 'input.paste' }).state, 'paste');
 }
-const inner = syntaxTree(EditorState.create({ doc: '```js\nlet a = 1;\n```', extensions: setup })).resolveInner(10, 1);
-assert.strictEqual(inner.name, 'VariableDefinition');
-
 // CR and CRLF from outside become \n
 assert.strictEqual(nl('a\r\nb\rc\n'), 'a\nb\nc\n');
 
 // Run the box's bindings for a key in order, as CodeMirror does.
-const run = (doc: string, key: string, anchor = doc.length, head = anchor) => {
-  let state = EditorState.create({ doc, selection: { anchor, head }, extensions: setup });
+const run = (doc: string, key: string, anchor = doc.length, head = anchor, extensions: Extension = setup) => {
+  let state = EditorState.create({ doc, selection: { anchor, head }, extensions });
   let tr: Transaction | undefined;
   const dispatch = (t: Transaction) => {
     tr = t;
@@ -112,6 +123,30 @@ assert.strictEqual(press('> > ', 'Enter').text, '> '); // one level out
 // a quoted code block is left to the quote box: Tab and Shift-Tab are not taken
 assert.strictEqual(press('> ```\n> x\n> ```', 'Tab', 7).done, false);
 assert.strictEqual(press('> ```\n> x\n> ```', 'Shift-Tab', 7).done, false);
+
+// Enter and Backspace on the block parse do what they did on the full one (the looks worker's): the spike's 24 cases,
+// and code, HTML and tasks in lists and quotes. Past 20 nested blocks a line opens no more (each open block is checked
+// on each line), so there the two differ.
+const withFull = [...setup.filter((e) => !(e instanceof LanguageSupport)), full.language];
+let cases = 0;
+for (const doc of [
+  ...['- a', '1. a', '- [ ] a', '> a', '> - a', '> > b', '- a\n  - b', '1. a\n2. b', 'text', '```js\nx', '- ', '> '],
+  ...['- ```js\n  x', '> ```js\n> x', '> ```\n> x', '- [x] a', '1) a', '> 1. a\n> 2. ', '- a\n\n  b', '> <div>\n> x'],
+  ...['- <b>a</b>', '> a <i>b', '- a **b', '> [a](b', '- a\n    - b\n        - c', `${'>'.repeat(20)} a`],
+]) {
+  for (const key of ['Enter', 'Backspace']) {
+    for (const at of [doc.length, doc.length >> 1, doc.indexOf(' ') + 1]) {
+      cases++;
+      assert.deepStrictEqual(
+        run(doc, key, at).state.doc.toString(),
+        run(doc, key, at, at, withFull).state.doc.toString(),
+        `${key} at ${at} in ${JSON.stringify(doc)}`,
+      );
+    }
+  }
+}
+assert.ok(cases >= 72);
+assert.strictEqual(press(`${'>'.repeat(30)} a`, 'Enter').text, `${'>'.repeat(30)} a\n${'>'.repeat(20)}`); // 20 of 30
 
 // format keys
 const sel = (doc: string, key: string, a: number, b: number) => press(doc, key, a, b).text;

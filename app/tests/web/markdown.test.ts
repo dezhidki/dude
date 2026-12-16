@@ -1,6 +1,7 @@
 // Run: node tests/web/markdown.test.ts
 import assert from 'node:assert';
-import { esc, links, toHtml } from '../../web/markdown.ts';
+import { esc, links } from '../../web/links.ts';
+import { toHtml } from '../../web/markdown.ts';
 
 // one escaper for sent HTML and the window (core.ts takes it from here), with these bytes
 assert.strictEqual(esc(`<a href="x">it's & co</a>`), '&lt;a href=&quot;x&quot;&gt;it&#39;s &amp; co&lt;/a&gt;');
@@ -130,13 +131,13 @@ const plain = (s: string) =>
     .replace(/&quot;/g, '"')
     .replace(/&amp;/g, '&');
 assert.ok(plain(html).includes('<script>alert("x&y")</script>'));
-// code goes out plain wherever the editor shows it plain: an unknown or missing language, a fence over FENCE
-// (2000 characters, langs.ts), a parse over its time, a tree too deep to walk
+// code goes out plain only in an unknown or missing language; long code is coloured too (no FENCE cap: toHtml runs in
+// the looks worker, which stops a parse past 1 s)
 const uncoloured = (s: string) => !toHtml(s).includes('<span');
 assert.ok(uncoloured('```nope\nif x // c\n```'));
 assert.ok(uncoloured('```\nreturn "s" 1\n```'));
-const css = 'a { color: #fff; }\n'.repeat(120); // 2280 characters: each #hex greyed the rest of its line
-assert.ok(uncoloured(`\`\`\`css\n${css}\`\`\``) && toHtml(`\`\`\`css\n${css}\`\`\``).includes('a { color: #fff; }'));
+const css = 'a { color: #fff; }\n'.repeat(120); // 2280 characters
+assert.ok(!uncoloured(`\`\`\`css\n${css}\`\`\``));
 assert.ok(!uncoloured('```css\na { color: #fff; }\n```'));
 // only the Lezer parse can colour these: a tag name and a type name
 assert.match(toHtml('```html\n<div>x</div>\n```'), /<span style="color:#b8262d">div<\/span>/);
@@ -259,12 +260,12 @@ for (const [s, label] of [
 }
 // a bold or strike after the last close is left as typed
 assert.match(toHtml('**a** x **b ~~c~~ ~~d'), /<b>a<\/b> x \*\*b <s>c<\/s> ~~d/);
-// Hostile quotes: a draft save renders the quote of the mail you reply to, so each of these is a window frozen
-// (2 s to 6 min) or a save and a send that throw. Every one together renders in under a second, none throws.
+// Hostile quotes: a draft save renders the quote of the mail you reply to. toHtml's own rules read each of these in
+// time that grows with its length, and a tree too deep to build or walk goes out plain: none throws, and every one
+// together renders in under a second. Code whose Lezer parse takes seconds is stopped by the looks worker (looks.test.ts).
 const rep = (u: string, n = 200_000) => u.repeat(Math.ceil(n / u.length)).slice(0, n);
 const q = (s: string, d = 1) => s.replace(/^/gm, `${'>'.repeat(d)} `);
 const f = (lang: string, body: string) => `\`\`\`${lang}\n${body}\n\`\`\``;
-const fences = (k: number, lang: string, body: string) => Array(k).fill(f(lang, body)).join('\n');
 let total = 0;
 const took: string[] = [];
 for (const s of [
@@ -279,15 +280,6 @@ for (const s of [
   `> # ${rep(' ')}\u2028`,
   rep('>'), // quotes nested 200,000 deep
   ...['\\"', "\\'", '\\`', '/* '].map((u) => q(f('', rep(u)))), // code: a string or comment that never closes
-  q(f('js', rep('(*'))), // Lezer's error recovery: 64 KB took 32 s
-  q(fences(100, 'js', rep('--...', 2000))), // 2 KB of it took 3.6 s
-  q(f('ts', rep('--='))), // a stack 2800 deep: Lezer cuts it in one step of 300 ms
-  q(f('js', rep('+'))), // the same, up to 0.9 s
-  q(f('js', rep('-'))),
-  q(f('md', rep(']*'))), // lezer-markdown: one step per paragraph, 128 KB took 25 s
-  q(fences(99, 'md', rep(']*', 2000))),
-  q(`${f('js', rep('+', 9000))}\n${fences(95, 'md', rep(']*', 2000))}`),
-  q(f('md', rep('>'))), // its quotes nested 5000 deep overflowed the stack
   q(f('md', rep('>', 1990)), 99),
   q(f('yaml', rep('[', 1000)), 99), // a tree that builds but is too deep to walk under 99 quotes
   // a yaml tree too deep to build: these threw
