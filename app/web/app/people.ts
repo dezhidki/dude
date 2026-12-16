@@ -4,12 +4,12 @@
 
 import type { Contact, Person, ShowAs } from '../api.ts';
 import { completions } from '../search.ts';
-import { runSearch } from './actions.ts';
+import { recentSearches, runSearch } from './actions.ts';
 import { showChoices } from './calendar.ts';
 import { meAddr } from './compose.ts';
-import { B, change, fold, isGmail, LS, M, S } from './core.ts';
+import { B, change, fold, isGmail, M, S } from './core.ts';
 import { ensureFolders } from './folders.ts';
-import { ROOMS } from './rooms.ts';
+import { forgetRooms, ROOMS } from './rooms.ts';
 
 let contactList: Contact[] | null = null,
   contactsAsked = false,
@@ -21,6 +21,13 @@ export function askSoon(fn?: () => void, ms = 0) {
   if (fn) {
     suggTimer = setTimeout(fn, ms);
   }
+}
+
+/** signed out: the next account asks for its own contacts and rooms, even while the last one's ask never answers */
+export function forgetPeople() {
+  contactList = null;
+  contactsAsked = false;
+  forgetRooms();
 }
 
 export function loadContacts() {
@@ -101,7 +108,7 @@ export function searchSuggest(el: HTMLInputElement) {
     people: matchPeople,
     folders: S.folders || [],
     gmail: isGmail(),
-    recent: LS.get<string[]>('recent', []),
+    recent: recentSearches(),
   });
   if (!r || document.activeElement !== el) {
     return closeSugg();

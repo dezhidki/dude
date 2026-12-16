@@ -80,7 +80,10 @@ async function tokenRequest(p: Conf, params: Record<string, string>): Promise<To
     error_description?: string;
   };
   if (!r.ok || !j.access_token) {
-    throw new Error(j.error_description || j.error || `token request failed (${r.status})`);
+    // the OAuth error code goes with it: invalid_grant is what says "sign in again", whatever the sentence
+    throw Object.assign(new Error(j.error_description || j.error || `token request failed (${r.status})`), {
+      code: j.error,
+    });
   }
   return {
     access: j.access_token,

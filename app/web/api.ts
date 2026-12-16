@@ -67,6 +67,8 @@ export interface Thread {
   size: number;
   uid?: number;
   uids?: number[];
+  /** each message's Message-ID, in the order of uids */
+  mids?: string[];
   key?: string;
   threadId?: string;
   messageId?: string;
@@ -140,6 +142,9 @@ export interface OutFile {
   data: string; // base64
   /** a forwarded file still coming: not sent yet */
   loading?: boolean;
+  /** in its mail's copy in Drafts: it came from that copy (opened from Drafts), or the last save that came back
+   * carried it */
+  saved?: true;
 }
 
 /** an email to send or keep as a draft */
@@ -310,7 +315,8 @@ export interface Mail {
   send(msg: OutMsg): Promise<Ok>;
   invite(ev: EventInput): Promise<Ok>;
   saveDraft(msg: OutMsg): Promise<{ uid: number | null }>;
-  deleteDraft(uid: number): Promise<void>;
+  /** key: every other copy of that draft too */
+  deleteDraft(uid: number | null, key?: string): Promise<void>;
   folders(): Promise<Folder[]>;
   folderCreate(path: string): Promise<Folder>;
   calStatus(): Promise<{ connected: boolean; canConnect: boolean }>;

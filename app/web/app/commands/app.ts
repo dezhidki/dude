@@ -2,6 +2,7 @@
 // What works on any screen: undo, settings, themes, notifications, the keys sheet, signing out.
 
 import { undo } from '../actions.ts';
+import { forget, keepForLater } from '../compose.ts';
 import { B, change, MOD, S, setBackend, setTheme, toast } from '../core.ts';
 import { renderLayer } from '../layer.tsx';
 import { render } from '../render.tsx';
@@ -61,13 +62,16 @@ export const APP = table([
     a: ['logout', 'account'],
     when: () => !B.demo,
     run: async () => {
-      await B.signOut(S.account?.email ?? '');
+      const email = S.account?.email ?? '';
+      keepForLater('out'); // all at once with what follows: no send goes and nothing is written meanwhile
       change(() => {
+        forget();
         S.account = null;
         S.screen = 'signin';
         S.more = false;
         render();
       });
+      await B.signOut(email);
     },
   },
   {
@@ -75,13 +79,17 @@ export const APP = table([
     t: 'Leave Demo',
     when: () => !!B.demo,
     run: () => {
-      if (window.mail) {
-        setBackend(window.mail);
-      }
-      S.account = null;
-      S.screen = 'signin';
-      S.more = false;
-      render();
+      keepForLater('out');
+      change(() => {
+        if (window.mail) {
+          setBackend(window.mail);
+        }
+        forget();
+        S.account = null;
+        S.screen = 'signin';
+        S.more = false;
+        render();
+      });
     },
   },
 ]);

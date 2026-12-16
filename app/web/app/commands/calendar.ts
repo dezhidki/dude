@@ -373,7 +373,7 @@ export const CALENDAR = table([
     a: ['calendar', 'agenda', 'open day', 'day view'],
     run: () => {
       S.pane = S.pane === 'calendar' ? 'contact' : 'calendar';
-      LS.set('pane', S.pane);
+      LS.cache('pane', S.pane);
       render();
     },
   },

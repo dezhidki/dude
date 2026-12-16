@@ -70,10 +70,14 @@ class FakeImap {
   async *fetch(range: string) {
     const uids = String(range).split(',').map(Number);
     for (const m of boxes[this.box] || []) {
-      if (uids.includes(m.uid)) {
+      if (range === '1:*' || uids.includes(m.uid)) {
         yield m;
       }
     }
+  }
+  async messageDelete(range: string) {
+    const uids = String(range).split(',').map(Number);
+    boxes[this.box] = (boxes[this.box] || []).filter((m) => !uids.includes(m.uid));
   }
 }
 
@@ -477,4 +481,27 @@ assert.strictEqual(await fileText('other.pdf', 0), 'OTHER');
 assert.strictEqual(await fileText('same.txt', 1), 'ONE');
 assert.strictEqual(await fileText('same.txt', 2), 'TWO');
 assert.strictEqual(await fileText('same.txt', 0), 'ONE'); // the index is another file's: the first of that name
+// a draft sent or thrown away takes every copy of it out of Drafts: its uid, and each Message-ID with its key
+reset();
+const draftCopy = (uid: number, id: string) => {
+  const m = msg(uid, 'Re: plan', maya, NOW);
+  m.envelope.messageId = id;
+  return m;
+};
+boxes.Drafts.push(
+  draftCopy(91, '<dude.draft.k1.a@x.fi>'),
+  draftCopy(92, '<dude.draft.k1.b@x.fi>'),
+  draftCopy(93, '<dude.draft.k2.a@x.fi>'),
+  msg(94, 'Other draft', maya, NOW),
+);
+await mail.deleteDraft(outlook, 92, 'k1');
+assert.deepStrictEqual(
+  boxes.Drafts.map((m) => m.uid),
+  [93, 94],
+);
+await mail.deleteDraft(outlook, null, 'k2'); // a server that gave no uid: the key alone
+assert.deepStrictEqual(
+  boxes.Drafts.map((m) => m.uid),
+  [94],
+);
 console.log('mail search ok');

@@ -396,13 +396,30 @@ export async function saveDraft(acct: Acct, msg: OutMsg): Promise<{ uid: number 
   return { uid: res?.uid ? res.uid : null };
 }
 
-export async function deleteDraft(acct: Acct, uid: number): Promise<void> {
+/** Deletes a saved draft: uid, and with its key every other copy of it (each save's Message-ID carries the key) */
+export async function deleteDraft(acct: Acct, uid: number | null, key?: string): Promise<void> {
   const e = await connect(acct);
-  if (!e.folders.drafts || !uid) {
+  const box = e.folders.drafts;
+  if (!box || !(uid || key)) {
     return;
   }
-  await withBox(acct, e.folders.drafts, (c) => c.messageDelete(String(uid), { uid: true }));
-  msgCache.delete(`${acct.email}|${e.folders.drafts}|${uid}`);
+  const uids = uid ? [uid] : [];
+  await withBox(acct, box, async (c) => {
+    if (key && (c.mailbox as MailboxObject).exists) {
+      // ponytail: reads every envelope in Drafts; a HEADER search if Drafts grows big
+      for await (const m of c.fetch('1:*', { uid: true, envelope: true })) {
+        if (m.envelope?.messageId?.startsWith(`<dude.draft.${key}.`) && !uids.includes(m.uid)) {
+          uids.push(m.uid);
+        }
+      }
+    }
+    if (uids.length) {
+      await c.messageDelete(uids.join(','), { uid: true });
+    }
+  });
+  for (const u of uids) {
+    msgCache.delete(`${acct.email}|${box}|${u}`);
+  }
 }
 
 // Your own folders/labels, for the side menu (special folders are shown by name already).

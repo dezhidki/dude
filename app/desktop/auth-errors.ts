@@ -37,3 +37,16 @@ export function isAuthError(err: unknown): boolean {
 export function isConnError(e: unknown): boolean {
   return !!e && !isAuthError(e) && CONN.test(text(e as ErrLike));
 }
+
+/** whether a failed mail call is tried once more: after a refused token ('auth', renewed first) or a dropped line
+ * ('conn'; not for a call that may send, so nothing goes twice). Only as the account it ran as (same): one signed in
+ * meanwhile never runs it */
+export function tryAgain(e: unknown, mayResend: boolean, same: boolean): 'auth' | 'conn' | null {
+  if (!same) {
+    return null;
+  }
+  if (isAuthError(e)) {
+    return 'auth';
+  }
+  return mayResend && isConnError(e) ? 'conn' : null;
+}

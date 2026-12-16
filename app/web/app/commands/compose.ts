@@ -168,9 +168,6 @@ export const COMPOSE = table([
       if (!v) {
         return startCompose('new');
       }
-      if (S.screen === 'compose' && S.composer) {
-        throw new Error('mail open already. send or leave it first.');
-      }
       return composeNew({
         to: addrs(v.to),
         cc: addrs(v.cc),

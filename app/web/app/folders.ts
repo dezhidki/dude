@@ -2,8 +2,9 @@
 // Going to a folder, and moving or labelling mail into one. Your own folders are asked for once at a time.
 
 import type { Action, Folder } from '../api.ts';
+import { errText } from '../errors.ts';
 import { act, targets } from './actions.ts';
-import { B, type Conv, change, errText, fold, S, toast, VIEWS } from './core.ts';
+import { B, type Conv, change, fold, S, toast, VIEWS } from './core.ts';
 import { load } from './data.ts';
 import { openCmd, renderLayer } from './layer.tsx';
 import { render } from './render.tsx';
@@ -50,6 +51,12 @@ export const goto = (view: string, split?: string) => () => {
 };
 
 let foldersLoading: Promise<void> | null = null;
+
+/** signed out: the next account asks for its own folders, even while the last one's ask never answers */
+export function forgetFolders() {
+  S.folders = null;
+  foldersLoading = null;
+}
 
 /** your own folders, asked for once at a time; a failed ask leaves them unknown, so the next need asks again */
 export function ensureFolders(): Promise<void> {
@@ -103,7 +110,7 @@ export async function moveTo(f: Folder, mode: string | undefined, list = targets
       await Promise.all(list.map((t) => B.act(t, 'copy', f.path)));
       toast(`label ${f.name}.`);
     } catch (e) {
-      toast(`no work: ${(e as Error).message || e}`);
+      toast(`no work: ${errText(e)}`);
     }
     return;
   }

@@ -109,7 +109,7 @@ export const Settings = () => (
       </section>
       <section>
         <h3>undo send</h3>
-        <p class="hint">time to hit Z.</p>
+        <p class="hint">time to hit Z after send or discard.</p>
         <Seg
           attr="undo"
           pick={(v) => {

@@ -3,11 +3,12 @@
 // from here before. The list sits under the field, as people.ts's does.
 
 import type { Person } from '../api.ts';
+import { errText } from '../errors.ts';
 import { occurrences } from '../repeat.ts';
 import { matchRooms, roomLead, sameRoom } from '../rooms.ts';
 import { eventTimes, lastDay, noEnd } from './calendar.ts';
 import { meAddr } from './compose.ts';
-import { B, change, errText, LS, now, S, type SuggHint, toast } from './core.ts';
+import { B, change, LS, now, S, type SuggHint, toast } from './core.ts';
 import { askSoon, closeSugg, type Src } from './people.ts';
 
 let rooms: { for: string; list: Person[] } | null = null, // for an account and calendar link: sign-out keeps the window
@@ -17,12 +18,17 @@ let rooms: { for: string; list: Person[] } | null = null, // for an account and 
 /** the rooms' free/busy answers, by `address|start|end` */
 const roomFree = new Map<string, 'free' | 'busy'>();
 
+/** signed out: the next account asks for its own rooms, even while the last one's ask never answers */
+export function forgetRooms() {
+  roomsAsked = null;
+}
+
 /** rooms booked from here, newest first, per account: an empty where offers them */
 export const recentRooms = () => LS.get<Person[]>(`rooms:${meAddr()}`, []);
 
 export function rememberRoom(r: Person) {
   const a = r.address.toLowerCase();
-  LS.set(`rooms:${meAddr()}`, [r, ...recentRooms().filter((x) => x.address.toLowerCase() !== a)].slice(0, 8));
+  LS.cache(`rooms:${meAddr()}`, [r, ...recentRooms().filter((x) => x.address.toLowerCase() !== a)].slice(0, 8));
 }
 
 /** An event's where: the organisation's rooms its text names (empty: the rooms booked before), free first, busy last. */

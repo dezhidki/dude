@@ -2,11 +2,11 @@
 
 import { createMemo, For } from 'solid-js';
 import type { Person } from '../api.ts';
-import { runSearch } from './actions.ts';
+import { recentSearches, runSearch } from './actions.ts';
 import { tip } from './commands.ts';
 import { meAddr } from './compose.ts';
 import { Sugg } from './composer.tsx';
-import { type Conv, fileBits, groupOf, keyOf, LS, listDate, nameOf, on, openFile, S, VIEWS } from './core.ts';
+import { type Conv, fileBits, groupOf, keyOf, listDate, nameOf, on, openFile, S, VIEWS } from './core.ts';
 import { allSplits, counts, current, visible } from './data.ts';
 import { press } from './events.ts';
 import { ic } from './icons.tsx';
@@ -217,8 +217,8 @@ export const SearchPage = () => (
       </button>
     </header>
     <div class="list">
-      {LS.get('recent', []).length ? (
-        <For each={LS.get('recent', [])}>
+      {recentSearches().length ? (
+        <For each={recentSearches()}>
           {(q) => (
             <div class="recent" data-recent={q} onClick={on(() => runSearch(q))}>
               {q}

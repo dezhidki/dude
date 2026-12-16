@@ -1,6 +1,7 @@
 // ---------- data ----------
 
 import type { Msg, Thread } from '../api.ts';
+import { errText } from '../errors.ts';
 import { matchQuery } from '../search.ts';
 import { meAddr, scheduled, whenLabel } from './compose.ts';
 import { B, type Conv, change, keyOf, LS, M, now, S, type Split, toast } from './core.ts';
@@ -113,7 +114,7 @@ export function learnMyName(list: Pick<Thread, 'from' | 'to'>[]) {
     for (const p of [t.from, ...(t.to || [])]) {
       if (p?.name && (p.address || '').toLowerCase() === meAddr()) {
         acct.name = p.name;
-        LS.set(`myname:${meAddr()}`, p.name);
+        LS.cache(`myname:${meAddr()}`, p.name);
         return;
       }
     }
@@ -244,7 +245,7 @@ export async function load(view = S.view, keepSel = false) {
   }
   change(() => {
     if (failed) {
-      toast(`mail no load: ${(failed as Error).message || failed}`);
+      toast(`mail no load: ${errText(failed)}`);
       if (!cached) {
         S.threads = [];
       }
@@ -260,7 +261,7 @@ export async function load(view = S.view, keepSel = false) {
     if (cacheable) {
       M.cache[view] = S.threads;
       if (view === 'inbox' && !B.demo) {
-        LS.set(snapKey(), S.threads.slice(0, 150));
+        LS.cache(snapKey(), S.threads.slice(0, 150));
       }
     }
     learnMyName(S.threads);

@@ -14,7 +14,7 @@ import {
   Tray,
 } from 'electron';
 import type { Mail, Msg, Note } from '../web/api.ts';
-import { isAuthError, isConnError } from './auth-errors.ts';
+import { isAuthError, tryAgain } from './auth-errors.ts';
 import * as calendar from './calendar.ts';
 import { download } from './files.ts';
 import * as local from './local.ts';
@@ -214,7 +214,7 @@ const handlers = {
   send: (msg) => mail.send(active(), msg),
   invite: (ev) => mail.invite(active(), ev),
   saveDraft: (msg) => mail.saveDraft(active(), msg),
-  deleteDraft: (uid) => mail.deleteDraft(active(), uid),
+  deleteDraft: (uid, key) => mail.deleteDraft(active(), uid, key),
   folders: () => mail.folders(active()),
   folderCreate: (p) => mail.folderCreate(active(), p),
   attachment: async (folder, uid, name, index, mode) => {
@@ -354,7 +354,8 @@ function logError(where: string, e: unknown) {
 }
 
 async function run(name: keyof Calls, args: unknown[]) {
-  const policy = MAIL[name];
+  const policy = MAIL[name],
+    a = accounts[0]; // the account it runs as: tried again as this one, or not at all
   const call = async () => {
     const r = await (handlers[name] as Fn)(...args);
     if (policy) {
@@ -368,13 +369,15 @@ async function run(name: keyof Calls, args: unknown[]) {
     if (!QUIET.has(name)) {
       logError(name, e);
     }
-    const a = accounts[0];
-    const auth = isAuthError(e);
-    if (!policy || !a || !(auth || (isConnError(e) && policy === 'retry'))) {
+    if (!policy || !a) {
+      throw e;
+    }
+    const again = tryAgain(e, policy === 'retry', accounts[0] === a);
+    if (!again) {
       throw e;
     }
     mail.forget(a.email);
-    if (auth) {
+    if (again === 'auth') {
       a.expires = 0; // renew the access token before trying again
     }
     try {

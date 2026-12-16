@@ -3,6 +3,7 @@
 import { onSettled } from 'solid-js';
 import type { Answer, Provider, ShowAs } from '../api.ts';
 import { DemoBackend } from '../demo.ts';
+import { errText } from '../errors.ts';
 import { dropsRoom } from '../rooms.ts';
 import { dayKey, dayStart } from '../when.ts';
 import {
@@ -38,6 +39,7 @@ import {
   discardComposer,
   focusComposer,
   focusNow,
+  keptBack,
   leaveCompose,
   meAddr,
   openWhen,
@@ -49,21 +51,7 @@ import {
   startCompose,
   toggleRta,
 } from './compose.ts';
-import {
-  B,
-  change,
-  type EventField,
-  errText,
-  FOLDERS,
-  isGmail,
-  LS,
-  M,
-  openFile,
-  root,
-  S,
-  setBackend,
-  toast,
-} from './core.ts';
+import { B, change, type EventField, FOLDERS, isGmail, LS, M, openFile, root, S, setBackend, toast } from './core.ts';
 import { current, load, readIndex } from './data.ts';
 import { goto, openFolderPick } from './folders.ts';
 import { closeLayer, openCmd, renderLayer, runCmd } from './layer.tsx';
@@ -103,9 +91,10 @@ async function signIn(provider: Exclude<Provider, 'demo'>) {
       S.account = acc;
       S.screen = 'list';
       void load('inbox');
+      void keptBack();
     });
   } catch (e) {
-    toast(`sign-in fail: ${(e as Error).message || e}`, 7000);
+    toast(`sign-in fail: ${errText(e)}`, 7000);
   }
 }
 
@@ -152,12 +141,13 @@ export const ACTIONS = {
       S.account = acc;
       S.screen = 'list';
       void load('inbox');
+      void keptBack();
     });
   },
   'go-inbox': () => {
     if (S.pane === 'calendar' && window.innerWidth <= 768) {
       S.pane = 'contact';
-      LS.set('pane', S.pane);
+      LS.cache('pane', S.pane);
     }
     goto('inbox', S.split)();
   },
@@ -518,8 +508,8 @@ function onKey(e: KeyboardEvent) {
       e.preventDefault();
       if (S.screen === 'compose') {
         leaveCompose();
-      } else if (!S.composer.text.trim()) {
-        discardComposer();
+      } else if (!S.composer.text.trim() && !S.composer.asIs) {
+        discardComposer(); // an empty reply being written goes; a copy opened from Drafts and left as it was stays there
       } else {
         tgt.blur?.();
       }

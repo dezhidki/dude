@@ -3,7 +3,7 @@
 // keep the tray's unread count right, and refresh the inbox on screen without moving you.
 
 import { onSettled } from 'solid-js';
-import { startCompose } from './compose.ts';
+import { keepForLater, keptBack, leaveCompose, sendDue, startCompose } from './compose.ts';
 import {
   B,
   type Conv,
@@ -18,6 +18,7 @@ import {
   plus,
   root,
   S,
+  toast,
   VIEWS,
 } from './core.ts';
 import { autoClear, current, load, mergeMsgs, related, reselect, snapKey, snoozed, splitOf } from './data.ts';
@@ -31,6 +32,13 @@ let pollReady = false;
 
 let polling = false,
   pollAgain = false;
+
+/** signed out: the next account's mail is new to it (its first check notifies none), and a check of the last one's
+ * still on its way (it never answers) holds up none of its own */
+export function forgetPolls() {
+  seenMail.clear();
+  pollReady = polling = pollAgain = false;
+}
 
 async function poll() {
   const mail = window.mail;
@@ -55,7 +63,7 @@ async function poll() {
     }
   }
   M.cache.inbox = list;
-  LS.set(snapKey(), list.slice(0, 150));
+  LS.cache(snapKey(), list.slice(0, 150));
   const mode = SET().notify || 'important',
     fresh: Conv[] = [],
     asleep = snoozed();
@@ -110,9 +118,9 @@ let pollTimer: ReturnType<typeof setTimeout> | undefined;
 export function schedulePoll() {
   clearTimeout(pollTimer);
   pollTimer = setTimeout(
-    async () => {
-      await poll();
-      schedulePoll();
+    () => {
+      schedulePoll(); // not after poll(): a check cut off by a sign-out never ends
+      void poll();
     },
     (SET().pollSeconds || 60) * 1000,
   );
@@ -189,6 +197,28 @@ export function showNewMessages() {
   });
 }
 
+/** a notification clicked: its conversation opens, from wherever you are */
+function openNotified(id: string) {
+  const t = [...S.threads, ...(M.cache.inbox || [])].find((x) => x.id === id);
+  if (!t) {
+    return;
+  }
+  change(() => {
+    if (S.screen === 'compose') {
+      leaveCompose(); // the mail being written is kept (C), as / keeps it
+    }
+    if (S.screen !== 'list' && S.screen !== 'thread') {
+      S.screen = 'list';
+    }
+    void openThread(t);
+  });
+}
+
+if (!DESKTOP) {
+  // the smoke test clicks a notification, sends what's due and checks the inbox as the desktop does with these
+  Object.assign(window, { __notified: openNotified, __sendDue: sendDue, __poll: poll });
+}
+
 // Runs once every module has loaded (../main.js calls it): show the first screen, start the timers.
 export function start() {
   void (async () => {
@@ -199,6 +229,7 @@ export function start() {
           S.account = acc[0];
           S.screen = 'list';
           void load('inbox');
+          void keptBack();
         });
         setTimeout(loadContacts, 8000);
         return;
@@ -251,19 +282,20 @@ export function start() {
       }
     });
   }
+  // The app quits (or the page reloads): a send waiting out its undo stops, and what the server may lack is kept for the
+  // next start. Only when the page really goes: a navigation the app stops never gets here
+  addEventListener('pagehide', () => keepForLater('quit'));
+  // localStorage full (a big send's journal can fill it for a while): what you did isn't kept, and says so
+  const full = (e: Event, x: unknown) => {
+    if ((x as Error)?.name === 'QuotaExceededError') {
+      e.preventDefault();
+      toast('storage full. not done.');
+    }
+  };
+  addEventListener('error', (e) => full(e, e.error));
+  addEventListener('unhandledrejection', (e) => full(e, e.reason));
   if (window.mail?.onOpen) {
-    window.mail.onOpen((id) => {
-      const t = [...S.threads, ...(M.cache.inbox || [])].find((x) => x.id === id);
-      if (!t) {
-        return;
-      }
-      change(() => {
-        if (S.screen !== 'list' && S.screen !== 'thread') {
-          S.screen = 'list';
-        }
-        void openThread(t);
-      });
-    });
+    window.mail.onOpen(openNotified);
     window.mail.onDo((what) => {
       if (what === 'compose' && S.account) {
         change(() => startCompose('new'));

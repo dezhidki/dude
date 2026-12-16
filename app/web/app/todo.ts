@@ -65,12 +65,13 @@ export function labels(): Label[] {
 
 /** keeps the todos; Z brings back the ones before. A change ends the last one's arrival; Z itself (not undoable) doesn't. */
 export function setTodos(next: Todo[], undoable = true) {
+  const before = todos();
+  LS.set('todos', next); // first: a full store throws here, and leaves no step for Z
   if (undoable) {
-    M.undo.push({ todos: todos() });
+    M.undo.push({ todos: before });
     M.undo.splice(0, M.undo.length - 50); // the last 50 steps: the tray app runs for days
     S.todoFresh = null;
   }
-  LS.set('todos', next);
 }
 
 export function toggleTodo(id: string) {

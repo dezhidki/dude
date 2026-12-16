@@ -2,9 +2,11 @@
 
 import { onSettled } from 'solid-js';
 import type { Msg } from '../api.ts';
-import { keptList, toPeople } from '../reply.ts';
-import { blankDraft, focusComposer, meAddr, scheduled, stashReply, takeDraft } from './compose.ts';
-import { B, type Conv, change, keyOf, LS, M, type Mail1, minus, plus, root, S, toast } from './core.ts';
+import { draftKeyOf } from '../draft.ts';
+import { errText, fullStop } from '../errors.ts';
+import { toPeople } from '../reply.ts';
+import { blankDraft, focusComposer, openCopy, scheduled, scheduledDraft, setScheduled, stashReply } from './compose.ts';
+import { B, type Composer, type Conv, change, keyOf, M, type Mail1, minus, plus, root, S, toast } from './core.ts';
 import { current, mergeMsgs, prefetch, related, visible } from './data.ts';
 import { render } from './render.tsx';
 import { SET, setSetting } from './settings.tsx';
@@ -69,7 +71,7 @@ export async function openThread(t0: Conv | undefined, plain = false) {
         break; // the copy from before shows
       }
       if (wait === 5e3) {
-        toast(`no open: ${(e as Error).message || e}. trying again.`);
+        toast(`no open: ${fullStop(errText(e))} trying again.`);
       }
     }
     await new Promise((r) => setTimeout(r, wait));
@@ -121,35 +123,27 @@ export const focusedMsg = (): Mail1 | null | undefined =>
     : null;
 
 // Draft rows in a conversation: none while you're writing a reply in it; otherwise only one (yours
-// from this session, else the newest saved copy). Older copies are remembered and removed from
-// the Drafts folder the next time that draft is saved, except one holding a file the kept one lacks
-// (a file that never came, or the second of two with one name): that copy stays in Drafts, so the file is not lost.
+// from this session, else the newest saved copy). A saved copy of a draft dude holds (the open one, this
+// conversation's, or one C brings back) shows only as that. None is deleted: an older copy and another reply look alike.
 export function tidyDrafts(t: Conv, list: Mail1[]): Mail1[] {
   const composing = !!S.composer && S.composer.mode !== 'new' && S.screen === 'thread';
   const real = list.filter((m) => !m.draft);
   if (composing) {
     return real;
   }
-  const c = S.replyDrafts.get(keyOf(t));
-  const drafts = list.filter((m) => m.draft && !(c?.draftUid && !m.local && m.uid === c.draftUid));
+  const held = new Set([
+    ...[S.composer, S.replyDrafts.get(keyOf(t)), ...M.drafts]
+      .flatMap((c) => [c?.draftUid, c?.draftKey])
+      .filter(Boolean),
+    ...M.sentDrafts,
+  ]);
+  const drafts = list.filter((m) => m.draft && (m.local || !(held.has(m.uid) || held.has(draftKeyOf(m.messageId)))));
   drafts.sort((a, b) => (b.local ? 1 : 0) - (a.local ? 1 : 0) || b.date - a.date);
   const keep = drafts[0];
-  if (!keep) {
-    return real;
-  }
-  const files = (d: Mail1) =>
-    d.local ? (d.local.files || []).map((f) => f.name) : d.attachments.map((a) => a.filename);
-  const kept = files(keep),
-    count = (l: string[], n: string) => l.filter((x) => x === n).length;
-  keep.others = drafts
-    .slice(1)
-    .filter((d) => files(d).every((n, _, l) => count(l, n) <= count(kept, n))) // as many of each name
-    .map((d) => d.uid)
-    .filter((u): u is number => !!u);
-  return [...real, keep];
+  return keep ? [...real, keep] : real;
 }
 
-function withLocalDraft(t: Conv, list: Mail1[]): Mail1[] {
+export function withLocalDraft(t: Conv, list: Mail1[]): Mail1[] {
   const c = S.replyDrafts.get(keyOf(t));
   const out = list.filter((m) => !(m.draft && c?.draftUid && m.uid === c.draftUid));
   if (c && !blankDraft(c)) {
@@ -249,36 +243,35 @@ async function openServerDraft(t: Conv) {
     }
     M.back = { screen: 'list' };
     change(() => {
-      takeDraft(m, m.inReplyTo ? 'reply' : 'new');
+      // a draft dude holds already (C's, or a conversation's) opens as itself, not as a second copy of it
+      const mine = (c: Composer) =>
+          (!!m.uid && (c.draftUid === m.uid || c.theirCopy === m.uid)) ||
+          (!!c.draftKey && c.draftKey === draftKeyOf(m.messageId)),
+        i = M.drafts.findIndex(mine),
+        kept = [...S.replyDrafts].find(([, c]) => mine(c));
+      if (kept) {
+        S.replyDrafts = minus(S.replyDrafts, kept[0]);
+      }
+      const held = (i >= 0 && M.drafts.splice(i, 1)[0]) || kept?.[1];
+      if (held) {
+        S.composer = held;
+      } else {
+        openCopy(m, m.inReplyTo ? 'reply' : 'new');
+      }
       S.screen = 'compose';
       render();
       focusComposer('text');
     });
   } catch (e) {
-    toast(`draft no open: ${(e as Error).message || e}`);
+    toast(`draft no open: ${errText(e)}`);
   }
 }
 
 function openScheduled(t: Conv) {
   const sched = t.sched as NonNullable<Conv['sched']>;
-  LS.set(
-    'scheduled',
-    scheduled().filter((x) => x.at !== sched.at || x.msg.subject !== sched.msg.subject),
-  );
-  const m = sched.msg;
+  setScheduled(scheduled().filter((x) => x.at !== sched.at || x.msg.subject !== sched.msg.subject));
   M.back = { screen: 'list' };
-  S.composer = {
-    mode: m.inReplyTo ? 'reply' : 'new',
-    to: m.to,
-    cc: m.cc || '',
-    bcc: m.bcc || '',
-    subject: m.subject || '',
-    text: m.text || '',
-    inReplyTo: m.inReplyTo,
-    references: m.references,
-    rta: !!m.replyTo,
-    list: keptList(meAddr(), m.to, m.replyTo || ''),
-  };
+  S.composer = scheduledDraft(sched.msg);
   S.screen = 'compose';
   render();
   focusComposer('text');

@@ -4,6 +4,7 @@
 
 import { onSettled } from 'solid-js';
 import type { Answer, Backend, CalDetail, EventInput, Invite, Repeat, ShowAs } from '../api.ts';
+import { errText } from '../errors.ts';
 import { everyText, isEvery, occurrences, parseEvery, type Series, strayDate, whenText } from '../repeat.ts';
 import { dropsRoom, sameRoom } from '../rooms.ts';
 import type { EventMails } from '../todos.ts';
@@ -18,7 +19,6 @@ import {
   change,
   DAY,
   type EventForm,
-  errText,
   isGmail,
   LS,
   M,
@@ -277,10 +277,16 @@ export function closeEvent() {
   render();
 }
 
-// the mail held on a new event, kept under its id now it has one (dude only: no B.cal*)
+// the mail held on a new event, kept under its id now it has one (dude only: no B.cal*). On a full store the event is
+// made all the same, and this gives the note its toast adds
 function keepMails(id: string, f: EventForm) {
-  if (f.mails?.length) {
-    LS.set('eventMails', { ...LS.get<EventMails>('eventMails', {}), [id]: f.mails });
+  try {
+    if (f.mails?.length) {
+      LS.set('eventMails', { ...LS.get<EventMails>('eventMails', {}), [id]: f.mails });
+    }
+    return '';
+  } catch {
+    return ' storage full: mail not on it.';
   }
 }
 
@@ -328,7 +334,7 @@ export async function saveEvent() {
   M.calScroll = undefined;
   if (S.screen !== 'calendar') {
     S.pane = 'calendar';
-    LS.set('pane', S.pane);
+    LS.cache('pane', S.pane);
   }
   if (tm.repeat && f.kind !== 'series') {
     return saveNewSeries(ev, tm.repeat, tm, f);
@@ -400,10 +406,10 @@ async function saveNew(ev: EventInput & { id: string }, f: EventForm) {
   if (st?.connected) {
     render();
     try {
-      const made = await B.calCreate(f.room ? { ...ev, room: f.room } : ev);
-      keepMails(made.id, f);
+      const made = await B.calCreate(f.room ? { ...ev, room: f.room } : ev),
+        noMail = keepMails(made.id, f);
       void ensureCalDay(true);
-      toast(`event in calendar.${sent(ev.guests.length)}`);
+      toast(`event in calendar.${sent(ev.guests.length)}${noMail}`);
       return;
     } catch (e) {
       if (/CAL_SIGNIN_NEEDED/.test(String((e as Error).message))) {
@@ -415,17 +421,17 @@ async function saveNew(ev: EventInput & { id: string }, f: EventForm) {
     }
   }
   LS.set('events', [...events(), ev]);
-  keepMails(ev.id, f);
+  const noMail = keepMails(ev.id, f);
   render();
   try {
     await B.invite(ev);
     toast(
-      ev.guests.length
+      (ev.guests.length
         ? `invite sent. ${ev.guests.length} ${ev.guests.length > 1 ? 'guests' : 'guest'}.`
-        : 'event made. invite in your mail.',
+        : 'event made. invite in your mail.') + noMail,
     );
   } catch (e) {
-    toast(`event kept. invite fail: ${(e as Error).message || e}`);
+    toast(`event kept. invite fail: ${errText(e)}${noMail}`);
   }
 }
 
@@ -794,6 +800,16 @@ export function rsvpOf(v: Invite): Answer | '' {
 }
 
 const meetings = new Map<string, Invite | 'busy' | 'fail'>(); // Outlook item id -> invitation read from the calendar
+
+/** signed out: none of the account's calendar stays, nor a read of it still on its way (it never answers); inside change() */
+export function forgetCalendar() {
+  meetings.clear();
+  S.cal.days = new Map();
+  S.cal.loading = new Set();
+  S.cal.status = null;
+  S.cal.error = null;
+}
+
 export const meetingOf = (id: string | undefined) => {
   ticks(); // filled in outside the store
   return meetings.get(id as string);

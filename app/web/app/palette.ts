@@ -134,7 +134,7 @@ export const PICKERS: Record<PickerMode, { head: [keyof typeof ic, string, strin
             S.calDay = dayStart(at);
             M.calScroll = undefined;
             S.pane = 'calendar';
-            LS.set('pane', S.pane);
+            LS.cache('pane', S.pane);
             render();
           },
         }));

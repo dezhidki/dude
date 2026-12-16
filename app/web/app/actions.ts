@@ -2,13 +2,14 @@
 
 import { onSettled } from 'solid-js';
 import type { Action } from '../api.ts';
-import { leaveCompose } from './compose.ts';
+import { errText } from '../errors.ts';
+import { leaveCompose, meAddr, stashReply } from './compose.ts';
 import { B, type Conv, change, LS, M, type Mail1, minus, plus, root, S, toast } from './core.ts';
 import { allSplits, current, load, readIndex, unRemind, visible } from './data.ts';
 import { goto } from './folders.ts';
 import { searchSuggest } from './people.ts';
 import { render } from './render.tsx';
-import { closeThread, step } from './thread.ts';
+import { closeThread, step, tidyDrafts, withLocalDraft } from './thread.ts';
 import { setTodos } from './todo.ts';
 
 const INVERSE: Partial<Record<Action, Action>> = {
@@ -122,7 +123,7 @@ export async function act(action: Action, list = targets(), quiet = false, folde
     const res = await Promise.all(list.map((t) => B.act(t, action, folder)));
     M.undo.push({ action: INVERSE[action], threads: res.map((r, i) => (r?.id ? r : list[i])), reload: removes });
   } catch (e) {
-    toast(`no work: ${(e as Error).message || e}`);
+    toast(`no work: ${errText(e)}`);
     void load(S.view, true);
   }
 }
@@ -132,17 +133,28 @@ export async function undo() {
   if (!u) {
     return toast('nothing undo.');
   }
-  if ('snooze' in u) {
-    return unRemind(u.snooze);
-  }
-  if ('todos' in u) {
-    setTodos(u.todos, false);
-    toast('undone.');
-    return render();
+  try {
+    if ('snooze' in u) {
+      return unRemind(u.snooze);
+    }
+    if ('todos' in u) {
+      setTodos(u.todos, false);
+      toast('undone.');
+      return render();
+    }
+  } catch (e) {
+    M.undo.push(u); // not undone (a full store): the next Z tries it again
+    throw e;
   }
   if ('send' in u) {
     clearTimeout(u.send);
     toast(u.stop('send stop.'));
+    render();
+    return;
+  }
+  if ('away' in u) {
+    clearTimeout(u.away);
+    toast(u.back());
     render();
     return;
   }
@@ -174,6 +186,11 @@ export function openSearch() {
   if (S.screen === 'compose') {
     leaveCompose();
   }
+  if (S.screen === 'thread' && S.open && S.composer) {
+    stashReply(); // the search leaves the conversation: a reply open there stays with it, as J/K leave it
+    S.composer = null;
+    S.msgs = tidyDrafts(S.open, withLocalDraft(S.open, S.msgs)); // and is its draft row when Esc comes back
+  }
   if (S.screen !== 'search') {
     M.back = { screen: S.screen === 'thread' ? 'thread' : 'list', open: S.open, msgs: S.msgs, view: S.view };
   }
@@ -193,12 +210,15 @@ export function openSearch() {
   });
 }
 
+/** the account's last searches, newest first */
+export const recentSearches = () => LS.get<string[]>(`recent:${meAddr()}`, []);
+
 export function runSearch(text: string) {
   const q = text.trim();
   if (!q) {
     return;
   }
-  LS.set('recent', [q, ...LS.get<string[]>('recent', []).filter((x) => x !== q)].slice(0, 8));
+  LS.cache(`recent:${meAddr()}`, [q, ...recentSearches().filter((x) => x !== q)].slice(0, 8));
   S.search = { q };
   S.screen = 'list';
   void load('search');

@@ -23,6 +23,7 @@ import type {
   Thread,
 } from '../api.ts';
 import { DemoBackend } from '../demo.ts';
+import { errText } from '../errors.ts';
 import type { Hint } from '../search.ts';
 import type { Todo, TodoMail, TodoTask } from '../todos.ts';
 import { dayStart } from '../when.ts';
@@ -55,8 +56,6 @@ export type Mail1 = Msg & {
   pending?: boolean;
   /** the reply you're writing here, shown as a draft row */
   local?: Composer;
-  /** older saved copies of this draft, to delete on the next save */
-  others?: number[];
 };
 
 export interface Composer {
@@ -68,7 +67,8 @@ export interface Composer {
   text: string;
   inReplyTo?: string;
   references?: string;
-  messageId?: string;
+  /** in the Message-ID of each of its saves in Drafts: a copy with it and another uid is an older one */
+  draftKey?: string;
   quoteOf?: Msg;
   /** the quoted text, a box you can edit; what is in it goes out */
   quote?: string;
@@ -83,9 +83,19 @@ export interface Composer {
   list?: string;
   /** where the text cursor goes when the box is drawn */
   caret?: number;
-  /** the saved copy in Drafts, and older copies to delete */
+  /** the saved copy in Drafts */
   draftUid?: number | null;
-  extraDrafts?: number[];
+  /** opened from Drafts and not changed since: that copy is as it is, so nothing saves or keeps this */
+  asIs?: boolean;
+  /** the uid of another app's copy in Drafts it was opened from: no save writes over it (dude's go beside), but a send or
+   * a throw-away takes it out, as it does dude's */
+  theirCopy?: number;
+  /** its last save to Drafts failed: Drafts lacks its last words */
+  unsaved?: boolean;
+  /** the Message-IDs of its saves since the last whose uid came back: a start after a quit knows their copies by them */
+  pendingIds?: string[];
+  /** an old scheduled mail's: its account is not known, so it is saved to no Drafts until C resumes it */
+  noAccount?: boolean;
   saving?: boolean;
   /** when the last draft save started */
   savedAt?: number;
@@ -249,7 +259,9 @@ export interface State {
 /** a step Z takes back: a triage action, a send still waiting, a reminder, or the todos before a change */
 export type Undo =
   | { action: Action | undefined; threads: Conv[]; reload: boolean }
-  | { send: ReturnType<typeof setTimeout>; stop: (said: string) => ToastMsg }
+  | { send: ReturnType<typeof setTimeout>; stop: (said: string) => ToastMsg; c: Composer; id: string }
+  /** a mail thrown away: its copies leave Drafts when away fires. back puts it back where it was */
+  | { away: ReturnType<typeof setTimeout>; c: Composer; back: () => ToastMsg }
   | { snooze: string[] }
   | { todos: Todo[] };
 
@@ -262,9 +274,39 @@ const bridge = (m: Mail): Backend =>
       (...a: unknown[]) => f(...a.map((x) => snapshot(x))),
     ]),
   ) as unknown as Backend;
-export let B: Backend = window.mail ? bridge(window.mail) : DemoBackend;
+
+/** the signed-in account's time: a quit or sign-out ends it (keepForLater), and a new one starts */
+export let era = 0;
+export const endEra = () => {
+  era++;
+};
+/** an answer that never comes: a new one each time, so what waits on it can be collected */
+const never = () => new Promise<never>(() => {});
+/** b, but the answer to a call asked in an era that has ended never comes. So nothing of an account that went (its
+ * list, a mail, an error, an undo step) reaches the next one, and none of it runs while the page goes. Only send
+ * answers still: go() and sendDue mark the outbox by it. A Proxy, so what the smoke test sets on B lands on b */
+const guard = (b: Backend): Backend =>
+  new Proxy(b, {
+    get(t, k) {
+      const f: unknown = Reflect.get(t, k);
+      if (typeof f !== 'function' || k === 'send') {
+        return f;
+      }
+      return (...a: unknown[]) => {
+        const at = era,
+          r = f.apply(t, a);
+        return typeof r?.then === 'function'
+          ? r.then(
+              (v: unknown) => (era === at ? v : never()),
+              (e: unknown) => (era === at ? Promise.reject(e) : never()),
+            )
+          : r;
+      };
+    },
+  });
+export let B: Backend = guard(window.mail ? bridge(window.mail) : DemoBackend);
 export const setBackend = (b: Backend) => {
-  B = b === window.mail ? bridge(window.mail) : b;
+  B = guard(b === window.mail ? bridge(window.mail) : b);
 };
 
 export const DESKTOP = !!window.mail;
@@ -306,6 +348,19 @@ export const LS = {
   set: (k: string, v: unknown) => {
     localStorage.setItem(`dude:${k}`, JSON.stringify(v));
     setStored((n) => n + 1);
+  },
+  del: (k: string) => {
+    localStorage.removeItem(`dude:${k}`);
+    setStored((n) => n + 1);
+  },
+  /** set, for what can go (a copy kept only to show at once, a recent list, the pane open): a full store drops it, and
+   * nothing stops */
+  cache: (k: string, v: unknown) => {
+    try {
+      LS.set(k, v);
+    } catch {
+      LS.del(k);
+    }
   },
 };
 
@@ -406,7 +461,7 @@ export interface Mem {
     screen: State['screen'];
     open?: Conv;
   } | null;
-  draft: Composer | null;
+  drafts: Composer[];
   paneBefore: string | null;
   fileUrl: string | null;
   layerFrom: HTMLElement | null;
@@ -418,12 +473,13 @@ export interface Mem {
   cache: Record<string, Conv[]>;
   tcache: Map<string, Mail1[]>;
   sentIn: Record<string, Mail1[]>;
+  sentDrafts: Set<number | string>;
 }
 export const M: Mem = {
   back: null, // where Esc goes from search / compose / settings
   calFrom: null, // where 1 goes back to from the week
   threadFrom: null, // the mail open was opened from the board or the calendar (the todo or event open there put away): Esc goes back
-  draft: null, // a new mail left behind (C brings it back)
+  drafts: [], // mails left behind, newest last (C brings back the newest)
   paneBefore: null,
   fileUrl: null,
   layerFrom: null, // what had focus when the palette, keys or a file opened: closing gives it back
@@ -435,6 +491,7 @@ export const M: Mem = {
   cache: {}, // folder lists
   tcache: new Map(), // conversations read ahead
   sentIn: {}, // your replies, until the server has them
+  sentDrafts: new Set(), // the uids and keys of the drafts you sent: a copy of one is no draft, even if it shows up late
 };
 
 document.documentElement.classList.toggle('carbon', LS.get('theme', 'carbon') === 'carbon');
@@ -442,7 +499,7 @@ document.documentElement.classList.toggle('carbon', LS.get('theme', 'carbon') ==
 // Open emails follow the theme: their pages (srcdoc in message.tsx) read carbon().
 export function setTheme(dark: boolean) {
   document.documentElement.classList.toggle('carbon', dark);
-  LS.set('theme', dark ? 'carbon' : 'light');
+  LS.cache('theme', dark ? 'carbon' : 'light');
   if (S.screen !== 'signin') {
     redraws.render();
   }
@@ -581,9 +638,6 @@ export function needSignIn(info?: { email?: string; provider?: Provider }) {
   });
 }
 
-export const errText = (e: unknown) =>
-  String((e as Error)?.message || e).replace(/^Error invoking remote method 'mail': (Error: )?/, '');
-
 // A message at the bottom for a while: text, or [text, key, more] to show a key in it.
 /** a toast's text, or [text, key, more] to show a key in it */
 export type ToastMsg = string | [string, string, string?];
@@ -591,7 +645,8 @@ const [toasts, setToasts] = createSignal<{ msg: ToastMsg }[]>([]);
 
 export { toasts };
 export function toast(msg: ToastMsg, ms = 4000) {
-  if (/SIGNIN_NEEDED/.test(String(msg))) {
+  if (/\bSIGNIN_NEEDED/.test(String(msg))) {
+    // the mail's sign-in (CAL_SIGNIN_NEEDED is the calendar's): the bar says it
     needSignIn();
     return;
   }
