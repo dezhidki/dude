@@ -407,7 +407,8 @@ export function resumeDraft(i: number) {
   focusComposer('text');
 }
 
-// dude's head line, then > lines to the end: a quote outgoing() put after the text
+// dude's head line, then > lines to the end: a quote outgoing() put after the text. Only when its HTML has the quote
+// box's wrapper, which typed text can't fake: a quote you wrote yourself stays in the writing box
 const QUOTED = /\n\n(On [^\n]* wrote:(?:\n>[^\n]*)+)\s*$/;
 
 /** a copy in Drafts that dude doesn't hold, open to write on as it is there, files and all. Saved over only if dude
@@ -416,7 +417,10 @@ const QUOTED = /\n\n(On [^\n]* wrote:(?:\n>[^\n]*)+)\s*$/;
  * (asIs) */
 export function openCopy(m: Msg, mode: Composer['mode']) {
   // a reply of dude's has its quote back in the box, as it went in (quoteText): the reply goes out with it wrapped
-  const quoted = mode === 'reply' && draftKeyOf(m.messageId) ? QUOTED.exec(m.text || '') : null;
+  const quoted =
+    mode === 'reply' && draftKeyOf(m.messageId) && /class="gmail_quote"/.test(m.html || '')
+      ? QUOTED.exec(m.text || '')
+      : null;
   const away = M.undo.find(
     (u) =>
       'away' in u &&

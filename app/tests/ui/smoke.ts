@@ -55,7 +55,7 @@ const ROOM = `[...document.querySelectorAll('.row')].find((r) => r.textContent.i
 const LISTED = `__S.view === 'all' && !__S.loading && [...document.querySelectorAll('.row')].some((r) => r.textContent.includes('Room booking'))`;
 // a Drafts folder in the page (uids from 981): saves and deletes land in __drafts, G D lists it, and a mail in it
 // opens as the server gives it
-const DRAFTS = `window.__drafts = new Map(); let uid = 980; window.__was = { list: __B.list, thread: __B.thread }; __B.saveDraft = async (m) => { __drafts.set(++uid, m); if (m.replaceUid) __drafts.delete(m.replaceUid); return { uid }; }; __B.deleteDraft = async (u) => { __drafts.delete(u); }; __B.list = (v) => (v === 'drafts' ? Promise.resolve([...__drafts].map(([u, m]) => ({ id: 'dr' + u, uid: u, folder: 'drafts', subject: m.subject, from: { name: 'Me', address: 'me@x.y' }, to: [{ name: '', address: m.to }], snippet: m.text, date: Date.now(), unread: false }))) : __was.list.call(__B, v)); __B.thread = (t, o) => (String(t.id).startsWith('dr') ? Promise.resolve([{ id: t.id, uid: t.uid, folder: 'drafts', draft: true, subject: t.subject, from: t.from, to: t.to, date: Date.now(), text: __drafts.get(t.uid).text, messageId: __drafts.get(t.uid).messageId, inReplyTo: __drafts.get(t.uid).inReplyTo, attachments: [] }]) : __was.thread.call(__B, t, o))`;
+const DRAFTS = `window.__drafts = new Map(); let uid = 980; window.__was = { list: __B.list, thread: __B.thread }; __B.saveDraft = async (m) => { __drafts.set(++uid, m); if (m.replaceUid) __drafts.delete(m.replaceUid); return { uid }; }; __B.deleteDraft = async (u) => { __drafts.delete(u); }; __B.list = (v) => (v === 'drafts' ? Promise.resolve([...__drafts].map(([u, m]) => ({ id: 'dr' + u, uid: u, folder: 'drafts', subject: m.subject, from: { name: 'Me', address: 'me@x.y' }, to: [{ name: '', address: m.to }], snippet: m.text, date: Date.now(), unread: false }))) : __was.list.call(__B, v)); __B.thread = (t, o) => (String(t.id).startsWith('dr') ? Promise.resolve([{ id: t.id, uid: t.uid, folder: 'drafts', draft: true, subject: t.subject, from: t.from, to: t.to, date: Date.now(), text: __drafts.get(t.uid).text, html: __drafts.get(t.uid).html, messageId: __drafts.get(t.uid).messageId, inReplyTo: __drafts.get(t.uid).inReplyTo, attachments: [] }]) : __was.thread.call(__B, t, o))`;
 // G D, then the mail in Drafts whose row has `text` opens
 const OPEN_DRAFT = (text: string) =>
   `__key('g'); __key('d'); return __until(() => [...document.querySelectorAll('.row')].find((r) => r.textContent.includes('${text}'))).then((r) => { r.click(); return __until(() => __val('[data-c="text"]')?.startsWith('${text}')); })`;
@@ -3603,13 +3603,27 @@ const STEPS: [string, string, string?, number?][] = [
   // fold: split at dude's own head line only
   [
     'resume quote',
-    `__drafts.set(990, { to: 'maya.lindqvist@example.edu', subject: 'Re: Plan', text: 'Mail Q2.\\n\\nOn Mon 14 Dec 2026 10:00, Maya wrote:\\n> the plan\\n> \\n> more\\n', messageId: '<dude.draft.kq9.a@x.y>', inReplyTo: '<plan@x>' }); document.activeElement?.blur(); __key('Escape'); ${OPEN_DRAFT('Mail Q2.')}`,
+    `__drafts.set(990, { to: 'maya.lindqvist@example.edu', subject: 'Re: Plan', text: 'Mail Q2.\\n\\nOn Mon 14 Dec 2026 10:00, Maya wrote:\\n> the plan\\n> \\n> more\\n', html: '<p>Mail Q2.</p><div class="gmail_quote">On Mon 14 Dec 2026 10:00, Maya wrote:<blockquote>the plan<br><br>more</blockquote></div>', messageId: '<dude.draft.kq9.a@x.y>', inReplyTo: '<plan@x>' }); document.activeElement?.blur(); __key('Escape'); ${OPEN_DRAFT('Mail Q2.')}`,
     undefined,
     0,
   ],
   [
     'resume quote box',
     `const v = __val('[data-c="text"]'), q = __S.composer?.quote; if (v !== 'Mail Q2.' || q !== 'On Mon 14 Dec 2026 10:00, Maya wrote:\\n> the plan\\n> \\n> more' || !document.querySelector('[data-a="cquote"]')) { ${AWAY_0}; return __until(() => !__drafts.size).then(() => { throw new Error(JSON.stringify([v, q])); }); } __type('[data-c="text"]', 'Mail Q2. Edited.'); return __until(() => [...__drafts.values()].find((m) => m.text.startsWith('Mail Q2. Edited.')), 5000).then((m) => { if (!m.html.includes('gmail_quote') || !m.text.endsWith('> more')) throw new Error(m.text + ' / ' + m.html); ${AWAY_0}; return __until(() => !__drafts.size); })`,
+    '.row',
+    0,
+  ],
+  // a quote you wrote yourself, with the quote box emptied, stays in the writing box: only dude's own quote box (its
+  // gmail_quote wrapper) folds back
+  [
+    'resume own quote',
+    `__drafts.set(991, { to: 'maya.lindqvist@example.edu', subject: 'Re: Plan', text: 'Mail Q3.\\n\\nOn Monday, Bob wrote:\\n> the budget is 5k\\n', html: '<p>Mail Q3.</p><p>On Monday, Bob wrote:<br>&gt; the budget is 5k</p>', messageId: '<dude.draft.kq8.a@x.y>', inReplyTo: '<plan@x>' }); document.activeElement?.blur(); __key('Escape'); ${OPEN_DRAFT('Mail Q3.')}`,
+    undefined,
+    0,
+  ],
+  [
+    'resume own quote box',
+    `const v = __val('[data-c="text"]'), q = __S.composer?.quote; ${AWAY_0}; return __until(() => !__drafts.size).then(() => { if (v?.trimEnd() !== 'Mail Q3.\\n\\nOn Monday, Bob wrote:\\n> the budget is 5k' || q) throw new Error(JSON.stringify([v, q])); })`,
     '.row',
     0,
   ],
