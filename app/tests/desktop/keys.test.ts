@@ -188,15 +188,34 @@ await v.choose('plain', '[]');
 assert.strictEqual(fs.readFileSync(unread, 'utf8'), ringFile);
 assert.strictEqual(raw(), '[]');
 
-// Chromium's own pick stays on KDE; elsewhere a keyring on the bus is asked for by name
+// Chromium's own pick stays on KDE, and the bus is not asked there; elsewhere a keyring on the bus is asked for by name:
+// the Secret Service running or started on demand, KDE's wallet only running (AJ9: one merely installed opens its own
+// setup at start)
+const asked: string[] = [];
+const bus =
+  (running: string[], startable: string[] = []) =>
+  (m: 'ListNames' | 'ListActivatableNames') => {
+    asked.push(m);
+    return m === 'ListNames' ? running : startable;
+  };
 const names = ['org.freedesktop.DBus', 'org.freedesktop.secrets', 'org.kde.kwalletd6'];
-assert.strictEqual(keyringFor({ XDG_CURRENT_DESKTOP: 'sway' }, names), 'gnome-libsecret');
-assert.strictEqual(keyringFor({ XDG_CURRENT_DESKTOP: 'sway' }, names.slice(2)), 'kwallet6');
-assert.strictEqual(keyringFor({ XDG_CURRENT_DESKTOP: 'i3' }, ['org.kde.kwalletd5']), 'kwallet5');
-assert.strictEqual(keyringFor({ XDG_CURRENT_DESKTOP: 'Hyprland' }, ['org.freedesktop.DBus']), null);
-assert.strictEqual(keyringFor({ XDG_CURRENT_DESKTOP: 'KDE' }, names), null);
-assert.strictEqual(keyringFor({ DESKTOP_SESSION: 'plasma' }, names), null);
-assert.strictEqual(keyringFor({ XDG_CURRENT_DESKTOP: 'ubuntu:GNOME' }, names), 'gnome-libsecret'); // Chromium's own pick
+assert.strictEqual(keyringFor({ XDG_CURRENT_DESKTOP: 'sway' }, bus(names)), 'gnome-libsecret');
+assert.strictEqual(
+  keyringFor({ XDG_CURRENT_DESKTOP: 'sway' }, bus(['x'], ['org.freedesktop.secrets'])),
+  'gnome-libsecret',
+);
+assert.strictEqual(keyringFor({ XDG_CURRENT_DESKTOP: 'sway' }, bus(names.slice(2))), 'kwallet6');
+assert.strictEqual(keyringFor({ XDG_CURRENT_DESKTOP: 'i3' }, bus(['org.kde.kwalletd5'])), 'kwallet5');
+assert.strictEqual(
+  keyringFor({ XDG_CURRENT_DESKTOP: 'sway' }, bus([], ['org.kde.kwalletd5', 'org.kde.kwalletd6'])),
+  null,
+);
+assert.strictEqual(keyringFor({ XDG_CURRENT_DESKTOP: 'Hyprland' }, bus(['org.freedesktop.DBus'])), null);
+assert.strictEqual(keyringFor({ XDG_CURRENT_DESKTOP: 'ubuntu:GNOME' }, bus(names)), 'gnome-libsecret'); // Chromium's own pick
+asked.length = 0;
+assert.strictEqual(keyringFor({ XDG_CURRENT_DESKTOP: 'KDE' }, bus(names)), null);
+assert.strictEqual(keyringFor({ DESKTOP_SESSION: 'plasma' }, bus(names)), null);
+assert.deepStrictEqual(asked, []);
 
 reset();
 console.log('keys ok');

@@ -53,7 +53,7 @@ app.on('second-instance', () => showWindow());
 
 // Linux: a keyring the desktop doesn't name to Chromium (sway, i3, …) is used when it is on the session bus (keys.ts)
 if (process.platform === 'linux' && !app.commandLine.hasSwitch('password-store')) {
-  const ring = keyringFor(process.env, busNames());
+  const ring = keyringFor(process.env, busNames);
   if (ring) {
     app.commandLine.appendSwitch('password-store', ring);
   }

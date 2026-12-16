@@ -264,11 +264,14 @@ export class Vault {
   }
 }
 
+type BusList = 'ListNames' | 'ListActivatableNames';
+
 // Chromium picks a keyring by the desktop it knows; any other (sway, i3, Hyprland, MATE, …) gets none, so the sign-in
-// would be plain text even with a keyring running. There, the Secret Service (gnome-keyring, KeePassXC, …) or KDE's
-// wallet is asked for by name when it is on the session bus. KDE keeps Chromium's pick (its wallet), so a file it wrote
-// still opens.
-export function keyringFor(env: NodeJS.ProcessEnv, names: string[]): string | null {
+// would be plain text even with a keyring running. There, the Secret Service (gnome-keyring, KeePassXC, …) running or
+// started on demand, or KDE's wallet running, is asked for by name: a wallet merely installed (KDE apps bring it) would
+// open its own setup at start. KDE keeps Chromium's pick (its wallet), so a file it wrote still opens; the bus isn't
+// asked there.
+export function keyringFor(env: NodeJS.ProcessEnv, bus: (list: BusList) => string[]): string | null {
   const kde =
     /(^|:)kde($|:)/i.test(env.XDG_CURRENT_DESKTOP || '') ||
     /^(kde|kde4|kde-plasma|plasma)/i.test(env.DESKTOP_SESSION || '') ||
@@ -276,17 +279,18 @@ export function keyringFor(env: NodeJS.ProcessEnv, names: string[]): string | nu
   if (kde) {
     return null;
   }
-  return names.includes('org.freedesktop.secrets')
+  const running = bus('ListNames');
+  return [...running, ...bus('ListActivatableNames')].includes('org.freedesktop.secrets')
     ? 'gnome-libsecret'
-    : names.includes('org.kde.kwalletd6')
+    : running.includes('org.kde.kwalletd6')
       ? 'kwallet6'
-      : names.includes('org.kde.kwalletd5')
+      : running.includes('org.kde.kwalletd5')
         ? 'kwallet5'
         : null;
 }
 
-/** the session bus's names, running or started on demand (dbus-send, else gdbus); none if neither answers */
-export function busNames(): string[] {
+/** the session bus's names on one list, running or started on demand (dbus-send, else gdbus); none if neither answers */
+export function busNames(list: BusList): string[] {
   const ask = (cmd: string, args: string[]) => {
     try {
       return execFileSync(cmd, args, { encoding: 'utf8', timeout: 1500, stdio: ['ignore', 'pipe', 'ignore'] });
@@ -294,27 +298,19 @@ export function busNames(): string[] {
       return null;
     }
   };
-  return ['ListNames', 'ListActivatableNames'].flatMap((m) => {
-    const call = `org.freedesktop.DBus.${m}`,
-      out =
-        ask('dbus-send', [
-          '--session',
-          '--print-reply',
-          '--dest=org.freedesktop.DBus',
-          '/org/freedesktop/DBus',
-          call,
-        ]) ??
-        ask('gdbus', [
-          'call',
-          '--session',
-          '--dest',
-          'org.freedesktop.DBus',
-          '--object-path',
-          '/org/freedesktop/DBus',
-          '--method',
-          call,
-        ]) ??
-        '';
-    return [...out.matchAll(/["']([\w.-]+)["']/g)].map((x) => x[1] as string);
-  });
+  const call = `org.freedesktop.DBus.${list}`,
+    out =
+      ask('dbus-send', ['--session', '--print-reply', '--dest=org.freedesktop.DBus', '/org/freedesktop/DBus', call]) ??
+      ask('gdbus', [
+        'call',
+        '--session',
+        '--dest',
+        'org.freedesktop.DBus',
+        '--object-path',
+        '/org/freedesktop/DBus',
+        '--method',
+        call,
+      ]) ??
+      '';
+  return [...out.matchAll(/["']([\w.-]+)["']/g)].map((x) => x[1] as string);
 }
