@@ -181,7 +181,7 @@ export const PICKERS: Record<PickerMode, { head: [keyof typeof ic, string, strin
     items: (q) => {
       // ponytail: only the loaded folder's conversations; search the mailbox when that's too few.
       const ql = fold(q),
-        have = S.todoForm?.mails ?? (S.eventForm?.id ? eventMails(S.eventForm.id) : (S.eventForm?.mails ?? []));
+        have = S.todoForm?.mails ?? (S.eventForm?.id ? eventMails(S.eventForm) : (S.eventForm?.mails ?? []));
       return S.threads
         .filter(
           (t) =>

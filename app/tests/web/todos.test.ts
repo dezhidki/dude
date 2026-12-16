@@ -17,6 +17,7 @@ import {
   stepCard,
   type TodoMail,
   todoTitle,
+  toSeries,
   whenText,
   whenToDay,
   withEventMail,
@@ -180,3 +181,20 @@ assert.deepStrictEqual(withEventMail(one, 'e2', m2), { e1: [m1], e2: [m2] }); //
 assert.deepStrictEqual(one, { e1: [m1] }); // not mutated
 assert.deepStrictEqual(withoutEventMail({ e1: [m1, m2] }, 'e1', 'c1'), { e1: [m2] });
 assert.deepStrictEqual(withoutEventMail({ e1: [m1] }, 'e1', 'c1'), {}); // empty list: key gone
+// C12: a series' mail is on all its dates, kept under the series. Mail kept on single dates before moves onto it once,
+// each mail once (by Message-ID too: one followed to Done is still the same mail), and another series' stays
+const d1 = { id: 's1_100', series: 's1' },
+  d2 = { id: 's1_200', series: 's1' },
+  moved1 = { ...m1, id: 'done:9', mids: ['<m1@x>'] },
+  m3 = { id: 'c3', subject: 'c' } as TodoMail,
+  old = { s1_100: [{ ...m1, mids: ['<m1@x>'] }, m2], s1_200: [moved1], s1_50: [m3], s2_100: [m2], e9: [m1] };
+const merged = toSeries(old, [d1, d2, { id: 'e9' }]);
+assert.deepStrictEqual(merged, { s2_100: [m2], e9: [m1], s1: [{ ...m1, mids: ['<m1@x>'] }, m2, m3] });
+assert.strictEqual(toSeries(merged, [d1, d2]), merged); // once: nothing left to move
+assert.deepStrictEqual(toSeries({ s1: [m2], s1_100: [m2, m1] }, [d1]), { s1: [m2, m1] });
+// an Outlook date: its id (an ItemId) shares nothing with its series (the UID)
+assert.deepStrictEqual(toSeries({ AAMkOcc: [m1], AAMkOther: [m2] }, [{ id: 'AAMkOcc', series: 'UID1' }]), {
+  AAMkOther: [m2],
+  UID1: [m1],
+});
+assert.deepStrictEqual(withEventMail({ s1: [moved1] }, 's1', { ...m1, mids: ['<m1@x>'] }), { s1: [moved1] });

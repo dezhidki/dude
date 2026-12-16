@@ -271,7 +271,7 @@ export function attachMail(t: Thread) {
     }
     toast('mail on todo.');
   } else if (e?.id) {
-    LS.set('eventMails', withEventMail(LS.get<EventMails>('eventMails', {}), e.id, mailRef(snapshot(t)))); // dude only: no B.cal*
+    LS.set('eventMails', withEventMail(LS.get<EventMails>('eventMails', {}), mailKey(e), mailRef(snapshot(t)))); // dude only: no B.cal*
     toast('mail on event.');
   } else if (e) {
     if (!e.mails?.some((m) => m.id === t.id)) {
@@ -281,12 +281,17 @@ export function attachMail(t: Thread) {
   }
 }
 
-/** the mail on an event, by its id */
-export const eventMails = (id: string): TodoMail[] => LS.get<EventMails>('eventMails', {})[id] ?? [];
+/** what an event's mail is kept by: a date of a series, the series (every date, and Edit Series, show it, and it stays
+ * through a move of the series); else its own id */
+const mailKey = (x: { id?: string; series?: string }) => (x.series || x.id) as string;
+
+/** the mail on an event */
+export const eventMails = (x: { id?: string; series?: string }): TodoMail[] =>
+  LS.get<EventMails>('eventMails', {})[mailKey(x)] ?? [];
 
 /** ✕ on an event's mail */
-export const detachMail = (id: string, mailId: string) =>
-  LS.set('eventMails', withoutEventMail(LS.get<EventMails>('eventMails', {}), id, mailId));
+export const detachMail = (x: { id?: string; series?: string }, mailId: string) =>
+  LS.set('eventMails', withoutEventMail(LS.get<EventMails>('eventMails', {}), mailKey(x), mailId));
 
 /** a todo's mail, read as a conversation (whatever the list shows); Esc goes back to the board it was
  * opened from, with the todo open there (put away meanwhile: on a narrow window it would cover the mail). */

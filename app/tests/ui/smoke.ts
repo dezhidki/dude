@@ -20,6 +20,8 @@ const EV_CALLS =
   '[["calCreate",{"id":"EV","title":"Probe ev","start":"10:00","end":"11:00","allDay":false,"showAs":"busy","where":"","notes":"n1","guests":["pat@x.com"]}],["calUpdate","ID",{"id":"EV","title":"Probe ev","start":"12:00","end":"13:00","allDay":false,"showAs":"busy","where":"","notes":"n1","attendees":[]}],["calUpdate","ID",{"id":"EV","title":"Probe ev","start":"12:00","end":"13:00","allDay":false,"showAs":"busy","where":"","notes":"n1","guests":["pat@x.com","sam@x.com"],"attendees":[]}],["calRoomsFree",["u357@example.edu"],"12:00","13:00",null],["calUpdate","ID",{"id":"EV","title":"Probe ev","start":"12:00","end":"13:00","allDay":false,"showAs":"busy","where":"Main building, U357 (Studio) [8]","notes":"n1","attendees":[],"room":{"name":"Main building, U357 (Studio) [8]","address":"u357@example.edu"}}]]';
 const SERIES = `[...document.querySelectorAll('.cal-ev')].find((c) => c.textContent.includes('Series test'))`;
 const TEAM = `[...document.querySelectorAll('.cal-chip')].find((c) => c.textContent === 'Team day')`;
+// the blocks of C12's series, left to right
+const MAILSER = `[...document.querySelectorAll('.cal-ev')].filter((c) => c.textContent.includes('Mail series'))`;
 // the week shown isn't today's: Edit Series didn't send it to the series' first date
 const AWAY = `if (document.querySelector('.wk-dh.today')) throw new Error('week went to the first date')`;
 
@@ -3931,6 +3933,39 @@ const STEPS: [string, string, string?, number?][] = [
   [
     'saving answered',
     `__held.forEach((f) => f()); __B.calUpdate = __upd0; return __until(() => __S.cal.days.size && !__S.cal.loading.size && [...document.querySelectorAll('.cal-ev')].some((c) => c.textContent.includes('Lunch with Jun') && /15[:.]00/.test(c.textContent)), 2000)`,
+  ],
+  // C12: mail on one date of a series is on every date, and in Edit Series, kept by the series: it stays when dude
+  // moves the series (each date's id changes). Mail kept on single dates before goes onto the series once
+  [
+    'smail make',
+    `document.activeElement?.blur(); const i = [...document.querySelectorAll('.wk-dh')].findIndex((h) => h.classList.contains('today')), s = new Date(__day(-Math.max(0, i)) + 'T09:00').getTime(); return __B.calCreate({ title: 'Mail series', start: s, end: s + 3600e3, guests: [], repeat: { every: 'day', interval: 1, count: 3 } }).then((r) => { window.__sid = r.id; return __run('refresh-calendar'); }).then(() => __until(() => ${MAILSER}.length === 3))`,
+  ],
+  ['smail open', `${MAILSER}[0].click()`, '[data-e="title"]', 300],
+  ['smail picker', `return __cmd('Attach Mail to Event')`, '.cmd input', 200],
+  ['smail pick', `window.__subj = __S.threads[0].subject; __key('Enter')`, '.evform .tb-mail', 300],
+  ['smail other', `document.activeElement.blur(); __key('Escape'); ${MAILSER}[1].click()`, '.evform .tb-mail', 300],
+  [
+    'smail on all',
+    `const row = document.querySelector('.evform .tb-mail span')?.textContent; document.activeElement.blur(); __key('Escape'); if (row !== __subj) throw new Error('row: ' + row); if (${MAILSER}.some((c) => !c.querySelector('[aria-label="has mail"]'))) throw new Error('a date with no mark'); if (Object.keys(JSON.parse(localStorage.getItem('dude:eventMails'))).some((k) => k.startsWith(__sid + '_'))) throw new Error('kept by date')`,
+  ],
+  ...editSeries('smail series', `${MAILSER}[2]`),
+  [
+    'smail series row',
+    `const row = document.querySelector('.evform .tb-mail span')?.textContent; if (row !== __subj) throw new Error('Edit Series row: ' + row); window.__ids = ${MAILSER}.map((c) => c.dataset.ev).join(); __type('[data-e="when"]', __val('[data-e="when"]').replace('9.00-10.00', '11.00-12.00')); __key('Enter', { ctrlKey: true }); return __until(() => ${MAILSER}.length === 3 && ${MAILSER}.every((c) => /11[:.]00/.test(c.textContent)))`,
+  ],
+  [
+    'smail moved',
+    `if (${MAILSER}.map((c) => c.dataset.ev).join() === __ids) throw new Error('ids the same: the move proves nothing'); if (${MAILSER}.some((c) => !c.querySelector('[aria-label="has mail"]'))) throw new Error('mail lost on the move')`,
+  ],
+  [
+    'smail old',
+    `const all = JSON.parse(localStorage.getItem('dude:eventMails')), m = all[__sid][0], ids = ${MAILSER}.map((c) => c.dataset.ev); all[ids[1]] = [{ ...m, id: 'INBOX:9901', uids: [9901], subject: 'Old date mail', mids: ['<old@x>'] }, m]; all[__sid + '_1'] = [{ ...m, id: 'Archive:77', mids: ['<old@x>'] }]; localStorage.setItem('dude:eventMails', JSON.stringify(all)); __run('refresh-calendar'); return __until(() => { const a = JSON.parse(localStorage.getItem('dude:eventMails')); return Object.keys(a).every((k) => !k.startsWith(__sid + '_')) && a[__sid]; }).then(() => { const l = JSON.parse(localStorage.getItem('dude:eventMails'))[__sid].map((x) => x.subject); if (l.join() !== [m.subject, 'Old date mail'].join()) throw new Error('series mail: ' + l); ${MAILSER}[0].click(); })`,
+    '.evform .tb-mail',
+    300,
+  ],
+  [
+    'smail old row',
+    `const n = document.querySelectorAll('.evform .tb-mail').length; document.activeElement.blur(); __key('Escape'); if (n !== 2) throw new Error(n + ' mails on the date')`,
   ],
 ];
 

@@ -324,7 +324,8 @@ const cal: DemoEvent[] = [
 ];
 
 type Master = EventInput & { repeat: Repeat };
-/** series id → its master (its first date and rule); its dates are in cal, with ids `<sid>_<n>` */
+/** series id → its master (its first date and rule); its dates are in cal, with ids `<sid>_<start>`: a move of the
+ * series gives them new ids, as Google's (`<master>_<original start>`) and Outlook's do */
 const seriesOf = new Map<string, Master>();
 
 /** puts a series' dates in cal, from its master, in place of the ones it had (none once the master is gone) */
@@ -336,8 +337,8 @@ function seriesDates(sid: string) {
   }
   const { repeat, ...ev } = m;
   // ponytail: a series with no end shows 60 dates in the demo
-  occurrences({ ...ev, allDay: !!ev.allDay, repeat }, 60).forEach((o, i) => {
-    cal.push({ ...mine, ...ev, isMeeting: ev.guests.length > 0, id: `${sid}_${i}`, series: sid, ...o });
+  occurrences({ ...ev, allDay: !!ev.allDay, repeat }, 60).forEach((o) => {
+    cal.push({ ...mine, ...ev, isMeeting: ev.guests.length > 0, id: `${sid}_${o.start}`, series: sid, ...o });
   });
 }
 

@@ -163,12 +163,32 @@ export function mailRef(t: Thread): TodoMail {
   return rest;
 }
 
-/** mail on calendar events, by the event's id: kept in dude only, never sent to the server */
+/** mail on calendar events, by the event's key (mailKey: a series' for each date of it, else its own id): kept in dude
+ * only, never sent to the server */
 export type EventMails = Record<string, TodoMail[]>;
+
+/** one mail twice: the same conversation, or a Message-ID in common (one copy followed where it went) */
+const sameMail = (a: TodoMail, b: TodoMail) => a.id === b.id || !!a.mids?.some((m) => b.mids?.includes(m));
 
 export function withEventMail(all: EventMails, id: string, m: TodoMail): EventMails {
   const have = all[id] ?? [];
-  return have.some((x) => x.id === m.id) ? all : { ...all, [id]: [...have, m] };
+  return have.some((x) => sameMail(x, m)) ? all : { ...all, [id]: [...have, m] };
+}
+
+/** mail kept on one date of a series (as dude kept it before 2026-12-16) moved onto the series, each mail once: the
+ * dates' own ids, and a Google date's of an older time (<series>_<start>, its id before a move). The same object when
+ * none moved */
+export function toSeries(all: EventMails, dates: { id: string; series?: string }[]): EventMails {
+  let out = all;
+  for (const { id, series: s } of dates.filter((d) => d.series)) {
+    for (const k of Object.keys(out)) {
+      if (k !== s && (k === id || k.startsWith(`${s}_`))) {
+        const { [k]: moving = [], ...rest } = out;
+        out = moving.reduce((o, m) => withEventMail(o, String(s), m), rest);
+      }
+    }
+  }
+  return out;
 }
 
 export function withoutEventMail(all: EventMails, id: string, mailId: string): EventMails {

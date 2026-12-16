@@ -926,7 +926,14 @@ for (const r of [
   assert.ok(sent.includes('<t:RecurringMasterItemId OccurrenceId="O1"/>') && sent.includes('FieldURI="item:Subject"'));
   assert.doesNotMatch(sent, /calendar:(Start|End|IsAllDayEvent|Location|Recurrence|StartTimeZone)"/);
   // with a repeat: times, the zone with its clock changes, and the rule, last
+  const was = bodies.length;
   await update(ms365, 'O1', seminar, true);
+  // C12: a move of the series changes its master in place: no new series, no new UID, so mail kept by the series stays
+  assert.deepStrictEqual(
+    bodies.slice(was).map((b) => /<m:(\w+)/.exec(b)?.[1]),
+    ['UpdateItem'],
+  );
+  assert.doesNotMatch(sent, /calendar:UID|<t:UID>/);
   assert.match(
     sent,
     /FieldURI="calendar:StartTimeZone"\/><t:CalendarItem><t:StartTimeZone Id="dude\/Europe\/Helsinki"/,
@@ -981,7 +988,14 @@ for (const r of [
   assert.ok(p?.url.endsWith('/R1?sendUpdates=all'));
   const b = JSON.parse(p?.body as string);
   assert.ok(b.summary === 'New' && !('start' in b) && !('recurrence' in b) && !('location' in b));
+  const was = calls.length;
   await update(goog, 'O1', seminar, true);
+  // C12: the master changed in place, by its id (what each date's recurringEventId names): nothing made or deleted
+  assert.deepStrictEqual(
+    calls.slice(was).map((c) => `${c.method ?? 'GET'} ${c.url.replace(/^.*\/events/, '').replace(/\?.*/, '')}`),
+    ['GET /O1', 'GET /R1', 'PATCH /R1'], // the occurrence names its series; the master read, then changed
+  );
+  assert.ok(!/"(id|iCalUID|recurringEventId)"/.test(calls.at(-1)?.body as string));
   p = calls.findLast((c) => c.method === 'PATCH');
   assert.strictEqual(JSON.parse(p?.body as string).start.timeZone, 'Europe/Helsinki');
   assert.match(JSON.parse(p?.body as string).recurrence[0], /^RRULE:FREQ=WEEKLY/);

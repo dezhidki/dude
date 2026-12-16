@@ -120,7 +120,7 @@ const Chip = (props: { x: CalItem; t: number }) => (
     onClick={on(() => openEvent(props.x.id))}
   >
     {props.x.title}
-    <HasMail id={props.x.id} />
+    <HasMail x={props.x} />
   </span>
 );
 
@@ -191,7 +191,7 @@ function Blocks(props: { t: number; list: CalItem[] }) {
             onClick={on(() => openEvent(b.x.id))}
           >
             <b>{b.x.title}</b>
-            <HasMail id={b.x.id} />
+            <HasMail x={b.x} />
             {` ${fmtTime(b.x.start)} – ${fmtTime(b.x.end)}${b.x.where ? ` · ${b.x.where}` : ''}`}
           </div>
         )}
@@ -549,12 +549,12 @@ const EvMail = () => (
     {takesMail(S.eventForm) ? (
       <MailRow
         attach="attach-mail-to-event"
-        mails={S.eventForm?.id ? eventMails(S.eventForm.id) : (S.eventForm?.mails ?? [])}
+        mails={S.eventForm?.id ? eventMails(S.eventForm) : (S.eventForm?.mails ?? [])}
         open={openEventMail}
         remove={(m) => {
           const f = S.eventForm;
           if (f?.id) {
-            detachMail(f.id, m.id);
+            detachMail(f, m.id);
           } else if (f) {
             f.mails = (f.mails ?? []).filter((x) => x.id !== m.id);
           }
@@ -565,9 +565,9 @@ const EvMail = () => (
 );
 
 // a small ✉ on an event that has mail
-const HasMail = (props: { id: unknown }) => (
+const HasMail = (props: { x: CalItem }) => (
   <>
-    {eventMails(String(props.id || '')).length ? (
+    {eventMails(props.x).length ? (
       <span role="img" aria-label="has mail">
         {' ✉'}
       </span>
