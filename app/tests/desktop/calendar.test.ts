@@ -73,6 +73,9 @@ assert.match(ewsZone('EndTimeZone', me), /^<t:EndTimeZone Id="dude\/UTC\+03:00"[
 // the requests themselves: fetch is stubbed, its bodies recorded
 let sent = '';
 globalThis.fetch = (async (_u: unknown, o?: RequestInit) => {
+  if (String(o?.body).includes('<m:GetItem>')) {
+    return new Response('<t:UID>U-X</t:UID>'); // a new series' UID, asked once it is made
+  }
   sent = String(o?.body);
   const text = '<t:ItemId Id="X" ChangeKey="Y"/>';
   return new Response(sent.includes('soap:') ? text : '{"id":"X"}', { status: 200 });
@@ -661,8 +664,9 @@ for (const [r, s] of [
 }
 assert.throws(() => recurrenceXml({ every: 'year', interval: 2 }, t0), /every 1 year/);
 
-// create: UTC start, the rule after the guests, the zone with its clock changes on both ends
-await create(ms365, seminar);
+// create: UTC start, the rule after the guests, the zone with its clock changes on both ends. A series gives its UID,
+// which its dates carry as their series (AK16: mail on a new series is kept by it)
+assert.deepStrictEqual(await create(ms365, seminar), { id: 'X', series: 'U-X' });
 assert.match(sent, /<t:Start>2027-03-23T11:30:00Z<\/t:Start>/);
 assert.ok(
   sent.includes(

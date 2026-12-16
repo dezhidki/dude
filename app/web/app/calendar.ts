@@ -272,7 +272,7 @@ export function seriesRefusal(f: EventForm): string {
 }
 
 /** makes a series in the linked calendar: the action (typed input, no UI) the form calls, and later the palette and the LLM */
-export async function createSeries(ev: EventInput & { repeat: Repeat }): Promise<{ id: string }> {
+export async function createSeries(ev: EventInput & { repeat: Repeat }): Promise<{ id: string; series?: string }> {
   const stray = strayDate({ ...ev, allDay: !!ev.allDay });
   if (stray != null) {
     throw new Error(`series has no ${dayKey(stray)}.`); // before anything is made: no series, no invites
@@ -282,9 +282,9 @@ export async function createSeries(ev: EventInput & { repeat: Repeat }): Promise
 
 const sent = (n: number) => (n ? ` ${n} invite${n > 1 ? 's' : ''} sent.` : '');
 
-/** an open event can take mail: one there (a series' date, or Edit Series, takes the series'), or a new one that doesn't
- * repeat */
-export const takesMail = (f?: EventForm | null) => !!f && (!!f.id || !isEvery(f.when));
+/** an open event can take mail: one there (a series' date, or Edit Series, takes the series'), or a new one, held till
+ * it is saved (a new series' then goes on every date) */
+export const takesMail = (f?: EventForm | null) => !!f;
 
 export function closeEvent() {
   S.eventForm = null;
@@ -367,11 +367,12 @@ export async function saveEvent() {
 async function saveNewSeries(ev: EventInput, repeat: Repeat, tm: Times, f: EventForm) {
   render();
   try {
-    await createSeries({ ...ev, repeat, ...(f.room ? { room: f.room } : {}) });
+    const made = await createSeries({ ...ev, repeat, ...(f.room ? { room: f.room } : {}) }),
+      noMail = keepMails(made.series ?? made.id, f); // its dates' series: Outlook's UID, else the series' id
     void ensureCalDay(true);
     const n = noEnd(repeat) ? 0 : occurrences(tm as Series, Infinity, lastDay()).length;
     toast(
-      `series in calendar. ${noEnd(repeat) ? 'no end.' : `${n} ${n === 1 ? 'time' : 'times'}.`}${sent(ev.guests.length)}`,
+      `series in calendar. ${noEnd(repeat) ? 'no end.' : `${n} ${n === 1 ? 'time' : 'times'}.`}${sent(ev.guests.length)}${noMail}`,
     );
   } catch (e) {
     toast(`series fail: ${errText(e)}`, 8000);

@@ -93,7 +93,7 @@ const seriesMade = (e: Error): never => {
 };
 
 // A new event in your calendar; guests get real invitations from the calendar service.
-export async function create(acct: Acct, ev: EventInput): Promise<{ id: string }> {
+export async function create(acct: Acct, ev: EventInput): Promise<{ id: string; series?: string }> {
   if (acct.provider === 'google') {
     const rep = ev.repeat,
       zone = localZone();
@@ -126,21 +126,25 @@ export async function create(acct: Acct, ev: EventInput): Promise<{ id: string }
   if (rep?.skip?.length || rep?.move?.length) {
     await ewsExceptions(acct, id, rep).catch(seriesMade);
   }
-  return { id };
+  // a series: its dates carry its UID as their series, which mail on the new series is kept by
+  return rep ? { id, series: (await uidOf(acct, id).catch(() => '')) || undefined } : { id };
 }
 
-// A series' skipped and moved dates, applied to the occurrences Exchange made. id: the series or any occurrence.
-// The desktop can't load web/repeat.ts, and Exchange's own expansion is the truth: each date's occurrence is
-// looked up by the series' UID, not worked out as an InstanceIndex. One day per request: a view across months
-// of a busy calendar passes CalendarView's 250 items. Every date is found before anything changes.
-async function ewsExceptions(acct: Acct, id: string, r: Repeat): Promise<void> {
-  const uid = tag(
+const uidOf = async (acct: Acct, id: string) =>
+  tag(
     await ews(
       acct,
       `<m:GetItem><m:ItemShape><t:BaseShape>IdOnly</t:BaseShape><t:AdditionalProperties><t:FieldURI FieldURI="calendar:UID"/></t:AdditionalProperties></m:ItemShape><m:ItemIds><t:ItemId Id="${x(id)}"/></m:ItemIds></m:GetItem>`,
     ),
     'UID',
   );
+
+// A series' skipped and moved dates, applied to the occurrences Exchange made. id: the series or any occurrence.
+// The desktop can't load web/repeat.ts, and Exchange's own expansion is the truth: each date's occurrence is
+// looked up by the series' UID, not worked out as an InstanceIndex. One day per request: a view across months
+// of a busy calendar passes CalendarView's 250 items. Every date is found before anything changes.
+async function ewsExceptions(acct: Acct, id: string, r: Repeat): Promise<void> {
+  const uid = await uidOf(acct, id);
   const skip = r.skip ?? [],
     move = r.move ?? [],
     dates = [...skip, ...move.map((m) => m.date)];

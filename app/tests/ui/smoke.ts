@@ -827,7 +827,7 @@ const STEPS: [string, string, string?, number?][] = [
   ['ev mail new back', `__key('Escape')`, '.evform .tb-mail', 300],
   [
     'ev mail new kept',
-    `if (__S.screen !== 'calendar' || __val('[data-e="title"]') !== 'Held mail') throw new Error('back on ' + __S.screen + ' ' + __val('[data-e="title"]')); __type('[data-e="when"]', 'every day 15.00'); if (document.querySelector('.evform .tb-mail, .evform [data-a="attach-mail"]')) throw new Error('mail row on a repeating event'); __type('[data-e="when"]', '')`,
+    `if (__S.screen !== 'calendar' || __val('[data-e="title"]') !== 'Held mail') throw new Error('back on ' + __S.screen + ' ' + __val('[data-e="title"]')); __type('[data-e="when"]', 'every day 15.00'); if (!document.querySelector('.evform .tb-mail')) throw new Error('mail row gone on a repeating event'); __type('[data-e="when"]', '')`,
     '.evform .tb-mail',
     200,
   ],
@@ -4037,6 +4037,29 @@ const STEPS: [string, string, string?, number?][] = [
   [
     'series title done',
     `return __until(() => !__S.cal.loading.size && ${MAILSER}.length === 3 && ${MAILSER}.every((c) => c.textContent.includes('Mail series 2')))`,
+  ],
+  // AK16: mail held on a new event stays when it is saved as a series: on every date
+  ['nser new', `document.activeElement?.blur(); __key('b')`, '[data-e="title"]', 300],
+  [
+    'nser attach',
+    `__type('[data-e="title"]', 'Mail new series'); __type('[data-e="when"]', 'every day 8.00 2 times'); document.activeElement.blur(); __key('M', { ctrlKey: true, shiftKey: true })`,
+    '.cmd input',
+    200,
+  ],
+  ['nser pick', `window.__subj2 = __S.threads[0].subject; __key('Enter')`, '.evform .tb-mail', 300],
+  [
+    'nser save',
+    `document.activeElement.blur(); __key('Enter', { ctrlKey: true }); return __until(() => !__S.cal.loading.size && [...document.querySelectorAll('.cal-ev')].some((c) => c.textContent.includes('Mail new series')))`,
+  ],
+  [
+    'nser mark',
+    `const l = [...document.querySelectorAll('.cal-ev')].filter((c) => c.textContent.includes('Mail new series')); if (l.some((c) => !c.querySelector('[aria-label="has mail"]'))) throw new Error('a date with no mark'); if (__toast() !== 'series in calendar. 2 times.') throw new Error('toast: ' + __toast()); l[0].click()`,
+    '.evform .tb-mail',
+    300,
+  ],
+  [
+    'nser row',
+    `const r = document.querySelector('.evform .tb-mail span')?.textContent; document.activeElement.blur(); __key('Escape'); if (r !== __subj2) throw new Error('row: ' + r)`,
   ],
   // AK13: a todo's mail kept from another account is not opened here, where its uid names some other mail: said so
   [

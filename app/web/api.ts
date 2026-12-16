@@ -355,7 +355,8 @@ export interface Mail {
   calStatus(): Promise<{ connected: boolean; canConnect: boolean }>;
   calConnect(): Promise<{ connected: boolean }>;
   calEvents(from: number, to: number): Promise<CalEvent[]>;
-  calCreate(ev: EventInput): Promise<{ id: string }>;
+  /** series: a new series' key on its dates (CalItem.series), when it isn't the id: Outlook's UID */
+  calCreate(ev: EventInput): Promise<{ id: string; series?: string }>;
   calDetail(id: string): Promise<CalDetail | null>;
   /** guests left out: the guest list stays as it is */
   calUpdate(id: string, ev: Omit<EventInput, 'guests'> & { guests?: string[] }): Promise<Ok>;
