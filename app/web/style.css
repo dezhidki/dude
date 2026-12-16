@@ -636,7 +636,6 @@ textarea {
   background: var(--hi);
   color: var(--text);
 }
-/* a mail's remote images are off: one line above it to show them */
 /* an odd From's addresses, each its own pill: a second one in it is plain to see */
 .froms {
   display: flex;
@@ -655,6 +654,7 @@ textarea {
   color: var(--text);
   overflow-wrap: anywhere;
 }
+/* a mail's remote images are off: one line above it to show them */
 .imgbar {
   display: flex;
   flex-wrap: wrap;
