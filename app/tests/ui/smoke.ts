@@ -3838,6 +3838,24 @@ const STEPS: [string, string, string?, number?][] = [
     'keys mac',
     `__ks = { ...__ks, store: 'keyring', ring: true, choices: [] }; __key('Escape'); __key(',', { ctrlKey: true }); return __until(() => document.querySelector('.settings')).then(() => new Promise((r) => setTimeout(r, 300))).then(() => { __B.keyStatus = undefined; __B.keepAs = undefined; const has = !!document.querySelector('[data-keep]'); __key('Escape'); if (has) throw new Error('a choice to pick'); })`,
   ],
+  // "always from" a free-mail domain, kept before dude offered only its senders there, loads every sender's images
+  // there: the next start takes it out and says so, once
+  [
+    'wide set',
+    `localStorage.setItem('dude:settings', JSON.stringify({ ...JSON.parse(localStorage.getItem('dude:settings') || '{}'), imagesFrom: ['gmail.com', 'ann@gmail.com', 'weeklybyte.example', 'ymail.com'] }))`,
+  ],
+  ['wide start', 'location.reload()', undefined, 0],
+  [
+    'wide told',
+    `return __until(() => __toast().startsWith('images always from'), 3000).then(() => { const t = __toast(), f = JSON.parse(localStorage.getItem('dude:settings')).imagesFrom.join(); if (t !== 'images always from gmail.com, ymail.com removed. too wide: millions of senders. pick senders one by one.' || f !== 'ann@gmail.com,weeklybyte.example') throw new Error(t + ' / ' + f); })`,
+  ],
+  ['wide again', 'location.reload()', undefined, 0],
+  [
+    'wide once',
+    `return __until(() => !!document.querySelector('[data-a="start"]'), 3000).then(() => new Promise((r) => setTimeout(r, 300))).then(() => { if (__toast().startsWith('images always from')) throw new Error('told again'); return ${DEMO_IN}; })`,
+    '.row',
+    600,
+  ],
 ];
 
 const HELPERS = `

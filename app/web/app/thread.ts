@@ -366,11 +366,27 @@ export function imagesFrom(m: Mail1 | null | undefined): string[] {
   return !m?.oddFrom && /^[^@\s"<>,;]+@[^@\s"<>,;]+$/.test(a) ? [a, a.slice(a.indexOf('@') + 1)] : [];
 }
 
-// free mail: a domain of millions of senders, so "always" names only the sender there (one kept before still holds)
+// free mail: a domain of millions of senders, so "always" names only the sender there (one kept before goes: dropWide)
 const FREEMAIL =
   /^(?:g(?:oogle)?mail\.com|icloud\.com|me\.com|mac\.com|proton\.me|protonmail\.(?:com|ch)|pm\.me|msn\.com|windowslive\.com|ymail\.com|rocketmail\.com|(?:outlook|hotmail|live|yahoo|gmx)\.[a-z]{2,3}(?:\.[a-z]{2})?)$/;
 /** what "always" offers for a mail: its sender, and its domain unless that's free mail */
 export const alwaysFrom = (m: Mail1 | null | undefined) => imagesFrom(m).filter((w, i) => !i || !FREEMAIL.test(w));
+
+/** "always from" a free-mail domain, kept before "always" offered only its senders there: it goes, said once */
+export function dropWide() {
+  const all = SET().imagesFrom || [],
+    wide = all.filter((w) => FREEMAIL.test(w));
+  if (wide.length) {
+    setSetting(
+      'imagesFrom',
+      all.filter((w) => !wide.includes(w)),
+    );
+    toast(
+      `images always from ${wide.join(', ')} removed. too wide: millions of senders. pick senders one by one.`,
+      12000,
+    );
+  }
+}
 
 export const imagesOn = (m: Mail1) =>
   S.images.has(msgId(m)) || imagesFrom(m).some((w) => SET().imagesFrom?.includes(w));

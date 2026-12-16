@@ -28,7 +28,7 @@ import { loadContacts } from './people.ts';
 import { render } from './render.tsx';
 import { keepForLater, keptBack, sendDue } from './send.ts';
 import { SET } from './settings.tsx';
-import { openThread, takeServerCopies, tidyDrafts } from './thread.ts';
+import { dropWide, openThread, takeServerCopies, tidyDrafts } from './thread.ts';
 
 const seenMail = new Set();
 let pollReady = false;
@@ -239,6 +239,7 @@ export function opened(acc: Account[]) {
 
 // Runs once every module has loaded (../main.js calls it): show the first screen, start the timers.
 export function start() {
+  dropWide();
   void (async () => {
     try {
       const k = DESKTOP ? await B.keyStatus?.() : null;
