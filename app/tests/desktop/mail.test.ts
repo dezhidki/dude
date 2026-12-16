@@ -502,6 +502,11 @@ const froms = [
   ['From: Bob <bob@xn--x-.xn--com->', true],
   ['From: Jörg <jörg@bücher.de>', false], // raw UTF-8 (SMTPUTF8): read as sent
   ['From: Jörg <jörg@bücher.de>, evil@attacker.example', true],
+  ['From: "Bob <bob@x.com>" <evil@attacker.example>', true], // a name that shows another address
+  ['From: "support@paypal.com" <evil@attacker.example>', true],
+  ['From: =?UTF-8?B?c3VwcG9ydEBwYXlwYWwuY29t?= <evil@attacker.example>', true],
+  ['From: =?utf-8?q?bob=40x.com?= <evil@attacker.example>', true],
+  ['From: "bob@x.com" <bob@x.com>', false], // its own
 ] as const;
 reset();
 for (const [i, [from]] of froms.entries()) {
@@ -529,12 +534,16 @@ assert.deepStrictEqual(shown('From: Jörg <jörg@bücher.de>, evil@attacker.exam
   'jörg@bücher.de',
   'evil@attacker.example',
 ]);
+assert.deepStrictEqual(shown('From: "Bob <bob@x.com>" <evil@attacker.example>'), [
+  'evil@attacker.example',
+  'bob@x.com',
+]);
 const t0 = performance.now(); // a long From is read once, not rescanned from each start
 for (const [i, from] of [`From: ${'a'.repeat(200000)}`, `From: <${'a'.repeat(200000)}`].entries()) {
-  const f = msg(120 + i, 'Long from', maya, NOW);
+  const f = msg(220 + i, 'Long from', maya, NOW); // past the Froms above
   f.source = Buffer.from(`${from}\r\nSubject: t\r\n\r\nhi`);
   boxes.INBOX = [f];
-  const [lf] = await mail.thread(outlook, { folder: 'INBOX', uids: [120 + i] } as unknown as Thread, { peek: true });
+  const [lf] = await mail.thread(outlook, { folder: 'INBOX', uids: [220 + i] } as unknown as Thread, { peek: true });
   assert.strictEqual(lf?.oddFrom, true);
   assert.ok((lf?.froms?.length ?? 0) <= 1);
 }

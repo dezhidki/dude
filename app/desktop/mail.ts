@@ -99,8 +99,9 @@ function asSent(line: string): string {
 
 // From must be one line holding one plain address, the address the window gets. mailparser tidies a second line, a
 // list, a comment or a route down to one address, and decodes an encoded word or punycode in it (bob@xn--x-.com is
-// bob@x.com to the window), and the server's sender check may have read another one: such a mail never counts for
-// "always from". Each pattern stops at a character the one before it can't take, so a long line is read once.
+// bob@x.com to the window), and the server's sender check may have read another one. A name that holds another
+// address ("Bob <bob@x.com>" <evil@…>) shows that one. Such a mail never counts for "always from". Each pattern stops at
+// a character the one before it can't take, so a long line is read once.
 function oddFrom(p: ParsedMail): boolean {
   const [one, more] = p.headerLines.filter((h) => h.key === 'from');
   const v =
@@ -110,10 +111,12 @@ function oddFrom(p: ParsedMail): boolean {
           .replace(/^from:/i, '')
           .trim()
       : '';
-  const a = /^(?:"[^"\\]*"\s*|[^"<>@(),;:\\]*)<([^<>]*)>$/.exec(v)?.[1] ?? v; // Name <address>
+  const a = /^(?:"[^"\\]*"\s*|[^"<>@(),;:\\]*)<([^<>]*)>$/.exec(v)?.[1] ?? v, // Name <address>
+    address = (p.from?.value[0]?.address || '').toLowerCase();
   return (
     !/^[^\s"<>@(),;:\\[\]]+@[^\s"<>@(),;:\\[\]]+$/.test(a) ||
-    a.toLowerCase() !== (p.from?.value[0]?.address || '').toLowerCase()
+    a.toLowerCase() !== address ||
+    (p.from?.value || []).some((x) => /[^\s<>"]@[^\s<>"]/.test(x.name) && !x.name.toLowerCase().includes(address))
   );
 }
 
