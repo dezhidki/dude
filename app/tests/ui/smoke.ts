@@ -1711,6 +1711,20 @@ const STEPS: [string, string, string?, number?][] = [
     200,
   ],
   ['images freemail out', `__demo.thread = __thr; __key('Escape')`, '.row', 300],
+  // a plain-text mail's links: Outlook's text<https://…> and a quoted address link without the > or the quote (a new
+  // Message-ID: an open thread redraws only for a mail it didn't have)
+  [
+    'text links',
+    `window.__thr = __demo.thread; __demo.thread = async (t) => { const l = await __thr(t), m = l.find((x) => x.html?.includes('weeklybyte')); return m ? [{ ...m, id: m.id + '.t', messageId: '<t@x>', html: undefined, text: 'Join the meeting<https://zoom.us/j/123?pwd=abc> or see "https://x.example/a".' }] : l; }; [...document.querySelectorAll('.row')].find((r) => r.textContent.includes('keyboard tricks')).click()`,
+    '.msg.open pre a',
+    600,
+  ],
+  [
+    'text links href',
+    `const h = [...document.querySelectorAll('.msg.open pre a')].map((a) => a.getAttribute('href')).join(' '); __demo.thread = __thr; __key('Escape'); if (h !== 'https://zoom.us/j/123?pwd=abc https://x.example/a') throw new Error(h)`,
+    '.row',
+    300,
+  ],
   // an odd From shows each address in it as a pill, and says odd from. unless all it shows is the header's own address
   [
     'odd from',

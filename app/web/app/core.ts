@@ -25,7 +25,7 @@ import type {
 } from '../api.ts';
 import { DemoBackend } from '../demo.ts';
 import { errText } from '../errors.ts';
-import { esc } from '../markdown.ts';
+import { esc, links } from '../markdown.ts';
 import type { Hint } from '../search.ts';
 import type { Todo, TodoMail, TodoTask } from '../todos.ts';
 import { dayStart } from '../when.ts';
@@ -632,8 +632,7 @@ export const firstOf = (p: Person | null | undefined) => {
 
 export const keyOf = (t: Thread) => t.key || t.id;
 
-export const linkify = (s: unknown) =>
-  esc(s).replace(/https?:\/\/[^\s<>"')\]]+/g, (u) => `<a href="${u}" target="_blank" rel="noopener">${u}</a>`);
+export const linkify = (s: unknown) => links(esc(s), (u) => `<a href="${u}" target="_blank" rel="noopener">${u}</a>`);
 
 export function needSignIn(info?: { email?: string; provider?: Provider }) {
   if (!S.account) {

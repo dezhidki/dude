@@ -29,6 +29,19 @@ function upToLastClose(s: string, mark: string, re: RegExp, to: string) {
   return s.slice(0, end).replace(re, to) + s.slice(end);
 }
 
+/** the links in escaped text, each made by `a`: the writing box's, and the window's in plain-text mail and an event's
+ * notes. <https://…>, as a quoted HTML mail or Outlook's text writes a link's address after its text: the address ends
+ * at the next &lt; or &gt;, so a run of &lt;https:// with no &gt; is read once, not rescanned to its end from each one.
+ * A bare address, after a space, a ( or a quote, takes an escape (&amp; &#39; …) whole, and never ends on one: a ' or &
+ * typed after it is not its */
+export const links = (s: string, a: (url: string) => string) =>
+  s
+    .replace(/&lt;((?:https?:\/\/|mailto:)(?:[^\s&\0]|&(?![lg]t;))+)&gt;/g, (_, u: string) => a(u))
+    .replace(
+      /(^|[\s(]|&quot;|&#39;)(https?:\/\/(?:[^\s<()&\0]|&(?:amp|lt|gt|quot|#39);|\([^\s<()\0]*\))*(?:[^\s<.,;:!?()&\0]|\([^\s<()\0]*\)))/g,
+      (_, b: string, u: string) => b + a(u),
+    );
+
 function inline(s: string) {
   // code spans and link addresses are set aside behind NUL markers so the rules below leave them alone
   const kept: string[] = [];
@@ -48,15 +61,8 @@ function inline(s: string) {
       // its label is text: an address in it is set aside, so no link sits in another
       (all, t: string, u?: string) =>
         u ? keep(`<a href="${u}">`) + t.replace(/https?:|mailto:/g, (m) => keep(m)) + keep('</a>') : all,
-    )
-    // <https://…>, as a quoted HTML mail writes a link's address after its text. The address ends at the next
-    // &lt; or &gt;, so a run of &lt;https:// with no &gt; is read once, not rescanned to its end from each one
-    .replace(/&lt;((?:https?:\/\/|mailto:)(?:[^\s&\0]|&(?![lg]t;))+)&gt;/g, (_, u: string) => link(u))
-    // a bare address takes an escape (&amp; &#39; …) whole, and never ends on one: a ' or & typed after it is not its
-    .replace(
-      /(^|[\s(])(https?:\/\/(?:[^\s<()&\0]|&(?:amp|lt|gt|quot|#39);|\([^\s<()\0]*\))*(?:[^\s<.,;:!?()&\0]|\([^\s<()\0]*\)))/g,
-      (_, b: string, u: string) => b + link(u),
     );
+  s = links(s, link);
   s = upToLastClose(s, '**', /\*\*(?=\S)([\s\S]*?\S)\*\*/g, '<b>$1</b>');
   s = upToLastClose(s, '__', /__(?=\S)([\s\S]*?\S)__/g, '<b>$1</b>')
     .replace(/(^|[^*\w])\*(?=\S)([^*\n]*?\S)\*(?!\*)/g, '$1<i>$2</i>')

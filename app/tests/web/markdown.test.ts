@@ -1,6 +1,6 @@
 // Run: node tests/web/markdown.test.ts
 import assert from 'node:assert';
-import { esc, toHtml } from '../../web/markdown.ts';
+import { esc, links, toHtml } from '../../web/markdown.ts';
 
 // one escaper for sent HTML and the window (core.ts takes it from here), with these bytes
 assert.strictEqual(esc(`<a href="x">it's & co</a>`), '&lt;a href=&quot;x&quot;&gt;it&#39;s &amp; co&lt;/a&gt;');
@@ -17,6 +17,19 @@ for (const [c, e] of [
   assert.ok(toHtml(`see https://x.com/a${c} now`).includes(`<a href="https://x.com/a">https://x.com/a</a>${e} now`), c);
 }
 assert.ok(toHtml('see https://x.com/?a=1&b=2 now').includes('<a href="https://x.com/?a=1&amp;b=2">'));
+// the window links plain-text mail and an event's notes by the same rules: Outlook's text writes a link as
+// text<https://…>, and an address in quotes is not its quote
+for (const [text, out] of [
+  ['Join here<https://zoom.us/j/123?pwd=abc>', 'Join here[https://zoom.us/j/123?pwd=abc]'],
+  ['say "https://x.com/a" ok', 'say &quot;[https://x.com/a]&quot; ok'],
+  ["it's 'https://x.com/a'", 'it&#39;s &#39;[https://x.com/a]&#39;'],
+  ['q https://x.com/?a=1&b=2', 'q [https://x.com/?a=1&amp;b=2]'],
+]) {
+  assert.strictEqual(
+    links(esc(text), (u) => `[${u}]`),
+    out,
+  );
+}
 
 const h = toHtml(
   'Hi **Venla**, see *this* and `x<y`.\n> quoted\n- one\n- two\n```js\nconst a = "s"; // c\n```\n[site](https://example.org) https://a.fi/x.',
