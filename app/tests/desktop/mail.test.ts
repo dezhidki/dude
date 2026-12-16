@@ -500,6 +500,8 @@ const froms = [
   ['From: Bob <bob@=?utf-8?b?eC5jb20=?=>', true],
   ['From: bob@xn--x-.com', true],
   ['From: Bob <bob@xn--x-.xn--com->', true],
+  ['From: Jörg <jörg@bücher.de>', false], // raw UTF-8 (SMTPUTF8): read as sent
+  ['From: Jörg <jörg@bücher.de>, evil@attacker.example', true],
 ] as const;
 reset();
 for (const [i, [from]] of froms.entries()) {
@@ -523,6 +525,10 @@ assert.deepStrictEqual(shown('From: bob@x.com\r\nFrom: evil@attacker.example')?.
 assert.deepStrictEqual(shown('From: evil@attacker.example <bob@x.com>'), ['bob@x.com', 'evil@attacker.example']);
 assert.deepStrictEqual(shown('From: bob@x.com (evil@attacker.example)'), ['bob@x.com', 'evil@attacker.example']);
 assert.deepStrictEqual(shown('From: <@attacker.example:bob@x.com>'), ['bob@x.com']);
+assert.deepStrictEqual(shown('From: Jörg <jörg@bücher.de>, evil@attacker.example'), [
+  'jörg@bücher.de',
+  'evil@attacker.example',
+]);
 const t0 = performance.now(); // a long From is read once, not rescanned from each start
 for (const [i, from] of [`From: ${'a'.repeat(200000)}`, `From: <${'a'.repeat(200000)}`].entries()) {
   const f = msg(120 + i, 'Long from', maya, NOW);

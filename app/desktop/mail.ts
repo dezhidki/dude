@@ -87,6 +87,16 @@ async function parseMsg(m: FetchMessageObject, draft = false): Promise<Msg> {
   };
 }
 
+/** a header line as it was sent: mailparser keeps the raw line as latin1, so a From in raw UTF-8 (SMTPUTF8) reads as
+ * such; a line that isn't UTF-8 stays as it is */
+function asSent(line: string): string {
+  try {
+    return new TextDecoder('utf-8', { fatal: true }).decode(Buffer.from(line, 'latin1'));
+  } catch {
+    return line;
+  }
+}
+
 // From must be one line holding one plain address, the address the window gets. mailparser tidies a second line, a
 // list, a comment or a route down to one address, and decodes an encoded word or punycode in it (bob@xn--x-.com is
 // bob@x.com to the window), and the server's sender check may have read another one: such a mail never counts for
@@ -95,7 +105,7 @@ function oddFrom(p: ParsedMail): boolean {
   const [one, more] = p.headerLines.filter((h) => h.key === 'from');
   const v =
     one && !more
-      ? one.line
+      ? asSent(one.line)
           .replace(/\r?\n[ \t]+/g, ' ')
           .replace(/^from:/i, '')
           .trim()
@@ -112,7 +122,7 @@ function oddFrom(p: ParsedMail): boolean {
 function fromsOf(p: ParsedMail): string[] {
   const raw = p.headerLines
     .filter((h) => h.key === 'from')
-    .map((h) => h.line)
+    .map((h) => asSent(h.line))
     .join(' ')
     .split(/[\s"<>(),;:\\[\]]+/);
   const seen = new Set<string>();
