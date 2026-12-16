@@ -13,7 +13,6 @@ import {
   carbon,
   fileBits,
   firstOf,
-  fmtTime,
   linkify,
   listDate,
   type Mail1,
@@ -24,6 +23,7 @@ import {
   openFile,
   plus,
   S,
+  spanText,
 } from './core.ts';
 import { press } from './events.ts';
 import { ic } from './icons.tsx';
@@ -349,13 +349,6 @@ function Invite(props: { i: number }) {
       <span class="inv-a">{a}</span>
     </div>
   );
-  const when = () => {
-    const opt = { weekday: 'long', day: 'numeric', month: 'long' } as const;
-    const start = v().start as number;
-    return v().allDay
-      ? new Date(start).toLocaleDateString([], opt)
-      : `${new Date(start).toLocaleString([], { ...opt, hour: 'numeric', minute: '2-digit' })} – ${fmtTime(v().end as number)}`;
-  };
   const who = () => {
     const ppl = [v().organizer, ...(v().attendees || [])].filter(
       (p): p is { name: string; email: string } => !!p?.email,
@@ -420,7 +413,7 @@ function Invite(props: { i: number }) {
                 render();
               })}
             >
-              {when()}
+              {spanText({ start: v().start as number, end: v().end as number, allDay: v().allDay })}
             </button>,
           )}
           {v().where ? row('where', v().where) : null}

@@ -3856,6 +3856,30 @@ const STEPS: [string, string, string?, number?][] = [
     '.row',
     600,
   ],
+  // B24, C1: an event's time reads one way everywhere, as the event pane says it. Someone else's all-day event opened
+  // read-only shows its dates, not clock times
+  [
+    'when view',
+    `window.__cal0 = __B.calEvents; const s = new Date(__day(0) + 'T00:00').getTime(), e = new Date(__day(2) + 'T00:00').getTime(); __B.calEvents = async (a, b) => [...(await __cal0.call(__B, a, b)), ...(s < b && e > a ? [{ id: 'u9fc', title: 'Conference', server: true, isMeeting: true, isOrganizer: false, response: 'NoResponseReceived', organizer: 'Maya Lindqvist', allDay: true, start: s, end: e }] : [])]; __key('2'); return __until(() => __S.screen === 'calendar').then(() => __run('refresh-calendar'))`,
+    '[data-ev="u9fc"]',
+    600,
+  ],
+  ['when view open', `__click('[data-ev="u9fc"]')`, '.evview', 300],
+  [
+    'when view says',
+    `const t = document.querySelector('.evview .evline span').textContent; __B.calEvents = __cal0; __key('Escape'); if (!/ – .+ · all day$/.test(t) || /\\d[:.]\\d\\d/.test(t)) throw new Error('when: ' + t)`,
+  ],
+  // an invitation over days says its last day too, in the short way
+  [
+    'when invite',
+    `window.__l0 = __B.list; window.__t0 = __B.thread; const s = new Date(__day(3) + 'T00:00').getTime(), e = new Date(__day(6) + 'T00:00').getTime(); window.__last = new Date(e - 1).getDate(); const T = { id: 'u9fw', uid: 9901, uids: [9901], folder: 'inbox', subject: 'Invitation: Writing retreat', from: { name: 'Department Calendar', address: 'calendar@example.edu' }, to: [], date: Date.now(), unread: false, starred: false, list: false, count: 1, snippet: 'Three days away.', size: 1 }; __B.list = async (v, ...r) => (v === 'inbox' ? [T, ...(await __l0.call(__B, v, ...r))] : __l0.call(__B, v, ...r)); __B.thread = async (t, o) => (t.id === 'u9fw' ? [{ ...T, id: 'u9fw.0', text: 'Three days away.', html: null, attachments: [], messageId: '<u9fw@x>', invite: { method: 'REQUEST', uid: 'u9f-retreat', title: 'Writing retreat', start: s, end: e, allDay: true, organizer: { name: 'Department Calendar', email: 'calendar@example.edu' }, attendees: [] } }] : __t0.call(__B, t, o)); __key('1'); return __until(() => __S.screen === 'list').then(() => __run('refresh')).then(() => __until(() => [...document.querySelectorAll('.row')].find((r) => r.textContent.includes('Writing retreat')))).then((r) => r.click())`,
+    '.invite .inv-when',
+    600,
+  ],
+  [
+    'when invite says',
+    `const t = document.querySelector('.invite .inv-when').textContent; __B.list = __l0; __B.thread = __t0; if (!/ – .+ · all day$/.test(t) || !t.split(' – ')[1].includes(String(__last)) || /day\\b/.test(t.replace('all day', ''))) throw new Error('when: ' + t)`,
+  ],
 ];
 
 const HELPERS = `

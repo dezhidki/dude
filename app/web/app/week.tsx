@@ -28,13 +28,13 @@ import {
   type EventForm,
   firstOf,
   fmtTime,
-  fullDate,
   linkify,
   M,
   MOD,
   now,
   on,
   S,
+  spanText,
 } from './core.ts';
 import { press } from './events.ts';
 import { ic } from './icons.tsx';
@@ -65,7 +65,6 @@ export const weekStartOf = (t: number) => {
 };
 
 export const isAllDay = (x: CalItem) => !!x.allDay || x.end - x.start >= DAY;
-const fmtRange = (a: number, b: number) => `${fullDate(a)} – ${fmtTime(b)}`;
 
 export function weekDays() {
   const ws = weekStartOf(S.calDay),
@@ -498,21 +497,7 @@ function evParsed(f: EventForm) {
 
 function timeLine(f: EventForm) {
   const ft = eventTimes(f);
-  if (!ft.ok) {
-    return 'time? “fri 2 pm 1 h” or “dec 9 - 11”';
-  }
-  // another year shows: "dec 11 - dec 9" runs into next year
-  const last = ft.allDay ? ft.end - 1 : ft.end,
-    yr = new Date(now()).getFullYear(),
-    year = [ft.start, last].some((t) => new Date(t).getFullYear() !== yr) ? 'numeric' : undefined;
-  if (ft.allDay) {
-    const d = (t: number) =>
-      new Date(t).toLocaleDateString([], { weekday: 'short', month: 'short', day: 'numeric', year });
-    return addDays(ft.start, 1) >= ft.end ? `${d(ft.start)} · all day` : `${d(ft.start)} – ${d(last)} · all day`;
-  }
-  return dayStart(ft.start) === dayStart(ft.end)
-    ? `${fullDate(ft.start, year)} – ${fmtTime(ft.end)}`
-    : `${fullDate(ft.start, year)} – ${fullDate(ft.end, year)}`;
+  return ft.ok ? spanText(ft) : 'time? “fri 2 pm 1 h” or “dec 9 - 11”';
 }
 
 // a form's mail row (the todo's and the event's): the mails, ✕ on each, and the attach button. A mail's click opens
@@ -600,7 +585,7 @@ function EvForm() {
           <div class="etitle-ro">{f().title}</div>
           <div class="evline">
             <ic.clock />
-            <span>{fmtRange(f().start as number, f().end as number)}</span>
+            <span>{spanText({ start: f().start as number, end: f().end as number, allDay: f().allDay })}</span>
           </div>
           {f().where ? (
             <div class="evline">

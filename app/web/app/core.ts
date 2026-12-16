@@ -28,7 +28,7 @@ import { errText } from '../errors.ts';
 import { esc, links } from '../markdown.ts';
 import type { Hint } from '../search.ts';
 import type { Todo, TodoMail, TodoTask } from '../todos.ts';
-import { dayStart } from '../when.ts';
+import { addDays, dayStart } from '../when.ts';
 
 // ---------- the shapes of what's on screen ----------
 /** a conversation as the screens keep it (the list's own, plus what they mark on it) */
@@ -601,6 +601,22 @@ export const fullDate = (t: number, year?: 'numeric') =>
     hour: 'numeric',
     minute: '2-digit',
   });
+
+/** when an event is, said one way by the event pane, its read-only view and an invitation: "Wed 17 Dec, 14:00 – 15:00"
+ * in the user's locale; all day: its dates. Another year shows: "dec 11 - dec 9" runs into next year */
+export function spanText(x: { start: number; end: number; allDay?: boolean }) {
+  const last = x.allDay ? x.end - 1 : x.end,
+    yr = new Date(now()).getFullYear(),
+    year = [x.start, last].some((t) => new Date(t).getFullYear() !== yr) ? 'numeric' : undefined;
+  if (x.allDay) {
+    const d = (t: number) =>
+      new Date(t).toLocaleDateString([], { weekday: 'short', month: 'short', day: 'numeric', year });
+    return addDays(x.start, 1) >= x.end ? `${d(x.start)} · all day` : `${d(x.start)} – ${d(last)} · all day`;
+  }
+  return dayStart(x.start) === dayStart(x.end)
+    ? `${fullDate(x.start, year)} – ${fmtTime(x.end)}`
+    : `${fullDate(x.start, year)} – ${fullDate(x.end, year)}`;
+}
 
 export const nameOf = (p: Person | null | undefined) => (p && (p.name || p.address)) || 'unknown';
 
