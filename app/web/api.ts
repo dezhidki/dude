@@ -53,6 +53,8 @@ export interface KeyStatus {
   /** kept in a keyring that answers but can't read it (reset, another keyring, another machine): set aside this start,
    * as accounts.json.unread; sign in again */
   aside: boolean;
+  /** moved off plain text in this run (at start, or as picked): backups from before still hold it */
+  fromPlain: boolean;
   /** Linux with no keyring, and no other way picked: the start asks */
   ask: boolean;
   /** what Settings offers (Linux; macOS and Windows always use theirs) */

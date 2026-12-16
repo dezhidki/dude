@@ -45,6 +45,7 @@ assert.deepStrictEqual(v.status(), {
   locked: false,
   lost: false,
   aside: false,
+  fromPlain: false,
   ask: true,
   choices: ['passphrase', 'plain'],
 });
@@ -59,6 +60,7 @@ assert.deepStrictEqual(fresh(false).v.status().choices, []);
 ({ v } = fresh());
 await assert.rejects(v.choose('passphrase', TOKENS, ''), /need passphrase/);
 await v.choose('passphrase', TOKENS, 'correct horse');
+assert.strictEqual(v.status().fromPlain, true); // AJ14: moved off plain text, as picked
 assert.ok(!raw().includes('rt-'), 'the token shows through');
 assert.deepStrictEqual(Object.keys(JSON.parse(raw())), ['v', 'kdf', 'N', 'r', 'p', 'salt', 'iv', 'tag', 'data']);
 assert.deepStrictEqual(fs.readdirSync(dir).sort(), ['accounts.json', 'keys.json']);
@@ -128,9 +130,10 @@ up = true;
 assert.strictEqual(text, TOKENS);
 assert.ok(raw().startsWith('v11'));
 assert.deepStrictEqual(
-  [v.status().store, v.status().ask, v.status().choices],
-  ['keyring', false, ['keyring', 'passphrase', 'plain']],
+  [v.status().store, v.status().ask, v.status().choices, v.status().fromPlain],
+  ['keyring', false, ['keyring', 'passphrase', 'plain'], true], // AJ14: and backups from before still hold it
 );
+assert.strictEqual(fresh().v.status().fromPlain, false);
 // the keyring gone at a start: asked, with what happened, and its file is not written over
 up = false;
 ({ v, text } = fresh());

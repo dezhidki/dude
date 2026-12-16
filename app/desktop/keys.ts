@@ -128,6 +128,7 @@ export class Vault {
   private kind: Store | null = null; // the file's (null: there is none)
   private lost = false;
   private aside = false;
+  private fromPlain = false;
   private lk: Lock | undefined;
   private readonly file: string;
   private readonly picks: string;
@@ -226,7 +227,13 @@ export class Vault {
     }
     const kind = write(this.file, text, store, this.ring, lk);
     writeJson(this.picks, { store });
-    Object.assign(this, { picked: store, kind, lk, lost: false });
+    Object.assign(this, {
+      picked: store,
+      fromPlain: this.kind === 'plain' && !!kind && kind !== 'plain',
+      kind,
+      lk,
+      lost: false,
+    });
   }
 
   /** a forgotten passphrase: the sign-in goes, and the start asks again */
@@ -245,6 +252,7 @@ export class Vault {
       locked: this.kind === 'passphrase' && !this.lk,
       lost: this.lost,
       aside: this.aside,
+      fromPlain: this.fromPlain,
       ask: this.linux && !ring && this.picked !== 'passphrase' && this.picked !== 'plain',
       choices: this.linux ? (['keyring', 'passphrase', 'plain'] as const).filter((s) => s !== 'keyring' || ring) : [],
     };
@@ -273,7 +281,9 @@ export class Vault {
     const how = this.how();
     if (how && how !== this.kind) {
       try {
+        const was = this.kind;
         this.kind = write(this.file, text, how, this.ring, this.lk);
+        this.fromPlain = was === 'plain' && !!this.kind;
       } catch {}
     }
   }

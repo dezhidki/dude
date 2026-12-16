@@ -2,9 +2,9 @@
 // asks: get a keyring (K), a passphrase each start (P), or plain text (T). A passphrase is typed here at each start.
 // Settings changes it.
 
-import type { Store } from '../api.ts';
+import type { KeyStatus, Store } from '../api.ts';
 import { errText } from '../errors.ts';
-import { B, change, type Lock, layer, on, S, toast } from './core.ts';
+import { B, change, DESKTOP, type Lock, layer, on, S, toast } from './core.ts';
 import { closeLayer, renderLayer } from './layer.tsx';
 import { opened } from './start.ts';
 
@@ -23,6 +23,7 @@ const SAFE: Record<Store, string> = {
 export const kept = (s: Store) => `${HOW[s]} ${SAFE[s]}`;
 export const NAMES: Record<Store, string> = { keyring: 'keyring', passphrase: 'passphrase', plain: 'plain text' };
 export const ONLY = 'only sign-in. mail cache and search index stay plain on disk.';
+const BACKUPS = 'old backups still hold plain sign-in. sign out and in for new tokens.';
 
 export function openLock(o: Omit<Lock, 'kind'>) {
   change(() => {
@@ -30,6 +31,18 @@ export function openLock(o: Omit<Lock, 'kind'>) {
   });
   renderLayer(true);
   setTimeout(() => layer.querySelector<HTMLInputElement>('.lock input')?.focus());
+}
+
+/** what the start says of how the sign-in is kept, past a passphrase it waits for: the ask, or what it did */
+export function keysAtStart(k: KeyStatus | null | undefined) {
+  if (k?.ask) {
+    openLock({ step: 'ask', lost: k.lost });
+  }
+  if (k?.aside) {
+    toast('sign-in in keyring not readable. sign in again.', 8000);
+  } else if (k?.fromPlain) {
+    toast(BACKUPS, 8000);
+  }
 }
 
 export async function readKeys() {
@@ -45,11 +58,11 @@ const fail = (err: string) => change(() => Object.assign(lock() ?? {}, { err }))
 
 export async function keepAs(store: Store, pass?: string) {
   try {
-    await B.keepAs?.(store, pass);
+    const st = await B.keepAs?.(store, pass);
     if (lock()) {
       change(closeLayer);
     }
-    toast(`sign-in now ${NAMES[store]}.`);
+    toast(`sign-in now ${NAMES[store]}.${st?.fromPlain ? ` ${BACKUPS}` : ''}`, st?.fromPlain ? 8000 : undefined);
   } catch (e) {
     fail(`no change: ${errText(e)}`);
     toast(`no change: ${errText(e)}`);
@@ -92,6 +105,17 @@ async function forgot() {
   toast('sign-in dropped. sign in again.');
 }
 
+let busy = false; // a passphrase being set or opened (scrypt takes a moment): Enter again waits for it
+
+async function once(f: () => Promise<void>) {
+  if (!busy) {
+    busy = true;
+    await f().finally(() => {
+      busy = false;
+    });
+  }
+}
+
 /** the dialog's keys; true: taken */
 export function lockKey(e: KeyboardEvent, o: Lock): boolean {
   const k = e.key.toLowerCase(),
@@ -103,7 +127,7 @@ export function lockKey(e: KeyboardEvent, o: Lock): boolean {
       openLock({ step: k === 'k' ? 'guide' : 'set', back: 'ask' });
     }
   } else if (e.key === 'Enter' && (o.step === 'set' || o.step === 'unlock') && e.target instanceof HTMLInputElement) {
-    void (o.step === 'set' ? setPass() : unlock());
+    void once(o.step === 'set' ? setPass : unlock);
   } else if (e.key === 'Escape' && o.step !== 'unlock') {
     if (o.step === 'ask') {
       toast('ask again next start.');
@@ -169,6 +193,9 @@ export const LockDialog = (props: { o: Lock }) => (
               'exec dbus-update-activation-environment --systemd --all\nexec gnome-keyring-daemon --start --components=secrets'
             }
           </pre>
+          <p class="hint">
+            then log out and in (or run both lines now), then restart dude. first use each login: keyring ask password.
+          </p>
           <p class="hint">kde: kwallet come with plasma. Esc: back.</p>
         </>
       ) : (
@@ -207,3 +234,8 @@ export const LockDialog = (props: { o: Lock }) => (
     </div>
   </div>
 );
+
+if (!DESKTOP) {
+  // the smoke test opens the dialog's steps, and says what a start would, with these (tests/ui/smoke.ts)
+  Object.assign(window, { __lock: openLock, __keysAtStart: keysAtStart });
+}

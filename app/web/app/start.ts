@@ -23,7 +23,7 @@ import {
   VIEWS,
 } from './core.ts';
 import { autoClear, current, load, mergeMsgs, related, reselect, snapKey, snoozed, splitOf } from './data.ts';
-import { openLock } from './keys.tsx';
+import { keysAtStart, openLock } from './keys.tsx';
 import { loadContacts } from './people.ts';
 import { render } from './render.tsx';
 import { keepForLater, keptBack, sendDue } from './send.ts';
@@ -247,12 +247,7 @@ export function start() {
         render();
         return openLock({ step: 'unlock' }); // the sign-in waits for its passphrase
       }
-      if (k?.ask) {
-        openLock({ step: 'ask', lost: k.lost });
-      }
-      if (k?.aside) {
-        toast('sign-in in keyring not readable. sign in again.', 8000);
-      }
+      keysAtStart(k);
       const acc = DESKTOP ? await B.accounts() : [];
       return opened(acc);
     } catch {}

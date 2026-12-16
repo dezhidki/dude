@@ -3825,7 +3825,7 @@ const STEPS: [string, string, string?, number?][] = [
   // how the sign-in is kept (Linux, no keyring): settings says what each way keeps it safe from, and changes it
   [
     'keys settings',
-    `document.activeElement?.blur(); window.__ks = { store: 'plain', ring: false, locked: false, lost: false, ask: true, choices: ['passphrase', 'plain'] }; window.__kept = []; __B.keyStatus = () => Promise.resolve(__ks); __B.keepAs = (s, p) => (__kept.push(s + ':' + (p ?? '')), (__ks = { ...__ks, store: s, ask: false }), Promise.resolve(__ks)); __key(',', { ctrlKey: true })`,
+    `document.activeElement?.blur(); window.__ks = { store: 'plain', ring: false, locked: false, lost: false, ask: true, choices: ['passphrase', 'plain'] }; window.__kept = []; __B.keyStatus = () => Promise.resolve(__ks); __B.keepAs = (s, p) => (__kept.push(s + ':' + (p ?? '')), (__ks = { ...__ks, store: s, ask: false, fromPlain: __ks.store === 'plain' && s !== 'plain' }), Promise.resolve(__ks)); __key(',', { ctrlKey: true })`,
     '[data-keep="passphrase"]',
     400,
   ],
@@ -3840,11 +3840,28 @@ const STEPS: [string, string, string?, number?][] = [
   ],
   [
     'keys set ok',
-    `const b = document.querySelectorAll('.lock input')[1]; b.value = 'one two'; b.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true })); return __until(() => !document.querySelector('.lock')).then(() => { if (__kept.join() !== 'passphrase:one two' || __toast() !== 'sign-in now passphrase.') throw new Error(__kept + ' ' + __toast()); })`,
+    `const b = document.querySelectorAll('.lock input')[1]; b.value = 'one two'; b.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true })); return __until(() => !document.querySelector('.lock')).then(() => { if (__kept.join() !== 'passphrase:one two' || __toast() !== 'sign-in now passphrase. old backups still hold plain sign-in. sign out and in for new tokens.') throw new Error(__kept + ' ' + __toast()); })`,
   ],
   [
     'keys plain',
     `return __until(() => document.querySelector('[data-keep="passphrase"].on')).then(() => { __click('[data-keep="plain"]'); return __until(() => __kept.length === 2); }).then(() => { if (__kept[1] !== 'plain:' || __toast() !== 'sign-in now plain text.') throw new Error(__kept + ' ' + __toast()); })`,
+  ],
+  // AJ7: Enter twice on the passphrase (scrypt takes a moment) sets it once
+  [
+    'keys set twice',
+    `__click('[data-keep="passphrase"]'); return __until(() => document.querySelector('.lock input[data-a="again"]')).then(() => { const [a, b] = document.querySelectorAll('.lock input'); a.value = b.value = 'three four'; window.__n = __kept.length; b.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true })); b.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true })); return __until(() => !document.querySelector('.lock')); }).then(() => new Promise((r) => setTimeout(r, 300))).then(() => { if (__kept.length !== __n + 1) throw new Error('set ' + (__kept.length - __n) + ' times'); })`,
+  ],
+  // AJ8: the guide says sway's lines run at the next login; AJ1, AJ14: the start says what it did with the sign-in
+  ['keys guide', `__key('Escape'); __lock({ step: 'guide' })`, '.lock pre', 300],
+  [
+    'keys guide says',
+    `const t = document.querySelector('.lock').textContent; __key('Escape'); if (!t.includes('then log out and in (or run both lines now), then restart dude. first use each login: keyring ask password.')) throw new Error(t)`,
+  ],
+  [
+    'keys start aside',
+    `__keysAtStart({ ...__ks, aside: true }); return __until(() => __toast() === 'sign-in in keyring not readable. sign in again.').then(() => { __keysAtStart({ ...__ks, store: 'keyring', fromPlain: true }); return __until(() => __toast() === 'old backups still hold plain sign-in. sign out and in for new tokens.'); }).then(() => __key(',', { ctrlKey: true }))`,
+    '.settings',
+    300,
   ],
   // macOS and Windows: their keychain, always; nothing to pick
   [
