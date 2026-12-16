@@ -1689,6 +1689,27 @@ const STEPS: [string, string, string?, number?][] = [
     '.row',
     300,
   ],
+  // a free-mail domain is millions of senders: "always" names only the sender there, in the bar and in the palette
+  [
+    'images freemail',
+    `window.__thr = __demo.thread; __demo.thread = async (t) => { const l = await __thr(t), m = l.find((x) => x.html?.includes('weeklybyte')); return m ? [{ ...m, from: { name: 'Ann', address: 'ann@gmail.com' } }] : l; }; [...document.querySelectorAll('.row')].find((r) => r.textContent.includes('keyboard tricks')).click()`,
+    '[data-imgfrom="ann@gmail.com"]',
+    600,
+  ],
+  [
+    'images freemail bar',
+    `if (document.querySelector('[data-imgfrom="gmail.com"]')) throw new Error('always from gmail.com offered'); __key('k', { ctrlKey: true })`,
+    '.cmd input',
+    200,
+  ],
+  ['images freemail palette', `__type('.cmd input', 'always load images')`, '.cmd li', 200],
+  [
+    'images freemail sender',
+    `const t = [...document.querySelectorAll('.cmd li')].map((l) => l.textContent); if (!t.some((x) => x.includes('from Sender')) || t.some((x) => x.includes('from Domain'))) throw new Error('palette: ' + t); __key('Escape')`,
+    undefined,
+    200,
+  ],
+  ['images freemail out', `__demo.thread = __thr; __key('Escape')`, '.row', 300],
   // a reply shows the mail it answers under the writing box, folded like quoted text in a message
   // the dots under a message say what a click does, and whether the quote shows
   ['dots list', `__key('1'); __key('g'); __key('i')`, '.row', 400],

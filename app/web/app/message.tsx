@@ -28,7 +28,7 @@ import {
 import { press } from './events.ts';
 import { ic } from './icons.tsx';
 import { render } from './render.tsx';
-import { alwaysImages, imagesFrom, imagesOff, imagesOn, showImages, toggleMsg } from './thread.ts';
+import { alwaysFrom, alwaysImages, imagesOff, imagesOn, showImages, toggleMsg } from './thread.ts';
 import { goBoard, openTodo, todosOf } from './todo.ts';
 
 // Splits a plain-text message into what was written and the quoted history below it.
@@ -249,7 +249,7 @@ function OpenMsg(props: { i: number; focus: boolean }) {
           <button data-a="load-images" onClick={on(() => showImages(m()))} title={tip('load-images')}>
             show
           </button>
-          <For each={imagesFrom(m())}>
+          <For each={alwaysFrom(m())}>
             {(w) => (
               <button data-imgfrom={w} onClick={on(() => alwaysImages(w))}>
                 {`always from ${w}`}

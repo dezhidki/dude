@@ -26,7 +26,7 @@ import { openCmd } from '../layer.tsx';
 import { openMenu } from '../menu.tsx';
 import { paneItems } from '../pane.tsx';
 import { render } from '../render.tsx';
-import { alwaysImages, expandAll, focusedMsg, imagesFrom, imagesOff, showImages, toggleMsg } from '../thread.ts';
+import { alwaysFrom, alwaysImages, expandAll, focusedMsg, imagesOff, showImages, toggleMsg } from '../thread.ts';
 import { type Command, table, takes } from './command.ts';
 
 const inList = () => S.screen === 'list' && !!current();
@@ -472,8 +472,8 @@ export const MAIL = table([
     id: `always-load-images-${w.toLowerCase()}`,
     t: `Always Load Images from ${w}`,
     a: ['images', 'remote images', 'pictures'],
-    when: () => imagesOff(focusedMsg()) && imagesFrom(focusedMsg()).length > 0,
-    run: () => alwaysImages(imagesFrom(focusedMsg())[j]),
+    when: () => imagesOff(focusedMsg()) && alwaysFrom(focusedMsg()).length > j,
+    run: () => alwaysImages(alwaysFrom(focusedMsg())[j]),
   })),
   {
     id: 'copy-subject',
