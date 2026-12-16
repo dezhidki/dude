@@ -71,6 +71,22 @@ for (const mark of ['(', '=', '"', ':']) {
     assert.strictEqual(out.split('<a ').length, 2, out);
   }
 }
+// AK17: an address never ends on a closing quote or bracket, nor on a *, and keeps a [1] it ends with
+for (const [text, out] of [
+  ['”https://x.fi/a”', '”[https://x.fi/a]”'],
+  ['“https://x.com/a”', '“[https://x.com/a]”'],
+  ['«https://x.fr/a»', '«[https://x.fr/a]»'],
+  ['「https://x.jp/a」', '「[https://x.jp/a]」'],
+  ['‘https://x.uk/a’', '‘[https://x.uk/a]’'],
+  ['*https://x.com/a*', '*[https://x.com/a]*'],
+  ['see https://x.com/a*', 'see [https://x.com/a]*'],
+  ['see https://x.com/a[1] and https://x.com/wiki/A_[b].', 'see [https://x.com/a[1]] and [https://x.com/wiki/A_[b]].'],
+]) {
+  assert.strictEqual(
+    links(esc(text), (u) => `[${u}]`, true),
+    out,
+  );
+}
 // Outlook's text writes a link whose text is its address as https://…<https://…>: two links, neither in the other
 assert.strictEqual(
   links(esc('https://x.com/j<https://x.com/j>'), (u) => `<a href="${u}">${u}</a>`, true),
