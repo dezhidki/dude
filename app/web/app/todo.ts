@@ -40,7 +40,7 @@ import {
   weekMove,
 } from './calendar.ts';
 import { command } from './commands.ts';
-import { B, type CalItem, type Conv, LS, M, now, root, S, type TodoForm, toast } from './core.ts';
+import { B, type CalItem, type Conv, change, LS, M, now, root, S, type TodoForm, toast } from './core.ts';
 import { current } from './data.ts';
 import { openCmd } from './layer.tsx';
 import { render } from './render.tsx';
@@ -289,14 +289,39 @@ export const detachMail = (id: string, mailId: string) =>
   LS.set('eventMails', withoutEventMail(LS.get<EventMails>('eventMails', {}), id, mailId));
 
 /** a todo's mail, read as a conversation (whatever the list shows); Esc goes back to the board it was
- * opened from, with the todo open there (put away meanwhile: on a narrow window it would cover the mail).
- * One gone since (done, trashed, deleted elsewhere): openThread says "no open: …". */
+ * opened from, with the todo open there (put away meanwhile: on a narrow window it would cover the mail). */
 export async function openTodoMail(m: TodoMail) {
   if (S.screen === 'board') {
     M.threadFrom = { form: S.todoForm ? snapshot(S.todoForm) : null, screen: 'board' };
     S.todoForm = null;
   }
   await openThread(m as Conv, true);
+  follow(m);
+}
+
+/** A todo's or event's mail that moved since it was put there (done, here or elsewhere) came from where it is now, found
+ * by its Message-IDs: E and # act there, and the todos and events with it follow it */
+function follow(m: TodoMail) {
+  const t = S.open;
+  if (!t || t.id !== m.id || S.msgs.some((x) => x.folder === m.folder && m.uids?.includes(x.uid as number))) {
+    return;
+  }
+  const ids = new Set(m.mids),
+    there = S.msgs.filter((x) => x.uid && x.folder && ids.has(x.messageId as string)),
+    folder = there.at(-1)?.folder;
+  if (!folder) {
+    return; // gone (trashed, deleted elsewhere): nothing to point at
+  }
+  const uids = there.filter((x) => x.folder === folder).map((x) => x.uid as number),
+    to = { folder, uids, id: `${folder}:${uids.join(',')}`, inbox: undefined },
+    re = (x: TodoMail) => (x.id === m.id ? { ...x, ...to } : x);
+  change(() => Object.assign(t, to));
+  setTodos(
+    todos().map((x) => ({ ...x, mails: x.mails.map(re) })),
+    false,
+  );
+  const ev = LS.get<EventMails>('eventMails', {});
+  LS.set('eventMails', Object.fromEntries(Object.keys(ev).map((k) => [k, (ev[k] as TodoMail[]).map(re)])));
 }
 
 /** an event's mail, the same way: Esc goes back to the calendar with the event open (the week, or the day pane) */
@@ -308,6 +333,7 @@ export async function openEventMail(m: TodoMail) {
     S.eventForm = null;
   }
   await openThread(m as Conv, true);
+  follow(m);
 }
 
 /** the todos with this mail on them */

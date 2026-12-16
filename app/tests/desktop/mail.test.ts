@@ -89,6 +89,17 @@ class FakeImap {
   async messageFlagsRemove(range: string, flags: string[], o?: { useLabels?: boolean }) {
     labelled.push([this.box, String(range), flags, !!o?.useLabels]);
   }
+  async messageMove(range: string, to: string) {
+    const uids = String(range).split(',').map(Number),
+      moving = (boxes[this.box] || []).filter((m) => uids.includes(m.uid));
+    if (!moving.length) {
+      return false;
+    }
+    boxes[this.box] = (boxes[this.box] || []).filter((m) => !uids.includes(m.uid));
+    const uidMap = new Map(moving.map((m, i) => [m.uid, 900 + i]));
+    boxes[to] = [...(boxes[to] || []), ...moving.map((m) => ({ ...m, uid: 900 + moving.indexOf(m) }))];
+    return { uidMap };
+  }
   async messageDelete(range: string) {
     const uids = String(range).split(',').map(Number);
     boxes[this.box] = (boxes[this.box] || []).filter((m) => !uids.includes(m.uid));
@@ -600,6 +611,28 @@ assert.deepStrictEqual(searched, [['[Gmail]/All Mail', { header: { 'message-id':
 searched = [];
 assert.deepStrictEqual(await mail.related(gmail, planT, [{ messageId: '<1@x>', uid: 1 }]), []);
 assert.deepStrictEqual(searched, []);
+// A todo's or event's mail moved since it was put there (done elsewhere): its uid is gone from the folder it names, so
+// its copy is found in Done by its Message-ID, and E acts there
+reset();
+const away = msg(77, 'Moved', maya, NOW);
+away.envelope.messageId = '<5@x>';
+boxes.Archive = [away];
+const stale = { folder: 'INBOX', uids: [5], mids: ['<5@x>'] } as unknown as Thread;
+assert.deepStrictEqual(
+  (await mail.thread(outlook, stale, { peek: true })).map((m) => `${m.folder} ${m.uid}`),
+  ['Archive 77'],
+);
+// done here: the mail it named is not read from memory again (it would show, and E would act on nothing)
+reset();
+boxes.INBOX = [msg(6, 'Done here', maya, NOW)];
+const here = { folder: 'INBOX', uids: [6], mids: ['<6@x>'] } as unknown as Thread;
+await mail.thread(outlook, here, { peek: true });
+await mail.act(outlook, here, 'done');
+assert.deepStrictEqual(
+  (await mail.thread(outlook, here, { peek: true })).map((m) => `${m.folder} ${m.uid}`),
+  ['Archive 900'],
+);
+
 // Gmail's Done is All Mail, which holds inbox mail too: its list says which conversations are still in the inbox (the
 // Inbox label), and done on one takes that label off (a move to All Mail, where it already is, did nothing)
 reset();

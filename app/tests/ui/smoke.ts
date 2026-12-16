@@ -2346,6 +2346,22 @@ const STEPS: [string, string, string?, number?][] = [
     'done view board e',
     `if (!/^inbox$/i.test(__S.open.folder)) throw new Error('not inbox mail: ' + __S.open.folder); __key('e'); if (!__toast().startsWith('done.')) throw new Error('toast: ' + __toast())`,
   ],
+  // a todo's mail moved since it was put there (done elsewhere) opens where it is now: E in Done puts that copy back in
+  // the inbox (not a stale inbox copy, a no-op said as "done."), and the todo follows it
+  [
+    'done view moved',
+    `const l = JSON.parse(localStorage.getItem('dude:todos')) || []; l.push({ id: 'moved', title: 'moved', day: null, mails: [{ id: 'INBOX:5', folder: 'INBOX', uids: [5], mids: ['<m5@x.example>'], subject: 'Moved mail', from: { name: 'Mo', address: 'mo@x.example' }, to: [], date: 0, unread: false, starred: false, list: false, count: 1, snippet: '', size: 0 }] }); localStorage.setItem('dude:todos', JSON.stringify(l)); window.__thr2 = __B.thread; __B.thread = (t, o) => (t.id === 'INBOX:5' ? Promise.resolve([{ id: 'Archive:77.0', uid: 77, folder: 'Archive', messageId: '<m5@x.example>', subject: 'Moved mail', from: { name: 'Mo', address: 'mo@x.example' }, to: [], date: Date.now(), text: 'Moved.', attachments: [] }]) : __thr2.call(__B, t, o)); document.activeElement?.blur(); if (__S.screen === 'thread') __key('Escape'); __key('2')`,
+    '.cal-b',
+  ],
+  ['done view moved board', `__key('3')`, '[data-todo-id="moved"]', 400],
+  [
+    'done view moved open',
+    `__click('[data-todo-id="moved"] .ml'); return __until(() => __S.screen === 'thread' && __S.msgs.length, 1500).catch(() => { throw new Error('no thread: ' + __S.screen + ' ' + __S.open?.id + ' ' + __toast()); })`,
+  ],
+  [
+    'done view moved e',
+    `const m = JSON.parse(localStorage.getItem('dude:todos')).find((t) => t.id === 'moved')?.mails[0]; if (__S.open?.folder !== 'Archive' || m?.id !== 'Archive:77') return Promise.reject(new Error('opened as ' + __S.screen + ' ' + __S.open?.id + ', the todo names ' + m?.id)); window.__acts = []; window.__act1 = __B.act; __B.act = (t, a) => (__acts.push(t.folder + ':' + t.uids + ' ' + a), Promise.resolve({ ...t, folder: 'INBOX', uids: [6], id: 'INBOX:6' })); __key('e'); return __until(() => __acts.length).then(() => { __B.act = __act1; __B.thread = __thr2; if (__acts.join() !== 'Archive:77 undone') throw new Error('acted: ' + __acts); })`,
+  ],
   // what the event form asks of the backend, exactly: a new event, then its time, its guests, its room changed
   [
     'ev calls week',

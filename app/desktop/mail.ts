@@ -6,7 +6,7 @@ import { type AddressObject, type Attachment, type ParsedMail, simpleParser } fr
 import MailComposer from 'nodemailer/lib/mail-composer/index.js';
 import type { Action, Folder, Invite, Msg, OutMsg, Thread } from '../web/api.ts';
 import { pickFolder, ROLES, toCriteria } from './criteria.ts';
-import { addr, connect, ownFolders, withBox, withOwnBox } from './imap.ts';
+import { addr, connect, type Folders, ownFolders, withBox, withOwnBox } from './imap.ts';
 import { parseInvite } from './invite.ts';
 import { type Found, fetchList } from './lists.ts';
 import { htmlText } from './mailtext.ts';
@@ -236,29 +236,49 @@ export async function related(acct: Acct, t: Thread, have: ChainOf[]): Promise<M
     try {
       const chains = await folderChains(acct, f, depth);
       const uids = [...chains].filter(([, ids]) => ids.some((id) => known.has(id))).map(([uid]) => uid);
-      if (!uids.length) {
-        continue;
-      }
-      const k = `${acct.email}|${f}|`,
-        need = uids.filter((u) => !msgCache.has(k + u));
-      if (need.length) {
-        await withBox(acct, f, async (c) => {
-          for await (const m of c.fetch(need.join(','), { uid: true, source: true }, { uid: true })) {
-            remember(k + m.uid, { ...(await parseMsg(m, f === e.folders.drafts)), folder: f });
-          }
-        });
-      }
-      uids.forEach((u) => {
-        const m = msgCache.get(k + u);
-        if (m) {
-          out.push(f === e.folders.drafts ? { ...m, draft: true } : m);
-        }
-      });
+      const got = await copies(acct, f, uids, f === e.folders.drafts);
+      out.push(...(f === e.folders.drafts ? got.map((m) => ({ ...m, draft: true })) : got));
     } catch {
       /* a missing folder just means fewer messages */
     }
   }
   return out;
+}
+
+/** these mails of a folder, read once and then remembered */
+async function copies(acct: Acct, f: string, uids: number[], draft = false): Promise<Msg[]> {
+  const k = `${acct.email}|${f}|`,
+    need = uids.filter((u) => !msgCache.has(k + u));
+  if (need.length) {
+    await withBox(acct, f, async (c) => {
+      for await (const m of c.fetch(need.join(','), { uid: true, source: true }, { uid: true })) {
+        remember(k + m.uid, { ...(await parseMsg(m, draft)), folder: f });
+      }
+    });
+  }
+  return uids.map((u) => msgCache.get(k + u)).filter(Boolean) as Msg[];
+}
+
+/** A todo's or event's mail moved since it was put there (done, or back in the inbox, here or elsewhere): its uids are
+ * gone from the folder it names. Its copies are where E moves mail, the inbox or Done, found by Message-ID (Gmail's come
+ * whole from All Mail by its thread id) */
+async function moved(acct: Acct, roles: Folders, t: Thread): Promise<Msg[]> {
+  const ids = new Set((t.mids || []).filter(Boolean));
+  for (const f of [roles.inbox, roles.done]) {
+    if (!f || f === t.folder || !ids.size) {
+      continue;
+    }
+    const chains = await folderChains(acct, f, 300).catch(() => new Map<number, string[]>());
+    const got = await copies(
+      acct,
+      f,
+      [...chains].filter(([, c]) => ids.has(c[0] as string)).map(([u]) => u),
+    );
+    if (got.length) {
+      return got;
+    }
+  }
+  return [];
 }
 
 /** Gmail threads a reply with a new subject, or a forward, apart from its conversation: the server's copy of a mail
@@ -300,6 +320,9 @@ export async function thread(acct: Acct, t: Thread, opts: { peek?: boolean; unre
     });
   }
   const msgs = (t.uids as number[]).map((u) => msgCache.get(k + u)).filter(Boolean) as Msg[];
+  if (!msgs.length && !e.gmail) {
+    msgs.push(...(await moved(acct, e.folders, t)));
+  }
   if (e.gmail && t.threadId && e.folders.all && e.folders.all !== t.folder) {
     try {
       const all = await withBox(acct, e.folders.all, async (c) => {
@@ -379,6 +402,9 @@ export async function act(acct: Acct, t: Thread, action: Action, folder?: string
   return withBox(acct, t.folder, async (c) => {
     // Gmail: "done" means removing the Inbox label, which a move to All Mail does.
     const r = (await c.messageMove(range, dest, { uid: true })) as CopyResponseObject | undefined; // false: as nothing
+    for (const u of t.uids as number[]) {
+      msgCache.delete(`${acct.email}|${t.folder}|${u}`); // gone from there: a todo's mail that names it is found anew
+    }
     const uids = (t.uids as number[]).map((u) => (r?.uidMap ? r.uidMap.get(u) : null)).filter(Boolean) as number[];
     return { ...t, folder: dest, uids, id: `${dest}:${uids.join(',')}` };
   });
