@@ -63,6 +63,19 @@ assert.strictEqual(
   links(esc('Join<https://x.com/j>'), (u) => `<a href="${u}">${u}</a>`, true),
   'Join<a href="https://x.com/j">https://x.com/j</a>', // the link just made is not linked again
 );
+// AK1: no address inside a link made is read again: its " would end that link's href early, and the rest would be the
+// mail's own attributes (style= over the whole window, a tracking background with images off)
+for (const mark of ['(', '=', '"', ':']) {
+  for (const wide of [true, false]) {
+    const out = links(esc(`<https://a/p${mark}https://b/style=x:y>`), (u) => `<a href="${u}">${u}</a>`, wide);
+    assert.strictEqual(out.split('<a ').length, 2, out);
+  }
+}
+// Outlook's text writes a link whose text is its address as https://…<https://…>: two links, neither in the other
+assert.strictEqual(
+  links(esc('https://x.com/j<https://x.com/j>'), (u) => `<a href="${u}">${u}</a>`, true),
+  '<a href="https://x.com/j">https://x.com/j</a><a href="https://x.com/j">https://x.com/j</a>',
+);
 
 const h = toHtml(
   'Hi **Venla**, see *this* and `x<y`.\n> quoted\n- one\n- two\n```js\nconst a = "s"; // c\n```\n[site](https://example.org) https://a.fi/x.',
