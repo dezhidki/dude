@@ -3,9 +3,10 @@
 import type { Msg, Thread } from '../api.ts';
 import { errText } from '../errors.ts';
 import { matchQuery } from '../search.ts';
-import { meAddr, scheduled, whenLabel } from './compose.ts';
+import { meAddr, whenLabel } from './compose.ts';
 import { B, type Conv, change, keyOf, LS, M, now, S, type Split, toast } from './core.ts';
 import { render } from './render.tsx';
+import { scheduled } from './send.ts';
 
 export const snoozes = () => LS.get<Record<string, number>>('snooze', {});
 /** reminders at `until` for these conversations; null: their reminders go */

@@ -8,7 +8,8 @@ fakeModules({
   './core.ts':
     'export const S = globalThis.__S, M = {}, B = {}, change = (f) => f(), keyOf = (t) => t.id, LS = { get: (k, d) => d, set: () => {} }, now = () => 0, toast = () => {};',
   './render.tsx': 'export const render = () => {};',
-  './compose.ts': 'export const meAddr = () => "", scheduled = () => [], whenLabel = () => "";',
+  './compose.ts': 'export const meAddr = () => "", whenLabel = () => "";',
+  './send.ts': 'export const scheduled = () => [];',
 });
 const { reselect } = await import('../../web/app/data.ts');
 const conv = (...uids: number[]) => ({ id: `INBOX:${uids.join(',')}`, folder: 'INBOX', uids });

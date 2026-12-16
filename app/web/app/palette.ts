@@ -6,13 +6,14 @@ import { dayStart, parseWhen } from '../when.ts';
 import { act } from './actions.ts';
 import type { Command, Row } from './commands/command.ts';
 import { COMMANDS, DYN, ORDER } from './commands.ts';
-import { remind, sendLater, whenOptions } from './compose.ts';
+import { remind, whenOptions } from './compose.ts';
 import { DAY, firstOf, fold, LS, listDate, M, now, type PickerMode, S, toast } from './core.ts';
 import { addSplit, current, customSplits, removeSplit, visible } from './data.ts';
 import { BOXES, ensureFolders, gotoFolder, makeFolder, moveTo } from './folders.ts';
 import type { ic } from './icons.tsx';
 import { openCmd } from './layer.tsx';
 import { render } from './render.tsx';
+import { sendLater } from './send.ts';
 import { rememberCaret, saveSnippet, snippets, useSnippet } from './snippets.ts';
 import { attachMail, boardFilter, eventMails, labels, todos } from './todo.ts';
 

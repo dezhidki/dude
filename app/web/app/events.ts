@@ -39,13 +39,11 @@ import {
   discardComposer,
   focusComposer,
   focusNow,
-  keptBack,
   leaveCompose,
   meAddr,
   openWhen,
   resumeDraft,
   scheduleDraftSave,
-  sendComposer,
   showBcc,
   showCc,
   startCompose,
@@ -60,6 +58,7 @@ import { openPalette, paletteItems } from './palette.ts';
 import { PANE, paneItems } from './pane.tsx';
 import { closeSugg, srcOf, takeSugg } from './people.ts';
 import { refreshCal, render, renderSignin } from './render.tsx';
+import { keptBack, sendComposer } from './send.ts';
 import { openSettings, type Prefs, setSetting } from './settings.tsx';
 import { snippetPick } from './snippets.ts';
 import { showNewMessages } from './start.ts';

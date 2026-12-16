@@ -1,6 +1,6 @@
 // The app's entry. These modules register document listeners and timers when they load (in this
 // order); the rest load through their imports. Solid draws #root, #layer and #toast, then start().
-import './app/compose.ts';
+import './app/send.ts';
 import './app/calendar.ts';
 import './app/people.ts';
 import './app/events.ts';

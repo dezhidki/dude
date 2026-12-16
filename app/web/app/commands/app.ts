@@ -2,10 +2,10 @@
 // What works on any screen: undo, settings, themes, notifications, the keys sheet, signing out.
 
 import { undo } from '../actions.ts';
-import { forget, keepForLater } from '../compose.ts';
 import { B, change, MOD, S, setBackend, setTheme, toast } from '../core.ts';
 import { renderLayer } from '../layer.tsx';
 import { render } from '../render.tsx';
+import { forget, keepForLater } from '../send.ts';
 import { openSettings, SET, setSetting } from '../settings.tsx';
 import { table } from './command.ts';
 

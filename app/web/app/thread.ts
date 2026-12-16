@@ -5,10 +5,11 @@ import type { Msg } from '../api.ts';
 import { draftKeyOf } from '../draft.ts';
 import { errText, fullStop } from '../errors.ts';
 import { toPeople } from '../reply.ts';
-import { blankDraft, focusComposer, openCopy, scheduled, scheduledDraft, setScheduled, stashReply } from './compose.ts';
+import { blankDraft, focusComposer, openCopy, stashReply } from './compose.ts';
 import { B, type Composer, type Conv, change, keyOf, M, type Mail1, minus, plus, root, S, toast } from './core.ts';
 import { current, mergeMsgs, prefetch, related, visible } from './data.ts';
 import { render } from './render.tsx';
+import { scheduled, scheduledDraft, setScheduled } from './send.ts';
 import { SET, setSetting } from './settings.tsx';
 
 /** plain: read it as a conversation whatever the list shows (a todo's mail), not as a draft or a scheduled send */

@@ -1,13 +1,13 @@
 // The folder menu on the left (←): the inbox, your folders and settings, with their counts and keys.
 
 import { For, Show } from 'solid-js';
-import { scheduled } from './compose.ts';
 import { change, FOLDERS, MOD, on, S } from './core.ts';
 import { counts } from './data.ts';
 import { press } from './events.ts';
 import { ensureFolders, goto, gotoFolder } from './folders.ts';
 import { Keys } from './layer.tsx';
 import { render } from './render.tsx';
+import { scheduled } from './send.ts';
 import { openSettings } from './settings.tsx';
 
 /** a line of the folder menu */

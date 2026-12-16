@@ -12,8 +12,6 @@ import {
   focusComposer,
   openWhen,
   scheduleDraftSave,
-  sendComposer,
-  sendLater,
   showBcc,
   showCc,
   startCompose,
@@ -22,6 +20,7 @@ import {
 import { addrList, type Composer, type Conv, firstOf, MOD, S, toast } from '../core.ts';
 import { openCmd } from '../layer.tsx';
 import { render } from '../render.tsx';
+import { sendComposer, sendLater } from '../send.ts';
 import { SET, setSetting, sigBlock } from '../settings.tsx';
 import { snippetPick } from '../snippets.ts';
 import { focusedMsg, lastRealIndex } from '../thread.ts';
