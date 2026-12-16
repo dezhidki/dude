@@ -12,6 +12,7 @@ import type {
   Folder,
   Guest,
   IndexStatus,
+  KeyStatus,
   Mail,
   Msg,
   OutFile,
@@ -170,7 +171,18 @@ export interface TodoForm {
 export type Overlay =
   | { kind: 'cmd'; mode: PickerMode | ''; q: string; i: number }
   | { kind: 'file'; url: string; name: string; pdf: boolean; folder: string; uid: number; index: number }
-  | { kind: 'keys' };
+  | { kind: 'keys' }
+  | Lock;
+
+/** how the sign-in is kept (keys.tsx): the start's question, a keyring's install, a new passphrase, or the one it waits
+ * for */
+export type Lock = {
+  kind: 'lock';
+  step: 'ask' | 'guide' | 'set' | 'unlock';
+  lost?: boolean;
+  err?: string;
+  back?: 'ask';
+};
 
 /** the palette's pickers: commands that ask for one more thing (palette.ts's PICKERS) */
 export type PickerMode =
@@ -248,6 +260,8 @@ export interface State {
   search: { q: string } | null;
   /** the local search index, as last read (desktop only) */
   index?: IndexStatus | null;
+  /** how the sign-in is kept, as last read (desktop only) */
+  keys?: KeyStatus | null;
   overlay: Overlay | null;
   sugg?: Sugg | null;
   menu: { sel: number; fresh: boolean } | null;

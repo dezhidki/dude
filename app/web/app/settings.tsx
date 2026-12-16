@@ -10,6 +10,7 @@ import { B, calOpt, carbon, LS, M, on, S, setTheme, toast } from './core.ts';
 import { customSplits, readIndex, removeSplit } from './data.ts';
 import { press } from './events.ts';
 import { ic } from './icons.tsx';
+import { keepAs, kept, NAMES, ONLY, openLock, readKeys } from './keys.tsx';
 import { render } from './render.tsx';
 import { schedulePoll } from './start.ts';
 import { closeThread } from './thread.ts';
@@ -51,6 +52,7 @@ export function openSettings() {
   S.menu = null;
   render();
   void readIndex();
+  void readKeys();
 }
 
 // One choice of a few: the button for what's set is on. data-<attr>=<value> is what events.js reads.
@@ -305,9 +307,6 @@ export const Settings = () => (
       ) : null}
       <section>
         <h3>account</h3>
-        {S.account?.noKeyring ? (
-          <p class="hint">no keyring. sign-in kept unencrypted, only your user can read it.</p>
-        ) : null}
         <div class="setrow">
           <span>{S.account?.email || ''}</span>
           {B.demo ? null : (
@@ -317,6 +316,19 @@ export const Settings = () => (
           )}
         </div>
       </section>
+      {S.keys?.choices.length ? (
+        <section>
+          <h3>sign-in</h3>
+          <p class="hint">{kept(S.keys.store)}</p>
+          <Seg
+            attr="keep"
+            pick={(v) => (v === 'passphrase' ? openLock({ step: 'set' }) : void keepAs(v))}
+            opts={S.keys.choices.map((c) => [c, NAMES[c]])}
+            cur={S.keys.store}
+          />
+          <p class="hint">{ONLY}</p>
+        </section>
+      ) : null}
       <section>
         <h3>keys</h3>
         <button class="link" data-a="keys" onClick={press('keyboard-shortcuts')}>

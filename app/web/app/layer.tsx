@@ -7,6 +7,7 @@ import { keyRow, SHEET, tip } from './commands.ts';
 import { change, glyph, layer, M, type Overlay, on, type PickerMode, S, toasts } from './core.ts';
 import { press } from './events.ts';
 import { ic } from './icons.tsx';
+import { LockDialog } from './keys.tsx';
 import { PICKERS, paletteItems } from './palette.ts';
 
 export const Keys = (props: { k?: readonly string[] }) => (
@@ -229,6 +230,8 @@ export const Layer = () => (
           <Viewer o={o} />
         ) : o.kind === 'keys' ? (
           <KeysDialog />
+        ) : o.kind === 'lock' ? (
+          <LockDialog o={o} />
         ) : null}
       </>
     )}

@@ -52,6 +52,7 @@ import {
 import { B, change, type EventField, FOLDERS, isGmail, LS, M, openFile, root, S, setBackend, toast } from './core.ts';
 import { current, load, readIndex } from './data.ts';
 import { goto, openFolderPick } from './folders.ts';
+import { lockKey } from './keys.tsx';
 import { closeLayer, openCmd, renderLayer, runCmd } from './layer.tsx';
 import { closeMenu, menuItems, openMenu, runMenu } from './menu.tsx';
 import { openPalette, paletteItems } from './palette.ts';
@@ -317,6 +318,10 @@ function onKey(e: KeyboardEvent) {
       closeSugg();
       return;
     }
+  }
+  if (o?.kind === 'lock') {
+    lockKey(e, o); // over the sign-in screen too; the rest waits
+    return;
   }
   if (S.screen === 'signin') {
     if (k === 'Enter' && tgt.dataset?.a === 'email') {

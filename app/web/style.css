@@ -1172,6 +1172,64 @@ textarea {
   margin: 0 0 16px;
   font: 400 17px / 24px var(--sans);
 }
+/* how the sign-in is kept (keys.tsx): each way with what it keeps it safe from, and what not */
+.lock .hint {
+  margin: 0 0 14px;
+  color: var(--text-2);
+}
+.lock-c {
+  display: flex;
+  gap: 12px;
+  align-items: baseline;
+  width: 100%;
+  text-align: left;
+  padding: 8px 10px;
+  margin: 0 0 6px;
+  border: 1px solid var(--line-2);
+  border-radius: var(--r-s);
+}
+.lock-c:hover,
+.lock-c:focus-visible {
+  background: var(--pal-on);
+}
+.lock-c b {
+  display: block;
+}
+.lock-c .hint {
+  display: block;
+  margin: 2px 0 0;
+}
+.lock input {
+  display: block;
+  width: 100%;
+  box-sizing: border-box;
+  margin: 0 0 8px;
+}
+.lock-err {
+  margin: 0 0 8px;
+  color: var(--danger);
+}
+.lock-cmd {
+  display: flex;
+  gap: 12px;
+  align-items: baseline;
+  margin: 0 0 6px;
+}
+.lock-cmd span {
+  min-width: 110px;
+  color: var(--text-3);
+}
+.lock code,
+.lock pre {
+  font: 12px / 18px var(--mono);
+  user-select: text;
+}
+.lock pre {
+  margin: 0 0 14px;
+  padding: 8px 10px;
+  background: var(--pal-on);
+  white-space: pre-wrap;
+}
 .keys {
   display: grid;
   grid-template-columns: 1fr 1fr;

@@ -3,6 +3,7 @@
 // keep the tray's unread count right, and refresh the inbox on screen without moving you.
 
 import { onSettled } from 'solid-js';
+import type { Account } from '../api.ts';
 import { leaveCompose, startCompose } from './compose.ts';
 import {
   B,
@@ -22,6 +23,7 @@ import {
   VIEWS,
 } from './core.ts';
 import { autoClear, current, load, mergeMsgs, related, reselect, snapKey, snoozed, splitOf } from './data.ts';
+import { openLock } from './keys.tsx';
 import { loadContacts } from './people.ts';
 import { render } from './render.tsx';
 import { keepForLater, keptBack, sendDue } from './send.ts';
@@ -220,21 +222,35 @@ if (!DESKTOP) {
   Object.assign(window, { __notified: openNotified, __sendDue: sendDue, __poll: poll });
 }
 
+/** the first screen for these accounts: the inbox, or the sign-in screen */
+export function opened(acc: Account[]) {
+  const a = acc[0];
+  if (!a) {
+    return render();
+  }
+  change(() => {
+    S.account = a;
+    S.screen = 'list';
+    void load('inbox');
+    void keptBack();
+  });
+  setTimeout(loadContacts, 8000);
+}
+
 // Runs once every module has loaded (../main.js calls it): show the first screen, start the timers.
 export function start() {
   void (async () => {
     try {
-      const acc = DESKTOP ? await B.accounts() : [];
-      if (acc.length) {
-        change(() => {
-          S.account = acc[0];
-          S.screen = 'list';
-          void load('inbox');
-          void keptBack();
-        });
-        setTimeout(loadContacts, 8000);
-        return;
+      const k = DESKTOP ? await B.keyStatus?.() : null;
+      if (k?.locked) {
+        render();
+        return openLock({ step: 'unlock' }); // the sign-in waits for its passphrase
       }
+      if (k?.ask) {
+        openLock({ step: 'ask', lost: k.lost });
+      }
+      const acc = DESKTOP ? await B.accounts() : [];
+      return opened(acc);
     } catch {}
     render();
   })();

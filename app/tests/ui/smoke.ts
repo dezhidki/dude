@@ -3766,6 +3766,35 @@ const STEPS: [string, string, string?, number?][] = [
     'z order back',
     `document.activeElement?.blur(); __key('z'); const back = __S.composer?.text; return __until(() => __S.composer || __acted === 2, 2000).then(() => { __B.act = __act0; if (!back?.startsWith('Plan O.')) throw new Error('Z undid the Done, not the throw-away: ' + back); document.querySelector('[data-c="text"]').focus(); ${AWAY_0}; document.activeElement?.blur(); __key('z'); return __until(() => __S.threads.some((t) => t.id === __doneId), 2000).catch(() => { throw new Error('the second Z left the Done'); }); })`,
   ],
+  // how the sign-in is kept (Linux, no keyring): settings says what each way keeps it safe from, and changes it
+  [
+    'keys settings',
+    `document.activeElement?.blur(); window.__ks = { store: 'plain', ring: false, locked: false, lost: false, ask: true, choices: ['passphrase', 'plain'] }; window.__kept = []; __B.keyStatus = () => Promise.resolve(__ks); __B.keepAs = (s, p) => (__kept.push(s + ':' + (p ?? '')), (__ks = { ...__ks, store: s, ask: false }), Promise.resolve(__ks)); __key(',', { ctrlKey: true })`,
+    '[data-keep="passphrase"]',
+    400,
+  ],
+  [
+    'keys settings hint',
+    `const h = [...document.querySelectorAll('.settings section')].find((x) => x.querySelector('h3')?.textContent === 'sign-in'); if (!h?.textContent.includes('kept as plain text. only your user can read it. not safe from stolen disk') || !h.textContent.includes('mail cache and search index stay plain') || document.querySelector('[data-keep="keyring"]')) throw new Error('sign-in: ' + h?.textContent)`,
+  ],
+  ['keys set', `__click('[data-keep="passphrase"]')`, '.lock input[data-a="again"]', 300],
+  [
+    'keys set not same',
+    `const [a, b] = document.querySelectorAll('.lock input'); a.value = 'one two'; b.value = 'one three'; b.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true })); return __until(() => document.querySelector('.lock-err')?.textContent === 'not same. type again.').then(() => { if (__kept.length) throw new Error('kept: ' + __kept); })`,
+  ],
+  [
+    'keys set ok',
+    `const b = document.querySelectorAll('.lock input')[1]; b.value = 'one two'; b.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true })); return __until(() => !document.querySelector('.lock')).then(() => { if (__kept.join() !== 'passphrase:one two' || __toast() !== 'sign-in now passphrase.') throw new Error(__kept + ' ' + __toast()); })`,
+  ],
+  [
+    'keys plain',
+    `return __until(() => document.querySelector('[data-keep="passphrase"].on')).then(() => { __click('[data-keep="plain"]'); return __until(() => __kept.length === 2); }).then(() => { if (__kept[1] !== 'plain:' || __toast() !== 'sign-in now plain text.') throw new Error(__kept + ' ' + __toast()); })`,
+  ],
+  // macOS and Windows: their keychain, always; nothing to pick
+  [
+    'keys mac',
+    `__ks = { ...__ks, store: 'keyring', ring: true, choices: [] }; __key('Escape'); __key(',', { ctrlKey: true }); return __until(() => document.querySelector('.settings')).then(() => new Promise((r) => setTimeout(r, 300))).then(() => { __B.keyStatus = undefined; __B.keepAs = undefined; const has = !!document.querySelector('[data-keep]'); __key('Escape'); if (has) throw new Error('a choice to pick'); })`,
+  ],
 ];
 
 const HELPERS = `

@@ -17,6 +17,7 @@ import type { Mail, Msg, Note } from '../web/api.ts';
 import { isAuthError, tryAgain } from './auth-errors.ts';
 import * as calendar from './calendar.ts';
 import { download } from './files.ts';
+import { busNames, keyringFor, Vault } from './keys.ts';
 import * as local from './local.ts';
 import * as mail from './mail.ts';
 import { menuFor } from './menu.ts';
@@ -49,6 +50,14 @@ if (!app.requestSingleInstanceLock()) {
 }
 
 app.on('second-instance', () => showWindow());
+
+// Linux: a keyring the desktop doesn't name to Chromium (sway, i3, …) is used when it is on the session bus (keys.ts)
+if (process.platform === 'linux' && !app.commandLine.hasSwitch('password-store')) {
+  const ring = keyringFor(process.env, busNames());
+  if (ring) {
+    app.commandLine.appendSwitch('password-store', ring);
+  }
+}
 
 // win is set once the app is ready; anything that can run before that uses win?.
 let win!: BrowserWindow,
@@ -129,24 +138,27 @@ mail.setCacheDir(path.join(app.getPath('userData'), 'mailcache'));
 calendar.setRoomsDir(path.join(app.getPath('userData'), 'mailcache'));
 local.setDir(path.join(app.getPath('userData'), 'search'));
 
-// Tokens are kept encrypted with the system keychain when one is available. On Linux with no keyring
-// Electron reports none (its basic_text store has a key built into Chromium), so they are kept unencrypted.
+// Tokens are kept by the system keychain when one answers, else under a passphrase or as plain text, as picked
+// (keys.ts). On Linux with no keyring Electron reports none (its basic_text store has a key built into Chromium).
+let vault!: Vault;
+
 function loadAccounts(): Acct[] {
+  vault = new Vault(store(), {
+    get available() {
+      return safeStorage.isEncryptionAvailable();
+    },
+    encrypt: (t) => safeStorage.encryptString(t),
+    decrypt: (b) => safeStorage.decryptString(b),
+  });
   try {
-    const raw = fs.readFileSync(store());
-    const json = safeStorage.isEncryptionAvailable() ? safeStorage.decryptString(raw) : raw.toString();
-    return JSON.parse(json);
+    return JSON.parse(vault.open() ?? '[]');
   } catch {
     return [];
   }
 }
 
 function saveAccounts(list: Acct[]) {
-  const json = JSON.stringify(list);
-  fs.mkdirSync(path.dirname(store()), { recursive: true });
-  fs.writeFileSync(store(), safeStorage.isEncryptionAvailable() ? safeStorage.encryptString(json) : json, {
-    mode: 0o600,
-  });
+  vault.save(JSON.stringify(list));
 }
 
 let accounts: Acct[] = [];
@@ -158,7 +170,7 @@ const active = () => {
   return accounts[0];
 };
 
-const shown = (a: Acct) => ({ email: a.email, provider: a.provider, noKeyring: !safeStorage.isEncryptionAvailable() });
+const shown = (a: Acct) => ({ email: a.email, provider: a.provider });
 
 const handlers = {
   accounts: () => accounts.map(shown),
@@ -172,6 +184,22 @@ const handlers = {
     return shown(a);
   },
   listCached: (view) => mail.listCached(active(), view),
+  keyStatus: () => vault.status(),
+  unlock: async (pass) => {
+    accounts = JSON.parse(await vault.unlock(pass));
+    if (accounts[0]) {
+      local.start(accounts[0], logLine);
+    }
+    return accounts.map(shown);
+  },
+  keepAs: async (how, pass) => {
+    await vault.choose(how, JSON.stringify(accounts), pass);
+    return vault.status();
+  },
+  forgetKeys: () => {
+    vault.forget();
+    accounts = [];
+  },
   signOut: async (email) => {
     await local.stop(email, true);
     mail.unwatch(email);

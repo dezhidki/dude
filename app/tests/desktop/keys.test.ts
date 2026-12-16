@@ -1,0 +1,137 @@
+// Run: node tests/desktop/keys.test.ts
+import assert from 'node:assert';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { type Keyring, keyringFor, Vault } from '../../desktop/keys.ts';
+
+const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'dude-keys-')),
+  file = path.join(dir, 'accounts.json'),
+  picks = path.join(dir, 'keys.json'),
+  TOKENS = JSON.stringify([{ email: 'me@x.fi', provider: 'microsoft', refresh: 'rt-ä€-secret' }]);
+
+// a keyring that can come and go; what it writes starts like Chromium's (v11)
+let up = false;
+const ring: Keyring = {
+  get available() {
+    return up;
+  },
+  encrypt: (t) => Buffer.from(`v11${Buffer.from(t).toString('base64')}`),
+  decrypt: (b) => {
+    if (!up) {
+      throw new Error('no keyring');
+    }
+    return Buffer.from(b.toString().slice(3), 'base64').toString();
+  },
+};
+const fresh = (linux = true) => {
+  const v = new Vault(file, ring, linux);
+  return { v, text: v.open() };
+};
+const raw = () => fs.readFileSync(file, 'utf8');
+const reset = () => fs.rmSync(dir, { recursive: true, force: true });
+
+// Linux, no keyring, a plain file from before: it still opens as it is, nothing is rewritten, and the start asks
+reset();
+fs.mkdirSync(dir);
+fs.writeFileSync(file, TOKENS);
+let { v, text } = fresh();
+assert.strictEqual(text, TOKENS);
+assert.strictEqual(raw(), TOKENS);
+assert.deepStrictEqual(v.status(), {
+  store: 'plain',
+  ring: false,
+  locked: false,
+  lost: false,
+  ask: true,
+  choices: ['passphrase', 'plain'],
+});
+v.save(TOKENS); // a renewed token before anything is picked: plain, as before
+assert.strictEqual(raw(), TOKENS);
+
+// macOS and Windows never ask
+assert.strictEqual(fresh(false).v.status().ask, false);
+assert.deepStrictEqual(fresh(false).v.status().choices, []);
+
+// a passphrase: the tokens move under it without a new sign-in, no plain copy is left, and each start waits for it
+({ v } = fresh());
+await assert.rejects(v.choose('passphrase', TOKENS, ''), /need passphrase/);
+await v.choose('passphrase', TOKENS, 'correct horse');
+assert.ok(!raw().includes('rt-'), 'the token shows through');
+assert.deepStrictEqual(Object.keys(JSON.parse(raw())), ['v', 'kdf', 'N', 'r', 'p', 'salt', 'iv', 'tag', 'data']);
+assert.deepStrictEqual(fs.readdirSync(dir).sort(), ['accounts.json', 'keys.json']);
+({ v, text } = fresh());
+assert.strictEqual(text, null);
+assert.deepStrictEqual([v.status().locked, v.status().ask, v.status().store], [true, false, 'passphrase']);
+const locked = raw();
+v.save('[]'); // nothing written over it while it waits
+assert.strictEqual(raw(), locked);
+await assert.rejects(v.choose('plain', '[]'), /locked/);
+await assert.rejects(v.unlock('wrong horse'), /wrong passphrase/);
+assert.strictEqual(await v.unlock('correct horse'), TOKENS);
+assert.strictEqual(v.status().locked, false);
+v.save(TOKENS.replace('rt-', 'rt2-')); // a renewed token: under the same passphrase
+assert.ok(!raw().includes('rt2-'));
+({ v } = fresh());
+assert.strictEqual(await v.unlock('correct horse'), TOKENS.replace('rt-', 'rt2-'));
+
+// a changed salt or cost reads as a wrong passphrase, not as some other text
+const s = JSON.parse(raw());
+fs.writeFileSync(file, JSON.stringify({ ...s, N: s.N / 2 }));
+await assert.rejects(fresh().v.unlock('correct horse'), /wrong passphrase/);
+fs.writeFileSync(file, JSON.stringify({ ...s, v: 2 }));
+await assert.rejects(fresh().v.unlock('correct horse'), /unknown kind/);
+fs.writeFileSync(file, JSON.stringify(s));
+
+// forgot: the sign-in goes, and the start asks again
+({ v } = fresh());
+v.forget();
+assert.ok(!fs.existsSync(file) && !fs.existsSync(picks));
+assert.deepStrictEqual([fresh().text, fresh().v.status().ask], [null, true]);
+
+// plain text picked: kept so, asked no more
+await v.choose('plain', TOKENS);
+assert.strictEqual(raw(), TOKENS);
+assert.deepStrictEqual([fresh().text, fresh().v.status().ask], [TOKENS, false]);
+
+// a keyring that answers now: a plain file from before goes into it at start (nothing picked), still signed in
+fs.rmSync(picks);
+up = true;
+({ v, text } = fresh());
+assert.strictEqual(text, TOKENS);
+assert.ok(raw().startsWith('v11'));
+assert.deepStrictEqual(
+  [v.status().store, v.status().ask, v.status().choices],
+  ['keyring', false, ['keyring', 'passphrase', 'plain']],
+);
+// the keyring gone at a start: asked, with what happened, and its file is not written over
+up = false;
+({ v, text } = fresh());
+const inRing = raw();
+assert.deepStrictEqual([text, v.status().lost, v.status().ask], [null, true, true]);
+v.save('[]');
+assert.strictEqual(raw(), inRing);
+up = true;
+assert.strictEqual(fresh().text, TOKENS);
+
+// a new file that reads back wrong: the old one comes back, and nothing changes
+const broken: Keyring = { ...ring, available: true, encrypt: () => Buffer.from('v11garbage') };
+({ v } = fresh());
+const bad = new Vault(file, broken, true);
+bad.open();
+await assert.rejects(bad.choose('keyring', TOKENS), /reads back wrong|Invalid|no keyring/);
+assert.strictEqual(raw(), inRing);
+assert.ok(!fs.existsSync(`${file}.bak`));
+
+// Chromium's own pick stays on KDE; elsewhere a keyring on the bus is asked for by name
+const names = ['org.freedesktop.DBus', 'org.freedesktop.secrets', 'org.kde.kwalletd6'];
+assert.strictEqual(keyringFor({ XDG_CURRENT_DESKTOP: 'sway' }, names), 'gnome-libsecret');
+assert.strictEqual(keyringFor({ XDG_CURRENT_DESKTOP: 'sway' }, names.slice(2)), 'kwallet6');
+assert.strictEqual(keyringFor({ XDG_CURRENT_DESKTOP: 'i3' }, ['org.kde.kwalletd5']), 'kwallet5');
+assert.strictEqual(keyringFor({ XDG_CURRENT_DESKTOP: 'Hyprland' }, ['org.freedesktop.DBus']), null);
+assert.strictEqual(keyringFor({ XDG_CURRENT_DESKTOP: 'KDE' }, names), null);
+assert.strictEqual(keyringFor({ DESKTOP_SESSION: 'plasma' }, names), null);
+assert.strictEqual(keyringFor({ XDG_CURRENT_DESKTOP: 'ubuntu:GNOME' }, names), 'gnome-libsecret'); // Chromium's own pick
+
+reset();
+console.log('keys ok');

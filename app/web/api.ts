@@ -36,8 +36,24 @@ export interface Account {
   email: string;
   provider: Provider;
   name?: string;
-  /** the sign-in is kept unencrypted: no keyring (desktop) */
-  noKeyring?: boolean;
+}
+
+/** how the sign-in (the mail and calendar tokens) is kept on disk */
+export type Store = 'keyring' | 'passphrase' | 'plain';
+
+export interface KeyStatus {
+  /** how it is kept now */
+  store: Store;
+  /** a system keyring answers */
+  ring: boolean;
+  /** kept under a passphrase, not typed yet this start */
+  locked: boolean;
+  /** kept in a keyring that does not answer now */
+  lost: boolean;
+  /** Linux with no keyring, and no other way picked: the start asks */
+  ask: boolean;
+  /** what Settings offers (Linux; macOS and Windows always use theirs) */
+  choices: Store[];
 }
 
 /** an attached file as a list shows it */
@@ -295,6 +311,12 @@ export interface Mail {
   accounts(): Promise<Account[]>;
   signIn(provider: 'microsoft' | 'google', email: string): Promise<Account>;
   signOut(email: string): Promise<void>;
+  keyStatus(): Promise<KeyStatus>;
+  /** the sign-in kept under a passphrase: the accounts, or "wrong passphrase" */
+  unlock(pass: string): Promise<Account[]>;
+  keepAs(store: Store, pass?: string): Promise<KeyStatus>;
+  /** a forgotten passphrase: the sign-in goes */
+  forgetKeys(): Promise<void>;
   list(view: string): Promise<Thread[]>;
   listCached(view: string): Promise<Thread[]>;
   /** server: the server's hits to add while the local index fills, if the first answer was the index's (desktop only) */
