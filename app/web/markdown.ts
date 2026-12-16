@@ -77,9 +77,9 @@ let lezerUntil = 0;
 
 // Colours code of a known language with its Lezer parse. Code the writing box shows plain goes out plain: another
 // language, a fence over FENCE, a parse past its time, a tree too deep to walk (a save never fails on what a mail holds).
-function colour(code: string, info: string, plain = false) {
+function colour(code: string, info: string) {
   const lang = langFor(info);
-  if (plain || !lang || code.length > FENCE) {
+  if (!lang || code.length > FENCE) {
     return esc(code);
   }
   const parse = lang.parser.startParse(code);
@@ -108,7 +108,8 @@ function colour(code: string, info: string, plain = false) {
 const LIST = /^([ \t]*)([-*+]|\d+[.)]) +(?! )(.*)$/;
 
 // Gmail clips mail whose HTML is over 102 KB ("[Message clipped]"); coloured code adds ~30 bytes a token.
-// Past CLIP the code goes uncoloured, which leaves room for the quote and the headers.
+// Past CLIP the code goes uncoloured, which leaves room for the quote and the headers: its colours, the only spans
+// render makes, come off, so a long quote isn't rendered twice
 const CLIP = 60_000;
 
 // One column: wraps the body in a readable width. The blockquote recursion uses render() so it adds none.
@@ -121,12 +122,12 @@ function toHtml(text: unknown): string {
   // which would pass for one, alike
   const t = String(text || '').replaceAll('\u0000', ''),
     html = wrapIt(render(t));
-  return html.length > CLIP ? wrapIt(render(t, true)) : html;
+  return html.length > CLIP ? html.replace(/<span style="color:[^"]*">|<\/span>/g, '') : html;
 }
 
 // Quotes nest 100 deep at most; a deeper > is text. Each level copies its lines, and a line of > alone would nest
 // once for each, past what the stack holds.
-function render(text: unknown, plain = false, depth = 0): string {
+function render(text: unknown, depth = 0): string {
   const lines = String(text || '')
     .replace(/\r\n/g, '\n')
     .split('\n');
@@ -144,7 +145,7 @@ function render(text: unknown, plain = false, depth = 0): string {
       }
       i++;
       out.push(
-        `<pre style="font-family:Menlo,Consolas,monospace;font-size:13px;line-height:1.5;background:#f2f0eb;color:#141413;border-radius:6px;padding:12px 14px;overflow-x:auto;white-space:pre"><code>${colour(body.join('\n'), fence[2], plain)}</code></pre>`,
+        `<pre style="font-family:Menlo,Consolas,monospace;font-size:13px;line-height:1.5;background:#f2f0eb;color:#141413;border-radius:6px;padding:12px 14px;overflow-x:auto;white-space:pre"><code>${colour(body.join('\n'), fence[2])}</code></pre>`,
       );
       continue;
     }
@@ -154,7 +155,7 @@ function render(text: unknown, plain = false, depth = 0): string {
         q.push(lines[i++].replace(/^> ?/, ''));
       }
       out.push(
-        `<blockquote style="margin:0 0 0 6px;border-left:2px solid #ccc;padding-left:8px;color:#555">${render(q.join('\n'), plain, depth + 1)}</blockquote>`,
+        `<blockquote style="margin:0 0 0 6px;border-left:2px solid #ccc;padding-left:8px;color:#555">${render(q.join('\n'), depth + 1)}</blockquote>`,
       );
       continue;
     }

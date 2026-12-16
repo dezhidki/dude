@@ -121,6 +121,10 @@ const big = toHtml(`\`\`\`js\n${'const a = 1; // x\n'.repeat(5000)}\`\`\``);
 assert.ok(big.includes('<pre') && !big.includes('<span style="color'));
 assert.ok(big.length < 60_000 + 200_000);
 assert.ok(toHtml('```js\nconst a = 1;\n```').includes('<span style="color'));
+// past it, every fence goes out as one with no language: the same bytes
+const clipped = (info: string) => `\`\`\`${info}\nconst a = "<b>" + 1; // it's\n\`\`\`\n> quoted\n`.repeat(400);
+assert.ok(toHtml(clipped('js')).length > 60_000);
+assert.strictEqual(toHtml(clipped('js')), toHtml(clipped('')));
 
 // a quoted HTML mail writes a link's address after its text, <https://…>: it goes out a link
 assert.match(
