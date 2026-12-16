@@ -156,6 +156,15 @@ const STEPS: [string, string, string?, number?][] = [
     'paste plain made',
     `if (__val('[data-c="text"]') !== 'see https://a.fi') throw new Error('paste gave ' + __val('[data-c="text"]'))`,
   ],
+  // over a selection in code no link is made: the paste the box held back goes in as it would have (looks worker: no)
+  [
+    'paste code',
+    `__type('[data-c="text"]', '\`\`\`js\\nlet docs\\n\`\`\`'); const t = document.querySelector('[data-c="text"]'); __ed(t).view.dispatch({ selection: { anchor: 10, head: 14 } }); const dt = new DataTransfer(); dt.setData('text/plain', 'https://a.fi'); t.dispatchEvent(new ClipboardEvent('paste', { clipboardData: dt, bubbles: true, cancelable: true }))`,
+  ],
+  [
+    'paste code made',
+    `return __until(() => __val('[data-c="text"]') === '\`\`\`js\\nlet https://a.fi\\n\`\`\`', 2000).catch(() => { throw new Error('paste gave ' + JSON.stringify(__val('[data-c="text"]'))); })`,
+  ],
   // a bare URL is link-coloured; the URL and the brackets of a link are dimmed
   [
     'link colours',
