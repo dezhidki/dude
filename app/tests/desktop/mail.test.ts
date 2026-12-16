@@ -507,6 +507,8 @@ const froms = [
   ['From: =?UTF-8?B?c3VwcG9ydEBwYXlwYWwuY29t?= <evil@attacker.example>', true],
   ['From: =?utf-8?q?bob=40x.com?= <evil@attacker.example>', true],
   ['From: "bob@x.com" <bob@x.com>', false], // its own
+  ['From: =?UTF-8?B?Qm9iIDxib2JAeC5jb20+?=', true], // addresses only in an encoded word
+  ['From: =?UTF-8?B?Ym9iQHguY29tLCBldmlsQGF0dGFja2VyLmV4YW1wbGU=?=', true],
 ] as const;
 reset();
 for (const [i, [from]] of froms.entries()) {
@@ -537,6 +539,15 @@ assert.deepStrictEqual(shown('From: Jörg <jörg@bücher.de>, evil@attacker.exam
 assert.deepStrictEqual(shown('From: "Bob <bob@x.com>" <evil@attacker.example>'), [
   'evil@attacker.example',
   'bob@x.com',
+]);
+assert.deepStrictEqual(shown('From: =?UTF-8?B?c3VwcG9ydEBwYXlwYWwuY29t?= <evil@attacker.example>'), [
+  'evil@attacker.example',
+  'support@paypal.com',
+]);
+assert.deepStrictEqual(shown('From: =?UTF-8?B?Qm9iIDxib2JAeC5jb20+?='), ['bob@x.com']);
+assert.deepStrictEqual(shown('From: =?UTF-8?B?Ym9iQHguY29tLCBldmlsQGF0dGFja2VyLmV4YW1wbGU=?='), [
+  'bob@x.com',
+  'evil@attacker.example',
 ]);
 const t0 = performance.now(); // a long From is read once, not rescanned from each start
 for (const [i, from] of [`From: ${'a'.repeat(200000)}`, `From: <${'a'.repeat(200000)}`].entries()) {

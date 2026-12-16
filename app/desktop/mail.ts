@@ -120,12 +120,14 @@ function oddFrom(p: ParsedMail): boolean {
   );
 }
 
-/** an odd From's addresses, for the window to show each: mailparser's, then each a@b in the header as written, once
- * each, 10 at most. Split, not matched: a long From is read once */
+/** an odd From's addresses, for the window to show each: mailparser's, then each a@b in the header as written and in
+ * its names as decoded (an address only in an encoded word), once each, 10 at most. Split, not matched: a long From is
+ * read once */
 function fromsOf(p: ParsedMail): string[] {
-  const raw = p.headerLines
-    .filter((h) => h.key === 'from')
-    .map((h) => asSent(h.line))
+  const raw = [
+    ...p.headerLines.filter((h) => h.key === 'from').map((h) => asSent(h.line)),
+    ...(p.from?.value || []).map((a) => a.name),
+  ]
     .join(' ')
     .split(/[\s"<>(),;:\\[\]]+/);
   const seen = new Set<string>();

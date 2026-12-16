@@ -46,6 +46,9 @@ const HTML_QUOTE = /gmail_quote|type="?cite|divRplyFwdMsg|appendonsend|moz-cite-
 export const firstName = (p: Person | null | undefined) =>
   p?.name?.replace(/"/g, '').trim() ? firstOf(p) : p?.address || 'unknown';
 
+/** an odd From says so, unless all it shows is the header's own address */
+const saysOdd = (m: Mail1) =>
+  m.froms?.length !== 1 || m.froms[0]?.toLowerCase() !== (m.from?.address || '').toLowerCase();
 const isMe = (p: Person | null | undefined) => !!p && (p.address || '').toLowerCase() === meAddr();
 
 // ---------- a conversation ----------
@@ -244,7 +247,7 @@ function OpenMsg(props: { i: number; focus: boolean }) {
       </div>
       {m().froms?.length ? (
         <div class="froms">
-          {(m().froms?.length ?? 0) > 1 ? 'odd from.' : null}
+          {saysOdd(m()) ? 'odd from.' : null}
           <For each={m().froms}>{(a) => <span class="pill">{a}</span>}</For>
         </div>
       ) : null}
