@@ -126,6 +126,7 @@ function write(file: string, text: string, how: Store, ring: Keyring, lk?: Lock)
 export class Vault {
   private picked: Store | null = null;
   private kind: Store | null = null; // the file's (null: there is none)
+  private text: string | null = null; // what it holds, as read or written here
   private lost = false;
   private aside = false;
   private fromPlain = false;
@@ -176,6 +177,7 @@ export class Vault {
     }
     try {
       const text = decode(raw, this.ring);
+      this.text = text;
       this.settle(text);
       return text;
     } catch {
@@ -185,6 +187,7 @@ export class Vault {
           fs.renameSync(this.file, `${unread}.swap`);
           fs.renameSync(unread, this.file);
           fs.renameSync(`${unread}.swap`, unread);
+          this.text = back;
           this.settle(back);
           return back;
         } catch {}
@@ -204,17 +207,20 @@ export class Vault {
       lk = await lock(pass, Buffer.from(s.salt, 'base64'), { N: s.N, r: s.r, p: s.p }),
       text = decode(raw, this.ring, lk);
     this.lk = lk;
+    this.text = text;
     this.settle(text);
     return text;
   }
 
+  /** the sign-in kept the way picked; as it is already, nothing is written */
   save(text: string): void {
     const how = this.how();
-    if (how) {
+    if (how && !(text === this.text && how === this.kind)) {
       if (text === '[]' && this.kind) {
         fs.rmSync(`${this.file}.unread`, { force: true }); // the last account signed out: the set-aside one too
       }
       this.kind = write(this.file, text, how, this.ring, this.lk);
+      this.text = text;
     }
   }
 
@@ -242,6 +248,7 @@ export class Vault {
       picked: store,
       fromPlain: this.kind === 'plain' && !!kind && kind !== 'plain',
       kind,
+      text,
       lk,
       lost: false,
     });
@@ -252,7 +259,7 @@ export class Vault {
     for (const f of [this.file, `${this.file}.unread`, this.picks]) {
       fs.rmSync(f, { force: true });
     }
-    Object.assign(this, { picked: null, kind: null, lk: undefined, lost: false });
+    Object.assign(this, { picked: null, kind: null, text: null, lk: undefined, lost: false });
   }
 
   status(): KeyStatus {

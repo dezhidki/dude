@@ -12,12 +12,12 @@ export const accountFile = (dir: string, email: string, ext: string) =>
       .replace(/[^a-z0-9@._-]/g, '_')}${ext}`,
   );
 
-/** bytes in file, readable by you alone, swapped in whole: a temp file, read back by check if given (it throws to keep
- * the file as it was), then renamed over it */
+/** bytes in file, readable by you alone, swapped in whole: a temp file on the disk (fsync: a power cut after the rename
+ * leaves no empty file), read back by check if given (it throws to keep the file as it was), then renamed over it */
 export function writeFile(file: string, data: string | Buffer, check?: (tmp: string) => void) {
   const tmp = `${file}.tmp`;
   fs.mkdirSync(path.dirname(file), { recursive: true, mode: 0o700 });
-  fs.writeFileSync(tmp, data, { mode: 0o600 });
+  fs.writeFileSync(tmp, data, { mode: 0o600, flush: true });
   try {
     check?.(tmp);
   } catch (e) {

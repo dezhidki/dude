@@ -122,6 +122,22 @@ fs.rmSync(file);
 await v.choose('plain', TOKENS);
 assert.strictEqual(raw(), TOKENS);
 assert.deepStrictEqual([fresh().text, fresh().v.status().ask], [TOKENS, false]);
+// AK18: a save of the sign-in as it is writes nothing; a changed one is on the disk before it goes in (fsync), so a
+// power cut after the rename leaves it whole, not empty
+({ v } = fresh());
+const ino = fs.statSync(file).ino;
+v.save(TOKENS);
+assert.strictEqual(fs.statSync(file).ino, ino, 'written again');
+const wfs = fs.writeFileSync,
+  flushed: unknown[] = [];
+fs.writeFileSync = ((f: string, d: string, o?: { flush?: boolean }) => {
+  flushed.push(o?.flush);
+  wfs(f, d, o);
+}) as typeof fs.writeFileSync;
+v.save(TOKENS.replace('rt-', 'rt7-'));
+fs.writeFileSync = wfs;
+assert.deepStrictEqual([flushed, raw()], [[true], TOKENS.replace('rt-', 'rt7-')]);
+v.save(TOKENS);
 
 // a keyring that answers now: a plain file from before goes into it at start (nothing picked), still signed in
 fs.rmSync(picks);
