@@ -24,6 +24,7 @@ import type {
 } from '../api.ts';
 import { DemoBackend } from '../demo.ts';
 import { errText } from '../errors.ts';
+import { esc } from '../markdown.ts';
 import type { Hint } from '../search.ts';
 import type { Todo, TodoMail, TodoTask } from '../todos.ts';
 import { dayStart } from '../when.ts';
@@ -324,9 +325,6 @@ export const chord = (k: readonly string[]) =>
 export const redraws = { render: () => {}, renderLayer: () => {} };
 export const root = document.getElementById('root') as HTMLElement;
 export const layer = document.getElementById('layer') as HTMLElement;
-
-const ESC: Record<string, string> = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' };
-export const esc = (s: unknown) => String(s ?? '').replace(/[&<>"']/g, (c) => ESC[c] as string);
 
 // Settings are kept in localStorage: reading one subscribes to `stored`, writing one bumps it.
 const [stored, setStored] = createSignal(0);

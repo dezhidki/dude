@@ -9,6 +9,7 @@ Object.assign(globalThis, {
 });
 fakeModules({
   '../demo.ts': 'export const DemoBackend = {};',
+  '../markdown.ts': 'export const esc = String;', // its languages want a page
 });
 const { chord, firstOf, listDate, MOD } = await import('../../web/app/core.ts');
 

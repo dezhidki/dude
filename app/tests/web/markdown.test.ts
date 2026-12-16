@@ -1,6 +1,22 @@
 // Run: node tests/web/markdown.test.ts
 import assert from 'node:assert';
-import { toHtml } from '../../web/markdown.ts';
+import { esc, toHtml } from '../../web/markdown.ts';
+
+// one escaper for sent HTML and the window (core.ts takes it from here), with these bytes
+assert.strictEqual(esc(`<a href="x">it's & co</a>`), '&lt;a href=&quot;x&quot;&gt;it&#39;s &amp; co&lt;/a&gt;');
+assert.strictEqual(esc(null), '');
+assert.match(toHtml(`it's "q" & <b>`), /<div>it&#39;s &quot;q&quot; &amp; &lt;b&gt;<\/div>/);
+assert.match(toHtml("`it's`"), /<code[^>]*>it&#39;s<\/code>/);
+// an address ends before a ' " & or > typed right after it, never inside its escape (a stray ; after the link)
+for (const [c, e] of [
+  ["'", '&#39;'],
+  ['"', '&quot;'],
+  ['&', '&amp;'],
+  ['>', '&gt;'],
+]) {
+  assert.ok(toHtml(`see https://x.com/a${c} now`).includes(`<a href="https://x.com/a">https://x.com/a</a>${e} now`), c);
+}
+assert.ok(toHtml('see https://x.com/?a=1&b=2 now').includes('<a href="https://x.com/?a=1&amp;b=2">'));
 
 const h = toHtml(
   'Hi **Venla**, see *this* and `x<y`.\n> quoted\n- one\n- two\n```js\nconst a = "s"; // c\n```\n[site](https://example.org) https://a.fi/x.',

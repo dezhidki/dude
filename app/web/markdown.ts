@@ -4,8 +4,9 @@
 import { highlightTree, tagHighlighter } from '@lezer/highlight';
 import { CODE_TAGS, FENCE, langFor } from './langs.ts';
 
-const ESC: Record<string, string> = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' };
-const esc = (s: unknown) => String(s).replace(/[&<>"]/g, (c) => ESC[c] as string);
+// the one escaper, for sent HTML and the window (core.ts)
+const ESC: Record<string, string> = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' };
+export const esc = (s: unknown) => String(s ?? '').replace(/[&<>"']/g, (c) => ESC[c] as string);
 
 const KW = new Set(
   'if else for while do return function const let var class new import from export default async await try catch finally throw switch case break continue def lambda elif in is not and or None True False null undefined true false this self public private static void int string bool fn pub struct impl use mod match enum type interface select where insert update delete create table join on as with yield'.split(
@@ -110,8 +111,9 @@ function inline(s: string) {
     // <https://…>, as a quoted HTML mail writes a link's address after its text. The address ends at the next
     // &lt; or &gt;, so a run of &lt;https:// with no &gt; is read once, not rescanned to its end from each one
     .replace(/&lt;((?:https?:\/\/|mailto:)(?:[^\s&\0]|&(?![lg]t;))+)&gt;/g, (_, u: string) => link(u))
+    // a bare address takes an escape (&amp; &#39; …) whole, and never ends on one: a ' or & typed after it is not its
     .replace(
-      /(^|[\s(])(https?:\/\/(?:[^\s<()\0]|\([^\s<()\0]*\))*(?:[^\s<.,;:!?()\0]|\([^\s<()\0]*\)))/g,
+      /(^|[\s(])(https?:\/\/(?:[^\s<()&\0]|&(?:amp|lt|gt|quot|#39);|\([^\s<()\0]*\))*(?:[^\s<.,;:!?()&\0]|\([^\s<()\0]*\)))/g,
       (_, b: string, u: string) => b + link(u),
     );
   s = upToLastClose(s, '**', /\*\*(?=\S)([\s\S]*?\S)\*\*/g, '<b>$1</b>');
