@@ -13,7 +13,8 @@ let boxes: Record<string, FakeMsg[]> = {},
   searched: [string, unknown][] = [],
   labelled: [string, string, string[], boolean][] = [],
   created: string[] = [],
-  failing: string | null = null;
+  failing: string | null = null,
+  byHeader: 'exact' | 'none' | 'loose' = 'exact'; // a server's HEADER search: none (Message-ID not indexed), or loose
 const appended: string[] = [];
 
 const msg = (
@@ -81,8 +82,13 @@ class FakeImap {
     if (this.box === failing) {
       throw new Error('server said no');
     }
-    const id = (criteria as { header?: Record<string, string> }).header?.['message-id'];
-    return (boxes[this.box] || []).filter((m) => !id || m.envelope.messageId === id).map((m) => m.uid);
+    type Crit = { header?: Record<string, string>; or?: Crit[] };
+    const ids = [criteria as Crit, ...((criteria as Crit).or || [])].flatMap((c) => c.header?.['message-id'] || []);
+    const all = boxes[this.box] || [];
+    if (ids.length && byHeader !== 'loose') {
+      return byHeader === 'none' ? [] : all.filter((m) => ids.includes(m.envelope.messageId)).map((m) => m.uid);
+    }
+    return all.map((m) => m.uid);
   }
   async *fetch(range: string, _q?: unknown, o?: { uid?: boolean }) {
     const uids = String(range).split(',').map(Number),
@@ -244,6 +250,7 @@ const reset = () => {
   };
   searched = [];
   failing = null;
+  byHeader = 'exact';
 };
 
 // Outlook: inbox, Done (Archive) and Sent, newest first; accents folded away (Exchange needs that)
@@ -705,7 +712,10 @@ assert.deepStrictEqual(
   sentHere.map((m) => `${m.folder} ${m.uid} ${m.messageId}`),
   ['[Gmail]/All Mail 451 <sent1@gmail.example>'],
 );
-assert.deepStrictEqual(searched, [['[Gmail]/All Mail', { header: { 'message-id': '<sent1@gmail.example>' } }]]);
+assert.deepStrictEqual(
+  searched.map(([box]) => box),
+  ['[Gmail]/All Mail'],
+);
 searched = [];
 assert.deepStrictEqual(await mail.related(gmail, planT, [{ messageId: '<1@x>', uid: 1 }]), []);
 assert.deepStrictEqual(searched, []);
@@ -730,6 +740,29 @@ assert.deepStrictEqual(
   (await mail.thread(outlook, stale2, { peek: true })).map((m) => `${m.folder} ${m.uid}`),
   ['Archive 78'],
 );
+// AK7: one search a folder for all its Message-IDs, and only exact matches kept (a server may match a header loosely);
+// a server that finds none by Message-ID (some don't index it) or refuses the search finds it among the newest 300
+reset();
+const m1 = msg(79, 'Moved', maya, NOW),
+  m2 = msg(80, 'Moved reply', maya, NOW);
+m1.envelope.messageId = '<m1@x>';
+m2.envelope.messageId = '<m2@x>';
+boxes.Archive = [m1, msg(81, 'Not it', news, NOW), m2];
+const stale3 = { folder: 'INBOX', uids: [9], mids: ['<m1@x>', '<m2@x>'] } as unknown as Thread;
+for (const how of ['none', 'refused', 'loose', 'exact'] as const) {
+  [byHeader, failing, searched] = [how === 'refused' ? 'exact' : how, how === 'refused' ? 'Archive' : null, []];
+  assert.deepStrictEqual(
+    (await mail.thread(outlook, stale3, { peek: true })).map((m) => `${m.folder} ${m.uid}`),
+    ['Archive 79', 'Archive 80'],
+    how,
+  );
+  if (how === 'exact') {
+    assert.deepStrictEqual(
+      searched.map(([box]) => box),
+      ['Archive'],
+    );
+  }
+}
 // done here: the mail it named is not read from memory again (it would show, and E would act on nothing)
 reset();
 boxes.INBOX = [msg(6, 'Done here', maya, NOW)];

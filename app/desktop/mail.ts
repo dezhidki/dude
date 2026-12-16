@@ -298,16 +298,33 @@ async function copies(acct: Acct, f: string, uids: number[], draft = false): Pro
   return uids.map((u) => msgCache.get(k + u)).filter(Boolean) as Msg[];
 }
 
-/** these Message-IDs' mails in folder f, as the server finds them: however far back they are */
+/** these Message-IDs' mails in folder f, as the server finds them however far back they are: one search for all,
+ * keeping only those whose Message-ID is one of them (a server may match a header loosely). A server that finds none
+ * (some don't index Message-ID) or refuses: those among the folder's newest 300 */
 async function byMessageId(acct: Acct, f: string, ids: string[]): Promise<Msg[]> {
+  const want = new Set(ids);
   const uids = await withBox(acct, f, async (c) => {
+    const found =
+      ((await c.search({ or: ids.map((id) => ({ header: { 'message-id': id } })) }, { uid: true })) as Found) || [];
     const out: number[] = [];
-    for (const id of ids) {
-      out.push(...(((await c.search({ header: { 'message-id': id } }, { uid: true })) as Found) || []));
+    if (found.length) {
+      for await (const m of c.fetch(found.join(','), { uid: true, envelope: true }, { uid: true })) {
+        if (want.has(m.envelope?.messageId as string)) {
+          out.push(m.uid);
+        }
+      }
     }
     return out;
-  });
-  return copies(acct, f, uids);
+  }).catch(() => []);
+  if (uids.length) {
+    return copies(acct, f, uids);
+  }
+  const chains = await folderChains(acct, f, 300).catch(() => new Map<number, string[]>());
+  return copies(
+    acct,
+    f,
+    [...chains].filter(([, c]) => want.has(c[0] as string)).map(([u]) => u),
+  );
 }
 
 /** A todo's or event's mail moved since it was put there (done, or back in the inbox, here or elsewhere): its uids are
