@@ -23,7 +23,7 @@ const SAFE: Record<Store, string> = {
 export const kept = (s: Store) => `${HOW[s]} ${SAFE[s]}`;
 export const NAMES: Record<Store, string> = { keyring: 'keyring', passphrase: 'passphrase', plain: 'plain text' };
 export const ONLY = 'only sign-in. mail cache and search index stay plain on disk.';
-const BACKUPS = 'old backups still hold plain sign-in. sign out and in for new tokens.';
+const BACKUPS = 'old backups still hold plain sign-in. to end it: sign out everywhere in google or microsoft account.';
 
 export function openLock(o: Omit<Lock, 'kind'>) {
   change(() => {

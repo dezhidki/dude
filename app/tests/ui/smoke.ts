@@ -3868,7 +3868,7 @@ const STEPS: [string, string, string?, number?][] = [
   ],
   [
     'keys set ok',
-    `const b = document.querySelectorAll('.lock input')[1]; b.value = 'one two'; b.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true })); return __until(() => !document.querySelector('.lock')).then(() => { if (__kept.join() !== 'passphrase:one two' || __toast() !== 'sign-in now passphrase. old backups still hold plain sign-in. sign out and in for new tokens.') throw new Error(__kept + ' ' + __toast()); })`,
+    `const b = document.querySelectorAll('.lock input')[1]; b.value = 'one two'; b.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true })); return __until(() => !document.querySelector('.lock')).then(() => { if (__kept.join() !== 'passphrase:one two' || __toast() !== 'sign-in now passphrase. old backups still hold plain sign-in. to end it: sign out everywhere in google or microsoft account.') throw new Error(__kept + ' ' + __toast()); })`,
   ],
   [
     'keys plain',
@@ -3887,7 +3887,7 @@ const STEPS: [string, string, string?, number?][] = [
   ],
   [
     'keys start aside',
-    `__keysAtStart({ ...__ks, aside: true }); return __until(() => __toast() === 'sign-in in keyring not readable. sign in again.').then(() => { __keysAtStart({ ...__ks, store: 'keyring', fromPlain: true }); return __until(() => __toast() === 'old backups still hold plain sign-in. sign out and in for new tokens.'); }).then(() => __key(',', { ctrlKey: true }))`,
+    `__keysAtStart({ ...__ks, aside: true }); return __until(() => __toast() === 'sign-in in keyring not readable. sign in again.').then(() => { __keysAtStart({ ...__ks, store: 'keyring', fromPlain: true }); return __until(() => __toast() === 'old backups still hold plain sign-in. to end it: sign out everywhere in google or microsoft account.'); }).then(() => __key(',', { ctrlKey: true }))`,
     '.settings',
     300,
   ],
