@@ -388,6 +388,8 @@ export interface Mail {
   notify(n: Note): Promise<void>;
   setUnread(n: number): Promise<void>;
   pushStatus(): Promise<{ live: boolean }>;
+  /** whether Chromium's sandbox is on: off where the system blocks it, as Ubuntu does for an AppImage */
+  sandboxed(): Promise<boolean>;
   onOpen(cb: (id: string) => void): void;
   onDo(cb: (what: string) => void): void;
   onAuth(cb: (info: AuthInfo) => void): void;

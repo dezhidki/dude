@@ -26,6 +26,7 @@ Builds are unsigned. First run:
 - **macOS**: drag to Applications, then `xattr -cr /Applications/dude.app`. Or right-click the app, then **Open**.
 - **Windows**: SmartScreen warns. Click **More info**, then **Run anyway**.
 - **Linux**: `chmod +x dude-*.AppImage`, then run it.
+  - dude runs in Chromium's sandbox where the system lets an app make user namespaces, as most do. Ubuntu 23.10 and later don't, for an AppImage: dude then runs without the sandbox, and settings says so. A mail's page stays locked down either way, but a bug in Chromium's image or PDF code would then reach your files.
 
 ## Features
 

@@ -3,10 +3,10 @@
   "productName": "dude",
   "artifactName": "${productName}-${version}-${os}-${arch}.${ext}",
   "files": ["ui/**", "*.ts", "preload.js", "assets/**", "package.json"],
+  "toolsets": { "appimage": "1.0.3" },
   "linux": {
     "target": "AppImage",
     "category": "Office",
-    "executableArgs": ["--no-sandbox"],
     "icon": "assets/icon.png"
   },
   "mac": {

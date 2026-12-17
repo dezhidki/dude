@@ -27,7 +27,7 @@ import { keysAtStart, openLock } from './keys.tsx';
 import { loadContacts } from './people.ts';
 import { render } from './render.tsx';
 import { keepForLater, keptBack, sendDue } from './send.ts';
-import { SET } from './settings.tsx';
+import { readSandbox, SET } from './settings.tsx';
 import { dropWide, openThread, takeServerCopies, tidyDrafts } from './thread.ts';
 import { stampRefs } from './todo.ts';
 
@@ -277,6 +277,7 @@ export function start() {
       }
     });
   }
+  void readSandbox();
   const mail = window.mail;
   if (mail?.pushStatus) {
     setInterval(async () => {

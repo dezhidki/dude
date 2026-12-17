@@ -61,5 +61,6 @@ contextBridge.exposeInMainWorld(
     onAuth: (cb) => ipcRenderer.on('dude:auth', (_, info) => cb(info)),
     onMail: (cb) => ipcRenderer.on('dude:mail', () => cb()),
     pushStatus: () => call('pushStatus'),
+    sandboxed: () => call('sandboxed'),
   }),
 );

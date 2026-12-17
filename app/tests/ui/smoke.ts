@@ -4211,6 +4211,16 @@ const STEPS: [string, string, string?, number?][] = [
     'slow quote send',
     `__type('[data-c="text"]', 'see **this**'); const set = localStorage.getItem('dude:settings'); localStorage.setItem('dude:settings', JSON.stringify({ ...JSON.parse(set), undoSeconds: 0 })); const was = window.__lastSent; __run('send'); localStorage.setItem('dude:settings', set); return __until(() => window.__lastSent !== was, 3000).then(() => { const h = window.__lastSent.html; if (!h.includes('<b>this</b>') || !h.includes('<div class="gmail_quote"><div style="white-space:pre-wrap">On x wrote:')) throw new Error('html ' + JSON.stringify(h.slice(0, 300))); })`,
   ],
+  // SEC-05: where the system blocks Chromium's sandbox (an AppImage on Ubuntu 23.10 and later), dude says so once, and
+  // settings says so while it lasts. Last: the line stays in settings after
+  [
+    'sandbox off',
+    `document.activeElement?.blur(); __key('Escape'); localStorage.removeItem('dude:sandboxSaid'); __B.sandboxed = async () => false; __key(',', { ctrlKey: true }); return __until(() => [...document.querySelectorAll('.settings h3')].some((h) => h.textContent === 'sandbox')).then(() => { if (__toast() !== 'no sandbox: this system blocks it for an AppImage. see settings.') throw new Error('toast: ' + __toast()); })`,
+  ],
+  [
+    'sandbox once',
+    `const said = () => [...document.querySelectorAll('#toast > div')].filter((t) => t.textContent.startsWith('no sandbox')).length, was = said(); __key('Escape'); __key(',', { ctrlKey: true }); return new Promise((r) => setTimeout(r, 300)).then(() => { if (said() > was) throw new Error('said again'); })`,
+  ],
 ];
 
 const HELPERS = `

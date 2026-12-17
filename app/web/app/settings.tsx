@@ -7,7 +7,7 @@ import { setCalOpt } from './calendar.ts';
 import { tip } from './commands.ts';
 import { leaveCompose } from './compose.ts';
 import { editor } from './composer.tsx';
-import { B, calOpt, carbon, LS, M, on, S, setTheme, toast } from './core.ts';
+import { B, calOpt, carbon, change, LS, M, on, S, setTheme, toast } from './core.ts';
 import { customSplits, readIndex, removeSplit } from './data.ts';
 import { press } from './events.ts';
 import { ic } from './icons.tsx';
@@ -54,6 +54,22 @@ export function openSettings() {
   render();
   void readIndex();
   void readKeys();
+  void readSandbox();
+}
+
+/** read Chromium's sandbox into S.sandboxed (desktop only); off is said once, at the first start without it */
+export async function readSandbox() {
+  const box = await B.sandboxed?.().catch(() => undefined);
+  if (box === undefined) {
+    return;
+  }
+  change(() => {
+    S.sandboxed = box;
+  });
+  if (!box && !LS.get('sandboxSaid', false)) {
+    toast('no sandbox: this system blocks it for an AppImage. see settings.', 8000);
+    LS.cache('sandboxSaid', true);
+  }
 }
 
 // One choice of a few: the button for what's set is on. data-<attr>=<value> is what events.js reads.
@@ -328,6 +344,12 @@ export const Settings = () => (
             cur={S.keys.store}
           />
           <p class="hint">{ONLY}</p>
+        </section>
+      ) : null}
+      {S.sandboxed === false ? (
+        <section>
+          <h3>sandbox</h3>
+          <p class="hint">off. this system blocks it for an AppImage. a mail's page stays locked down. see README.</p>
         </section>
       ) : null}
       <section>
