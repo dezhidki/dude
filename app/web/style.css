@@ -607,8 +607,30 @@ textarea {
   font: 700 15px / 20px var(--sans);
   color: var(--text-h);
 }
+.msg-h .nm {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+}
+/* the name and the to list give way first; the address stays whole, and none can reorder another */
+.msg-h .who,
+.msg-h .tolist,
+.msg-h .addr {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  unicode-bidi: isolate;
+}
+.msg-h .who,
 .msg-h .tolist {
-  font-weight: 700;
+  flex: 0 1000 auto;
+}
+.msg-h .addr {
+  flex: none;
+  max-width: 100%; /* past the whole width only: a longer address is cut where it shows it is */
+  direction: ltr;
+  font-weight: 400;
+  color: var(--text-2);
 }
 .msg-h .macts {
   display: flex;

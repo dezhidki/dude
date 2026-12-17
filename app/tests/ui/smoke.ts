@@ -4156,6 +4156,14 @@ const STEPS: [string, string, string?, number?][] = [
     '[data-todo-id="acct-alias"]',
     300,
   ],
+  // AM1: the open mail's header shows the sender's real address beside the name, whole however long the name, so no
+  // name passes for another address; a right-to-left name can't turn the address round. Its stub gives each mail
+  // another Message-ID: a conversation opened before shows the stub's, not its copy
+  [
+    'from addr',
+    `document.activeElement?.blur(); __key('Escape'); window.__th = __B.thread; __B.thread = async (t, o) => (await __th.call(__B, t, o)).map((m) => ({ ...m, messageId: m.messageId + '-am1', from: { name: 'PayPal <service@paypal\\ua4f8com> ' + 'x'.repeat(300), address: 'evil@attacker.example' } })); __key('1'); return __until(() => __S.screen !== 'board', 3000).then(() => { if (__S.screen === 'thread') __key('Escape'); return __until(() => __S.screen === 'list' && !!document.querySelector('.row'), 3000); }).then(() => { const at = (i) => (i < __S.threads.length ? __th.call(__B, __S.threads[i], { peek: true }).then(() => i, () => at(i + 1)) : Promise.reject(new Error('no thread opens'))); return at(0); }).then((i) => { document.querySelector('.row[data-i="' + i + '"]').click(); return __until(() => document.querySelector('.msg.open .msg-h .addr')?.textContent === 'evil@attacker.example', 3000).catch(() => { throw new Error('header: ' + document.querySelector('.msg.open .msg-h')?.textContent.slice(0, 80) + ' (' + __S.screen + ', row ' + i + ')'); }); }).then(() => { const h = document.querySelector('.msg.open .msg-h'), a = h.querySelector('.addr'), n = h.querySelector('.who'); if (!a || a.textContent !== 'evil@attacker.example' || a.scrollWidth > a.clientWidth || a.getBoundingClientRect().right > h.getBoundingClientRect().right) throw new Error('header: ' + h.textContent.slice(0, 80)); if (getComputedStyle(n).unicodeBidi !== 'isolate' || getComputedStyle(a).unicodeBidi !== 'isolate') throw new Error('name not isolated'); }).finally(() => { __B.thread = __th; })`,
+  ],
+  ['from addr back', `document.activeElement?.blur(); __key('Escape')`, '.row', 300],
   // AK20: the picker offers no mail the event has already, under another id: a Message-ID in common
   [
     'mids list',

@@ -128,8 +128,13 @@ export async function withBox<T>(acct: Acct, folder: string, fn: (c: ImapFlow, e
   }
 }
 
+/** the people of a header, each name without the controls that reorder text (a right-to-left override turns a name
+ * round: moc.lapyap@ecivres reads service@paypal.com) */
 export const addr = (a: MessageAddressObject[] | undefined) =>
-  (a || []).map((x) => ({ name: x.name || '', address: x.address || '' }));
+  (a || []).map((x) => ({
+    name: (x.name || '').replace(/[\u202a-\u202e\u2066-\u2069]/g, ''),
+    address: x.address || '',
+  }));
 
 /** The special folders by role, for the indexer. */
 export const roles = async (acct: Acct): Promise<Folders> => (await connect(acct)).folders;

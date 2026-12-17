@@ -512,6 +512,7 @@ for (const [i, body] of ['one', 'two'].entries()) {
 }
 // a From mailparser tidies to one address (a list, a second line, a comment, a route) or decodes (an encoded word,
 // punycode) is odd: no "always from" for it
+const b64 = (s: string) => `=?UTF-8?B?${Buffer.from(s).toString('base64')}?=`;
 const froms = [
   ['From: bob@x.com', false],
   ['From: Bob <bob@x.com>', false],
@@ -563,6 +564,19 @@ const froms = [
   ['From: "\u7530\u4e2d\uff20\u55b6\u696d\u90e8" <tanaka@acme.example>', false],
   ['From: "Team @ Acme" <team@acme.example>', false],
   ['From: "service\ufe6bpaypal.com" <evil@attacker.example>', true], // a small @ (AK6)
+  // AM1: a host of letters that draw as a dot (Lisu, a combining dot below), a name split at a comma or semicolon, and a
+  // right-to-left override that turns moc.lapyap@ecivres round, all show another address; Han, kana or Hangul hosts,
+  // handles, brackets and the sender's own address after a comma don't
+  [`From: ${b64('PayPal <service@paypal\ua4f8com>')} <evil@attacker.example>`, true],
+  [`From: ${b64('service@paypal\u0323com')} <evil@attacker.example>`, true],
+  [`From: ${b64('\u202emoc.lapyap@ecivres \u202c')} <evil@attacker.example>`, true],
+  [`From: ${b64('PayPal <service@paypal,com>')} <evil@attacker.example>`, true],
+  [`From: ${b64('service@paypal;com')} <evil@attacker.example>`, true],
+  [`From: ${b64('bob@x.com, Sales')} <bob@x.com>`, false],
+  [`From: ${b64('Bob [bob@x.com]')} <bob@x.com>`, false],
+  [`From: ${b64('info\uff20example.co.jp')} <info@example.co.jp>`, false],
+  [`From: ${b64('\u5c71\u7530\uff20\u30de\u30fc\u30b1\u30c6\u30a3\u30f3\u30b0\u90e8')} <y@example.co.jp>`, false],
+  [`From: ${b64('Bob (@bob.smith)')} <bob@x.com>`, false],
 ] as const;
 reset();
 for (const [i, [from]] of froms.entries()) {
@@ -577,6 +591,9 @@ for (const [i, [from, odd]] of froms.entries()) {
 }
 // an odd From shows each address in it, so a second one is plain to see; a plain From has none to show
 const shown = (from: string) => fm.find((m) => m.uid === 100 + froms.findIndex(([f]) => f === from))?.froms;
+// AM1: no pill draws reversed: an override in a name is taken out of the addresses shown
+assert.ok(!fm.some((m) => m.froms?.some((a) => /[\u202a-\u202e\u2066-\u2069]/.test(a))));
+assert.ok(!fm.some((m) => /[\u202a-\u202e\u2066-\u2069]/.test(m.from?.name ?? ''))); // nor any name
 assert.strictEqual(shown('From: Bob <bob@x.com>'), undefined);
 assert.deepStrictEqual(shown('From: bob@x.com, evil@attacker.example'), ['bob@x.com', 'evil@attacker.example']);
 assert.deepStrictEqual(shown('From: bob@x.com\r\nFrom: evil@attacker.example')?.sort(), [

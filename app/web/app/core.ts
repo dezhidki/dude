@@ -627,7 +627,9 @@ export function spanText(x: { start: number; end: number; allDay?: boolean }) {
     : `${fullDate(x.start, year)} – ${fullDate(x.end, year)}`;
 }
 
-export const nameOf = (p: Person | null | undefined) => (p && (p.name || p.address)) || 'unknown';
+/** a name as shown: without the controls that reorder text (the mail engine takes them out too) */
+const shownName = (p: Person | null | undefined) => String(p?.name || '').replace(/[\u202a-\u202e\u2066-\u2069]/g, '');
+export const nameOf = (p: Person | null | undefined) => (p && (shownName(p) || p.address)) || 'unknown';
 
 export const addrList = (a: Person[] | null | undefined) =>
   (a || [])
@@ -639,9 +641,7 @@ export const addrList = (a: Person[] | null | undefined) =>
 export { fold } from '../search.ts';
 
 export const firstOf = (p: Person | null | undefined) => {
-  const n = String(p?.name || '')
-    .replace(/"/g, '')
-    .trim();
+  const n = shownName(p).replace(/"/g, '').trim();
   const m = /^([^,]+),\s*([^\s,]+)/.exec(n); // "Virtanen, Matti, TkT" is Matti
   if (m) {
     return m[2];

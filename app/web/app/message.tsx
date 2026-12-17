@@ -211,7 +211,11 @@ function OpenMsg(props: { i: number; focus: boolean }) {
     <article class={['msg open', { focus: props.focus }]} data-m={props.i} onClick={on(() => clickMsg(props.i))}>
       <div class="msg-h" onDblClick={on(() => toggleMsg(props.i))}>
         <span class="nm" title={m().from?.address}>
-          {`${isMe(m().from) ? 'Me' : nameOf(m().from)}${to() ? ' ' : ''}`}
+          <span class="who">{isMe(m().from) ? 'Me' : nameOf(m().from)}</span>
+          {/* the real address beside the name, whole: a name can say anything (AM1) */}
+          {!isMe(m().from) && m().from?.name && m().from?.address ? (
+            <span class="addr">{m().from?.address}</span>
+          ) : null}
           {to() ? <span class="tolist">{`to ${to()}`}</span> : null}
         </span>
         <span class="macts">
