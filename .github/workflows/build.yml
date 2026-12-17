@@ -6,8 +6,9 @@ on:
     branches: [main]
     tags: ['v*']
 
+# read-only for every job: build runs hundreds of install scripts, lint, tests and smoke. Only release writes
 permissions:
-  contents: write
+  contents: read
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
@@ -25,6 +26,8 @@ jobs:
         working-directory: app/desktop
     steps:
       - uses: actions/checkout@v7
+        with:
+          persist-credentials: false # no token in .git/config for an install script to read
       - uses: actions/setup-node@v7
         with:
           node-version: lts/*
@@ -61,6 +64,8 @@ jobs:
   release:
     needs: build
     runs-on: ubuntu-latest
+    permissions:
+      contents: write # makes the releases; installs and runs nothing from npm
     env:
       GH_TOKEN: ${{ github.token }}
       GH_REPO: ${{ github.repository }}
