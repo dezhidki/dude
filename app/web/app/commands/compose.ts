@@ -156,9 +156,9 @@ export const COMPOSE = table([
     k: ['C'],
     a: ['new message', 'write'],
     inputs: schema({
-      to: strs('addresses'),
-      cc: strs('addresses'),
-      bcc: strs('addresses'),
+      to: strs('who it goes to: addresses'),
+      cc: strs('who gets a copy: addresses'),
+      bcc: strs('who gets a hidden copy: addresses'),
       subject: str('the subject line'),
       text: str('the message'),
     }),

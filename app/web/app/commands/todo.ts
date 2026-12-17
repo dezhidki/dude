@@ -57,7 +57,7 @@ function named(title: string): string {
 
 /** a todo's inputs: New Todo and Edit Todo */
 const TD = {
-  title: str('the todo'),
+  title: str('what to do: its name'),
   day: str('the day, or someday'),
   notes: str('notes on the todo'),
   tasks: strs('the steps, in order'),

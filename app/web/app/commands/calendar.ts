@@ -286,7 +286,14 @@ export const CALENDAR = table([
     t: 'Edit Series',
     a: ['change series', 'repeat', 'recurring'],
     when: () => !!S.eventForm?.series && S.eventForm.kind !== 'series' && S.eventForm.kind !== 'theirs',
-    inputs: schema({ target: ref('event', 'any date of the series'), ...EV, repeat: REPEAT }, ['target']),
+    inputs: schema(
+      {
+        target: ref('event', 'any date of the series'),
+        ...EV,
+        repeat: { ...REPEAT, description: 'a new rule for the series; leave out to keep its rule' },
+      },
+      ['target'],
+    ),
     run: () => openSeries(),
     apply: async (v) => {
       const x = seriesDate(v.target);

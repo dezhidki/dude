@@ -208,6 +208,7 @@ if (!DESKTOP) {
         creates: !!c.creates,
         marked: !!c.marked,
         target: (c.inputs?.properties.target as { ref?: string } | undefined)?.ref ?? null,
+        descs: Object.values(c.inputs?.properties ?? {}).map((p) => (p as { description?: string }).description ?? ''),
       })),
     __keys: () => [...COMMANDS, ...KEYS].flatMap((r) => (r.k ? [{ t: r.t, k: chord(r.k) }] : [])),
   });

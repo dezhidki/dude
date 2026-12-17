@@ -1987,10 +1987,11 @@ const STEPS: [string, string, string?, number?][] = [
     'forward sent body',
     `const r = [...document.querySelectorAll('.row')].find((x) => x.textContent.includes('Fwd: Photos')); if (!r) throw new Error('forward not in Sent'); if (!r.textContent.includes('only this part.')) throw new Error('edit not sent: ' + r.textContent.slice(0, 80))`,
   ],
-  // every command has a stable id; inputs are well formed; a command that creates takes inputs and no target
+  // every command has a stable id; inputs are well formed and each says what it is, unlike its others (item 7); a
+  // command that creates takes inputs and no target. Edit Series' repeat keeps the rule when left out
   [
     'commands registry',
-    `const l = __commands(), ids = l.map((c) => c.id), bad = l.filter((c, i) => ids.indexOf(c.id) !== i || !/^[a-z]+(-[a-z0-9]+)*$/.test(c.id) || c.err || (c.creates && !c.inputs) || (c.creates && c.target)); if (bad.length) throw new Error('bad: ' + bad.map((c) => c.id + ' ' + (c.err || '')).join(', ')); if (l.length < 103) throw new Error(l.length + ' commands')`,
+    `const l = __commands(), ids = l.map((c) => c.id), bad = l.filter((c, i) => ids.indexOf(c.id) !== i || !/^[a-z]+(-[a-z0-9]+)*$/.test(c.id) || c.err || (c.creates && !c.inputs) || (c.creates && c.target) || new Set(c.descs).size !== c.descs.length); if (bad.length) throw new Error('bad: ' + bad.map((c) => c.id + ' ' + (c.err || c.descs.join(' | '))).join(', ')); if (l.length < 103) throw new Error(l.length + ' commands'); const es = l.find((c) => c.id === 'edit-series').descs.at(-1); if (/one event/.test(es)) throw new Error('edit-series repeat: ' + es)`,
     undefined,
     0,
   ],
