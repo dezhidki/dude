@@ -773,6 +773,42 @@ assert.deepStrictEqual(
   (await mail.thread(outlook, here, { peek: true })).map((m) => `${m.folder} ${m.uid}`),
   ['Archive 900'],
 );
+// A file opens from the mail shown wherever that mail is now, found by its Message-ID: the place the window has goes
+// stale when the mail moves without dude (done on the phone; a Gmail mail's inbox copy, gone once done). Never another
+// mail's file, even one at the uid the window has
+const withFile = (uid: number, id: string, body: string) => {
+  const m = msg(uid, 'Plan', maya, NOW);
+  m.envelope.messageId = id;
+  m.source = Buffer.from(
+    `Message-ID: ${id}\r\nFrom: a@x.fi\r\nSubject: Plan\r\nMIME-Version: 1.0\r\nContent-Type: multipart/mixed; boundary=b\r\n\r\n--b\r\nContent-Type: text/plain\r\n\r\nhi\r\n${namedPart('plan.txt', body)}--b--\r\n`,
+  );
+  return m;
+};
+type Shown = { folder: string; uid: number; messageId: string };
+const planFile = async (a: Acct, m: Shown) =>
+  (await mail.attachment(a, m.folder, m.uid, 'plan.txt', 0, m.messageId)).content.toString().trim();
+for (const [a, done] of [
+  [outlook, 'Archive'],
+  [gmail, '[Gmail]/All Mail'],
+] as const) {
+  reset();
+  boxes.INBOX = [withFile(12, '<plan@x>', 'PLAN')];
+  const planRow = { folder: 'INBOX', uids: [12], mids: ['<plan@x>'], threadId: 'tp' } as unknown as Thread;
+  const seen = (await mail.thread(a, planRow, { peek: true })).find((m) => m.messageId === '<plan@x>') as Shown; // read here once: remembered
+  boxes[done] = [{ ...(boxes.INBOX[0] as FakeMsg), uid: 912 }];
+  boxes.INBOX = [];
+  assert.strictEqual(await planFile(a, seen), 'PLAN', a.provider);
+  // what that found out: the conversation is read from where the mail is now, not from memory
+  assert.deepStrictEqual(
+    (await mail.thread(a, planRow, { peek: true })).map((m) => `${m.folder} ${m.uid}`),
+    [`${done} 912`],
+    a.provider,
+  );
+  boxes.INBOX = [withFile(12, '<other@x>', 'OTHER')]; // the uid names another mail now (the folder was made anew)
+  assert.strictEqual(await planFile(a, seen), 'PLAN', a.provider);
+  boxes[done] = [];
+  await assert.rejects(planFile(a, seen), { message: 'message not found' }, a.provider);
+}
 
 // Gmail's Done is All Mail, which holds inbox mail too: its list says which conversations are still in the inbox (the
 // Inbox label), and done on one takes that label off (a move to All Mail, where it already is, did nothing)
