@@ -39,6 +39,7 @@ export function startIndexer(
     full = new Map<string, number>();
   let stopped = false,
     names: string[] = [],
+    done = '', // Done's folder, once listed
     client: ImapFlow | undefined,
     lastWait = 0,
     lastEnd = 0, // when the last throttle wait ended
@@ -226,12 +227,15 @@ export function startIndexer(
         const all = ((await c.search({ all: true }, { uid: true })) || []).sort((a, b) => a - b),
           have = new Set(all);
         // the rows are a subset of the last compare's list, so no slow db.uids once we have it
-        const prev = lists.get(folder) ?? db.uids(folder);
+        const prev = lists.get(folder) ?? db.uids(folder),
+          gone = prev.filter((u) => !have.has(u));
         lists.set(folder, all);
-        await dropSome(
-          folder,
-          prev.filter((u) => !have.has(u)),
-        );
+        await dropSome(folder, gone);
+        // mail gone from the inbox (done on the phone) is in Done now: its pass comes next, so search finds it there
+        // within the minute, not at Done's own pass up to 15 minutes on
+        if (folder === 'INBOX' && gone.length && done) {
+          pend.add(done);
+        }
         fresh = all.filter((u) => u > st.high);
       } else {
         lists.set(folder, [...known, ...added]);
@@ -300,6 +304,7 @@ export function startIndexer(
         ? [map.all, map.spam, map.trash]
         : [...Object.values(map), ...ownFolders(list, new Set(Object.values(map))).map((f) => f.path)];
     names = [...new Set(want.filter(has))];
+    done = has(map.done) ? map.done : '';
     for (const f of db.folders()) {
       if (!names.includes(f) && !stopped) {
         lists.delete(f);

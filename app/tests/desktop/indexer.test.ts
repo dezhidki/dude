@@ -278,8 +278,12 @@ ix.poke('INBOX');
 await until(() => db7.uids('INBOX').includes(6));
 assert.strictEqual(db7.state('INBOX')?.high, 6);
 boxes.INBOX = boxes.INBOX.filter((u) => u !== 1);
+boxes.Archive = [1]; // done on the phone
 ix.poke('INBOX');
 await until(() => !db7.uids('INBOX').includes(1));
+// AO8: so Done has it, and search finds it there now, not at Done's own pass up to 15 minutes on
+await until(() => db7.uids('Archive').includes(1));
+boxes.Archive = [];
 assert.ok(d7.every((u) => !u || u.length <= 500));
 assert.strictEqual(unread(2), true);
 seen.add(2);
