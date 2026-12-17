@@ -4467,12 +4467,13 @@ if (!bundle.some((f) => fs.readFileSync(path.join(dist, 'assets', f), 'utf8').in
   process.exit(1);
 }
 let step = 'load';
-// the whole run takes about 212 s, and this is 1.25 times that: tidy's steps 146 s, send-drafts' 66 s (24.5 s of them
-// waits that nothing is saved, past the 2 s draft save). A retried open alone waits 5 s
+// the whole run takes about 268 s (U10b's plan-step and key steps included), and this is 1.25 times that. At 212 s:
+// tidy's steps 146 s, send-drafts' 66 s (24.5 s of them waits that nothing is saved, past the 2 s draft save). A
+// retried open alone waits 5 s
 setTimeout(() => {
   console.error(`smoke: stuck at "${step}"`);
   app.exit(1);
-}, 265e3);
+}, 335e3);
 
 process.env.ELECTRON_DISABLE_SECURITY_WARNINGS = 'true'; // about running unpackaged, not about the app
 
