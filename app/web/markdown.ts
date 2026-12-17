@@ -72,11 +72,6 @@ function colour(code: string, info: string) {
 // once for each way to share the spaces between ' +' and (.*)
 const LIST = /^([ \t]*)([-*+]|\d+[.)]) +(?! )(.*)$/;
 
-// Gmail clips mail whose HTML is over 102 KB ("[Message clipped]"); coloured code adds ~30 bytes a token.
-// Past CLIP the code goes uncoloured, which leaves room for the quote and the headers: its colours, the only spans
-// render makes, come off, so a long quote isn't rendered twice
-const CLIP = 60_000;
-
 // One column: wraps the body in a readable width. The blockquote recursion uses render() so it adds none.
 // Word (classic Outlook) ignores max-width, so a ghost table, seen only by it, holds the same width.
 function toHtml(text: unknown): string {
@@ -84,9 +79,7 @@ function toHtml(text: unknown): string {
     `<!--[if mso]><table role="presentation" width="640" cellpadding="0" cellspacing="0" border="0"><tr><td><![endif]--><div style="max-width:640px">${body}</div><!--[if mso]></td></tr></table><![endif]-->`;
   // no NUL goes out: a code span or link address set aside behind NUL markers (inline) and a NUL typed or quoted,
   // which would pass for one, alike
-  const t = String(text || '').replaceAll('\u0000', ''),
-    html = wrapIt(render(t));
-  return html.length > CLIP ? html.replace(/<span style="color:[^"]*">|<\/span>/g, '') : html;
+  return wrapIt(render(String(text || '').replaceAll('\u0000', ''))); // under Gmail's clip: links.ts mailHtml
 }
 
 // Quotes nest 100 deep at most; a deeper > is text. Each level copies its lines, and a line of > alone would nest

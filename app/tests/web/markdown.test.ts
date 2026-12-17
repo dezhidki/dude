@@ -1,6 +1,6 @@
 // Run: node tests/web/markdown.test.ts
 import assert from 'node:assert';
-import { esc, links } from '../../web/links.ts';
+import { esc, links, mailHtml } from '../../web/links.ts';
 import { toHtml } from '../../web/markdown.ts';
 
 // one escaper for sent HTML and the window (core.ts takes it from here), with these bytes
@@ -212,15 +212,33 @@ assert.ok(g.includes('<table role="presentation" width="640"'));
 assert.strictEqual(g.match(/<table/g)?.length, 1); // none in the quote
 assert.ok(g.includes('list-style-type:none') && !g.includes('list-style:none'));
 
-// Gmail clips at 102 KB of HTML: a huge fence is not coloured; a small one is
-const big = toHtml(`\`\`\`js\n${'const a = 1; // x\n'.repeat(5000)}\`\`\``);
-assert.ok(big.includes('<pre') && !big.includes('<span style="color'));
-assert.ok(big.length < 60_000 + 200_000);
-assert.ok(toHtml('```js\nconst a = 1;\n```').includes('<span style="color'));
-// past it, every fence goes out as one with no language: the same bytes
-const clipped = (info: string) => `\`\`\`${info}\nconst a = "<b>" + 1; // it's\n\`\`\`\n> quoted\n`.repeat(400);
-assert.ok(toHtml(clipped('js')).length > 60_000);
-assert.strictEqual(toHtml(clipped('js')), toHtml(clipped('')));
+// AL3: Gmail clips a mail whose HTML is over about 102 KB as sent. A reply's own part and its quote are measured
+// together, in UTF-8 bytes: past 60 KB the biggest code blocks lose their colours first, each still monospace with its
+// text whole, and a small one keeps them
+{
+  const size8 = (x: string) => new TextEncoder().encode(x).length,
+    fence = (n: number) => `\`\`\`js\n${'const a = "ä"; // x\n'.repeat(n)}\`\`\``,
+    plainOf = (x: string) => x.replace(/<span style="color:[^"]*">|<\/span>/g, ''),
+    own = `${fence(400)}\n\n${fence(2)}`,
+    quoted = `On x wrote:\n${fence(400).replace(/^/gm, '> ')}`,
+    [ownH, quotedH] = [toHtml(own), toHtml(quoted)];
+  assert.ok(size8(ownH) < 60_000 && size8(ownH) + size8(quotedH) > 102_000); // each part under, the mail over
+  const sent = mailHtml(own, ownH, quoted, quotedH, true);
+  assert.ok(size8(sent) <= 60_000, `${size8(sent)} bytes`);
+  assert.strictEqual(plainOf(sent), plainOf(`${ownH}<div class="gmail_quote">${quotedH}</div>`)); // only colours came off
+  assert.strictEqual(sent.match(/<pre/g)?.length, 3);
+  const [mineSent, quoteSent] = sent.split('<div class="gmail_quote">');
+  assert.ok(/<code><span style="color/.test(mineSent ?? '') && !quoteSent?.includes('<span')); // the small block's colours stay
+  assert.strictEqual(mailHtml('a', '<p>a</p>', '', '', true), '<p>a</p>'); // under it: as it was
+}
+// AL4: a part the worker gave up on goes as its text, escaped, and the other part keeps its formatting and the quote
+// its fold (a draft opened again finds it there)
+assert.strictEqual(
+  mailHtml('see **b**', '<b>b</b>', 'On x wrote:\n> <i>', null, true),
+  '<b>b</b><div class="gmail_quote"><div style="white-space:pre-wrap">On x wrote:\n&gt; &lt;i&gt;</div></div>',
+);
+assert.strictEqual(mailHtml('a & b', null, '', '', true), '<div style="white-space:pre-wrap">a &amp; b</div>');
+assert.strictEqual(mailHtml('a', '<p>a</p>', 'fwd', '<p>fwd</p>', false), '<p>a</p><p>fwd</p>'); // a forward's part
 
 // a quoted HTML mail writes a link's address after its text, <https://…>: it goes out a link
 assert.match(

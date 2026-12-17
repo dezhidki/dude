@@ -201,11 +201,11 @@ const STEPS: [string, string, string?, number?][] = [
     `__type('[data-c="to"]', 'a@b.c'); __type('[data-c="text"]', 'see docs'); const t = document.querySelector('[data-c="text"]'); __ed(t).view.dispatch({ selection: { anchor: 4, head: 8 } }); const dt = new DataTransfer(); dt.setData('text/plain', 'https://a.fi'); t.dispatchEvent(new ClipboardEvent('paste', { clipboardData: dt, bubbles: true, cancelable: true })); const was = window.__lastSent; t.focus(); __key('Enter', { ctrlKey: true }); return __until(() => window.__lastSent !== was, 5000).then(() => { if (!window.__lastSent.text.startsWith('see https://a.fi')) throw new Error('sent ' + JSON.stringify(window.__lastSent.text)); })`,
   ],
   // code whose parse takes seconds (it froze the window): the worker is stopped 1 s after the send asked, and the mail
-  // goes then, as plain text
+  // goes then, its HTML its text (AL4)
   ['slow code compose', `__key('c')`, '[data-c="to"]', 300],
   [
     'slow code send',
-    `__type('[data-c="to"]', 'a@b.c'); __type('[data-c="text"]', '\`\`\`js\\n' + '(*'.repeat(40000) + '\\n\`\`\`'); const set = localStorage.getItem('dude:settings'); localStorage.setItem('dude:settings', JSON.stringify({ ...JSON.parse(set), undoSeconds: 0 })); const was = window.__lastSent, t0 = Date.now(); __run('send'); localStorage.setItem('dude:settings', set); return __until(() => window.__lastSent !== was, 3000).then(() => { const ms = Date.now() - t0, m = window.__lastSent; if (ms > 2000 || m.html !== '' || !m.text.startsWith('\`\`\`js')) throw new Error(ms + ' ms, html ' + m.html.length + ', text ' + JSON.stringify(m.text.slice(0, 9))); })`,
+    `__type('[data-c="to"]', 'a@b.c'); __type('[data-c="text"]', '\`\`\`js\\n' + '(*'.repeat(40000) + '\\n\`\`\`'); const set = localStorage.getItem('dude:settings'); localStorage.setItem('dude:settings', JSON.stringify({ ...JSON.parse(set), undoSeconds: 0 })); const was = window.__lastSent, t0 = Date.now(); __run('send'); localStorage.setItem('dude:settings', set); return __until(() => window.__lastSent !== was, 3000).then(() => { const ms = Date.now() - t0, m = window.__lastSent; if (ms > 2000 || !m.html.startsWith('<div style="white-space:pre-wrap">\`\`\`js') || !m.text.startsWith('\`\`\`js')) throw new Error(ms + ' ms, html ' + JSON.stringify(m.html.slice(0, 40)) + ', text ' + JSON.stringify(m.text.slice(0, 9))); })`,
   ],
   // AL2: a box whose text the worker gave up on asks again only once it is shorter: each such job holds about 2 GB for
   // its second, and a few back to back crashed the window
@@ -1874,6 +1874,13 @@ const STEPS: [string, string, string?, number?][] = [
   [
     'mine shown',
     `const b = [...document.querySelectorAll('.msg.open .body')].pop(), s = b?.querySelector('iframe')?.srcdoc ?? ''; const d = new DOMParser().parseFromString(s, 'text/html'), bq = [...d.querySelectorAll('blockquote')].find((x) => x.textContent.includes('mine')), gq = d.querySelector('.gmail_quote'); if (!bq) throw new Error('own quote lost'); if (bq.closest('.gmail_quote, [type=cite]')) throw new Error('own quote under the fold'); if (!gq?.textContent.includes('wrote:')) throw new Error('reply quote not marked for the fold'); return __until(() => window.__lastSent?.text.startsWith('see below'), 5000)`,
+  ],
+  // AL3: a reply's own part and its quote go under Gmail's clip together, not each on its own
+  ['clip reply', `document.activeElement?.blur(); __key('r')`, '[data-c="text"]', 300],
+  ['clip quote', `__click('.composer .dots')`, '[data-c="quote"]', 200],
+  [
+    'clip send',
+    `const js = '\`\`\`js\\n' + 'const a = "ä"; // x\\n'.repeat(400) + '\`\`\`'; __type('[data-c="text"]', js); __type('[data-c="quote"]', 'On x wrote:\\n' + js.replace(/^/gm, '> ')); const set = localStorage.getItem('dude:settings'); localStorage.setItem('dude:settings', JSON.stringify({ ...JSON.parse(set), undoSeconds: 0 })); const was = window.__lastSent; __run('send'); localStorage.setItem('dude:settings', set); return __until(() => window.__lastSent !== was, 3000).then(() => { const h = window.__lastSent.html, n = new TextEncoder().encode(h).length; if (n > 60000 || !h.includes('gmail_quote')) throw new Error(n + ' bytes'); })`,
   ],
   // a forward starts with the quote open, in a box you can edit
   ['forward list', `__key('Escape')`, '.row', 300],
@@ -4140,6 +4147,24 @@ const STEPS: [string, string, string?, number?][] = [
     `document.activeElement?.blur(); __key('Escape'); if (document.querySelector('.evform')) throw new Error('form open')`,
     undefined,
     200,
+  ],
+  // AL4: a quote the worker gives up on goes as its text: the reply keeps its formatting, and the quote its fold. Last:
+  // a later reply in this conversation would quote the crafted mail again, and wait out the worker's 1 s
+  [
+    'slow quote list',
+    `document.activeElement?.blur(); __key('Escape'); __key('1'); return __until(() => __S.screen === 'list' && !!document.querySelector('.row'))`,
+  ],
+  ['slow quote conv', `document.querySelector('.row').click()`, '.msg', 500],
+  ['slow quote reply', `document.activeElement?.blur(); __key('r')`, '[data-c="text"]', 300],
+  ['slow quote open', `__click('.composer .dots')`, '[data-c="quote"]', 200],
+  // the quote box's own looks give up first (a send right away would wait behind them, the text's too)
+  [
+    'slow quote fill',
+    `__type('[data-c="quote"]', 'On x wrote:\\n> \`\`\`js\\n> ' + '(*'.repeat(40000) + '\\n> \`\`\`'); return new Promise((r) => setTimeout(r, 1500))`,
+  ],
+  [
+    'slow quote send',
+    `__type('[data-c="text"]', 'see **this**'); const set = localStorage.getItem('dude:settings'); localStorage.setItem('dude:settings', JSON.stringify({ ...JSON.parse(set), undoSeconds: 0 })); const was = window.__lastSent; __run('send'); localStorage.setItem('dude:settings', set); return __until(() => window.__lastSent !== was, 3000).then(() => { const h = window.__lastSent.html; if (!h.includes('<b>this</b>') || !h.includes('<div class="gmail_quote"><div style="white-space:pre-wrap">On x wrote:')) throw new Error('html ' + JSON.stringify(h.slice(0, 300))); })`,
   ],
 ];
 

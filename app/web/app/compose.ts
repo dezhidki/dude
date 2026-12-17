@@ -4,6 +4,7 @@ import { onSettled } from 'solid-js';
 import type { Msg, OutFile } from '../api.ts';
 import { draftDelay, draftKeyOf } from '../draft.ts';
 import { edOf } from '../editor.ts';
+import { mailHtml } from '../links.ts';
 import { html } from '../looks.ts';
 import { keptList, replyRecipients, rtaOf, rtaReplyTo } from '../reply.ts';
 import { parseWhen } from '../when.ts';
@@ -556,20 +557,20 @@ function quoteText(mode: Composer['mode'], m: Msg) {
   );
 }
 
-// The mail as it goes out, read from c now. Its HTML comes a moment later from the looks worker (looks.ts), within 1 s:
-// with none by then it is '', and the mail goes as plain text. A reply's quote is wrapped as Gmail wraps it, so mail
-// apps fold it; your own > lines and a forward's part stay in view.
+// The mail as it goes out, read from c now. Its HTML comes a moment later from the looks worker (looks.ts), within 1 s
+// (mailHtml: a part with none by then goes as its text). A reply's quote is wrapped as Gmail wraps it, so mail apps fold
+// it; your own > lines and a forward's part stay in view.
 export const outgoing = (c: Composer) => {
-  const q = c.quote?.trim() ? `\n\n${c.quote}` : '', // the quote box as it is now: emptied, nothing
+  const quote = c.quote?.trim() ? c.quote : '', // the quote box as it is now: emptied, nothing
     wrap = c.mode !== 'forward';
   return {
     to: c.to,
     cc: c.cc || '',
     bcc: c.bcc || '',
     subject: c.subject,
-    text: c.text + q,
-    html: Promise.all([html(c.text), q ? html(q) : '']).then(([th, qh]) =>
-      th === null || qh === null ? '' : th + (qh && wrap ? `<div class="gmail_quote">${qh}</div>` : qh),
+    text: quote ? `${c.text}\n\n${quote}` : c.text,
+    html: Promise.all([html(c.text), quote ? html(quote) : '']).then(([th, qh]) =>
+      mailHtml(c.text, th, quote, qh, wrap),
     ),
     replyTo: rtaReplyTo(c.rta, meAddr(), c.to, c.cc || '', c.bcc || '', c.list),
     inReplyTo: c.inReplyTo,

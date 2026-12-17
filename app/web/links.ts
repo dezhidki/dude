@@ -1,5 +1,5 @@
-// The window's escaper and linker (core.ts), also sent HTML's (markdown.ts). Apart from markdown.ts so the window loads
-// no code language: those are the looks worker's.
+// The window's escaper and linker (core.ts), also sent HTML's (markdown.ts), and a mail's HTML put together from its
+// parts. Apart from markdown.ts so the window loads no code language: those are the looks worker's.
 
 // the one escaper
 const ESC: Record<string, string> = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' };
@@ -29,3 +29,37 @@ export const links = (s: string, a: (url: string) => string, wide = false) =>
       return q < 0 ? b + a(u) : b + a(u.slice(0, q)) + u.slice(q);
     },
   );
+
+// Gmail clips a mail whose HTML is over about 102 KB as sent ("[Message clipped]"), counted in bytes, its quoted-printable
+// or base64 included; coloured code adds ~30 bytes a token
+const CLIP = 60_000;
+const PRE = /<pre\b[^>]*><code>[\s\S]*?<\/code><\/pre>/g; // a code block: its text is escaped, so no </code> in it
+
+/** a mail's HTML under CLIP bytes where it can be: the biggest code blocks lose their colours first, each still
+ * monospace with its text whole. Nothing else is taken off */
+function fit(h: string): string {
+  const size = (s: string) => new TextEncoder().encode(s).length;
+  let over = size(h) - CLIP;
+  if (over <= 0) {
+    return h;
+  }
+  const bare = new Map<number, string>(); // by where it starts
+  for (const m of [...h.matchAll(PRE)].sort((a, b) => b[0].length - a[0].length)) {
+    if (over <= 0) {
+      break;
+    }
+    const b = m[0].replace(/<span style="color:[^"]*">|<\/span>/g, '');
+    bare.set(m.index, b);
+    over -= size(m[0]) - size(b);
+  }
+  return h.replace(PRE, (m, at: number) => bare.get(at) ?? m);
+}
+
+/** a mail's sent HTML from its text's and its quote's (toHtml, from the looks worker). A part the worker gave up on (null)
+ * goes as its text, so the other keeps its formatting; a reply's quote is wrapped as Gmail wraps it, so mail apps fold
+ * it and a draft opened again finds it (compose.ts openCopy); a forward's part stays in view */
+export function mailHtml(text: string, th: string | null, quote: string, qh: string | null, wrap: boolean): string {
+  const part = (h: string | null, t: string) => h ?? `<div style="white-space:pre-wrap">${esc(t)}</div>`,
+    q = quote ? part(qh, quote) : '';
+  return fit(part(th, text) + (q && wrap ? `<div class="gmail_quote">${q}</div>` : q));
+}
