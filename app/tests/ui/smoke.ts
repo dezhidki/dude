@@ -4116,6 +4116,11 @@ const STEPS: [string, string, string?, number?][] = [
     'nser row',
     `const r = document.querySelector('.evform .tb-mail span')?.textContent; document.activeElement.blur(); __key('Escape'); if (r !== __subj2) throw new Error('row: ' + r)`,
   ],
+  // AM7: a new series whose key wasn't read back (Outlook's UID lookup dropped) keeps no mail, and says so
+  [
+    'nser lost',
+    `document.activeElement?.blur(); __key('b'); return __until(() => document.querySelector('[data-e="title"]')).then(() => { window.__mk = __B.calCreate; __B.calCreate = async (ev) => ({ id: (await __mk.call(__B, ev)).id }); __type('[data-e="title"]', 'Mail lost series'); __type('[data-e="when"]', 'every day 9.00 2 times'); document.activeElement.blur(); __key('M', { ctrlKey: true, shiftKey: true }); return __until(() => document.querySelector('.cmd input')); }).then(() => { __key('Enter'); return __until(() => document.querySelector('.evform .tb-mail')); }).then(() => { document.activeElement.blur(); __key('Enter', { ctrlKey: true }); return __until(() => __toast() === 'series in calendar. 2 times. mail not kept. attach again.'); }).finally(() => { __B.calCreate = __mk; })`,
+  ],
   // AK13: a todo's mail kept from another account is not opened here, where its uid names some other mail: said so
   [
     'acct todo',

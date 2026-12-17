@@ -681,6 +681,18 @@ await create(ms365, {
   end: new Date(2027, 2, 24).getTime(),
 });
 assert.ok(sent.includes('<t:StartTimeZone Id="dude/Europe/Helsinki"') && !sent.includes('dude/UTC+'));
+// AM7: every new series says its key: Google's dates carry its id. An Outlook one whose UID isn't read back (a dropped
+// line) has none, so the window says its mail isn't kept
+assert.deepStrictEqual(await create(goog, seminar), { id: 'X', series: 'X' });
+{
+  const f = globalThis.fetch;
+  globalThis.fetch = (async (u: unknown, o?: RequestInit) =>
+    String(o?.body).includes('<m:GetItem>')
+      ? Promise.reject(new TypeError('fetch failed'))
+      : f(u as string, o)) as typeof fetch;
+  assert.strictEqual((await create(ms365, seminar)).series, undefined);
+  globalThis.fetch = f;
+}
 
 // occurrences and changed occurrences carry their series (the UID); a single event doesn't
 const it = (id: string, s: string, uid: string, type: string) =>

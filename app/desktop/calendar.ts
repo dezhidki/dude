@@ -112,7 +112,7 @@ export async function create(acct: Acct, ev: EventInput): Promise<{ id: string; 
     if (rep?.move?.length) {
       await gMoves(acct, id, rep.move, !!ev.allDay).catch(seriesMade);
     }
-    return { id };
+    return rep ? { id, series: id } : { id };
   }
   const att = (ev.guests.length ? attendeesXml(ev.guests) : '') + (ev.room ? resourcesXml(ev.room) : '');
   const rep = ev.repeat;

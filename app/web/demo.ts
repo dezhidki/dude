@@ -524,7 +524,7 @@ export const DemoBackend: Backend = {
       const sid = `s${++seq}`;
       seriesOf.set(sid, { ...ev, repeat: ev.repeat });
       seriesDates(sid);
-      return { id: sid };
+      return { id: sid, series: sid };
     }
     const e: DemoEvent = { ...ev, ...mine, id: `c${++seq}`, isMeeting: ev.guests.length > 0 };
     cal.push(e);

@@ -368,7 +368,7 @@ async function saveNewSeries(ev: EventInput, repeat: Repeat, tm: Times, f: Event
   render();
   try {
     const made = await createSeries({ ...ev, repeat, ...(f.room ? { room: f.room } : {}) }),
-      noMail = keepMails(made.series ?? made.id, f); // its dates' series: Outlook's UID, else the series' id
+      noMail = made.series ? keepMails(made.series, f) : f.mails?.length ? ' mail not kept. attach again.' : '';
     void ensureCalDay(true);
     const n = noEnd(repeat) ? 0 : occurrences(tm as Series, Infinity, lastDay()).length;
     toast(
