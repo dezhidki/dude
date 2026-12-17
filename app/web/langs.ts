@@ -14,9 +14,10 @@ import { StandardSQL } from '@codemirror/lang-sql';
 import { yamlLanguage } from '@codemirror/lang-yaml';
 import { type Language, StreamLanguage } from '@codemirror/language';
 import { shell } from '@codemirror/legacy-modes/mode/shell';
-import { highlightTree, type Tag, tagHighlighter, tags } from '@lezer/highlight';
+import { highlightTree, styleTags, type Tag, tagHighlighter, tags } from '@lezer/highlight';
 
 const shLanguage = StreamLanguage.define(shell);
+const rust = rustLanguage.configure({ props: [styleTags({ Escape: tags.escape })] }); // its \n is tagged as no other's
 
 const LANGS: Record<string, Language> = {
   js: javascriptLanguage,
@@ -33,8 +34,8 @@ const LANGS: Record<string, Language> = {
   'c++': cppLanguage,
   h: cppLanguage,
   hpp: cppLanguage,
-  rs: rustLanguage,
-  rust: rustLanguage,
+  rs: rust,
+  rust,
   go: goLanguage,
   golang: goLanguage,
   sql: StandardSQL.language,
@@ -88,7 +89,14 @@ const CODE_TAGS: [Tag[], Role][] = [
   [[tags.tagName, tags.propertyName, tags.attributeName], 'tag'],
 ];
 
-const roles = tagHighlighter(CODE_TAGS.map(([tag, role]) => ({ tag, class: role })));
+// in code, an escape (\n) and a template's ${ } are their string's colour; not in the box's markdown, where \* is an
+// escape too (looks-worker.ts takes CODE_TAGS alone)
+const roles = tagHighlighter(
+  [...CODE_TAGS, [[tags.escape, tags.special(tags.brace)], 'str'] as const].map(([tag, role]) => ({
+    tag,
+    class: role,
+  })),
+);
 
 /** code's coloured runs, [from, to, role] in order: none for a language not known here, or for code whose tree is too
  * deep to build or walk. The one code colourer, for a box's code fences (looks-worker.ts) and sent mail's (markdown.ts).

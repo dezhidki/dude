@@ -28,7 +28,7 @@ const hl = tagHighlighter([
   { tag: tags.heading2, class: 'md-h2' },
   { tag: tags.monospace, class: 'md-mono' },
   { tag: [tags.link, tags.url], class: 'md-link' }, // a link's text, and a bare URL
-  { tag: [tags.special(tags.url), tags.processingInstruction, tags.meta], class: 'md-dim' }, // the marks, a link's URL
+  { tag: [tags.special(tags.url), tags.processingInstruction], class: 'md-dim' }, // the marks, a link's URL; not code's
   ...CODE_TAGS.map(([tag, role]) => ({ tag, class: `hl-${role}` })),
 ]);
 

@@ -47,6 +47,16 @@ has('- ```py\n  def f(): pass\n  ```', 'def:hl-kw');
 has('```ts\nlet a: Foo\n```', 'Foo:hl-type');
 // HTML, and the JS in it
 has('<div onclick="f(1)">x</div>', 'div:hl-tag', '1:hl-num');
+// in code, an escape and a template's ${ } are their string's colour, not gaps in it (colour-bench 9.2); a markdown \*
+// is no string
+has(`\`\`\`js\nlet s = \`a \${b}\\n\`;\n\`\`\``, '${:hl-str', '}:hl-str', '\\n`:hl-str');
+for (const lang of ['js', 'py', 'rust']) {
+  has(`\`\`\`${lang}\ns = "a\\tb"\n\`\`\``, '"a\\tb":hl-str'); // one run, no gap
+}
+assert.ok(!looks('a \\*b\\* c').some((l) => l.includes('hl-')));
+assert.ok(toHtml('```js\nlet s = "a\\nb";\n```').includes('<span style="color:#38721c">&quot;a\\nb&quot;</span>'));
+// nothing in code is dimmed as a markdown mark: a decorator's @ in a page's script keeps its code look
+assert.ok(!looks('<script>\n@dec class A {}\n</script>').some((l) => l.includes('md-dim')));
 // a block comment over two quoted lines is coloured on both, not on the > between
 assert.deepStrictEqual(
   looks('> ```js\n> /* a\n> b */\n> ```').filter((l) => l.endsWith('hl-com')),
