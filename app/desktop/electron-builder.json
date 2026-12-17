@@ -21,7 +21,7 @@
     "category": "public.app-category.productivity",
     "icon": "assets/icon.png",
     "identity": "-",
-    "hardenedRuntime": false,
+    "hardenedRuntime": true,
     "extendInfo": { "LSFileQuarantineEnabled": true, "LSFileQuarantineExcludedPathPatterns": ["~/Library/*"] }
   },
   "win": {
