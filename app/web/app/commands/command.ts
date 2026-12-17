@@ -14,9 +14,9 @@ export interface Row {
 }
 
 /**
- * one of dude's actions, by a stable id. `run()` is the palette's path: it gathers what it needs as
- * before. `run(v)` runs it directly with these inputs (runCommand). An input named `target` with a
- * `ref` names the existing thing it acts on.
+ * one of dude's actions, by a stable id. `run()` is the keys' and the palette's path: it acts on the selection, and
+ * gathers what it needs with a picker or a form. `apply(v)` is a plan step's (runCommand): it acts on what its inputs
+ * name, never the selection. An input named `target` with a `ref` names the existing thing it acts on.
  */
 export interface Command extends Row {
   id: string;
@@ -26,16 +26,18 @@ export interface Command extends Row {
   creates?: true;
   /** outward or destructive; a function decides it from the inputs */
   marked?: true | ((v: Values) => boolean);
-  run: (v?: Values) => unknown;
+  run: () => unknown;
+  /** a plan step's run, with the inputs runCommand checked; it comes with inputs */
+  apply?: (v: Values) => unknown;
 }
 
-/** a command with inputs: its run and marked get them typed, as runCommand's valuesError checked them */
+/** a command with inputs: its apply and marked get them typed, as runCommand's valuesError checked them */
 export const takes = <const I extends string, P extends Props, R extends keyof P & string>(
-  c: Omit<Command, 'inputs' | 'marked' | 'run'> & {
+  c: Omit<Command, 'inputs' | 'marked' | 'apply'> & {
     id: I;
     inputs: Schema<P, R>;
     marked?: true | ((v: ValuesOf<P, R>) => boolean);
-    run: (v?: ValuesOf<P, R>) => unknown;
+    apply: (v: ValuesOf<P, R>) => unknown;
   },
 ) => c as unknown as Command & { id: I };
 

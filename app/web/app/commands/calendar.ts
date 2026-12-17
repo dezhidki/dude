@@ -168,10 +168,8 @@ export const CALENDAR = table([
     k: ['B'],
     a: ['calendar', 'meeting', 'invite', 'schedule'],
     inputs: schema({ ...EV, repeat: REPEAT }, ['title', 'start']),
-    run: (v) => {
-      if (!v) {
-        return eventDialog();
-      }
+    run: () => eventDialog(),
+    apply: (v) => {
       const rule = ruleOf(v),
         s = spanOf(v),
         showAs = showAsOf(v) ?? 'busy';
@@ -285,10 +283,9 @@ export const CALENDAR = table([
     a: ['remove event', 'cancel event'],
     when: () => !!S.eventForm?.id && S.eventForm.kind !== 'theirs',
     inputs: schema({ target: ref('event', 'the event') }, ['target']),
-    run: (v) => {
-      if (v) {
-        S.eventForm = formFor(mine(eventOf(v.target)));
-      }
+    run: () => deleteEvent(),
+    apply: (v) => {
+      S.eventForm = formFor(mine(eventOf(v.target)));
       return deleteEvent();
     },
   }),
@@ -299,10 +296,8 @@ export const CALENDAR = table([
     a: ['change series', 'repeat', 'recurring'],
     when: () => !!S.eventForm?.series && S.eventForm.kind !== 'series' && S.eventForm.kind !== 'theirs',
     inputs: schema({ target: ref('event', 'any date of the series'), ...EV, repeat: REPEAT }, ['target']),
-    run: (v) => {
-      if (!v) {
-        return openSeries();
-      }
+    run: () => openSeries(),
+    apply: (v) => {
       const x = seriesDate(v.target);
       if (!v.repeat && [v.start, v.end, v.allDay].some((y) => y !== undefined)) {
         throw new Error('series time change needs repeat too.');
@@ -337,10 +332,9 @@ export const CALENDAR = table([
     a: ['remove series', 'cancel series', 'recurring'],
     when: () => !!S.eventForm?.series && S.eventForm.kind !== 'theirs',
     inputs: schema({ target: ref('event', 'any date of the series') }, ['target']),
-    run: (v) => {
-      if (v) {
-        void openEvent(seriesDate(v.target).id);
-      }
+    run: () => deleteEventSeries(),
+    apply: (v) => {
+      void openEvent(seriesDate(v.target).id);
       return deleteEventSeries();
     },
   }),
@@ -353,10 +347,8 @@ export const CALENDAR = table([
     a: ['open event', 'change event'],
     when: () => (S.screen === 'board' && !!evOf(S.todoSel)) || (S.screen === 'calendar' && !S.todoForm && !!weekPick()),
     inputs: schema({ target: ref('event', 'the event'), ...EV }, ['target']),
-    run: (v) => {
-      if (!v) {
-        return void openEvent(String(evOf(S.todoSel)?.ev.id));
-      }
+    run: () => void openEvent(String(evOf(S.todoSel)?.ev.id)),
+    apply: (v) => {
       const x = mine(eventOf(v.target));
       S.eventForm = {
         ...formFor(x),
@@ -394,10 +386,8 @@ export const CALENDAR = table([
       a: ['invite', ...al],
       when: () => invIdx() >= 0,
       inputs: schema({ target: ref('message', 'the invitation mail in the open conversation') }, ['target']),
-      run: (v) => {
-        if (!v) {
-          return answerInvite(invIdx(), x);
-        }
+      run: () => answerInvite(invIdx(), x),
+      apply: (v) => {
         const i = msgIndex(v.target),
           inv = S.msgs[i]?.invite;
         if (!inv) {
@@ -431,14 +421,13 @@ export const CALENDAR = table([
       a: ['invite', ...al],
       when: () => S.eventForm?.kind === 'theirs',
       inputs: schema({ target: ref('event', 'an event you are invited to') }, ['target']),
-      run: (v) => {
-        if (v) {
-          const e = eventOf(v.target);
-          if (!theirs(e)) {
-            throw new Error('own event. no rsvp.');
-          }
-          void openEvent(e.id); // its form is set before it waits
+      run: () => answerEvent(x),
+      apply: (v) => {
+        const e = eventOf(v.target);
+        if (!theirs(e)) {
+          throw new Error('own event. no rsvp.');
         }
+        void openEvent(e.id); // its form is set before it waits
         return answerEvent(x);
       },
     }),
@@ -469,11 +458,11 @@ export const CALENDAR = table([
       return !!e && !isAllDay(e.ev);
     },
     inputs: schema({ target: ref('event', 'a timed event'), done: DONE }, ['target', 'done']),
-    run: (v) => {
-      if (!v) {
-        const e = evOf(S.todoSel);
-        return e && toggleEvDone(e.day, e.ev);
-      }
+    run: () => {
+      const e = evOf(S.todoSel);
+      return e && toggleEvDone(e.day, e.ev);
+    },
+    apply: (v) => {
       const x = eventOf(v.target);
       if (isAllDay(x)) {
         throw new Error('all-day event no tick.');

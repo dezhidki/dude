@@ -44,9 +44,6 @@ export function mailOf(id: string): Conv {
   return t;
 }
 
-/** what a mail command acts on: the mail a plan step names, or (from keys and the palette) the selection */
-const mails = (v?: { target: string }): Conv[] => (v ? [mailOf(v.target)] : targets());
-
 /** a plan step's message in the open conversation, by id: its index in S.msgs */
 export function msgIndex(id: string): number {
   const i = S.screen === 'thread' ? S.msgs.findIndex((m) => m.id === id && !m.draft) : -1;
@@ -75,8 +72,8 @@ const onMail = <P extends Props = Record<never, never>>(more = {} as P) =>
 /** unsubscribe and intro read the open conversation's messages: a plan step must name that one */
 export const OPEN = schema({ target: ref('mail', 'the open conversation') }, ['target']);
 
-export function needOpen(v?: { target: string }) {
-  if (v && (mailOf(v.target).id !== S.open?.id || S.screen !== 'thread')) {
+export function needOpen(v: { target: string }) {
+  if (mailOf(v.target).id !== S.open?.id || S.screen !== 'thread') {
     throw new Error('no mail open.');
   }
 }
@@ -197,7 +194,8 @@ export const MAIL = table([
     a: ['archive'],
     when: anyThread,
     inputs: onMail(),
-    run: (v) => (v ? act('done', mails(v)) : toggleDone()),
+    run: () => toggleDone(),
+    apply: (v) => act('done', [mailOf(v.target)]),
   }),
   takes({
     id: 'remind-me',
@@ -206,11 +204,9 @@ export const MAIL = table([
     a: ['snooze', 'later', 'boomerang'],
     when: anyThread,
     inputs: onMail({ at: time('when it comes back to the inbox') }),
-    run: (v) => {
-      if (!v) {
-        return openWhen('remind');
-      }
-      const list = mails(v);
+    run: () => openWhen('remind'),
+    apply: (v) => {
+      const list = [mailOf(v.target)];
       return remind(future(v.at), list);
     },
   }),
@@ -221,7 +217,8 @@ export const MAIL = table([
     a: ['flag'],
     when: anyThread,
     inputs: onMail({ starred: bool('true to star, false to unstar') }),
-    run: (v) => (v ? act(v.starred ? 'star' : 'unstar', mails(v)) : toggle('star')),
+    run: () => toggle('star'),
+    apply: (v) => act(v.starred ? 'star' : 'unstar', [mailOf(v.target)]),
   }),
   takes({
     id: 'mark-read',
@@ -229,7 +226,8 @@ export const MAIL = table([
     k: ['U'],
     when: anyThread,
     inputs: onMail({ read: bool('true for read, false for unread') }),
-    run: (v) => (v ? act(v.read ? 'read' : 'unread', mails(v)) : toggle('read')),
+    run: () => toggle('read'),
+    apply: (v) => act(v.read ? 'read' : 'unread', [mailOf(v.target)]),
   }),
   takes({
     id: 'mark-not-done',
@@ -238,7 +236,8 @@ export const MAIL = table([
     a: ['move to inbox', 'unarchive'],
     when: anyThread,
     inputs: onMail(),
-    run: (v) => act('undone', mails(v)),
+    run: () => act('undone', targets()),
+    apply: (v) => act('undone', [mailOf(v.target)]),
   }),
   takes({
     id: 'trash',
@@ -248,7 +247,8 @@ export const MAIL = table([
     a: ['delete'],
     when: anyThread,
     inputs: onMail(),
-    run: (v) => act('trash', mails(v)),
+    run: () => act('trash', targets()),
+    apply: (v) => act('trash', [mailOf(v.target)]),
   }),
   takes({
     id: 'mark-spam',
@@ -258,7 +258,8 @@ export const MAIL = table([
     a: ['junk'],
     when: anyThread,
     inputs: onMail(),
-    run: (v) => act('spam', mails(v)),
+    run: () => act('spam', targets()),
+    apply: (v) => act('spam', [mailOf(v.target)]),
   }),
   { id: 'search', t: 'Search', k: ['/'], a: ['find'], run: () => openSearch() },
   {
@@ -316,11 +317,9 @@ export const MAIL = table([
     when: anyThread,
     inputs: onMail({ folder: str('Inbox, Done, Spam, Trash, or one of your folders by name') }),
     marked: (v) => ['spam', 'trash'].includes(boxOf(v.folder) ?? ''),
-    run: (v) => {
-      if (!v) {
-        return openFolderPick('move');
-      }
-      const list = mails(v),
+    run: () => openFolderPick('move'),
+    apply: (v) => {
+      const list = [mailOf(v.target)],
         a = boxOf(v.folder);
       if (!a) {
         return fileTo(list, v.folder, 'move');
@@ -335,14 +334,12 @@ export const MAIL = table([
     a: ['add label', 'tag', 'copy to folder'],
     when: () => anyThread() && isGmail(),
     inputs: onMail({ label: str('one of your labels, by name') }),
-    run: (v) => {
-      if (!v) {
-        return openFolderPick('copy');
-      }
+    run: () => openFolderPick('copy'),
+    apply: (v) => {
       if (!isGmail()) {
         throw new Error('label only on gmail.');
       }
-      return fileTo(mails(v), v.label, 'copy');
+      return fileTo([mailOf(v.target)], v.label, 'copy');
     },
   }),
   {
@@ -379,7 +376,8 @@ export const MAIL = table([
     a: ['unsnooze', 'snooze'],
     when: () => anyThread() && targets().some((t) => snoozes()[keyOf(t)] > now()),
     inputs: onMail(),
-    run: (v) => void unRemind(mails(v).map(keyOf)),
+    run: () => void unRemind(targets().map(keyOf)),
+    apply: (v) => void unRemind([mailOf(v.target)].map(keyOf)),
   }),
   takes({
     id: 'unsubscribe',
@@ -388,10 +386,9 @@ export const MAIL = table([
     a: ['newsletter', 'mailing list'],
     when: () => S.screen === 'thread' && S.msgs.some((m) => m.unsub),
     inputs: OPEN,
-    run: (v) => {
-      if (v) {
-        needUnsub(v);
-      }
+    run: () => unsubscribe(false),
+    apply: (v) => {
+      needUnsub(v);
       return unsubscribe(false);
     },
   }),
@@ -402,10 +399,9 @@ export const MAIL = table([
     a: ['newsletter', 'mailing list'],
     when: () => S.screen === 'thread' && S.msgs.some((m) => m.unsub),
     inputs: OPEN,
-    run: (v) => {
-      if (v) {
-        needUnsub(v); // before it is marked done
-      }
+    run: () => unsubscribe(true),
+    apply: (v) => {
+      needUnsub(v); // before it is marked done
       return unsubscribe(true);
     },
   }),

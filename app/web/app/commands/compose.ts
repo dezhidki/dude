@@ -128,7 +128,8 @@ export const COMPOSE = table([
     k: ['Enter'],
     when: () => S.screen === 'thread',
     inputs: REPLY,
-    run: (v) => (v ? replyWith('replyall', v) : startCompose('replyall')),
+    run: () => startCompose('replyall'),
+    apply: (v) => replyWith('replyall', v),
   }),
   takes({
     id: 'reply',
@@ -136,7 +137,8 @@ export const COMPOSE = table([
     k: ['R'],
     when: () => S.screen === 'thread',
     inputs: REPLY,
-    run: (v) => (v ? replyWith('reply', v) : startCompose('reply')),
+    run: () => startCompose('reply'),
+    apply: (v) => replyWith('reply', v),
   }),
   takes({
     id: 'forward',
@@ -148,7 +150,8 @@ export const COMPOSE = table([
       text: str('what to write above the forwarded mail'),
       target: ref('message', 'the mail to forward; default the one in focus'),
     }),
-    run: (v) => (v ? replyWith('forward', v) : startCompose('forward')),
+    run: () => startCompose('forward'),
+    apply: (v) => replyWith('forward', v),
   }),
   takes({
     id: 'compose',
@@ -163,18 +166,15 @@ export const COMPOSE = table([
       subject: str('the subject line'),
       text: str('the message'),
     }),
-    run: (v) => {
-      if (!v) {
-        return startCompose('new');
-      }
-      return composeNew({
+    run: () => startCompose('new'),
+    apply: (v) =>
+      composeNew({
         to: addrs(v.to),
         cc: addrs(v.cc),
         bcc: addrs(v.bcc),
         subject: v.subject,
         text: v.text,
-      });
-    },
+      }),
   }),
   takes({
     id: 'send-later',
@@ -184,10 +184,8 @@ export const COMPOSE = table([
     a: ['schedule send'],
     when: () => !!S.composer,
     inputs: schema({ at: time('when it goes out') }, ['at']),
-    run: (v) => {
-      if (!v) {
-        return openWhen('later');
-      }
+    run: () => openWhen('later'),
+    apply: (v) => {
       if (needWho().files?.length) {
         throw new Error('files + later no work. send now.');
       }
@@ -203,10 +201,9 @@ export const COMPOSE = table([
     a: ['send now'],
     when: () => !!S.composer,
     inputs: schema({}), // the open draft
-    run: (v) => {
-      if (v) {
-        needWho();
-      }
+    run: () => sendComposer(),
+    apply: () => {
+      needWho();
       return sendComposer();
     },
   }),
@@ -217,10 +214,9 @@ export const COMPOSE = table([
     k: [MOD, 'Shift', 'D'],
     when: () => !!S.composer,
     inputs: schema({}), // the open draft
-    run: (v) => {
-      if (v) {
-        needComposer();
-      }
+    run: () => discardComposer(),
+    apply: () => {
+      needComposer();
       return discardComposer();
     },
   }),
@@ -258,9 +254,10 @@ export const COMPOSE = table([
     a: ['move sender to bcc', 'to bcc'],
     when: () => S.screen === 'thread' && S.msgs.length > 0,
     inputs: OPEN,
-    run: (v) => {
+    run: () => instantIntro(),
+    apply: (v) => {
       needOpen(v);
-      if (v && S.msgs.some((m) => m.draft)) {
+      if (S.msgs.some((m) => m.draft)) {
         // the palette resumes the draft as it was written, and stops there
         throw new Error('reply draft here already. send or discard it first.');
       }
@@ -274,10 +271,9 @@ export const COMPOSE = table([
     a: ['send and archive'],
     when: () => !!S.composer && S.screen === 'thread',
     inputs: schema({}), // the open draft
-    run: (v) => {
-      if (v) {
-        needWho();
-      }
+    run: () => sendComposer(true),
+    apply: () => {
+      needWho();
       return sendComposer(true);
     },
   }),
@@ -306,7 +302,8 @@ export const COMPOSE = table([
     a: ['edit recipients'],
     when: () => !!S.composer,
     inputs: schema({ to: ADDRS }, ['to']),
-    run: (v) => (v ? setField('to', addrs(v.to)) : focusComposer('to')),
+    run: () => focusComposer('to'),
+    apply: (v) => setField('to', addrs(v.to)),
   }),
   takes({
     id: 'replies-to-all',
@@ -314,10 +311,8 @@ export const COMPOSE = table([
     k: [MOD, 'Shift', 'E'],
     when: () => !!S.composer,
     inputs: schema({ on: bool('true: replies go to everyone on the mail') }, ['on']),
-    run: (v) => {
-      if (!v) {
-        return toggleRta();
-      }
+    run: () => toggleRta(),
+    apply: (v) => {
       const c = needComposer();
       if (v.on && !c.rta && c.bcc?.trim()) {
         throw new Error('rta no go with bcc. empty bcc first.');
@@ -332,7 +327,8 @@ export const COMPOSE = table([
     a: ['add cc'],
     when: () => !!S.composer,
     inputs: schema({ cc: ADDRS }, ['cc']),
-    run: (v) => (v ? setField('cc', addrs(v.cc)) : showCc()),
+    run: () => showCc(),
+    apply: (v) => setField('cc', addrs(v.cc)),
   }),
   takes({
     id: 'change-bcc',
@@ -341,10 +337,8 @@ export const COMPOSE = table([
     a: ['add bcc'],
     when: () => !!S.composer,
     inputs: schema({ bcc: ADDRS }, ['bcc']),
-    run: (v) => {
-      if (!v) {
-        return showBcc();
-      }
+    run: () => showBcc(),
+    apply: (v) => {
       const bcc = addrs(v.bcc);
       if (bcc && needComposer().rta) {
         throw new Error('bcc no go with rta. rta off first.');
@@ -358,7 +352,8 @@ export const COMPOSE = table([
     a: ['edit subject'],
     when: () => !!S.composer,
     inputs: schema({ subject: str('the new subject') }, ['subject']),
-    run: (v) => (v ? setField('subject', v.subject) : focusComposer('subject')),
+    run: () => focusComposer('subject'),
+    apply: (v) => setField('subject', v.subject),
   }),
   takes({
     id: 'change-text',
@@ -366,7 +361,8 @@ export const COMPOSE = table([
     a: ['edit text', 'body'],
     when: () => !!S.composer,
     inputs: schema({ text: str('the whole new text of the mail being written') }, ['text']),
-    run: (v) => (v ? setField('text', v.text) : focusComposer('text')),
+    run: () => focusComposer('text'),
+    apply: (v) => setField('text', v.text),
   }),
   {
     id: 'use-snippet',

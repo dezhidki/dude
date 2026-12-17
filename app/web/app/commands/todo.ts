@@ -40,9 +40,6 @@ function todoOf(id: string): Todo {
   return t;
 }
 
-/** what a todo command acts on: the todo a plan step names, or (from keys and the palette) the selected one */
-const todoId = (v?: { target: string }) => (v ? todoOf(v.target).id : (S.todoSel as string));
-
 /** a plan step's label names as todos wear them (saveTodo keeps the new ones) */
 function labelIds(names: string[]): string[] {
   const bad = names.find((n) => !normLabel(n));
@@ -63,6 +60,8 @@ const TD = {
 
 const ON_TODO = { target: ref('todo', 'the todo') };
 
+const tomorrow = () => dayKey(addDays(dayStart(now()), 1));
+
 export const DONE = bool('true: done, false: not done');
 
 export const TODO = table([
@@ -82,10 +81,8 @@ export const TODO = table([
     a: ['add todo', 'task'],
     when: () => !anyThread(),
     inputs: schema({ ...TD, mail: ref('mail', 'a conversation to keep on the todo') }, ['title']),
-    run: (v) => {
-      if (!v) {
-        return newTodoHere();
-      }
+    run: () => newTodoHere(),
+    apply: (v) => {
       const day = v.day ? todoDay(v.day) : dayKey(now()),
         refs = v.mail === undefined ? [] : [mailRef(snapshot(mailOf(v.mail)), S.account?.email)],
         ids = labelIds(v.labels ?? []);
@@ -121,10 +118,8 @@ export const TODO = table([
     k: ['E'],
     when: onTodo,
     inputs: schema({ ...ON_TODO, done: DONE }, ['target', 'done']),
-    run: (v) => {
-      if (!v) {
-        return toggleTodo(todoId());
-      }
+    run: () => toggleTodo(S.todoSel as string),
+    apply: (v) => {
       const t = todoOf(v.target);
       return t.done === v.done ? undefined : toggleTodo(t.id);
     },
@@ -134,14 +129,16 @@ export const TODO = table([
     t: 'Move Todo to Tomorrow',
     when: onTodo,
     inputs: schema(ON_TODO, ['target']),
-    run: (v) => moveTodo(todoId(v), dayKey(addDays(dayStart(now()), 1))),
+    run: () => moveTodo(S.todoSel as string, tomorrow()),
+    apply: (v) => moveTodo(todoOf(v.target).id, tomorrow()),
   }),
   takes({
     id: 'move-todo-to-someday',
     t: 'Move Todo to Someday',
     when: onTodo,
     inputs: schema(ON_TODO, ['target']),
-    run: (v) => moveTodo(todoId(v), null),
+    run: () => moveTodo(S.todoSel as string, null),
+    apply: (v) => moveTodo(todoOf(v.target).id, null),
   }),
   takes({
     id: 'delete-todo',
@@ -150,7 +147,8 @@ export const TODO = table([
     k: ['#'],
     when: onTodo,
     inputs: schema(ON_TODO, ['target']),
-    run: (v) => deleteTodo(todoId(v)),
+    run: () => deleteTodo(S.todoSel as string),
+    apply: (v) => deleteTodo(todoOf(v.target).id),
   }),
   // the keys are hints: Enter and E are the board's own (todo.ts), Mod+Enter the todo form's
   takes({
@@ -160,10 +158,8 @@ export const TODO = table([
     a: ['open todo', 'change todo'],
     when: onTodo,
     inputs: schema({ ...ON_TODO, ...TD }, ['target']),
-    run: (v) => {
-      if (!v) {
-        return openTodo(todoId());
-      }
+    run: () => openTodo(S.todoSel as string),
+    apply: (v) => {
       const t = todoOf(v.target),
         title = v.title ?? t.title,
         day = v.day === undefined ? t.day : todoDay(v.day),

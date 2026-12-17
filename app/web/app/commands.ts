@@ -185,7 +185,7 @@ export function runCommand(id: string, v: Values = {}): unknown {
   if (err) {
     throw new Error(err);
   }
-  return change(() => c.run(v));
+  return change(() => (c.apply ? c.apply(v) : c.run()));
 }
 
 // the smoke test runs commands by id with these (tests/ui/smoke.ts)
