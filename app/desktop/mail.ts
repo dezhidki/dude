@@ -332,7 +332,11 @@ async function uidsById(acct: Acct, f: string, ids: string[], scan = false): Pro
   const want = new Set(ids);
   const uids = await withBox(acct, f, async (c) => {
     const found =
-      ((await c.search({ or: ids.map((id) => ({ header: { 'message-id': id } })) }, { uid: true })) as Found) || [];
+      // a server's HEADER search finds text in the header: an id without its <> also finds one sent without them
+      ((await c.search(
+        { or: ids.map((id) => ({ header: { 'message-id': id.replace(/^<|>$/g, '') } })) },
+        { uid: true },
+      )) as Found) || [];
     const out: number[] = [];
     if (found.length) {
       for await (const m of c.fetch(found.join(','), { uid: true, envelope: true }, { uid: true })) {
@@ -625,19 +629,22 @@ export async function folderCreate(acct: Acct, name: string): Promise<Folder> {
   }
 }
 
-/** the mail at folder/uid, if it is the one with this Message-ID (a mail with none: whatever is there) */
-const sourceAt = (acct: Acct, folder: string, uid: number, id?: string) =>
+/** the mail at folder/uid, if it is the one with this Message-ID (a mail with none: whatever is there), and where the
+ * server numbers each mail (Gmail, OBJECTID), the one with that number: another mail can carry its Message-ID */
+const sourceAt = (acct: Acct, folder: string, uid: number, id?: string, emailId?: string) =>
   withBox(acct, folder, async (c) => {
     for await (const m of c.fetch(String(uid), { uid: true, source: true, envelope: true }, { uid: true })) {
-      return !id || mid(m.envelope?.messageId) === id ? m.source : null;
+      return (!id || mid(m.envelope?.messageId) === id) && (!emailId || !m.emailId || m.emailId === emailId)
+        ? m.source
+        : null;
     }
     return null;
   });
 
 /** A file of the mail shown. Where the window read that mail goes stale once it moves (done on the phone, a Gmail
  * mail's inbox copy gone once done, a search row from before): then it comes from where the mail with that Message-ID
- * is now, its folder, the inbox, Done or Gmail's All Mail, and never from another mail. id: its Message-ID (a mail with
- * none is the one at uid) */
+ * is now, Done, its folder, the inbox or Gmail's All Mail, and never from another mail. Done comes first: anyone can
+ * send a mail with its Message-ID to the inbox. id: its Message-ID (a mail with none is the one at uid) */
 export async function attachment(
   acct: Acct,
   folder: string,
@@ -646,20 +653,24 @@ export async function attachment(
   index: number,
   id?: string,
 ): Promise<{ name: string; content: Buffer; type: string }> {
-  let raw = await sourceAt(acct, folder, uid, id);
+  const k = `${acct.email}|${folder}|${uid}`,
+    emailId = msgCache.get(k)?.emailId; // the mail as the window was shown it
+  let raw = await sourceAt(acct, folder, uid, id, emailId);
   if (!raw && id) {
-    msgCache.delete(`${acct.email}|${folder}|${uid}`); // the conversation is read again from where it is now
+    msgCache.delete(k); // the conversation is read again from where it is now
     const e = await connect(acct);
-    for (const f of new Set([folder, e.folders.inbox, e.folders.done, e.gmail ? e.folders.all : null])) {
-      const [u] = f ? await uidsById(acct, f, [id], true).catch(() => []) : [];
-      raw = f && u ? await sourceAt(acct, f, u, id) : null;
+    for (const f of new Set([e.folders.done, folder, e.folders.inbox, e.gmail ? e.folders.all : null])) {
+      // Gmail finds a Message-ID itself: its All Mail is never read through
+      for (const u of f ? await uidsById(acct, f, [id], !(e.gmail && f === e.folders.all)) : []) {
+        raw ??= await sourceAt(acct, f as string, u, id, emailId);
+      }
       if (raw) {
         break;
       }
     }
   }
   if (!raw) {
-    throw new Error('message not found');
+    throw new Error('mail moved or gone. find it with search.');
   }
   const p = await simpleParser(raw);
   const all = p.attachments || [],

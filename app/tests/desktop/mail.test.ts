@@ -86,7 +86,9 @@ class FakeImap {
     const ids = [criteria as Crit, ...((criteria as Crit).or || [])].flatMap((c) => c.header?.['message-id'] || []);
     const all = boxes[this.box] || [];
     if (ids.length && byHeader !== 'loose') {
-      return byHeader === 'none' ? [] : all.filter((m) => ids.includes(m.envelope.messageId)).map((m) => m.uid);
+      return byHeader === 'none'
+        ? []
+        : all.filter((m) => ids.some((id) => m.envelope.messageId?.includes(id))).map((m) => m.uid);
     }
     return all.map((m) => m.uid);
   }
@@ -876,7 +878,8 @@ for (const [a, done] of [
   boxes.INBOX = [withFile(12, '<other@x>', 'OTHER')]; // the uid names another mail now (the folder was made anew)
   assert.strictEqual(await planFile(a, seen), 'PLAN', a.provider);
   boxes[done] = [];
-  await assert.rejects(planFile(a, seen), { message: 'message not found' }, a.provider);
+  // AO15: gone from all three (filed elsewhere, deleted): said in dude's words
+  await assert.rejects(planFile(a, seen), { message: 'mail moved or gone. find it with search.' }, a.provider);
   // AO2: a Message-ID written without <> is the window's with them (mailparser adds them): its file opens, here and
   // once the mail is done
   reset();
@@ -888,7 +891,26 @@ for (const [a, done] of [
   boxes[done] = [{ ...(boxes.INBOX[0] as FakeMsg), uid: 913 }];
   boxes.INBOX = [];
   assert.strictEqual(await planFile(a, bareMsg), 'BARE', a.provider);
+  // AO9: another mail with its Message-ID and a file of the same name, in the inbox, never opens in its place: a mail
+  // gone from where it was is looked for in Done first, and where the server numbers each mail (Gmail), by that number
+  reset();
+  const num = (m: FakeMsg, n: string) => (a === gmail ? gid(m, n) : m); // Outlook numbers none
+  boxes.INBOX = [num(withFile(14, '<real@x>', 'REAL'), 'e-real')];
+  const realRow = { folder: 'INBOX', uids: [14], mids: ['<real@x>'] } as unknown as Thread;
+  const real = (await mail.thread(a, realRow, { peek: true }))[0] as Shown;
+  const forged = num(withFile(15, '<real@x>', 'FORGED'), 'e-forged');
+  boxes[done] = [...(a === gmail ? [{ ...forged, uid: 913 }] : []), { ...(boxes.INBOX[0] as FakeMsg), uid: 914 }];
+  boxes.INBOX = [forged];
+  assert.strictEqual(await planFile(a, real), 'REAL', a.provider);
 }
+// AO15: Gmail's All Mail is never read through for a file's mail: Gmail finds a Message-ID itself
+reset();
+byHeader = 'none';
+boxes['[Gmail]/All Mail'] = [withFile(16, '<plan@x>', 'PLAN')];
+await assert.rejects(planFile(gmail, { folder: 'INBOX', uid: 12, messageId: '<plan@x>' }), {
+  message: 'mail moved or gone. find it with search.',
+});
+byHeader = 'exact';
 
 // Gmail's Done is All Mail, which holds inbox mail too: its list says which conversations are still in the inbox (the
 // Inbox label), and done on one takes that label off (a move to All Mail, where it already is, did nothing)
