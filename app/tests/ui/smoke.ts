@@ -836,6 +836,18 @@ const STEPS: [string, string, string?, number?][] = [
     undefined,
     300,
   ],
+  // D10: an event whose details don't load says so: its notes and guests aren't shown
+  ['ev detail week', `if (!document.querySelector('[data-ev="cm"]')) __key('ArrowRight')`, undefined, 400],
+  [
+    'ev detail fail',
+    `window.__cd = __B.calDetail; __B.calDetail = () => Promise.reject(new Error('no net')); __click('[data-ev="cm"]'); return __until(() => __toast() === 'event details no load: no net').catch(() => { throw new Error('toast: ' + __toast()); }).finally(() => { __B.calDetail = __cd; })`,
+  ],
+  [
+    'ev detail back',
+    `__key('Escape'); if (document.querySelector('.wk-dh.today') === null) __key('ArrowLeft')`,
+    undefined,
+    300,
+  ],
   // a new event holds its mail until it is saved: same row, key and picker; Esc drops it; a repeating one takes none
   [
     'ev mail new',

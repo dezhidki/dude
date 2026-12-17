@@ -580,7 +580,11 @@ export async function openEvent(id: string) {
       return;
     }
     change(() => fillDetail(f, d, readOnly, whereAt));
-  } catch {}
+  } catch (e) {
+    if (S.eventForm === f) {
+      toast(`event details no load: ${errText(e)}`); // its notes and guests aren't shown, and a save keeps the server's
+    }
+  }
 }
 
 /** what calDetail (or calSeries) told, into the form; inside change() */

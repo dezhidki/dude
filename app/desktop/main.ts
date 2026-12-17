@@ -494,12 +494,20 @@ async function syncFolders() {
     return;
   }
   syncing = true;
+  const failed: string[] = [];
+  let why: unknown;
   try {
     for (const v of ['inbox', 'done', 'sent', 'drafts', 'trash', 'spam']) {
       try {
         await mail.list(a, v);
         keepTokens();
-      } catch {}
+      } catch (e) {
+        failed.push(v);
+        why ??= e;
+      }
+    }
+    if (failed.length) {
+      logError(`sync ${failed.join(', ')}`, why); // one line a round: a folder that never syncs shows in the log
     }
   } finally {
     syncing = false;
