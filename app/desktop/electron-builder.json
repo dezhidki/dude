@@ -4,6 +4,13 @@
   "artifactName": "${productName}-${version}-${os}-${arch}.${ext}",
   "files": ["ui/**", "*.ts", "preload.js", "assets/**", "package.json"],
   "toolsets": { "appimage": "1.0.3" },
+  "electronFuses": {
+    "runAsNode": false,
+    "enableNodeOptionsEnvironmentVariable": false,
+    "enableNodeCliInspectArguments": false,
+    "enableEmbeddedAsarIntegrityValidation": true,
+    "onlyLoadAppFromAsar": true
+  },
   "linux": {
     "target": "AppImage",
     "category": "Office",
