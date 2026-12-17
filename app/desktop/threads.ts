@@ -1,6 +1,6 @@
 import type { FileInfo, Person, Thread } from '../web/api.ts';
 
-/** one message as a folder list keeps it (mail.ts toItem) */
+/** one message as a folder list keeps it (lists.ts toItem) */
 export interface Item {
   uid: number;
   key: string;

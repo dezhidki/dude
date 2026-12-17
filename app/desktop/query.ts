@@ -1,5 +1,5 @@
 // Search words (from:ann, -is:unread, "exact phrase", larger:10mb, newer_than:3d), read once for the three places
-// that answer them: the IMAP search (mail.ts), the index (searchdb.ts) and the screens' own check (web/search.ts).
+// that answer them: the IMAP search (criteria.ts), the index (searchdb.ts) and the screens' own check (web/search.ts).
 // Pure: the screens import it from here, as the packaged app ships only desktop/*.ts.
 
 /** one search word: `-from:"Ann Lee"` is { neg: true, k: 'from', v: 'Ann Lee' }; a plain word has k '' */

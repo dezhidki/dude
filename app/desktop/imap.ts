@@ -1,4 +1,4 @@
-// The IMAP connection: one shared connection per account (each call takes its turn, one folder at a time), a
+// The IMAP connection: one shared connection per account (a call that opens a folder waits its turn for it), a
 // short-lived one for background reading, the special folders by role, and your own folders in a LIST answer.
 import { ImapFlow, type ImapFlowOptions, type ListResponse, type MessageAddressObject } from 'imapflow';
 import { type Acct, freshToken, PROVIDERS } from './oauth.ts';
@@ -136,7 +136,7 @@ export const addr = (a: MessageAddressObject[] | undefined) =>
     address: x.address || '',
   }));
 
-/** The special folders by role, for the indexer. */
+/** The special folders by role, for local search's ranking (local.ts). */
 export const roles = async (acct: Acct): Promise<Folders> => (await connect(acct)).folders;
 
 /** the account's connection goes, and a connect under way is not pooled when it lands */
