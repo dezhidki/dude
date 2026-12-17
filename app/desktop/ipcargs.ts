@@ -1,7 +1,7 @@
 // What each call from the window may take, checked in main before it runs: main trusted the window's TypeScript types
 // alone. Each argument is checked at its top (a string, a number, an object, one of some words); what a call reads
 // deeper into a request is checked where it is written (calshared.ts repeatOk).
-import type { Mail } from '../web/api.ts';
+import type { Action, Answer, Mail, Store } from '../web/api.ts';
 
 /** the calls main answers: the page's Mail contract, less its events, with setUnread sent as unread */
 export type Calls = Omit<Mail, 'onOpen' | 'onDo' | 'onAuth' | 'onMail' | 'setUnread'> & { unread: Mail['setUnread'] };
@@ -23,15 +23,17 @@ const opt =
   (c: Check): Check =>
   (v) =>
     v == null || c(v); // left out, or null
-const ACTIONS = ['done', 'undone', 'trash', 'spam', 'restore', 'move', 'copy', 'star', 'unstar', 'read', 'unread'];
+// every word of a type, as a record's keys: a word added to the type and not here fails tsc, not the app (the smoke's
+// demo never comes through main)
+const every = <W extends string>(words: Record<W, 0>): Check => one(...Object.keys(words));
 
 const ARGS: { [K in keyof Calls]: Check[] } = {
   accounts: [],
-  signIn: [one('microsoft', 'google'), str], // the calendar's own sign-in only through calConnect
+  signIn: [every<Parameters<Mail['signIn']>[0]>({ microsoft: 0, google: 0 }), str], // a calendar's: calConnect only
   signOut: [str],
   keyStatus: [],
   unlock: [str],
-  keepAs: [one('keyring', 'passphrase', 'plain'), opt(str)],
+  keepAs: [every<Store>({ keyring: 0, passphrase: 0, plain: 0 }), opt(str)],
   forgetKeys: [],
   list: [str],
   listCached: [str],
@@ -43,7 +45,23 @@ const ARGS: { [K in keyof Calls]: Check[] } = {
   indexPeople: [str],
   thread: [obj, opt(obj)],
   related: [obj, list(obj)],
-  act: [obj, one(...ACTIONS), opt(str)],
+  act: [
+    obj,
+    every<Action>({
+      done: 0,
+      undone: 0,
+      trash: 0,
+      spam: 0,
+      restore: 0,
+      move: 0,
+      copy: 0,
+      star: 0,
+      unstar: 0,
+      read: 0,
+      unread: 0,
+    }),
+    opt(str),
+  ],
   contacts: [],
   people: [str],
   calRooms: [],
@@ -64,10 +82,10 @@ const ARGS: { [K in keyof Calls]: Check[] } = {
   calSeries: [str],
   calUpdateSeries: [str, obj],
   calDeleteSeries: [str],
-  rsvp: [obj, one('yes', 'maybe', 'no'), opt(str)],
+  rsvp: [obj, every<Answer>({ yes: 0, maybe: 0, no: 0 }), opt(str)],
   meeting: [str],
   attachmentData: [str, num, str, num, opt(str)],
-  attachment: [str, num, str, num, one('open', 'save'), opt(str)],
+  attachment: [str, num, str, num, every<Parameters<Mail['attachment']>[4]>({ open: 0, save: 0 }), opt(str)],
   notify: [obj],
   unread: [num],
   pushStatus: [],
