@@ -2,38 +2,54 @@
 // The week's and the day pane's commands, events and invitations, and the event a plan step names.
 
 import type { Answer, Repeat, ShowAs } from '../../api.ts';
-import { bool, oneOf, REPEAT, ref, repeatOf, schema, spanOf, str, strs, time, type ValueOf } from '../../inputs.ts';
-import { everyText, type Series } from '../../repeat.ts';
+import {
+  bool,
+  oneOf,
+  REPEAT,
+  ref,
+  repeatOf,
+  type Span,
+  schema,
+  spanOf,
+  str,
+  strs,
+  time,
+  type ValueOf,
+} from '../../inputs.ts';
+import { occurrences } from '../../repeat.ts';
 import { dayKey } from '../../when.ts';
 import {
   answerEvent,
   answerInvite,
   calToday,
+  changeEvent,
   connectCalendar,
+  createEvent,
   dayMove,
   deleteEvent,
   deleteEventSeries,
   ensureCalDay,
   eventDialog,
   findEvent,
-  formFor,
   goCal,
+  guestsOf,
   invIdx,
   inviteRefusal,
   invOf,
+  lastDay,
   noEnd,
   openEvent,
   openSeries,
+  removeEvent,
+  rsvpEvent,
   saveEvent,
-  seriesRefusal,
   setCalOpt,
   showChoices,
   takesMail,
   theirs,
   weekMove,
-  whenChanged,
 } from '../calendar.ts';
-import { B, type CalItem, calOpt, change, type EventForm, LS, MOD, S, toast } from '../core.ts';
+import { B, type CalItem, calOpt, change, LS, MOD, S, toast } from '../core.ts';
 import { openCmd } from '../layer.tsx';
 import { render } from '../render.tsx';
 import { SET, setSetting } from '../settings.tsx';
@@ -87,32 +103,23 @@ const EV = {
   showAs: oneOf(['free', 'maybe', 'busy', 'away', 'elsewhere'], 'how the time shows on your calendar'),
 };
 
-/** a plan step's changes to an event's form, checked up front. Not given: as the form has it, and the server keeps its notes and guests (the loaded list has no notes, nor always the guests) */
-function eventChanges(v: {
-  title?: string;
-  where?: string;
-  notes?: string;
-  guests?: string[];
-  showAs?: ShowAs;
-}): Partial<EventForm> {
-  const { title, where, notes, guests } = v,
-    showAs = showAsOf(v);
-  named(title);
-  return {
-    ...(title !== undefined && { title }),
-    ...(where !== undefined && { where }),
-    ...(showAs && { showAs }),
-    ...(notes !== undefined && { notes }),
-    ...(guests && { guests: addrs(guests) }),
-    typed: { ...(notes !== undefined && { notes: true }), ...(guests && { guests: true }) },
-  };
-}
-
-/** what saving would only toast, thrown: an event with no name (undefined: the name is not changing) */
-function named(title?: string) {
-  if (title?.trim() === '') {
+/** a plan step's event changes: what it gives, the rest as x has it; notes and guests only given (the loaded list has
+ * no notes, nor always the guests: the server keeps its own) */
+function eventChanges(
+  v: { title?: string; where?: string; notes?: string; guests?: string[]; showAs?: ShowAs },
+  x: { title: string; where?: string; showAs?: ShowAs },
+) {
+  const title = (v.title ?? x.title).trim();
+  if (!title) {
     throw new Error('event need name.');
   }
+  return {
+    title,
+    showAs: showAsOf(v) ?? x.showAs,
+    where: v.where ?? x.where ?? '',
+    notes: v.notes,
+    guests: v.guests && guestsOf(addrs(v.guests)),
+  };
 }
 
 /** a plan step's event of yours: someone else's meeting is answered, not changed */
@@ -132,29 +139,19 @@ function seriesDate(id: string): CalItem {
   return mine(x);
 }
 
-/** a plan step's repeat as a series' rule; a series is made only in the linked calendar */
-function ruleOf(v: { repeat?: ValueOf<typeof REPEAT> }): Repeat | undefined {
+/** a plan step's repeat as the rule of a series whose first date is s; a series is made only in the linked calendar */
+function ruleOf(v: { repeat?: ValueOf<typeof REPEAT> }, s: Span): Repeat | undefined {
   if (v.repeat === undefined) {
     return undefined;
   }
   if (S.cal.status?.connected !== true) {
     throw new Error('repeat need calendar connected.');
   }
-  return repeatOf(v.repeat);
-}
-
-/** the rule from its first date as the form's when, every …: saving the form then makes or changes the series */
-function everyWhen(repeat: Repeat, first: Omit<Series, 'repeat'>): string {
-  const when = everyText({ ...first, repeat });
-  if (when === null) {
-    throw new Error('series of long events no go.');
+  const r = repeatOf(v.repeat, s);
+  if (!occurrences({ ...s, repeat: r }, 1, lastDay()).length) {
+    throw new Error('repeat: no date fits.');
   }
-  // what saving would only toast, thrown: say an until before the first date
-  const no = seriesRefusal({ kind: 'new', title: '', guests: '', where: '', notes: '', when });
-  if (no) {
-    throw new Error(no);
-  }
-  return when;
+  return r;
 }
 
 // the day beside the mail: the pane set to it, or the day of an invitation open
@@ -171,20 +168,16 @@ export const CALENDAR = table([
     inputs: schema({ ...EV, repeat: REPEAT }, ['title', 'start']),
     run: () => eventDialog(),
     apply: (v) => {
-      const rule = ruleOf(v),
-        s = spanOf(v),
-        showAs = showAsOf(v) ?? 'busy';
-      S.eventForm = {
-        kind: 'new',
-        title: v.title,
-        guests: addrs(v.guests),
-        when: rule ? everyWhen(rule, s) : '', // every …: saveEvent makes the series, with the form's toasts and refusals
-        where: v.where ?? '',
-        notes: v.notes ?? '',
+      const s = spanOf(v),
+        repeat = ruleOf(v, s);
+      return createEvent({
+        id: `ev${Date.now()}`,
+        ...eventChanges(v, { title: v.title, showAs: 'busy' }),
         ...s,
-        showAs,
-      };
-      return saveEvent();
+        notes: v.notes ?? '',
+        guests: guestsOf(addrs(v.guests)),
+        ...(repeat && { repeat }),
+      });
     },
   }),
   {
@@ -285,10 +278,7 @@ export const CALENDAR = table([
     when: () => !!S.eventForm?.id && S.eventForm.kind !== 'theirs',
     inputs: schema({ target: ref('event', 'the event') }, ['target']),
     run: () => deleteEvent(),
-    apply: (v) => {
-      S.eventForm = formFor(mine(eventOf(v.target)));
-      return deleteEvent();
-    },
+    apply: (v) => removeEvent(mine(eventOf(v.target))),
   }),
   takes({
     id: 'edit-series',
@@ -298,31 +288,26 @@ export const CALENDAR = table([
     when: () => !!S.eventForm?.series && S.eventForm.kind !== 'series' && S.eventForm.kind !== 'theirs',
     inputs: schema({ target: ref('event', 'any date of the series'), ...EV, repeat: REPEAT }, ['target']),
     run: () => openSeries(),
-    apply: (v) => {
+    apply: async (v) => {
       const x = seriesDate(v.target);
       if (!v.repeat && [v.start, v.end, v.allDay].some((y) => y !== undefined)) {
         throw new Error('series time change needs repeat too.');
       }
-      const rule = ruleOf(v),
-        changes = eventChanges(v);
-      void openEvent(x.id);
-      return openSeries().then(() =>
-        change(() => {
-          const f = S.eventForm;
-          if (f?.kind !== 'series' || f.id !== x.id) {
-            throw new Error('series no load.');
-          }
-          // from the series' own first date: given only a start, it keeps its length
-          const first = { start: f.start as number, end: f.end as number, allDay: !!f.allDay },
-            g = { ...f, ...changes, when: rule ? everyWhen(rule, spanOf(v, first)) : f.when };
-          // what saving would only toast, thrown: a series the server has untitled, a kept room on a series with no end
-          named(g.title);
-          if (noEnd(rule) && g.room && whenChanged(g)) {
-            throw new Error('room no book a series with no end. give until or times.');
-          }
-          S.eventForm = g;
-          return saveEvent();
-        }),
+      const d = await B.calSeries(x.id).catch(() => null),
+        s = d?.series;
+      if (!s) {
+        throw new Error('series no load.');
+      }
+      // the series as the server has it (its stand-in for no title is none); given only a start, it keeps its length
+      const upd = eventChanges(v, { ...s, title: s.title === '(no title)' ? '' : s.title }),
+        span = v.repeat && spanOf(v, { start: s.start, end: s.end, allDay: s.allDay }),
+        repeat = span && ruleOf(v, span);
+      if (noEnd(repeat) && d.attendees?.some((a) => a.room)) {
+        throw new Error('room no book a series with no end. give until or times.');
+      }
+      // the guests' answers kept; with a rule, the time and rule go out, and the single-date changes are lost
+      return change(() =>
+        changeEvent(x, { ...upd, attendees: d.attendees, ...(repeat && span && { ...span, repeat }) }, true),
       );
     },
   }),
@@ -334,10 +319,7 @@ export const CALENDAR = table([
     when: () => !!S.eventForm?.series && S.eventForm.kind !== 'theirs',
     inputs: schema({ target: ref('event', 'any date of the series') }, ['target']),
     run: () => deleteEventSeries(),
-    apply: (v) => {
-      void openEvent(seriesDate(v.target).id);
-      return deleteEventSeries();
-    },
+    apply: (v) => removeEvent(seriesDate(v.target), true),
   }),
   // its key is a hint: Enter is the board's own (todo.ts)
   takes({
@@ -351,12 +333,10 @@ export const CALENDAR = table([
     run: () => void openEvent(String(evOf(S.todoSel)?.ev.id)),
     apply: (v) => {
       const x = mine(eventOf(v.target));
-      S.eventForm = {
-        ...formFor(x),
-        ...eventChanges(v),
+      return changeEvent(x, {
+        ...eventChanges(v, x),
         ...spanOf(v, { start: x.start, end: x.end, allDay: !!x.allDay }),
-      };
-      return saveEvent();
+      });
     },
   }),
   {
@@ -426,8 +406,7 @@ export const CALENDAR = table([
         if (!theirs(e)) {
           throw new Error('own event. no rsvp.');
         }
-        void openEvent(e.id); // its form is set before it waits
-        return answerEvent(x);
+        return rsvpEvent(e, x);
       },
     }),
   ),

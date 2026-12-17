@@ -12,13 +12,11 @@ import {
   deleteTodo,
   goBoard,
   moveTodo,
-  newTodo,
   newTodoHere,
-  openForm,
   openTodo,
+  putTodo,
   saveTodo,
   shown,
-  todoFormOf,
   todoFromEvent,
   todoFromMail,
   todos,
@@ -47,6 +45,14 @@ function labelIds(names: string[]): string[] {
     throw new Error(`label? “${bad}”.`);
   }
   return [...new Set(names.map(normLabel))];
+}
+
+/** a plan step's todo name, trimmed: none, saveTodo's refusal */
+function named(title: string): string {
+  if (!title.trim()) {
+    throw new Error('todo need name.');
+  }
+  return title.trim();
 }
 
 /** a todo's inputs: New Todo and Edit Todo */
@@ -84,17 +90,17 @@ export const TODO = table([
     run: () => newTodoHere(),
     apply: (v) => {
       const day = v.day ? todoDay(v.day) : dayKey(now()),
-        refs = v.mail === undefined ? [] : [mailRef(snapshot(mailOf(v.mail)), S.account?.email)],
-        ids = labelIds(v.labels ?? []);
-      newTodo(day, {
-        title: v.title,
-        mails: refs,
+        today = dayKey(now());
+      putTodo({
+        id: `t${Date.now()}`,
+        title: named(v.title),
+        day: day !== null && day < today ? today : day, // a day gone by is today
+        done: false,
+        labels: labelIds(v.labels ?? []),
+        mails: v.mail === undefined ? [] : [mailRef(snapshot(mailOf(v.mail)), S.account?.email)],
         tasks: keepTicks([], v.tasks ?? []),
         notes: v.notes ?? '',
-        labels: ids,
-        orig: day, // kept while "when" reads it ("dec 20" is any year's); a day gone by reads "today"
       });
-      return saveTodo();
     },
   }),
   {
@@ -160,24 +166,15 @@ export const TODO = table([
     inputs: schema({ ...ON_TODO, ...TD }, ['target']),
     run: () => openTodo(S.todoSel as string),
     apply: (v) => {
-      const t = todoOf(v.target),
-        title = v.title ?? t.title,
-        day = v.day === undefined ? t.day : todoDay(v.day),
-        names = v.labels;
-      if (!title.trim()) {
-        throw new Error('todo need name.'); // saveTodo's refusal, before anything is written
-      }
-      openForm(
-        todoFormOf({
-          ...t,
-          title,
-          day,
-          notes: v.notes ?? t.notes,
-          tasks: v.tasks ? keepTicks(t.tasks, v.tasks) : t.tasks,
-          labels: names ? labelIds(names) : t.labels,
-        }),
-      );
-      return saveTodo();
+      const t = todoOf(v.target);
+      putTodo({
+        ...t,
+        title: named(v.title ?? t.title),
+        day: v.day === undefined ? t.day : todoDay(v.day),
+        notes: v.notes ?? t.notes,
+        tasks: v.tasks ? keepTicks(t.tasks, v.tasks) : t.tasks,
+        labels: v.labels ? labelIds(v.labels) : t.labels,
+      });
     },
   }),
   {

@@ -177,7 +177,7 @@ export const valuesError = (s: Schema, v: unknown): string | null =>
   isObj(v) ? fieldsError(s.properties, s.required, v, '') : 'inputs: want object.';
 
 /** when an event is, from its inputs */
-interface Span {
+export interface Span {
   start: number;
   end: number;
   allDay: boolean;
@@ -208,10 +208,10 @@ export function spanOf(v: { start?: string; end?: string; allDay?: boolean }, wa
   return { start, end, allDay };
 }
 
-/** a series' rule: Create Event's and Edit Series' input. Yearly stays the form's own: everyText can't say it */
+/** a series' rule: Create Event's and Edit Series' input */
 export const REPEAT = obj(
   {
-    every: oneOf(['day', 'week', 'month'], 'how often'),
+    every: oneOf(['day', 'week', 'month', 'year'], 'how often'),
     interval: num('every 2 weeks: 2'),
     days: strs('week: the weekdays, like mon, thu'),
     monthDay: num('month: on this day'),
@@ -219,14 +219,18 @@ export const REPEAT = obj(
     nthDay: oneOf(MON_FIRST, 'month: the weekday for nth'),
     until: time('the last day, inclusive'),
     count: num('this many times'),
+    skip: strs('dates left out, like 2027-02-16'),
+    move: strs('a date at another time: its date > the new start, like 2027-02-16 > 2027-02-17T09:00'),
   },
   'makes it a series; leave out for one event',
   ['every'],
 );
 
-/** REPEAT's values as a series' rule: interval 1 unless given, until that day's local midnight */
-export function repeatOf(v: ValueOf<typeof REPEAT>): Repeat {
-  const { every, interval = 1, days, monthDay, nth, nthDay, until, count } = v;
+/** REPEAT's values as a series' rule: interval 1 unless given, until and skips that day's local midnight; s: the
+ * first date, whose length a moved date keeps */
+export function repeatOf(v: ValueOf<typeof REPEAT>, s?: Span): Repeat {
+  const { every, interval = 1, days, monthDay, nth, nthDay, until, count, skip, move } = v;
+  const day = (x: string) => dayStart(toTime(x.trim()));
   const whole = (n: number | undefined, lo: number, hi = Infinity) =>
     n === undefined || (Number.isInteger(n) && n >= lo && n <= hi);
   if (!whole(interval, 1)) {
@@ -248,6 +252,21 @@ export function repeatOf(v: ValueOf<typeof REPEAT>): Repeat {
   if (nth !== undefined && !nthDay) {
     throw new Error('need repeat.nthDay.');
   }
+  if (until !== undefined && count !== undefined) {
+    throw new Error('until or times. not both.'); // the form's words
+  }
+  const moved = move?.map((m) => {
+    const [date, to, more] = m.split('>');
+    if (to === undefined || more !== undefined || !s) {
+      throw new Error(`repeat.move? “${m}”.`);
+    }
+    const start = s.allDay ? day(to) : toTime(to.trim());
+    return {
+      date: day(date as string),
+      start,
+      end: s.allDay ? addDays(start, Math.round((s.end - s.start) / 864e5)) : start + s.end - s.start,
+    };
+  });
   return {
     every,
     interval,
@@ -256,5 +275,7 @@ export function repeatOf(v: ValueOf<typeof REPEAT>): Repeat {
     ...(nth !== undefined && { nth: { n: nth as 1 | 2 | 3 | 4 | -1, day: nthDay as Weekday } }),
     ...(until !== undefined && { until: dayStart(toTime(until)) }),
     ...(count !== undefined && { count }),
+    ...(skip?.length && { skip: skip.map(day) }),
+    ...(moved?.length && { move: moved }),
   };
 }

@@ -5,9 +5,9 @@
 import { onSettled } from 'solid-js';
 import type { Answer, Backend, CalDetail, EventInput, Invite, Repeat, ShowAs } from '../api.ts';
 import { errText, rsvpFail } from '../errors.ts';
-import { everyText, isEvery, occurrences, parseEvery, type Series, strayDate, whenText } from '../repeat.ts';
+import { everyText, isEvery, occurrences, parseEvery, strayDate, whenText } from '../repeat.ts';
 import { dropsRoom, sameRoom } from '../rooms.ts';
-import { type EventMails, toSeries } from '../todos.ts';
+import { type EventMails, type TodoMail, toSeries } from '../todos.ts';
 import { addDays, dayEnd, dayKey, dayStart, keyDay, parseWhen, snapDay } from '../when.ts';
 import { act } from './actions.ts';
 import { leaveCompose, meAddr, stashReply } from './compose.ts';
@@ -30,6 +30,7 @@ import {
   S,
   ticks,
   toast,
+  told,
 } from './core.ts';
 import { refreshCal, render } from './render.tsx';
 import { rememberRoom } from './rooms.ts';
@@ -271,8 +272,8 @@ export function seriesRefusal(f: EventForm): string {
   return S.cal.status?.connected === true ? '' : 'repeat need calendar connected.';
 }
 
-/** makes a series in the linked calendar: the action (typed input, no UI) the form calls, and later the palette and the LLM */
-export async function createSeries(ev: EventInput & { repeat: Repeat }): Promise<{ id: string; series?: string }> {
+/** makes a series in the linked calendar, then its skipped and moved dates */
+async function createSeries(ev: EventInput & { repeat: Repeat }): Promise<{ id: string; series?: string }> {
   const stray = strayDate({ ...ev, allDay: !!ev.allDay });
   if (stray != null) {
     throw new Error(`series has no ${dayKey(stray)}.`); // before anything is made: no series, no invites
@@ -297,10 +298,10 @@ export function closeEvent() {
 
 // the mail held on a new event, kept under its id now it has one (dude only: no B.cal*). On a full store the event is
 // made all the same, and this gives the note its toast adds
-function keepMails(id: string, f: EventForm) {
+function keepMails(id: string, mails?: TodoMail[]) {
   try {
-    if (f.mails?.length) {
-      LS.set('eventMails', { ...LS.get<EventMails>('eventMails', {}), [id]: f.mails });
+    if (mails?.length) {
+      LS.set('eventMails', { ...LS.get<EventMails>('eventMails', {}), [id]: mails });
     }
     return '';
   } catch {
@@ -337,7 +338,7 @@ export async function saveEvent() {
     ...(f.showAs ? { showAs: f.showAs } : {}),
     where: f.where,
     notes: f.notes,
-    guests: f.guests.match(/[^\s<>,;"]+@[^\s<>,;"]+/g) || [],
+    guests: guestsOf(f.guests),
   };
   const roomChanged = !sameRoom(f.room, f.roomWas);
   if (noEnd(tm.repeat) && f.room && (roomChanged || (f.roomWas && whenChanged(f)))) {
@@ -355,41 +356,90 @@ export async function saveEvent() {
     LS.cache('pane', S.pane);
   }
   if (tm.repeat && f.kind !== 'series') {
-    return saveNewSeries(ev, tm.repeat, tm, f);
+    // a new series: back as typed if it fails
+    return createEvent({ ...ev, repeat: tm.repeat, ...(f.room ? { room: f.room } : {}) }, f.mails).catch(() =>
+      change(() => {
+        S.eventForm = { ...f };
+      }),
+    );
   }
   if (f.kind === 'new') {
-    return saveNew(ev, f);
+    return createEvent(f.room ? { ...ev, room: f.room } : ev, f.mails);
   }
-  return f.kind === 'local' ? saveLocal(ev, f) : saveServer(ev, tm, f, roomChanged);
+  const x = { id: f.id as string, server: f.kind !== 'local', series: f.series };
+  if (f.kind === 'local') {
+    return changeEvent(x, ev);
+  }
+  const upd = {
+    ...ev,
+    notes: f.loaded || f.typed?.notes ? ev.notes : undefined, // never loaded (slow or failed): the server keeps its notes
+    guests: f.typed?.guests ? ev.guests : undefined,
+    attendees: f.attendees,
+    room: roomChanged ? (f.room ?? null) : undefined,
+  };
+  if (f.kind !== 'series') {
+    return changeEvent(x, upd);
+  }
+  // a series' time and rule only when the when text changed: a title or the like keeps the single-date changes
+  const { id: _, start, end, allDay, ...keep } = upd;
+  return changeEvent(x, whenChanged(f) ? { ...keep, start, end, allDay, repeat: tm.repeat } : keep, true);
 }
 
-/** an event given every …: a new series in the linked calendar */
-async function saveNewSeries(ev: EventInput, repeat: Repeat, tm: Times, f: EventForm) {
+/** the addresses in a guests line */
+export const guestsOf = (text: string) => text.match(/[^\s<>,;"]+@[^\s<>,;"]+/g) || [];
+
+/** a new event in the linked calendar, which sends the invitations (with repeat: a series); with no calendar, one kept
+ * here and invited by mail. mails: kept on it. The form's and a plan step's action: it moves no view, and a failure
+ * throws (told) */
+export async function createEvent(ev: EventInput & { id: string }, mails?: TodoMail[]): Promise<void> {
+  const r = ev.repeat;
+  if (r) {
+    render();
+    try {
+      const made = await createSeries({ ...ev, repeat: r }),
+        noMail = made.series ? keepMails(made.series, mails) : mails?.length ? ' mail not kept. attach again.' : '';
+      void ensureCalDay(true);
+      const n = noEnd(r) ? 0 : occurrences({ ...ev, allDay: !!ev.allDay, repeat: r }, Infinity, lastDay()).length;
+      toast(
+        `series in calendar. ${noEnd(r) ? 'no end.' : `${n} ${n === 1 ? 'time' : 'times'}.`}${sent(ev.guests.length)}${noMail}`,
+      );
+    } catch (e) {
+      told(`series fail: ${errText(e)}`, 8000);
+    }
+    return;
+  }
+  const st = await calStatus();
+  if (st?.connected) {
+    render();
+    try {
+      const made = await B.calCreate(ev),
+        noMail = keepMails(made.id, mails);
+      void ensureCalDay(true);
+      toast(`event in calendar.${sent(ev.guests.length)}${noMail}`);
+      return;
+    } catch (e) {
+      if (/CAL_SIGNIN_NEEDED/.test(String((e as Error).message))) {
+        change(() => {
+          S.cal.status = { connected: false, canConnect: true };
+        });
+      }
+      toast('calendar no take it. sending invite by mail.');
+    }
+  }
+  const { room: _room, ...here } = ev; // a room is booked only by the calendar
+  LS.set('events', [...events(), here]);
+  const noMail = keepMails(ev.id, mails);
   render();
   try {
-    const made = await createSeries({ ...ev, repeat, ...(f.room ? { room: f.room } : {}) }),
-      noMail = made.series ? keepMails(made.series, f) : f.mails?.length ? ' mail not kept. attach again.' : '';
-    void ensureCalDay(true);
-    const n = noEnd(repeat) ? 0 : occurrences(tm as Series, Infinity, lastDay()).length;
+    await B.invite(here);
     toast(
-      `series in calendar. ${noEnd(repeat) ? 'no end.' : `${n} ${n === 1 ? 'time' : 'times'}.`}${sent(ev.guests.length)}${noMail}`,
+      (ev.guests.length
+        ? `invite sent. ${ev.guests.length} ${ev.guests.length > 1 ? 'guests' : 'guest'}.`
+        : 'event made. invite in your mail.') + noMail,
     );
   } catch (e) {
-    toast(`series fail: ${errText(e)}`, 8000);
-    change(() => {
-      S.eventForm = { ...f }; // back as typed
-    });
+    told(`event kept. invite fail: ${errText(e)}${noMail}`);
   }
-}
-
-/** a change to an event kept here */
-function saveLocal(ev: EventInput, f: EventForm) {
-  LS.set(
-    'events',
-    events().map((x) => (x.id === f.id ? { ...x, ...ev, id: x.id } : x)),
-  );
-  toast('event changed.');
-  render();
 }
 
 /** changes sent and not answered yet: one event's by its id, as saved; a whole series' by its series, each date with
@@ -423,75 +473,43 @@ function showSaving() {
   );
 }
 
-/** a change to an event in the linked calendar, or to the whole series */
-async function saveServer(ev: EventInput, tm: Times, f: EventForm, roomChanged: boolean) {
-  const upd = {
-    ...ev,
-    notes: f.loaded || f.typed?.notes ? ev.notes : undefined, // never loaded (slow or failed): the server keeps its notes
-    guests: f.typed?.guests ? ev.guests : undefined,
-    attendees: f.attendees,
-    room: roomChanged ? (f.room ?? null) : undefined,
-  };
-  const id = f.id as string,
-    whole = f.kind === 'series',
-    key = whole ? (f.series as string) : id,
-    { id: _id, attendees: _att, room: _room, ...shown } = upd, // what the week and the form show of it, as sent
+/** an event of yours changed (whole: every date of the series x is a date of), as upd gives it: what it leaves out
+ * stays, and a series' time and rule change only with start. The form's and a plan step's action: it moves no view, and
+ * a failure throws (told). Inside change() */
+export async function changeEvent(
+  x: { id: string; server?: boolean; series?: string },
+  upd: Partial<EventInput>,
+  whole = false,
+): Promise<void> {
+  if (!x.server) {
+    // kept here
+    const given = Object.fromEntries(Object.entries(upd).filter(([, v]) => v !== undefined));
+    LS.set(
+      'events',
+      events().map((e) => (e.id === x.id ? { ...e, ...given, id: e.id } : e)),
+    );
+    toast('event changed.');
+    render();
+    return;
+  }
+  const key = whole ? (x.series as string) : x.id,
+    { id: _id, attendees: _att, room: _room, repeat: _rep, ...shown } = upd, // what the week and the form show of it
     { start: _s, end: _e, allDay: _a, ...same } = shown, // what every date of a series shows the same
-    as = whole ? (whenChanged(f) ? null : same) : shown,
+    as = whole ? (upd.start === undefined ? same : null) : shown,
     mine = { as: as && Object.fromEntries(Object.entries(as).filter(([, v]) => v !== undefined)) };
   saving.set(key, mine);
   showSaving();
   render();
   try {
-    if (whole) {
-      // its time and rule only when the when text changed: a title or the like keeps the single-date changes
-      const { id: _, start, end, allDay, ...keep } = upd;
-      await B.calUpdateSeries(id, whenChanged(f) ? { ...keep, start, end, allDay, repeat: tm.repeat } : keep);
-    } else {
-      await B.calUpdate(id, upd);
-    }
+    await (whole ? B.calUpdateSeries(x.id, upd) : B.calUpdate(x.id, upd as EventInput));
     toast(whole ? 'series changed.' : 'event changed.');
   } catch (e) {
-    toast(`change fail: ${errText(e)}`, 8000);
-  }
-  if (saving.get(key) === mine) {
-    saving.delete(key); // a save again since: its own answer ends it
-  }
-  reloadCal();
-}
-
-/** a new event: into the linked calendar, which sends the invitations; else kept here, and invited by mail */
-async function saveNew(ev: EventInput & { id: string }, f: EventForm) {
-  const st = await calStatus();
-  if (st?.connected) {
-    render();
-    try {
-      const made = await B.calCreate(f.room ? { ...ev, room: f.room } : ev),
-        noMail = keepMails(made.id, f);
-      void ensureCalDay(true);
-      toast(`event in calendar.${sent(ev.guests.length)}${noMail}`);
-      return;
-    } catch (e) {
-      if (/CAL_SIGNIN_NEEDED/.test(String((e as Error).message))) {
-        change(() => {
-          S.cal.status = { connected: false, canConnect: true };
-        });
-      }
-      toast('calendar no take it. sending invite by mail.');
+    told(`change fail: ${errText(e)}`, 8000);
+  } finally {
+    if (saving.get(key) === mine) {
+      saving.delete(key); // a save again since: its own answer ends it
     }
-  }
-  LS.set('events', [...events(), ev]);
-  const noMail = keepMails(ev.id, f);
-  render();
-  try {
-    await B.invite(ev);
-    toast(
-      (ev.guests.length
-        ? `invite sent. ${ev.guests.length} ${ev.guests.length > 1 ? 'guests' : 'guest'}.`
-        : 'event made. invite in your mail.') + noMail,
-    );
-  } catch (e) {
-    toast(`event kept. invite fail: ${errText(e)}${noMail}`);
+    reloadCal();
   }
 }
 
@@ -655,30 +673,37 @@ export async function openSeries() {
 }
 
 // Delete Event; whole: Delete Series, every date of the open date's series (Edit Series' delete button too).
-export async function deleteEvent(whole = S.eventForm?.kind === 'series') {
+export function deleteEvent(whole = S.eventForm?.kind === 'series') {
   const f = S.eventForm;
   if (!f?.id || f.kind === 'theirs' || (whole && !f.series)) {
     return;
   }
   S.eventForm = null;
-  if (f.kind === 'local') {
+  return removeEvent({ id: f.id, server: f.kind !== 'local', series: f.series }, whole);
+}
+
+/** an event of yours deleted (whole: its series); guests get a cancellation. The form's and a plan step's action: it
+ * moves no view, and a failure throws (told). Inside change() */
+export async function removeEvent(x: { id: string; server?: boolean; series?: string }, whole = false) {
+  if (!x.server) {
     LS.set(
       'events',
-      events().filter((x) => x.id !== f.id),
+      events().filter((e) => e.id !== x.id),
     );
     toast('event gone.');
     return render();
   }
-  const gone = (x: CalItem) => (whole ? x.series === f.series : x.id === f.id);
-  S.cal.days = new Map([...S.cal.days].map(([k, d]) => [k, { ...d, list: (d.list || []).filter((x) => !gone(x)) }]));
+  const gone = (e: CalItem) => (whole ? e.series === x.series : e.id === x.id);
+  S.cal.days = new Map([...S.cal.days].map(([k, d]) => [k, { ...d, list: (d.list || []).filter((e) => !gone(e)) }]));
   render();
   try {
-    await (whole ? B.calDeleteSeries(f.id) : B.calDelete(f.id));
+    await (whole ? B.calDeleteSeries(x.id) : B.calDelete(x.id));
     toast(whole ? 'series gone.' : 'event gone.');
   } catch (e) {
-    toast(`delete fail: ${errText(e)}`, 8000);
+    told(`delete fail: ${errText(e)}`, 8000);
+  } finally {
+    reloadCal();
   }
-  reloadCal();
 }
 
 export const deleteEventSeries = () => deleteEvent(true);
@@ -695,27 +720,35 @@ function reloadCal() {
 
 const SAID: Record<Answer, string> = { yes: 'going.', maybe: 'maybe.', no: 'not going.' };
 
-export async function answerEvent(ans: Answer) {
+/** the open meeting of someone else's answered */
+export function answerEvent(ans: Answer) {
   const f = S.eventForm;
   if (f?.kind !== 'theirs') {
     return;
   }
   const before = f.said;
   f.said = ans; // the buttons follow it
+  return rsvpEvent({ id: f.id as string, title: f.title }, ans).catch(() =>
+    change(() => {
+      f.said = before;
+    }),
+  );
+}
+
+/** someone else's meeting answered; its organizer is told. The form's and a plan step's action: it moves no view, and a
+ * failure throws (told) */
+export async function rsvpEvent(x: { id: string; title: string }, ans: Answer) {
   toast('telling…');
   try {
     await B.rsvp(
-      S.account && S.account.provider === 'google' ? { gid: f.id, title: f.title } : { ews: f.id, title: f.title },
+      S.account && S.account.provider === 'google' ? { gid: x.id, title: x.title } : { ews: x.id, title: x.title },
       ans,
       S.account?.name || '',
     );
     toast(`${SAID[ans]} organizer told.`);
     reloadCal();
   } catch (e) {
-    change(() => {
-      f.said = before;
-    });
-    toast(rsvpFail(e), 8000);
+    told(rsvpFail(e), 8000);
   }
 }
 

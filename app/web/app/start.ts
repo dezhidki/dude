@@ -304,11 +304,14 @@ export function start() {
   // The app quits (or the page reloads): a send waiting out its undo stops, and what the server may lack is kept for the
   // next start. Only when the page really goes: a navigation the app stops never gets here
   addEventListener('pagehide', () => keepForLater('quit'));
-  // localStorage full (a big send's journal can fill it for a while): what you did isn't kept, and says so
+  // localStorage full (a big send's journal can fill it for a while): what you did isn't kept, and says so. A failure
+  // its toast told (core.ts told) needs nothing more
   const full = (e: Event, x: unknown) => {
     if ((x as Error)?.name === 'QuotaExceededError') {
       e.preventDefault();
       toast('storage full. not done.');
+    } else if ((x as { told?: boolean })?.told) {
+      e.preventDefault();
     }
   };
   addEventListener('error', (e) => full(e, e.error));

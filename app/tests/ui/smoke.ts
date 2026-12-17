@@ -2211,6 +2211,13 @@ const STEPS: [string, string, string?, number?][] = [
     undefined,
     0,
   ],
+  // the day pane on tomorrow, as a user puts it: the plan steps below make their events there, and a step moves no
+  // view (TQ1)
+  ['cmd event day', `__press('jump-to-date')`, '.cmd input', 300],
+  [
+    'cmd event day pick',
+    `__type('.cmd input', 'tomorrow'); __key('Enter'); return __until(() => __S.pane === 'calendar' && !!__S.cal.days.get(__day(1))?.list, 3000)`,
+  ],
   // event commands: made, changed and deleted without the form; from a thread, no guests unless given
   [
     'cmd event',
@@ -2233,13 +2240,13 @@ const STEPS: [string, string, string?, number?][] = [
   ['cmd event rsvp', `return __run('rsvp-event-yes', { target: 'cm' })`, undefined, 400],
   [
     'cmd event rsvp pick',
-    `if (!__toast().startsWith('going.')) throw new Error('toast: ' + __toast()); return __cmd('RSVP Event: Maybe')`,
+    `if (!__toast().startsWith('going.')) throw new Error('toast: ' + __toast()); if (__S.eventForm) throw new Error('a form opened'); __ev_click('Thesis chapter 3'); return __until(() => __S.eventForm?.id === 'cm', 3000).then(() => __cmd('RSVP Event: Maybe'))`,
     undefined,
     400,
   ],
   [
     'cmd event delete',
-    `if (!__toast().startsWith('maybe.')) throw new Error('toast: ' + __toast()); return __run('delete-event', { target: __ev })`,
+    `if (!__toast().startsWith('maybe.')) throw new Error('toast: ' + __toast()); document.activeElement?.blur(); __key('Escape'); if (__S.eventForm) throw new Error('form stays'); return __run('delete-event', { target: __ev })`,
     undefined,
     400,
   ],
@@ -2347,7 +2354,7 @@ const STEPS: [string, string, string?, number?][] = [
   // refused before anything is made; with repeat and only start, Edit Series keeps the series' length
   [
     'cmd series hour',
-    `const one = [...__S.cal.days.values()].flatMap((d) => d.list || []).find((x) => !x.series); if (!one) throw new Error('no event shown'); return __fails('delete-series', { target: one.id }, 'not a series.').then(() => __fails('create-event', { title: 'x', start: __day(1), end: __day(2), repeat: { every: 'week' } }, 'series of long events no go.')).then(() => __fails('create-event', { title: 'x', start: __day(1) + 'T10:00', repeat: { every: 'day', until: __day(0) } }, 'every? “every tue 13.30 until feb 2”')).then(() => __fails('create-event', { title: 'x', start: __day(1) + 'T10:00', repeat: { every: 'day', until: __day(3), count: 2 } }, 'until or times. not both.')).then(() => __run('create-event', { title: 'Cmd hour', start: __day(1) + 'T10:00', end: __day(1) + 'T11:00', repeat: { every: 'week', count: 2 } }))`,
+    `const one = [...__S.cal.days.values()].flatMap((d) => d.list || []).find((x) => !x.series); if (!one) throw new Error('no event shown'); return __fails('delete-series', { target: one.id }, 'not a series.').then(() => __fails('create-event', { title: 'x', start: __day(1) + 'T10:00', repeat: { every: 'day', until: __day(0) } }, 'repeat: no date fits.')).then(() => __fails('create-event', { title: 'x', start: __day(1) + 'T10:00', repeat: { every: 'day', until: __day(3), count: 2 } }, 'until or times. not both.')).then(() => __run('create-event', { title: 'Cmd hour', start: __day(1) + 'T10:00', end: __day(1) + 'T11:00', repeat: { every: 'week', count: 2 } }))`,
     undefined,
     400,
   ],
@@ -2360,6 +2367,48 @@ const STEPS: [string, string, string?, number?][] = [
   [
     'cmd series hour kept',
     `const u = window.__seriesUpdate; if (u?.end - u?.start !== 3600e3 || u.repeat?.count !== 2 || __toast() !== 'series changed.') throw new Error('sent: ' + JSON.stringify(u)); return __run('delete-series', { target: __evId('Cmd hour') })`,
+    undefined,
+    400,
+  ],
+  // TQ1: a plan step's event or todo moves no view and keeps the form open as typed
+  ['cmd quiet form', `document.activeElement?.blur(); __key('d')`, '[data-todo="title"]', 300],
+  [
+    'cmd quiet',
+    `__type('[data-todo="title"]', 'Typing todo'); window.__v = { pane: __S.pane, day: __S.calDay }; const t = JSON.parse(localStorage.getItem('dude:todos')).find((x) => !x.done); if (!t) throw new Error('no todo'); return __run('create-event', { title: 'Cmd quiet', start: __day(1) + 'T06:00', end: __day(1) + 'T06:30' }).then(() => __run('edit-todo', { target: t.id, notes: 'quiet.' })).then(() => { if (__val('[data-todo="title"]') !== 'Typing todo' || __S.pane !== __v.pane || __S.calDay !== __v.day) throw new Error('view moved: ' + __val('[data-todo="title"]') + ' ' + __S.pane + ' ' + new Date(__S.calDay)); if (__todo(t.id).notes !== 'quiet.') throw new Error('todo not changed'); })`,
+    undefined,
+    0,
+  ],
+  ['cmd quiet close', `__click('[data-a="close-todo"]')`, undefined, 300],
+  // item 1: a calendar write the server refuses fails the step, in its toast's words
+  [
+    'cmd cal fails',
+    `const D = __demo, no = (m) => async () => { throw new Error(m); }; window.__was = { u: D.calUpdate, us: D.calUpdateSeries, d: D.calDelete, r: D.rsvp, c: D.calCreate }; Object.assign(D, { calUpdate: no('boom'), calDelete: no('boom'), calCreate: no('boom'), rsvp: no('boom'), calUpdateSeries: no('boom') }); const q = __evId('Cmd quiet'); if (!q) throw new Error('no event shown'); return __fails('edit-event', { target: q, title: 'x' }, 'change fail: boom').then(() => __until(() => __evId('Cmd quiet'), 3000)).then((id) => __fails('delete-event', { target: id }, 'delete fail: boom')).then(() => __fails('create-event', { title: 'x', start: __day(1) + 'T12:00', end: __day(1) + 'T13:00', repeat: { every: 'day', count: 2 } }, 'series fail: boom')).then(() => __fails('rsvp-event-yes', { target: 'cm' }, 'rsvp fail: boom')).finally(() => Object.assign(D, { calUpdate: __was.u, calUpdateSeries: __was.us, calDelete: __was.d, rsvp: __was.r, calCreate: __was.c }))`,
+    undefined,
+    400,
+  ],
+  // TQ2: a plan step's series with a date left out and one moved, a yearly one, and one of two-day events
+  [
+    'cmd series skip',
+    `return __until(() => __evId('Cmd quiet'), 3000).then(() => __run('delete-event', { target: __evId('Cmd quiet') })).then(() => __run('create-event', { title: 'Cmd skip', start: __day(1) + 'T07:00', end: __day(1) + 'T07:30', repeat: { every: 'day', count: 3, skip: [__day(2)], move: [__day(3) + ' > ' + __day(3) + 'T09:00'] } }))`,
+    undefined,
+    400,
+  ],
+  [
+    'cmd series skip made',
+    `if (__toast() !== 'series in calendar. 2 times.') throw new Error('toast: ' + __toast()); return __until(() => __evId('Cmd skip'), 3000).then((id) => __B.calSeries(id)).then((d) => { const r = d?.series.repeat; if (r?.skip?.length !== 1 || r.move?.[0]?.start !== new Date(__day(3) + 'T09:00').getTime()) throw new Error('rule: ' + JSON.stringify(r)); return __run('delete-series', { target: __evId('Cmd skip') }); }).then(() => __run('create-event', { title: 'Cmd year', start: __day(1), end: __day(2), allDay: true, repeat: { every: 'year', count: 2 } }))`,
+    undefined,
+    400,
+  ],
+  // T2: Edit Series on a rule no "every …" says (yearly) fails the step when the calendar says no
+  [
+    'cmd series year made',
+    `if (__toast() !== 'series in calendar. 2 times.') throw new Error('toast: ' + __toast()); const D = __demo, us = D.calUpdateSeries; D.calUpdateSeries = async () => { throw new Error('series skip or move on change: not yet.'); }; return __until(() => __evId('Cmd year'), 3000).then((id) => __fails('edit-series', { target: id, title: 'Cmd year.' }, 'change fail: series skip or move on change: not yet.').then(() => id)).finally(() => { D.calUpdateSeries = us; }).then((id) => __run('delete-series', { target: id })).then(() => __run('create-event', { title: 'Cmd long', start: __day(1), end: __day(3), allDay: true, repeat: { every: 'week', count: 2 } }))`,
+    undefined,
+    400,
+  ],
+  [
+    'cmd series long made',
+    `if (__toast() !== 'series in calendar. 2 times.') throw new Error('toast: ' + __toast()); return __until(() => __evId('Cmd long'), 3000).then((id) => __run('delete-series', { target: id }))`,
     undefined,
     400,
   ],
@@ -3187,10 +3236,11 @@ const STEPS: [string, string, string?, number?][] = [
     '.row',
     0,
   ],
-  // a calendar change that fails because the calendar's login is gone says so, and the mail's login bar stays away
+  // a calendar change that fails because the calendar's login is gone says so, and the mail's login bar stays away. The
+  // day pane goes to tomorrow first: a plan step's event moves no view (TQ1), so its day is loaded only if shown
   [
     'cal login',
-    `return Promise.resolve(__run('create-event', { title: 'Cal L', start: __day(2) + 'T10:00', end: __day(2) + 'T11:00' })).then(() => __until(() => __evId('Cal L'))).then((id) => { window.__calDel = __B.calDelete; __B.calDelete = () => Promise.reject(new Error('CAL_SIGNIN_NEEDED Token has been expired or revoked.')); return Promise.resolve(__run('delete-event', { target: id })); }).then(() => __until(() => __toast().startsWith('delete fail'), 2000).catch(() => { throw new Error('toast: ' + __toast() + (document.querySelector('.authbar') ? '; the mail login bar is up' : '')); })).then(() => { __B.calDelete = __calDel; if (__toast() !== 'delete fail: calendar sign-in gone. connect again.') throw new Error('toast: ' + __toast()); if (document.querySelector('.authbar')) throw new Error('the mail login bar is up'); })`,
+    `__press('jump-to-date'); return __until(() => document.querySelector('.cmd input')).then(() => { __type('.cmd input', 'tomorrow'); __key('Enter'); return __until(() => !!__S.cal.days.get(__day(1))?.list, 3000); }).then(() => __run('create-event', { title: 'Cal L', start: __day(1) + 'T10:00', end: __day(1) + 'T11:00' })).then(() => __until(() => __evId('Cal L'))).then((id) => { window.__calDel = __B.calDelete; __B.calDelete = () => Promise.reject(new Error('CAL_SIGNIN_NEEDED Token has been expired or revoked.')); return __fails('delete-event', { target: id }, 'delete fail: calendar sign-in gone. connect again.'); }).then(() => __until(() => __toast().startsWith('delete fail'), 2000).catch(() => { throw new Error('toast: ' + __toast() + (document.querySelector('.authbar') ? '; the mail login bar is up' : '')); })).then(() => { __B.calDelete = __calDel; if (__toast() !== 'delete fail: calendar sign-in gone. connect again.') throw new Error('toast: ' + __toast()); if (document.querySelector('.authbar')) throw new Error('the mail login bar is up'); })`,
     undefined,
     0,
   ],

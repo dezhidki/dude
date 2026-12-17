@@ -223,24 +223,16 @@ export function saveTodo() {
   }
   const d = snapshot(f),
     id = d.id ?? `t${Date.now()}`,
-    old = todos().find((x) => x.id === id),
-    t: Todo = {
+    t = putTodo({
       id,
       title: d.title.trim(),
       day: w.day,
-      done: !!old?.done,
+      done: !!todos().find((x) => x.id === id)?.done,
       labels: d.labels,
       mails: d.mails,
       tasks: d.tasks,
       notes: d.notes,
-    };
-  // the same day keeps its place; another day gets it at the end, as a move does
-  setTodos(old?.day === t.day ? todos().map((x) => (x.id === id ? t : x)) : [...todos().filter((x) => x.id !== id), t]);
-  const known = labels(),
-    all = t.labels.reduce(addLabel, known);
-  if (all !== known) {
-    LS.set('todo:labels', all); // a plan step's new labels; the form keeps its own as it takes them
-  }
+    });
   if (!shown(t)) {
     S.boardFilter = null; // it lost the filter's label: show it
   }
@@ -248,12 +240,27 @@ export function saveTodo() {
   S.todoFresh = id;
   S.todoSel = id;
   S.boardDay = t.day;
+}
+
+/** a todo kept, new or changed, with its new labels: the form's and a plan step's action. It moves no view */
+export function putTodo(t: Todo): Todo {
+  const old = todos().find((x) => x.id === t.id);
+  // the same day keeps its place; another day gets it at the end, as a move does
+  setTodos(
+    old?.day === t.day ? todos().map((x) => (x.id === t.id ? t : x)) : [...todos().filter((x) => x.id !== t.id), t],
+  );
+  const known = labels(),
+    all = t.labels.reduce(addLabel, known);
+  if (all !== known) {
+    LS.set('todo:labels', all); // a plan step's new labels; the form keeps its own as it takes them
+  }
   const word = dayWord(t.day, new Date(now()));
   if (old) {
     toast(t.day !== old.day ? `saved. moved to ${word}.` : 'saved.');
   } else {
     toast(S.screen === 'board' ? `todo on ${word}.` : [`todo on ${word}. `, '3', ' board']);
   }
+  return t;
 }
 
 // ---------- todos and mail ----------

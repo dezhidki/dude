@@ -7,6 +7,7 @@ import {
   num,
   obj,
   oneOf,
+  REPEAT,
   ref,
   repeatOf,
   schema,
@@ -136,3 +137,34 @@ assert.throws(() => repeatOf({ every: 'day', count: 0 }), { message: 'repeat.cou
 assert.throws(() => repeatOf({ every: 'month', monthDay: 32 }), { message: 'repeat.monthDay: 1 to 31.' });
 assert.throws(() => repeatOf({ every: 'month', nth: 5, nthDay: 'fri' }), { message: 'repeat.nth: 1, 2, 3, 4 or -1.' });
 assert.throws(() => repeatOf({ every: 'month', nth: 2 }), { message: 'need repeat.nthDay.' });
+// TQ1/TQ2: a plan step's series as the calendars keep it: yearly, and with dates left out or moved (to the first
+// date's length). Each takes its rule as is: no "every …" text between
+assert.strictEqual(valuesError(schema({ repeat: REPEAT }), { repeat: { every: 'year' } }), null);
+assert.deepStrictEqual(repeatOf({ every: 'year', count: 3 }), { every: 'year', interval: 1, count: 3 });
+const first = { start: at('2027-02-02T09:00'), end: at('2027-02-02T09:30'), allDay: false };
+assert.deepStrictEqual(
+  repeatOf({ every: 'week', count: 4, skip: ['2027-02-09'], move: ['2027-02-16 > 2027-02-17T10:00'] }, first),
+  {
+    every: 'week',
+    interval: 1,
+    count: 4,
+    skip: [at('2027-02-09T00:00')],
+    move: [{ date: at('2027-02-16T00:00'), start: at('2027-02-17T10:00'), end: at('2027-02-17T10:30') }],
+  },
+);
+// an all-day move keeps its days
+assert.deepStrictEqual(
+  repeatOf(
+    { every: 'week', move: ['2027-02-09 > 2027-02-10'] },
+    { start: at('2027-02-02T00:00'), end: at('2027-02-04T00:00'), allDay: true },
+  ).move,
+  [{ date: at('2027-02-09T00:00'), start: at('2027-02-10T00:00'), end: at('2027-02-12T00:00') }],
+);
+assert.throws(() => repeatOf({ every: 'week', move: ['2027-02-09'] }, first), {
+  message: 'repeat.move? “2027-02-09”.',
+});
+assert.throws(() => repeatOf({ every: 'week', skip: ['feb 9'] }, first), { message: 'time? “feb 9”.' });
+// until and count both: the form's words
+assert.throws(() => repeatOf({ every: 'day', until: '2027-02-09', count: 2 }), {
+  message: 'until or times. not both.',
+});
