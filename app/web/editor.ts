@@ -10,6 +10,7 @@ import {
   insertNewline,
   isolateHistory,
   standardKeymap,
+  undo,
 } from '@codemirror/commands';
 import {
   deleteMarkupBackward,
@@ -28,6 +29,7 @@ import {
   RangeSetBuilder,
   type StateCommand,
   StateEffect,
+  type Text,
 } from '@codemirror/state';
 import {
   type Command,
@@ -184,40 +186,35 @@ const workerLooks = ViewPlugin.fromClass(
 );
 
 // A URL pasted over a selection makes a link wherever @codemirror/lang-markdown's pasteURLAsLink would: the looks worker
-// reads the full parse. Its answer comes a moment later; with none, or with the box changed meanwhile, the URL goes in
-// as the box's own paste puts it (replay).
-let replay = false;
+// reads the full parse. The box pastes it at once, so a send right after has it; the worker's answer then turns it into
+// a link if nothing changed meanwhile, as one step for Z with the paste.
 const pasteLink = EditorView.domEventHandlers({
   paste(e, v) {
     const sel = v.state.selection.main,
       doc = v.state.doc,
       text = e.clipboardData?.getData('text/plain') ?? '';
-    if (replay || sel.empty || !/^(https?:\/\/|mailto:|xmpp:|www\.)/.test(text)) {
+    if (sel.empty || !/^(https?:\/\/|mailto:|xmpp:|www\.)/.test(text)) {
       return false;
     }
-    void linkable(doc.toString(), sel.from, sel.to).then((ok) => {
-      if (!v.dom.isConnected) {
-        return;
-      }
-      if (ok && v.state.doc === doc && v.state.selection.main.eq(sel)) {
-        const url = text.startsWith('www.') ? `https://${text}` : text;
-        v.dispatch({
-          changes: [
-            { from: sel.from, insert: '[' },
-            { from: sel.to, insert: `](${url})` },
-          ],
-          userEvent: 'input.paste',
-          scrollIntoView: true,
-        });
-        return;
-      }
-      const dt = new DataTransfer();
-      dt.setData('text/plain', text);
-      replay = true;
-      v.contentDOM.dispatchEvent(new ClipboardEvent('paste', { clipboardData: dt, bubbles: true, cancelable: true }));
-      replay = false;
+    let pasted: Text | undefined;
+    queueMicrotask(() => {
+      pasted = v.state.doc; // after the box's own paste, which runs once this returns
     });
-    return true;
+    void linkable(doc.toString(), sel.from, sel.to).then((ok) => {
+      if (!ok || !v.dom.isConnected || !pasted || pasted === doc || v.state.doc !== pasted || !undo(v)) {
+        return;
+      }
+      const url = text.startsWith('www.') ? `https://${text}` : text;
+      v.dispatch({
+        changes: [
+          { from: sel.from, insert: '[' },
+          { from: sel.to, insert: `](${url})` },
+        ],
+        userEvent: 'input.paste',
+        scrollIntoView: true,
+      });
+    });
+    return false;
   },
 });
 

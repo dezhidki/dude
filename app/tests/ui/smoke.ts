@@ -149,6 +149,10 @@ const STEPS: [string, string, string?, number?][] = [
     `return __until(() => __val('[data-c="text"]') === 'see [docs](https://a.fi)', 2000).catch(() => { throw new Error('paste gave ' + __val('[data-c="text"]')); })`,
   ],
   [
+    'paste link undo',
+    `__key('z', { ctrlKey: true }); if (__val('[data-c="text"]') !== 'see docs') throw new Error('undo gave ' + __val('[data-c="text"]'))`,
+  ],
+  [
     'paste plain',
     `__type('[data-c="text"]', 'see '); const t = document.querySelector('[data-c="text"]'); __ed(t).view.dispatch({ selection: { anchor: 4 } }); const dt = new DataTransfer(); dt.setData('text/plain', 'https://a.fi'); t.dispatchEvent(new ClipboardEvent('paste', { clipboardData: dt, bubbles: true, cancelable: true }))`,
   ],
@@ -188,6 +192,13 @@ const STEPS: [string, string, string?, number?][] = [
   [
     'editor sends html',
     `if (!window.__lastSent?.html.includes('<i>c</i>')) throw new Error('sent html ' + JSON.stringify(window.__lastSent?.html.slice(0, 120)))`,
+  ],
+  // AL5: a URL pasted over a selection and sent at once goes with the mail: the box pastes it at once, and the link
+  // comes after
+  ['paste send compose', `__key('c')`, '[data-c="to"]', 300],
+  [
+    'paste send',
+    `__type('[data-c="to"]', 'a@b.c'); __type('[data-c="text"]', 'see docs'); const t = document.querySelector('[data-c="text"]'); __ed(t).view.dispatch({ selection: { anchor: 4, head: 8 } }); const dt = new DataTransfer(); dt.setData('text/plain', 'https://a.fi'); t.dispatchEvent(new ClipboardEvent('paste', { clipboardData: dt, bubbles: true, cancelable: true })); const was = window.__lastSent; t.focus(); __key('Enter', { ctrlKey: true }); return __until(() => window.__lastSent !== was, 5000).then(() => { if (!window.__lastSent.text.startsWith('see https://a.fi')) throw new Error('sent ' + JSON.stringify(window.__lastSent.text)); })`,
   ],
   // code whose parse takes seconds (it froze the window): the worker is stopped 1 s after the send asked, and the mail
   // goes then, as plain text
