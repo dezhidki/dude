@@ -52,18 +52,26 @@ import { SET } from './settings.tsx';
 import { forgetPolls } from './start.ts';
 import { refetchSent } from './thread.ts';
 
-// Send and Send Later: no one to send to, or files still coming, says so instead.
-function notReady(c: Composer) {
+/** why c can't go out now (later: at a set time), or '': the send keys' toast, and a plan step's refusal */
+export function sendRefusal(c: Composer, later = false): string {
   if (!c.to.trim()) {
-    toast('need who.');
-    focusComposer('to');
-    return true;
+    return 'need who.';
   }
   if (filesLoading(c)) {
-    toast('files still coming. wait.');
-    return true;
+    return 'files still coming. wait.';
   }
-  return false;
+  return later && c.files?.length ? 'files + later no work. send now.' : '';
+}
+
+function notReady(c: Composer, later?: boolean) {
+  const no = sendRefusal(c, later);
+  if (no) {
+    toast(no);
+    if (!c.to.trim()) {
+      focusComposer('to');
+    }
+  }
+  return !!no;
 }
 
 export function sendComposer(done?: boolean) {
@@ -463,11 +471,7 @@ export const setScheduled = (list: Scheduled[]) => LS.set(schedKey(), list);
 
 export function sendLater(at: number) {
   const c = S.composer;
-  if (!c || notReady(c)) {
-    return;
-  }
-  if ((c.files || []).length) {
-    toast('files + later no work. send now.');
+  if (!c || notReady(c, true)) {
     return;
   }
   const out = outgoing(c),

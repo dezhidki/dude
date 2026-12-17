@@ -19,6 +19,7 @@ import {
   formFor,
   goCal,
   invIdx,
+  inviteRefusal,
   invOf,
   noEnd,
   openEvent,
@@ -38,7 +39,7 @@ import { render } from '../render.tsx';
 import { SET, setSetting } from '../settings.tsx';
 import { evOf, isEvDone, pickEvent, toggleEvDone, weekPick } from '../todo.ts';
 import { isAllDay } from '../week.tsx';
-import { table, takes } from './command.ts';
+import { refuse, table, takes } from './command.ts';
 import { addrs } from './compose.ts';
 import { msgIndex } from './mail.ts';
 import { DONE } from './todo.ts';
@@ -393,9 +394,7 @@ export const CALENDAR = table([
         if (!inv) {
           throw new Error('no invite in that mail.');
         }
-        if (inv.cancelled) {
-          throw new Error('event cancelled. nothing to answer.'); // answerInvite's toast, as a refusal
-        }
+        refuse(inviteRefusal(inv));
         return answerInvite(i, x);
       },
     }),

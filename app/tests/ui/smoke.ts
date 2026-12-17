@@ -2052,6 +2052,13 @@ const STEPS: [string, string, string?, number?][] = [
     '.row',
     300,
   ],
+  // a cancelled invitation refuses a plan step's answer in the words its button says (another uid: the copy read
+  // before shows first, and the server's then replaces it)
+  [
+    'cmd rsvp cancelled',
+    `const D = __demo; window.__was = { thread: D.thread }; D.thread = async (t, o) => (await __was.thread.call(D, t, o)).map((m) => (m.invite ? { ...m, uid: m.uid + 1e6, invite: { ...m.invite, cancelled: true } } : m)); [...document.querySelectorAll('.row')].find((r) => r.textContent.includes('Invitation: Research seminar')).click(); return __until(() => __S.msgs.some((m) => m.invite?.cancelled), 2000).then(() => __fails('rsvp-yes', { target: __S.msgs.find((m) => m.invite).id }, 'event cancelled. nothing to rsvp.')).finally(() => { D.thread = __was.thread; })`,
+  ],
+  ['cmd rsvp cancelled out', `__key('Escape')`, '.row', 300],
   ['cmd files inbox', `__key('g'); __key('i')`, '.row', 400],
   // a file card opens on Enter, as a button does: not a reply to all
   [

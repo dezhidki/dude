@@ -6,11 +6,12 @@ import { splitList } from '../../reply.ts';
 import { targets } from '../actions.ts';
 import {
   attachFiles,
+  bccRefusal,
   composeNew,
   discardComposer,
-  filesLoading,
   focusComposer,
   openWhen,
+  rtaRefusal,
   scheduleDraftSave,
   showBcc,
   showCc,
@@ -20,11 +21,11 @@ import {
 import { addrList, type Composer, type Conv, firstOf, MOD, S, toast } from '../core.ts';
 import { openCmd } from '../layer.tsx';
 import { render } from '../render.tsx';
-import { sendComposer, sendLater } from '../send.ts';
+import { sendComposer, sendLater, sendRefusal } from '../send.ts';
 import { SET, setSetting, sigBlock } from '../settings.tsx';
 import { snippetPick } from '../snippets.ts';
 import { focusedMsg, lastRealIndex } from '../thread.ts';
-import { table, takes } from './command.ts';
+import { refuse, table, takes } from './command.ts';
 import { anyThread, future, msgIndex, needOpen, OPEN } from './mail.ts';
 
 /** a list input as the composer writes it */
@@ -36,18 +37,6 @@ function needComposer(): Composer {
     throw new Error('no draft open.');
   }
   return S.composer;
-}
-
-/** the mail being written, ready to go out now: someone to send to, and its files all in */
-function needWho(): Composer {
-  const c = needComposer();
-  if (!c.to.trim()) {
-    throw new Error('need who.');
-  }
-  if (filesLoading(c)) {
-    throw new Error('files still coming. wait.');
-  }
-  return c;
 }
 
 /** one field of the mail being written, as typed there: the box shows it, and the draft saves a moment later */
@@ -186,9 +175,7 @@ export const COMPOSE = table([
     inputs: schema({ at: time('when it goes out') }, ['at']),
     run: () => openWhen('later'),
     apply: (v) => {
-      if (needWho().files?.length) {
-        throw new Error('files + later no work. send now.');
-      }
+      refuse(sendRefusal(needComposer(), true));
       return sendLater(future(v.at));
     },
   }),
@@ -203,7 +190,7 @@ export const COMPOSE = table([
     inputs: schema({}), // the open draft
     run: () => sendComposer(),
     apply: () => {
-      needWho();
+      refuse(sendRefusal(needComposer()));
       return sendComposer();
     },
   }),
@@ -273,7 +260,7 @@ export const COMPOSE = table([
     inputs: schema({}), // the open draft
     run: () => sendComposer(true),
     apply: () => {
-      needWho();
+      refuse(sendRefusal(needComposer()));
       return sendComposer(true);
     },
   }),
@@ -314,8 +301,8 @@ export const COMPOSE = table([
     run: () => toggleRta(),
     apply: (v) => {
       const c = needComposer();
-      if (v.on && !c.rta && c.bcc?.trim()) {
-        throw new Error('rta no go with bcc. empty bcc first.');
+      if (v.on) {
+        refuse(rtaRefusal(c));
       }
       return !!c.rta === v.on ? undefined : toggleRta();
     },
@@ -340,8 +327,8 @@ export const COMPOSE = table([
     run: () => showBcc(),
     apply: (v) => {
       const bcc = addrs(v.bcc);
-      if (bcc && needComposer().rta) {
-        throw new Error('bcc no go with rta. rta off first.');
+      if (bcc) {
+        refuse(bccRefusal(needComposer()));
       }
       return setField('bcc', bcc);
     },

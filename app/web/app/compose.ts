@@ -515,12 +515,19 @@ export function showCc() {
   focusComposer('cc');
 }
 
+/** why c's replies can't go to everyone (a bcc would show), or '' */
+export const rtaRefusal = (c: Composer) =>
+  !c.rta && (c.bcc || '').trim() ? 'rta no go with bcc. empty bcc first.' : '';
+/** why c can't take a bcc (replies go to everyone), or '' */
+export const bccRefusal = (c: Composer) => (c.rta ? 'bcc no go with rta. rta off first.' : '');
+
 export function showBcc() {
   if (!S.composer) {
     return;
   }
-  if (S.composer.rta) {
-    toast('bcc no go with rta. rta off first.');
+  const no = bccRefusal(S.composer);
+  if (no) {
+    toast(no);
     return;
   }
   S.composer.showBcc = true;
@@ -532,8 +539,9 @@ export function toggleRta() {
   if (!S.composer) {
     return;
   }
-  if (!S.composer.rta && (S.composer.bcc || '').trim()) {
-    toast('rta no go with bcc. empty bcc first.');
+  const no = rtaRefusal(S.composer);
+  if (no) {
+    toast(no);
     return;
   }
   S.composer.rta = !S.composer.rta;

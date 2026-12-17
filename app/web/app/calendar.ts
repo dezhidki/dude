@@ -939,6 +939,9 @@ export function readInvites() {
   });
 }
 
+/** why an invitation can't be answered, or '' */
+export const inviteRefusal = (v: Invite) => (v.cancelled ? 'event cancelled. nothing to rsvp.' : '');
+
 export async function answerInvite(i: number, ans: Answer) {
   // the button's message, or (if the conversation was reloaded meanwhile) the newest invitation in it
   let m = S.msgs[i];
@@ -950,8 +953,9 @@ export async function answerInvite(i: number, ans: Answer) {
   if (!v) {
     return toast('no invite here.');
   }
-  if (v.cancelled) {
-    return toast('event cancelled. nothing to rsvp.');
+  const no = inviteRefusal(v);
+  if (no) {
+    return toast(no);
   }
   if (v.pending) {
     // an Outlook invite still being read: read it now
