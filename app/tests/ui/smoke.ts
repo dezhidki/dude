@@ -2183,13 +2183,19 @@ const STEPS: [string, string, string?, number?][] = [
     undefined,
     0,
   ],
-  // writing commands: the text goes in the box; a reply open already keeps its words
+  // writing commands: the text goes in the box; a reply open already keeps its words, and takes a step's only when
+  // it is that reply: its mode, to the mail asked (item 3)
   ['cmd reply', `return __run('reply-all', { text: 'Looks good.' })`, '[data-c="text"]', 300],
   [
     'cmd reply leave',
     `if (!__val('[data-c="text"]').startsWith('Looks good.')) throw new Error('reply: ' + __val('[data-c="text"]')); document.querySelector('[data-c="text"]').focus(); __key('Escape')`,
   ],
-  ['cmd reply again', `return __run('reply', { text: 'One more thing.' })`, undefined, 300],
+  [
+    'cmd reply again',
+    `const c = __S.composer, other = __S.msgs.find((m) => !m.draft && m.messageId !== c?.inReplyTo); if (c?.mode !== 'replyall' || !other) throw new Error('no reply all open, or one mail'); return __fails('reply', { text: 'x' }, 'reply draft here already. send or discard it first.').then(() => __fails('reply-all', { text: 'x', target: other.id }, 'reply draft here already. send or discard it first.')).then(() => { if (!__S.composer?.text.startsWith('Looks good.')) throw new Error('the reply changed: ' + __S.composer?.text); return __run('reply-all', { text: 'One more thing.' }); })`,
+    undefined,
+    300,
+  ],
   [
     'cmd reply kept',
     `const v = __val('[data-c="text"]'); if (!v.startsWith('One more thing.\\n\\nLooks good.')) throw new Error('draft lost: ' + v); __run('replies-to-all', { on: true }); return __fails('change-bcc', { bcc: ['x@z.fi'] }, 'bcc no go with rta. rta off first.')`,
