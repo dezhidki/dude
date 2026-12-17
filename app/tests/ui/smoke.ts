@@ -196,6 +196,14 @@ const STEPS: [string, string, string?, number?][] = [
     'slow code send',
     `__type('[data-c="to"]', 'a@b.c'); __type('[data-c="text"]', '\`\`\`js\\n' + '(*'.repeat(40000) + '\\n\`\`\`'); const set = localStorage.getItem('dude:settings'); localStorage.setItem('dude:settings', JSON.stringify({ ...JSON.parse(set), undoSeconds: 0 })); const was = window.__lastSent, t0 = Date.now(); __run('send'); localStorage.setItem('dude:settings', set); return __until(() => window.__lastSent !== was, 3000).then(() => { const ms = Date.now() - t0, m = window.__lastSent; if (ms > 2000 || m.html !== '' || !m.text.startsWith('\`\`\`js')) throw new Error(ms + ' ms, html ' + m.html.length + ', text ' + JSON.stringify(m.text.slice(0, 9))); })`,
   ],
+  // AL2: a box whose text the worker gave up on asks again only once it is shorter: each such job holds about 2 GB for
+  // its second, and a few back to back crashed the window
+  ['dead box compose', `__key('c')`, '[data-c="to"]', 300],
+  [
+    'dead box',
+    `const P = Worker.prototype.postMessage, v = __ed(document.querySelector('[data-c="text"]')).view, wait = (ms) => new Promise((r) => setTimeout(r, ms)); window.__asks = 0; Worker.prototype.postMessage = function (m) { if (m?.ask?.marks != null) __asks++; return P.call(this, m); }; __type('[data-c="text"]', '\`\`\`js\\n' + '(*'.repeat(40000) + '\\n\`\`\`'); return wait(1500).then(() => { __asks = 0; v.dispatch({ changes: { from: v.state.doc.length, insert: 'x' } }); return wait(300); }).then(() => { if (__asks) throw new Error('asked again at its size: ' + __asks); v.dispatch({ changes: { from: 0, to: v.state.doc.length, insert: 'short' } }); return __until(() => __asks > 0, 1000).catch(() => { throw new Error('not asked once shorter'); }); }).finally(() => { Worker.prototype.postMessage = P; })`,
+  ],
+  ['dead box discard', `__key('D', { ctrlKey: true, shiftKey: true })`, undefined, 300],
   // a forward in place of a reply: the box starts afresh, and undo never brings back the reply's text
   ['editor swap reply', `__key('r')`, '[data-c="text"]', 300],
   ['editor swap type', `__type('[data-c="text"]', 'old text'); __key('Escape')`],
