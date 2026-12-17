@@ -134,7 +134,9 @@ export function groupAcross(rows: (Item & { folder: string })[], rank: (folder: 
       const newest = ms.reduce((a, m) => (m.date > a.date ? m : a));
       const uids = ms.filter((m) => m.folder === folder).map((m) => m.uid);
       const atts: FileInfo[] = [];
-      for (const x of ms.flatMap((m) => (m.atts || []).map((a) => ({ ...a, folder: m.folder })))) {
+      for (const x of ms.flatMap((m) =>
+        (m.atts || []).map((a) => ({ ...a, folder: m.folder, messageId: m.messageId })),
+      )) {
         if (!atts.some((y) => y.name === x.name)) {
           atts.push(x);
         }

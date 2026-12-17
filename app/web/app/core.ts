@@ -170,7 +170,16 @@ export interface TodoForm {
 
 export type Overlay =
   | { kind: 'cmd'; mode: PickerMode | ''; q: string; i: number }
-  | { kind: 'file'; url: string; name: string; pdf: boolean; folder: string; uid: number; index: number }
+  | {
+      kind: 'file';
+      url: string;
+      name: string;
+      pdf: boolean;
+      folder: string;
+      uid: number;
+      index: number;
+      messageId?: string;
+    }
   | { kind: 'keys' }
   | Lock;
 
@@ -707,10 +716,10 @@ export function fileBits(name0: unknown, type0: unknown) {
   return { base, ext, kind, size };
 }
 
-async function viewFile(folder: string, uid: number, name: string, index: number) {
+async function viewFile(folder: string, uid: number, name: string, index: number, messageId?: string) {
   toast('opening…', 1200);
   try {
-    const r = await B.attachmentData(folder, uid, name, index);
+    const r = await B.attachmentData(folder, uid, name, index, messageId);
     const bytes = Uint8Array.from(atob(r.data), (c) => c.charCodeAt(0));
     const type = /\.pdf$/i.test(r.name) ? 'application/pdf' : r.type || 'application/octet-stream';
     if (M.fileUrl) {
@@ -719,7 +728,7 @@ async function viewFile(folder: string, uid: number, name: string, index: number
     const url = URL.createObjectURL(new Blob([bytes], { type }));
     M.fileUrl = url;
     change(() => {
-      S.overlay = { kind: 'file', url, name: r.name, pdf: type === 'application/pdf', folder, uid, index };
+      S.overlay = { kind: 'file', url, name: r.name, pdf: type === 'application/pdf', folder, uid, index, messageId };
       redraws.renderLayer();
     });
   } catch (e) {
@@ -727,12 +736,14 @@ async function viewFile(folder: string, uid: number, name: string, index: number
   }
 }
 
+/** a file of a mail: messageId finds the mail if it moved since folder and uid were read */
 export async function openFile(
   folder: string | undefined,
   uid: number | undefined,
   name: string,
   index: number,
   mode: 'open' | 'save',
+  messageId?: string,
 ) {
   if (!B.attachment) {
     toast('demo. no real file.');
@@ -743,11 +754,11 @@ export async function openFile(
     return;
   }
   if (mode === 'open' && /\.(pdf|png|jpe?g|gif|webp|bmp)$/i.test(name)) {
-    return viewFile(folder, uid, name, index);
+    return viewFile(folder, uid, name, index, messageId);
   }
   toast(mode === 'save' ? 'saving…' : 'opening…', 1500);
   try {
-    const r = await B.attachment(folder, uid, name, index, mode);
+    const r = await B.attachment(folder, uid, name, index, mode, messageId);
     if (mode === 'save') {
       toast(`saved: ${r.name}`);
     }

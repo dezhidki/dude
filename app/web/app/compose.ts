@@ -144,7 +144,7 @@ function mailFiles(c: Composer, m: Msg, copy?: boolean) {
   atts.forEach(async (a, i) => {
     const row = rows[i] as OutFile;
     try {
-      const r = await B.attachmentData(folder, uid, a.filename, i);
+      const r = await B.attachmentData(folder, uid, a.filename, i, m.messageId);
       change(() => {
         const f = c.files?.find((x) => x === row); // not by name: two files can share one
         if (f) {

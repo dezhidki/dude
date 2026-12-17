@@ -67,8 +67,9 @@ export interface FileInfo {
   type: string;
   size: number;
   uid?: number;
-  /** the folder of the mail it's on, when that isn't the row's (a search row spans folders) */
+  /** the folder of the mail it's on, when that isn't the row's (a search row spans folders), and its Message-ID */
   folder?: string;
+  messageId?: string;
 }
 
 /** a conversation in a folder list */
@@ -368,11 +369,13 @@ export interface Mail {
   calDeleteSeries(id: string): Promise<Ok>;
   rsvp(inv: Invite, answer: Answer, fromName?: string): Promise<{ via: 'calendar' | 'mail' }>;
   meeting(id: string): Promise<Invite | null>;
+  /** messageId: the mail's, which finds it if it moved since folder and uid were read */
   attachmentData(
     folder: string,
     uid: number,
     name: string,
     index: number,
+    messageId?: string,
   ): Promise<{ name: string; type: string; data: string }>;
   attachment(
     folder: string,
@@ -380,6 +383,7 @@ export interface Mail {
     name: string,
     index: number,
     mode: 'open' | 'save',
+    messageId?: string,
   ): Promise<{ path: string; name: string }>;
   notify(n: Note): Promise<void>;
   setUnread(n: number): Promise<void>;

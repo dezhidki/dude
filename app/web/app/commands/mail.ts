@@ -95,7 +95,7 @@ function firstFile(mode: 'open' | 'save') {
   const m = focusedMsg()?.attachments.length ? focusedMsg() : S.msgs.find((x) => (x.attachments || []).length);
   const a = m?.attachments[0];
   if (m && a) {
-    void openFile(m.folder, m.uid, a.filename, 0, mode);
+    void openFile(m.folder, m.uid, a.filename, 0, mode, m.messageId);
   }
 }
 

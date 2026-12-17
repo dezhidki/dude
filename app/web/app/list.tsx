@@ -174,7 +174,10 @@ function Row(props: { v: Conv[]; i: number }) {
                   title={`Open ${a.name}`}
                   onClick={on((e) => {
                     e.stopPropagation();
-                    void openFile(a.folder || t().folder, a.uid, a.name, 0, 'open');
+                    // its mail's Message-ID: a search row's file says it; a row's own mails have theirs in its order
+                    const mine = !a.folder || a.folder === t().folder,
+                      mid = a.messageId ?? (mine ? t().mids?.[t().uids?.indexOf(a.uid as number) ?? -1] : undefined);
+                    void openFile(a.folder || t().folder, a.uid, a.name, 0, 'open', mid);
                   })}
                 >
                   <span class={['att-type', `t-${fileBits(a.name, a.type).kind}`]}>{fileBits(a.name, a.type).ext}</span>

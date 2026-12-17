@@ -308,7 +308,7 @@ function OpenMsg(props: { i: number; focus: boolean }) {
                 data-att={`${props.i}:${j()}`}
                 onClick={on((e) => {
                   e.stopPropagation();
-                  void openFile(m().folder, m().uid, a.filename, j(), 'open');
+                  void openFile(m().folder, m().uid, a.filename, j(), 'open', m().messageId);
                 })}
                 role="button"
                 tabindex="0"
@@ -326,7 +326,7 @@ function OpenMsg(props: { i: number; focus: boolean }) {
                     title="Save to Downloads"
                     onClick={on((e) => {
                       e.stopPropagation();
-                      void openFile(m().folder, m().uid, a.filename, j(), 'save');
+                      void openFile(m().folder, m().uid, a.filename, j(), 'save', m().messageId);
                     })}
                   >
                     <ic.download />

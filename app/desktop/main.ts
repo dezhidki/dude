@@ -248,8 +248,8 @@ const handlers = {
   deleteDraft: (uid, key) => mail.deleteDraft(active(), uid, key),
   folders: () => mail.folders(active()),
   folderCreate: (p) => mail.folderCreate(active(), p),
-  attachment: async (folder, uid, name, index, mode) => {
-    const f = await mail.attachment(active(), folder, uid, name, index);
+  attachment: async (folder, uid, name, index, mode, id) => {
+    const f = await mail.attachment(active(), folder, uid, name, index, id);
     // apps installed as snaps can't read temporary or hidden folders
     const target = download(app.getPath('downloads'), f.name, f.content, mode);
     if (mode === 'save') {
@@ -321,8 +321,8 @@ const handlers = {
     return { via: 'mail' };
   },
   // ---- a file's bytes, for dude's own viewer (PDFs, pictures) ----
-  attachmentData: async (folder, uid, name, index) => {
-    const f = await mail.attachment(active(), folder, uid, name, index);
+  attachmentData: async (folder, uid, name, index, id) => {
+    const f = await mail.attachment(active(), folder, uid, name, index, id);
     if (f.content.length > 40 * 1048576) {
       throw new Error('too big to preview');
     }

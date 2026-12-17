@@ -190,7 +190,7 @@ export const ACTIONS = {
   'file-save': () => {
     const o = S.overlay;
     if (o && o.kind === 'file') {
-      void openFile(o.folder, o.uid, o.name, o.index, 'save');
+      void openFile(o.folder, o.uid, o.name, o.index, 'save', o.messageId);
     }
   },
   'leave-compose': () => leaveCompose(),

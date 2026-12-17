@@ -2015,22 +2015,23 @@ const STEPS: [string, string, string?, number?][] = [
     300,
   ],
   // a conversation opened again shows first as it was read, then where the server has its mail now: a mail done since
-  // (E while it was being read ahead, or done on the phone) opens its file from Done, by its Message-ID too
+  // (E while it was being read ahead, or done on the phone) opens its file from Done, by its Message-ID too (a real
+  // file: the demo has none). The file is on its first mail: replies sent from here earlier come after it
   [
     'moved file read',
-    `const D = __demo; window.__was = { thread: D.thread, data: D.attachmentData }; window.__where = { folder: 'inbox', uid: 1 }; window.__asked = null; D.thread = async (t) => (await __was.thread(t)).map((m) => (t.subject === 'Photos from the hike' ? { ...m, folder: __where.folder, uid: __where.uid, messageId: '<hike@x>' } : m)); D.attachmentData = (...a) => { __asked = [a[0], a[1], a[4]]; return __was.data(...a); }; [...document.querySelectorAll('.row')].find((r) => r.textContent.includes('Photos from the hike')).click(); return __until(() => __S.msgs[0]?.uid === 1)`,
+    `const D = __demo; window.__was = { thread: D.thread, data: D.attachmentData }; window.__where = { folder: 'inbox', uid: 1 }; window.__asked = null; D.thread = async (t) => (await __was.thread(t)).map((m) => (t.subject === 'Photos from the hike' ? { ...m, folder: __where.folder, uid: __where.uid, messageId: '<hike@x>' } : m)); D.attachmentData = (...a) => { __asked = [a[0], a[1], a[4]]; return __was.data(...a); }; D.attachment = async () => ({ path: '', name: '' }); [...document.querySelectorAll('.row')].find((r) => r.textContent.includes('Photos from the hike')).click(); return __until(() => __S.msgs[0]?.uid === 1)`,
     '.att',
     500,
   ],
   [
     'moved file open',
-    `document.activeElement?.blur(); __key('Escape'); __where = { folder: 'done', uid: 9 }; [...document.querySelectorAll('.row')].find((r) => r.textContent.includes('Photos from the hike')).click(); return __until(() => __S.msgs[0]?.uid === 9).then(() => { ${FILE('ridge')}; return __until(() => __asked); }).then(() => { if (__asked.join() !== 'done,9,<hike@x>') throw new Error('file asked of ' + __asked); })`,
+    `document.activeElement?.blur(); __key('Escape'); __where = { folder: 'done', uid: 9 }; const r = [...document.querySelectorAll('.row')].find((x) => x.textContent.includes('Photos from the hike')); if (!r) throw new Error('no row: ' + __S.screen + ' ' + __S.view); r.click(); return __until(() => __S.msgs[0]?.uid === 9).then(() => { document.querySelector('[data-m="0"]').click(); return __until(() => [...document.querySelectorAll('.att')].find((x) => x.textContent.includes('ridge'))); }).then((a) => { a.click(); return __until(() => __asked); }).then(() => { if (__asked.join() !== 'done,9,<hike@x>') throw new Error('file asked of ' + __asked); })`,
     '.viewer',
     500,
   ],
   [
     'moved file out',
-    `Object.assign(__demo, { thread: __was.thread, attachmentData: __was.data }); __key('Escape'); __key('Escape')`,
+    `Object.assign(__demo, { thread: __was.thread, attachmentData: __was.data }); delete __demo.attachment; __key('Escape'); __key('Escape')`,
     '.row',
     300,
   ],

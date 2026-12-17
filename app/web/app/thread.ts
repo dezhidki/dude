@@ -83,10 +83,16 @@ export async function openThread(t0: Conv | undefined, plain = false) {
   if (got) {
     const fresh = got;
     if (early && S.open === t) {
-      // already showing: only redraw if the server knows more than we did
+      // already showing: only redraw if the server knows more than we did, or has a mail somewhere else now (done
+      // since it was read: its files open from there)
       change(() => takeServerCopies(t, fresh));
-      const ids = new Set(S.msgs.map((m) => m.messageId || m.id));
-      if (fresh.every((m) => ids.has(m.messageId || m.id))) {
+      const was = new Map(S.msgs.map((m) => [m.messageId || m.id, m]));
+      if (
+        fresh.every((m) => {
+          const w = was.get(m.messageId || m.id);
+          return w && w.folder === m.folder && w.uid === m.uid;
+        })
+      ) {
         return mergeRelated(t);
       }
     }

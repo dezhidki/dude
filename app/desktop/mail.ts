@@ -298,10 +298,15 @@ async function copies(acct: Acct, f: string, uids: number[], draft = false): Pro
   return uids.map((u) => msgCache.get(k + u)).filter(Boolean) as Msg[];
 }
 
-/** these Message-IDs' mails in folder f, as the server finds them however far back they are: one search for all,
- * keeping only those whose Message-ID is one of them (a server may match a header loosely). A server that finds none
- * (some don't index Message-ID) or refuses: those among the folder's newest 300 */
+/** these Message-IDs' mails in folder f, read */
 async function byMessageId(acct: Acct, f: string, ids: string[]): Promise<Msg[]> {
+  return copies(acct, f, await uidsById(acct, f, ids));
+}
+
+/** the uids of these Message-IDs' mails in folder f, as the server finds them however far back they are: one search
+ * for all, keeping only those whose Message-ID is one of them (a server may match a header loosely). A server that finds
+ * none (some don't index Message-ID) or refuses: those among the folder's newest 300 */
+async function uidsById(acct: Acct, f: string, ids: string[]): Promise<number[]> {
   const want = new Set(ids);
   const uids = await withBox(acct, f, async (c) => {
     const found =
@@ -317,14 +322,10 @@ async function byMessageId(acct: Acct, f: string, ids: string[]): Promise<Msg[]>
     return out;
   }).catch(() => []);
   if (uids.length) {
-    return copies(acct, f, uids);
+    return uids;
   }
   const chains = await folderChains(acct, f, 300).catch(() => new Map<number, string[]>());
-  return copies(
-    acct,
-    f,
-    [...chains].filter(([, c]) => want.has(c[0] as string)).map(([u]) => u),
-  );
+  return [...chains].filter(([, c]) => want.has(c[0] as string)).map(([u]) => u);
 }
 
 /** A todo's or event's mail moved since it was put there (done, or back in the inbox, here or elsewhere): its uids are
@@ -573,19 +574,39 @@ export async function folderCreate(acct: Acct, name: string): Promise<Folder> {
   }
 }
 
+/** the mail at folder/uid, if it is the one with this Message-ID (a mail with none: whatever is there) */
+const sourceAt = (acct: Acct, folder: string, uid: number, id?: string) =>
+  withBox(acct, folder, async (c) => {
+    for await (const m of c.fetch(String(uid), { uid: true, source: true, envelope: true }, { uid: true })) {
+      return !id || m.envelope?.messageId === id ? m.source : null;
+    }
+    return null;
+  });
+
+/** A file of the mail shown. Where the window read that mail goes stale once it moves (done on the phone, a Gmail
+ * mail's inbox copy gone once done, a search row from before): then it comes from where the mail with that Message-ID
+ * is now, its folder, the inbox, Done or Gmail's All Mail, and never from another mail. id: its Message-ID (a mail with
+ * none is the one at uid) */
 export async function attachment(
   acct: Acct,
   folder: string,
   uid: number,
   name: string,
   index: number,
+  id?: string,
 ): Promise<{ name: string; content: Buffer; type: string }> {
-  const raw = await withBox(acct, folder, async (c) => {
-    for await (const m of c.fetch(String(uid), { uid: true, source: true }, { uid: true })) {
-      return m.source;
+  let raw = await sourceAt(acct, folder, uid, id);
+  if (!raw && id) {
+    msgCache.delete(`${acct.email}|${folder}|${uid}`); // the conversation is read again from where it is now
+    const e = await connect(acct);
+    for (const f of new Set([folder, e.folders.inbox, e.folders.done, e.gmail ? e.folders.all : null])) {
+      const [u] = f ? await uidsById(acct, f, [id]).catch(() => []) : [];
+      raw = f && u ? await sourceAt(acct, f, u, id) : null;
+      if (raw) {
+        break;
+      }
     }
-    return null;
-  });
+  }
   if (!raw) {
     throw new Error('message not found');
   }
