@@ -1,4 +1,6 @@
 import assert from 'node:assert';
+import { spawnSync } from 'node:child_process';
+import { fileURLToPath } from 'node:url';
 import { ensureSyntaxTree, LanguageSupport, syntaxTree } from '@codemirror/language';
 import { EditorState, type Extension, type Transaction } from '@codemirror/state';
 import { EditorView, keymap } from '@codemirror/view';
@@ -90,6 +92,27 @@ for (const [name, doc] of [
     }
   }
 }
+// AL1: an HTML block isn't parsed as HTML here, only kept out of markdown: 48 KB of unclosed tags (a Forward of a crafted
+// plain-text mail) held 1.3 GB as it parsed, and 200 KB 3.9 GB, a crash. Its parse runs in a 150 MB heap, which no load
+// changes
+assert.strictEqual(
+  spawnSync(
+    process.execPath,
+    [
+      '--max-old-space-size=150',
+      '--input-type=module',
+      '-e',
+      `import { ensureSyntaxTree } from '@codemirror/language';
+       import { EditorState } from '@codemirror/state';
+       import { setup } from './web/editor.ts';
+       const st = EditorState.create({ doc: '<div\\n' + '<a '.repeat(16000), extensions: setup });
+       while (!ensureSyntaxTree(st, st.doc.length, 5));`,
+    ],
+    { cwd: fileURLToPath(new URL('../..', import.meta.url)), stdio: 'ignore' },
+  ).status,
+  0,
+  "an HTML block's parse went past 150 MB",
+);
 // CR and CRLF from outside become \n
 assert.strictEqual(nl('a\r\nb\rc\n'), 'a\nb\nc\n');
 

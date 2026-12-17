@@ -17,7 +17,7 @@ import {
   markdown,
   markdownLanguage,
 } from '@codemirror/lang-markdown';
-import { indentUnit, LanguageSupport, LRLanguage, syntaxTree } from '@codemirror/language';
+import { indentUnit, LanguageSupport, StreamLanguage, syntaxTree } from '@codemirror/language';
 import {
   Annotation,
   ChangeSet,
@@ -40,7 +40,6 @@ import {
   type ViewUpdate,
 } from '@codemirror/view';
 import type { SyntaxNode } from '@lezer/common';
-import { parser as htmlParser } from '@lezer/html';
 import { linkable, marks } from './looks.ts';
 import type { Marks } from './looks-worker.ts';
 
@@ -374,15 +373,23 @@ const toggleMark =
 // The box's own parse is of blocks only (lists, quotes, fences, HTML blocks), for Enter, Backspace, Tab and the quote and
 // code lines; its looks come from the full parse in the looks worker. No inline parse runs here (lezer-markdown reads a
 // paragraph in one step, in time that grows with its square: 32 KB of ]* froze each key for 0.8 s), and no code
-// language. An HTML block gets the HTML parse alone, without the JS and CSS in it: as in the full parse, it is not
-// markdown to Enter and Backspace. setup's keymap continues lists.
+// language. An HTML block is only kept out of markdown, for Enter and Backspace, with no HTML parse: 48 KB of unclosed
+// tags held 1.3 GB in it. setup's keymap continues lists.
 const DEPTH = 20; // nested blocks (cx.depth counts the document too): past them a line opens no more, as lezer-markdown checks each open block on each line
 const md = markdown({
   base: markdownLanguage,
   addKeymap: false,
   completeHTMLTags: false,
   pasteURLAsLink: false, // pasteLink
-  htmlTagLanguage: new LanguageSupport(LRLanguage.define({ parser: htmlParser })),
+  htmlTagLanguage: new LanguageSupport(
+    StreamLanguage.define({
+      name: 'html',
+      token: (s) => {
+        s.skipToEnd();
+        return null;
+      },
+    }),
+  ),
   extensions: [
     { remove: ['SetextHeading', 'IndentedCode'] }, // not sent as a heading or code
     {
