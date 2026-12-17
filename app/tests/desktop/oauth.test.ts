@@ -9,18 +9,34 @@ fakeModules({
   electron: `const e = (globalThis.__e = {});
 export const BrowserWindow = class {
   constructor() {
-    this.webContents = { session: { webRequest: { onBeforeRequest: (_f, cb) => (e.redirect = cb) } } };
+    this.webContents = {
+      session: {
+        webRequest: { onBeforeRequest: (_f, cb) => (e.redirect = cb) },
+        setPermissionRequestHandler: (h) => (e.ask = h),
+        setPermissionCheckHandler: (h) => (e.check = h),
+      },
+      setWindowOpenHandler: (h) => (e.open = h),
+    };
   }
   on() {}
   loadURL(u) { e.url = u; }
   isDestroyed() { return false; }
   close() { e.closed = true; }
 };
-export const shell = { openExternal: (u) => { e.url = u; } };`,
+export const shell = { openExternal: async (u) => { e.url = u; } };`,
 });
 const { freshToken, signIn } = await import('../../desktop/oauth.ts');
-const E = (globalThis as unknown as { __e: { url?: string; redirect?: (d: { url: string }, cb: () => void) => void } })
-  .__e;
+const E = (
+  globalThis as unknown as {
+    __e: {
+      url?: string;
+      redirect?: (d: { url: string }, cb: () => void) => void;
+      ask?: (w: unknown, p: string, answer: (ok: boolean) => void) => void;
+      check?: (w: unknown, p: string) => boolean;
+      open?: (d: { url: string }) => { action: string };
+    };
+  }
+).__e;
 
 // Google's answer when the refresh token was revoked or ran out: dude must ask you to sign in again
 globalThis.fetch = (async () =>
@@ -71,4 +87,27 @@ E.redirect?.({ url: `https://localhost/?code=good2&state=${stateOf()}` }, () => 
 assert.strictEqual((await m).access, 'a');
 assert.deepStrictEqual(codes, ['good', 'good2']);
 
+// SEC-09: Microsoft's pages in the sign-in window get nothing they ask for (mic, camera, place, clipboard…), and open
+// no window of dude's: a link meant for a new window opens in the browser, if it's a web page
+for (const p of [
+  'media',
+  'geolocation',
+  'notifications',
+  'clipboard-read',
+  'clipboard-sanitized-write',
+  'openExternal',
+]) {
+  let got: boolean | undefined;
+  E.ask?.(null, p, (ok) => (got = ok));
+  assert.strictEqual(got, false, `sign-in window got ${p}`);
+  assert.strictEqual(E.check?.(null, p), false, `sign-in window checks ${p} as allowed`);
+}
+assert.strictEqual(E.open?.({ url: 'https://go.microsoft.com/terms' }).action, 'deny');
+await tick();
+assert.strictEqual(E.url, 'https://go.microsoft.com/terms');
+for (const u of ['file:///etc/passwd', 'javascript:alert(1)', 'ms-settings:']) {
+  assert.strictEqual(E.open?.({ url: u }).action, 'deny');
+  await tick();
+  assert.strictEqual(E.url, 'https://go.microsoft.com/terms', `${u} went out`);
+}
 console.log('oauth ok');

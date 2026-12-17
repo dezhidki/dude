@@ -10,6 +10,7 @@ import {
   nativeImage,
   powerMonitor,
   safeStorage,
+  session,
   shell,
   Tray,
 } from 'electron';
@@ -582,6 +583,11 @@ app.on('before-quit', () => {
 });
 
 app.whenReady().then(() => {
+  // the window gets no permission but to copy (Copy Link and the like), and only dude's own page: no mic, camera,
+  // place, notification or clipboard read, whether dude or a mail asks
+  const only = (p: string, top: boolean) => p === 'clipboard-sanitized-write' && top;
+  session.defaultSession.setPermissionRequestHandler((_w, p, answer, d) => answer(only(p, d.isMainFrame)));
+  session.defaultSession.setPermissionCheckHandler((_w, p, _o, d) => only(p, d.isMainFrame));
   accounts = loadAccounts();
   if (accounts[0]) {
     local.start(accounts[0], logLine);

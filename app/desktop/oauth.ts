@@ -123,6 +123,16 @@ function codeViaWindow(
       }
       err ? reject(err) : resolve(code);
     };
+    // Microsoft's pages get nothing they ask for (mic, camera, place, clipboard…) and open no window of dude's: a link
+    // meant for a new window opens in the browser, if it's a web page
+    w.webContents.session.setPermissionRequestHandler((_w, _p, answer) => answer(false));
+    w.webContents.session.setPermissionCheckHandler(() => false);
+    w.webContents.setWindowOpenHandler((d) => {
+      if (/^https:/.test(d.url)) {
+        shell.openExternal(d.url).catch(() => {});
+      }
+      return { action: 'deny' };
+    });
     w.webContents.session.webRequest.onBeforeRequest(
       { urls: ['https://localhost/*', 'http://localhost/*'] },
       (d, cb) => {
