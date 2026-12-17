@@ -15,6 +15,15 @@ function start() {
     return; // no worker here: each job gets null at its deadline
   }
   worker.onmessage = ({ data }: MessageEvent<{ id: number; out: unknown }>) => jobs.get(data.id)?.done(data.out);
+  // it didn't load (its file missing from a build): every job waiting gets null now, not at its deadline, and the next
+  // job asked starts another
+  worker.onerror = () => {
+    worker?.terminate();
+    worker = null;
+    for (const j of [...jobs.values()]) {
+      j.done(null);
+    }
+  };
   for (const [id, j] of jobs) {
     worker.postMessage({ id, ask: j.ask });
   }

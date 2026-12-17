@@ -147,5 +147,21 @@ assert.ok(
   posted.some(([n, a]) => n > 1 && (a as { html?: string }).html === 'a **b**'),
   'not asked again of a new worker',
 );
+// AL6: a worker that fails to load (its file missing from a build) answers its jobs at once, not each at its deadline
+globalThis.Worker = class {
+  onerror: ((e: unknown) => void) | null = null;
+  constructor() {
+    setTimeout(() => this.onerror?.({ message: 'no such file' }), 10);
+  }
+  postMessage() {}
+  terminate() {}
+} as unknown as typeof Worker;
+const broken: typeof import('../../web/looks.ts') = await import(`${'../../web/looks.ts'}?broken`), // a fresh copy
+  tb = performance.now();
+assert.strictEqual(await broken.html('a **b**'), null);
+assert.ok(
+  performance.now() - tb < 900,
+  `a broken worker's job answered after ${Math.round(performance.now() - tb)} ms`,
+);
 console.log('looks ok', started, 'workers');
 process.exit(0);
