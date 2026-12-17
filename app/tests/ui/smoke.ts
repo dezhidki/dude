@@ -40,7 +40,7 @@ const replyWithFile = (n: string, file: string): [string, string, string?, numbe
   attachFile(n, file),
   [
     `${n} send`,
-    `const set = localStorage.getItem('dude:settings'); localStorage.setItem('dude:settings', JSON.stringify({ ...JSON.parse(set), undoSeconds: 0 })); __run('send'); return new Promise((r) => setTimeout(r, 100)).then(() => { localStorage.setItem('dude:settings', set); if (__toast() !== 'sent.') throw new Error('toast: ' + __toast()); })`,
+    `const set = localStorage.getItem('dude:settings'); localStorage.setItem('dude:settings', JSON.stringify({ ...JSON.parse(set), undoSeconds: 0 })); __run('send'); return __until(() => __toast() === 'sent.', 3000).catch(() => { throw new Error('toast: ' + __toast()); }).finally(() => localStorage.setItem('dude:settings', set))`,
     undefined,
     200,
   ],
