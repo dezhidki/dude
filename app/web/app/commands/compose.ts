@@ -163,14 +163,16 @@ export const COMPOSE = table([
       text: str('the message'),
     }),
     run: () => startCompose('new'),
-    apply: (v) =>
+    apply: (v) => {
       composeNew({
         to: addrs(v.to),
         cc: addrs(v.cc),
         bcc: addrs(v.bcc),
         subject: v.subject,
         text: v.text,
-      }),
+      });
+      scheduleDraftSave(); // in Drafts soon, as a typed one is: a reload doesn't lose it
+    },
   }),
   takes({
     id: 'send-later',

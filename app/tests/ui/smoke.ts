@@ -2220,7 +2220,15 @@ const STEPS: [string, string, string?, number?][] = [
     '.msg',
     300,
   ],
-  ['cmd compose', `return __run('compose', { bcc: ['x@y.z'], subject: 'Hi', text: 'Hello.' })`, '[data-c="bcc"]', 300],
+  [
+    'cmd compose',
+    `window.__saved = 0; __demo.saveDraft = async (d) => { if (d.subject === 'Hi') __saved++; return null; }; return __run('compose', { bcc: ['x@y.z'], subject: 'Hi', text: 'Hello.' })`,
+    '[data-c="bcc"]',
+    300,
+  ],
+  // item 6: a new mail from a plan step is saved to Drafts as a typed one is (the demo has no Drafts: a stand-in counts
+  // this mail's saves, not the reply left open before, which leaving saves)
+  ['cmd compose saved', `return __until(() => __saved > 0, 4000).finally(() => { delete __demo.saveDraft; })`],
   [
     'cmd compose fields',
     `if (__val('[data-c="subject"]') !== 'Hi' || !__val('[data-c="text"]').startsWith('Hello.')) throw new Error('compose: ' + __val('[data-c="subject"]')); return __fails('send', {}, 'need who.').then(() => __fails('compose', { to: ['q@r.s'] }, 'mail open already. send or leave it first.')).then(() => __fails('replies-to-all', { on: true }, 'rta no go with bcc. empty bcc first.'))`,
