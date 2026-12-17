@@ -17,6 +17,7 @@ import {
 } from 'electron';
 import type { Msg, Note } from '../web/api.ts';
 import { calendarSaidNo, isAuthError, tryAgain } from './auth-errors.ts';
+import './ca.ts';
 import * as calendar from './calendar.ts';
 import { download } from './files.ts';
 import { type Calls, callOk } from './ipcargs.ts';
