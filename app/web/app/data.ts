@@ -314,10 +314,13 @@ export async function related(t: Thread, have: Msg[]): Promise<Msg[]> {
   }
 }
 
-/** base, plus the messages of more it lacks, by date. One Message-ID shows once; a message without one always shows */
+/** base, plus the messages of more it lacks, by date. One Message-ID shows once, a repeat within more too (a reply's
+ * Sent copy and the copy that came back); a message without one always shows */
 export function mergeMsgs<T extends Msg>(base: T[], more: T[]): T[] {
   const have = new Set(base.map((m) => m.messageId).filter(Boolean));
-  return [...base, ...more.filter((m) => !m.messageId || !have.has(m.messageId))].sort((a, b) => a.date - b.date);
+  return [...base, ...more.filter((m) => !m.messageId || (!have.has(m.messageId) && !!have.add(m.messageId)))].sort(
+    (a, b) => a.date - b.date,
+  );
 }
 
 /** read the index status into S.index (hint in settings, line in search tips) */

@@ -11,7 +11,7 @@ fakeModules({
   './compose.ts': 'export const meAddr = () => "", whenLabel = () => "";',
   './send.ts': 'export const scheduled = () => [];',
 });
-const { reselect } = await import('../../web/app/data.ts');
+const { mergeMsgs, reselect } = await import('../../web/app/data.ts');
 const conv = (...uids: number[]) => ({ id: `INBOX:${uids.join(',')}`, folder: 'INBOX', uids });
 
 // You're on 1,2 (the second row). New mail 7 joins it, so its id is now INBOX:1,2,7 and it moves to the top:
@@ -45,3 +45,15 @@ assert.strictEqual(S.sel, 2);
 S.threads = [at('INBOX', 4), at('Work:2026', 4)];
 reselect('Work:2026:4,5');
 assert.strictEqual(S.sel, 1);
+
+// AO13: your reply, its Sent copy and the copy that came back (reply-all to a list, done) shows once, not twice; a mail
+// with no Message-ID always shows
+const m = (folder: string, uid: number, date: number, messageId?: string) =>
+  ({ id: `${folder}:${uid}`, folder, uid, date, messageId }) as unknown as Parameters<typeof mergeMsgs>[0][number];
+assert.deepStrictEqual(
+  mergeMsgs(
+    [m('INBOX', 1, 1, '<a@x>')],
+    [m('Sent', 40, 2, '<r@x>'), m('Archive', 41, 3, '<r@x>'), m('Sent', 42, 4), m('Sent', 43, 5)],
+  ).map((x) => x.id),
+  ['INBOX:1', 'Sent:40', 'Sent:42', 'Sent:43'],
+);
