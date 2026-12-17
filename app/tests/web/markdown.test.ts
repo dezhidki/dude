@@ -231,6 +231,15 @@ assert.ok(g.includes('list-style-type:none') && !g.includes('list-style:none'));
   assert.ok(/<code><span style="color/.test(mineSent ?? '') && !quoteSent?.includes('<span')); // the small block's colours stay
   assert.strictEqual(mailHtml('a', '<p>a</p>', '', '', true), '<p>a</p>'); // under it: as it was
 }
+// AO7: counted as it goes out: colours add Latin letters, so a mostly CJK mail goes quoted-printable, where each byte
+// over 0x7e (and each =) takes 3. 10,000 CJK characters and 150 lines of js are 49 KB in UTF-8, but 110 KB as sent
+{
+  const cjk = '\u6f22\u5b57\u304b\u306a\u3002'.repeat(2000),
+    own = `${cjk}\n\n\`\`\`js\n${'let a = 1; // x\n'.repeat(150)}\`\`\``,
+    sent = mailHtml(own, toHtml(own), '', '', true);
+  assert.ok(!sent.includes('<span style="color'), 'colours kept: clipped as sent');
+  assert.ok(sent.includes('<pre'));
+}
 // AL4: a part the worker gave up on goes as its text, escaped, and the other part keeps its formatting and the quote
 // its fold (a draft opened again finds it there)
 assert.strictEqual(

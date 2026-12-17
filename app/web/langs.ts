@@ -97,6 +97,8 @@ const roles = tagHighlighter(
     class: role,
   })),
 );
+// a md fence's escape (\*) is markdown's own, its text: no string's colour
+const mdRoles = tagHighlighter(CODE_TAGS.map(([tag, role]) => ({ tag, class: role })));
 
 /** code's coloured runs, [from, to, role] in order: none for a language not known here, or for code whose tree is too
  * deep to build or walk. The one code colourer, for a box's code fences (looks-worker.ts) and sent mail's (markdown.ts).
@@ -108,7 +110,7 @@ function codeRuns(code: string, info: string): [number, number, Role][] {
     return runs;
   }
   try {
-    highlightTree(lang.parser.parse(code), roles, (from, to, role) => {
+    highlightTree(lang.parser.parse(code), lang === markdownLanguage ? mdRoles : roles, (from, to, role) => {
       runs.push([from, to, role as Role]);
     });
   } catch {

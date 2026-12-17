@@ -31,14 +31,15 @@ export const links = (s: string, a: (url: string) => string, wide = false) =>
   );
 
 // Gmail clips a mail whose HTML is over about 102 KB as sent ("[Message clipped]"), counted in bytes, its quoted-printable
-// or base64 included; coloured code adds ~30 bytes a token
+// or base64 included; coloured code adds ~30 bytes a token. Counted as quoted-printable, which colours' Latin letters
+// bring on: a byte over 0x7e, or an =, takes 3
 const CLIP = 60_000;
 const PRE = /<pre\b[^>]*><code>[\s\S]*?<\/code><\/pre>/g; // a code block: its text is escaped, so no </code> in it
 
 /** a mail's HTML under CLIP bytes where it can be: the biggest code blocks lose their colours first, each still
  * monospace with its text whole. Nothing else is taken off */
 function fit(h: string): string {
-  const size = (s: string) => new TextEncoder().encode(s).length;
+  const size = (s: string) => new TextEncoder().encode(s).reduce((n, b) => n + (b > 0x7e || b === 0x3d ? 3 : 1), 0);
   let over = size(h) - CLIP;
   if (over <= 0) {
     return h;

@@ -54,6 +54,9 @@ for (const lang of ['js', 'py', 'rust']) {
   has(`\`\`\`${lang}\ns = "a\\tb"\n\`\`\``, '"a\\tb":hl-str'); // one run, no gap
 }
 assert.ok(!looks('a \\*b\\* c').some((l) => l.includes('hl-')));
+// AO17: nor in a md fence, in the box or in sent mail: markdown's \* is its own text, not a string's escape
+assert.ok(!looks('```md\na \\*b\\* c \\@ \\(\n```').some((l) => l.includes('hl-str')));
+assert.ok(!toHtml('```markdown\na \\*b\\* c\n```').includes('#38721c'));
 assert.ok(toHtml('```js\nlet s = "a\\nb";\n```').includes('<span style="color:#38721c">&quot;a\\nb&quot;</span>'));
 // nothing in code is dimmed as a markdown mark: a decorator's @ in a page's script keeps its code look
 assert.ok(!looks('<script>\n@dec class A {}\n</script>').some((l) => l.includes('md-dim')));
