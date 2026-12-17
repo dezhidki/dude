@@ -577,6 +577,19 @@ const froms = [
   [`From: ${b64('info\uff20example.co.jp')} <info@example.co.jp>`, false],
   [`From: ${b64('\u5c71\u7530\uff20\u30de\u30fc\u30b1\u30c6\u30a3\u30f3\u30b0\u90e8')} <y@example.co.jp>`, false],
   [`From: ${b64('Bob (@bob.smith)')} <bob@x.com>`, false],
+  // AO10: an address split by a hair, thin, six-per-em or narrow no-break space still shows another one; such spaces in
+  // a normal name don't
+  [`From: ${b64('service\u200a@paypal.com')} <evil@attacker.example>`, true],
+  [`From: ${b64('service\u2009@paypal.com')} <evil@attacker.example>`, true],
+  [`From: ${b64('service\u202f@paypal.com')} <evil@attacker.example>`, true],
+  [`From: ${b64('service@paypal\u2006.com')} <evil@attacker.example>`, true],
+  [`From: ${b64('PayPal service@paypal\u200a.com')} <evil@attacker.example>`, true],
+  [`From: ${b64('Team\u2009@\u2009Acme')} <team@acme.example>`, false],
+  [`From: ${b64('Prof.\u202fDr.\u202fM\u00fcller')} <mueller@uni.example>`, false],
+  // AO14: a host with \u00e4 or \u00f6 sent in punycode, as most servers send it, is its own address
+  ['From: Kauppa <info@xn--kauppa-yva.fi>', false],
+  ['From: info@xn--kauppa-yva.fi', false],
+  ['From: Kauppa <info@xn--kauppa-yva.fi>, evil@attacker.example', true],
 ] as const;
 reset();
 for (const [i, [from]] of froms.entries()) {

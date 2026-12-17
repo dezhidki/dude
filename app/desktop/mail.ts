@@ -2,6 +2,7 @@
 // drafts, your folders and a mail's files. main.ts reaches the whole mail engine through here: the connection
 // (imap.ts), a folder's mail list and its disk cache (lists.ts), sending (outgoing.ts), suggestions (contacts.ts)
 // and push (push.ts).
+import { domainToASCII } from 'node:url';
 import type { AppendResponseObject, CopyResponseObject, FetchMessageObject, MailboxObject } from 'imapflow';
 import { type AddressObject, type Attachment, type ParsedMail, simpleParser } from 'mailparser';
 import MailComposer from 'nodemailer/lib/mail-composer/index.js';
@@ -134,14 +135,17 @@ function oddFrom(p: ParsedMail): boolean {
           .trim()
       : '';
   const a = /^(?:"[^"\\]*"\s*|[^"<>@(),;:\\]*)<([^<>]*)>$/.exec(v)?.[1] ?? v, // Name <address>
-    address = (p.from?.value[0]?.address || '').toLowerCase();
+    address = (p.from?.value[0]?.address || '').toLowerCase(),
+    // a host as sent (punycode, xn--) and as mailparser gives it (\u00e4, \u00f6) is the same one
+    ascii = (s: string) => s.replace(/[^@]*$/, (h) => domainToASCII(h) || h).toLowerCase();
   return (
     !/^[^\s"<>@(),;:\\[\]]+@[^\s"<>@(),;:\\[\]]+$/.test(a) ||
-    a.toLowerCase() !== address ||
+    ascii(a) !== ascii(address) ||
     (p.from?.value || []).some(
       (x) =>
         /[\u202d\u202e]/.test(x.name) ||
         x.name
+          .replace(/[\u2000-\u200a\u202f\u205f]/g, '') // spaces as thin as a hair: else NFKC splits an address at them
           .normalize('NFKC')
           .split(/\s+/)
           .some((s) => {
