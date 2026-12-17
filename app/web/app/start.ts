@@ -29,6 +29,7 @@ import { render } from './render.tsx';
 import { keepForLater, keptBack, sendDue } from './send.ts';
 import { SET } from './settings.tsx';
 import { dropWide, openThread, takeServerCopies, tidyDrafts } from './thread.ts';
+import { stampRefs } from './todo.ts';
 
 const seenMail = new Set();
 let pollReady = false;
@@ -233,6 +234,7 @@ export function opened(acc: Account[]) {
     S.screen = 'list';
     void load('inbox');
     void keptBack();
+    stampRefs();
   });
   setTimeout(loadContacts, 8000);
 }

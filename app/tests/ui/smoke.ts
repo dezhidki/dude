@@ -4132,6 +4132,30 @@ const STEPS: [string, string, string?, number?][] = [
     'acct open',
     `__click('[data-todo-id="acct"] .ml'); return new Promise((r) => setTimeout(r, 300)).then(() => { if (__S.screen !== 'board' || __toast() !== 'mail in other@example.edu. sign in there to open.') throw new Error(__S.screen + ': ' + __toast()); })`,
   ],
+  // AM4, AM5: a todo's mail opens only if the conversation at its place holds its Message-ID, whatever the case of the
+  // account it was kept from (or an alias of it); one kept before refs said whose, now another mail's place, doesn't
+  [
+    'acct refs',
+    `document.activeElement?.blur(); __key('Escape'); window.__thA = __B.thread; __B.thread = async (t, o) => (await __thA.call(__B, t, o)).map((m, i) => ({ ...m, messageId: m.messageId || '<acct' + i + '@x>' })); const me = __S.account.email; return __B.list('all').then((l) => { const at = (i) => (i < l.length ? __B.thread(l[i], { peek: true }).then((ms) => [l[i], ms], () => at(i + 1)) : Promise.reject(new Error('no thread opens'))); return at(0); }).then(([t, ms]) => { const mid = ms.find((m) => m.messageId)?.messageId, l = (JSON.parse(localStorage.getItem('dude:todos')) || []).filter((x) => !x.id.startsWith('acct')); l.push({ id: 'acct-case', title: 'acct case', day: null, mails: [{ id: t.id, folder: t.folder, uids: t.uids, subject: t.subject, from: t.from, to: [], date: 0, unread: false, starred: false, list: false, count: 1, snippet: '', size: 0, mids: [mid], acct: me.toUpperCase() }] }, { id: 'acct-alias', title: 'acct alias', day: null, mails: [{ id: t.id, folder: t.folder, uids: t.uids, subject: t.subject, from: t.from, to: [], date: 0, unread: false, starred: false, list: false, count: 1, snippet: '', size: 0, mids: [mid], acct: 'alias@example.edu' }] }, { id: 'acct-stale', title: 'acct stale', day: null, mails: [{ id: t.id, folder: t.folder, uids: t.uids, subject: t.subject, from: t.from, to: [], date: 0, unread: false, starred: false, list: false, count: 1, snippet: '', size: 0, mids: ['<gone@x>'] }] }); localStorage.setItem('dude:todos', JSON.stringify(l)); __key('1'); return __until(() => __S.screen !== 'board', 3000).then(() => __key('3')); })`, // 1 goes back where the board was opened from
+    '[data-todo-id="acct-stale"]',
+    400,
+  ],
+  [
+    'acct stale',
+    `__click('[data-todo-id="acct-stale"] .ml'); return new Promise((r) => setTimeout(r, 300)).then(() => { if (__S.screen !== 'board' || __toast() !== 'mail not here.') throw new Error(__S.screen + ': ' + __toast()); })`,
+  ],
+  [
+    'acct case',
+    `__click('[data-todo-id="acct-case"] .ml'); return __until(() => __S.screen === 'thread' && __S.msgs.length > 0).catch(() => { throw new Error(__S.screen + ': ' + __toast()); }).then(() => __key('Escape'))`,
+    '[data-todo-id="acct-alias"]',
+    300,
+  ],
+  [
+    'acct alias',
+    `__click('[data-todo-id="acct-alias"] .ml'); return __until(() => __S.screen === 'thread' && __S.msgs.length > 0).catch(() => { throw new Error(__S.screen + ': ' + __toast()); }).then(() => __key('Escape')).finally(() => { __B.thread = __thA; })`,
+    '[data-todo-id="acct-alias"]',
+    300,
+  ],
   // AK20: the picker offers no mail the event has already, under another id: a Message-ID in common
   [
     'mids list',

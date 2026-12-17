@@ -16,6 +16,7 @@ import {
   normLabel,
   normLabels,
   normTodo,
+  sameAcct,
   sortDay,
   stepCard,
   type Todo,
@@ -23,6 +24,7 @@ import {
   todoTitle,
   whenText,
   whenToDay,
+  withAcct,
   withEventMail,
   withoutEventMail,
 } from '../todos.ts';
@@ -300,24 +302,52 @@ export const eventMails = (x: { id?: string; series?: string }): TodoMail[] =>
 export const detachMail = (x: { id?: string; series?: string }, mailId: string) =>
   LS.set('eventMails', withoutEventMail(LS.get<EventMails>('eventMails', {}), mailKey(x), mailId, !!x.series));
 
-/** a mail kept from another account is not opened here, where its uid names some other mail: said so */
-function elsewhere(m: TodoMail) {
-  if (m.acct && m.acct !== S.account?.email) {
-    toast(`mail in ${m.acct}. sign in there to open.`);
-    return true;
+/** a todo's or event's mail opens only if it is that mail: the conversation at its place holds one of its Message-IDs,
+ * whatever case or alias of this account it was kept from. Else its uid names another mail (another account's, or one
+ * the server numbered again), which isn't shown or acted on: said so. One with no Message-ID goes by its account */
+async function isHere(m: TodoMail) {
+  const ids = (m.mids || []).filter(Boolean),
+    other = !sameAcct(m.acct, S.account?.email),
+    ok = ids.length
+      ? await B.thread(m as Conv, { peek: true }).then(
+          (got) => got.some((x) => ids.includes(x.messageId as string)),
+          () => !other, // not read now: openThread says why, and tries again
+        )
+      : !other;
+  if (!ok) {
+    toast(other ? `mail in ${m.acct}. sign in there to open.` : 'mail not here.');
   }
-  return false;
+  return ok;
+}
+
+/** todo and event mail kept before refs said whose (AK13) is this account's: once, at the first start signed in */
+export function stampRefs() {
+  const a = S.account?.email;
+  if (!a || LS.get('refsStamped', false)) {
+    return;
+  }
+  try {
+    setTodos(
+      todos().map((t) => ({ ...t, mails: withAcct(t.mails, a) })),
+      false,
+    );
+    const ev = LS.get<EventMails>('eventMails', {});
+    LS.set('eventMails', Object.fromEntries(Object.entries(ev).map(([k, l]) => [k, withAcct(l, a)])));
+    LS.set('refsStamped', true);
+  } catch {} // storage full: tried again at the next start
 }
 
 /** a todo's mail, read as a conversation (whatever the list shows); Esc goes back to the board it was
  * opened from, with the todo open there (put away meanwhile: on a narrow window it would cover the mail). */
 export async function openTodoMail(m: TodoMail) {
-  if (elsewhere(m)) {
+  if (!(await isHere(m))) {
     return;
   }
   if (S.screen === 'board') {
     M.threadFrom = { form: S.todoForm ? snapshot(S.todoForm) : null, screen: 'board' };
-    S.todoForm = null;
+    change(() => {
+      S.todoForm = null; // after isHere's await: outside the click's own change
+    });
   }
   await openThread(m as Conv, true);
   follow(m);
@@ -338,7 +368,7 @@ function follow(m: TodoMail) {
   }
   const uids = there.filter((x) => x.folder === folder).map((x) => x.uid as number),
     to = { folder, uids, id: `${folder}:${uids.join(',')}`, inbox: undefined },
-    re = (x: TodoMail) => (x.id === m.id ? { ...x, ...to } : x);
+    re = (x: TodoMail) => (x.id === m.id && sameAcct(x.acct, S.account?.email) ? { ...x, ...to } : x);
   change(() => Object.assign(t, to));
   setTodos(
     todos().map((x) => ({ ...x, mails: x.mails.map(re) })),
@@ -350,21 +380,24 @@ function follow(m: TodoMail) {
 
 /** an event's mail, the same way: Esc goes back to the calendar with the event open (the week, or the day pane) */
 export async function openEventMail(m: TodoMail) {
-  if (elsewhere(m)) {
+  if (!(await isHere(m))) {
     return;
   }
   if (S.eventForm) {
     // back to the week, or the list with the day pane (a mail read beside it comes back too); from anywhere else, the list
     const scr = S.screen === 'calendar' || S.screen === 'board' || S.screen === 'thread' ? S.screen : 'list';
     M.threadFrom = { event: snapshot(S.eventForm), screen: scr, open: S.open ?? undefined };
-    S.eventForm = null;
+    change(() => {
+      S.eventForm = null;
+    });
   }
   await openThread(m as Conv, true);
   follow(m);
 }
 
 /** the todos with this mail on them */
-export const todosOf = (threadId: string) => todos().filter((t) => t.mails.some((m) => m.id === threadId));
+export const todosOf = (threadId: string) =>
+  todos().filter((t) => t.mails.some((m) => m.id === threadId && sameAcct(m.acct, S.account?.email)));
 
 export function takeLabel(id: string) {
   const f = S.todoForm;

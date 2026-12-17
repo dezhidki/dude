@@ -13,6 +13,7 @@ import {
   normLabel,
   normLabels,
   normTodo,
+  sameAcct,
   sortDay,
   stepCard,
   type TodoMail,
@@ -20,6 +21,7 @@ import {
   toSeries,
   whenText,
   whenToDay,
+  withAcct,
   withEventMail,
   withoutEventMail,
 } from '../../web/todos.ts';
@@ -222,3 +224,13 @@ assert.deepStrictEqual(toSeries({ S: [{ ...noId1, gone: true }], AAMkD: [noId3] 
   S: [{ ...noId1, gone: true }, noId3],
 });
 assert.deepStrictEqual(withEventMail({ e1: [noId1] }, 'e1', noId3), { e1: [noId1, noId3] });
+
+// AM5: an account is the same in any letter case (the address as typed at sign-in)
+assert.ok(sameAcct('Denis.Zhidkikh@Aalto.fi', 'denis.zhidkikh@aalto.fi') && sameAcct(undefined, 'a@x.fi'));
+assert.ok(!sameAcct('b@x.fi', 'a@x.fi'));
+// AM4: mail kept before refs said whose is this account's; a ref with its account keeps it, and none to stamp: as it was
+const oldRef = { id: 'INBOX:4', subject: 'a' } as TodoMail,
+  bRef = { ...oldRef, id: 'INBOX:5', acct: 'b@x.fi' };
+assert.deepStrictEqual(withAcct([oldRef, bRef], 'a@x.fi'), [{ ...oldRef, acct: 'a@x.fi' }, bRef]);
+const stamped = [bRef];
+assert.strictEqual(withAcct(stamped, 'a@x.fi'), stamped);

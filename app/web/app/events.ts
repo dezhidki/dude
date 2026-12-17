@@ -72,6 +72,7 @@ import {
   newTodo,
   pickEvent,
   quickAdd,
+  stampRefs,
   todoFormKey,
   todoFromMail,
   weekPick,
@@ -92,6 +93,7 @@ async function signIn(provider: Exclude<Provider, 'demo'>) {
       S.screen = 'list';
       void load('inbox');
       void keptBack();
+      stampRefs();
     });
   } catch (e) {
     toast(`sign-in fail: ${errText(e)}`, 7000);
