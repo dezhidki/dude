@@ -788,6 +788,37 @@ for (const how of ['none', 'refused', 'loose', 'exact'] as const) {
     );
   }
 }
+// AO4: a ref kept by 0.5.15 has no mids, only its row's Message-ID: done since, it is found by that. AO3's search rows
+// and a mail with no Message-ID at all: by its subject, sender and date, all exact, so never another mail
+reset();
+const old = msg(82, 'Kept in 0.5.15', maya, NOW);
+old.envelope.messageId = '<old@x>';
+boxes.Archive = [msg(83, 'Kept in 0.5.15', maya, NOW + 1), old];
+const ref0515 = {
+  folder: 'INBOX',
+  uids: [5],
+  id: 'INBOX:5',
+  messageId: '<old@x>',
+  key: '<old@x>',
+  subject: 'Kept in 0.5.15',
+  from: maya,
+  date: NOW,
+} as unknown as Thread;
+assert.deepStrictEqual(
+  (await mail.thread(outlook, ref0515, { peek: true })).map((m) => `${m.folder} ${m.uid}`),
+  ['Archive 82'],
+);
+reset();
+const noId = msg(84, 'No Message-ID', maya, NOW);
+noId.envelope.messageId = undefined as unknown as string;
+boxes.Archive = [msg(85, 'No Message-ID', maya, NOW + 1), msg(86, 'No Message-ID', news, NOW), noId];
+const bare = { folder: 'INBOX', uids: [5], id: 'INBOX:5', subject: 'No Message-ID', from: maya, date: NOW };
+assert.deepStrictEqual(
+  (await mail.thread(outlook, bare as unknown as Thread, { peek: true })).map((m) => `${m.folder} ${m.uid}`),
+  ['Archive 84'],
+);
+boxes.Archive = [msg(85, 'No Message-ID', maya, NOW + 1)];
+assert.deepStrictEqual(await mail.thread(outlook, { ...bare, uids: [6] } as unknown as Thread, { peek: true }), []);
 // done here: the mail it named is not read from memory again (it would show, and E would act on nothing)
 reset();
 boxes.INBOX = [msg(6, 'Done here', maya, NOW)];

@@ -58,6 +58,8 @@ assert.strictEqual(across[0].folder, 'INBOX');
 assert.deepStrictEqual(across[0].uids, [5]);
 assert.strictEqual(across[0].count, 2); // same uid, other folder: not the same message
 assert.strictEqual(across[0].id, 'INBOX:5');
+// AO3: with the Message-IDs of the uids it names, so a todo kept from a search row finds its mail once it is done
+assert.deepStrictEqual(across[0].mids, ['<a@x>']);
 assert.strictEqual(across[1].folder, 'Archive');
 
 // same mail in INBOX and a moved copy in Archive, plus a newer reply in Sent: one result

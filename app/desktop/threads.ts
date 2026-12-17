@@ -146,6 +146,7 @@ export function groupAcross(rows: (Item & { folder: string })[], rank: (folder: 
         ...t,
         folder,
         uids,
+        mids: ms.filter((m) => m.folder === folder).map((m) => m.messageId || ''),
         id: `${folder}:${uids.join(',')}`,
         count: new Set(ms.map((m) => m.messageId || `${m.folder}|${m.uid}`)).size,
         unread: ms.some((m) => m.unread),

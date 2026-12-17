@@ -302,22 +302,38 @@ export const eventMails = (x: { id?: string; series?: string }): TodoMail[] =>
 export const detachMail = (x: { id?: string; series?: string }, mailId: string) =>
   LS.set('eventMails', withoutEventMail(LS.get<EventMails>('eventMails', {}), mailKey(x), mailId, !!x.series));
 
+/** a kept mail's Message-IDs: its mids, or for one kept before mids (0.5.15, or from a search row) its row's */
+const idsOf = (m: TodoMail) => (m.mids?.length ? m.mids : [m.messageId]).filter(Boolean) as string[];
+
 /** a todo's or event's mail opens only if it is that mail: the conversation at its place holds one of its Message-IDs,
  * whatever case or alias of this account it was kept from. Else its uid names another mail (another account's, or one
- * the server numbered again), which isn't shown or acted on: said so. One with no Message-ID goes by its account */
+ * the server numbered again), which isn't shown or acted on: said so. One with no Message-ID goes by its account. One
+ * kept with no mids gets them, once, from its mails at its place, so it is found by them once it moves */
 async function isHere(m: TodoMail) {
-  const ids = (m.mids || []).filter(Boolean),
+  const ids = idsOf(m),
     other = !sameAcct(m.acct, S.account?.email),
-    ok = ids.length
-      ? await B.thread(m as Conv, { peek: true }).then(
-          (got) => got.some((x) => ids.includes(x.messageId as string)),
-          () => !other, // not read now: openThread says why, and tries again
-        )
-      : !other;
+    got = ids.length || !other ? await B.thread(m as Conv, { peek: true }).catch(() => null) : null, // null: not read now; openThread says why, and tries again
+    ok = got && ids.length ? got.some((x) => ids.includes(x.messageId as string)) : !other;
   if (!ok) {
     toast(other ? `mail in ${m.acct}. sign in there to open.` : 'mail not here.');
+  } else if (got && !m.mids?.length) {
+    const mids = got.filter((x) => x.folder === m.folder && m.uids?.includes(x.uid as number)).map((x) => x.messageId);
+    if (mids.some(Boolean)) {
+      amend(m, { mids: mids.map((x) => x || '') });
+    }
   }
   return ok;
+}
+
+/** every todo's and event's copy of mail m changed as to says */
+function amend(m: TodoMail, to: Partial<TodoMail>) {
+  const re = (x: TodoMail) => (x.id === m.id && sameAcct(x.acct, S.account?.email) ? { ...x, ...to } : x);
+  setTodos(
+    todos().map((x) => ({ ...x, mails: x.mails.map(re) })),
+    false,
+  );
+  const ev = LS.get<EventMails>('eventMails', {});
+  LS.set('eventMails', Object.fromEntries(Object.keys(ev).map((k) => [k, (ev[k] as TodoMail[]).map(re)])));
 }
 
 /** todo and event mail kept before refs said whose (AK13) is this account's: once, at the first start signed in */
@@ -360,22 +376,16 @@ function follow(m: TodoMail) {
   if (!t || t.id !== m.id || S.msgs.some((x) => x.folder === m.folder && m.uids?.includes(x.uid as number))) {
     return;
   }
-  const ids = new Set(m.mids),
+  const ids = new Set(idsOf(m)),
     there = S.msgs.filter((x) => x.uid && x.folder && ids.has(x.messageId as string)),
     folder = there.at(-1)?.folder;
   if (!folder) {
     return; // gone (trashed, deleted elsewhere): nothing to point at
   }
   const uids = there.filter((x) => x.folder === folder).map((x) => x.uid as number),
-    to = { folder, uids, id: `${folder}:${uids.join(',')}`, inbox: undefined },
-    re = (x: TodoMail) => (x.id === m.id && sameAcct(x.acct, S.account?.email) ? { ...x, ...to } : x);
+    to = { folder, uids, id: `${folder}:${uids.join(',')}`, inbox: undefined };
   change(() => Object.assign(t, to));
-  setTodos(
-    todos().map((x) => ({ ...x, mails: x.mails.map(re) })),
-    false,
-  );
-  const ev = LS.get<EventMails>('eventMails', {});
-  LS.set('eventMails', Object.fromEntries(Object.keys(ev).map((k) => [k, (ev[k] as TodoMail[]).map(re)])));
+  amend(m, to);
 }
 
 /** an event's mail, the same way: Esc goes back to the calendar with the event open (the week, or the day pane) */

@@ -346,16 +346,45 @@ async function uidsById(acct: Acct, f: string, ids: string[], scan = false): Pro
   return [...chains].filter(([, c]) => want.has(c[0] as string)).map(([u]) => u);
 }
 
+/** the uids of mails in folder f with t's subject, sender and date, all exact: a mail with no Message-ID */
+async function uidsByLooks(acct: Acct, f: string, t: Thread): Promise<number[]> {
+  const from = t.from?.address?.toLowerCase();
+  if (!t.subject || !from || !t.date) {
+    return [];
+  }
+  return withBox(acct, f, async (c) => {
+    const found = ((await c.search({ subject: t.subject, from }, { uid: true })) as Found) || [],
+      out: number[] = [];
+    if (found.length) {
+      for await (const m of c.fetch(found.join(','), { uid: true, envelope: true }, { uid: true })) {
+        const e = m.envelope;
+        if (
+          e?.subject === t.subject &&
+          e.from?.[0]?.address?.toLowerCase() === from &&
+          new Date(e.date || 0).getTime() === t.date
+        ) {
+          out.push(m.uid);
+        }
+      }
+    }
+    return out;
+  }).catch(() => []);
+}
+
 /** A todo's or event's mail moved since it was put there (done, or back in the inbox, here or elsewhere): its uids are
- * gone from the folder it names. Its copies are where E moves mail, the inbox or Done, found by Message-ID (Gmail's come
- * whole from All Mail by its thread id) */
+ * gone from the folder it names. Its copies are where E moves mail, the inbox or Done, found by Message-ID: its mids, or
+ * a ref from before mids (0.5.15) by its row's. One with none at all: by its subject, sender and date. Gmail's come
+ * whole from All Mail by its thread id */
 async function moved(acct: Acct, roles: Folders, t: Thread): Promise<Msg[]> {
-  const ids = [...new Set((t.mids || []).filter(Boolean))];
+  const ids = [...new Set((t.mids?.length ? t.mids : [t.messageId]).filter(Boolean) as string[])];
   for (const f of [roles.inbox, roles.done]) {
-    if (!f || f === t.folder || !ids.length) {
+    if (!f || f === t.folder) {
       continue;
     }
-    const got = await byMessageId(acct, f, ids, true).catch(() => []);
+    const got = await (ids.length
+      ? byMessageId(acct, f, ids, true)
+      : copies(acct, f, await uidsByLooks(acct, f, t))
+    ).catch(() => []);
     if (got.length) {
       return got;
     }
