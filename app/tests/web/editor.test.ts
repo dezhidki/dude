@@ -2,7 +2,7 @@ import assert from 'node:assert';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { ensureSyntaxTree, LanguageSupport, syntaxTree } from '@codemirror/language';
-import { EditorState, type Extension, type Transaction } from '@codemirror/state';
+import { EditorState, type EditorStateConfig, type Extension, type Transaction } from '@codemirror/state';
 import { EditorView, keymap } from '@codemirror/view';
 import { diff, isQuoteLine, nl, setup } from '../../web/editor.ts';
 import { full } from '../../web/looks-worker.ts';
@@ -20,10 +20,18 @@ assert.deepStrictEqual(EditorState.create({ doc: '<div', extensions: setup }).fa
 assert.ok(isQuoteLine('> a') && isQuoteLine('   > a') && isQuoteLine('>'));
 assert.ok(!isQuoteLine('Yes.') && !isQuoteLine('    > code') && !isQuoteLine('a > b'));
 
+// A new state with its whole tree. CodeMirror gives a new state's parse 20 ms by the clock, and on a machine with more
+// work than cores even a short text can lose them waiting for a core; a box's view parses the rest a moment later.
+const create = (config: EditorStateConfig) => {
+  const st = EditorState.create(config);
+  ensureSyntaxTree(st, st.doc.length, 1e9);
+  return st.update({}).state;
+};
+
 // Setext headings and indented code are not styled: they are sent as plain lines.
 const names = (doc: string) => {
   const out: string[] = [];
-  syntaxTree(EditorState.create({ doc, extensions: setup })).iterate({ enter: (n) => void out.push(n.name) });
+  syntaxTree(create({ doc, extensions: setup })).iterate({ enter: (n) => void out.push(n.name) });
   return out;
 };
 assert.ok(!names('Hi\n---').includes('SetextHeading2'));
@@ -31,7 +39,8 @@ assert.ok(!names('a\n\n    code').includes('CodeBlock'));
 
 // The box parses blocks only, on the window's thread; marks and code colours come from the looks worker. On the
 // spike's crafted texts no parse step, in 1 ms slices as CodeMirror runs them, takes 100 ms: at a box's first open, at a
-// paste into it, at each of 20 keys, at setText. Before, one step of 32 KB of ]* took 0.8 s, at every key.
+// paste into it, at each of 20 keys, at setText. Before, one step of 32 KB of ]* took 0.8 s, at every key. A step is
+// timed in this thread's CPU time: on a machine with more work than cores, the time it waits for a core isn't its own.
 const rep = (u: string, n = 200_000) => u.repeat(Math.ceil(n / u.length)).slice(0, n);
 const stair = (line: (i: number) => string) => {
   let s = '';
@@ -61,9 +70,10 @@ for (const [name, doc] of [
     let slowest = 0;
     const parsed = (st: EditorState, what: string) => {
       for (let t0 = performance.now(); performance.now() - t0 < 10e3; ) {
-        const t = performance.now(),
-          done = ensureSyntaxTree(st, st.doc.length, 1);
-        slowest = Math.max(slowest, performance.now() - t);
+        const t = process.threadCpuUsage(),
+          done = ensureSyntaxTree(st, st.doc.length, 1),
+          { user, system } = process.threadCpuUsage(t);
+        slowest = Math.max(slowest, (user + system) / 1000);
         assert.ok(slowest < 100, `${name}, ${what}: a parse step of ${Math.round(slowest)} ms`);
         if (done) {
           return st;
@@ -79,8 +89,8 @@ for (const [name, doc] of [
     const hi = parsed(EditorState.create({ doc: 'Hi,\n\n', extensions: setup }), 'open');
     parsed(hi.update({ changes: { from: 5, insert: doc }, userEvent: 'input.paste' }).state, 'paste');
   };
-  // up to 3 tries: npm test runs the files side by side, and other work can stall a step; a step slow in itself fails
-  // each time, at its first slow step
+  // up to 3 tries: a step that shares its core (another thread on the same core) runs slower; a step slow in itself
+  // fails each time, at its first slow step
   for (let k = 0; ; k++) {
     try {
       pin();
@@ -118,7 +128,7 @@ assert.strictEqual(nl('a\r\nb\rc\n'), 'a\nb\nc\n');
 
 // Run the box's bindings for a key in order, as CodeMirror does.
 const run = (doc: string, key: string, anchor = doc.length, head = anchor, extensions: Extension = setup) => {
-  let state = EditorState.create({ doc, selection: { anchor, head }, extensions });
+  let state = create({ doc, selection: { anchor, head }, extensions });
   let tr: Transaction | undefined;
   const dispatch = (t: Transaction) => {
     tr = t;

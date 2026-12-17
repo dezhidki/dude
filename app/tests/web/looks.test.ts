@@ -140,10 +140,16 @@ const t0 = performance.now(),
       const t = performance.now();
       void html('a **b**').then((out) => done([out, performance.now() - t]));
     }, 500),
-  );
+  ),
+  // a 1 s timer set after the jobs': when it fires is when theirs could, on a machine with more work than cores
+  due = new Promise<number>((done) => setTimeout(() => done(performance.now() - t0), 1000));
+const dueMs = await due;
 for (const [s, out, ms] of await Promise.all([...slow, box])) {
   assert.strictEqual(out, null, JSON.stringify(s.slice(0, 20)));
-  assert.ok(ms < 1150, `${JSON.stringify(s.slice(0, 20))}: answered after ${Math.round(ms)} ms`);
+  assert.ok(
+    ms < dueMs + 150,
+    `${JSON.stringify(s.slice(0, 20))}: answered after ${Math.round(ms)} ms, a 1 s timer at ${Math.round(dueMs)}`,
+  );
 }
 // the job asked meanwhile went to a new worker, with what was left of its own 1 s: answered there, or (that worker still
 // starting on a busy machine) null at its own deadline, never at the slow jobs'
