@@ -92,8 +92,16 @@ async function tokenRequest(p: Conf, params: Record<string, string>): Promise<To
   };
 }
 
+// The answer to this sign-in carries its state back: anything else at the redirect (another process, a page) is not
+// taken, and the sign-in goes on waiting. PKCE already stops a code that isn't ours being used.
+const ours = (u: URL, state: string) => u.searchParams.get('state') === state;
+
 // Microsoft: its client only allows https://localhost, so sign in inside an app window and catch that redirect.
-function codeViaWindow(url: string, parent: BrowserWindow | undefined): Promise<string | null | undefined> {
+function codeViaWindow(
+  url: string,
+  state: string,
+  parent: BrowserWindow | undefined,
+): Promise<string | null | undefined> {
   return new Promise((resolve, reject) => {
     const w = new BrowserWindow({
       width: 520,
@@ -120,6 +128,9 @@ function codeViaWindow(url: string, parent: BrowserWindow | undefined): Promise<
       (d, cb) => {
         cb({ cancel: true });
         const u = new URL(d.url);
+        if (!ours(u, state)) {
+          return;
+        }
         const err = u.searchParams.get('error_description') || u.searchParams.get('error');
         finish(err ? new Error(err) : null, u.searchParams.get('code'));
       },
@@ -130,12 +141,15 @@ function codeViaWindow(url: string, parent: BrowserWindow | undefined): Promise<
 }
 
 // Google blocks sign-in inside embedded browsers, so use the system browser and a loopback listener.
-function codeViaBrowser(buildUrl: (redirect: string) => string): Promise<{ code: string | null; redirect: string }> {
+function codeViaBrowser(
+  buildUrl: (redirect: string) => string,
+  state: string,
+): Promise<{ code: string | null; redirect: string }> {
   return new Promise((resolve, reject) => {
     let redirect: string;
     const srv = http.createServer((req, res) => {
       const u = new URL(req.url as string, 'http://localhost');
-      if (!u.searchParams.has('code') && !u.searchParams.has('error')) {
+      if (!ours(u, state) || (!u.searchParams.has('code') && !u.searchParams.has('error'))) {
         res.writeHead(404);
         res.end();
         return;
@@ -191,9 +205,9 @@ export async function signIn<P extends string>(
   let code: string | null | undefined,
     redirect = p.redirect;
   if (provider === 'google') {
-    ({ code, redirect } = await codeViaBrowser(build));
+    ({ code, redirect } = await codeViaBrowser(build, state));
   } else {
-    code = await codeViaWindow(build(redirect), parent);
+    code = await codeViaWindow(build(redirect), state, parent);
   }
   if (!code) {
     throw new Error('no authorization code came back');
