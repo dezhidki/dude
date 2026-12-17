@@ -50,24 +50,30 @@ export async function stop(email: string, wipe = false): Promise<void> {
 }
 
 // The index's answer, or null when it is the server's: no index, a word only the server knows, a db error.
-async function ask(acct: Acct, q: string, limit?: number) {
+async function ask(acct: Acct, q: string) {
   const o = open.get(acct.email);
   if (!o) {
     return null;
   }
   const r = cachedRoles(acct) ?? (await roles(acct));
   try {
-    const { rows, unknown } = o.db.query(q, { gmail: acct.provider === 'google', roles: r, limit });
+    const { rows, unknown } = o.db.query(q, { gmail: acct.provider === 'google', roles: r });
     return unknown ? null : { rows, r };
   } catch {
     return null; // a closed, locked or broken file
   }
 }
 
-export async function search(acct: Acct, q: string, server: () => Promise<Thread[]>): Promise<Thread[]> {
+/** the index's hits, or the server's where the index can't answer; partial: the index's, while it still fills (the
+ * window asks the server for the rest: searchServer) */
+export async function search(
+  acct: Acct,
+  q: string,
+  server: () => Promise<Thread[]>,
+): Promise<{ threads: Thread[]; partial: boolean }> {
   const a = await ask(acct, q);
   if (!a) {
-    return server();
+    return { threads: await server(), partial: false };
   }
   const { rows, r } = a;
   const order = ['inbox', 'x', 'done', 'sent', 'drafts', 'spam', 'trash']; // 'x': own folders, rank 1
@@ -75,13 +81,7 @@ export async function search(acct: Acct, q: string, server: () => Promise<Thread
     const i = order.findIndex((k) => k !== 'x' && r[k] === f);
     return i < 0 ? 1 : i;
   };
-  return groupAcross(rows, rank).slice(0, 300);
-}
-
-// The server's hits to add while the index fills; none when search() gave the server's answer already.
-export async function help(acct: Acct, q: string, server: () => Promise<Thread[]>): Promise<Thread[]> {
-  const o = open.get(acct.email);
-  return o && !o.ix.progress().done && (await ask(acct, q, 0)) ? server() : [];
+  return { threads: groupAcross(rows, rank).slice(0, 300), partial: !open.get(acct.email)?.ix.progress().done };
 }
 
 export function poke(email: string, folder: string): void {

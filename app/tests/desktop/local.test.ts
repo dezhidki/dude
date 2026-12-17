@@ -52,10 +52,8 @@ const server = async () => {
 let asked = 0;
 const log = () => {};
 
-// off or not started: the server answers, once
-assert.deepEqual(await local.search(acct, 'pelican', server), []);
-assert.equal(asked, 1);
-await local.help(acct, 'pelican', server);
+// off or not started: the server answers, once, and its answer is whole
+assert.deepEqual(await local.search(acct, 'pelican', server), { threads: [], partial: false });
 assert.equal(asked, 1);
 assert.equal(local.status(acct.email).mails, 0);
 
@@ -67,7 +65,8 @@ local.start(acct, log);
 local.start(acct, log); // already running: no second one
 assert.equal(local.status(acct.email).mails, 2);
 assert.equal(local.status(acct.email).on, true);
-const found = await local.search(acct, 'pelican', server);
+const first = await local.search(acct, 'pelican', server),
+  found = first.threads;
 assert.equal(found.length, 1);
 assert.equal(found[0]?.folder, 'INBOX');
 assert.equal(asked, 1);
@@ -76,28 +75,36 @@ assert.equal(asked, 1);
 g.offline = true;
 await assert.rejects(local.search(acct, 'pelican', server), /offline/); // nothing cached: roles asked
 g.cached = { inbox: 'INBOX', done: 'Archive' };
-assert.equal((await local.search(acct, 'pelican', server)).length, 1);
+assert.equal((await local.search(acct, 'pelican', server)).threads.length, 1);
 g.offline = false;
 
-// an unknown word goes to the server
-await local.search(acct, 'category:social', server);
+// an unknown word goes to the server: its answer is whole
+assert.equal((await local.search(acct, 'category:social', server)).partial, false);
 assert.equal(asked, 2);
 
-// while the index fills the server helps, but not twice
-await local.help(acct, 'category:social', server);
+// TQ8: while the index fills, the index's answer says it is partial (the window then asks the server for the rest), in
+// the one query: the server isn't asked here, nor the index twice
+assert.equal(first.partial, true);
+const queries = { n: 0 },
+  q0 = SearchDb.prototype.query;
+SearchDb.prototype.query = function (...a) {
+  queries.n++;
+  return q0.apply(this, a);
+};
+assert.equal((await local.search(acct, 'pelican', server)).partial, true);
+SearchDb.prototype.query = q0;
+assert.equal(queries.n, 1);
 assert.equal(asked, 2);
-await local.help(acct, 'pelican', server);
-assert.equal(asked, 3);
 
 // dude's own actions
 const t = found[0] as Thread;
 local.afterAct(acct, t, 'read', t);
-assert.equal((await local.search(acct, 'pelican', server))[0]?.unread, false);
+assert.equal((await local.search(acct, 'pelican', server)).threads[0]?.unread, false);
 local.afterAct(acct, t, 'done', t); // server did not move it: stays
 assert.equal(local.status(acct.email).mails, 2);
 local.afterAct(acct, t, 'move', { ...t, folder: 'Archive' });
-assert.deepEqual(await local.search(acct, 'pelican', server), []);
-assert.equal(asked, 3);
+assert.deepEqual((await local.search(acct, 'pelican', server)).threads, []);
+assert.equal(asked, 2);
 assert.equal(local.status(acct.email).mails, 1);
 
 // the file closes while a search waits for the folder roles: the server answers
@@ -110,7 +117,7 @@ const late = local.search(acct, 'pelican', server);
 await local.stop(acct.email);
 go();
 await late;
-assert.equal(asked, 4);
+assert.equal(asked, 3);
 g.gate = undefined;
 g.cached = { inbox: 'INBOX', done: 'Archive' };
 
@@ -174,7 +181,7 @@ assert.equal(fs.existsSync(file), false);
 local.start(acct, log);
 assert.equal(fs.existsSync(file), false);
 await local.search(acct, 'pelican', server);
-assert.equal(asked, 5);
+assert.equal(asked, 4);
 
 // logout keeps off: the next sign-in does not fill again
 await local.stop(acct.email, true);

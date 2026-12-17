@@ -325,8 +325,10 @@ export interface Mail {
   forgetKeys(): Promise<void>;
   list(view: string): Promise<Thread[]>;
   listCached(view: string): Promise<Thread[]>;
-  /** server: the server's hits to add while the local index fills, if the first answer was the index's (desktop only) */
-  search(q: string, o?: { server?: boolean }): Promise<Thread[]>;
+  /** partial: the local index's hits while it still fills; searchServer has the rest */
+  search(q: string): Promise<{ threads: Thread[]; partial: boolean }>;
+  /** the server's hits alone (desktop only) */
+  searchServer(q: string): Promise<Thread[]>;
   indexStatus(): Promise<IndexStatus>;
   indexRebuild(): Promise<void>;
   indexSet(on: boolean): Promise<void>;

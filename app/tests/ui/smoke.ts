@@ -368,6 +368,18 @@ const STEPS: [string, string, string?, number?][] = [
     400,
   ],
   ['search recent tab closed', `if (__S.search) throw new Error('Esc left the search open')`],
+  // TQ8: while the index fills, its hits show first and the server's are added under them, each once; a whole answer
+  // asks the server nothing more
+  [
+    'search fills',
+    `window.__sw = [__B.search, __B.searchServer]; __B.search = async (q) => ({ threads: (await __sw[0].call(__B, q)).threads.slice(0, 1), partial: true }); __B.searchServer = async (q) => (await __sw[0].call(__B, q)).threads; return __sw[0].call(__B, 'from:maya').then((r) => { const all = r.threads.map((t) => t.id).join(' '); if (r.threads.length < 2) throw new Error('want 2 hits: ' + all); __key('/'); __type('.sq', 'from:maya'); __key('Enter'); return __until(() => __S.threads.map((t) => t.id).join(' ') === all).catch(() => { throw new Error('shown: ' + __S.threads.map((t) => t.id).join(' ') + ', want ' + all); }); })`,
+  ],
+  [
+    'search whole',
+    `__key('Escape'); window.__asked = 0; __B.search = async (q) => ({ ...(await __sw[0].call(__B, q)), partial: false }); __B.searchServer = async () => { __asked++; return []; }; __key('/'); __type('.sq', 'from:maya'); __key('Enter'); return new Promise((r) => setTimeout(r, 300)).then(() => { if (!__S.threads.length || __asked) throw new Error(__S.threads.length + ' shown, server asked ' + __asked); }).finally(() => { [__B.search, __B.searchServer] = __sw; __key('Escape'); })`,
+    undefined,
+    400,
+  ],
   ['compose', `__key('c')`, '[data-c="to"]', 300],
   ['tips compose', `__tips()`],
   [
@@ -2614,7 +2626,7 @@ const STEPS: [string, string, string?, number?][] = [
   // a search row in INBOX whose file is on your reply in Sent: the file opens from Sent, uid and all
   [
     'sent file search',
-    `document.activeElement?.blur(); __key('Escape'); __was.search = __B.search; __B.search = (q, o) => __was.search(q, o).then((r) => r.map((t) => (t.subject.includes('Room booking') ? { ...t, folder: 'inbox', atts: [{ name: 'plan-a.txt', type: 'text/plain', size: 4, uid: 57, folder: 'sent' }] } : t))); __key('/')`,
+    `document.activeElement?.blur(); __key('Escape'); __was.search = __B.search; __B.search = (q) => __was.search(q).then((r) => ({ ...r, threads: r.threads.map((t) => (t.subject.includes('Room booking') ? { ...t, folder: 'inbox', atts: [{ name: 'plan-a.txt', type: 'text/plain', size: 4, uid: 57, folder: 'sent' }] } : t)) })); __key('/')`,
     '.sq',
     300,
   ],

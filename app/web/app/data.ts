@@ -221,23 +221,22 @@ export async function load(view = S.view, keepSel = false) {
         );
     } else if (view === 'search') {
       const q = S.search?.q ?? '';
-      list = await B.search(q);
+      const r = await B.search(q);
+      list = r.threads;
       // the index still fills: the server finds the old mail meanwhile, merged in under the local hits
-      void B.indexStatus?.()
-        .then(async (st) => {
-          if (!st.on || st.done) {
-            return;
-          }
-          const more = await B.search(q, { server: true });
-          if (S.view !== 'search' || S.search?.q !== q) {
-            return;
-          }
-          const have = new Set(S.threads.map(keyOf));
-          change(() => {
-            S.threads = [...S.threads, ...more.filter((t) => !have.has(keyOf(t)))];
-          });
-        })
-        .catch(() => {});
+      if (r.partial) {
+        void B.searchServer?.(q)
+          .then((more) => {
+            if (S.view !== 'search' || S.search?.q !== q) {
+              return;
+            }
+            const have = new Set(S.threads.map(keyOf));
+            change(() => {
+              S.threads = [...S.threads, ...more.filter((t) => !have.has(keyOf(t)))];
+            });
+          })
+          .catch(() => {});
+      }
     } else {
       list = await B.list(view);
     }

@@ -142,7 +142,7 @@ assert.strictEqual(hits('is:starred -from:maya tricks'), 'news');
 assert.strictEqual(hits('foo:tricks'), 'news');
 
 // the demo mailbox searches with it, and also understands in:<folder>
-const demo = async (q: string) => (await DemoBackend.search(q)).map((t) => t.id).join(' ');
+const demo = async (q: string) => (await DemoBackend.search(q)).threads.map((t) => t.id).join(' ');
 
 assert.strictEqual(await demo('from:maya'), 'd1 d15');
 assert.strictEqual(await demo('poster'), 'd3 d17');

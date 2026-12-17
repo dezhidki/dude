@@ -408,10 +408,11 @@ export const DemoBackend: Backend = {
     const inF = /(?:^|\s)in:(\w+)/.exec(q),
       folder = inF?.[1];
     const rest = q.replace(/(?:^|\s)in:\w+/, '');
-    return threads
+    const hits = threads
       .filter((t) => t.folder !== 'trash' && (!folder || t.folder === folder) && matchQuery(t, rest))
       .sort((a, b) => b.date - a.date)
       .map(pub);
+    return { threads: hits, partial: false };
   },
   async thread(t) {
     const w = window as { __threadFails?: number };
