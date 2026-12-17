@@ -2036,6 +2036,34 @@ const STEPS: [string, string, string?, number?][] = [
     undefined,
     300,
   ],
+  // item 2: a plan step's done or remind on a mail neither open nor picked leaves the picks and the open conversation
+  // as they are (Z puts the mails back)
+  [
+    'cmd quiet act',
+    `document.activeElement?.blur(); __press('select-conversation'); window.__p = [...__S.picked]; const [b, c] = __S.threads.filter((t) => !__p.includes(t.id) && t.id !== __t.id && !/Invitation|Poster/.test(t.subject)); if (__p.length !== 1 || !c) throw new Error('picks ' + __p); window.__bc = [b.id, c.id]; return __run('mark-done', { target: b.id }).then(() => __run('remind-me', { target: c.id, at: __day(1) + 'T08:00' })).then(() => { if ([...__S.picked].join() !== __p.join()) throw new Error('picks now: ' + [...__S.picked]); })`,
+    undefined,
+    300,
+  ],
+  [
+    'cmd quiet act back',
+    `__key('z'); __key('z'); __key('Escape'); return __until(() => !__S.picked.size && __bc.every((id) => __S.threads.some((t) => t.id === id)), 3000)`,
+  ],
+  [
+    'cmd quiet open',
+    `[...document.querySelectorAll('.row')].find((r) => !r.textContent.includes(__t.subject) && !/Invitation|Poster/.test(r.textContent)).click()`,
+    '.msg',
+    500,
+  ],
+  [
+    'cmd quiet thread',
+    `const d = __S.open, e = __S.threads.find((t) => t.id !== d.id && t.id !== __t.id && !/Invitation|Poster/.test(t.subject)); window.__e = e.id; return __run('mark-done', { target: e.id }).then(() => { if (__S.screen !== 'thread' || __S.open?.id !== d.id) throw new Error('closed: ' + __S.screen); })`,
+    undefined,
+    300,
+  ],
+  [
+    'cmd quiet thread back',
+    `__key('Escape'); __key('z'); return __until(() => __S.screen === 'list' && __S.threads.some((t) => t.id === __e), 3000)`,
+  ],
   [
     'cmd remind',
     `return __fails('remind-me', { target: __t.id, at: '2020-01-01' }, 'time gone. pick later.').then(() => __run('remind-me', { target: __t.id, at: __day(1) + 'T08:00' }))`,

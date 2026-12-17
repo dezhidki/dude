@@ -114,8 +114,9 @@ export async function act(action: Action, list = targets(), quiet = false, folde
       ids.forEach((id) => {
         M.tcache.delete(id);
       });
-      S.picked = new Set();
-      if (S.screen === 'thread') {
+      // only what it took leaves the view: the open conversation, the picks (a plan step's mail may be neither)
+      S.picked = new Set([...S.picked].filter((id) => !ids.has(id)));
+      if (S.screen === 'thread' && S.open && ids.has(S.open.id)) {
         closeThread(true);
       }
     } else {

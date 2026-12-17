@@ -659,11 +659,16 @@ export function remind(until: number, list = targets()) {
   }
   setSnoozes(list.map(keyOf), until);
   M.undo.push({ snooze: list.map(keyOf) });
-  S.overlay = null;
-  if (S.screen === 'thread') {
+  // only what it took leaves the view: the remind palette, the open conversation, the picks (a plan step's mail may be
+  // neither)
+  if (S.overlay?.kind === 'cmd' && S.overlay.mode === 'remind') {
+    S.overlay = null;
+  }
+  const ids = new Set(list.map((t) => t.id));
+  if (S.screen === 'thread' && S.open && ids.has(S.open.id)) {
     closeThread();
   }
-  S.picked = new Set();
+  S.picked = new Set([...S.picked].filter((id) => !ids.has(id)));
   S.sel = Math.min(S.sel, Math.max(0, visible().length - 1));
   render();
   renderLayer();
