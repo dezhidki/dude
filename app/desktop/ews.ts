@@ -3,7 +3,7 @@
 // recurrence) and reads back (events, meetings, a series' rule).
 import he from 'he';
 import type { CalEvent, EventInput, Guest, Invite, Repeat, ShowAs, Weekday } from '../web/api.ts';
-import { DAY, DAYS, iso, localZone, midnight, type Nth, refused, WD } from './calshared.ts';
+import { DAY, DAYS, iso, localZone, midnight, type Nth, refused, repeatOk, WD } from './calshared.ts';
 import { localDate } from './ics.ts';
 import { type Acct, freshToken } from './oauth.ts';
 
@@ -92,6 +92,9 @@ const dayName = (d: Weekday) => WD.find((w) => w.slice(0, 3).toLowerCase() === d
 
 // The whole <t:Recurrence> of a series: its pattern, then its range.
 export function recurrenceXml(r: Repeat, start: number): string {
+  if (!repeatOk(r)) {
+    throw new Error('calendar: bad repeat. not saved.');
+  }
   if (r.every === 'year' && r.interval > 1) {
     throw new Error('calendar: outlook repeats yearly only every 1 year.');
   }

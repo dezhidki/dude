@@ -14,10 +14,11 @@ import {
   shell,
   Tray,
 } from 'electron';
-import type { Mail, Msg, Note } from '../web/api.ts';
+import type { Msg, Note } from '../web/api.ts';
 import { calendarSaidNo, isAuthError, tryAgain } from './auth-errors.ts';
 import * as calendar from './calendar.ts';
 import { download } from './files.ts';
+import { type Calls, callOk } from './ipcargs.ts';
 import { busNames, keyringFor, Vault } from './keys.ts';
 import * as local from './local.ts';
 import * as mail from './mail.ts';
@@ -25,8 +26,6 @@ import { menuFor } from './menu.ts';
 import type { Acct } from './oauth.ts';
 import * as oauth from './oauth.ts';
 
-/** what the window can ask (preload.js sends setUnread as 'unread'; the on… events go the other way) */
-type Calls = Omit<Mail, 'onOpen' | 'onDo' | 'onAuth' | 'onMail' | 'setUnread'> & { unread: Mail['setUnread'] };
 type Fn = (...args: unknown[]) => unknown;
 
 // The screens are local files: never serve an older cached copy after an update.
@@ -514,10 +513,10 @@ ipcMain.handle('mail', async (e, name: string, ...args: unknown[]) => {
   if (e.sender !== win?.webContents) {
     throw new Error('refused');
   }
-  if (!Object.hasOwn(handlers, name)) {
-    throw new Error(`unknown call ${name}`);
+  if (!callOk(name, args)) {
+    throw new Error(`bad call ${name}`); // not one main answers, or not with these (ipcargs.ts)
   }
-  return run(name as keyof Calls, args);
+  return run(name, args);
 });
 
 // Renew the access token before it runs out (every 5 minutes, when under 15 minutes are left),

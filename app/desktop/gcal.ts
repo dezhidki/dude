@@ -2,7 +2,7 @@
 // them, and a series' recurrence lines (RRULE, EXDATE). Uses the calendar scope Thunderbird's Google sign-in
 // already asks for.
 import type { EventInput, Repeat, ShowAs, Weekday } from '../web/api.ts';
-import { DAYS, iso, midnight, type Nth, refused } from './calshared.ts';
+import { DAYS, iso, midnight, type Nth, refused, repeatOk, whole } from './calshared.ts';
 import { localDate, stamp } from './ics.ts';
 import { type Acct, freshToken } from './oauth.ts';
 
@@ -78,6 +78,9 @@ const hms = (t: number) => new Date(t).toTimeString().slice(0, 8).replace(/:/g, 
 
 // A series as Google's recurrence lines: the RRULE, then its skipped dates as EXDATE at the start's local time.
 export function gRecurrence(r: Repeat, start: number, allDay: boolean, zone: string): string[] {
+  if (!repeatOk(r)) {
+    throw new Error('calendar: bad repeat. not saved.');
+  }
   const d = new Date(start);
   const rule = [
     `FREQ=${FREQ[r.every]}`,
@@ -164,11 +167,7 @@ export function parseRrule(lines: string[]): Repeat | null {
     r.skip = skip.map(icalDay);
   }
   // a number that didn't read
-  return [r.interval, r.monthDay, r.until, r.count, ...(r.skip ?? [])].every(
-    (v) => v === undefined || (Number.isInteger(v) && v > 0),
-  )
-    ? r
-    : null;
+  return [r.interval, r.monthDay, r.until, r.count, ...(r.skip ?? [])].every(whole) ? r : null;
 }
 
 // Every Google calendar call. soft: a refusal other than the sign-in's is null (the event isn't there). A delete of

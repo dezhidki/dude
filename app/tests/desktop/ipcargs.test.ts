@@ -1,0 +1,77 @@
+// Run: node tests/desktop/ipcargs.test.ts
+// SEC-11: main takes from the window only calls of the shapes they take, and writes a series' rule into a calendar
+// request only with its own words and whole numbers.
+import assert from 'node:assert';
+import type { Repeat } from '../../web/api.ts';
+import { fakeModules } from './fake-modules.ts';
+
+fakeModules({ './oauth.ts': "export const freshToken = async () => 't';" }); // no Electron here
+const { callOk } = await import('../../desktop/ipcargs.ts');
+const { recurrenceXml } = await import('../../desktop/ews.ts');
+const { gRecurrence } = await import('../../desktop/gcal.ts');
+
+const t = { id: 'INBOX:1', folder: 'INBOX', uids: [1] };
+for (const [name, ...args] of [
+  ['list', 'inbox'],
+  ['thread', t, {}],
+  ['act', t, 'copy', 'Work'],
+  ['act', t, 'done'],
+  ['attachment', 'INBOX', 1, 'a.pdf', 0, 'open', undefined],
+  ['attachment', 'INBOX', 1, 'a.pdf', 0, 'save', '<1@x>'],
+  ['deleteDraft', null, 'k'],
+  ['search', 'q'],
+  ['searchServer', 'q'],
+  ['sandboxed'],
+  ['signIn', 'google', 'me@gmail.com'],
+  ['keepAs', 'plain'],
+  ['calRoomsFree', ['room@x.com'], 1, 2],
+  ['unread', 3],
+  ['accounts'],
+] as [string, ...unknown[]][]) {
+  assert.ok(callOk(name, args), `${name} refused`);
+}
+for (const [name, ...args] of [
+  ['signIn', 'microsoft-calendar', 'me@outlook.com'], // the calendar's sign-in goes through calConnect only
+  ['signIn', '__proto__', 'x'],
+  ['attachment', 'INBOX', 1, 'a.exe', 0, 'run'], // only open or save
+  ['act', t, 'expunge'],
+  ['thread', 'INBOX:1'],
+  ['unread', '3'],
+  ['calEvents', '1', 2],
+  ['calDetail', { id: 'x' }],
+  ['list', 'inbox', 'more'], // one past what it takes
+  ['search', 'q', { server: true }],
+  ['toString'],
+  ['__proto__'],
+  ['nothing'],
+] as [string, ...unknown[]][]) {
+  assert.ok(!callOk(name, args), `${name} ${JSON.stringify(args)} taken`);
+}
+
+// a series' rule: text where a number or a word goes never reaches the EWS XML or the RRULE
+const t0 = new Date(2026, 0, 5, 9).getTime();
+const bad = [
+  { every: 'week', interval: '1</t:Interval><t:x>' },
+  { every: 'month', interval: 1, nth: { n: '1;RDATE=20260101', day: 'mon' } },
+  { every: 'month', interval: 1, monthDay: '9;COUNT=1' },
+  { every: 'week', interval: 1, days: ['mon;X=1'] },
+  { every: 'day', interval: 1, count: 0 },
+  { every: 'day', interval: 1, until: 'x' },
+  { every: 'day', interval: 1, skip: ['x'] },
+  { every: 'hour', interval: 1 },
+  { every: 'day' },
+] as unknown as Repeat[];
+for (const r of bad) {
+  assert.throws(() => recurrenceXml(r, t0), /bad repeat/, JSON.stringify(r));
+  assert.throws(() => gRecurrence(r, t0, false, 'Europe/Helsinki'), /bad repeat/, JSON.stringify(r));
+}
+const good: Repeat[] = [
+  { every: 'week', interval: 2, days: ['mon', 'wed'], count: 5 },
+  { every: 'month', interval: 1, nth: { n: -1, day: 'fri' }, until: t0 + 90 * 86400e3 },
+  { every: 'month', interval: 1, monthDay: 9, skip: [t0] },
+];
+for (const r of good) {
+  assert.ok(recurrenceXml(r, t0).startsWith('<t:Recurrence>'));
+  assert.ok(gRecurrence(r, t0, false, 'Europe/Helsinki')[0]?.startsWith('RRULE:'));
+}
+console.log('ipcargs ok');
