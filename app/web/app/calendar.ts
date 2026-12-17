@@ -984,11 +984,11 @@ export async function answerInvite(i: number, ans: Answer) {
   }
   let v = m?.invite;
   if (!v) {
-    return toast('no invite here.');
+    told('no invite here.');
   }
   const no = inviteRefusal(v);
   if (no) {
-    return toast(no);
+    told(no);
   }
   if (v.pending) {
     // an Outlook invite still being read: read it now
@@ -1003,10 +1003,10 @@ export async function answerInvite(i: number, ans: Answer) {
         v = m.invite;
       }
     } catch (e) {
-      return toast(`invite no read: ${errText(e)}`, 8000);
+      told(`invite no read: ${errText(e)}`, 8000);
     }
     if (!v || v.pending) {
-      return toast('invite no read. connect calendar first.', 8000);
+      told('invite no read. connect calendar first.', 8000);
     }
   }
   const key = (v.uid || v.ews) as string;
@@ -1032,6 +1032,6 @@ export async function answerInvite(i: number, ans: Answer) {
     reloadCal();
   } catch (e) {
     keep(before);
-    toast(rsvpFail(e), 8000);
+    told(rsvpFail(e), 8000);
   }
 }

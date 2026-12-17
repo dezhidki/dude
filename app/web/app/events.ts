@@ -477,7 +477,7 @@ function onKey(e: KeyboardEvent) {
     const kl = k.toLowerCase();
     if (mod && k === 'Enter') {
       e.preventDefault();
-      sendComposer();
+      void sendComposer();
     } else if (mod && e.shiftKey && kl === 'c') {
       e.preventDefault();
       showCc();

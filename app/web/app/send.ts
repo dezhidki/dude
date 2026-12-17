@@ -74,11 +74,19 @@ function notReady(c: Composer, later?: boolean) {
   return !!no;
 }
 
-export function sendComposer(done?: boolean) {
+/** sends the open draft once the undo wait is out. Settles then: kept by the server, or not sent (failed, Z, a quit
+ * or a sign-out), which rejects in the words its toast says, so a plan step stops on it */
+export function sendComposer(done?: boolean): Promise<void> | undefined {
   const c = S.composer;
   if (!c || notReady(c)) {
     return;
   }
+  let went = () => {},
+    notSent = (_said: string) => {};
+  const result = new Promise<void>((ok, no) => {
+    went = ok;
+    notSent = (said) => no(Object.assign(new Error(said), { told: true }));
+  });
   const messageId = newMessageId('');
   learnMyName(S.msgs.map((m) => ({ from: m.from, to: [...(m.to || []), ...(m.cc || [])] })));
   const out = outgoing(c);
@@ -175,7 +183,9 @@ export function sendComposer(done?: boolean) {
   const stop = (said: string) => {
     outbox(me, (l) => l.filter((x) => x.id !== messageId));
     unshow();
-    return keepUnsent(draft, inThread, said);
+    const s = keepUnsent(draft, inThread, said);
+    notSent(typeof s === 'string' ? s : s.join(''));
+    return s;
   };
   const go = async () => {
     msg.html = await out.html; // at most 1 s after the send
@@ -191,6 +201,7 @@ export function sendComposer(done?: boolean) {
       if (meAddr() !== me) {
         // signed out meanwhile, and not back: the account's next start says it didn't go, and C gives it
         outbox(me, (l) => l.map((x) => (x.id === messageId ? { ...x, why: 'fail' } : x)));
+        notSent(`not sent: ${fullStop(errText(e))}`);
         return;
       }
       const why = errText(e),
@@ -207,6 +218,7 @@ export function sendComposer(done?: boolean) {
       onWire.delete(messageId);
     }
     outbox(me, (l) => l.map((x) => (x.id === messageId ? { ...x, ok: true } : x)));
+    went();
     if (meAddr() !== me) {
       return; // its copies leave Drafts at the account's next start
     }
@@ -239,6 +251,7 @@ export function sendComposer(done?: boolean) {
   if ((done === true || SET().sendAndDone) && inThread) {
     void act('done', [inThread], true);
   }
+  return result;
 }
 
 /** what keptBack is still checking: a quit or sign-out meanwhile keeps it again */

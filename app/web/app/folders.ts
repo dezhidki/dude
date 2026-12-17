@@ -4,7 +4,7 @@
 import type { Action, Folder } from '../api.ts';
 import { errText } from '../errors.ts';
 import { act, targets } from './actions.ts';
-import { B, type Conv, change, fold, S, toast, VIEWS } from './core.ts';
+import { B, type Conv, change, fold, S, toast, told, VIEWS } from './core.ts';
 import { load } from './data.ts';
 import { openCmd, renderLayer } from './layer.tsx';
 import { render } from './render.tsx';
@@ -110,15 +110,16 @@ export async function moveTo(f: Folder, mode: string | undefined, list = targets
       await Promise.all(list.map((t) => B.act(t, 'copy', f.path)));
       toast(`label ${f.name}.`);
     } catch (e) {
-      toast(`no work: ${errText(e)}`);
+      told(`no work: ${errText(e)}`); // a plan step stops on it
     }
     return;
   }
   if (list.every((t) => t.folder === f.path)) {
     return toast('already there.');
   }
-  void act('move', list, true, f.path);
+  const moved = act('move', list, true, f.path);
   toast([`moved to ${f.name}. `, 'Z', ' undo']);
+  return moved;
 }
 
 /** a plan step's move or label: the folder by its name or path, once the folder list is known */

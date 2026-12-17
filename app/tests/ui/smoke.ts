@@ -2029,6 +2029,13 @@ const STEPS: [string, string, string?, number?][] = [
     undefined,
     0,
   ],
+  // item 1: a mail action the server refuses fails the step in its toast's words, and the list comes back
+  [
+    'cmd act fails',
+    `const D = __demo, a = D.act, x = __S.threads.find((t) => t.id !== __t.id && !/Invitation|Poster/.test(t.subject)); D.act = async () => { throw new Error('boom'); }; return __fails('mark-done', { target: x.id }, 'no work: boom').then(() => __fails('move', { target: x.id, folder: 'projects' }, 'no work: boom')).finally(() => { D.act = a; }).then(() => __until(() => !__S.loading && __S.threads.some((t) => t.id === x.id), 3000))`,
+    undefined,
+    300,
+  ],
   [
     'cmd remind',
     `return __fails('remind-me', { target: __t.id, at: '2020-01-01' }, 'time gone. pick later.').then(() => __run('remind-me', { target: __t.id, at: __day(1) + 'T08:00' }))`,
@@ -2076,7 +2083,7 @@ const STEPS: [string, string, string?, number?][] = [
   ],
   [
     'cmd rsvp',
-    `return __fails('rsvp-yes', { target: 'nope' }, 'no such message here.').then(() => __run('rsvp-maybe', { target: __S.msgs.find((m) => m.invite).id }))`,
+    `const D = __demo, r = D.rsvp; D.rsvp = async () => { throw new Error('boom'); }; return __fails('rsvp-yes', { target: 'nope' }, 'no such message here.').then(() => __fails('rsvp-yes', { target: __S.msgs.find((m) => m.invite).id }, 'rsvp fail: boom')).finally(() => { D.rsvp = r; }).then(() => __run('rsvp-maybe', { target: __S.msgs.find((m) => m.invite).id }))`,
     undefined,
     300,
   ],
@@ -2210,6 +2217,20 @@ const STEPS: [string, string, string?, number?][] = [
     `if (__S.composer || !__toast().startsWith('send ')) throw new Error('not scheduled: ' + __toast())`,
     undefined,
     0,
+  ],
+  // item 1: a plan step's send settles once the mail is out, or fails in its toast's words when the server says no
+  [
+    'cmd send fails',
+    `const D = __demo, send = D.send; window.__set = localStorage.getItem('dude:settings'); localStorage.setItem('dude:settings', JSON.stringify({ ...JSON.parse(__set), undoSeconds: 1 })); D.send = async () => { throw new Error('boom'); }; __run('compose', { to: ['a@b.c'], subject: 'Fails', text: 'x' }); return __fails('send', {}, 'not sent: boom. draft kept. C resume.').finally(() => { D.send = send; })`,
+    undefined,
+    300,
+  ],
+  ['cmd send fails resume', `document.activeElement?.blur(); __key('c')`, '[data-c="text"]', 300],
+  [
+    'cmd send waits',
+    `if (__val('[data-c="subject"]') !== 'Fails') throw new Error('resumed ' + __val('[data-c="subject"]')); return __run('send').then(() => { localStorage.setItem('dude:settings', __set); if (__toast() !== 'sent.') throw new Error('settled before it went: ' + __toast()); })`,
+    undefined,
+    300,
   ],
   // the day pane on tomorrow, as a user puts it: the plan steps below make their events there, and a step moves no
   // view (TQ1)
