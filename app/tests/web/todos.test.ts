@@ -214,3 +214,11 @@ let o1 = toSeries({ AAMkDate1: [m5], AAMkDate5: [m5] }, [{ id: 'AAMkDate1', seri
 o1 = toSeries(withoutEventMail(o1, 'UID-S', 'INBOX:5', true), [{ id: 'AAMkDate5', series: 'UID-S' }]);
 assert.deepStrictEqual(o1, { 'UID-S': [{ ...m5, gone: true }] });
 assert.deepStrictEqual(withEventMail(o1, 'UID-S', m5), { 'UID-S': [m5] });
+// AM3: two mails with no Message-ID are two mails: one taken off a series doesn't keep the other off it as its date
+// loads, and attaching the other adds it
+const noId1 = { id: 'INBOX:1', subject: 'a', mids: [''] } as TodoMail,
+  noId3 = { id: 'INBOX:3', subject: 'b', mids: [''] } as TodoMail;
+assert.deepStrictEqual(toSeries({ S: [{ ...noId1, gone: true }], AAMkD: [noId3] }, [{ id: 'AAMkD', series: 'S' }]), {
+  S: [{ ...noId1, gone: true }, noId3],
+});
+assert.deepStrictEqual(withEventMail({ e1: [noId1] }, 'e1', noId3), { e1: [noId1, noId3] });
