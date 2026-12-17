@@ -184,11 +184,11 @@ assert.strictEqual(new Vault(file, deaf, true).open(), TOKENS);
 assert.strictEqual(raw(), TOKENS);
 assert.strictEqual(new Vault(file, deaf, true).open(), TOKENS);
 assert.deepStrictEqual(fs.readdirSync(dir), ['accounts.json']); // no temp file or copy left
-// AK19: a save there (after each mail call) gives back why it failed, not thrown into the call that worked; the file
-// stays
+// AM6: a save there throws, so a sign-in or sign-out that isn't kept says so (main logs it only after a mail call that
+// worked, AK19); the file stays
 const dv = new Vault(file, deaf, true);
 dv.open();
-assert.match(String(dv.save(TOKENS.replace('rt-', 'rt9-'))), /no read back/);
+assert.throws(() => dv.save(TOKENS.replace('rt-', 'rt9-')), /no read back/);
 assert.strictEqual(raw(), TOKENS);
 assert.deepStrictEqual(fs.readdirSync(dir), ['accounts.json']);
 // AJ11: a switch off the passphrase cut short after the new file went in: a pick of passphrase with a file it doesn't
@@ -258,6 +258,28 @@ v = new Vault(file, other, true);
 assert.deepStrictEqual([v.open(), v.status().aside], [TOKENS.replace('rt-', 'rt6-'), false]);
 assert.strictEqual(fs.readFileSync(unread, 'utf8'), ringFile);
 assert.deepStrictEqual(fs.readdirSync(dir).sort(), ['accounts.json', 'accounts.json.unread']); // no copy left
+// AM8: a crash at any step of that swap leaves no file that forgot. misses
+for (let k = 1; k <= 3; k++) {
+  fs.writeFileSync(file, ringFile);
+  fs.writeFileSync(unread, other.encrypt(TOKENS));
+  const { renameSync, writeFileSync } = fs;
+  let n = 0;
+  const step =
+    <F extends (...a: never[]) => unknown>(f: F) =>
+    (...a: Parameters<F>) => {
+      if (++n === k) {
+        throw new Error('crash');
+      }
+      return f(...a);
+    };
+  Object.assign(fs, { renameSync: step(renameSync), writeFileSync: step(writeFileSync) });
+  try {
+    new Vault(file, other, true).open();
+  } catch {}
+  Object.assign(fs, { renameSync, writeFileSync });
+  new Vault(file, other, true).forget();
+  assert.deepStrictEqual(fs.readdirSync(dir), [], `crash at step ${k}`);
+}
 
 // Chromium's own pick stays on KDE, and the bus is not asked there; elsewhere a keyring on the bus is asked for by name:
 // the Secret Service running or started on demand, KDE's wallet only running (AJ9: one merely installed opens its own

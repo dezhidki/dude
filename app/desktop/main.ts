@@ -157,10 +157,16 @@ function loadAccounts(): Acct[] {
   }
 }
 
-function saveAccounts(list: Acct[]) {
-  const e = vault.save(JSON.stringify(list));
-  if (e) {
-    logError('save sign-in', e); // the call it follows worked: it isn't failed for this, nor sent again
+/** the accounts as they are kept: a sign-in, sign-out or calendar connect that can't be saved fails, and says so */
+const saveAccounts = (list: Acct[]) => vault.save(JSON.stringify(list));
+
+/** a token renewed by a mail or calendar call that worked: a save that fails goes to the log, as the call isn't failed
+ * for it, nor sent again */
+function keepTokens() {
+  try {
+    saveAccounts(accounts);
+  } catch (e) {
+    logError('save sign-in', e);
   }
 }
 
@@ -180,8 +186,9 @@ const handlers = {
   signIn: async (provider, email) => {
     const a = await oauth.signIn(provider, email, win);
     mail.forget(a.email); // reconnect with the new sign-in
-    accounts = [a, ...accounts.filter((x) => x.email !== a.email)];
-    saveAccounts(accounts);
+    const all = [a, ...accounts.filter((x) => x.email !== a.email)];
+    saveAccounts(all);
+    accounts = all;
     await local.stop(a.email); // the running indexer holds the old sign-in
     local.start(a, logLine);
     return shown(a);
@@ -210,7 +217,7 @@ const handlers = {
     mail.dropCache(email);
     calendar.dropRooms(email);
     accounts = accounts.filter((a) => a.email !== email);
-    saveAccounts(accounts);
+    saveAccounts(accounts); // gone for this run; a save that fails says it is back at the next start
   },
   list: async (view) => {
     const r = await mail.list(active(), view);
@@ -270,14 +277,15 @@ const handlers = {
   calConnect: async () => {
     const a = active();
     const tok = await oauth.signIn('microsoft-calendar', a.email, win);
-    a.cal = {
+    const cal = {
       email: a.email,
-      provider: 'microsoft-calendar',
+      provider: 'microsoft-calendar' as const,
       access: tok.access,
       refresh: tok.refresh,
       expires: tok.expires,
     };
-    saveAccounts(accounts);
+    saveAccounts(accounts.map((x) => (x === a ? { ...x, cal } : x)));
+    a.cal = cal;
     return { connected: true };
   },
   calEvents: async (from, to) => calendarCall((a) => calendar.events(a, from, to)),
@@ -394,7 +402,7 @@ async function run(name: keyof Calls, args: unknown[]) {
   const call = async () => {
     const r = await (handlers[name] as Fn)(...args);
     if (policy) {
-      saveAccounts(accounts); // a renewed token
+      keepTokens();
     }
     return r;
   };
@@ -433,13 +441,13 @@ async function calendarCall<T>(fn: (a: Acct) => Promise<T>): Promise<T> {
   try {
     const r = await fn(a);
     if (a.cal) {
-      saveAccounts(accounts);
+      keepTokens();
     }
     return r;
   } catch (e) {
     if (isAuthError(e) && a.provider === 'microsoft') {
       a.cal = null;
-      saveAccounts(accounts);
+      keepTokens();
       throw new Error(`CAL_SIGNIN_NEEDED ${(e as Error).message}`);
     }
     throw e;
@@ -486,7 +494,7 @@ async function syncFolders() {
     for (const v of ['inbox', 'done', 'sent', 'drafts', 'trash', 'spam']) {
       try {
         await mail.list(a, v);
-        saveAccounts(accounts); // a renewed token
+        keepTokens();
       } catch {}
     }
   } finally {
@@ -518,7 +526,7 @@ setInterval(async () => {
   try {
     a.expires = 0;
     await oauth.freshToken(a);
-    saveAccounts(accounts);
+    keepTokens();
   } catch (e) {
     a.expires = old;
     if (isAuthError(e)) {

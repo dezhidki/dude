@@ -184,9 +184,8 @@ export class Vault {
       if (this.ring.available) {
         try {
           const back = this.ring.decrypt(fs.readFileSync(unread)); // its key went back to the set-aside file's: swap them
-          fs.renameSync(this.file, `${unread}.swap`);
           fs.renameSync(unread, this.file);
-          fs.renameSync(`${unread}.swap`, unread);
+          fs.writeFileSync(unread, raw); // no third name for a crash to leave behind: only this, which doesn't read here
           this.text = back;
           this.settle(back);
           return back;
@@ -213,21 +212,16 @@ export class Vault {
   }
 
   /** the sign-in kept the way picked; as it is already, nothing is written. A write that fails (a keyring that can't
-   * read back what it wrote) is given back, not thrown: the call it follows worked, and the file before stays */
-  save(text: string): Error | undefined {
+   * read back what it wrote) throws, and the file before stays */
+  save(text: string): void {
     const how = this.how();
     if (how && !(text === this.text && how === this.kind)) {
-      try {
-        if (text === '[]' && this.kind) {
-          fs.rmSync(`${this.file}.unread`, { force: true }); // the last account signed out: the set-aside one too
-        }
-        this.kind = write(this.file, text, how, this.ring, this.lk);
-        this.text = text;
-      } catch (e) {
-        return e as Error;
+      if (text === '[]' && this.kind) {
+        fs.rmSync(`${this.file}.unread`, { force: true }); // the last account signed out: the set-aside one too
       }
+      this.kind = write(this.file, text, how, this.ring, this.lk);
+      this.text = text;
     }
-    return undefined;
   }
 
   /** keep it another way from now on; the old file stays unless the new one reads back the same */

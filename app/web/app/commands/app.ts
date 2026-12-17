@@ -1,6 +1,7 @@
 // ---------- app commands ----------
 // What works on any screen: undo, settings, themes, notifications, the keys sheet, signing out.
 
+import { errText } from '../../errors.ts';
 import { undo } from '../actions.ts';
 import { B, change, MOD, S, setBackend, setTheme, toast } from '../core.ts';
 import { renderLayer } from '../layer.tsx';
@@ -71,7 +72,11 @@ export const APP = table([
         S.more = false;
         render();
       });
-      await B.signOut(email);
+      try {
+        await B.signOut(email);
+      } catch (e) {
+        toast(`sign-out not saved: ${errText(e)}. ${email} back at next start.`, 8000);
+      }
     },
   },
   {

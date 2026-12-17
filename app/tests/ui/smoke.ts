@@ -3112,6 +3112,14 @@ const STEPS: [string, string, string?, number?][] = [
     '.row',
     0,
   ],
+  // AM6: a sign-out that can't be saved (a keyring that can't read back what it wrote) says the account is back at the
+  // next start
+  [
+    'sign out not saved',
+    `const out = __B.signOut, me = __S.account.email; __B.signOut = () => Promise.reject(new Error('no keyring')); return Promise.resolve(__run('sign-out')).then(() => __until(() => __toast() === 'sign-out not saved: no keyring. ' + me + ' back at next start.')).finally(() => { __B.signOut = out; }).then(() => ${DEMO_IN})`,
+    '.row',
+    0,
+  ],
   // a calendar change that fails because the calendar's login is gone says so, and the mail's login bar stays away
   [
     'cal login',
