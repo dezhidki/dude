@@ -81,10 +81,30 @@ for (const [text, out] of [
   ['‘https://x.uk/a’', '‘[https://x.uk/a]’'],
   ['*https://x.com/a*', '*[https://x.com/a]*'],
   ['see https://x.com/a*', 'see [https://x.com/a]*'],
-  ['see https://x.com/a[1] and https://x.com/wiki/A_[b].', 'see [https://x.com/a[1]] and [https://x.com/wiki/A_[b]].'],
 ]) {
   assert.strictEqual(
     links(esc(text), (u) => `[${u}]`, true),
+    out,
+  );
+}
+// AM2: a [1] it ends with is its, and so is a pair of [ ] in it, but not a lone ]; nor a quote that closes German,
+// Danish or Swiss quoting („…“ ‚…‘ »…« ›…‹). Seen with { }, which no address holds
+for (const [text, out] of [
+  ['see https://x.com/a[1] and https://x.com/wiki/A_[b].', 'see {https://x.com/a[1]} and {https://x.com/wiki/A_[b]}.'],
+  ['https://x.com/a[1].', '{https://x.com/a[1]}.'],
+  ['https://x.com/?ids[]=1&ids[]=2', '{https://x.com/?ids[]=1&amp;ids[]=2}'],
+  ['https://x.com/?f[name]=a', '{https://x.com/?f[name]=a}'],
+  ['[https://x.com/a].', '[{https://x.com/a}].'],
+  ['https://x.com/a]', '{https://x.com/a}]'],
+  ['„https://x.de/a“', '„{https://x.de/a}“'],
+  ['‚https://x.de/a‘', '‚{https://x.de/a}‘'],
+  ['»https://x.dk/a«', '»{https://x.dk/a}«'],
+  ['›https://x.ch/a‹', '›{https://x.ch/a}‹'],
+  ['»https://x.fi/a»', '»{https://x.fi/a}»'],
+  ['(https://x.com/a_(b))', '({https://x.com/a_(b)})'],
+]) {
+  assert.strictEqual(
+    links(esc(text), (u) => `{${u}}`, true),
     out,
   );
 }
