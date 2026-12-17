@@ -4061,10 +4061,11 @@ const STEPS: [string, string, string?, number?][] = [
     `const t = document.querySelector('.invite .inv-when').textContent; __B.list = __l0; __B.thread = __t0; if (!/ – .+ · all day$/.test(t) || !t.split(' – ')[1].includes(String(__last)) || /day\\b/.test(t.replace('all day', ''))) throw new Error('when: ' + t)`,
   ],
   // AH1: an event opened again while its change is unanswered shows the times just saved, and saving it again sends
-  // them, never the times before
+  // them, never the times before. Today's week first: the invitation before left the day 3 days on, next week from a
+  // Friday
   [
     'saving hold',
-    `document.activeElement?.blur(); window.__upd0 = __B.calUpdate; window.__held = []; window.__sent = []; __B.calUpdate = (...a) => (__sent.push(a[1]), new Promise((r) => __held.push(() => r(__upd0.apply(__B, a))))); __key('2'); return __until(() => __S.screen === 'calendar' && document.querySelector('.cal-ev')).then(() => __ev_click('Lunch with Jun'))`,
+    `document.activeElement?.blur(); window.__upd0 = __B.calUpdate; window.__held = []; window.__sent = []; __B.calUpdate = (...a) => (__sent.push(a[1]), new Promise((r) => __held.push(() => r(__upd0.apply(__B, a))))); __key('2'); return __until(() => __S.screen === 'calendar').then(() => { __press('today'); return __until(() => [...document.querySelectorAll('.cal-ev')].some((c) => c.textContent.includes('Lunch with Jun'))); }).then(() => __ev_click('Lunch with Jun'))`,
     '[data-e="when"]',
     300,
   ],
