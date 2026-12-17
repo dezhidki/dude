@@ -565,6 +565,22 @@ function quoteText(mode: Composer['mode'], m: Msg) {
   );
 }
 
+// a quote stays the same from save to save: its HTML job runs once, not at each draft save, where it would hold up the
+// boxes' looks. A null (it ran out) is kept only for a long quote: a short one's was a slow moment, asked again
+let lastQuote: { q: string; h: Promise<string | null> } | undefined;
+function quoteHtml(q: string) {
+  if (lastQuote?.q !== q) {
+    const h: Promise<string | null> = html(q).then((x) => {
+      if (x === null && q.length < 5000 && lastQuote?.h === h) {
+        lastQuote = undefined;
+      }
+      return x;
+    });
+    lastQuote = { q, h };
+  }
+  return lastQuote.h;
+}
+
 // The mail as it goes out, read from c now. Its HTML comes a moment later from the looks worker (looks.ts), within 1 s
 // (mailHtml: a part with none by then goes as its text). A reply's quote is wrapped as Gmail wraps it, so mail apps fold
 // it; your own > lines and a forward's part stay in view.
@@ -577,7 +593,7 @@ export const outgoing = (c: Composer) => {
     bcc: c.bcc || '',
     subject: c.subject,
     text: quote ? `${c.text}\n\n${quote}` : c.text,
-    html: Promise.all([html(c.text), quote ? html(quote) : '']).then(([th, qh]) =>
+    html: Promise.all([html(c.text), quote ? quoteHtml(quote) : '']).then(([th, qh]) =>
       mailHtml(c.text, th, quote, qh, wrap),
     ),
     replyTo: rtaReplyTo(c.rta, meAddr(), c.to, c.cc || '', c.bcc || '', c.list),

@@ -2,7 +2,7 @@
 // The looks worker (looks-worker.ts) and the window's side of it (looks.ts), in a node worker thread behind the Web
 // Worker API: what a box shows, what a mail sends, and that no answer is waited on past 1 s.
 import assert from 'node:assert';
-import { Worker as NodeWorker } from 'node:worker_threads';
+import { MessageChannel, Worker as NodeWorker } from 'node:worker_threads';
 import { answer, type Marks } from '../../web/looks-worker.ts';
 import { toHtml } from '../../web/markdown.ts';
 
@@ -179,5 +179,37 @@ assert.ok(
   performance.now() - tb < 900,
   `a broken worker's job answered after ${Math.round(performance.now() - tb)} ms`,
 );
+// AO1: the desktop app's window starts no worker: its jobs, those asked before it too, go by the port main sends to the
+// looks process (desktop/looks.ts), and a job that runs out stops that process. A crafted text's parse never grows the
+// window
+let made = 0;
+globalThis.Worker = class {
+  constructor() {
+    made++;
+  }
+  postMessage() {}
+  terminate() {}
+} as unknown as typeof Worker;
+const onMsg: ((e: unknown) => void)[] = [];
+globalThis.window = { mail: {}, addEventListener: (_: string, on: (e: unknown) => void) => onMsg.push(on) } as never;
+const desk: typeof import('../../web/looks.ts') = await import(`${'../../web/looks.ts'}?desktop`),
+  early = desk.html('a **b**'),
+  sent: unknown[] = [],
+  { port1, port2 } = new MessageChannel();
+port2.on('message', (m: 'stop' | { id: number; ask: { html: string } }) => {
+  sent.push(m);
+  if (m !== 'stop' && m.ask.html !== 'slow') {
+    port2.postMessage({ id: m.id, out: toHtml(m.ask.html) });
+  }
+});
+for (const on of onMsg) {
+  on({ source: globalThis.window, data: 'dude:looks', ports: [port1] });
+}
+assert.strictEqual(await early, toHtml('a **b**'));
+assert.strictEqual(await desk.html('slow'), null);
+assert.strictEqual(await desk.html('*i*'), toHtml('*i*'));
+assert.ok(sent.indexOf('stop') === 2, JSON.stringify(sent)); // after the slow job, before the next
+assert.strictEqual(made, 0);
+port2.close();
 console.log('looks ok', started, 'workers');
 process.exit(0);

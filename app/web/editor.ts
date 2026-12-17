@@ -130,8 +130,9 @@ const workerLooks = ViewPlugin.fromClass(
     asked = false; // the worker has this box's text
     again = false; // and the text changed since: ask again when it answers
     gone = false;
-    dead = Infinity; // the length of a text the worker gave up on: each such job holds about 2 GB for its second, so the
-    // box stays as it is, not asked again, until it is shorter
+    dead = Infinity; // the length of a long text the worker gave up on: each such job takes its second, so the box stays
+    // as it is, not asked again, until it is shorter. A short one's was a slow moment (it waited behind another): asked
+    // again at the next key
     constructor(v: EditorView) {
       this.view = v;
       this.ask();
@@ -166,7 +167,7 @@ const workerLooks = ViewPlugin.fromClass(
       const doc = this.view.state.doc;
       void marks(doc.toString()).then((m) => {
         this.asked = false;
-        this.dead = m ? Infinity : doc.length;
+        this.dead = m || doc.length < 5000 ? Infinity : doc.length;
         if (this.gone) {
           return;
         }

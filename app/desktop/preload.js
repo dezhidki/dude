@@ -65,3 +65,9 @@ contextBridge.exposeInMainWorld(
     sandboxed: () => call('sandboxed'),
   }),
 );
+
+// the looks process's port (desktop/looks.ts) to the page, which colours its boxes there (web/looks.ts)
+const page = /** @type {{ postMessage(m: string, origin: string, ports: unknown[]): void }} */ (
+  /** @type {unknown} */ (globalThis)
+);
+ipcRenderer.on('dude:looks', (e) => page.postMessage('dude:looks', '*', e.ports));

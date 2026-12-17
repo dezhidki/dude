@@ -6,6 +6,7 @@ import {
   clipboard,
   ipcMain,
   Menu,
+  MessageChannelMain,
   Notification,
   nativeImage,
   powerMonitor,
@@ -21,6 +22,7 @@ import { download } from './files.ts';
 import { type Calls, callOk } from './ipcargs.ts';
 import { busNames, keyringFor, Vault } from './keys.ts';
 import * as local from './local.ts';
+import { looksProcess } from './looks.ts';
 import * as mail from './mail.ts';
 import { menuFor } from './menu.ts';
 import type { Acct } from './oauth.ts';
@@ -558,8 +560,21 @@ function createWindow() {
     icon: path.join(import.meta.dirname, 'assets', 'icon.png'),
     webPreferences: { preload: path.join(import.meta.dirname, 'preload.js'), contextIsolation: true, sandbox: true },
   });
-  const ui = path.join(import.meta.dirname, 'ui', 'index.html');
-  win.loadFile(fs.existsSync(ui) ? ui : path.join(import.meta.dirname, '..', 'dist', 'index.html'));
+  const ui = path.join(import.meta.dirname, 'ui', 'index.html'),
+    page = fs.existsSync(ui) ? ui : path.join(import.meta.dirname, '..', 'dist', 'index.html');
+  win.loadFile(page);
+  // each page load gets the looks process its boxes are coloured in (looks.ts), by a port of its own
+  const assets = path.join(path.dirname(page), 'assets'),
+    bundle = (fs.existsSync(assets) ? fs.readdirSync(assets) : []).find((f) => /^looks-worker-[\w-]+\.js$/.test(f));
+  let endLooks = () => {};
+  win.webContents.on('did-finish-load', () => {
+    endLooks();
+    if (bundle) {
+      const { port1, port2 } = new MessageChannelMain();
+      endLooks = looksProcess(path.join(assets, bundle), port1);
+      win.webContents.postMessage('dude:looks', null, [port2]);
+    }
+  });
   // Links open in the normal browser; the app window never navigates away.
   win.webContents.setWindowOpenHandler(({ url }) => {
     if (/^(https?|mailto):/.test(url)) {

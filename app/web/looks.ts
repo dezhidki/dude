@@ -1,31 +1,45 @@
 // The window's side of the looks worker (looks-worker.ts): one worker for every box and every mail. A job has 1 s from
 // when it is asked. One still unanswered then gets null, and the worker is killed: Lezer can't be stopped any other way.
-// The jobs that waited behind it go to a new worker, each still in its own 1 s.
+// The jobs that waited behind it go to a new worker, each still in its own 1 s. The desktop app's runs in a process of
+// its own whose memory is capped (desktop/looks.ts), reached by the port main sends: a crafted text's parse that wants
+// gigabytes ends that process, and the window never grows.
 import type { Ask, Marks } from './looks-worker.ts';
 
 const DEADLINE = 1000;
 const jobs = new Map<number, { ask: Ask; done: (out: unknown) => void }>();
-let worker: Worker | null = null,
+let worker: Pick<Worker, 'postMessage' | 'terminate'> | null = null,
+  port: MessagePort | null = null, // the desktop app's looks process: terminate ends it, and main starts another
   lastJob = 0; // the id of the last job asked
+// the desktop app's window never parses here: its jobs wait for the port
+const desktop = typeof window !== 'undefined' && 'mail' in window;
 
 function start() {
-  try {
-    worker = new Worker(new URL('./looks-worker.ts', import.meta.url));
-  } catch {
-    return; // no worker here: each job gets null at its deadline
-  }
-  worker.onmessage = ({ data }: MessageEvent<{ id: number; out: unknown }>) => jobs.get(data.id)?.done(data.out);
-  // it didn't load (its file missing from a build): every job waiting gets null now, not at its deadline, and the next
-  // job asked starts another
-  worker.onerror = () => {
-    worker?.terminate();
-    worker = null;
-    for (const j of [...jobs.values()]) {
-      j.done(null);
+  const got = ({ data }: MessageEvent<{ id: number; out: unknown }>) => jobs.get(data.id)?.done(data.out);
+  if (port) {
+    const p = port;
+    p.onmessage = got;
+    worker = { postMessage: (m: unknown) => p.postMessage(m), terminate: () => p.postMessage('stop') };
+  } else if (!desktop) {
+    let w: Worker;
+    try {
+      w = new Worker(new URL('./looks-worker.ts', import.meta.url));
+    } catch {
+      return; // no worker here: each job gets null at its deadline
     }
-  };
+    w.onmessage = got;
+    // it didn't load (its file missing from a build): every job waiting gets null now, not at its deadline, and the
+    // next job asked starts another
+    w.onerror = () => {
+      w.terminate();
+      worker = null;
+      for (const j of [...jobs.values()]) {
+        j.done(null);
+      }
+    };
+    worker = w;
+  }
   for (const [id, j] of jobs) {
-    worker.postMessage({ id, ask: j.ask });
+    worker?.postMessage({ id, ask: j.ask });
   }
 }
 
@@ -70,4 +84,13 @@ export const linkable = (doc: string, from: number, to: number) => ask<boolean>(
 // started with the window, so the first box opened has its looks at once
 if (typeof Worker !== 'undefined') {
   start();
+}
+// the desktop app's looks process, sent by its preload (each page load gets its own): from now on, jobs go there
+if (typeof window !== 'undefined') {
+  window.addEventListener('message', (e) => {
+    if (e.source === window && e.data === 'dude:looks' && e.ports[0]) {
+      port = e.ports[0];
+      start();
+    }
+  });
 }

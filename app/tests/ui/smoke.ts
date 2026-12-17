@@ -214,6 +214,11 @@ const STEPS: [string, string, string?, number?][] = [
     'dead box',
     `const P = Worker.prototype.postMessage, v = __ed(document.querySelector('[data-c="text"]')).view, wait = (ms) => new Promise((r) => setTimeout(r, ms)); window.__asks = 0; Worker.prototype.postMessage = function (m) { if (m?.ask?.marks != null) __asks++; return P.call(this, m); }; __type('[data-c="text"]', '\`\`\`js\\n' + '(*'.repeat(40000) + '\\n\`\`\`'); return wait(1500).then(() => { __asks = 0; v.dispatch({ changes: { from: v.state.doc.length, insert: 'x' } }); return wait(300); }).then(() => { if (__asks) throw new Error('asked again at its size: ' + __asks); v.dispatch({ changes: { from: 0, to: v.state.doc.length, insert: 'short' } }); return __until(() => __asks > 0, 1000).catch(() => { throw new Error('not asked once shorter'); }); }).finally(() => { Worker.prototype.postMessage = P; })`,
   ],
+  // AO6: a short box whose job ran out (it waited behind a long one) is asked again at the next key, not plain for good
+  [
+    'dead box short',
+    `const P = Worker.prototype.postMessage, v = __ed(document.querySelector('[data-c="text"]')).view, wait = (ms) => new Promise((r) => setTimeout(r, ms)); let drop = true; window.__asks = 0; Worker.prototype.postMessage = function (m) { if (m?.ask?.marks != null) { __asks++; if (drop) { drop = false; return; } } return P.call(this, m); }; v.dispatch({ changes: { from: 0, to: v.state.doc.length, insert: 'Hi **b**' } }); return wait(1300).then(() => { __asks = 0; v.dispatch({ changes: { from: v.state.doc.length, insert: ' x' } }); return __until(() => __asks > 0, 1000).catch(() => { throw new Error('a short box stayed plain: not asked again'); }); }).finally(() => { Worker.prototype.postMessage = P; })`,
+  ],
   ['dead box discard', `__key('D', { ctrlKey: true, shiftKey: true })`, undefined, 300],
   // a forward in place of a reply: the box starts afresh, and undo never brings back the reply's text
   ['editor swap reply', `__key('r')`, '[data-c="text"]', 300],
@@ -4262,6 +4267,11 @@ const STEPS: [string, string, string?, number?][] = [
   [
     'slow quote fill',
     `__type('[data-c="quote"]', 'On x wrote:\\n> \`\`\`js\\n> ' + '(*'.repeat(40000) + '\\n> \`\`\`'); return new Promise((r) => setTimeout(r, 1500))`,
+  ],
+  // AO5: the quote's HTML job runs once, not at each draft save: there it held up the boxes' looks a second each time
+  [
+    'slow quote saves',
+    `const P = Worker.prototype.postMessage, D = __demo, wait = (ms) => new Promise((r) => setTimeout(r, ms)); window.__qAsks = 0; window.__qSaves = 0; Worker.prototype.postMessage = function (m) { if ((m?.ask?.html?.length || 0) > 50000) __qAsks++; return P.call(this, m); }; D.saveDraft = async () => (__qSaves++, { uid: null }); __type('[data-c="text"]', 'a'); return wait(2500).then(() => { __type('[data-c="text"]', 'ab'); return wait(2500); }).then(() => { if (__qSaves < 2 || __qAsks > 1) throw new Error(__qSaves + ' saves asked ' + __qAsks + ' times'); }).finally(() => { Worker.prototype.postMessage = P; delete D.saveDraft; })`,
   ],
   [
     'slow quote send',
