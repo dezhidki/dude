@@ -152,6 +152,12 @@ const STEPS: [string, string, string?, number?][] = [
     'paste link undo',
     `__key('z', { ctrlKey: true }); if (__val('[data-c="text"]') !== 'see docs') throw new Error('undo gave ' + __val('[data-c="text"]'))`,
   ],
+  // AO18: an edit a script makes in the paste's own task is the last undo step, not the paste: no link then, and nothing
+  // put in at stale places
+  [
+    'paste link script',
+    `__type('[data-c="text"]', 'see docs'); const t = document.querySelector('[data-c="text"]'), v = __ed(t).view; v.dispatch({ selection: { anchor: 4, head: 8 } }); const dt = new DataTransfer(); dt.setData('text/plain', 'https://a.fi'); t.dispatchEvent(new ClipboardEvent('paste', { clipboardData: dt, bubbles: true, cancelable: true })); v.dispatch({ changes: { from: 0, insert: '!' } }); return new Promise((r) => setTimeout(r, 1200)).then(() => { if (__val('[data-c="text"]') !== '!see https://a.fi') throw new Error('paste gave ' + __val('[data-c="text"]')); })`,
+  ],
   [
     'paste plain',
     `__type('[data-c="text"]', 'see '); const t = document.querySelector('[data-c="text"]'); __ed(t).view.dispatch({ selection: { anchor: 4 } }); const dt = new DataTransfer(); dt.setData('text/plain', 'https://a.fi'); t.dispatchEvent(new ClipboardEvent('paste', { clipboardData: dt, bubbles: true, cancelable: true }))`,

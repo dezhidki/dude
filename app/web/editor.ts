@@ -9,6 +9,7 @@ import {
   indentMore,
   insertNewline,
   isolateHistory,
+  redo,
   standardKeymap,
   undo,
 } from '@codemirror/commands';
@@ -203,6 +204,10 @@ const pasteLink = EditorView.domEventHandlers({
     });
     void linkable(doc.toString(), sel.from, sel.to).then((ok) => {
       if (!ok || !v.dom.isConnected || !pasted || pasted === doc || v.state.doc !== pasted || !undo(v)) {
+        return;
+      }
+      if (!v.state.doc.eq(doc)) {
+        redo(v); // that step was not the paste (a script's edit in its task): put it back, and no link
         return;
       }
       const url = text.startsWith('www.') ? `https://${text}` : text;
