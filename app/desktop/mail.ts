@@ -299,14 +299,15 @@ async function copies(acct: Acct, f: string, uids: number[], draft = false): Pro
 }
 
 /** these Message-IDs' mails in folder f, read */
-async function byMessageId(acct: Acct, f: string, ids: string[]): Promise<Msg[]> {
-  return copies(acct, f, await uidsById(acct, f, ids));
+async function byMessageId(acct: Acct, f: string, ids: string[], scan = false): Promise<Msg[]> {
+  return copies(acct, f, await uidsById(acct, f, ids, scan));
 }
 
 /** the uids of these Message-IDs' mails in folder f, as the server finds them however far back they are: one search
- * for all, keeping only those whose Message-ID is one of them (a server may match a header loosely). A server that finds
- * none (some don't index Message-ID) or refuses: those among the folder's newest 300 */
-async function uidsById(acct: Acct, f: string, ids: string[]): Promise<number[]> {
+ * for all, keeping only those whose Message-ID is one of them (a server may match a header loosely). scan: a server that
+ * finds none (some don't index Message-ID) or refuses, those among the folder's newest 300, for a mail that moved (a
+ * scan lists every uid in the folder, megabytes in a big All Mail) */
+async function uidsById(acct: Acct, f: string, ids: string[], scan = false): Promise<number[]> {
   const want = new Set(ids);
   const uids = await withBox(acct, f, async (c) => {
     const found =
@@ -321,7 +322,7 @@ async function uidsById(acct: Acct, f: string, ids: string[]): Promise<number[]>
     }
     return out;
   }).catch(() => []);
-  if (uids.length) {
+  if (uids.length || !scan) {
     return uids;
   }
   const chains = await folderChains(acct, f, 300).catch(() => new Map<number, string[]>());
@@ -337,7 +338,7 @@ async function moved(acct: Acct, roles: Folders, t: Thread): Promise<Msg[]> {
     if (!f || f === t.folder || !ids.length) {
       continue;
     }
-    const got = await byMessageId(acct, f, ids).catch(() => []);
+    const got = await byMessageId(acct, f, ids, true).catch(() => []);
     if (got.length) {
       return got;
     }
@@ -600,7 +601,7 @@ export async function attachment(
     msgCache.delete(`${acct.email}|${folder}|${uid}`); // the conversation is read again from where it is now
     const e = await connect(acct);
     for (const f of new Set([folder, e.folders.inbox, e.folders.done, e.gmail ? e.folders.all : null])) {
-      const [u] = f ? await uidsById(acct, f, [id]).catch(() => []) : [];
+      const [u] = f ? await uidsById(acct, f, [id], true).catch(() => []) : [];
       raw = f && u ? await sourceAt(acct, f, u, id) : null;
       if (raw) {
         break;

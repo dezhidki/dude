@@ -719,6 +719,14 @@ assert.deepStrictEqual(
 searched = [];
 assert.deepStrictEqual(await mail.related(gmail, planT, [{ messageId: '<1@x>', uid: 1 }]), []);
 assert.deepStrictEqual(searched, []);
+// AM9: until Gmail's search finds that copy, each open asks only for it, not for every uid in All Mail (megabytes on a
+// big account): only a moved mail is looked for among a folder's newest
+byHeader = 'none';
+assert.deepStrictEqual(await mail.related(gmail, planT, [{ messageId: '<sent1@gmail.example>' }]), []);
+assert.deepStrictEqual(
+  (searched as [string, { all?: boolean }][]).filter(([, c]) => c.all),
+  [],
+);
 // A todo's or event's mail moved since it was put there (done elsewhere): its uid is gone from the folder it names, so
 // its copy is found in Done by its Message-ID, and E acts there
 reset();
