@@ -27,7 +27,11 @@ const opt =
 // demo never comes through main)
 const every = <W extends string>(words: Record<W, 0>): Check => one(...Object.keys(words));
 
-const ARGS: { [K in keyof Calls]: Check[] } = {
+type Checks<T extends unknown[]> = { [I in keyof T]-?: Check }; // one per parameter
+/** one check per parameter of each call, no fewer and no more: a parameter added in api.ts and not here fails tsc */
+export type ArgChecks = { [K in keyof Calls]: Checks<Parameters<Calls[K]>> };
+
+const ARGS: ArgChecks = {
   accounts: [],
   signIn: [every<Parameters<Mail['signIn']>[0]>({ microsoft: 0, google: 0 }), str], // a calendar's: calConnect only
   signOut: [str],
@@ -94,6 +98,6 @@ const ARGS: { [K in keyof Calls]: Check[] } = {
 
 /** the call is one main answers and its arguments are of the shapes it takes, none past them */
 export const callOk = (name: string, args: unknown[]): name is keyof Calls => {
-  const want = Object.hasOwn(ARGS, name) ? ARGS[name as keyof Calls] : null;
+  const want: Check[] | null = Object.hasOwn(ARGS, name) ? ARGS[name as keyof Calls] : null;
   return !!want && args.length <= want.length && want.every((c, i) => c(args[i]));
 };

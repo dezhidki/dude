@@ -2,6 +2,7 @@
 // SEC-11: main takes from the window only calls of the shapes they take, and writes a series' rule into a calendar
 // request only with its own words and whole numbers.
 import assert from 'node:assert';
+import type { ArgChecks } from '../../desktop/ipcargs.ts';
 import type { Repeat } from '../../web/api.ts';
 import { fakeModules } from './fake-modules.ts';
 
@@ -74,4 +75,12 @@ for (const r of good) {
   assert.ok(recurrenceXml(r, t0).startsWith('<t:Recurrence>'));
   assert.ok(gRecurrence(r, t0, false, 'Europe/Helsinki')[0]?.startsWith('RRULE:'));
 }
+// AN3: one check per parameter of the call in api.ts, so a parameter added there and not here fails tsc (npm run lint),
+// not every such call in the real app ("bad call")
+const any = () => true;
+// @ts-expect-error signOut takes one
+export const short: ArgChecks['signOut'] = [];
+// @ts-expect-error signOut takes one, not two
+export const long: ArgChecks['signOut'] = [any, any];
+export const right: ArgChecks['signOut'] = [any];
 console.log('ipcargs ok');
