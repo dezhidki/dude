@@ -96,12 +96,18 @@ async function tokenRequest(p: Conf, params: Record<string, string>): Promise<To
 // taken, and the sign-in goes on waiting. PKCE already stops a code that isn't ours being used.
 const ours = (u: URL, state: string) => u.searchParams.get('state') === state;
 
-// Microsoft: its client only allows https://localhost, so sign in inside an app window and catch that redirect.
+// Microsoft: its client only allows https://localhost, so sign in inside an app window and catch that redirect. One
+// window at a time: the session has one redirect catcher, and a second window's would turn the first's answer away
+let signing: BrowserWindow | null = null;
 function codeViaWindow(
   url: string,
   state: string,
   parent: BrowserWindow | undefined,
 ): Promise<string | null | undefined> {
+  if (signing) {
+    signing.focus();
+    return Promise.reject(new Error('sign-in window open already. finish or close it.'));
+  }
   return new Promise((resolve, reject) => {
     const w = new BrowserWindow({
       width: 520,
@@ -118,6 +124,7 @@ function codeViaWindow(
         return;
       }
       done = true;
+      signing = null;
       if (!w.isDestroyed()) {
         w.close();
       }
@@ -146,6 +153,7 @@ function codeViaWindow(
       },
     );
     w.on('closed', () => finish(new Error('the sign-in window was closed')));
+    signing = w;
     w.loadURL(url);
   });
 }

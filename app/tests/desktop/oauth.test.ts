@@ -22,6 +22,7 @@ export const BrowserWindow = class {
   loadURL(u) { e.url = u; }
   isDestroyed() { return false; }
   close() { e.closed = true; }
+  focus() { e.focused = true; }
 };
 export const shell = { openExternal: async (u) => { e.url = u; } };`,
 });
@@ -34,6 +35,7 @@ const E = (
       ask?: (w: unknown, p: string, answer: (ok: boolean) => void) => void;
       check?: (w: unknown, p: string) => boolean;
       open?: (d: { url: string }) => { action: string };
+      focused?: boolean;
     };
   }
 ).__e;
@@ -86,6 +88,24 @@ E.redirect?.({ url: 'https://localhost/?error=access_denied&state=x' }, () => {}
 E.redirect?.({ url: `https://localhost/?code=good2&state=${stateOf()}` }, () => {});
 assert.strictEqual((await m).access, 'a');
 assert.deepStrictEqual(codes, ['good', 'good2']);
+// a second sign-in while one's window is open (a double press, Connect Calendar) shows that window and says so: the
+// first one's answer is still its own. Before, the second window took the redirect, and the first waited for ever
+E.url = undefined;
+const m1 = signIn('microsoft', 'me@outlook.com', undefined);
+while (!E.url) {
+  await tick();
+}
+const first = stateOf(),
+  late = () => new Promise((r) => setTimeout(() => r('still waiting'), 2000)),
+  second = signIn('microsoft-calendar', 'me@outlook.com', undefined).then(
+    () => 'a second sign-in window opened',
+    (x: Error) => x.message,
+  );
+assert.strictEqual(await Promise.race([second, late()]), 'sign-in window open already. finish or close it.');
+assert.ok(E.focused, 'the open sign-in window not shown');
+E.redirect?.({ url: `https://localhost/?code=good3&state=${first}` }, () => {});
+assert.strictEqual(await Promise.race([m1.then((t) => t.access), late()]), 'a');
+assert.deepStrictEqual(codes, ['good', 'good2', 'good3']);
 
 // SEC-09: Microsoft's pages in the sign-in window get nothing they ask for (mic, camera, place, clipboard…), and open
 // no window of dude's: a link meant for a new window opens in the browser, if it's a web page
