@@ -1,5 +1,6 @@
 import assert from 'node:assert';
 import { spawnSync } from 'node:child_process';
+import { existsSync, readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { ensureSyntaxTree, LanguageSupport, syntaxTree } from '@codemirror/language';
 import { EditorState, type EditorStateConfig, type Extension, type Transaction } from '@codemirror/state';
@@ -40,7 +41,16 @@ assert.ok(!names('a\n\n    code').includes('CodeBlock'));
 // The box parses blocks only, on the window's thread; marks and code colours come from the looks worker. On the
 // spike's crafted texts no parse step, in 1 ms slices as CodeMirror runs them, takes 100 ms: at a box's first open, at a
 // paste into it, at each of 20 keys, at setText. Before, one step of 32 KB of ]* took 0.8 s, at every key. A step is
-// timed in this thread's CPU time: on a machine with more work than cores, the time it waits for a core isn't its own.
+// timed as wall time less the time this thread waited for a core (Linux's schedstat): on a machine with more work than
+// cores that wait isn't its own, but a step that stalls the thread off its core (a lock, Atomics.wait) is (AO11).
+// Elsewhere, this thread's CPU time
+const SCHED = '/proc/thread-self/schedstat',
+  clock = existsSync(SCHED)
+    ? () => performance.now() - Number(readFileSync(SCHED, 'utf8').split(' ')[1]) / 1e6
+    : () => {
+        const { user, system } = process.threadCpuUsage();
+        return (user + system) / 1000;
+      };
 const rep = (u: string, n = 200_000) => u.repeat(Math.ceil(n / u.length)).slice(0, n);
 const stair = (line: (i: number) => string) => {
   let s = '';
@@ -70,10 +80,9 @@ for (const [name, doc] of [
     let slowest = 0;
     const parsed = (st: EditorState, what: string) => {
       for (let t0 = performance.now(); performance.now() - t0 < 10e3; ) {
-        const t = process.threadCpuUsage(),
-          done = ensureSyntaxTree(st, st.doc.length, 1),
-          { user, system } = process.threadCpuUsage(t);
-        slowest = Math.max(slowest, (user + system) / 1000);
+        const t = clock(),
+          done = ensureSyntaxTree(st, st.doc.length, 1);
+        slowest = Math.max(slowest, clock() - t);
         assert.ok(slowest < 100, `${name}, ${what}: a parse step of ${Math.round(slowest)} ms`);
         if (done) {
           return st;

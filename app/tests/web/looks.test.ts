@@ -125,7 +125,8 @@ const rep = (u: string, n = 200_000) => u.repeat(Math.ceil(n / u.length)).slice(
 const q = (s: string, d = 1) => s.replace(/^/gm, `${'>'.repeat(d)} `);
 const f = (lang: string, body: string) => `\`\`\`${lang}\n${body}\n\`\`\``;
 const fences = (k: number, lang: string, body: string) => Array(k).fill(f(lang, body)).join('\n');
-const t0 = performance.now(),
+const cpu0 = process.threadCpuUsage(), // AO12: the window's own thread, which a 1 s timer on it can't see freeze
+  t0 = performance.now(),
   slow = [
     q(f('js', rep('(*'))), // Lezer's error recovery: 64 KB took 32 s
     q(fences(100, 'js', rep('--...', 2000))),
@@ -146,7 +147,12 @@ const t0 = performance.now(),
   ),
   // a 1 s timer set after the jobs': when it fires is when theirs could, on a machine with more work than cores
   due = new Promise<number>((done) => setTimeout(() => done(performance.now() - t0), 1000));
-const dueMs = await due;
+const dueMs = await due,
+  { user, system } = process.threadCpuUsage(cpu0);
+assert.ok(
+  (user + system) / 1000 < 300,
+  `the window's thread ran ${Math.round((user + system) / 1000)} ms in that second`,
+);
 for (const [s, out, ms] of await Promise.all([...slow, box])) {
   assert.strictEqual(out, null, JSON.stringify(s.slice(0, 20)));
   assert.ok(
