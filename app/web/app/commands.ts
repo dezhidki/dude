@@ -2,7 +2,7 @@
 // The command table: each screen's commands (commands/*.ts) in one list, found by id; the palette's order of them;
 // and runCommand, which runs one with inputs, as a plan step does.
 
-import { schema, schemaError, type Values, valuesError } from '../inputs.ts';
+import { schemaError, type Values, valuesError } from '../inputs.ts';
 import { APP } from './commands/app.ts';
 import { CALENDAR } from './commands/calendar.ts';
 import type { Command, Row } from './commands/command.ts';
@@ -175,23 +175,28 @@ export const SHEET = (
   }
 }
 
-/** run a command by its id with these inputs, as a plan step does: bad inputs throw before it runs */
+/** run a command by its id with these inputs, as a plan step does: bad inputs throw before it runs, and a command
+ * with no inputs never runs (its run() would act on the selection) */
 export function runCommand(id: string, v: Values = {}): unknown {
   const c = COMMANDS.find((x) => x.id === id);
   if (!c) {
     throw new Error(`no command “${id}”.`);
   }
-  const err = valuesError(c.inputs ?? schema({}), v);
+  if (!c.inputs || !c.apply) {
+    throw new Error(`no direct run for “${id}”.`);
+  }
+  const err = valuesError(c.inputs, v);
   if (err) {
     throw new Error(err);
   }
-  return change(() => (c.apply ? c.apply(v) : c.run()));
+  return change(() => c.apply?.(v));
 }
 
-// the smoke test runs commands by id with these (tests/ui/smoke.ts)
+// the smoke test runs commands by id with these (tests/ui/smoke.ts): a plan step's (__run) and a key's (__press)
 if (!DESKTOP) {
   Object.assign(window, {
     __run: runCommand,
+    __press: (id: CommandId) => change(() => command(id).run()),
     __S: S,
     __B: B,
     __commands: () =>
