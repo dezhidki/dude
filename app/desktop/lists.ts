@@ -14,7 +14,7 @@ import { accountFile, filesIn, writeJson } from './files.ts';
 import { addr, connect, type Folders, withBox } from './imap.ts';
 import { htmlText } from './mailtext.ts';
 import type { Acct } from './oauth.ts';
-import { chainIds, group, type Item } from './threads.ts';
+import { chainIds, group, type Item, mid } from './threads.ts';
 
 /** a folder's list as remembered: its UIDVALIDITY, newest listing, and what each message looked like */
 interface MetaList {
@@ -174,9 +174,9 @@ export function itemOf(m: FetchMessageObject, snippet: string): Item {
   const env: Partial<MessageEnvelopeObject> = m.envelope || {};
   return {
     uid: m.uid,
-    key: env.messageId || String(m.uid),
+    key: mid(env.messageId) || String(m.uid),
     threadId: m.threadId,
-    messageId: env.messageId,
+    messageId: mid(env.messageId),
     chain: chainIds(m.headers),
     subject: env.subject || '',
     from: addr(env.from)[0] || { name: '', address: '' },

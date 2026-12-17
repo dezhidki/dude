@@ -864,6 +864,17 @@ for (const [a, done] of [
   assert.strictEqual(await planFile(a, seen), 'PLAN', a.provider);
   boxes[done] = [];
   await assert.rejects(planFile(a, seen), { message: 'message not found' }, a.provider);
+  // AO2: a Message-ID written without <> is the window's with them (mailparser adds them): its file opens, here and
+  // once the mail is done
+  reset();
+  boxes.INBOX = [withFile(13, 'plan-1234@host.example', 'BARE')];
+  const bareRow = { folder: 'INBOX', uids: [13], mids: ['<plan-1234@host.example>'] } as unknown as Thread;
+  const bareMsg = (await mail.thread(a, bareRow, { peek: true }))[0] as Shown;
+  assert.strictEqual(bareMsg.messageId, '<plan-1234@host.example>', a.provider);
+  assert.strictEqual(await planFile(a, bareMsg), 'BARE', a.provider);
+  boxes[done] = [{ ...(boxes.INBOX[0] as FakeMsg), uid: 913 }];
+  boxes.INBOX = [];
+  assert.strictEqual(await planFile(a, bareMsg), 'BARE', a.provider);
 }
 
 // Gmail's Done is All Mail, which holds inbox mail too: its list says which conversations are still in the inbox (the

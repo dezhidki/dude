@@ -14,7 +14,7 @@ import { htmlText } from './mailtext.ts';
 import type { Acct } from './oauth.ts';
 import { fields } from './outgoing.ts';
 import { unaccent } from './query.ts';
-import { chainIds } from './threads.ts';
+import { chainIds, mid } from './threads.ts';
 
 /** the message parts a reply needs to find its conversation, and its uid: none on a mail sent from here */
 type ChainOf = Pick<Msg, 'messageId' | 'inReplyTo' | 'references' | 'uid'>;
@@ -218,7 +218,7 @@ async function folderChains(acct: Acct, folder: string, depth: number, own?: boo
     }
     const q = { uid: true, envelope: true, headers: ['references', 'in-reply-to'] };
     const add = (m: FetchMessageObject) =>
-      entry.byUid.set(m.uid, [m.envelope?.messageId, ...chainIds(m.headers)].filter(Boolean) as string[]);
+      entry.byUid.set(m.uid, [mid(m.envelope?.messageId), ...chainIds(m.headers)].filter(Boolean) as string[]);
     if (n && !entry.uidNext) {
       for await (const m of c.fetch(`${Math.max(1, n - depth + 1)}:*`, q)) {
         add(m);
@@ -332,7 +332,7 @@ async function uidsById(acct: Acct, f: string, ids: string[], scan = false): Pro
     const out: number[] = [];
     if (found.length) {
       for await (const m of c.fetch(found.join(','), { uid: true, envelope: true }, { uid: true })) {
-        if (want.has(m.envelope?.messageId as string)) {
+        if (want.has(mid(m.envelope?.messageId) as string)) {
           out.push(m.uid);
         }
       }
@@ -625,7 +625,7 @@ export async function folderCreate(acct: Acct, name: string): Promise<Folder> {
 const sourceAt = (acct: Acct, folder: string, uid: number, id?: string) =>
   withBox(acct, folder, async (c) => {
     for await (const m of c.fetch(String(uid), { uid: true, source: true, envelope: true }, { uid: true })) {
-      return !id || m.envelope?.messageId === id ? m.source : null;
+      return !id || mid(m.envelope?.messageId) === id ? m.source : null;
     }
     return null;
   });

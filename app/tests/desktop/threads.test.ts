@@ -1,6 +1,6 @@
 // Run: node tests/desktop/threads.test.ts
 import assert from 'node:assert';
-import { chainIds, group, groupAcross, type Item } from '../../desktop/threads.ts';
+import { chainIds, group, groupAcross, type Item, mid } from '../../desktop/threads.ts';
 
 const m = (uid: number, messageId: string, headers: string, subject = 'Same subject', date = uid) =>
   ({
@@ -104,3 +104,10 @@ assert.deepStrictEqual(
 );
 
 console.log('threads ok');
+
+// AO2: a Message-ID as mailparser spells it, so the envelope's (as written) and the window's compare: <> where missing
+assert.strictEqual(mid('plan-1234@host.example'), '<plan-1234@host.example>');
+assert.strictEqual(mid(' <a@x> '), '<a@x>');
+assert.strictEqual(mid('<plan@x> (added by gw)'), '<plan@x> (added by gw)>');
+assert.strictEqual(mid(''), undefined);
+assert.strictEqual(mid(undefined), undefined);
