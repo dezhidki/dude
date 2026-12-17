@@ -164,6 +164,17 @@ assert.throws(() => repeatOf({ every: 'week', move: ['2027-02-09'] }, first), {
   message: 'repeat.move? “2027-02-09”.',
 });
 assert.throws(() => repeatOf({ every: 'week', skip: ['feb 9'] }, first), { message: 'time? “feb 9”.' });
+// item 5: a field that doesn't fit the rule refuses, never dropped
+assert.throws(() => repeatOf({ every: 'day', days: ['mon'] }), { message: 'repeat.days: only with every week.' });
+assert.throws(() => repeatOf({ every: 'month', days: ['mon'] }), { message: 'repeat.days: only with every week.' });
+assert.throws(() => repeatOf({ every: 'week', monthDay: 3 }), { message: 'repeat.monthDay: only with every month.' });
+assert.throws(() => repeatOf({ every: 'year', nth: 2, nthDay: 'mon' }), {
+  message: 'repeat.nth: only with every month.',
+});
+assert.throws(() => repeatOf({ every: 'month', nthDay: 'fri' }), { message: 'need repeat.nth.' });
+assert.throws(() => repeatOf({ every: 'month', monthDay: 3, nth: 2, nthDay: 'mon' }), {
+  message: 'repeat.monthDay or repeat.nth. not both.',
+});
 // until and count both: the form's words
 assert.throws(() => repeatOf({ every: 'day', until: '2027-02-09', count: 2 }), {
   message: 'until or times. not both.',

@@ -160,6 +160,9 @@ assert.deepStrictEqual(
     { t: 'one', done: true },
   ],
 );
+// item 5: a name as typed, trimmed, keeps its tick; a blank one refuses
+assert.deepStrictEqual(keepTicks([{ t: 'one', done: true }], [' one ']), [{ t: 'one', done: true }]);
+assert.throws(() => keepTicks([], ['one', ' ']), { message: 'task need name.' });
 // a name twice: each keeps its own tick, in order, not the first one's
 assert.deepStrictEqual(
   keepTicks(

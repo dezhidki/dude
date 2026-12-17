@@ -89,8 +89,8 @@ export const TODO = table([
     inputs: schema({ ...TD, mail: ref('mail', 'a conversation to keep on the todo') }, ['title']),
     run: () => newTodoHere(),
     apply: (v) => {
-      const day = v.day ? todoDay(v.day) : dayKey(now()),
-        today = dayKey(now());
+      const today = dayKey(now()),
+        day = v.day === undefined ? today : todoDay(v.day); // '' is no day, as in Edit Todo
       putTodo({
         id: `t${Date.now()}`,
         title: named(v.title),

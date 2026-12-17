@@ -252,6 +252,22 @@ export function repeatOf(v: ValueOf<typeof REPEAT>, s?: Span): Repeat {
   if (nth !== undefined && !nthDay) {
     throw new Error('need repeat.nthDay.');
   }
+  // a field the rule has no use for refuses: dropped, the series would be made other than asked
+  if (days && every !== 'week') {
+    throw new Error('repeat.days: only with every week.');
+  }
+  if (monthDay !== undefined && every !== 'month') {
+    throw new Error('repeat.monthDay: only with every month.');
+  }
+  if (nth !== undefined && every !== 'month') {
+    throw new Error('repeat.nth: only with every month.');
+  }
+  if (nthDay && nth === undefined) {
+    throw new Error('need repeat.nth.');
+  }
+  if (monthDay !== undefined && nth !== undefined) {
+    throw new Error('repeat.monthDay or repeat.nth. not both.');
+  }
   if (until !== undefined && count !== undefined) {
     throw new Error('until or times. not both.'); // the form's words
   }

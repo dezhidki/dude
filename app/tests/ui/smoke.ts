@@ -2337,10 +2337,10 @@ const STEPS: [string, string, string?, number?][] = [
     undefined,
     50,
   ],
-  // refusals throw before anything is written: no todo, no new label
+  // refusals throw before anything is written: no todo, no new label. '' is no day, and a task needs a name (item 5)
   [
     'cmd todo refused',
-    `return __fails('edit-todo', { target: __td.id, title: ' ' }, 'todo need name.').then(() => __fails('create-todo', { title: 'Cmd x', labels: ['Fresh'], mail: 'nope' }, 'no such mail here.')).then(() => __fails('create-todo', { title: 'Cmd x', labels: ['#'] }, 'label? “#”.')).then(() => { if (__todo(__td.id).title !== 'Cmd todo 2' || localStorage.getItem('dude:todo:labels').includes('fresh') || JSON.parse(localStorage.getItem('dude:todos')).some((t) => t.title === 'Cmd x')) throw new Error('written'); })`,
+    `return __fails('edit-todo', { target: __td.id, title: ' ' }, 'todo need name.').then(() => __fails('create-todo', { title: 'Cmd x', labels: ['Fresh'], day: '' }, 'day? “”.')).then(() => __fails('edit-todo', { target: __td.id, day: '' }, 'day? “”.')).then(() => __fails('create-todo', { title: 'Cmd x', labels: ['Fresh'], tasks: ['one', ' '] }, 'task need name.')).then(() => __fails('create-todo', { title: 'Cmd x', labels: ['Fresh'], mail: 'nope' }, 'no such mail here.')).then(() => __fails('create-todo', { title: 'Cmd x', labels: ['#'] }, 'label? “#”.')).then(() => { if (__todo(__td.id).title !== 'Cmd todo 2' || localStorage.getItem('dude:todo:labels').includes('fresh') || JSON.parse(localStorage.getItem('dude:todos')).some((t) => t.title === 'Cmd x')) throw new Error('written'); })`,
     undefined,
     50,
   ],

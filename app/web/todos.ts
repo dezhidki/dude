@@ -92,7 +92,11 @@ export function stepCard(days: string[][], sel: string | null | undefined, d: 1 
 /** steps by name, in the order given: each takes the tick of the next old step of that name (each old step once) */
 export function keepTicks(old: TodoTask[], names: string[]): TodoTask[] {
   const left = [...old];
-  return names.map((t) => {
+  return names.map((n) => {
+    const t = n.trim();
+    if (!t) {
+      throw new Error('task need name.');
+    }
     const i = left.findIndex((x) => x.t === t);
     return { t, done: i >= 0 && !!left.splice(i, 1)[0]?.done };
   });
