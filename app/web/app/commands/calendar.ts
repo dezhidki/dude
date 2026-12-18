@@ -1,5 +1,5 @@
 // ---------- calendar commands ----------
-// The week's and the day pane's commands, events and invitations, and the event a plan step names.
+// The week's and the day pane's commands, events and invitations.
 
 import type { Answer, Repeat, ShowAs } from '../../api.ts';
 import {
@@ -49,16 +49,14 @@ import {
   theirs,
   weekMove,
 } from '../calendar.ts';
-import { B, type CalItem, calOpt, change, LS, MOD, S, toast } from '../core.ts';
+import { B, calOpt, change, LS, MOD, S, toast } from '../core.ts';
 import { openCmd } from '../layer.tsx';
 import { render } from '../render.tsx';
 import { SET, setSetting } from '../settings.tsx';
 import { evOf, isEvDone, pickEvent, toggleEvDone, weekPick } from '../todo.ts';
 import { isAllDay } from '../week.tsx';
-import { refuse, table, takes } from './command.ts';
-import { addrs } from './compose.ts';
-import { msgIndex } from './mail.ts';
-import { DONE } from './todo.ts';
+import { table, takes } from './command.ts';
+import { addrs, DONE, eventOf, mine, msgIndex, refuse, seriesDate } from './direct.ts';
 
 /** the three answers to an invitation: the palette's word, and other words it's found by */
 const ANSWERS: [Answer, string, string[]][] = [
@@ -66,15 +64,6 @@ const ANSWERS: [Answer, string, string[]][] = [
   ['maybe', 'Maybe', ['tentative']],
   ['no', 'No', ['decline', 'not going']],
 ];
-
-/** a plan step's event, by id: on the loaded days, or kept here. Never the selection. */
-function eventOf(id: string): CalItem {
-  const x = findEvent(id);
-  if (!x) {
-    throw new Error('no such event here.');
-  }
-  return x;
-}
 
 /** an event step that sends invites or cancellations: the event has guests, or guests are given */
 function guestsMarked(v: { target?: string; guests?: string[] }): boolean {
@@ -120,23 +109,6 @@ function eventChanges(
     notes: v.notes,
     guests: v.guests && guestsOf(addrs(v.guests)),
   };
-}
-
-/** a plan step's event of yours: someone else's meeting is answered, not changed */
-function mine(x: CalItem): CalItem {
-  if (theirs(x)) {
-    throw new Error('not your event. rsvp instead.');
-  }
-  return x;
-}
-
-/** a plan step's date of a series of yours: Edit Series and Delete Series act on the whole series */
-function seriesDate(id: string): CalItem {
-  const x = eventOf(id);
-  if (!x.series) {
-    throw new Error('not a series.');
-  }
-  return mine(x);
 }
 
 /** a plan step's repeat as the rule of a series whose first date is s; a series is made only in the linked calendar */

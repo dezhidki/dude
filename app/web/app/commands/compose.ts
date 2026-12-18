@@ -25,11 +25,9 @@ import { sendComposer, sendLater, sendRefusal } from '../send.ts';
 import { SET, setSetting, sigBlock } from '../settings.tsx';
 import { snippetPick } from '../snippets.ts';
 import { focusedMsg, lastRealIndex } from '../thread.ts';
-import { refuse, table, takes } from './command.ts';
-import { anyThread, future, msgIndex, needOpen, OPEN } from './mail.ts';
-
-/** a list input as the composer writes it */
-export const addrs = (x: string[] = []) => x.join(', ');
+import { table, takes } from './command.ts';
+import { addrs, future, msgIndex, needOpen, OPEN, refuse } from './direct.ts';
+import { anyThread } from './mail.ts';
 
 /** the mail being written: the store's copy, which the boxes follow */
 function needComposer(): Composer {

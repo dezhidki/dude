@@ -1,13 +1,12 @@
 // ---------- mail commands ----------
-// The list's and an open conversation's commands, and the mail, message and time a plan step names.
+// The list's and an open conversation's commands.
 
-import { bool, type Props, ref, schema, str, time, toTime } from '../../inputs.ts';
+import { bool, type Props, ref, schema, str, time } from '../../inputs.ts';
 import { act, openSearch, pick, selectAll, switchSplit, targets, toggle, toggleDone } from '../actions.ts';
 import { goMail } from '../calendar.ts';
 import { composeNew, meAddr, openWhen, remind } from '../compose.ts';
 import {
   addrList,
-  type Conv,
   FOLDERS,
   fullDate,
   isGmail,
@@ -28,6 +27,7 @@ import { paneItems } from '../pane.tsx';
 import { render } from '../render.tsx';
 import { alwaysFrom, alwaysImages, expandAll, focusedMsg, imagesOff, showImages, toggleMsg } from '../thread.ts';
 import { type Command, table, takes } from './command.ts';
+import { future, mailOf, needOpen, OPEN } from './direct.ts';
 
 const inList = () => S.screen === 'list' && !!current();
 
@@ -35,48 +35,12 @@ export const anyThread = () => (S.screen === 'thread' && !!S.open) || inList();
 
 const hasFiles = () => S.screen === 'thread' && S.msgs.some((m) => (m.attachments || []).length);
 
-/** a plan step's mail, by id: the open one, then the loaded list. Never the selection. */
-export function mailOf(id: string): Conv {
-  const t = S.open?.id === id ? S.open : S.threads.find((x) => x.id === id);
-  if (!t) {
-    throw new Error('no such mail here.');
-  }
-  return t;
-}
-
-/** a plan step's message in the open conversation, by id: its index in S.msgs */
-export function msgIndex(id: string): number {
-  const i = S.screen === 'thread' ? S.msgs.findIndex((m) => m.id === id && !m.draft) : -1;
-  if (i < 0) {
-    throw new Error('no such message here.');
-  }
-  return i;
-}
-
-/** a time input that is still to come */
-export function future(x: string): number {
-  const at = toTime(x);
-  if (at <= now()) {
-    throw new Error('time gone. pick later.');
-  }
-  return at;
-}
-
 /** a mail command's inputs: the conversation, then these; all of them needed */
 const onMail = <P extends Props = Record<never, never>>(more = {} as P) =>
   schema({ target: ref('mail', 'the conversation'), ...more }, [
     'target',
     ...(Object.keys(more) as (keyof P & string)[]),
   ]);
-
-/** unsubscribe and intro read the open conversation's messages: a plan step must name that one */
-export const OPEN = schema({ target: ref('mail', 'the open conversation') }, ['target']);
-
-export function needOpen(v: { target: string }) {
-  if (mailOf(v.target).id !== S.open?.id || S.screen !== 'thread') {
-    throw new Error('no mail open.');
-  }
-}
 
 // a folder's palette row: "Go to Sent" (G T)
 const goTo = (f: MailFolder): Command => ({

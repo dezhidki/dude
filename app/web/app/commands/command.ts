@@ -43,10 +43,3 @@ export const takes = <const I extends string, P extends Props, R extends keyof P
 
 // written out in full (not the rows made from folders and the like): their ids are CommandId
 export const table = <const T extends readonly Command[]>(t: T) => t;
-
-/** a plan step's refusal: the reason the key's path would toast, thrown ('' goes on) */
-export function refuse(why: string) {
-  if (why) {
-    throw new Error(why);
-  }
-}

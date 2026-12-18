@@ -1,9 +1,9 @@
 // ---------- todo commands ----------
-// The board's todos (new, edit, done, move, delete), and the todo a plan step names.
+// The board's todos (new, edit, done, move, delete).
 
 import { snapshot } from 'solid-js';
-import { bool, ref, schema, str, strs, todoDay } from '../../inputs.ts';
-import { keepTicks, mailRef, normLabel, type Todo } from '../../todos.ts';
+import { ref, schema, str, strs, todoDay } from '../../inputs.ts';
+import { keepTicks, mailRef } from '../../todos.ts';
 import { addDays, dayKey, dayStart } from '../../when.ts';
 import { MOD, now, S } from '../core.ts';
 import { openCmd } from '../layer.tsx';
@@ -23,37 +23,12 @@ import {
   toggleTodo,
 } from '../todo.ts';
 import { table, takes } from './command.ts';
-import { anyThread, mailOf } from './mail.ts';
+import { DONE, labelIds, mailOf, named, todoOf } from './direct.ts';
+import { anyThread } from './mail.ts';
 
 // a todo on screen: on the week shown, and through the filter
 const onTodo = () =>
   S.screen === 'board' && todos().some((t) => t.id === S.todoSel && boardCols().includes(t.day) && shown(t));
-
-/** a plan step's todo, by id: one kept here. Never the selection. */
-function todoOf(id: string): Todo {
-  const t = todos().find((x) => x.id === id);
-  if (!t) {
-    throw new Error('no such todo here.');
-  }
-  return t;
-}
-
-/** a plan step's label names as todos wear them (saveTodo keeps the new ones) */
-function labelIds(names: string[]): string[] {
-  const bad = names.find((n) => !normLabel(n));
-  if (bad !== undefined) {
-    throw new Error(`label? “${bad}”.`);
-  }
-  return [...new Set(names.map(normLabel))];
-}
-
-/** a plan step's todo name, trimmed: none, saveTodo's refusal */
-function named(title: string): string {
-  if (!title.trim()) {
-    throw new Error('todo need name.');
-  }
-  return title.trim();
-}
 
 /** a todo's inputs: New Todo and Edit Todo */
 const TD = {
@@ -67,8 +42,6 @@ const TD = {
 const ON_TODO = { target: ref('todo', 'the todo') };
 
 const tomorrow = () => dayKey(addDays(dayStart(now()), 1));
-
-export const DONE = bool('true: done, false: not done');
 
 export const TODO = table([
   {
