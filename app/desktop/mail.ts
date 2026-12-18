@@ -116,15 +116,16 @@ function words(s: string): string[] {
 }
 
 // From must be one line holding one plain address, the address the window gets. mailparser tidies a second line, a
-// list, a comment or a route down to one address, and decodes an encoded word or punycode in it (bob@xn--x-.com is
-// bob@x.com to the window), and the server's sender check may have read another one. A name that holds any other
-// address ("Bob <bob@x.com>" <evil@…>, even beside the sender's own) shows that one: each word of it, split at spaces
-// with quotes, brackets and , ; : off its ends. A full-width ＠ counts, and so does any host but one plain ASCII word or
-// one of Han, kana or Hangul (田中＠営業部): a dot at its end, a letter that draws as a dot (ꓸ, a combining dot below).
-// A handle (@bob) or a one-word host (ops@prod) doesn't. A right-to-left override in a name turns it round
-// (moc.lapyap@ecivres reads service@paypal.com): odd too. The window shows the real address beside the name anyway.
-// Such a mail never counts for "always from". Each pattern stops at a character the one before it can't take, so a
-// long line is read once.
+// list, a comment or a route down to one address, and decodes an encoded word or punycode in it, and the server's
+// sender check may have read another one. A host in punycode is the host it decodes to while that is in Latin letters
+// (ä, é); one with another script's letter can draw as a known host (pаypal.com, its а Cyrillic): odd. A name that
+// holds any other address ("Bob <bob@x.com>" <evil@…>, even beside the sender's own) shows that one: each word of it,
+// split at spaces with quotes, brackets and , ; : off its ends. A full-width ＠ counts, and so does any host but one
+// plain ASCII word or one of Han, kana or Hangul (田中＠営業部): a dot at its end, a letter that draws as a dot (ꓸ, a
+// combining dot below). A handle (@bob) or a one-word host (ops@prod) doesn't. A right-to-left override in a name turns
+// it round (moc.lapyap@ecivres reads service@paypal.com): odd too. The window shows the real address beside the name
+// anyway. Such a mail never counts for "always from". Each pattern stops at a character the one before it can't take,
+// so a long line is read once.
 function oddFrom(p: ParsedMail): boolean {
   const [one, more] = p.headerLines.filter((h) => h.key === 'from');
   const v =
@@ -141,6 +142,7 @@ function oddFrom(p: ParsedMail): boolean {
   return (
     !/^[^\s"<>@(),;:\\[\]]+@[^\s"<>@(),;:\\[\]]+$/.test(a) ||
     ascii(a) !== ascii(address) ||
+    /[^!-~\u00c0-\u00d6\u00d8-\u00f6\u00f8-\u017f]/.test(address.slice(address.lastIndexOf('@') + 1)) ||
     (p.from?.value || []).some(
       (x) =>
         /[\u202d\u202e]/.test(x.name) ||

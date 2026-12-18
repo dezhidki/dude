@@ -592,6 +592,10 @@ const froms = [
   ['From: Kauppa <info@xn--kauppa-yva.fi>', false],
   ['From: info@xn--kauppa-yva.fi', false],
   ['From: Kauppa <info@xn--kauppa-yva.fi>, evil@attacker.example', true],
+  // AP2: a host in another script's letters is odd: these draw as paypal.com and google.com (Cyrillic а, о)
+  ['From: PayPal <service@xn--pypal-4ve.com>', true],
+  ['From: service@xn--pypal-4ve.com', true],
+  ['From: Google <no-reply@xn--ggle-55da.com>', true],
 ] as const;
 reset();
 for (const [i, [from]] of froms.entries()) {
