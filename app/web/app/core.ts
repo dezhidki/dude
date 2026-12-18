@@ -283,7 +283,14 @@ export interface State {
 export type Undo =
   /** threads: where the mail is once the server has answered; null if it failed */
   | { action: Action | undefined; threads: Promise<Conv[] | null>; reload: boolean }
-  | { send: ReturnType<typeof setTimeout>; stop: (said: string) => ToastMsg; c: Composer; id: string }
+  /** a send waiting out its undo: stop takes it back (Z); no settles its promise as not sent, in said's words */
+  | {
+      send: ReturnType<typeof setTimeout>;
+      stop: (said: string) => ToastMsg;
+      no: (said: string) => void;
+      c: Composer;
+      id: string;
+    }
   /** a mail thrown away: its copies leave Drafts when away fires. back puts it back where it was */
   | { away: ReturnType<typeof setTimeout>; c: Composer; back: () => ToastMsg }
   | { snooze: string[] }

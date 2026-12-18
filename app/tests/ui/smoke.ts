@@ -3259,6 +3259,15 @@ const STEPS: [string, string, string?, number?][] = [
     undefined,
     0,
   ],
+  // AP8: a send a sign-out stops in its undo wait settles: a plan step awaiting it stops, in the words the next start
+  // says. The mail comes back for C
+  [
+    'send stop out',
+    "document.activeElement?.blur(); __key('Escape'); __run('compose', { to: ['maya.lindqvist@example.edu'], subject: 'Mail W', text: 'Mail W.' }); " +
+      `const set = localStorage.getItem('dude:settings'); localStorage.setItem('dude:settings', JSON.stringify({ ...JSON.parse(set), undoSeconds: 60 })); const p = __run('send'); localStorage.setItem('dude:settings', set); let said = null; p.then(() => { said = 'went'; }, (e) => { said = e.message; }); return __press('sign-out').then(() => __until(() => said !== null, 2000)).then(() => { if (said !== 'not sent: you signed out before it went.') throw new Error('send said: ' + said); return ${DEMO_IN}; }).then(() => __until(() => __S.account?.email === __me && !!document.querySelector('.row'))).then(() => __until(() => __toast() === 'not sent: you signed out before it went. C resume.')).then(() => { document.activeElement?.blur(); __key('c'); const v = __val('[data-c="subject"]'); ${AWAY_0}; if (v !== 'Mail W') throw new Error('C gave: ' + v); })`,
+    undefined,
+    0,
+  ],
   // quit while two sends wait out their undo: neither goes. At the next start the one never saved comes back for C, with
   // word of why; the one whose copy left Drafts meanwhile (sent from the phone) doesn't, then or after another restart.
   // Its save's answer is in before it's sent: a few microtasks after the copy lands

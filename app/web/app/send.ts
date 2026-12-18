@@ -244,7 +244,7 @@ export function sendComposer(done?: boolean): Promise<void> | undefined {
     }
   };
   const timer = setTimeout(go, SET().undoSeconds * 1000);
-  M.undo.push({ send: timer, stop, c: draft, id: messageId });
+  M.undo.push({ send: timer, stop, no: notSent, c: draft, id: messageId });
   if (SET().undoSeconds) {
     toast(['sending… ', 'Z', ' undo'], SET().undoSeconds * 1000);
   }
@@ -310,6 +310,9 @@ export function keepForLater(why: 'quit' | 'out') {
   }
   M.undo = M.undo.filter((u) => !('send' in u) && !('away' in u));
   outbox(meAddr(), (l) => l.filter((x) => !stopped.some((u) => u.id === x.id))); // kept below, with why
+  for (const u of stopped) {
+    u.no(keptSaid([{ c: u.c, why }]).trim()); // a plan step waiting on it stops, in the words the next start says
+  }
   clearTimeout(draftTimer);
   if (open && !open.asIs && blankDraft(open)) {
     change(() => discardDraft(open)); // as leaving it does
