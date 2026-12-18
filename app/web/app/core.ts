@@ -564,13 +564,15 @@ export const VIEWS: Record<string, string> = Object.fromEntries([
 
 // ---------- helpers ----------
 export const fmtTime = (t: number) => new Date(t).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
+/** hour h as fmtTime writes it, lowercase, for hours and hints: 14:00 here, 2:00 pm where the clock has 12 hours */
+export const clock = (h: number) =>
+  fmtTime(new Date(2000, 0, 1, h).getTime())
+    .toLowerCase()
+    .replace(/\s/g, ' ');
 
 // Not Intl: a formatter made per call costs about 35 µs on every list row, and one made once keeps the
 // time zone dude started in (a mail near a month's end shows the wrong month after you travel).
 const MONTHS = 'January February March April May June July August September October November December'.split(' ');
-
-const ord = (n: number) =>
-  n + (n % 10 === 1 && n !== 11 ? 'st' : n % 10 === 2 && n !== 12 ? 'nd' : n % 10 === 3 && n !== 13 ? 'rd' : 'th');
 
 export function listDate(t: number) {
   if (t >= dayStart(now())) {
@@ -596,7 +598,7 @@ export function groupOf(t: number) {
   }
   const d = new Date(t);
   if (days === 2) {
-    return `${MONTHS[d.getMonth()]} ${ord(d.getDate())}`;
+    return `${d.getDate()} ${MONTHS[d.getMonth()]}`;
   }
   if (days < 7) {
     return 'Last 7 days';

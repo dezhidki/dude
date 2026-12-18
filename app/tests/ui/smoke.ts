@@ -918,6 +918,11 @@ const STEPS: [string, string, string?, number?][] = [
   ['contact pane done', `__key('0')`, '.cal-pane', 400],
   ['week', `__key('2')`, '.wk', 400],
   ['tips week', `__tips()`],
+  // one clock: the hours read as an event's time does, 13:00 where events read 13:00 (IM1)
+  [
+    'week clock',
+    `const t = new Date(2000, 0, 1, 13).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }), h12 = /[ap]m/i.test(t), hr = document.querySelectorAll('.wk-hrs span')[12].textContent; if (hr !== (h12 ? '1 pm' : t)) throw new Error('13 reads ' + hr + ', an event at 13 reads ' + t)`,
+  ],
   [
     'week plus',
     `window.__d = document.querySelector('.wk-dh span').textContent; if (document.querySelector('[data-a="wk-next"]').title !== 'Next Week (+)') throw new Error('tooltip: ' + document.querySelector('[data-a="wk-next"]').title); __key('+')`,
@@ -939,6 +944,11 @@ const STEPS: [string, string, string?, number?][] = [
   ['week pick back', `if (__S.todoSel !== __p) throw new Error('k did not move it back'); __key('j')`],
   ['week pick up', `if (__S.todoSel === __p) throw new Error('j did not move'); __key('ArrowUp')`],
   ['week pick open', `if (__S.todoSel !== __p) throw new Error('↑ did not move back'); __key('Enter')`, '.evform', 300],
+  // the form's time hint is in that clock too (IM1)
+  [
+    'week pick hint',
+    `const p = document.querySelector('[data-e="when"]').placeholder, t = new Date(2000, 0, 1, 15).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }).toLowerCase().replace(/\\s/g, ' '); if (p !== 'change time: fri ' + t + ' 1 h') throw new Error('hint: ' + p + ', the clock: ' + t)`,
+  ],
   [
     'week pick opened',
     `if (!__p.endsWith('|' + __S.eventForm?.id)) throw new Error('opened ' + __S.eventForm?.id); __key('Escape')`,
@@ -1633,6 +1643,11 @@ const STEPS: [string, string, string?, number?][] = [
   ],
   ['open fails back', `__key('Escape')`, '.row', 300],
   ['board', `__key('3')`, '.tb-col.today', 400],
+  // the week's title is day first, as every date is: 13 – 19 Dec; the add button's tooltip names its key (IM13)
+  [
+    'board title',
+    `const h = document.querySelector('.tb-h h1').textContent, a = document.querySelector('.tb-add')?.title; if (!/^\\d{1,2}( \\S+)? – \\d{1,2} \\S+$/.test(h)) throw new Error('title: ' + h); if (a !== 'New Todo (D)') throw new Error('add: ' + a)`,
+  ],
   [
     'board plus',
     `window.__d = document.querySelector('.tb-h h1').textContent; if (document.querySelector('.tb-h [data-a="wk-next"]').title !== 'Next Week (+)') throw new Error('tooltip: ' + document.querySelector('.tb-h [data-a="wk-next"]').title); __key('+')`,
@@ -1718,6 +1733,10 @@ const STEPS: [string, string, string?, number?][] = [
   ['todo undo', `__key('z')`, undefined, 300],
   ['todo move', `__key('ArrowRight', { shiftKey: true })`, '.tb-col.focus:not(.today) .tb-card.sel'],
   ['quick add', `__click('.tb-col.focus .tb-add')`, '[data-todo="quick"]'],
+  [
+    'quick hint',
+    `const h = document.querySelector('.tb-hint')?.textContent; if (h !== 'Shift+Enter: open it.') throw new Error('hint: ' + h)`,
+  ],
   ['quick type', `__type('[data-todo="quick"]', 'Buy paper')`],
   ['quick enter', `__key('Enter')`, '.tb-card.fresh'],
   ['quick close', `__key('Escape')`],

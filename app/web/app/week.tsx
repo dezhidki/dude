@@ -24,6 +24,7 @@ import {
   type CalItem,
   calOpt,
   chord,
+  clock,
   DAY,
   type EventForm,
   firstOf,
@@ -48,7 +49,7 @@ const ROOM_SAID: Record<string, string> = {
 
 export const HPX = 44; // one hour, in pixels
 
-const hourLabel = (h: number) => `${h % 12 || 12} ${h < 12 ? 'am' : 'pm'}`;
+const hourLabel = (h: number) => clock(h).replace(':00 ', ' '); // 14:00, or 2 pm
 
 const tzName = (t: number) =>
   new Intl.DateTimeFormat([], { timeZoneName: 'short' })
@@ -501,7 +502,7 @@ function evParsed(f: EventForm) {
 
 function timeLine(f: EventForm) {
   const ft = eventTimes(f);
-  return ft.ok ? spanText(ft) : 'time? “fri 2 pm 1 h” or “dec 9 - 11”';
+  return ft.ok ? spanText(ft) : `time? “fri ${clock(14)} 1 h” or “dec 9 - 11”`;
 }
 
 // a form's mail row (the todo's and the event's): the mails, ✕ on each, and the attach button. A mail's click opens
@@ -659,7 +660,7 @@ function EvForm() {
             <input
               data-e="when"
               value={f().when ?? ''}
-              placeholder={f().start ? 'change time: fri 3 pm 1 h' : 'tomorrow 2 pm 30 min'}
+              placeholder={f().start ? `change time: fri ${clock(15)} 1 h` : `tomorrow ${clock(14)} 30 min`}
             />
           </label>
           <div class="evparsed">{evParsed(f() as EventForm)}</div>

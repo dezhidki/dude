@@ -17,6 +17,7 @@ import {
   type CalItem,
   type Conv,
   change,
+  clock,
   DAY,
   type EventForm,
   isGmail,
@@ -318,7 +319,7 @@ export async function saveEvent() {
     return;
   }
   if (!tm.ok) {
-    toast('time? like “fri 2 pm 1 h” or “dec 9 - 11”');
+    toast(`time? like “fri ${clock(14)} 1 h” or “dec 9 - 11”`);
     return;
   }
   const ev: EventInput & { id: string } = {
