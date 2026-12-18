@@ -633,14 +633,16 @@ export function spanText(x: { start: number; end: number; allDay?: boolean }) {
 const shownName = (p: Person | null | undefined) => String(p?.name || '').replace(/[\u202a-\u202e\u2066-\u2069]/g, '');
 export const nameOf = (p: Person | null | undefined) => (p && (shownName(p) || p.address)) || 'unknown';
 
-/** people as a To box holds them: a name that would split or misread is quoted, its " and \\ escaped */
+/** people as a To box holds them: a name that would split or misread is quoted, its " and \\ escaped, and a line
+ * break in it (an encoded word can decode to one) is a space: the box is one line */
 export const addrList = (a: Person[] | null | undefined) =>
   (a || [])
-    .map((p) =>
-      p.name
-        ? `${/[,;"<>@()[\]:\\]|^\s|\s$/.test(p.name) ? `"${p.name.replace(/["\\]/g, '\\$&')}"` : p.name} <${p.address}>`
-        : p.address,
-    )
+    .map(({ name, address }) => {
+      const n = (name || '').replace(/[\r\n]+/g, ' ');
+      return n
+        ? `${/[,;"<>@()[\]:\\]|^\s|\s$/.test(n) ? `"${n.replace(/["\\]/g, '\\$&')}"` : n} <${address}>`
+        : address;
+    })
     .join(', ');
 
 export { fold } from '../search.ts';

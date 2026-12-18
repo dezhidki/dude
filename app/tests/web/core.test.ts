@@ -63,6 +63,11 @@ for (const p of hard) {
 assert.deepStrictEqual(toPeople(addrList(hard)), hard);
 assert.strictEqual(addrList([hard[1]]), '"O\\"Neil" <p1@x.fi>');
 assert.strictEqual(addrList([hard[7]]), 'Bo Ek <p7@x.fi>'); // a plain name stays bare
+// a line break in a name (an encoded word can decode to one) is a space: the box is one line, the name one entry
+assert.strictEqual(
+  addrList([{ name: 'Evil\r\nBcc: spy@e.fi', address: 'evil@x.fi' }]),
+  '"Evil Bcc: spy@e.fi" <evil@x.fi>',
+);
 assert.deepStrictEqual(toPeople('"a<b" <x@y.fi>'), [{ name: 'a<b', address: 'x@y.fi' }]); // the address is the last <…>
 // a quote still being typed holds its commas: one entry till it closes
 assert.deepStrictEqual(splitList('"Doe, Ja'), ['"Doe, Ja']);

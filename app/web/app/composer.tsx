@@ -70,7 +70,7 @@ const row = (f: 'to' | 'cc' | 'bcc', label: string) =>
       'aria-label': label,
       spellcheck: 'false',
     },
-    text: () => S.composer?.[f] ?? '',
+    text: () => (S.composer?.[f] ?? '').replace(/\r\n?|\n/g, ', '), // one line, as a paste makes it (pills.ts)
     key: () => S.composer,
     set: (t, ed) => {
       if (S.composer) {

@@ -602,6 +602,27 @@ const STEPS: [string, string, string?, number?][] = [
     '.row',
     300,
   ],
+  // a From or Cc name with a line break in it (an encoded word can decode to one): Reply All gives one pill each, a
+  // step's address with one gives a pill per line, and the window goes on
+  [
+    'pills break',
+    `window.__thr = __demo.thread; __demo.thread = async (t) => (await __thr(t)).map((m) => ({ ...m, from: { name: 'Evil\\r\\nBcc: spy@e.fi', address: 'evil@x.fi' }, cc: [{ name: 'Pat\\nCc: x@e.fi', address: 'pat@x.fi' }] })); [...document.querySelectorAll('.row:not(:has(.dr))')].at(-1).click()`,
+    '[data-m="0"]',
+    600,
+  ],
+  ['pills break reply all', `__press('reply-all')`, '[data-c="cc"] .cm-pill', 300],
+  [
+    'pills break rows',
+    `${toIs(`'"Evil Bcc: spy@e.fi" <evil@x.fi>'`)} if (__val('[data-c="cc"]') !== '"Pat Cc: x@e.fi" <pat@x.fi>') throw new Error('cc ' + __val('[data-c="cc"]')); __demo.thread = __thr; __key('D', { ctrlKey: true, shiftKey: true }); __key('Escape'); return __until(() => document.querySelector('.row')).then(() => __run('compose', { to: ['a@x.fi\\nb@y.fi'], subject: 'break' }))`,
+    '[data-c="to"] .cm-pill',
+    300,
+  ],
+  [
+    'pills break step',
+    `${pillsAre(`['a@x.fi', 'b@y.fi']`)} __key('D', { ctrlKey: true, shiftKey: true })`,
+    '.row',
+    300,
+  ],
   ['day beside mail', `__key('0')`, '.cal-pane', 400],
   ['tips day pane', `__tips()`],
   // one row shows or hides the day: no Close Calendar beside it
