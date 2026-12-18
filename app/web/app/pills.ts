@@ -257,7 +257,7 @@ export function pills(held: (e: KeyboardEvent, v: EditorView) => boolean): Exten
         return true;
       },
       // an IME at the typing spot: the comma goes in before its text once it's done, never while it composes (a change
-      // by its text then breaks it: its first letter stayed behind). Done: after CodeMirror's flush, a microtask
+      // by its text then breaks it: its first letter stayed behind). A timeout: after CodeMirror's last flush, a microtask
       compositionstart: (_, v) => {
         owed = atSpot(v.state) ? v.state.doc.length : -1;
         return false;
@@ -265,14 +265,16 @@ export function pills(held: (e: KeyboardEvent, v: EditorView) => boolean): Exten
       compositionend: (_, v) => {
         const at = owed;
         owed = -1;
-        setTimeout(() => {
-          const len = v.state.doc.length;
-          if (at >= 0 && len > at && !/^[\s,;]/.test(v.state.sliceDoc(at, at + 1))) {
-            v.dispatch({ changes: { from: at, insert: ', ' }, userEvent: 'input' });
-          } else if (at === len && v.state.selection.main.head === len) {
-            go(v, len, true); // given up: still at the typing spot
-          }
-        });
+        if (at >= 0) {
+          setTimeout(() => {
+            const len = v.state.doc.length;
+            if (len > at && !/^[\s,;]/.test(v.state.sliceDoc(at, at + 1))) {
+              v.dispatch({ changes: { from: at, insert: ', ' }, userEvent: 'input' });
+            } else if (at === len && v.state.selection.main.head === len) {
+              go(v, len, true); // given up: still at the typing spot
+            }
+          });
+        }
         return false;
       },
       focusout: (_, v) => {
