@@ -4113,7 +4113,7 @@ const STEPS: [string, string, string?, number?][] = [
   ],
   [
     'keys set ok',
-    `const b = document.querySelectorAll('.lock input')[1]; b.value = 'one two'; b.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true })); return __until(() => !document.querySelector('.lock')).then(() => { if (__kept.join() !== 'passphrase:one two' || __toast() !== 'sign-in now passphrase. old backups still hold plain sign-in. to end it: sign out everywhere in google or microsoft account.') throw new Error(__kept + ' ' + __toast()); })`,
+    `const b = document.querySelectorAll('.lock input')[1]; b.value = 'one two'; b.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true })); return __until(() => !document.querySelector('.lock')).then(() => { if (__kept.join() !== 'passphrase:one two' || __toast() !== 'sign-in now passphrase. old backups still hold plain sign-in, and openrouter key if set. to end it: sign out everywhere in google or microsoft account, and remove key at openrouter.') throw new Error(__kept + ' ' + __toast()); })`,
   ],
   [
     'keys plain',
@@ -4130,9 +4130,14 @@ const STEPS: [string, string, string?, number?][] = [
     'keys guide says',
     `const t = document.querySelector('.lock').textContent; __key('Escape'); if (!t.includes('then log out and in (or run both lines now), then restart dude. first use each login: keyring ask password.')) throw new Error(t)`,
   ],
+  // AS8: forgot drops the OpenRouter key with the sign-in, and says so
+  [
+    'keys forgot',
+    `__lock({ step: 'unlock' }); return __until(() => document.querySelector('[data-a="forgot"]')).then(() => { __click('[data-a="forgot"]'); return __until(() => __toast() === 'sign-in dropped, and openrouter key if set. sign in again.'); }).then(() => { if (document.querySelector('.lock')) throw new Error('lock still open'); })`,
+  ],
   [
     'keys start aside',
-    `__keysAtStart({ ...__ks, aside: true }); return __until(() => __toast() === 'sign-in in keyring not readable. sign in again.').then(() => { __keysAtStart({ ...__ks, store: 'keyring', fromPlain: true }); return __until(() => __toast() === 'old backups still hold plain sign-in. to end it: sign out everywhere in google or microsoft account.'); }).then(() => __key(',', { ctrlKey: true }))`,
+    `__keysAtStart({ ...__ks, aside: true }); return __until(() => __toast() === 'sign-in in keyring not readable. sign in again.').then(() => { __keysAtStart({ ...__ks, store: 'keyring', fromPlain: true }); return __until(() => __toast() === 'old backups still hold plain sign-in, and openrouter key if set. to end it: sign out everywhere in google or microsoft account, and remove key at openrouter.'); }).then(() => __key(',', { ctrlKey: true }))`,
     '.settings',
     300,
   ],

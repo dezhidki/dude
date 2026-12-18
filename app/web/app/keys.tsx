@@ -23,7 +23,8 @@ const SAFE: Record<Store, string> = {
 export const kept = (s: Store) => `${HOW[s]} ${SAFE[s]}`;
 export const NAMES: Record<Store, string> = { keyring: 'keyring', passphrase: 'passphrase', plain: 'plain text' };
 export const ONLY = 'only sign-in. mail cache and search index stay plain on disk.';
-const BACKUPS = 'old backups still hold plain sign-in. to end it: sign out everywhere in google or microsoft account.';
+const BACKUPS =
+  'old backups still hold plain sign-in, and openrouter key if set. to end it: sign out everywhere in google or microsoft account, and remove key at openrouter.';
 
 export function openLock(o: Omit<Lock, 'kind'>) {
   change(() => {
@@ -102,7 +103,7 @@ async function forgot() {
   if (st?.ask) {
     openLock({ step: 'ask' });
   }
-  toast('sign-in dropped. sign in again.');
+  toast('sign-in dropped, and openrouter key if set. sign in again.'); // locked: the window can't tell if one was set
 }
 
 let busy = false; // a passphrase being set or opened (scrypt takes a moment): Enter again waits for it
