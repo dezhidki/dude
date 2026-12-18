@@ -107,6 +107,7 @@ async function ensureCalRange(from: number, n: number, force?: boolean) {
         });
       });
       // mail kept on one date of a series, as before 2026-12-16, goes onto the series: once, as each date loads
+      // ponytail: delete after 0.5.17 has started once (toSeries)
       const had = LS.get<EventMails>('eventMails', {}),
         mails = toSeries(had, list);
       if (mails !== had) {

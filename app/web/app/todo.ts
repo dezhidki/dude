@@ -349,6 +349,7 @@ function amend(m: TodoMail, to: Partial<TodoMail>) {
 
 /** todo and event mail kept before each kept mail said which account it is from is this account's: once, at the first
  * start signed in */
+// ponytail: delete after 0.5.17 has started once
 export function stampRefs() {
   const a = S.account?.email;
   if (!a || LS.get('refsStamped', false)) {

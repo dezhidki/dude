@@ -235,6 +235,7 @@ export function openSearch() {
 export const recentSearches = () => LS.get<string[]>(`recent:${meAddr()}`, []);
 
 /** 0.5.15 kept one recent list for every account: the first account that starts takes it, once */
+// ponytail: delete after 0.5.17 has started once
 export function oldRecent() {
   const old = LS.get<string[] | null>('recent', null);
   if (old) {

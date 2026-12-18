@@ -370,6 +370,7 @@ const FREEMAIL =
 export const alwaysFrom = (m: Mail1 | null | undefined) => imagesFrom(m).filter((w, i) => !i || !FREEMAIL.test(w));
 
 /** "always from" a free-mail domain, kept before "always" offered only its senders there: it goes, said once */
+// ponytail: delete after 0.5.17 has started once
 export function dropWide() {
   const all = SET().imagesFrom || [],
     wide = all.filter((w) => FREEMAIL.test(w));

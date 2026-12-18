@@ -385,6 +385,8 @@ export async function keptBack() {
   const me = meAddr(),
     k = `kept:${me}`,
     old = LS.get<Scheduled[]>('scheduled', []);
+  // ponytail: delete after 0.5.17 has started once: old scheduled mail, with noAccount and its readers (core.ts,
+  // draft.ts, compose.ts)
   if (old.length) {
     LS.set(k, [
       ...LS.get<Kept<Composer>[]>(k, []),
@@ -392,6 +394,7 @@ export async function keptBack() {
     ]);
     LS.del('scheduled');
   }
+  // ponytail: delete after 0.5.17 has started once
   oldRecent(); // what else an account's start takes from before lists were kept per account
   const unkept = LS.get<{ why: 'quit' | 'out'; subjects: string[] } | null>(`unkept:${me}`, null);
   if (unkept) {
