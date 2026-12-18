@@ -667,10 +667,15 @@ const STEPS: [string, string, string?, number?][] = [
     'pills sugg taken',
     `${toIs(`'Maya Lindqvist <maya.lindqvist@example.edu>, '`)} ${pillsAre(`['Maya Lindqvist <maya.lindqvist@example.edu>']`)} if (document.querySelector('#sugg-to')) throw new Error('list still open'); ${caret('__val(' + T + ').length')}`,
   ],
-  // a domain half typed (…@example.ed): the suggestion that goes on from it is picked, and Enter takes it
+  // a whole address typed (its domain has a dot) that a known address goes on from: none is picked, so Enter keeps
+  // what's typed, half a domain (…@example.ed) or a whole one that a stranger's look-alike goes on from
   [
     'pills sugg half',
-    `__type(${T}, ''); __typeAt(${T}, 'maya.lindqvist@example.ed'); return __until(() => document.querySelector('#sugg-to .sg')).then(() => { if (document.querySelector(${T}).getAttribute('aria-activedescendant') !== 'sugg-to-0') throw new Error('none picked'); __key('Enter'); ${toIs(`'Maya Lindqvist <maya.lindqvist@example.edu>, '`)} })`,
+    `__type(${T}, ''); __typeAt(${T}, 'maya.lindqvist@example.ed'); return __until(() => document.querySelector('#sugg-to .sg')).then(() => { if (document.querySelector(${T}).getAttribute('aria-activedescendant')) throw new Error('one picked'); __key('Enter'); ${toIs(`'maya.lindqvist@example.ed'`)} })`,
+  ],
+  [
+    'pills sugg look-alike',
+    `window.__people0 = __B.people; __B.people = async () => [{ name: 'Ann Virtanen', address: 'ann@x.fi.evil.example' }]; __type(${T}, ''); __typeAt(${T}, 'ann@x.fi'); return __until(() => document.querySelector('#sugg-to .sg')).then(() => { __key('Enter'); __B.people = __people0; ${toIs(`'ann@x.fi'`)} })`,
   ],
   // a whole address typed that the suggestion doesn't go on from (a people search finds Maya for maya@x.fi): none is
   // picked, Tab and Enter keep what's typed, and Enter shuts the list; ↓ still picks one
@@ -3555,6 +3560,29 @@ const STEPS: [string, string, string?, number?][] = [
   [
     'quit wait none',
     `return ${DEMO_IN}.then(() => __until(() => !!__S.account && !!document.querySelector('.row'))).then(() => { const kept = localStorage.getItem('dude:kept:' + __S.account.email), t = __toast(); __key('c'); const s = __val('[data-c="subject"]'); __key('Escape'); if (s || kept || /kept|sent/.test(t)) throw new Error('back after another restart: ' + [s, kept, t]); })`,
+    '.row',
+    0,
+  ],
+  // a draft whose Bcc holds an entry that isn't an address (Mom) is kept here at a quit, as no copy in Drafts keeps it.
+  // Sent from the phone meanwhile, and the start can't read Drafts (offline): it comes back for C with word that it may
+  // have gone, and isn't saved to Drafts again. The next start that reads Drafts, its copy gone, drops it
+  [
+    'quit bcc',
+    `document.activeElement?.blur(); __key('Escape'); window.__bcc = []; __B.saveDraft = async (m) => { __bcc.push(m.subject); return { uid: 601 }; }; __B.deleteDraft = async () => {}; __run('compose', { to: ['maya.lindqvist@example.edu'], bcc: ['Mom'], subject: 'Mail B', text: 'Mail B.' }); __key('Escape'); return __until(() => __bcc.length === 1).then(() => new Promise((r) => setTimeout(r)))`,
+    undefined,
+    0,
+  ],
+  ['quit bcc gone', 'location.reload()', undefined, 0],
+  [
+    'quit bcc back',
+    `window.__bcc = []; __B.saveDraft = async (m) => { __bcc.push(m.subject); return { uid: 602 }; }; __B.deleteDraft = async () => {}; window.__list0 = __B.list; __B.list = (v) => (v === 'drafts' ? Promise.reject(new Error('offline')) : __list0.call(__B, v)); return ${DEMO_IN}.then(() => __until(() => __toast().endsWith('C resume.'))).then(() => new Promise((r) => setTimeout(r, 100))).then(() => { const t = __toast(); if (t !== 'draft kept here only, not saved to Drafts: maybe sent or deleted elsewhere. C resume.' || __bcc.length) throw new Error(t + ' saved: ' + __bcc); __key('c'); const s = __val('[data-c="subject"]'), b = __val('[data-c="bcc"]'); __key('Escape'); if (s !== 'Mail B' || b !== 'Mom') throw new Error('C gave: ' + [s, b]); })`,
+    '.row',
+    0,
+  ],
+  ['quit bcc again', 'location.reload()', undefined, 0],
+  [
+    'quit bcc none',
+    `window.__list0 = __B.list; __B.list = (v) => (v === 'drafts' ? Promise.resolve([]) : __list0.call(__B, v)); return ${DEMO_IN}.then(() => __until(() => !!__S.account && !!document.querySelector('.row'))).then(() => new Promise((r) => setTimeout(r, 100))).then(() => { const kept = localStorage.getItem('dude:kept:' + __S.account.email), t = __toast(); __key('c'); const s = __val('[data-c="subject"]'); __key('Escape'); __B.list = __list0; if (s || kept || /kept/.test(t)) throw new Error('back after its copy left Drafts: ' + [s, kept, t]); })`,
     '.row',
     0,
   ],

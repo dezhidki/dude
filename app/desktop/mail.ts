@@ -596,13 +596,18 @@ function lostIn(p: ParsedMail, draft: boolean): Record<string, unknown> {
 }
 
 /** a draft's people with its kept-aside entries put back in their places (an entry as an address: addrList writes it
- * back as it is). One that is an address isn't dude's (lostOf never keeps one): a stranger's mail in Drafts can't add
- * someone this way */
+ * back as it is, and the row splits it again). Only an entry as lostOf writes one is read: one entry of a row, trimmed,
+ * not an address, so a stranger's mail in Drafts can't add someone (spy@evil.example, " spy@…", "nope, spy@…"). Nor
+ * more than 10,000 characters of them: that isn't dude's either, and the row would rescan it at each key */
 function withLost(people: Person[], lost: unknown): Person[] {
   const out = [...people];
+  let room = 10000;
   for (const x of Array.isArray(lost) ? lost : []) {
-    if (Number.isInteger(x?.[0]) && typeof x?.[1] === 'string' && !isAddr(x[1])) {
-      out.splice(x[0], 0, { name: '', address: x[1] });
+    const e = x?.[1],
+      one = typeof e === 'string' && e.length <= room ? splitList(e) : [];
+    if (Number.isInteger(x?.[0]) && one.length === 1 && one[0] === e && !isAddr(e)) {
+      out.splice(x[0], 0, { name: '', address: e });
+      room -= e.length;
     }
   }
   return out;
