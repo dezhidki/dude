@@ -9,10 +9,12 @@ import {
   cancelled,
   DAY,
   DAYS,
+  findOccurrences,
   iso,
   localZone,
   midnight,
   type Nth,
+  nextDay,
   refused,
   repeatOk,
   STATUS,
@@ -337,35 +339,19 @@ const uidOf = async (acct: Acct, id: string) =>
 
 // A series' skipped and moved dates, applied to the occurrences Exchange made. id: the series or any occurrence.
 // The desktop can't load web/repeat.ts, and Exchange's own expansion is the truth: each date's occurrence is
-// looked up by the series' UID, not worked out as an InstanceIndex. One day per request: a view across months
-// of a busy calendar passes CalendarView's 250 items. Every date is found before anything changes.
+// looked up by the series' UID, not worked out as an InstanceIndex. A day per request: a view across months of a busy
+// calendar passes CalendarView's 250 items.
 async function ewsExceptions(acct: Acct, id: string, r: Repeat): Promise<void> {
   const uid = await uidOf(acct, id);
   const skip = r.skip ?? [],
-    move = r.move ?? [],
-    dates = [...skip, ...move.map((m) => m.date)];
-  const mine = new Map<string, string>();
-  for (const d of new Map(dates.map((t) => [localDate(t), new Date(t)])).values()) {
-    const from = new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime();
-    for (const e of await exchange.events(
-      acct,
-      from,
-      new Date(d.getFullYear(), d.getMonth(), d.getDate() + 1).getTime(),
-    )) {
-      if (e.series === uid) {
-        mine.set(localDate(e.start), e.id);
-      }
-    }
-  }
-  const at = (d: number) => {
-    const o = mine.get(localDate(d));
-    if (!o) {
-      throw new Error(`calendar: series has no ${localDate(d)}.`);
-    }
-    return o;
-  };
-  const gone = skip.map(at),
-    moved = move.map((m): [string, string] => [at(m.date), setTimes(m)]);
+    move = r.move ?? [];
+  const ids = await findOccurrences([...skip, ...move.map((m) => m.date)], async (t) =>
+    (await exchange.events(acct, midnight(t), nextDay(t)))
+      .filter((e) => e.series === uid)
+      .map((e): [string, string] => [localDate(e.start), e.id]),
+  );
+  const gone = ids.slice(0, skip.length),
+    moved = move.map((m, i): [string, string] => [ids[skip.length + i], setTimes(m)]);
   if (gone.length) {
     await ews(acct, deleteXml(gone));
   }

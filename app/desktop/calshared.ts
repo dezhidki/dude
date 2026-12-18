@@ -2,6 +2,7 @@
 // local days, weekday names, answers in Outlook's words, and the errors both throw.
 import type { CalDetail, CalEvent, EventInput, Invite, Ok, Person, Repeat, Weekday } from '../web/api.ts';
 import { calendarSaidNo } from './auth-errors.ts';
+import { localDate } from './ics.ts';
 import type { Acct } from './oauth.ts';
 
 /** what an update writes besides ev's own fields: the rule (a series' only with a new start), the times that go out
@@ -35,6 +36,10 @@ export const DAYS = WD.map((w) => w.slice(0, 3).toLowerCase() as Weekday); // su
 
 export const midnight = (t: number) => new Date(t).setHours(0, 0, 0, 0); // local, of the day of t
 
+// local midnight after the day of t
+export const nextDay = (t: number) =>
+  new Date(new Date(t).getFullYear(), new Date(t).getMonth(), new Date(t).getDate() + 1).getTime();
+
 export const iso = (t: number) => new Date(t).toISOString().replace(/\.\d{3}Z$/, 'Z');
 
 // A refused calendar token: main.ts then disconnects only the calendar.
@@ -61,6 +66,28 @@ export function repeatOk(r: Repeat): boolean {
 
 // This computer's time zone (IANA), asked on each use: the zone can change while dude runs.
 export const localZone = () => Intl.DateTimeFormat().resolvedOptions().timeZone;
+
+/** each date's occurrence of a series, in the dates' order, from what lookupDay finds on each date's day (pairs of a
+ * local date and an occurrence's id). One request per day, so a busy calendar can't hide a date. Every date is found
+ * before anything changes; else the first one missing is named */
+export async function findOccurrences(
+  dates: number[],
+  lookupDay: (day: number) => Promise<[date: string, id: string][]>,
+): Promise<string[]> {
+  const found = new Map<string, string>();
+  for (const day of new Map(dates.map((t) => [localDate(t), t])).values()) {
+    for (const [d, id] of await lookupDay(day)) {
+      found.set(d, id);
+    }
+  }
+  return dates.map((t) => {
+    const id = found.get(localDate(t));
+    if (!id) {
+      throw new Error(`calendar: series has no ${localDate(t)}.`);
+    }
+    return id;
+  });
+}
 
 // The series and its invitations exist when its skips or moves fail: say so, so a retry doesn't make it twice.
 export const seriesMade = (e: Error): never => {

@@ -8,10 +8,12 @@ import {
   cancelled,
   DAYS,
   ewsWord,
+  findOccurrences,
   iso,
   localZone,
   midnight,
   type Nth,
+  nextDay,
   refused,
   repeatOk,
   seriesMade,
@@ -83,10 +85,6 @@ const ical = (d: Weekday) => d.slice(0, 2).toUpperCase();
 const FREQ: Record<Repeat['every'], string> = { day: 'DAILY', week: 'WEEKLY', month: 'MONTHLY', year: 'YEARLY' };
 
 const ymd = (t: number) => localDate(t).replace(/-/g, '');
-
-// local midnight after the day of t
-const nextDay = (t: number) =>
-  new Date(new Date(t).getFullYear(), new Date(t).getMonth(), new Date(t).getDate() + 1).getTime();
 
 const hms = (t: number) => new Date(t).toTimeString().slice(0, 8).replace(/:/g, '');
 
@@ -229,32 +227,30 @@ const gShown = (e: GEvent) => {
   };
 };
 
-// Each moved date of a series, set to its new time. One day per request, so a busy calendar can't hide a date;
-// every date is found before anything changes. id: the series.
+// Each moved date of a series, set to its new time: its occurrence is the instance that was first on that date.
+// id: the series.
 async function gMoves(
   acct: Acct,
   seriesId: string,
   moves: NonNullable<Repeat['move']>,
   allDay: boolean,
 ): Promise<void> {
-  const found: [string, (typeof moves)[number]][] = [];
-  for (const m of moves) {
-    const from = midnight(m.date);
-    const j = (await gfetch(
-      acct,
-      `${GCAL}/${encodeURIComponent(seriesId)}/instances?timeMin=${encodeURIComponent(iso(from))}&timeMax=${encodeURIComponent(iso(nextDay(m.date)))}`,
-    )) as GReply;
-    const hit = (j.items ?? []).find((e) => {
-      const o = e.originalStartTime;
-      return o && (o.date ?? localDate(Date.parse(o.dateTime as string))) === localDate(m.date);
-    });
-    if (!hit) {
-      throw new Error(`calendar: series has no ${localDate(m.date)}.`);
-    }
-    found.push([hit.id, m]);
-  }
-  for (const [id, m] of found) {
-    await gfetch(acct, `${GCAL}/${encodeURIComponent(id)}?sendUpdates=all`, {
+  const ids = await findOccurrences(
+    moves.map((m) => m.date),
+    async (t) => {
+      const j = (await gfetch(
+        acct,
+        `${GCAL}/${encodeURIComponent(seriesId)}/instances?timeMin=${encodeURIComponent(iso(midnight(t)))}&timeMax=${encodeURIComponent(iso(nextDay(t)))}`,
+      )) as GReply;
+      const hit = (j.items ?? []).find((e) => {
+        const o = e.originalStartTime;
+        return o && (o.date ?? localDate(Date.parse(o.dateTime as string))) === localDate(t);
+      });
+      return hit ? [[localDate(t), hit.id]] : [];
+    },
+  );
+  for (const [i, m] of moves.entries()) {
+    await gfetch(acct, `${GCAL}/${encodeURIComponent(ids[i])}?sendUpdates=all`, {
       method: 'PATCH',
       body: JSON.stringify(gWhen({ start: m.start, end: m.end, allDay })),
     });
