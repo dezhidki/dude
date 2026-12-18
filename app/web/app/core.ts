@@ -497,6 +497,7 @@ export interface Mem {
   invFor: string | null;
   g: boolean;
   calScroll: number | undefined;
+  calKept: number | undefined;
   undo: Undo[];
   cache: Record<string, Conv[]>;
   tcache: Map<string, Mail1[]>;
@@ -515,6 +516,7 @@ export const M: Mem = {
   invFor: null,
   g: false, // G pressed: the next key picks a folder
   calScroll: undefined, // the calendar's scroll, kept across redraws
+  calKept: undefined, // calScroll as the calendar last had it: code that sets calScroll asks for a scroll
   undo: [],
   cache: {}, // folder lists
   tcache: new Map(), // conversations read ahead

@@ -243,7 +243,7 @@ function CalNote(props: { t: number; wide?: boolean }) {
 
 // the calendar's scroll is kept, so the hours you were at stay when it redraws (render.tsx sets it)
 const keepScroll = (e: Event & { currentTarget: HTMLElement }) => {
-  M.calScroll = e.currentTarget.scrollTop;
+  M.calScroll = M.calKept = e.currentTarget.scrollTop;
 };
 
 export function Week() {

@@ -179,15 +179,19 @@ function settle() {
   calScrollSetup();
 }
 
+// the .cal-b last set up: a scroll since (the wheel, a key's scrollIntoView) stays, unless code asked for another
+let laid: Element | null = null;
 function calScrollSetup() {
   const cb = root.querySelector('.cal-b');
-  if (!cb) {
+  if (!cb || (cb === laid && M.calScroll === M.calKept)) {
     return;
   }
+  laid = cb;
   cb.scrollTop = M.calScroll ?? Math.max(0, (new Date().getHours() - 2) * HPX);
   if (cb.scrollTop) {
     M.calScroll = cb.scrollTop; // where it ended up (the hours may not reach that far)
   }
+  M.calKept = M.calScroll;
 }
 
 // ---------- sign in ----------

@@ -25,6 +25,11 @@ const MAILSER = `[...document.querySelectorAll('.cal-ev')].filter((c) => c.textC
 // the week shown isn't today's: Edit Series didn't send it to the series' first date
 const AWAY = `if (document.querySelector('.wk-dh.today')) throw new Error('week went to the first date')`;
 
+// each key pressed until the pick stays put, from the calendar `box` at its top: every pick in `box` must be in view
+// (`el` is the picked element, `id` names it), and `box` must have scrolled `min` times
+const inView = (box: string, el: string, id: string, keys: string[], min: number) =>
+  `const b = document.querySelector('${box}'), wait = () => new Promise((r) => setTimeout(r, 20)); let moved = 0; return (async () => { b.scrollTop = 0; await wait(); for (const key of ${JSON.stringify(keys)}) { for (let i = 0; i < 60; i++) { const was = ${id}, top = b.scrollTop; __key(key); await wait(); if (${id} === was) break; if (b.scrollTop !== top) moved++; const s = ${el}, br = b.getBoundingClientRect(), sr = s.getBoundingClientRect(); if (s.closest('${box}') && (sr.top < br.top - 1 || sr.bottom > br.bottom + 1)) throw new Error(key + ' to ' + ${id} + ': out of view at ' + b.scrollTop); } } if (moved < ${min}) throw new Error('scrolled ' + moved + ' times'); })()`;
+
 // Attach with the file picker stubbed: it picks `file`
 const PICK = (file: string) =>
   `const click = HTMLInputElement.prototype.click; HTMLInputElement.prototype.click = function () { HTMLInputElement.prototype.click = click; const d = new DataTransfer(); d.items.add(new File(['plan'], '${file}', { type: 'text/plain' })); this.files = d.files; this.onchange(); }; __press('attach-files')`;
@@ -910,6 +915,28 @@ const STEPS: [string, string, string?, number?][] = [
   [
     'week pick todo kept',
     `if (__S.eventForm || __val('[data-todo="title"]') !== 'Week todo kept') throw new Error('todo gone, event ' + __S.eventForm?.id); __click('[data-a="close-todo"]')`,
+  ],
+  // j k on the week, and in the day beside the mail, bring a pick off screen into view, and it stays there: events at
+  // 1:00 and 22:00 today
+  [
+    'far events',
+    `__key('t'); window.__wce = __B.calEvents; const d = new Date(); d.setHours(0, 0, 0, 0); const t = d.getTime(); __B.calEvents = async (f, to) => [...(await __wce.call(__B, f, to)), { id: 'far-early', title: 'Early bird', start: t + 3600e3, end: t + 2 * 3600e3 }, { id: 'far-late', title: 'Late owl', start: t + 22 * 3600e3, end: t + 23 * 3600e3 }].filter((e) => e.start < to && e.end > f); __press('refresh-calendar')`,
+    '.wk [data-ev="far-late"]',
+    600,
+  ],
+  ['week pick first', `for (let i = 0; i < 60; i++) __key('k')`, undefined, 100],
+  ['week pick in view', inView('.wk-b', `document.querySelector('.wk .sel')`, '__S.todoSel', ['j', 'k'], 2)],
+  ['pane far', `__key('1'); if (__S.pane !== 'calendar') __key('0')`, '.cal-pane [data-ev="far-late"]', 600],
+  ['pane first', `__key('ArrowRight')`, undefined, 100],
+  [
+    'pane in view',
+    inView('.cal-pane .cal-b', 'document.activeElement', 'document.activeElement.dataset.ev', ['j', 'k'], 2),
+  ],
+  [
+    'far events gone',
+    `document.activeElement.blur(); __B.calEvents = __wce; __press('refresh-calendar'); __key('2'); return __until(() => !document.querySelector('[data-ev="far-late"]') && !__S.cal.loading.size)`,
+    '.wk',
+    400,
   ],
   ['new event', `__key('b')`, '[data-e="title"]', 300],
   ['tips event form', `__tips()`],
