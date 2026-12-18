@@ -69,6 +69,12 @@ export const NOTE_SAYS: Record<string, string> = {
   NO_FOLDER: 'pick a folder for notes.',
   NOT_UTF8: 'not utf-8. read only.',
   READ_ONLY: 'read only.',
+  // the disk's, by code (main sends the code alone)
+  ENOSPC: 'disk full.',
+  EACCES: 'no access.',
+  EPERM: 'no access.',
+  EROFS: 'disk read only.',
+  ENAMETOOLONG: 'name too long.',
 };
 /** a failure's word from the folder, said */
 export const noteErr = (e: unknown) => {
@@ -423,7 +429,7 @@ function pump() {
         nm.waiting.set(path, { text, base });
       }
       if (!nm.failing) {
-        toast(`save fail: ${noteErr(e)}. trying again.`, 7000);
+        toast(`save fail: ${noteErr(e).replace(/\.$/, '')}. trying again.`, 7000);
       }
       nm.failing = true;
       nm.retry = setTimeout(

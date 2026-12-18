@@ -291,10 +291,15 @@ export function mkdir(rel: string): NotesDiff {
   return { files: [], gone: [], dirs: dirsNow };
 }
 
-/** the folder's notes (their stats) and folders, as they are: no dot-folder but the trash, no symlink, only `.md` */
-function walk() {
+// a save's temp file (temp(); before, `.Title.md.<8 hex>.tmp`)
+const TMP = /^\.(?:[0-9a-f]{12}|.+\.md\.[0-9a-f]{8})\.tmp$/;
+
+/** the folder's notes (their stats) and folders, as they are: no dot-folder but the trash, no symlink, only `.md`.
+ * sweep: dude's temp files a crash left (a day old) go */
+function walk(sweep = false) {
   const notes = new Map<string, fs.Stats>(),
-    dirs: string[] = [];
+    dirs: string[] = [],
+    dayAgo = Date.now() - 86400e3;
   const go = (abs: string, rel: string) => {
     let list: fs.Dirent[] = [];
     try {
@@ -302,6 +307,9 @@ function walk() {
     } catch {} // one it may not read: left out
     for (const d of list) {
       const r = rel ? `${rel}/${d.name}` : d.name;
+      if (sweep && d.isFile() && TMP.test(d.name) && (lstat(path.join(abs, d.name))?.mtimeMs ?? dayAgo) < dayAgo) {
+        fs.rmSync(path.join(abs, d.name), { force: true }); // ponytail: a note's text may linger in one till then
+      }
       if ((d.name.startsWith('.') && r !== TRASH) || d.name.includes('\\') || d.isSymbolicLink()) {
         continue;
       }
@@ -401,7 +409,7 @@ export function useDir(abs: string | null): NotesFolder {
   unwatch();
   mem.clear();
   root = abs && fs.realpathSync(abs);
-  const { notes, dirs } = walk();
+  const { notes, dirs } = walk(true);
   dirsNow = dirs;
   const files: NoteFile[] = [];
   for (const [rel, st] of notes) {
@@ -475,6 +483,10 @@ export function saveNow(rel: string, text: string, base: string | null): string 
     write(rel, text, base);
     return 'ok';
   } catch (e) {
-    return (e as Error).message;
+    return said(e);
   }
 }
+
+/** a failure's word: main's own (BAD_PATH…), or the disk's code alone (ENOSPC): its message holds the note's path, so
+ * its title, which goes into no toast and no log */
+export const said = (e: unknown) => (e as NodeJS.ErrnoException).code ?? (e as Error).message;

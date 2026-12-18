@@ -615,10 +615,12 @@ ipcMain.handle('notes', async (e, name: string, ...args: unknown[]) => {
   try {
     return await (noteHandlers[name] as Fn)(...args);
   } catch (err) {
-    if (!NOTE_WORDS.test((err as Error).message)) {
-      logError(`notes ${name}`, err);
+    const word = notes.said(err),
+      code = (err as NodeJS.ErrnoException).code;
+    if (!NOTE_WORDS.test(word)) {
+      logError(`notes ${name}`, code ?? err); // the disk's code alone: its message names the note
     }
-    throw err;
+    throw code ? new Error(code) : err;
   }
 });
 

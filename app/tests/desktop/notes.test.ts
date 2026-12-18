@@ -357,6 +357,33 @@ assert.deepStrictEqual(notes.rescan()?.files, [{ path: 'locked.md', text: 'keep 
 throws(() => notes.write('locked.md', 'overwritten', 'keep me'), 'READ_ONLY');
 assert.strictEqual(fs.readFileSync(path.join(long, 'locked.md'), 'utf8'), 'keep me');
 
+// a failure the disk gives is said by its code alone: a note's title (in its path) never goes into a toast or the log
+fs.chmodSync(long, 0o555);
+assert.strictEqual(notes.saveNow('new one.md', 'x', null), 'EACCES');
+assert.throws(
+  () => notes.create('new one.md', 'x'),
+  (e: Error) => notes.said(e) === 'EACCES',
+);
+fs.chmodSync(long, 0o755);
+// a temp file a crash left (a day old) is swept when the folder opens; a fresh one (a save on its way) stays
+const old = Date.now() / 1000 - 2 * 86400;
+for (const t of ['.0123456789ab.tmp', '.Plan.md.0123abcd.tmp', 'work/.ba9876543210.tmp']) {
+  fs.mkdirSync(path.dirname(path.join(long, t)), { recursive: true });
+  fs.writeFileSync(path.join(long, t), 'left');
+  fs.utimesSync(path.join(long, t), old, old);
+}
+fs.writeFileSync(path.join(long, '.fedcba987654.tmp'), 'saving');
+fs.writeFileSync(path.join(long, '.notes-of-mine.tmp'), "not dude's");
+fs.utimesSync(path.join(long, '.notes-of-mine.tmp'), old, old);
+notes.useDir(long);
+assert.deepStrictEqual(
+  fs
+    .readdirSync(long, { recursive: true })
+    .filter((n) => String(n).endsWith('.tmp'))
+    .sort(),
+  ['.fedcba987654.tmp', '.notes-of-mine.tmp'],
+);
+
 // no folder in use: every call says so
 notes.useDir(null);
 throws(() => notes.write('a.md', 'x', null), 'NO_FOLDER');
