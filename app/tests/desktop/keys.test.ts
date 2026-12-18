@@ -341,6 +341,20 @@ assert.deepStrictEqual(asked, []);
   assert.deepStrictEqual([v.status().lost, v.writes], [true, false]);
   up = true;
   assert.strictEqual(unpack(fresh().text).aiKey, 'sk-or-1');
+  // AS1: with a key set, a sign-out of the last account still ends the sign-in set aside (AK3); a key saved before any
+  // sign-in leaves it, for a keyring that reads it later
+  for (const signIn of [true, false]) {
+    reset();
+    fs.mkdirSync(dir);
+    fs.writeFileSync(file, ringFile);
+    v = new Vault(file, other, true);
+    v.open();
+    if (signIn) {
+      v.save(pack([a], 'sk-or-1'));
+    }
+    v.save(pack([], 'sk-or-1'));
+    assert.strictEqual(fs.existsSync(unread), !signIn, signIn ? 'set-aside sign-in kept' : 'set-aside sign-in gone');
+  }
 }
 
 reset();

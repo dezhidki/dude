@@ -234,7 +234,7 @@ export class Vault {
   save(text: string): void {
     const how = this.how();
     if (how && !(text === this.text && how === this.kind)) {
-      if (text === '[]' && this.kind) {
+      if (!unpack(text).list.length && unpack(this.text).list.length && this.kind) {
         fs.rmSync(`${this.file}.unread`, { force: true }); // the last account signed out: the set-aside one too
       }
       this.kind = write(this.file, text, how, this.ring, this.lk);
