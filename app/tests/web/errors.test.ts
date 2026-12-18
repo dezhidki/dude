@@ -48,6 +48,15 @@ assert.strictEqual(
   calFail('series fail', new Error('series has no 2027-05-04.')),
   'series fail: series has no 2027-05-04.',
 );
+// the calendar's sign-in went after the series was written (Microsoft, a 401 on a skip's lookup): both are said
+assert.strictEqual(
+  errText(new Error('CAL_SIGNIN_NEEDED series changed. skip or move fail: 401 Unauthorized')),
+  'calendar sign-in gone. connect again. series changed. skip or move fail: 401 Unauthorized',
+);
+assert.strictEqual(
+  calFail('series fail', new Error('CAL_SIGNIN_NEEDED series made. skip or move fail: 401 Unauthorized')),
+  'calendar sign-in gone. connect again. series made. skip or move fail: 401 Unauthorized',
+);
 console.log('cal fail ok');
 
 // AK8: an rsvp whose answer was lost on the way may have gone: the user checks before sending it again

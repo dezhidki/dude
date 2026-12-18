@@ -3,7 +3,11 @@
 /** its message, without what Electron puts before an error from the mail engine; the calendar's sign-in gone in words */
 export const errText = (e: unknown) => {
   const s = String((e as Error)?.message || e).replace(/^Error invoking remote method 'mail': (Error: )?/, '');
-  return s.startsWith('CAL_SIGNIN_NEEDED') ? 'calendar sign-in gone. connect again.' : s;
+  if (!s.startsWith('CAL_SIGNIN_NEEDED')) {
+    return s;
+  }
+  const after = s.slice('CAL_SIGNIN_NEEDED '.length); // the series written before it went: said too
+  return `calendar sign-in gone. connect again.${after.startsWith('series ') ? ` ${after}` : ''}`;
 };
 
 /** a calendar write that failed, said after what failed (series fail, change fail); but one that wrote the series and
@@ -11,7 +15,7 @@ export const errText = (e: unknown) => {
  * before it would read as a fail and then a success */
 export const calFail = (what: string, e: unknown) => {
   const t = errText(e);
-  return /^series (made|changed)\. /.test(t) ? t : `${what}: ${t}`;
+  return /(^|connect again\. )series (made|changed)\. /.test(t) ? t : `${what}: ${t}`;
 };
 
 /** a failed rsvp, said: one whose answer was lost on the way (RSVP_LOST) may have gone, so it isn't sent twice */
