@@ -74,7 +74,6 @@ import { closeMenu, menuItems, openMenu, runMenu } from './menu.tsx';
 import { openPalette } from './palette.ts';
 import { PANE, paneItems } from './pane.tsx';
 import { closeSugg, srcOf, takeSugg } from './people.ts';
-import { refreshCal, render, renderSignin } from './render.tsx';
 import { keptBack, sendComposer } from './send.ts';
 import { openSettings, type Prefs, setSetting } from './settings.tsx';
 import { snippetPick } from './snippets.ts';
@@ -123,7 +122,6 @@ function monthMove(n: number) {
   d.setDate(1);
   d.setMonth(d.getMonth() + n);
   S.mmMonth = d.getTime();
-  render();
 }
 
 // A button's action (onClick={press('send')}): a command's id runs that command, as its key does; else what
@@ -145,7 +143,6 @@ export const press = (name: CommandId | keyof typeof ACTIONS, row?: () => number
 export const ACTIONS = {
   start: () => {
     S.more = true;
-    renderSignin();
     onSettled(() => {
       root.querySelector<HTMLInputElement>('[data-a="email"]')?.focus();
     });
@@ -174,7 +171,6 @@ export const ACTIONS = {
   'close-menu': () => closeMenu(),
   'close-settings': () => {
     S.screen = 'list';
-    render();
   },
   'index-rebuild': () => {
     void B.indexRebuild?.()
@@ -183,7 +179,6 @@ export const ACTIONS = {
   },
   'settings-new-split': () => {
     S.screen = 'list';
-    render();
     openCmd('split');
   },
   relogin: async () => {
@@ -222,7 +217,6 @@ export const ACTIONS = {
   'day-today': () => {
     S.calDay = dayStart(Date.now());
     M.calScroll = undefined;
-    render();
   },
   'mm-prev': () => monthMove(-1),
   'mm-next': () => monthMove(1),
@@ -268,9 +262,6 @@ function onInput(e: Event) {
     S.eventForm.typed = { ...S.eventForm.typed, [k]: true };
     if (el.dataset.e === 'where' && S.eventForm.room && dropsRoom(was, el.value, S.eventForm.room)) {
       S.eventForm.room = null; // the where no longer names it, or is empty
-    }
-    if (el.dataset.e === 'when' || el.dataset.e === 'title') {
-      refreshCal();
     }
   } else if (el.dataset.todo === 'quick' && S.boardAdd) {
     S.boardAdd.text = el.value;
@@ -573,7 +564,6 @@ function composerKey({ e, k, mod, tgt }: Key): boolean {
   } else if (k === 'Tab' && !e.shiftKey && !e.defaultPrevented && tgt.dataset?.c === 'text' && c.quote !== undefined) {
     e.preventDefault();
     c.showQuote = true;
-    render();
     focusComposer('quote');
   } else if (k === 'Tab' && e.shiftKey && !e.defaultPrevented && tgt.dataset?.c === 'quote') {
     e.preventDefault();
@@ -752,7 +742,6 @@ const MAIL_KEYS: Record<string, KeyFn> = {
       closeThread();
     } else if (S.picked.size) {
       S.picked = new Set();
-      render();
     } else if (S.view === 'search') {
       closeSearch();
     }
