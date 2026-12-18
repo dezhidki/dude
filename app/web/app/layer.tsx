@@ -112,7 +112,7 @@ function Palette(props: { o: Extract<Overlay, { kind: 'cmd' }> }) {
             aria-autocomplete="list"
             aria-expanded="true"
             aria-controls="cmd-rows"
-            aria-activedescendant={paletteRows().length ? `cmd-row-${cmd()?.i ?? 0}` : undefined}
+            aria-activedescendant={paletteRows().length ? `cmd-row-${palettePick()}` : undefined}
           />
         </div>
         {/* biome-ignore lint/a11y/noNoninteractiveElementToInteractiveRole: the rows the field picks from (↑ ↓) */}
@@ -121,11 +121,11 @@ function Palette(props: { o: Extract<Overlay, { kind: 'cmd' }> }) {
             {(c, i) => (
               // biome-ignore lint/a11y/useFocusableInteractive: focus stays in the field; ↑ ↓ move the choice
               <li
-                class={{ on: i === cmd()?.i }}
+                class={{ on: i === palettePick() }}
                 id={`cmd-row-${i}`}
                 // biome-ignore lint/a11y/noNoninteractiveElementToInteractiveRole: a palette row is the field's option
                 role="option"
-                aria-selected={i === cmd()?.i ? 'true' : 'false'}
+                aria-selected={i === palettePick() ? 'true' : 'false'}
                 data-ci={i}
                 onClick={on(() => runCmd(c()))}
               >
@@ -219,6 +219,9 @@ const KeysDialog = () => (
  * list when it is drawn, not at load: paletteItems reads modules that load after this one */
 let rows: () => PaletteRow[] = () => [];
 export const paletteRows = () => rows();
+/** the palette's pick: its row, or the last when rows went from under it (a when() turned false meanwhile). The
+ * highlight, a screen reader, the arrows and Enter all go by it */
+export const palettePick = () => Math.min(cmd()?.i ?? 0, rows().length - 1);
 
 export const Layer = () => {
   rows = createMemo(() => (S.overlay?.kind === 'cmd' ? paletteItems(S.overlay.q) : []));

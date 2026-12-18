@@ -2074,6 +2074,12 @@ const STEPS: [string, string, string?, number?][] = [
     'stale pick back',
     `__key('z'); __B.list = __l2; __key('Escape'); __press('refresh'); return __until(() => !__S.loading && __S.threads.some((t) => t.id === __pk[0]) && !__S.picked.size, 3000)`,
   ],
+  // AP10: rows go from under the palette's pick while it's open (a refresh empties the list): the last row is
+  // highlighted and named to a screen reader, and Enter runs that one
+  [
+    'palette pick gone',
+    `document.activeElement?.blur(); __key('Escape'); __key('k', { ctrlKey: true }); __key('ArrowUp'); const n = document.querySelectorAll('.cmd li').length; window.__l3 = __B.list; __B.list = async () => []; __press('refresh'); return __until(() => !__S.loading && document.querySelectorAll('.cmd li').length < n, 3000).then(() => { const on = document.querySelectorAll('.cmd li.on'), i = document.querySelector('.cmd input'), last = [...document.querySelectorAll('.cmd li')].at(-1), got = on.length + ' on, aria ' + i.getAttribute('aria-activedescendant') + ', last ' + last?.id; __B.list = __l3; __key('Escape'); __press('refresh'); return __until(() => !__S.loading && !!document.querySelector('.row'), 3000).then(() => { if (got !== '1 on, aria ' + last.id + ', last ' + last.id || on[0] !== last) throw new Error(got); }); })`,
+  ],
   [
     'cmd quiet open',
     `[...document.querySelectorAll('.row')].find((r) => !r.textContent.includes(__t.subject) && !/Invitation|Poster/.test(r.textContent)).click()`,
