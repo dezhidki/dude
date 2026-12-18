@@ -63,7 +63,6 @@ import {
   LS,
   M,
   MOD,
-  openFile,
   root,
   S,
   setBackend,
@@ -72,7 +71,7 @@ import {
 import { current, load, readIndex } from './data.ts';
 import { goto, openFolderPick } from './folders.ts';
 import { lockKey } from './keys.tsx';
-import { closeLayer, openCmd, palettePick, paletteRows, renderLayer, runCmd } from './layer.tsx';
+import { closeLayer, openCmd, openFile, palettePick, paletteRows, runCmd } from './layer.tsx';
 import { closeMenu, menuItems, openMenu, runMenu } from './menu.tsx';
 import { openPalette } from './palette.ts';
 import { PANE, paneItems } from './pane.tsx';
@@ -274,7 +273,6 @@ function onInput(e: Event) {
   } else if (el.dataset.a === 'cq' && S.overlay?.kind === 'cmd') {
     S.overlay.q = el.value;
     S.overlay.i = 0;
-    renderLayer();
   } else if (el.dataset.a === 'sq' && S.search) {
     S.search.q = el.value;
   } else if (el.dataset.a === 'email') {
@@ -473,11 +471,9 @@ function layerKey({ e, k }: Key): boolean {
     if (k === 'ArrowDown' || (k === 'Tab' && !e.shiftKey)) {
       e.preventDefault();
       o.i = (at + 1) % Math.max(1, items.length);
-      renderLayer();
     } else if (k === 'ArrowUp' || (k === 'Tab' && e.shiftKey)) {
       e.preventDefault();
       o.i = (at - 1 + items.length) % Math.max(1, items.length);
-      renderLayer();
     } else if (k === 'Enter') {
       e.preventDefault();
       runCmd(items[at]);

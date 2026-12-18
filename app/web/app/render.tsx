@@ -7,20 +7,16 @@ import { Board } from './board.tsx';
 import { ensureCalDay, formDay, showTime } from './calendar.ts';
 import { tip } from './commands.ts';
 import { ComposePage } from './composer.tsx';
-import { change, DESKTOP, M, redraws, root, S, ticks } from './core.ts';
+import { change, DESKTOP, M, root, S, ticks } from './core.ts';
 import { press } from './events.ts';
 import { ic } from './icons.tsx';
 import { invOf, readInvites } from './invites.ts';
-import { renderLayer } from './layer.tsx';
 import { List, SearchPage } from './list.tsx';
 import { Menu } from './menu.tsx';
 import { Thread } from './message.tsx';
 import { Pane } from './pane.tsx';
 import { Settings } from './settings.tsx';
 import { HPX, Week } from './week.tsx';
-
-// core sits below the screens: it redraws through these
-Object.assign(redraws, { renderLayer });
 
 // nothing is drawn till the start knows the first screen (the desktop app first asks for the account, then shows the
 // inbox, not the sign-in screen)

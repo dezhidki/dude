@@ -5,7 +5,6 @@ import { errText } from '../../errors.ts';
 import { undo } from '../actions.ts';
 import { testAi } from '../ai.tsx';
 import { B, change, MOD, S, setBackend, setTheme, toast } from '../core.ts';
-import { renderLayer } from '../layer.tsx';
 import { forget, keepForLater } from '../send.ts';
 import { openSettings, SET, setSetting } from '../settings.tsx';
 import { table } from './command.ts';
@@ -54,7 +53,6 @@ export const APP = table([
     a: ['help', 'keyboard shortcuts'],
     run: () => {
       S.overlay = { kind: 'keys' };
-      renderLayer();
     },
   },
   {

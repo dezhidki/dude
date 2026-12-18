@@ -32,7 +32,7 @@ import {
   type Undo,
 } from './core.ts';
 import { setSnoozes, visible } from './data.ts';
-import { openCmd, renderLayer } from './layer.tsx';
+import { openCmd } from './layer.tsx';
 import { SET, sigBlock } from './settings.tsx';
 import { closeThread, lastRealIndex } from './thread.ts';
 
@@ -704,7 +704,6 @@ export function remind(until: number, list = targets()) {
   }
   S.picked = new Set([...S.picked].filter((id) => !ids.has(id)));
   S.sel = Math.min(S.sel, Math.max(0, visible().length - 1));
-  renderLayer();
   toast([`remind ${whenLabel(until)} `, 'Z', ' undo']);
 }
 

@@ -5,7 +5,7 @@
 import type { KeyStatus, Store } from '../api.ts';
 import { errText } from '../errors.ts';
 import { B, change, DESKTOP, type Lock, layer, on, S, toast } from './core.ts';
-import { closeLayer, renderLayer } from './layer.tsx';
+import { closeLayer } from './layer.tsx';
 import { opened } from './start.ts';
 
 /** how each way keeps it, and what it keeps it safe from, and what not */
@@ -30,7 +30,6 @@ export function openLock(o: Omit<Lock, 'kind'>) {
   change(() => {
     S.overlay = { kind: 'lock', ...o };
   });
-  renderLayer(true);
   setTimeout(() =>
     (layer.querySelector<HTMLElement>('.lock input') ?? layer.querySelector<HTMLElement>('.lock'))?.focus(),
   ); // a step with no field: the dialog itself

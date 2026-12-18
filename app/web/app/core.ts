@@ -24,7 +24,6 @@ import type {
   Thread,
 } from '../api.ts';
 import { DemoBackend } from '../demo.ts';
-import { errText } from '../errors.ts';
 import { esc, links } from '../links.ts';
 import type { Hint } from '../search.ts';
 import type { Todo, TodoMail, TodoTask } from '../todos.ts';
@@ -350,8 +349,6 @@ export const chord = (k: readonly string[]) =>
     .join('+')
     .replace(/([⌘⇧⌃])\+/g, '$1');
 
-/** render.tsx's redraws, handed over as it loads: core sits below every screen, so it imports none */
-export const redraws = { renderLayer: () => {} };
 export const root = document.getElementById('root') as HTMLElement;
 export const layer = document.getElementById('layer') as HTMLElement;
 
@@ -722,55 +719,4 @@ export function fileBits(name0: unknown, type0: unknown) {
   const size = (b?: number) =>
     !b ? '' : b < 1024 ? `${b} b` : b < 1048576 ? `${Math.round(b / 1024)} kb` : `${(b / 1048576).toFixed(1)} mb`;
   return { base, ext, kind, size };
-}
-
-async function viewFile(folder: string, uid: number, name: string, index: number, messageId?: string) {
-  toast('opening…', 1200);
-  try {
-    const r = await B.attachmentData(folder, uid, name, index, messageId);
-    const bytes = Uint8Array.from(atob(r.data), (c) => c.charCodeAt(0));
-    const type = /\.pdf$/i.test(r.name) ? 'application/pdf' : r.type || 'application/octet-stream';
-    if (M.fileUrl) {
-      URL.revokeObjectURL(M.fileUrl);
-    }
-    const url = URL.createObjectURL(new Blob([bytes], { type }));
-    M.fileUrl = url;
-    change(() => {
-      S.overlay = { kind: 'file', url, name: r.name, pdf: type === 'application/pdf', folder, uid, index, messageId };
-      redraws.renderLayer();
-    });
-  } catch (e) {
-    toast(`file no open: ${errText(e)}`);
-  }
-}
-
-/** a file of a mail: messageId finds the mail if it moved since folder and uid were read */
-export async function openFile(
-  folder: string | undefined,
-  uid: number | undefined,
-  name: string,
-  index: number,
-  mode: 'open' | 'save',
-  messageId?: string,
-) {
-  if (!B.attachment) {
-    toast('demo. no real file.');
-    return;
-  }
-  if (!folder || !uid) {
-    toast('this copy no open. once sent, open it from Sent.'); // dude's copy of your mail, maybe still sending: the server's may never come here (Gmail splits off a new subject)
-    return;
-  }
-  if (mode === 'open' && /\.(pdf|png|jpe?g|gif|webp|bmp)$/i.test(name)) {
-    return viewFile(folder, uid, name, index, messageId);
-  }
-  toast(mode === 'save' ? 'saving…' : 'opening…', 1500);
-  try {
-    const r = await B.attachment(folder, uid, name, index, mode, messageId);
-    if (mode === 'save') {
-      toast(`saved: ${r.name}`);
-    }
-  } catch (e) {
-    toast(/RUNS_CODE/.test(errText(e)) ? 'save only. file can run code.' : `file no open: ${errText(e)}`);
-  }
 }

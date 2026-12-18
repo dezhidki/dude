@@ -21,7 +21,6 @@ import {
   nameOf,
   now,
   on,
-  openFile,
   plus,
   S,
   spanText,
@@ -29,6 +28,7 @@ import {
 import { press } from './events.ts';
 import { ic } from './icons.tsx';
 import { answerInvite, meetingOf, rsvpOf } from './invites.ts';
+import { openFile } from './layer.tsx';
 import { alwaysFrom, alwaysImages, imagesOff, imagesOn, showImages, toggleMsg } from './thread.ts';
 import { goBoard, openTodo, todosOf } from './todo.ts';
 
