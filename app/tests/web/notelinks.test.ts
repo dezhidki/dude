@@ -74,6 +74,9 @@ assert.strictEqual(
   'see [[Plan Q1]] and [[Plan Q1#Goals|goals]] and ![[Plan Q1]], not [[Plan]]',
 );
 assert.strictEqual(re('[a](work/Plan.md) [b](Plan.md#x)', 'work/x.md'), '[a](work/Plan%20Q1.md) [b](Plan%20Q1.md#x)');
+// in a table the | is written \| (Obsidian's way): the name has no \, and a rename keeps the \|
+assert.strictEqual(linksIn('| [[work/Plan\\|the plan]] |')[0]?.target, 'work/Plan');
+assert.strictEqual(re('| [[work/Plan\\|the plan]] | x |'), '| [[Plan Q1\\|the plan]] | x |');
 // and back (Z): the same rule the other way; the name alone reaches the top Plan.md, so the path
 assert.strictEqual(
   relink('see [[Plan Q1]]', 'Weekly.md', now, was, 'work/Plan Q1.md', 'work/Plan.md'),

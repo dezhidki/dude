@@ -55,7 +55,8 @@ export function linksIn(text: string): Link[] {
         const from = at + m.index,
           to = from + m[0].length;
         if (m[1] !== undefined) {
-          const target = m[1].split('|')[0].split(/[#^]/)[0].trim().replace(/\.md$/i, '');
+          // a table writes the label's | as \|
+          const target = m[1].split(/\\?\|/)[0].split(/[#^]/)[0].trim().replace(/\.md$/i, '');
           if (target) {
             out.push({ from, to, target });
           }
@@ -165,7 +166,7 @@ export function relink(
     } else {
       const open = raw.indexOf('[[') + 2,
         inner = raw.slice(open, -2),
-        rest = inner.slice(inner.search(/[#^|]|$/));
+        rest = inner.slice(inner.search(/\\?\||[#^]|$/));
       put = `${raw.slice(0, open)}${linkTo(to, now)}${rest}]]`;
     }
     out += text.slice(last, l.from) + put;
