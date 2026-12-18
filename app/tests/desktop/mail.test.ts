@@ -15,7 +15,8 @@ let boxes: Record<string, FakeMsg[]> = {},
   created: string[] = [],
   failing: string | null = null,
   byHeader: 'exact' | 'none' | 'loose' = 'exact'; // a server's HEADER search: none (Message-ID not indexed), or loose
-const appended: string[] = [];
+const appended: string[] = [],
+  turns: string[] = []; // each folder lock, what was fetched and flagged while it was held, and its release
 
 const msg = (
   uid: number,
@@ -71,7 +72,8 @@ class FakeImap {
   async getMailboxLock(box: string) {
     this.box = box;
     this.mailbox = { uidValidity: 1n, exists: (boxes[box] || []).length };
-    return { release() {} };
+    turns.push(`lock ${box}`);
+    return { release: () => void turns.push(`release ${box}`) };
   }
   async append(_box: string, raw: Buffer) {
     appended.push(raw.toString());
@@ -93,6 +95,7 @@ class FakeImap {
     return all.map((m) => m.uid);
   }
   async *fetch(range: string, _q?: unknown, o?: { uid?: boolean }) {
+    turns.push(`fetch ${this.box} ${range}`);
     const uids = String(range).split(',').map(Number),
       from = /^(\d+):\*$/.exec(String(range))?.[1]; // n:*: by sequence number, or by uid
     for (const [i, m] of (boxes[this.box] || []).entries()) {
@@ -100,6 +103,9 @@ class FakeImap {
         yield m;
       }
     }
+  }
+  async messageFlagsAdd(range: string, flags: string[]) {
+    turns.push(`flag ${this.box} ${range} ${flags}`);
   }
   async messageFlagsRemove(range: string, flags: string[], o?: { useLabels?: boolean }) {
     labelled.push([this.box, String(range), flags, !!o?.useLabels]);
@@ -512,6 +518,13 @@ assert.deepStrictEqual(
 for (const [i, body] of ['one', 'two'].entries()) {
   assert.strictEqual((await mail.attachment(outlook, 'INBOX', 92, 'scan.pdf', i)).content.toString(), body);
 }
+// a conversation opened (not peeked): its mails are fetched and marked read in one hold of the folder's lock, so
+// nothing can move them in between and the read mark always lands on the mails shown
+boxes.INBOX.push(msg(95, 'Read me', maya, NOW), msg(96, 'Re: Read me', maya, NOW));
+turns.length = 0;
+await mail.thread(outlook, { folder: 'INBOX', uids: [95, 96] } as unknown as Thread);
+assert.deepStrictEqual([turns.shift(), turns.pop()], ['lock INBOX', 'release INBOX']); // one hold of the lock
+assert.deepStrictEqual(turns.sort(), ['fetch INBOX 95,96', 'flag INBOX 95,96 \\Seen']); // in either order
 // a From mailparser tidies to one address (a list, a second line, a comment, a route) or decodes (an encoded word,
 // punycode) is odd: no "always from" for it
 const b64 = (s: string) => `=?UTF-8?B?${Buffer.from(s).toString('base64')}?=`;
