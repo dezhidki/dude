@@ -18,7 +18,7 @@ import {
 } from '../draft.ts';
 import { errText, fullStop } from '../errors.ts';
 import { entries, isAddr, keptList, oneLine, toPeople } from '../reply.ts';
-import { act } from './actions.ts';
+import { act, oldRecent } from './actions.ts';
 import { forgetCalendar } from './calendar.ts';
 import {
   blankDraft,
@@ -392,6 +392,7 @@ export async function keptBack() {
     ]);
     LS.del('scheduled');
   }
+  oldRecent(); // what else an account's start takes from before lists were kept per account
   const unkept = LS.get<{ why: 'quit' | 'out'; subjects: string[] } | null>(`unkept:${me}`, null);
   if (unkept) {
     LS.del(`unkept:${me}`);

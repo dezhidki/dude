@@ -4243,6 +4243,20 @@ const STEPS: [string, string, string?, number?][] = [
     '.row',
     0,
   ],
+  // FB3: 0.5.15's one recent list goes to the first account that starts, once (this account's own list is put back after)
+  [
+    'recent old',
+    `const k = 'dude:recent:' + __S.account.email; localStorage.setItem('smoke:recent', localStorage.getItem(k) ?? 'null'); localStorage.removeItem(k); localStorage.setItem('dude:recent', JSON.stringify(['from:maya old']))`,
+    undefined,
+    0,
+  ],
+  ['recent gone', 'location.reload()', undefined, 0],
+  [
+    'recent moved',
+    `return ${DEMO_IN}.then(() => __until(() => !!__S.account)).then(() => { const k = 'dude:recent:' + __S.account.email, got = localStorage.getItem(k), old = localStorage.getItem('dude:recent'); if (got !== '["from:maya old"]' || old !== null) throw new Error('recent: ' + got + ', old: ' + old); const was = localStorage.getItem('smoke:recent'); localStorage.removeItem('smoke:recent'); if (was === 'null') localStorage.removeItem(k); else localStorage.setItem(k, was); })`,
+    '.row',
+    0,
+  ],
   // a copy dude saved in Drafts with a file (before a restart, say) opens with it, shown as any file is.
   // No save goes over the copy while the file is still coming; the save after it, and the send, carry it
   [
