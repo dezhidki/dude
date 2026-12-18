@@ -12,7 +12,7 @@ import type { EventInput, Invite, Repeat } from '../../web/api.ts';
 import { fakeModules } from './fake-modules.ts';
 
 fakeModules({ './oauth.ts': "export const freshToken = async () => 't';" }); // no Electron here
-const { create, detail, update, remove, respond, events } = await import('../../desktop/calendar.ts');
+const { create, detail, update, remove, respond, events, meeting, people } = await import('../../desktop/calendar.ts');
 const { parseRooms, setRoomsDir, rooms, dropRooms, parseFreeBusy, roomsFree } = await import('../../desktop/rooms.ts');
 const { parseEws, parseMeeting, soap, ewsZone, ewsZoneRules, recurrenceXml, parseRecurrence } = await import(
   '../../desktop/ews.ts'
@@ -285,6 +285,21 @@ test('AK8: an answer lost on the way says RSVP_LOST; a lost look-up just fails',
   lose = 'look';
   await assert.rejects(respond(goog, inv, 'yes'), { message: 'fetch failed' });
   await assert.rejects(respond(ms365, inv, 'yes'), { message: 'fetch failed' });
+});
+// Google has no meeting request items: reading one says the calendar can't, never an empty answer. Only Exchange has an
+// address book, asked only with the calendar connected
+test('meeting and people: Google has neither; Exchange people only with the calendar connected', async (t) => {
+  const asked = t.mock.method(
+    globalThis,
+    'fetch',
+    async () =>
+      new Response('<t:Mailbox><t:Name>Maya L</t:Name><t:EmailAddress>maya@example.edu</t:EmailAddress></t:Mailbox>'),
+  );
+  await assert.rejects(meeting(goog, 'AAMk1'), { message: 'CAL_NOT_CONNECTED' });
+  assert.deepStrictEqual(await people(goog, 'maya'), []);
+  assert.deepStrictEqual(await people({ ...ms365, cal: null }, 'maya'), []);
+  assert.strictEqual(asked.mock.callCount(), 0);
+  assert.deepStrictEqual(await people(ms365, 'maya'), [{ name: 'Maya L', address: 'maya@example.edu' }]);
 });
 // rooms: parsed from both replies; listed in parallel, deduplicated, sorted, kept a day in memory and on disk
 test('rooms: both replies parse', () => {
