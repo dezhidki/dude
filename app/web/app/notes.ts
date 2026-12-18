@@ -280,7 +280,9 @@ export function openNote(path: string | null, at?: number) {
     n.open = path;
     nm.base = path ? n.files[path] : null;
     // its text on its way to the folder, or held after a failed save, shows: typing goes on from it
-    const going = path ? (nm.waiting.get(path)?.text ?? (nm.flying?.path === path ? nm.flying.text : undefined)) : undefined;
+    const going = path
+      ? (nm.waiting.get(path)?.text ?? (nm.flying?.path === path ? nm.flying.text : undefined))
+      : undefined;
     nm.text = going ?? nm.base ?? '';
     n.dirty = going !== undefined && going !== nm.base;
     nm.ed?.reset(nm.text);
