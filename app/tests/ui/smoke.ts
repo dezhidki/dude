@@ -5103,6 +5103,27 @@ const STEPS: [string, string, string?, number?][] = [
     undefined,
     0,
   ],
+  // a save the folder refuses (a full disk): said once, its text held and tried again, never dropped on leave
+  [
+    'notes view save fail',
+    `__click('[data-note="work/Weekly.md"]'); __key('Enter'); const real = __notes.write; return __until(() => document.activeElement === document.querySelector('.nt-body .cm-content')).then(() => { __notes.write = async () => { throw new Error('ENOSPC'); }; __typeAt('.nt-body .cm-content', 'FULL1'); __key('Escape'); return __until(() => __toast() === 'save fail: ENOSPC. trying again.'); }).then(() => { __key('j'); return __until(() => __S.notes.open !== 'work/Weekly.md'); }).then(() => { __key('k'); return __until(() => __S.notes.open === 'work/Weekly.md' && __val('.nt-body .cm-content').endsWith('FULL1')); }).then(() => { __notes.write = real; return __until(() => __S.notes.files['work/Weekly.md']?.endsWith('FULL1') && !__S.notes.dirty, 3000); }).then(() => __notes.open()).then((f) => { if (!f.files.find((x) => x.path === 'work/Weekly.md').text.endsWith('FULL1')) throw new Error('not in the folder'); })`,
+    undefined,
+    0,
+  ],
+  // the quit with the folder refusing every write: the text waits in dude, and the next start keeps it as (kept)
+  [
+    'notes view quit fail',
+    `__click('[data-note="work/Weekly.md"]'); __key('Enter'); return __until(() => document.activeElement === document.querySelector('.nt-body .cm-content')).then(() => { __notes.saveNow = () => 'ENOSPC'; __typeAt('.nt-body .cm-content', ' QUIT2'); })`,
+    undefined,
+    0,
+  ],
+  ['notes view quit fail reload', 'location.reload()', undefined, 300],
+  [
+    'notes view quit fail kept',
+    `return ${DEMO_IN}.then(() => __until(() => __S.screen === 'list' && document.querySelector('.row'))).then(() => { __key('4'); return __until(() => document.querySelector('[data-a="notes-home"]')); }).then((b) => { b.click(); return __until(() => __S.notes?.files['work/Weekly (kept).md']?.endsWith('FULL1 QUIT2') && __toast() === 'text not saved last time kept in Weekly (kept).', 2000); }).then(() => { if (localStorage.getItem('dude:notes:unsaved')) throw new Error('still held'); })`,
+    undefined,
+    0,
+  ],
 ];
 
 const HELPERS = `

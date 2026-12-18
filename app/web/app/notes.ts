@@ -32,6 +32,10 @@ export const nm = {
   waiting: new Map<string, { text: string; base: string | null }>(),
   /** the save on its way (one at a time) */
   flying: null as { path: string; text: string } | null,
+  /** a save failed (a full disk, a folder not plugged in): the saves wait, and go again at this timer */
+  retry: undefined as ReturnType<typeof setTimeout> | undefined,
+  /** the last save failed, and none has landed since: said once */
+  failing: false,
   /** the note the open one was before another app renamed or moved it */
   followed: null as string | null,
   /** the open note removed by another app: its text then, matched for a few seconds against a note showing up
@@ -48,6 +52,8 @@ export const nm = {
 };
 
 const SAVE_MS = 600;
+/** how long the saves wait after one failed */
+const RETRY_MS = 2000;
 /** how long after a note goes elsewhere one with its text counts as it, renamed or moved */
 const MOVE_MS = 3000;
 
@@ -208,6 +214,32 @@ async function take(f: Promise<NotesFolder | null>) {
     const last = LS.get<string | null>('notes:last', null);
     openNote(last && last in got.files ? last : null);
   });
+  if (got.dir !== null) {
+    await keepHeld();
+  }
+}
+
+/** a note's text the folder refused at a quit */
+type Held = { path: string; text: string };
+
+/** text the folder refused at the last quit (held in dude, notesAtQuit): kept now as `Title (kept).md` */
+async function keepHeld() {
+  const held = LS.get<Held[]>('notes:unsaved', []);
+  while (held.length) {
+    let d: NotesDiff;
+    try {
+      d = await N.create(kept(held[0].path), held[0].text);
+    } catch (e) {
+      LS.cache('notes:unsaved', held); // the rest held still: the next start tries again
+      return toast(`keep fail: ${noteErr(e)}`, 7000);
+    }
+    held.shift();
+    change(() => {
+      applyDiff(d, false);
+      toast(`text not saved last time kept in ${titleOf(d.files[0].path)}.`, 7000);
+    });
+  }
+  LS.del('notes:unsaved');
 }
 
 /** 4: the notes, at the note open last */
@@ -247,7 +279,10 @@ export function openNote(path: string | null, at?: number) {
     notesAtLeave();
     n.open = path;
     nm.base = path ? n.files[path] : null;
-    nm.text = nm.base ?? '';
+    // its text on its way to the folder, or held after a failed save, shows: typing goes on from it
+    const going = path ? (nm.waiting.get(path)?.text ?? (nm.flying?.path === path ? nm.flying.text : undefined)) : undefined;
+    nm.text = going ?? nm.base ?? '';
+    n.dirty = going !== undefined && going !== nm.base;
     nm.ed?.reset(nm.text);
     LS.cache('notes:last', path);
   }
@@ -290,7 +325,8 @@ export function stopEdit() {
 export function settled(): Promise<void> {
   saveNote();
   return new Promise((ok) => {
-    const look = () => (nm.flying || nm.waiting.size ? setTimeout(look, 20) : ok());
+    // saves held after a failure don't hold a move up: a note moved from under one is kept beside it (pump)
+    const look = () => (nm.flying || (nm.waiting.size && !nm.retry) ? setTimeout(look, 20) : ok());
     look();
   });
 }
@@ -333,7 +369,7 @@ export function saveNote() {
 
 /** the next save sent, once the last is answered: each from the text the last one left in the folder */
 function pump() {
-  const next = !nm.flying && nm.waiting.entries().next().value;
+  const next = !nm.flying && !nm.retry && nm.waiting.entries().next().value;
   if (!next) {
     return;
   }
@@ -354,11 +390,27 @@ function pump() {
     if (d.files.some((f) => f.path !== path)) {
       toast(`${titleOf(path)} changed elsewhere too. other copy kept.`, 6000);
     }
+    nm.failing = false;
   };
   const failed = (e: unknown) => {
     const n = S.notes;
     if (noteErr(e) !== 'gone elsewhere.') {
-      toast(`save fail: ${noteErr(e)}`, 7000);
+      // held, never dropped: the saves go again in a moment (a newer text of it waiting already has this one's base)
+      if (!nm.waiting.has(path)) {
+        nm.waiting.set(path, { text, base });
+      }
+      if (!nm.failing) {
+        toast(`save fail: ${noteErr(e)}. trying again.`, 7000);
+      }
+      nm.failing = true;
+      nm.retry = setTimeout(
+        () =>
+          change(() => {
+            nm.retry = undefined;
+            pump();
+          }),
+        RETRY_MS,
+      );
     } else if (n?.open === path) {
       nm.waiting.delete(path);
       goneOpen(nm.base);
@@ -511,21 +563,35 @@ export function follow(to: string) {
   }
 }
 
-/** the quit (pagehide): text not saved goes now, synchronously; a save on its way reaches main first (in order) */
+/** the quit (pagehide): text not saved goes now, synchronously; a save on its way reaches main first (in order). Text
+ * the folder refuses goes beside its note as (kept); refused that too, it's held in dude till the next start */
 export function notesAtQuit() {
   const n = S.notes;
   clearTimeout(nm.timer);
+  clearTimeout(nm.retry);
+  nm.retry = undefined;
+  const held: Held[] = [];
+  const keep = (path: string, text: string) => {
+    if (N.saveNow(kept(path), text, null) !== 'ok') {
+      held.push({ path, text });
+    }
+  };
   if (n?.open && n.dirty) {
     if (n.gone) {
-      N.saveNow(kept(n.open), nm.text, null);
+      keep(n.open, nm.text);
     } else {
       saveWaiting(n.open);
     }
   }
   for (const [path, w] of nm.waiting) {
-    if (N.saveNow(path, w.text, nm.flying?.path === path ? nm.flying.text : w.base) === 'GONE') {
-      N.saveNow(kept(path), w.text, null);
+    if (N.saveNow(path, w.text, nm.flying?.path === path ? nm.flying.text : w.base) !== 'ok') {
+      keep(path, w.text);
     }
+  }
+  if (held.length) {
+    try {
+      LS.set('notes:unsaved', [...LS.get<Held[]>('notes:unsaved', []), ...held]);
+    } catch {} // a full store: nothing more can hold it
   }
 }
 // another app's changes, as main sees them
