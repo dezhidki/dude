@@ -227,7 +227,6 @@ export interface CalState {
 
 export interface State {
   screen: 'signin' | 'list' | 'thread' | 'compose' | 'search' | 'settings' | 'calendar' | 'board';
-  lastScreen?: string;
   more: boolean;
   email?: string;
   account: Account | null;
@@ -278,7 +277,6 @@ export interface State {
   pushLive?: boolean;
   /** Chromium's sandbox, as read at start (desktop only): false where the system blocks it */
   sandboxed?: boolean;
-  enter?: string;
 }
 
 /** a step Z takes back: a triage action, a send still waiting, a reminder, or the todos before a change */

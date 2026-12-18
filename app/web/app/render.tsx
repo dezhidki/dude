@@ -3,7 +3,7 @@
 // conversation: it settles what that brings (the enter animation, the day beside an invitation), loads the
 // calendar's days and puts the calendar's scroll back.
 
-import { createSignal, onSettled, Show } from 'solid-js';
+import { createMemo, createSignal, onSettled, Show } from 'solid-js';
 import { Board } from './board.tsx';
 import { ensureCalDay, formDay, invOf, readInvites, showTime } from './calendar.ts';
 import { tip } from './commands.ts';
@@ -27,6 +27,8 @@ Object.assign(redraws, { render, renderLayer });
 const [rendered, setRendered] = createSignal(0);
 
 function Shell() {
+  // the screen as the slide-in counts it: another conversation, folder or split is another screen
+  const key = createMemo(() => `${S.screen}|${S.screen === 'thread' ? S.open?.id : `${S.view}|${S.split}`}`);
   return (
     <>
       <div class="shell">
@@ -63,26 +65,37 @@ function Shell() {
           </button>
         </nav>
         {/* a new screen (another conversation, folder or split) is new elements, and slides in */}
-        <Show when={S.lastScreen} keyed>
-          {(_screen) => (
-            <div class={['main', S.enter, { 'main-cal': S.screen === 'calendar' || S.screen === 'board' }]}>
-              {S.screen === 'thread' ? (
-                <Thread />
-              ) : S.screen === 'compose' ? (
-                <ComposePage />
-              ) : S.screen === 'search' ? (
-                <SearchPage />
-              ) : S.screen === 'settings' ? (
-                <Settings />
-              ) : S.screen === 'calendar' ? (
-                <Week />
-              ) : S.screen === 'board' ? (
-                <Board />
-              ) : (
-                <List />
-              )}
-            </div>
-          )}
+        <Show when={key()} keyed>
+          {(_screen) => {
+            // the screen slides or fades in once; what shows up in it later doesn't
+            const [entered, setEntered] = createSignal(false);
+            return (
+              <div
+                class={[
+                  'main',
+                  !entered() && (S.screen === 'thread' || S.screen === 'compose' ? 'enter-in' : 'enter-fade'),
+                  { 'main-cal': S.screen === 'calendar' || S.screen === 'board' },
+                ]}
+                onAnimationEnd={() => setEntered(true)}
+              >
+                {S.screen === 'thread' ? (
+                  <Thread />
+                ) : S.screen === 'compose' ? (
+                  <ComposePage />
+                ) : S.screen === 'search' ? (
+                  <SearchPage />
+                ) : S.screen === 'settings' ? (
+                  <Settings />
+                ) : S.screen === 'calendar' ? (
+                  <Week />
+                ) : S.screen === 'board' ? (
+                  <Board />
+                ) : (
+                  <List />
+                )}
+              </div>
+            );
+          }}
         </Show>
         <Pane />
       </div>
@@ -127,13 +140,6 @@ export const App = () => (
   </>
 );
 
-function enterClass() {
-  const k = `${S.screen}|${S.screen === 'thread' ? S.open?.id : `${S.view}|${S.split}`}`;
-  const changed = k !== S.lastScreen;
-  S.lastScreen = k;
-  return changed ? (S.screen === 'thread' || S.screen === 'compose' ? 'enter-in' : 'enter-fade') : '';
-}
-
 export function render() {
   if (S.screen === 'signin') {
     return renderSignin();
@@ -155,7 +161,6 @@ export function render() {
     if (S.eventForm) {
       S.eventForm.fresh = S.eventForm.fresh === true ? 'drawn' : false;
     }
-    S.enter = enterClass();
     readInvites();
     setRendered((n) => n + 1);
   });
