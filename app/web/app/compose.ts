@@ -24,6 +24,7 @@ import {
   type Mail1,
   minus,
   nameOf,
+  now,
   plus,
   root,
   S,
@@ -600,12 +601,12 @@ function quoteHtml(q: string) {
   if (was && !was.again) {
     return was.h;
   }
-  const now = { q, h: html(q), again: false };
-  void now.h.then((x) => {
-    now.again = x === null && (!was || q.length < 5000);
+  const ask = { q, h: html(q), again: false };
+  void ask.h.then((x) => {
+    ask.again = x === null && (!was || q.length < 5000);
   });
-  lastQuote = now;
-  return now.h;
+  lastQuote = ask;
+  return ask.h;
 }
 
 // The mail as it goes out, read from c now. Its HTML comes a moment later from the looks worker (looks.ts), within 1 s
@@ -655,12 +656,9 @@ export function keepUnsent(draft: Composer, inThread: Conv | null, said: string)
 // ---------- reminders ----------
 /** when a reminder or a send is: the weekday and time, and the date too from six days on (a weekday is no longer one) */
 export const whenLabel = (t: number) =>
-  new Date(t).toLocaleString([], {
-    weekday: 'short',
-    ...(t - Date.now() >= 6 * DAY ? { day: 'numeric', month: 'short' } : {}),
-    hour: 'numeric',
-    minute: '2-digit',
-  });
+  t - now() >= 6 * DAY
+    ? fullDate(t)
+    : new Date(t).toLocaleString([], { weekday: 'short', hour: 'numeric', minute: '2-digit' });
 
 // Choices for the Remind me / Send later palette: what was typed (if it reads as a time), then presets.
 /** [label, time, how it reads] */
@@ -668,16 +666,16 @@ type WhenOption = [string, number, string];
 
 /** shrug: someday reads as a shrug (Remind); else as its date (Send later: the mail goes then) */
 export function whenOptions(q0: string | undefined, shrug = true): WhenOption[] {
-  const now = new Date(),
-    at = (text: string) => (parseWhen(text, now) as { start: number }).start;
+  const today = new Date(),
+    at = (text: string) => (parseWhen(text, today) as { start: number }).start;
   const presets: [string, number][] = [
     ['tomorrow', at('tomorrow')],
     ['next week', at('next week')],
     ['this weekend', at('this weekend')],
-    ['someday', now.getTime() + 90 * DAY],
+    ['someday', today.getTime() + 90 * DAY],
   ];
   const q = (q0 || '').trim().toLowerCase();
-  const typed = q ? parseWhen(q, now) : null;
+  const typed = q ? parseWhen(q, today) : null;
   const list = presets
     .filter(([l]) => !q || l.startsWith(q))
     .map(([l, t]): WhenOption => [l, t, l === 'someday' && shrug ? '¯\\_(ツ)_/¯' : whenLabel(t)]);
