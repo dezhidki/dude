@@ -10,8 +10,8 @@ Object.assign(globalThis, {
 fakeModules({
   '../demo.ts': 'export const DemoBackend = {};',
 });
-const { addrList, chord, firstOf, groupOf, listDate, MOD } = await import('../../web/app/core.ts');
-const { isAddr, splitList, toPeople } = await import('../../web/reply.ts');
+const { chord, firstOf, groupOf, listDate, MOD } = await import('../../web/app/core.ts');
+const { addrList, isAddr, splitList, toPeople } = await import('../../web/reply.ts');
 
 // a sender's first name, as the board, the palette and {first_name} show it
 for (const [name, address, first] of [

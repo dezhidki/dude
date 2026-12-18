@@ -4,10 +4,10 @@
 // (the context builder, short ids) takes these alone.
 
 import { bool, ref, schema, toTime } from '../../inputs.ts';
-import { isAddr, splitList, toPerson } from '../../reply.ts';
+import { addrList, isAddr, splitList, toPerson } from '../../reply.ts';
 import { normLabel, type Todo } from '../../todos.ts';
 import { findEvent, theirs } from '../calendar.ts';
-import { addrList, type CalItem, type Conv, now, S } from '../core.ts';
+import { type CalItem, type Conv, now, S } from '../core.ts';
 import { todos } from '../todo.ts';
 
 /** a plan step's refusal: the reason the key's path would toast, thrown ('' goes on) */

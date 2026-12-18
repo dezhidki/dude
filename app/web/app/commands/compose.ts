@@ -2,7 +2,7 @@
 // Replying, forwarding and writing mail, and what a plan step's reply and the mail's fields resolve to.
 
 import { bool, ref, schema, str, strs, time } from '../../inputs.ts';
-import { splitList } from '../../reply.ts';
+import { addrList, splitList } from '../../reply.ts';
 import { targets } from '../actions.ts';
 import {
   attachFiles,
@@ -19,7 +19,7 @@ import {
   startCompose,
   toggleRta,
 } from '../compose.ts';
-import { addrList, type Composer, type Conv, firstOf, MOD, S, toast } from '../core.ts';
+import { type Composer, type Conv, firstOf, MOD, S, toast } from '../core.ts';
 import { openCmd } from '../layer.tsx';
 import { sendComposer, sendLater, sendRefusal } from '../send.ts';
 import { SET, setSetting, sigBlock } from '../settings.tsx';

@@ -530,6 +530,27 @@ assert.deepStrictEqual(
     [{ name: '', address: '\\"'.repeat(3000) }], // 10,000 characters a row at most: the row rescans them at each key
   ],
 );
+// FB1: entries that pass one at a time but pair up in the row. A stranger's "x and y"@evil.example around a@x.fi would
+// make one address that isn't in To; your own x"y before a quoted name would swallow Ann. The draft's headers alone
+const fb = encodeURIComponent(
+  JSON.stringify({
+    to: [
+      [0, '"x'],
+      [2, 'y"@evil.example'],
+    ],
+  }),
+);
+const pd = msg(58, 'Paired draft', maya, NOW);
+pd.source = Buffer.from(`From: x@y.fi\r\nTo: a@x.fi\r\nX-Dude-Lost: ${fb}\r\nSubject: Paired draft\r\n\r\nhi`);
+boxes.Drafts.push(pd);
+const [pdm] = await mail.thread(outlook, { folder: 'Drafts', uids: [58] } as unknown as Thread, { peek: true });
+assert.deepStrictEqual(pdm.to, [{ name: '', address: 'a@x.fi' }]);
+await mail.saveDraft(outlook, { to: 'x"y, Ann [work] <a@x.fi>', subject: 's', text: 't' });
+const od = msg(59, 'Own draft', maya, NOW);
+od.source = Buffer.from(appended.at(-1) as string);
+boxes.Drafts.push(od);
+const [odm] = await mail.thread(outlook, { folder: 'Drafts', uids: [59] } as unknown as Thread, { peek: true });
+assert.deepStrictEqual(odm.to, [{ name: 'Ann [work]', address: 'a@x.fi' }]);
 // an entry that isn't an address but that nodemailer would misread as one ("b@y.fi c@z.fi" <a@x.fi>, ""@x.fi, a group
 // of nope) is kept aside as typed too: reopened, it is still no address, and the server's To has only what was one
 await mail.saveDraft(outlook, {

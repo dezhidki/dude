@@ -1,7 +1,7 @@
 import { isAddr, splitList, toPerson } from '../desktop/addresses.ts';
 import type { Msg, Person } from './api.ts';
 
-export { entries, isAddr, splitList, toPerson } from '../desktop/addresses.ts';
+export { addrList, entries, isAddr, splitList, toPerson } from '../desktop/addresses.ts';
 
 type M = Pick<Msg, 'from' | 'to' | 'cc' | 'replyTo' | 'bcc'>;
 const low = (a: string | undefined) => (a || '').toLowerCase();

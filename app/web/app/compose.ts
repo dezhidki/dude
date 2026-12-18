@@ -6,11 +6,10 @@ import { draftDelay, draftKeyOf } from '../draft.ts';
 import { edOf } from '../editor.ts';
 import { mailHtml } from '../links.ts';
 import { html } from '../looks.ts';
-import { keptList, replyRecipients, rtaOf, rtaReplyTo } from '../reply.ts';
+import { addrList, keptList, replyRecipients, rtaOf, rtaReplyTo } from '../reply.ts';
 import { parseWhen } from '../when.ts';
 import { targets } from './actions.ts';
 import {
-  addrList,
   B,
   type Composer,
   type Conv,

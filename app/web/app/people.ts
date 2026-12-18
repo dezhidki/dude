@@ -4,13 +4,13 @@
 
 import type { Contact, Person, ShowAs } from '../api.ts';
 import { diff, edOf } from '../editor.ts';
-import { entries, isAddr } from '../reply.ts';
+import { addrList, entries, isAddr } from '../reply.ts';
 import { completions } from '../search.ts';
 import { recentSearches, runSearch } from './actions.ts';
 import { MODEL } from './ai.tsx';
 import { showChoices } from './calendar.ts';
 import { meAddr } from './compose.ts';
-import { addrList, B, change, fold, isGmail, M, S } from './core.ts';
+import { B, change, fold, isGmail, M, S } from './core.ts';
 import { ensureFolders } from './folders.ts';
 import { forgetRooms, ROOMS } from './rooms.ts';
 

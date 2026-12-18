@@ -52,3 +52,16 @@ export const isAddr = (x: string) => {
     /^(?:[^\s@<>"]+|"(?:[^"\\]|\\.)*")@[^\s@<>"]+$/.test(p.address) && /^(?:[^"<>]|"(?:[^"\\]|\\.)*")*$/.test(name)
   );
 };
+
+/** people as a To box holds them: a name that would split or misread is quoted, its " and \\ escaped, and a line
+ * break in it (an encoded word can decode to one) is a space: the box is one line */
+export const addrList = (a: Person[] | null | undefined) =>
+  (a || [])
+    .filter((p) => p.address) // someone with none (a Bcc'd mail's undisclosed-recipients) can't be written to
+    .map(({ name, address }) => {
+      const n = (name || '').replace(/[\r\n]+/g, ' ');
+      return n
+        ? `${/[,;"<>@()[\]:\\]|^\s|\s$/.test(n) ? `"${n.replace(/["\\]/g, '\\$&')}"` : n} <${address}>`
+        : address;
+    })
+    .join(', ');

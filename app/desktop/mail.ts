@@ -7,7 +7,7 @@ import type { AppendResponseObject, CopyResponseObject, FetchMessageObject, Imap
 import { type AddressObject, type Attachment, type ParsedMail, simpleParser } from 'mailparser';
 import MailComposer from 'nodemailer/lib/mail-composer/index.js';
 import type { Action, Folder, Invite, Msg, OutMsg, Person, Thread } from '../web/api.ts';
-import { isAddr, splitList } from './addresses.ts';
+import { addrList, isAddr, splitList } from './addresses.ts';
 import { pickFolder, ROLES, toCriteria } from './criteria.ts';
 import { addr, connect, type Folders, ownFolders, withBox, withOwnBox } from './imap.ts';
 import { parseInvite } from './invite.ts';
@@ -598,7 +598,9 @@ function lostIn(p: ParsedMail, draft: boolean): Record<string, unknown> {
 /** a draft's people with its kept-aside entries put back in their places (an entry as an address: addrList writes it
  * back as it is, and the row splits it again). Only an entry as lostOf writes one is read: one entry of a row, trimmed,
  * not an address, so a stranger's mail in Drafts can't add someone (spy@evil.example, " spy@…", "nope, spy@…"). Nor
- * more than 10,000 characters of them: that isn't dude's either, and the row would rescan it at each key */
+ * more than 10,000 characters of them: that isn't dude's either, and the row would rescan it at each key. Nor entries
+ * that pair up once the row holds them ("x and y"@evil.example around a@x.fi make one address): the row then has
+ * other entries than its people, and the draft's headers alone are read */
 function withLost(people: Person[], lost: unknown): Person[] {
   const out = [...people];
   let room = 10000;
@@ -610,7 +612,9 @@ function withLost(people: Person[], lost: unknown): Person[] {
       room -= e.length;
     }
   }
-  return out;
+  const row = splitList(addrList(out)),
+    each = out.filter((p) => p.address).map((p) => addrList([p]));
+  return row.length === each.length && row.every((e, i) => e === each[i]) ? out : people;
 }
 
 // Drafts live in the mailbox's own Drafts folder. Saving again replaces the previous copy.
