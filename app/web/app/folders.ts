@@ -89,16 +89,18 @@ export async function openFolderPick(mode: 'move' | 'copy') {
   await ensureFolders();
 }
 
+/** a new folder, and the mail moved or labelled there; a move that fails says so itself (moveTo), the folder made */
 export async function makeFolder(path: string, mode: 'move' | 'copy') {
+  let f: Folder;
   try {
-    const f = await B.folderCreate(path);
-    change(() => {
-      S.folders = null;
-    });
-    await moveTo(f, mode);
+    f = await B.folderCreate(path);
   } catch (e) {
-    toast(`folder no make: ${errText(e)}`);
+    return toast(`folder no make: ${errText(e)}`);
   }
+  change(() => {
+    S.folders = null;
+  });
+  await moveTo(f, mode);
 }
 
 export async function moveTo(f: Folder, mode: string | undefined, list = targets()) {
