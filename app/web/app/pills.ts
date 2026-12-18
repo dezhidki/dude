@@ -231,60 +231,82 @@ const KEYS = [
 ];
 
 /** a row's box. held: the keys the app takes first (the suggestions' ↑ ↓ Enter Tab Esc) */
-export const pills = (held: (e: KeyboardEvent, v: EditorView) => boolean): Extension => [
-  Prec.highest(EditorView.domEventHandlers({ keydown: held })),
-  EditorView.domEventHandlers({
-    // a click right of the last pill or under it: CodeMirror would put the caret before that pill, so here it goes to
-    // the typing spot (Shift: the selection runs to the end)
-    mousedown: (e, v) => {
-      const len = v.state.doc.length,
-        end = v.coordsAtPos(len, -1), // x only: after the gap widget its top and bottom are one point
-        bottom = v.lineBlockAt(len).bottom + v.documentTop; // the row's last visual line ends here
-      if (
-        e.button !== 0 ||
-        !end ||
-        e.clientY < bottom - v.defaultLineHeight ||
-        (e.clientY <= bottom && e.clientX <= end.right)
-      ) {
+export function pills(held: (e: KeyboardEvent, v: EditorView) => boolean): Extension {
+  let owed = -1; // where an IME's text began at the typing spot, its comma not in yet
+  return [
+    Prec.highest(EditorView.domEventHandlers({ keydown: held })),
+    EditorView.domEventHandlers({
+      // a click right of the last pill or under it: CodeMirror would put the caret before that pill, so here it goes to
+      // the typing spot (Shift: the selection runs to the end)
+      mousedown: (e, v) => {
+        const len = v.state.doc.length,
+          end = v.coordsAtPos(len, -1), // x only: after the gap widget its top and bottom are one point
+          bottom = v.lineBlockAt(len).bottom + v.documentTop; // the row's last visual line ends here
+        if (
+          e.button !== 0 ||
+          !end ||
+          e.clientY < bottom - v.defaultLineHeight ||
+          (e.clientY <= bottom && e.clientX <= end.right)
+        ) {
+          return false;
+        }
+        e.preventDefault();
+        const anchor = e.shiftKey ? v.state.selection.main.anchor : len;
+        v.dispatch({ selection: { anchor, head: len }, effects: setSpot.of(anchor === len) });
+        v.focus();
+        return true;
+      },
+      // an IME at the typing spot: the comma goes in before its text once it's done, never while it composes (a change
+      // by its text then breaks it: its first letter stayed behind). Done: after CodeMirror's flush, a microtask
+      compositionstart: (_, v) => {
+        owed = atSpot(v.state) ? v.state.doc.length : -1;
         return false;
+      },
+      compositionend: (_, v) => {
+        const at = owed;
+        owed = -1;
+        setTimeout(() => {
+          const len = v.state.doc.length;
+          if (at >= 0 && len > at && !/^[\s,;]/.test(v.state.sliceDoc(at, at + 1))) {
+            v.dispatch({ changes: { from: at, insert: ', ' }, userEvent: 'input' });
+          } else if (at === len && v.state.selection.main.head === len) {
+            go(v, len, true); // given up: still at the typing spot
+          }
+        });
+        return false;
+      },
+      focusout: (_, v) => {
+        if (v.dom.isConnected) {
+          go(v, v.state.doc.length, true); // all pills; back by Tab, the caret is at the typing spot
+        }
+        return false;
+      },
+    }),
+    history(),
+    keymap.of([...KEYS, ...historyKeymap, ...standardKeymap]), // KEYS' Enter never makes a new line
+    spot,
+    looks,
+    EditorView.lineWrapping,
+    EditorView.contentAttributes.of({ 'aria-multiline': 'false' }),
+    // one line: a pasted list's line breaks become commas; typing at the typing spot starts a new entry
+    EditorState.transactionFilter.of((tr) => {
+      if (!tr.docChanged) {
+        return tr;
       }
-      e.preventDefault();
-      const anchor = e.shiftKey ? v.state.selection.main.anchor : len;
-      v.dispatch({ selection: { anchor, head: len }, effects: setSpot.of(anchor === len) });
-      v.focus();
-      return true;
-    },
-    focusout: (_, v) => {
-      if (v.dom.isConnected) {
-        go(v, v.state.doc.length, true); // all pills; back by Tab, the caret is at the typing spot
+      const len = tr.startState.doc.length,
+        nl = [];
+      for (let n = 2; n <= tr.newDoc.lines; n++) {
+        const from = tr.newDoc.line(n).from;
+        nl.push({ from: from - 1, to: from, insert: ', ' });
       }
-      return false;
-    },
-  }),
-  history(),
-  keymap.of([...KEYS, ...historyKeymap, ...standardKeymap]), // KEYS' Enter never makes a new line
-  spot,
-  looks,
-  EditorView.lineWrapping,
-  EditorView.contentAttributes.of({ 'aria-multiline': 'false' }),
-  // one line: a pasted list's line breaks become commas; typing at the typing spot starts a new entry
-  EditorState.transactionFilter.of((tr) => {
-    if (!tr.docChanged) {
-      return tr;
-    }
-    const len = tr.startState.doc.length,
-      nl = [];
-    for (let n = 2; n <= tr.newDoc.lines; n++) {
-      const from = tr.newDoc.line(n).from;
-      nl.push({ from: from - 1, to: from, insert: ', ' });
-    }
-    let typed = false;
-    if (tr.isUserEvent('input') && atSpot(tr.startState)) {
-      tr.changes.iterChanges((f, t, _f, _t, ins) => {
-        typed ||= f === len && t === len && !/^[\s,;]/.test(ins.toString());
-      });
-    }
-    const more = [...(typed ? [{ from: len, insert: ', ' }] : []), ...nl];
-    return more.length ? [tr, { changes: more, sequential: true }] : tr;
-  }),
-];
+      let typed = false;
+      if (tr.isUserEvent('input') && !tr.isUserEvent('input.type.compose') && atSpot(tr.startState)) {
+        tr.changes.iterChanges((f, t, _f, _t, ins) => {
+          typed ||= f === len && t === len && !/^[\s,;]/.test(ins.toString());
+        });
+      }
+      const more = [...(typed ? [{ from: len, insert: ', ' }] : []), ...nl];
+      return more.length ? [tr, { changes: more, sequential: true }] : tr;
+    }),
+  ];
+}

@@ -587,6 +587,16 @@ const STEPS: [string, string, string?, number?][] = [
     'pills click pill',
     `document.querySelectorAll('[data-c="to"] .cm-pill')[1].dispatchEvent(new MouseEvent('mousedown', { bubbles: true, cancelable: true, button: 0 })); ${caret(`'p0@x.fi, p1@x.fi'.length`)}`,
   ],
+  // an IME at the typing spot: its text gets its comma once it's done, never while it composes (Chromium's IME input,
+  // through CodeMirror, is in the pills review's probe, ime.mjs); one given up leaves the typing spot as it was
+  [
+    'pills ime',
+    `__type(${T}, 'a@b.fi'); __focus('[data-c="subject"]'); const t = document.querySelector(${T}), v = __ed(t).view, ev = (type) => t.dispatchEvent(new CompositionEvent(type, { bubbles: true })); ev('compositionstart'); v.dispatch({ changes: { from: 6, insert: 'た' }, selection: { anchor: 7 }, userEvent: 'input.type.compose' }); const mid = __val(${T}); ev('compositionend'); return __until(() => __val(${T}) !== mid).then(() => { if (mid !== 'a@b.fiた' || __val(${T}) !== 'a@b.fi, た') throw new Error(mid + ' then ' + __val(${T})); })`,
+  ],
+  [
+    'pills ime given up',
+    `__type(${T}, 'a@b.fi'); __focus('[data-c="subject"]'); const t = document.querySelector(${T}), v = __ed(t).view, ev = (type) => t.dispatchEvent(new CompositionEvent(type, { bubbles: true })); ev('compositionstart'); v.dispatch({ changes: { from: 6, insert: 'た' }, selection: { anchor: 7 }, userEvent: 'input.type.compose' }); v.dispatch({ changes: { from: 6, to: 7 }, selection: { anchor: 6 }, userEvent: 'input.type.compose' }); ev('compositionend'); return new Promise((r) => setTimeout(r, 50)).then(() => { __typeAt(${T}, 'x@y.fi'); ${toIs(`'a@b.fi, x@y.fi'`)} })`,
+  ],
   // back in a row whose last address has no comma after it, typing starts a new address
   [
     'pills type again',
