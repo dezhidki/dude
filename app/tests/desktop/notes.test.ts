@@ -204,6 +204,23 @@ assert.deepStrictEqual(
   notes.open().files.map((x) => x.path),
   ['.trash/n.md', 'a.md', 'made.md', 'same.md'],
 );
+// a folder picked through a symlink (~/Notes linked into a synced folder): opened, its real folder in use
+fs.symlinkSync(fresh, path.join(tmp, 'linked'));
+assert.deepStrictEqual(
+  notes.choose(path.join(tmp, 'linked')).files.map((x) => x.path),
+  ['.trash/n.md', 'a.md', 'made.md', 'same.md'],
+);
+const home2 = path.join(tmp, 'home2');
+fs.mkdirSync(home2);
+fs.symlinkSync(fresh, path.join(home2, 'Notes'));
+notes.setHome(data, home2);
+notes.useDir(null);
+const viaLink = notes.useHome();
+assert.strictEqual(viaLink.dir, '~/Notes');
+assert.strictEqual(viaLink.files.length, 4);
+notes.write('a.md', 'through the link', viaLink.files.find((x) => x.path === 'a.md')?.text ?? null);
+assert.strictEqual(fs.readFileSync(path.join(fresh, 'a.md'), 'utf8'), 'through the link');
+notes.setHome(data, home);
 // a kept folder gone (a drive not there): none, so the window asks again
 fs.writeFileSync(path.join(data, 'notes.json'), JSON.stringify({ dir: path.join(tmp, 'nowhere') }));
 assert.strictEqual(notes.open().dir, null);

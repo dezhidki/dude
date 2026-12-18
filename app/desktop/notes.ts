@@ -369,10 +369,11 @@ export function kept(): string | null {
 /** the folder as the window shows it: ~ for the home folder */
 const shown = (abs: string) => (abs === home || abs.startsWith(home + path.sep) ? `~${abs.slice(home.length)}` : abs);
 
-/** the folder kept, read whole and in use; none when it isn't there (a drive not plugged in): the window asks again */
+/** the folder kept, read whole and in use; none when it isn't there (a drive not plugged in): the window asks again.
+ * It may be a symlink (~/Notes linked into a synced folder): its real folder is used, and inside() refuses any below */
 export function open(): NotesFolder {
   const d = kept();
-  if (!d || !lstat(d)?.isDirectory()) {
+  if (!d || !fs.statSync(d, { throwIfNoEntry: false })?.isDirectory()) {
     useDir(null);
     return { dir: null, files: [], dirs: [] };
   }
