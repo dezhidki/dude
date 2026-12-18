@@ -219,10 +219,9 @@ export interface Sugg {
 
 export interface CalState {
   status: { connected: boolean; canConnect: boolean } | null;
-  /** a day (dayKey) -> its events, and when they were read */
-  days: Map<string, { at: number; list: CalItem[] }>;
+  /** a day (dayKey) -> its events, and when they were read (failed: its last load didn't, and it shows what it had) */
+  days: Map<string, { at: number; list: CalItem[]; failed?: true }>;
   loading: Set<string>;
-  error: string | null;
 }
 
 export interface State {
@@ -424,9 +423,8 @@ const [store, setStore] = createStore<State>({
   overlay: null,
   cal: {
     status: null,
-    days: new Map<string, { at: number; list: CalItem[] }>(),
+    days: new Map<string, { at: number; list: CalItem[]; failed?: true }>(),
     loading: new Set<string>(),
-    error: null,
   },
   replyDrafts: new Map<string, Composer>(),
   menu: null,

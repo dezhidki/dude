@@ -220,8 +220,8 @@ function Blocks(props: { t: number; list: CalItem[] }) {
   );
 }
 
-function CalNote(props: { t: number; wide?: boolean }) {
-  const k = () => dayKey(props.t);
+function CalNote(props: { days: number[]; wide?: boolean }) {
+  const k = () => dayKey(props.days[0] as number);
   const cls = () => ['cal-note', { 'wk-note': props.wide }];
   return (
     <>
@@ -232,8 +232,13 @@ function CalNote(props: { t: number; wide?: boolean }) {
             connect
           </button>
         </div>
-      ) : S.cal.error ? (
-        <div class={cls()}>{S.cal.error}</div>
+      ) : props.days.some((t) => S.cal.days.get(dayKey(t))?.failed) ? (
+        <div class={cls()}>
+          calendar no load.{' '}
+          <button data-a="cal-retry" onClick={press('refresh-calendar')} title={tip('refresh-calendar')}>
+            retry
+          </button>
+        </div>
       ) : S.cal.loading.has(k()) && !S.cal.days.has(k()) ? (
         <div class={cls()}>loading…</div>
       ) : null}
@@ -284,7 +289,7 @@ export function Week() {
           <ic.cmd />
         </button>
       </header>
-      <CalNote t={days()[0]} wide />
+      <CalNote days={days()} wide />
       <div class="wk-days">
         <span class="wk-tz">{tzName(days()[0])}</span>
         <For each={days()}>
@@ -446,7 +451,7 @@ export function DayPane() {
           week
         </button>
       </div>
-      <CalNote t={t()} />
+      <CalNote days={[t()]} />
       {list().filter(isAllDay).length ? (
         <div class="cal-allday">
           <For each={list().filter(isAllDay)}>{(x) => <Chip x={x} t={t()} />}</For>

@@ -4473,11 +4473,33 @@ const STEPS: [string, string, string?, number?][] = [
   // after each answer); a refresh asks again
   [
     'cal fail once',
-    `window.__cf0 = __B.calEvents; window.__cfn = 0; __B.calEvents = async () => { __cfn++; await new Promise((r) => setTimeout(r, 20)); throw new Error('boom'); }; __press('refresh-calendar'); return new Promise((r) => setTimeout(r, 1000)).then(() => { const n = __cfn, e = __S.cal.error; if (n !== 1 || e !== 'calendar no load.') { __B.calEvents = __cf0; throw new Error('loads: ' + n + ', ' + e); } })`,
+    `window.__cf0 = __B.calEvents; window.__cfn = 0; __B.calEvents = async () => { __cfn++; await new Promise((r) => setTimeout(r, 20)); throw new Error('boom'); }; __press('refresh-calendar'); return new Promise((r) => setTimeout(r, 1000)).then(() => { const n = __cfn, e = __note(); if (n !== 1 || e !== 'calendar no load. retry') { __B.calEvents = __cf0; throw new Error('loads: ' + n + ', ' + e); } })`,
   ],
   [
     'cal fail refresh',
-    `__press('refresh-calendar'); return new Promise((r) => setTimeout(r, 300)).then(() => { const n = __cfn; __B.calEvents = __cf0; if (n !== 2) throw new Error('refresh loads: ' + n); __press('refresh-calendar'); return __until(() => !__S.cal.error && !__S.cal.loading.size && __S.cal.days.size > 0); })`,
+    `__press('refresh-calendar'); return new Promise((r) => setTimeout(r, 300)).then(() => { const n = __cfn; __B.calEvents = __cf0; if (n !== 2) throw new Error('refresh loads: ' + n); __press('refresh-calendar'); return __until(() => !__note() && !__S.cal.loading.size && __S.cal.days.size > 0); })`,
+  ],
+  // a week that failed says so while another loads, and when you come back to it within the minute; a minute on, it is
+  // asked again at a change, and retry asks at once
+  [
+    'cal fail week',
+    `window.__cfOff = true; __B.calEvents = async (f, t) => { __cfn++; if (__cfOff) throw new Error('offline'); return __cf0.call(__B, f, t); }; __press('refresh-calendar'); return __until(() => __note() === 'calendar no load. retry')`,
+  ],
+  [
+    'cal fail other week',
+    `__cfOff = false; __key('='); return __until(() => !__S.cal.loading.size && !__note()).catch(() => { throw new Error('next week: ' + __note()); })`,
+  ],
+  [
+    'cal fail back',
+    `const n = __cfn; __key('-'); return new Promise((r) => setTimeout(r, 300)).then(() => { if (__note() !== 'calendar no load. retry' || __cfn !== n) throw new Error('back: ' + __note() + ', ' + (__cfn - n) + ' loads'); })`,
+  ],
+  [
+    'cal fail minute',
+    `const n0 = Date.now; Date.now = () => n0() + 61e3; __key('j'); return __until(() => !__note() && !__S.cal.loading.size).catch(() => { throw new Error('a minute on: ' + __note()); }).finally(() => { Date.now = n0; })`,
+  ],
+  [
+    'cal fail retry',
+    `__cfOff = true; __press('refresh-calendar'); return __until(() => __note() === 'calendar no load. retry').then(() => { __cfOff = false; __click('[data-a="cal-retry"]'); return __until(() => !__note() && !__S.cal.loading.size && __S.cal.days.size > 0); }).finally(() => { __B.calEvents = __cf0; })`,
   ],
   // an invitation over days says its last day too, in the short way
   [
@@ -4881,6 +4903,8 @@ window.__contrast = (el) => {
 window.__toast = () => [...document.querySelectorAll('#toast > div')].at(-1)?.textContent ?? '';
 // a step's wait: resolves with f()'s first true value, checked every 20 ms (a throw counts as not yet); fails after ms,
 // 1 s so a failing step says so soon. A wait on a timer of its own (an undo, a slow stub) gives its own ms
+// the calendar's note, as it reads (none: null)
+window.__note = () => document.querySelector('.cal-note')?.textContent ?? null;
 window.__until = (f, ms = 1000) =>
   new Promise((ok, no) => {
     const t0 = Date.now();

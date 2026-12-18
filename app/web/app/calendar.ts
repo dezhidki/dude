@@ -61,8 +61,6 @@ export function ensureCalDay(force?: boolean) {
 
 /** a reload's number (reloadCal): a load asked before it never lands */
 let calGen = 0;
-/** day key -> when its load failed: asked again after a minute or by a refresh, not as the screen settles */
-const failedAt = new Map<string, number>();
 
 async function ensureCalRange(from: number, n: number, force?: boolean) {
   const st = await calStatus();
@@ -73,10 +71,7 @@ async function ensureCalRange(from: number, n: number, force?: boolean) {
   const need = days.filter((t) => {
     const k = dayKey(t),
       h = S.cal.days.get(k);
-    return (
-      !S.cal.loading.has(k) &&
-      (force || ((!h || Date.now() - h.at > 5 * 60e3) && Date.now() - (failedAt.get(k) ?? 0) > 60e3))
-    );
+    return !S.cal.loading.has(k) && (force || !h || Date.now() - h.at > 5 * 60e3);
   });
   if (!need.length) {
     return;
@@ -97,13 +92,6 @@ async function ensureCalRange(from: number, n: number, force?: boolean) {
   if (gen !== calGen) {
     return; // asked before a reload, which asked its days again: what it has may be from before a change
   }
-  for (const t of need) {
-    if (failed === undefined) {
-      failedAt.delete(dayKey(t));
-    } else {
-      failedAt.set(dayKey(t), Date.now());
-    }
-  }
   // an all-day event sits on local midnights, whatever zone the server counted its dates in; a change on its way shows
   const snapped = list
     .flatMap((x) => pending(x) ?? [])
@@ -119,7 +107,6 @@ async function ensureCalRange(from: number, n: number, force?: boolean) {
           list: snapped.filter((x) => x.start < e && x.end > t),
         });
       });
-      S.cal.error = null;
       // mail kept on one date of a series, as before 2026-12-16, goes onto the series: once, as each date loads
       const had = LS.get<EventMails>('eventMails', {}),
         mails = toSeries(had, list);
@@ -130,9 +117,16 @@ async function ensureCalRange(from: number, n: number, force?: boolean) {
       }
     } else if (/CAL_SIGNIN_NEEDED|CAL_NOT_CONNECTED/.test(failed)) {
       S.cal.status = { connected: false, canConnect: true };
-      S.cal.error = 'calendar sign-in gone. connect again.';
     } else {
-      S.cal.error = 'calendar no load.';
+      // a day that failed keeps what it had, marked so the calendar says so; it is asked again in a minute (the
+      // 5-minute rule) or by a refresh, not as the screen settles
+      need.forEach((t) => {
+        S.cal.days = plus(S.cal.days, dayKey(t), {
+          at: Date.now() - 4 * 60e3,
+          list: S.cal.days.get(dayKey(t))?.list ?? [],
+          failed: true,
+        });
+      });
     }
     need.forEach((t) => {
       S.cal.loading = minus(S.cal.loading, dayKey(t));
@@ -147,7 +141,6 @@ export async function connectCalendar() {
     change(() => {
       S.cal.status = { connected: true, canConnect: true };
       S.cal.days = new Map();
-      S.cal.error = null;
     });
     toast('calendar connected.');
     void ensureCalDay(true);
@@ -892,12 +885,10 @@ const meetings = new Map<string, Invite | 'busy' | 'fail'>(); // Outlook item id
 /** signed out: none of the account's calendar stays, nor a read of it still on its way (it never answers); inside change() */
 export function forgetCalendar() {
   meetings.clear();
-  failedAt.clear();
   saving.clear();
   S.cal.days = new Map();
   S.cal.loading = new Set();
   S.cal.status = null;
-  S.cal.error = null;
 }
 
 export const meetingOf = (id: string | undefined) => {
