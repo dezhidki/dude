@@ -4,7 +4,7 @@
 
 import { onSettled } from 'solid-js';
 import type { Answer, Backend, CalDetail, EventInput, Invite, Repeat, ShowAs } from '../api.ts';
-import { errText, rsvpFail } from '../errors.ts';
+import { calFail, errText, rsvpFail } from '../errors.ts';
 import { everyText, isEvery, occurrences, parseEvery, strayDate, whenText } from '../repeat.ts';
 import { dropsRoom, sameRoom } from '../rooms.ts';
 import { type EventMails, type TodoMail, toSeries } from '../todos.ts';
@@ -404,7 +404,7 @@ export async function createEvent(ev: EventInput & { id: string }, mails?: TodoM
         `series in calendar. ${noEnd(r) ? 'no end.' : `${n} ${n === 1 ? 'time' : 'times'}.`}${sent(ev.guests.length)}${noMail}`,
       );
     } catch (e) {
-      told(`series fail: ${errText(e)}`, 8000);
+      told(calFail('series fail', e), 8000);
     }
     return;
   }
@@ -504,7 +504,7 @@ export async function changeEvent(
     await (whole ? B.calUpdateSeries(x.id, upd) : B.calUpdate(x.id, upd as EventInput));
     toast(whole ? 'series changed.' : 'event changed.');
   } catch (e) {
-    told(`change fail: ${errText(e)}`, 8000);
+    told(calFail('change fail', e), 8000);
   } finally {
     if (saving.get(key) === mine) {
       saving.delete(key); // a save again since: its own answer ends it

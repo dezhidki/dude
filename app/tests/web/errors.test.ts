@@ -1,7 +1,7 @@
 // Run: node tests/web/errors.test.ts
 import assert from 'node:assert';
 
-const { errText, fullStop, rsvpFail } = await import('../../web/errors.ts');
+const { calFail, errText, fullStop, rsvpFail } = await import('../../web/errors.ts');
 
 // an error in the middle of a toast ends in one full stop, whether or not it brought its own
 assert.strictEqual(fullStop('server said no'), 'server said no.');
@@ -27,6 +27,28 @@ assert.strictEqual(
   'SIGNIN_NEEDED Token has been expired or revoked.',
 );
 console.log('err text ok');
+
+// a calendar write that failed says which, unless the series was written and only its skips or moves failed after:
+// that says so as is, with no fail before it (tidy-d's series changed., and series made.)
+assert.strictEqual(calFail('change fail', new Error('server said no')), 'change fail: server said no');
+assert.strictEqual(
+  calFail(
+    'change fail',
+    new Error(
+      "Error invoking remote method 'mail': Error: series changed. skip or move fail: series has no 2027-05-04.",
+    ),
+  ),
+  'series changed. skip or move fail: series has no 2027-05-04.',
+);
+assert.strictEqual(
+  calFail('series fail', new Error('series made. skip or move fail: fetch failed')),
+  'series made. skip or move fail: fetch failed',
+);
+assert.strictEqual(
+  calFail('series fail', new Error('series has no 2027-05-04.')),
+  'series fail: series has no 2027-05-04.',
+);
+console.log('cal fail ok');
 
 // AK8: an rsvp whose answer was lost on the way may have gone: the user checks before sending it again
 assert.strictEqual(

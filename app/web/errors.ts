@@ -6,6 +6,14 @@ export const errText = (e: unknown) => {
   return s.startsWith('CAL_SIGNIN_NEEDED') ? 'calendar sign-in gone. connect again.' : s;
 };
 
+/** a calendar write that failed, said after what failed (series fail, change fail); but one that wrote the series and
+ * failed only on its skips or moves after (the desktop's series made. or series changed. …) is said as is: a fail
+ * before it would read as a fail and then a success */
+export const calFail = (what: string, e: unknown) => {
+  const t = errText(e);
+  return /^series (made|changed)\. /.test(t) ? t : `${what}: ${t}`;
+};
+
 /** a failed rsvp, said: one whose answer was lost on the way (RSVP_LOST) may have gone, so it isn't sent twice */
 export const rsvpFail = (e: unknown) =>
   errText(e).startsWith('RSVP_LOST') ? 'line drop. rsvp maybe went. check calendar first.' : `rsvp fail: ${errText(e)}`;
