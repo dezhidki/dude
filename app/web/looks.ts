@@ -1,14 +1,14 @@
 // The window's side of the looks worker (looks-worker.ts): one worker for every box and every mail. A job has 1 s from
 // when it is asked. One still unanswered then gets null, and the worker is killed: Lezer can't be stopped any other way.
-// The jobs that waited behind it go to a new worker, each still in its own 1 s. The desktop app's runs in a process of
-// its own whose memory is capped (desktop/looks.ts), reached by the port main sends: a crafted text's parse that wants
-// gigabytes ends that process, and the window never grows.
+// The jobs that waited behind it go to a new worker, each still in its own 1 s. The desktop app's runs in a hidden sandboxed
+// window of its own whose memory is capped (desktop/looks.ts), reached by the port main sends: a crafted text's parse
+// that wants gigabytes ends that window's process, and the window never grows.
 import type { Ask, Marks } from './looks-worker.ts';
 
 const DEADLINE = 1000;
 const jobs = new Map<number, { ask: Ask; done: (out: unknown) => void }>();
 let worker: Pick<Worker, 'postMessage' | 'terminate'> | null = null,
-  port: MessagePort | null = null, // the desktop app's looks process: terminate ends it, and main starts another
+  port: MessagePort | null = null, // the desktop app's looks window: terminate ends it, and main starts another
   lastJob = 0; // the id of the last job asked
 // the desktop app's window never parses here: its jobs wait for the port
 const desktop = typeof window !== 'undefined' && 'mail' in window;

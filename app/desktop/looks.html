@@ -1,0 +1,17 @@
+<!doctype html>
+<!-- The looks window's page (looks.ts): runs the looks worker's code, as its preload hands it on, and answers the jobs
+that come by the port. The worker keeps this page's policy: it loads nothing and reaches no file or server. -->
+<meta charset="utf-8" />
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; worker-src blob:" />
+<script>
+  addEventListener('message', (e) => {
+    const port = e.source === window && typeof e.data === 'string' && e.ports[0];
+    if (!port) {
+      return;
+    }
+    const src = URL.createObjectURL(new Blob([e.data], { type: 'text/javascript' }));
+    const worker = new Worker(src);
+    worker.onmessage = ({ data }) => port.postMessage(data);
+    port.onmessage = ({ data }) => worker.postMessage(data);
+  });
+</script>

@@ -2,7 +2,7 @@
   "appId": "sh.deni.dude",
   "productName": "dude",
   "artifactName": "${productName}-${version}-${os}-${arch}.${ext}",
-  "files": ["ui/**", "*.ts", "preload.js", "assets/**", "package.json"],
+  "files": ["ui/**", "*.ts", "preload.js", "looks-preload.js", "looks.html", "assets/**", "package.json"],
   "toolsets": { "appimage": "1.0.3" },
   "electronFuses": {
     "runAsNode": false,

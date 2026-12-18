@@ -12,5 +12,5 @@
     // the UI smoke test (tests/ui) runs in Electron too: its types are the ones installed here
     "paths": { "electron": ["./node_modules/electron"] }
   },
-  "include": ["*.ts", "preload.js", "../tests/desktop/*.ts", "../tests/ui/*.ts"]
+  "include": ["*.ts", "preload.js", "looks-preload.js", "../tests/desktop/*.ts", "../tests/ui/*.ts"]
 }

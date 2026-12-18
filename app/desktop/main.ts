@@ -576,6 +576,7 @@ function createWindow() {
       win.webContents.postMessage('dude:looks', null, [port2]);
     }
   });
+  win.on('closed', () => endLooks()); // its hidden window too, so that the app quits
   // Links open in the normal browser; the app window never navigates away.
   win.webContents.setWindowOpenHandler(({ url }) => {
     if (/^(https?|mailto):/.test(url)) {

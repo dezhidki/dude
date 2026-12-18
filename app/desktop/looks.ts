@@ -1,42 +1,61 @@
-// The window's looks worker (web/looks-worker.ts, as the ui build bundles it) runs in a process of its own whose heap is
-// capped: a crafted text whose parse wants gigabytes ends that process, and neither the window nor the mail engine
-// grows. The window reaches it through here by a MessagePort as it would a Web Worker (web/looks.ts). 'stop' (a job's
-// 1 s ran out: Lezer can't be stopped any other way) ends the process and starts another.
+// The window's looks worker (web/looks-worker.ts, as the ui build bundles it) runs in a hidden window of its own
+// (looks.html): a sandboxed renderer with no Node and a capped heap, whose page lets the worker load nothing and reach no
+// server. A crafted text whose parse wants gigabytes ends that renderer, and neither the window nor the mail engine
+// grows; code a parser bug let in there reads no file, reaches no server and starts no process. The window reaches it
+// through here by a MessagePort as it would a Web Worker (web/looks.ts). 'stop' (a job's 1 s ran out: Lezer can't be
+// stopped any other way) ends that renderer, its memory with it, and starts another.
+import fs from 'node:fs';
 import path from 'node:path';
-import { type MessagePortMain, type UtilityProcess, utilityProcess } from 'electron';
-
-const HOST = path.join(import.meta.dirname, 'looks-host.ts');
+import { BrowserWindow, MessageChannelMain, type MessagePortMain, session } from 'electron';
 
 /** the looks of one page (bundle: the looks worker's file), by its port. Returns its end (the page is gone) */
 export function looksProcess(bundle: string, port: MessagePortMain, heapMb = 256): () => void {
-  let p: UtilityProcess | null = null;
+  const s = session.fromPartition('looks'); // in memory, and its own: no cookie, cache or permission of the window's
+  s.webRequest.onBeforeRequest({ urls: ['*://*/*'] }, (_d, answer) => answer({ cancel: true })); // and looks.html's policy
+  s.setPermissionRequestHandler((_w, _p, answer) => answer(false));
+  let w: BrowserWindow | null = null,
+    to: MessagePortMain | null = null;
   const start = () => {
-    const c = utilityProcess.fork(HOST, [bundle], {
-      serviceName: 'dude looks',
-      execArgv: [`--js-flags=--max-old-space-size=${heapMb}`],
-      stdio: 'ignore',
+    const c = new BrowserWindow({
+      show: false,
+      webPreferences: {
+        sandbox: true,
+        contextIsolation: true,
+        partition: 'looks',
+        preload: path.join(import.meta.dirname, 'looks-preload.js'),
+        additionalArguments: [`--js-flags=--max-old-space-size=${heapMb}`], // its renderer's alone
+      },
     });
-    c.on('message', (m) => port.postMessage(m));
-    c.on('exit', () => {
-      if (p === c) {
-        p = null; // out of memory: the window's jobs in it get null at their 1 s, and the next job starts another
+    const { port1, port2 } = new MessageChannelMain();
+    port1.on('message', ({ data }) => port.postMessage(data));
+    port1.start();
+    c.webContents.on('render-process-gone', () => {
+      if (w === c) {
+        end(); // out of memory: the window's jobs in it get null at their 1 s, and the next job starts another
       }
     });
-    p = c;
+    const code = fs.readFileSync(bundle, 'utf8');
+    c.webContents.once('did-finish-load', () => c.webContents.postMessage('dude:looks', code, [port2]));
+    void c.loadFile(path.join(import.meta.dirname, 'looks.html'));
+    w = c;
+    to = port1;
   };
   const end = () => {
-    p?.kill();
-    p = null;
+    const c = w;
+    w = null;
+    to?.close();
+    to = null;
+    c?.destroy();
   };
   port.on('message', ({ data }) => {
     if (data === 'stop') {
       end();
       start();
     } else {
-      if (!p) {
+      if (!w) {
         start();
       }
-      p?.postMessage(data);
+      to?.postMessage(data);
     }
   });
   port.start();
