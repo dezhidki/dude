@@ -589,11 +589,12 @@ function lostIn(p: ParsedMail, draft: boolean): Record<string, unknown> {
 }
 
 /** a draft's people with its kept-aside entries put back in their places (an entry as an address: addrList writes it
- * back as it is) */
+ * back as it is). One that is an address isn't dude's (lostOf never keeps one): a stranger's mail in Drafts can't add
+ * someone this way */
 function withLost(people: Person[], lost: unknown): Person[] {
   const out = [...people];
   for (const x of Array.isArray(lost) ? lost : []) {
-    if (Number.isInteger(x?.[0]) && typeof x?.[1] === 'string') {
+    if (Number.isInteger(x?.[0]) && typeof x?.[1] === 'string' && !isAddr(x[1])) {
       out.splice(x[0], 0, { name: '', address: x[1] });
     }
   }

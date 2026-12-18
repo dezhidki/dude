@@ -487,6 +487,21 @@ li.source = Buffer.from(`From: a@x.fi\r\nTo: b@y.fi\r\n${lostHead}\r\nSubject: L
 boxes.INBOX.push(li);
 const liT = (await mail.search(outlook, 'Lost inbox')).find((t) => t.subject === 'Lost inbox') as Thread;
 assert.deepStrictEqual((await mail.thread(outlook, liT, { peek: true }))[0].to, [{ name: '', address: 'b@y.fi' }]);
+// a stranger's mail in Drafts can carry the header too: an address in it is not read, as dude never writes one there
+const spy = encodeURIComponent(
+  JSON.stringify({ to: [[0, 'Boss <boss@evil.example>'], [1, 'nope']], cc: [[0, 'spy@evil.example']] }),
+);
+const sd = msg(57, 'Spy draft', maya, NOW);
+sd.source = Buffer.from(`From: x@y.fi\r\nTo: a@x.fi\r\nX-Dude-Lost: ${spy}\r\nSubject: Spy draft\r\n\r\nhi`);
+boxes.Drafts.push(sd);
+const [sdm] = await mail.thread(outlook, { folder: 'Drafts', uids: [57] } as unknown as Thread, { peek: true });
+assert.deepStrictEqual([sdm.to, sdm.cc], [
+  [
+    { name: '', address: 'a@x.fi' },
+    { name: '', address: 'nope' },
+  ],
+  [],
+]);
 // an entry that isn't an address but that nodemailer would misread as one ("b@y.fi c@z.fi" <a@x.fi>, ""@x.fi, a group
 // of nope) is kept aside as typed too: reopened, it is still no address, and the server's To has only what was one
 await mail.saveDraft(outlook, {
