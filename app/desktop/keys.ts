@@ -1,7 +1,8 @@
 // How your sign-in (accounts.json: the mail and calendar tokens) is kept on disk: by the system keyring, under a
 // passphrase you type at each start, or as plain text. The file's first byte says which: a JSON list is plain text, a
 // JSON object is passphrase-locked (scrypt, then AES-256-GCM), anything else is the keyring's (Electron's safeStorage).
-// What was picked is kept beside it (keys.json). Tested by tests/desktop/keys.test.ts.
+// What was picked is kept beside it (keys.json). The OpenRouter key rides in the same file (pack). Tested by
+// tests/desktop/keys.test.ts.
 import { execFileSync } from 'node:child_process';
 import { createCipheriv, createDecipheriv, randomBytes, scrypt } from 'node:crypto';
 import fs from 'node:fs';
@@ -121,6 +122,23 @@ function write(file: string, text: string, how: Store, ring: Keyring, lk?: Lock)
     }
   });
   return how;
+}
+
+/** what the sign-in file holds: the accounts, then the OpenRouter key as one last entry. Still a list, so a plain file
+ * still starts with [ ; no account and no key is '[]', which is no file */
+export const pack = <A>(list: A[], aiKey: string) => JSON.stringify(aiKey ? [...list, { openrouter: aiKey }] : list);
+
+/** the accounts and the key, as pack wrote them; a file that doesn't read holds neither */
+export function unpack<A>(text: string | null): { list: A[]; aiKey: string } {
+  let all: unknown;
+  try {
+    all = JSON.parse(text ?? '[]');
+  } catch {}
+  const list: unknown[] = Array.isArray(all) ? all : [],
+    k = list.find((x) => typeof x === 'object' && x !== null && 'openrouter' in x) as
+      | { openrouter: unknown }
+      | undefined;
+  return { list: list.filter((x) => x !== k) as A[], aiKey: typeof k?.openrouter === 'string' ? k.openrouter : '' };
 }
 
 export class Vault {
@@ -260,6 +278,11 @@ export class Vault {
       fs.rmSync(f, { force: true });
     }
     Object.assign(this, { picked: null, kind: null, text: null, lk: undefined, lost: false });
+  }
+
+  /** a save writes now; false while a passphrase or keyring that has the file doesn't answer (it would hide it) */
+  get writes(): boolean {
+    return !!this.how();
   }
 
   status(): KeyStatus {

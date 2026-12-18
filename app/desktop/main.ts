@@ -21,7 +21,7 @@ import './ca.ts';
 import * as calendar from './calendar.ts';
 import { download } from './files.ts';
 import { type Calls, callOk } from './ipcargs.ts';
-import { busNames, keyringFor, Vault } from './keys.ts';
+import { busNames, keyringFor, pack, unpack, Vault } from './keys.ts';
 import * as local from './local.ts';
 import { looksProcess } from './looks.ts';
 import * as mail from './mail.ts';
@@ -144,6 +144,8 @@ local.setDir(path.join(app.getPath('userData'), 'search'));
 // Tokens are kept by the system keychain when one answers, else under a passphrase or as plain text, as picked
 // (keys.ts). On Linux with no keyring Electron reports none (its basic_text store has a key built into Chromium).
 let vault!: Vault;
+/** the OpenRouter key: kept with the accounts in the sign-in file (keys.ts pack); never sent to the window or logged */
+let aiKey = '';
 
 function loadAccounts(): Acct[] {
   vault = new Vault(store(), {
@@ -153,15 +155,17 @@ function loadAccounts(): Acct[] {
     encrypt: (t) => safeStorage.encryptString(t),
     decrypt: (b) => safeStorage.decryptString(b),
   });
+  let text: string | null = null;
   try {
-    return JSON.parse(vault.open() ?? '[]');
-  } catch {
-    return [];
-  }
+    text = vault.open();
+  } catch {}
+  const kept = unpack<Acct>(text);
+  aiKey = kept.aiKey;
+  return kept.list;
 }
 
 /** the accounts as they are kept: a sign-in, sign-out or calendar connect that can't be saved fails, and says so */
-const saveAccounts = (list: Acct[]) => vault.save(JSON.stringify(list));
+const saveAccounts = (list: Acct[]) => vault.save(pack(list, aiKey));
 
 /** a token renewed by a mail or calendar call that worked: a save that fails goes to the log, as the call isn't failed
  * for it, nor sent again */
@@ -199,19 +203,20 @@ const handlers = {
   listCached: (view) => mail.listCached(active(), view),
   keyStatus: () => vault.status(),
   unlock: async (pass) => {
-    accounts = JSON.parse(await vault.unlock(pass));
+    ({ list: accounts, aiKey } = unpack<Acct>(await vault.unlock(pass)));
     if (accounts[0]) {
       local.start(accounts[0], logLine);
     }
     return accounts.map(shown);
   },
   keepAs: async (how, pass) => {
-    await vault.choose(how, JSON.stringify(accounts), pass);
+    await vault.choose(how, pack(accounts, aiKey), pass);
     return vault.status();
   },
   forgetKeys: () => {
     vault.forget();
     accounts = [];
+    aiKey = '';
   },
   signOut: async (email) => {
     await local.stop(email, true);

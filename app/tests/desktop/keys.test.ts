@@ -3,7 +3,7 @@ import assert from 'node:assert';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { type Keyring, keyringFor, Vault } from '../../desktop/keys.ts';
+import { type Keyring, keyringFor, pack, unpack, Vault } from '../../desktop/keys.ts';
 import type { Store } from '../../web/api.ts';
 
 const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'dude-keys-')),
@@ -309,6 +309,39 @@ asked.length = 0;
 assert.strictEqual(keyringFor({ XDG_CURRENT_DESKTOP: 'KDE' }, bus(names)), null);
 assert.strictEqual(keyringFor({ DESKTOP_SESSION: 'plasma' }, bus(names)), null);
 assert.deepStrictEqual(asked, []);
+
+// The OpenRouter key rides in the sign-in file as its last entry: kept the way the sign-in is, in no file of its own
+{
+  const a = { email: 'me@x.fi', provider: 'microsoft' },
+    both = pack([a], 'sk-or-1');
+  assert.strictEqual(pack([], ''), '[]'); // no account and no key: no file
+  assert.notStrictEqual(pack([], 'sk-or-1'), '[]'); // the key alone keeps it
+  assert.strictEqual(pack([a], ''), JSON.stringify([a]));
+  assert.ok(both.startsWith('[')); // a plain file still reads as plain
+  assert.deepStrictEqual(unpack(both), { list: [a], aiKey: 'sk-or-1' });
+  assert.deepStrictEqual(unpack(pack([], 'sk-or-1')), { list: [], aiKey: 'sk-or-1' });
+  for (const t of [null, 'x', '{}']) {
+    assert.deepStrictEqual(unpack(t), { list: [], aiKey: '' });
+  }
+  reset();
+  fs.mkdirSync(dir);
+  up = false;
+  ({ v } = fresh());
+  await v.choose('passphrase', both, 'pw');
+  assert.ok(!raw().includes('sk-or-1'));
+  ({ v } = fresh());
+  assert.strictEqual(v.writes, false); // not unlocked yet: a save writes nothing
+  assert.deepStrictEqual(unpack(await v.unlock('pw')), { list: [a], aiKey: 'sk-or-1' });
+  assert.strictEqual(v.writes, true);
+  up = true;
+  await v.choose('keyring', both);
+  assert.ok(!raw().includes('sk-or-1'));
+  up = false;
+  ({ v } = fresh()); // its keyring does not answer: lost, and a save writes nothing
+  assert.deepStrictEqual([v.status().lost, v.writes], [true, false]);
+  up = true;
+  assert.strictEqual(unpack(fresh().text).aiKey, 'sk-or-1');
+}
 
 reset();
 console.log('keys ok');
