@@ -8,13 +8,12 @@ import { evCard, type TodoMail } from '../todos.ts';
 import { addDays, dayEnd, dayKey, dayStart } from '../when.ts';
 import {
   answerEvent,
+  eventDialog,
   events,
   eventTimes,
-  invOf,
   lastDay,
   openEvent,
   seriesRefusal,
-  startDrag,
   takesMail,
   whenChanged,
 } from './calendar.ts';
@@ -23,6 +22,7 @@ import { Sugg } from './composer.tsx';
 import {
   type CalItem,
   calOpt,
+  change,
   chord,
   clock,
   DAY,
@@ -39,6 +39,7 @@ import {
 } from './core.ts';
 import { press } from './events.ts';
 import { ic } from './icons.tsx';
+import { invOf } from './invites.ts';
 import { detachMail, eventMails, openEventMail } from './todo.ts';
 
 const ROOM_SAID: Record<string, string> = {
@@ -248,6 +249,53 @@ function CalNote(props: { days: number[]; wide?: boolean }) {
 }
 
 // the calendar's scroll is kept, so the hours you were at stay when it redraws (render.tsx sets it)
+// Pressing on an empty spot of a day makes an event there; dragging sets how long (15-minute steps).
+export function startDrag(e: MouseEvent, day: number) {
+  if (e.button !== 0 || (e.target as Element).closest('.cal-ev')) {
+    return;
+  }
+  const col = e.currentTarget as HTMLElement;
+  e.preventDefault();
+  const at = (y: number) => {
+    const r = col.getBoundingClientRect(),
+      m = Math.max(0, Math.min(24 * 60, Math.floor(((y - r.top) / HPX) * 4) * 15)),
+      d = new Date(day);
+    d.setMinutes(m);
+    return d.getTime();
+  };
+  const a = at(e.clientY);
+  let b = a + 30 * 60e3,
+    moved = false;
+  // the block being drawn: its day shows S.drag
+  const draw = () =>
+    change(() => {
+      S.drag = { day, start: Math.min(a, b), end: Math.max(b, a + 15 * 60e3) };
+    });
+  draw();
+  const move = (ev: MouseEvent) => {
+    if (Math.abs(ev.clientY - e.clientY) > 4) {
+      moved = true;
+    }
+    if (moved) {
+      b = at(ev.clientY + HPX / 8);
+      if (b <= a) {
+        b = a + 15 * 60e3;
+      }
+      draw();
+    }
+  };
+  const up = () => {
+    document.removeEventListener('mousemove', move);
+    document.removeEventListener('mouseup', up);
+    change(() => {
+      S.drag = null;
+      eventDialog({ start: a, end: moved ? Math.max(b, a + 15 * 60e3) : a + 30 * 60e3 });
+    });
+  };
+  document.addEventListener('mousemove', move);
+  document.addEventListener('mouseup', up);
+}
+
 const keepScroll = (e: Event & { currentTarget: HTMLElement }) => {
   M.calScroll = M.calKept = e.currentTarget.scrollTop;
 };

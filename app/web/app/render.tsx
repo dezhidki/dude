@@ -4,12 +4,13 @@
 
 import { createEffect, createMemo, createSignal, Show } from 'solid-js';
 import { Board } from './board.tsx';
-import { ensureCalDay, formDay, invOf, readInvites, showTime } from './calendar.ts';
+import { ensureCalDay, formDay, showTime } from './calendar.ts';
 import { tip } from './commands.ts';
 import { ComposePage } from './composer.tsx';
 import { change, DESKTOP, M, redraws, root, S, ticks } from './core.ts';
 import { press } from './events.ts';
 import { ic } from './icons.tsx';
+import { invOf, readInvites } from './invites.ts';
 import { renderLayer } from './layer.tsx';
 import { List, SearchPage } from './list.tsx';
 import { Menu } from './menu.tsx';

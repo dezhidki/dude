@@ -20,7 +20,6 @@ import { occurrences } from '../../repeat.ts';
 import { dayKey } from '../../when.ts';
 import {
   answerEvent,
-  answerInvite,
   calToday,
   changeEvent,
   connectCalendar,
@@ -34,9 +33,6 @@ import {
   findEvent,
   goCal,
   guestsOf,
-  invIdx,
-  inviteRefusal,
-  invOf,
   lastDay,
   openEvent,
   openSeries,
@@ -51,6 +47,7 @@ import {
   weekMove,
 } from '../calendar.ts';
 import { B, calOpt, change, LS, MOD, S, toast } from '../core.ts';
+import { answerInvite, invIdx, inviteRefusal, invOf } from '../invites.ts';
 import { openCmd } from '../layer.tsx';
 import { SET, setSetting } from '../settings.tsx';
 import { evOf, isEvDone, pickEvent, toggleEvDone, weekPick } from '../todo.ts';

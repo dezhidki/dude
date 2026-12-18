@@ -5,7 +5,7 @@ import type { JSX } from '@solidjs/web';
 import { createMemo, For } from 'solid-js';
 import type { Answer, Invite as Inv, Person } from '../api.ts';
 import { dayWord } from '../todos.ts';
-import { answerInvite, meetingOf, rsvpOf, showTime } from './calendar.ts';
+import { showTime } from './calendar.ts';
 import { tip } from './commands.ts';
 import { meAddr, resumeDraft, startCompose } from './compose.ts';
 import { Composer } from './composer.tsx';
@@ -28,6 +28,7 @@ import {
 } from './core.ts';
 import { press } from './events.ts';
 import { ic } from './icons.tsx';
+import { answerInvite, meetingOf, rsvpOf } from './invites.ts';
 import { alwaysFrom, alwaysImages, imagesOff, imagesOn, showImages, toggleMsg } from './thread.ts';
 import { goBoard, openTodo, todosOf } from './todo.ts';
 

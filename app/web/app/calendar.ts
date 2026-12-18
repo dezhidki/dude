@@ -3,13 +3,12 @@
 // refreshed when older than 5 minutes; your local events show too.
 
 import { onSettled } from 'solid-js';
-import type { Answer, Backend, CalDetail, EventInput, Invite, Repeat, ShowAs } from '../api.ts';
+import type { Answer, Backend, CalDetail, EventInput, Repeat, ShowAs } from '../api.ts';
 import { calFail, errText, rsvpFail } from '../errors.ts';
 import { everyText, isEvery, occurrences, parseEvery, type Series, strayDate, whenText } from '../repeat.ts';
 import { dropsRoom, sameRoom } from '../rooms.ts';
 import { type EventMails, type TodoMail, toSeries } from '../todos.ts';
 import { addDays, dayEnd, dayKey, dayStart, keyDay, parseWhen, snapDay } from '../when.ts';
-import { act } from './actions.ts';
 import { leaveCompose, meAddr, stashReply } from './compose.ts';
 import {
   B,
@@ -29,16 +28,15 @@ import {
   plus,
   root,
   S,
-  ticks,
   toast,
   told,
 } from './core.ts';
+import { forgetMeetings } from './invites.ts';
 import { rememberRoom } from './rooms.ts';
-import { SET } from './settings.tsx';
 import { leaveTodoMail } from './thread.ts';
 import { HPX, weekStartOf } from './week.tsx';
 
-async function calStatus() {
+export async function calStatus() {
   if (!S.cal.status) {
     let st: { connected: boolean; canConnect: boolean };
     try {
@@ -718,7 +716,7 @@ export async function removeEvent(x: { id: string; server?: boolean; series?: st
 export const deleteEventSeries = () => deleteEvent(true);
 
 /** the calendar asked again: every day shown is dropped and loads anew */
-function reloadCal() {
+export function reloadCal() {
   calGen++;
   change(() => {
     S.cal.days = new Map();
@@ -727,7 +725,7 @@ function reloadCal() {
   void ensureCalDay(true);
 }
 
-const SAID: Record<Answer, string> = { yes: 'going.', maybe: 'maybe.', no: 'not going.' };
+export const SAID: Record<Answer, string> = { yes: 'going.', maybe: 'maybe.', no: 'not going.' };
 
 /** the open meeting of someone else's answered */
 export function answerEvent(ans: Answer) {
@@ -829,210 +827,11 @@ export function setCalOpt(k: keyof typeof CAL_OPTS, v: boolean) {
   S.mmMonth = null;
 }
 
-// Pressing on an empty spot of a day makes an event there; dragging sets how long (15-minute steps).
-export function startDrag(e: MouseEvent, day: number) {
-  if (e.button !== 0 || (e.target as Element).closest('.cal-ev')) {
-    return;
-  }
-  const col = e.currentTarget as HTMLElement;
-  e.preventDefault();
-  const at = (y: number) => {
-    const r = col.getBoundingClientRect(),
-      m = Math.max(0, Math.min(24 * 60, Math.floor(((y - r.top) / HPX) * 4) * 15)),
-      d = new Date(day);
-    d.setMinutes(m);
-    return d.getTime();
-  };
-  const a = at(e.clientY);
-  let b = a + 30 * 60e3,
-    moved = false;
-  // the block being drawn: week.jsx shows S.drag in its day
-  const draw = () =>
-    change(() => {
-      S.drag = { day, start: Math.min(a, b), end: Math.max(b, a + 15 * 60e3) };
-    });
-  draw();
-  const move = (ev: MouseEvent) => {
-    if (Math.abs(ev.clientY - e.clientY) > 4) {
-      moved = true;
-    }
-    if (moved) {
-      b = at(ev.clientY + HPX / 8);
-      if (b <= a) {
-        b = a + 15 * 60e3;
-      }
-      draw();
-    }
-  };
-  const up = () => {
-    document.removeEventListener('mousemove', move);
-    document.removeEventListener('mouseup', up);
-    change(() => {
-      S.drag = null;
-      eventDialog({ start: a, end: moved ? Math.max(b, a + 15 * 60e3) : a + 30 * 60e3 });
-    });
-  };
-  document.addEventListener('mousemove', move);
-  document.addEventListener('mouseup', up);
-}
-
-// ---------- invitations ----------
-const ANS: Record<string, Answer> = { ACCEPTED: 'yes', TENTATIVE: 'maybe', DECLINED: 'no' };
-
-export function invIdx() {
-  if (S.screen !== 'thread') {
-    return -1;
-  }
-  for (let i = S.msgs.length - 1; i >= 0; i--) {
-    const v = S.msgs[i]?.invite;
-    if (v && !v.cancelled && !v.pending) {
-      return i;
-    }
-  }
-  return -1;
-}
-
-export const invOf = () => {
-  const i = invIdx();
-  return i < 0 ? null : (S.msgs[i]?.invite ?? null);
-};
-
-export function rsvpOf(v: Invite): Answer | '' {
-  const said = LS.get<Record<string, Answer>>('rsvp', {})[(v.uid || v.ews) as string]; // as before: no id at all reads key "undefined"
-  if (said) {
-    return said;
-  }
-  const mine = (v.attendees || []).find((a) => String(a.email).toLowerCase() === meAddr());
-  return ANS[v.my ?? ''] || (mine ? ANS[mine.status] || '' : '');
-}
-
-const meetings = new Map<string, Invite | 'busy' | 'fail'>(); // Outlook item id -> invitation read from the calendar
-
 /** signed out: none of the account's calendar stays, nor a read of it still on its way (it never answers); inside change() */
 export function forgetCalendar() {
-  meetings.clear();
+  forgetMeetings();
   saving.clear();
   S.cal.days = new Map();
   S.cal.loading = new Set();
   S.cal.status = null;
-}
-
-export const meetingOf = (id: string | undefined) => {
-  ticks(); // filled in outside the store
-  return meetings.get(id as string);
-};
-
-async function fillMeeting(m: Mail1) {
-  const id = m.invite?.ews as string;
-  if (meetings.has(id)) {
-    const got = meetings.get(id);
-    if (got && typeof got === 'object') {
-      change(() => {
-        m.invite = got; // read already: no longer pending
-      });
-    }
-    return;
-  }
-  // the conversation may have been reloaded meanwhile: find its message by the invite's id
-  const redraw = () =>
-    change(() => {
-      for (const x of S.msgs) {
-        const got = meetings.get(id);
-        if (x.invite?.ews === id && got && typeof got === 'object') {
-          x.invite = got;
-        }
-      }
-    });
-  const st = await calStatus();
-  if (!st?.connected || !B.meeting) {
-    return redraw(); // shows "connect"
-  }
-  meetings.set(id, 'busy');
-  try {
-    const got = await B.meeting(id);
-    meetings.set(id, got || 'fail');
-  } catch {
-    meetings.set(id, 'fail');
-  }
-  redraw();
-}
-
-// An Outlook invite on screen (in an open message) is read from the calendar: asked after each change (settle).
-export function readInvites() {
-  if (S.screen !== 'thread') {
-    return;
-  }
-  const st = S.cal.status;
-  S.msgs.forEach((m, i) => {
-    if (m.draft || !S.expanded.has(i) || !m.invite?.pending) {
-      return;
-    }
-    if (!(st && !st.connected) && meetings.get(m.invite.ews as string) !== 'fail') {
-      void fillMeeting(m);
-    }
-  });
-}
-
-/** why an invitation can't be answered, or '' */
-export const inviteRefusal = (v: Invite) => (v.cancelled ? 'event cancelled. nothing to rsvp.' : '');
-
-export async function answerInvite(i: number, ans: Answer) {
-  // the button's message, or (if the conversation was reloaded meanwhile) the newest invitation in it
-  let m = S.msgs[i];
-  if (!m?.invite) {
-    i = invIdx();
-    m = S.msgs[i];
-  }
-  let v = m?.invite;
-  if (!v) {
-    told('no invite here.');
-  }
-  const no = inviteRefusal(v);
-  if (no) {
-    told(no);
-  }
-  if (v.pending) {
-    // an Outlook invite still being read: read it now
-    try {
-      const id = v.ews as string;
-      const got = await (B.meeting as NonNullable<Backend['meeting']>)(id);
-      if (got) {
-        meetings.set(id, got);
-        change(() => {
-          m.invite = got;
-        });
-        v = m.invite;
-      }
-    } catch (e) {
-      told(`invite no read: ${errText(e)}`, 8000);
-    }
-    if (!v || v.pending) {
-      told('invite no read. connect calendar first.', 8000);
-    }
-  }
-  const key = (v.uid || v.ews) as string;
-  const before = LS.get<Record<string, Answer>>('rsvp', {})[key];
-  const keep = (x: Answer | undefined) => {
-    const map = LS.get<Record<string, Answer>>('rsvp', {});
-    if (x) {
-      map[key] = x;
-    } else {
-      delete map[key];
-    }
-    LS.set('rsvp', map);
-  };
-  keep(ans); // the buttons follow what's kept
-
-  toast('telling…');
-  try {
-    const r = await B.rsvp(v, ans, S.account?.name || '');
-    toast(SAID[ans] + (r && r.via === 'calendar' ? ' calendar updated.' : ' organizer told.'));
-    if (SET().rsvpAndDone && S.open) {
-      void act('done', [S.open], true);
-    }
-    reloadCal();
-  } catch (e) {
-    keep(before);
-    told(rsvpFail(e), 8000);
-  }
 }
