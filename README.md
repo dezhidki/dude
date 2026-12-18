@@ -81,7 +81,7 @@ Search words: `/` opens search. empty box lists your recent searches, then the c
 | `Mod Enter` | send. In event or todo form: save |
 | `Mod Shift L` | send later |
 | `Mod Shift C` / `Mod Shift B` | change Cc / Bcc |
-| `Backspace` / `Mod Backspace` | in To, Cc, Bcc: open the last pill / remove the address under the caret |
+| `Backspace` / `Mod Backspace` | in To, Cc, Bcc: open the last address / remove the open or last address |
 | `Mod Shift A` | attach (in composer) |
 | `Mod Shift D` | discard draft |
 | `Mod B` / `Mod I` / `Mod E` | bold / italic / code (composer) |
