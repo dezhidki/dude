@@ -139,8 +139,13 @@ throws(() => notes.move('.trash/secret.md', 'secret.md'), 'BAD_PATH');
 assert.ok(has('a.md'));
 assert.deepStrictEqual(fs.readdirSync(away), ['secret.md']);
 
-// a note over 5 MB is never written
+// a note over 5 MB is never written, but moves and renames as any other (no text handed over)
 throws(() => notes.write('big.md', 'x', null), 'TOO_BIG');
+assert.deepStrictEqual(notes.move('big.md', 'work/Big two.md'), {
+  files: [{ path: 'work/Big two.md', text: null }],
+  gone: ['big.md'],
+});
+assert.strictEqual(fs.statSync(path.join(dir, 'work/Big two.md')).size, 6 * 1048576);
 
 // what another app changed, found by a look: a new or changed text, a note gone, a new folder. dude's own saves and a
 // file touched with its text as it was are no change
@@ -249,6 +254,9 @@ assert.deepStrictEqual(notes.write('u.md', 'mine\n', 'theirs\n').files, [
   { path: 'u.md', text: 'mine\n' },
 ]);
 assert.strictEqual(fs.readFileSync(path.join(crlf, 'u (other copy).md'), 'utf8'), 'theirs again\r\n');
+fs.writeFileSync(path.join(crlf, 'huge.md'), Buffer.alloc(6 * 1048576, 'x'));
+notes.rescan();
+assert.deepStrictEqual(notes.trash('huge.md'), { files: [{ path: '.trash/huge.md', text: null }], gone: ['huge.md'] });
 
 // no folder in use: every call says so
 notes.useDir(null);

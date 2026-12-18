@@ -78,6 +78,19 @@ function disk(abs: string): string | undefined {
   return fs.readFileSync(abs, 'utf8');
 }
 
+/** a note's text as it moves, null: too big to hand over (it moves all the same); undefined: no file */
+function moving(abs: string): string | null | undefined {
+  try {
+    const t = disk(abs);
+    return t === undefined ? t : lf(t);
+  } catch (e) {
+    if ((e as Error).message === 'TOO_BIG') {
+      return null;
+    }
+    throw e;
+  }
+}
+
 /** what the folder holds now, read again */
 function remember(rel: string, abs: string, text: string | null) {
   const st = fs.statSync(abs);
@@ -175,21 +188,21 @@ export function write(rel: string, text: string, base: string | null): NotesDiff
 export function move(from: string, to: string): NotesDiff {
   const a = inside(from, 'trash'),
     b = inside(to, 'note'),
-    text = disk(a);
+    text = moving(a);
   if (text === undefined) {
     return fail('GONE');
   }
   fs.mkdirSync(path.dirname(b), { recursive: true });
   place(a, b);
   mem.delete(from);
-  remember(to, b, lf(text));
-  return { files: [{ path: to, text: lf(text) }], gone: [from] };
+  remember(to, b, text);
+  return { files: [{ path: to, text }], gone: [from] };
 }
 
 /** a note into .trash/, under a free name there */
 export function trash(rel: string): NotesDiff {
   const a = inside(rel, 'note'),
-    text = disk(a);
+    text = moving(a);
   if (text === undefined) {
     return fail('GONE');
   }
@@ -210,8 +223,8 @@ export function trash(rel: string): NotesDiff {
       throw e;
     }
     mem.delete(rel);
-    remember(r, b, lf(text));
-    return { files: [{ path: r, text: lf(text) }], gone: [rel] };
+    remember(r, b, text);
+    return { files: [{ path: r, text }], gone: [rel] };
   }
 }
 
