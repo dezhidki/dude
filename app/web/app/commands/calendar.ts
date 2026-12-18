@@ -51,7 +51,6 @@ import {
 } from '../calendar.ts';
 import { B, calOpt, change, LS, MOD, S, toast } from '../core.ts';
 import { openCmd } from '../layer.tsx';
-import { render } from '../render.tsx';
 import { SET, setSetting } from '../settings.tsx';
 import { evOf, isEvDone, pickEvent, toggleEvDone, weekPick } from '../todo.ts';
 import { isAllDay } from '../week.tsx';
@@ -333,7 +332,6 @@ export const CALENDAR = table([
     run: () => {
       S.pane = S.pane === 'calendar' ? 'contact' : 'calendar';
       LS.cache('pane', S.pane);
-      render();
     },
   },
   {
