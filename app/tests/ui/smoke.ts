@@ -5096,6 +5096,13 @@ const STEPS: [string, string, string?, number?][] = [
     undefined,
     0,
   ],
+  // a link to an image or a pdf (Obsidian's attachments) is no note: said, and none made for it
+  [
+    'notes view attachment',
+    `__notes.outside.put('Img.md', 'pic ![[photo.png]] and [[report.pdf]]\\n'); return __until(() => document.querySelector('[data-note="Img.md"]')).then((r) => { r.click(); return __until(() => __S.notes.open === 'Img.md'); }).then(() => { __key('Tab'); __key('Enter'); return __until(() => __toast() === 'not a note. open in another app.'); }).then(() => { __key('Tab'); __key('Enter'); if (__S.notes.open !== 'Img.md' || Object.keys(__S.notes.files).some((p) => /png|pdf/.test(p))) throw new Error('made ' + __S.notes.open); })`,
+    undefined,
+    0,
+  ],
 ];
 
 const HELPERS = `

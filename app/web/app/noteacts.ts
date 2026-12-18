@@ -109,8 +109,11 @@ export function followAtCaret() {
   }
 }
 
+/** what Obsidian keeps beside the notes and links to (pictures, sound, video, pdf, its canvas and bases): never a note */
+const FILE = /\.(png|jpe?g|gif|bmp|svg|webp|avif|pdf|mp3|wav|m4a|ogg|flac|webm|mp4|ogv|mov|mkv|canvas|base)$/i;
+
 /** a link followed: the note it reaches opens (Alt ← comes back); a web address opens in the browser. A note not made
- * yet is made in this note's folder, when the link's name can be a title */
+ * yet is made in this note's folder, when the link's name can be a title; a link to a file that's no note makes none */
 export function followLink(l: Link) {
   const n = S.notes;
   if (!n?.open) {
@@ -120,12 +123,15 @@ export function followLink(l: Link) {
     window.open(l.url, '_blank', 'noopener');
     return;
   }
+  const name = l.target ?? '';
+  if (FILE.test(name)) {
+    return toast('not a note. open in another app.');
+  }
   const to = resolve(l, n.open, paths());
   if (to) {
     return goTo(to);
   }
-  const name = l.target ?? '',
-    err = name.includes('/') ? 'no note there. only a name makes one.' : titleError(name);
+  const err = name.includes('/') ? 'no note there. only a name makes one.' : titleError(name);
   if (err) {
     return toast(err);
   }
