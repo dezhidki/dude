@@ -11,7 +11,6 @@ import { allSplits, counts, current, visible } from './data.ts';
 import { press } from './events.ts';
 import { ic } from './icons.tsx';
 import { firstName } from './message.tsx';
-import { render } from './render.tsx';
 import { openThread } from './thread.ts';
 
 // ---------- a folder, a split, or search results ----------
@@ -38,7 +37,6 @@ export function List() {
                   onClick={on(() => {
                     S.split = sp.id;
                     S.sel = 0;
-                    render();
                   })}
                 >
                   {sp.name}
