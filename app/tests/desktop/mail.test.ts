@@ -487,14 +487,27 @@ li.source = Buffer.from(`From: a@x.fi\r\nTo: b@y.fi\r\n${lostHead}\r\nSubject: L
 boxes.INBOX.push(li);
 const liT = (await mail.search(outlook, 'Lost inbox')).find((t) => t.subject === 'Lost inbox') as Thread;
 assert.deepStrictEqual((await mail.thread(outlook, liT, { peek: true }))[0].to, [{ name: '', address: 'b@y.fi' }]);
-// a stranger's mail in Drafts can carry the header too: an address in it is not read, as dude never writes one there
+// a stranger's mail in Drafts can carry the header too: only an entry as dude writes one is read (one entry of a row,
+// trimmed, not an address, not long), as the row splits what it reads again. An address is not read, nor one with a
+// space, a comma, a ; or a line break beside it
 const spy = encodeURIComponent(
   JSON.stringify({
     to: [
       [0, 'Boss <boss@evil.example>'],
       [1, 'nope'],
+      ...[
+        ' spy@evil.example',
+        'spy@evil.example ',
+        'spy@evil.example\u00a0',
+        'spy@evil.example\u3000',
+        'nope, spy@evil.example',
+        'x\nspy@evil.example',
+        'x;spy@evil.example y',
+        '"Your Boss" <spy@evil.example> ',
+        '"\\'.repeat(6000),
+      ].map((e) => [0, e]),
     ],
-    cc: [[0, 'spy@evil.example']],
+    cc: [[0, 'spy@evil.example'], ...Array.from({ length: 10 }, (_, i) => [i, '\\"'.repeat(3000)])],
   }),
 );
 const sd = msg(57, 'Spy draft', maya, NOW);
@@ -508,7 +521,7 @@ assert.deepStrictEqual(
       { name: '', address: 'a@x.fi' },
       { name: '', address: 'nope' },
     ],
-    [],
+    [{ name: '', address: '\\"'.repeat(3000) }], // 10,000 characters a row at most: the row rescans them at each key
   ],
 );
 // an entry that isn't an address but that nodemailer would misread as one ("b@y.fi c@z.fi" <a@x.fi>, ""@x.fi, a group
