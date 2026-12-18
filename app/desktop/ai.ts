@@ -232,11 +232,10 @@ export function claudeEnv(env: NodeJS.ProcessEnv, bin: string): NodeJS.ProcessEn
   };
 }
 
-/** the run so far as one prompt (no saved session to continue) */
+/** the run so far as one prompt (no saved session to continue). It starts User: even with one turn: a prompt that
+ * starts with / runs a Claude Code command and never reaches the model */
 const prompt = (turns: AiTurn[]) =>
-  turns.length === 1
-    ? turns[0].text
-    : turns.map((t) => `${t.role === 'user' ? 'User' : 'Assistant'}: ${t.text}`).join('\n\n');
+  turns.map((t) => `${t.role === 'user' ? 'User' : 'Assistant'}: ${t.text}`).join('\n\n');
 
 interface ClaudeOut {
   is_error?: boolean;

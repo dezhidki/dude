@@ -129,7 +129,7 @@ function events(bin, model) {
       }
       done();
     });
-    p.stdin.end(REQ.turns[0].text);
+    p.stdin.end(`User: ${REQ.turns[0].text}`); // as ai.ts sends it
   });
 }
 

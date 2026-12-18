@@ -260,9 +260,10 @@ assert.strictEqual(findClaude(env), path.join(fake, 'claude'));
   assert.ok(!fs.existsSync(path.dirname(g.cwd)), 'its folder stays');
   assert.match(lines.at(-1) ?? '', /^ai claude sonnet: /);
 }
-// one turn goes as it is; no model: no flag, Claude Code's own
-await ask(cr(''), copts());
-assert.strictEqual(got().input, 'turn words: meet friday');
+// AS3: one turn starts User: too, so no text can read as a Claude Code command (/cost runs one, and
+// --disable-slash-commands doesn't stop it); no model: no flag, Claude Code's own
+await ask(cr('', [{ role: 'user', text: '/cost' }]), copts());
+assert.strictEqual(got().input, 'User: /cost');
 assert.ok(!got().argv.some((a: string) => a.startsWith('--model')));
 
 assert.deepStrictEqual((await ask(cr('text'), copts())).json, { answer: 'yo' });
