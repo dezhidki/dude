@@ -9,7 +9,6 @@ import { change, type Composer as Draft, fileBits, on, S } from './core.ts';
 import { press } from './events.ts';
 import { ic } from './icons.tsx';
 import { niceName, takeSugg } from './people.ts';
-import { render } from './render.tsx';
 
 // A writing box (editor.ts) as a directive: ref={editor({ … })}. The view lives as long as its element, so a
 // redraw keeps its caret and undo; a change to text() made elsewhere is pushed in, and a new key() (another
@@ -179,7 +178,6 @@ export function Composer() {
                   aria-label={`Remove ${f.name}`}
                   onClick={on(() => {
                     S.composer?.files?.splice(j(), 1);
-                    render();
                     scheduleDraftSave();
                   })}
                 >
