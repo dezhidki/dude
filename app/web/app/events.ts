@@ -72,6 +72,24 @@ import { goto, openFolderPick } from './folders.ts';
 import { lockKey } from './keys.tsx';
 import { closeLayer, openCmd, palettePick, paletteRows, renderLayer, runCmd } from './layer.tsx';
 import { closeMenu, menuItems, openMenu, runMenu } from './menu.tsx';
+import {
+  askTitle,
+  foldHere,
+  followAtCaret,
+  followPick,
+  history,
+  jumpNote,
+  openHit,
+  picks,
+  scrollNote,
+  searchNotes,
+  stepHit,
+  stepLink,
+  stepNote,
+  takeTitle,
+  tickLine,
+  trashNote,
+} from './noteacts.ts';
 import { goNotes, startEdit, stopEdit } from './notes.ts';
 import { openPalette } from './palette.ts';
 import { PANE, paneItems } from './pane.tsx';
@@ -486,17 +504,65 @@ function layerKey({ e, k }: Key): boolean {
   return true;
 }
 
-/** the notes screen's keys, reading (notes.ts) */
+/** the notes screen's keys, reading (notes.ts, noteacts.ts) */
 const NOTES_KEYS: Record<string, KeyFn> = {
-  Enter: ({ tgt }) => (tgt.tagName === 'BUTTON' ? false : startEdit()), // a focused button's own Enter stays its own
+  j: () => stepNote(1),
+  k: () => stepNote(-1),
+  ArrowDown: () => scrollNote(1),
+  ArrowUp: () => scrollNote(-1),
+  ArrowLeft: () => foldHere(true),
+  ArrowRight: () => foldHere(false),
+  // a focused button's own Enter stays its own; a link picked with Tab is followed
+  Enter: ({ tgt }) => (tgt.tagName === 'BUTTON' ? false : (S.notes?.pick ?? -1) >= 0 ? followPick() : startEdit()),
+  // with no link to step to, Tab is the browser's (the buttons)
+  Tab: ({ e }) => (picks().length ? stepLink(e.shiftKey ? -1 : 1) : false),
+  Escape: () => {
+    if (S.notes) {
+      S.notes.pick = -1; // never out of the notes: Esc after editing is pressed twice often
+    }
+  },
+  c: () => askTitle('new'),
+  '/': searchNotes,
+  v: () => {
+    if (S.notes?.open) {
+      openCmd('notefolder');
+    }
+  },
+  F2: () => askTitle('rename'),
+  '#': () => void trashNote(),
+  z: () => void undo(),
   1: goMail,
   2: goCal,
   3: goBoard,
   '?': () => void command('keyboard-shortcuts').run(),
 };
 
-// the notes screen: its keys while reading; while editing, Esc and the writing box's own. Above the todo form's, which
-// would take Esc from the note's box (a contenteditable, not an input)
+/** the search's field over the notes: ↓ ↑ (Tab) pick a hit, Enter opens it, Esc goes back to the list */
+const NOTES_FIND: Record<string, KeyFn> = {
+  ArrowDown: () => stepHit(1),
+  ArrowUp: () => stepHit(-1),
+  Tab: ({ e }) => stepHit(e.shiftKey ? -1 : 1),
+  Enter: () => openHit(),
+  Escape: ({ tgt }) => {
+    tgt.blur();
+    if (S.notes) {
+      S.notes.find = null;
+    }
+  },
+};
+
+/** the title asked in place: Enter takes it, Esc lets it go */
+const NOTES_ASK: Record<string, KeyFn> = {
+  Enter: takeTitle,
+  Escape: () => {
+    if (S.notes) {
+      S.notes.ask = null;
+    }
+  },
+};
+
+// the notes screen: its keys while reading; while editing, Esc, Mod Enter, Alt Enter and the writing box's own. Above
+// the todo form's, which would take Esc from the note's box (a contenteditable, not an input)
 function notesKey(x: Key): boolean {
   const { e, k, mod, tgt } = x;
   if (S.screen !== 'notes' || tgt.closest?.('.pane')) {
@@ -504,18 +570,46 @@ function notesKey(x: Key): boolean {
   }
   if (tgt.closest?.('.nt-body')) {
     if (k === 'Escape') {
-      e.preventDefault();
       stopEdit();
+    } else if (k === 'Enter' && mod) {
+      tickLine();
+    } else if (k === 'Enter' && e.altKey) {
+      followAtCaret();
+    } else if (k !== 'Tab' || e.defaultPrevented) {
+      return true; // the box's (Tab on a line that isn't a list's: nothing, the caret stays)
     }
-    return true; // the rest are the box's
+    e.preventDefault();
+    return true;
   }
-  if (typing(tgt)) {
-    return false;
+  const field = tgt.dataset?.n === 'find' ? NOTES_FIND : tgt.dataset?.n === 'ask' ? NOTES_ASK : null;
+  if (field || typing(tgt)) {
+    const fn = !mod && !e.altKey ? field?.[k] : undefined;
+    if (fn) {
+      e.preventDefault();
+      fn(x);
+      return true;
+    }
+    return false; // typed into it
+  }
+  if (e.altKey && (k === 'ArrowLeft' || k === 'ArrowRight')) {
+    e.preventDefault();
+    history(k === 'ArrowLeft' ? -1 : 1);
+    return true;
   }
   const fn = mod || e.altKey ? undefined : NOTES_KEYS[k];
   if (fn && fn(x) !== false) {
     e.preventDefault();
   }
+  return true;
+}
+
+// Mod O, from any screen: a note by name
+function noteChord({ e, k, mod }: Key): boolean {
+  if (!(mod && !e.shiftKey && !e.altKey && k.toLowerCase() === 'o')) {
+    return false;
+  }
+  e.preventDefault();
+  void jumpNote();
   return true;
 }
 
@@ -874,6 +968,7 @@ const HANDLERS = [
   settingsKey,
   paletteChord,
   layerKey,
+  noteChord,
   notesKey,
   quickAddKey,
   eventFormKey,

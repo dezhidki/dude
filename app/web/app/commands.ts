@@ -49,7 +49,8 @@ export const ORDER = `
   ${DYN}
   edit-event send rsvp-event-yes rsvp-event-maybe rsvp-event-no load-images always-load-images-sender
   always-load-images-domain save-attachment change-text save-event edit-todo mark-event-done todo-from-event
-  save-todo ai-test open-notes`
+  save-todo ai-test open-notes create-note open-note rename-note move-note trash-note search-notes create-folder
+  pick-notes-folder`
   .trim()
   .split(/\s+/);
 // each command once: one left out would never show in the palette
@@ -115,6 +116,21 @@ export const KEYS = [
   { id: 'remove-label', t: 'Remove Last Label', k: ['Backspace'] },
   { id: 'tick-task', t: 'Tick Task', k: ['Space'] },
   { id: 'open-mail', t: 'Open Mail', k: ['Enter'] },
+  { id: 'next-note', t: 'Next Note', k: ['J'] },
+  { id: 'previous-note', t: 'Previous Note', k: ['K'] },
+  { id: 'scroll-down', t: 'Scroll Down', k: ['↓'] },
+  { id: 'scroll-up', t: 'Scroll Up', k: ['↑'] },
+  { id: 'fold-folder', t: 'Fold Folder', k: ['←'] },
+  { id: 'unfold-folder', t: 'Unfold Folder', k: ['→'] },
+  { id: 'edit-note', t: 'Edit Note', k: ['Enter'] },
+  { id: 'stop-editing', t: 'Stop Editing', k: ['Esc'] },
+  { id: 'next-link', t: 'Next Link', k: ['Tab'] },
+  { id: 'previous-link', t: 'Previous Link', k: ['Shift', 'Tab'] },
+  { id: 'follow-link', t: 'Follow Link', k: ['Enter'] },
+  { id: 'follow-link-alt', t: 'Follow Link', k: ['Alt', 'Enter'] },
+  { id: 'note-back', t: 'Back Through Links', k: ['Alt', '←'] },
+  { id: 'note-forward', t: 'Forward Through Links', k: ['Alt', '→'] },
+  { id: 'tick-box', t: 'Tick or Untick', k: [MOD, 'Enter'] },
 ] as const satisfies readonly (Keyed & { id: string })[];
 export type KeyId = (typeof KEYS)[number]['id'];
 /** what the keys sheet and a tooltip show of a row */
@@ -165,6 +181,12 @@ export const SHEET = (
       `create-todo edit-todo mark-todo-done mark-todo-done-x mark-event-done mark-event-done-x delete-todo next-card
       previous-card card-below card-below-j card-above card-above-k day-after day-before todo-later todo-earlier today
       previous-week next-week save-todo attach-mail-to-todo add-label add-label-comma remove-label tick-task open-mail`,
+    ],
+    [
+      'notes',
+      `next-note previous-note scroll-down scroll-up fold-folder unfold-folder edit-note stop-editing next-link
+      previous-link follow-link follow-link-alt note-back note-forward create-note open-note search-notes move-note
+      rename-note trash-note tick-box`,
     ],
   ] as const
 ).map(([g, ids]) => [g, ids.trim().split(/\s+/)] as const);

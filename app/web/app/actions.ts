@@ -162,6 +162,9 @@ export async function undo() {
       toast('undone.');
       return;
     }
+    if ('note' in u) {
+      return await u.note();
+    }
   } catch (e) {
     M.undo.push(u); // not undone (a full store): the next Z tries it again
     throw e;

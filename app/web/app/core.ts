@@ -195,6 +195,9 @@ export type Lock = {
 
 /** the palette's pickers: commands that ask for one more thing (palette.ts's PICKERS) */
 export type PickerMode =
+  | 'note'
+  | 'notefolder'
+  | 'newfolder'
   | 'split'
   | 'move'
   | 'copy'
@@ -317,7 +320,9 @@ export type Undo =
   /** a mail thrown away: its copies leave Drafts when away fires. back puts it back where it was */
   | { away: ReturnType<typeof setTimeout>; c: Composer; back: () => ToastMsg }
   | { snooze: string[] }
-  | { todos: Todo[] };
+  | { todos: Todo[] }
+  /** a note renamed, moved or trashed (noteacts.ts): note puts it back, and says so */
+  | { note: () => Promise<void> };
 
 // The mail engine: the desktop's (over IPC, which copies what it's given: snapshot() turns the store's
 // objects back into plain ones) or the demo's. commands/app.ts and events.ts switch it.

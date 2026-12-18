@@ -53,7 +53,7 @@ export function editor(o: {
 
 // the keys a row's open suggestions take before its box: ↑ ↓ pick, Enter and Tab take the picked one, Esc shuts
 // (events.ts suggKey); with none picked, Enter and Tab are the box's
-const held = (e: KeyboardEvent, v: EditorView) =>
+export const held = (e: KeyboardEvent, v: EditorView) =>
   S.sugg?.el === v.contentDOM &&
   !e.ctrlKey &&
   !e.metaKey &&

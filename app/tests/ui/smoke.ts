@@ -4812,7 +4812,7 @@ const STEPS: [string, string, string?, number?][] = [
   ],
   [
     'notes view home',
-    `__click('[data-a="notes-home"]'); const rows = () => [...document.querySelectorAll('.nt-row')].map((r) => r.textContent).join('|'); return __until(() => rows() === '▾ideas|Later|▾people|Maya|▾work|Plan Q1|Weekly|Welcome|▸trash').catch(() => { throw new Error('rows: ' + rows()); }).then(() => { if (document.querySelector('.nt-note')?.textContent !== 'no note open.') throw new Error('a note open'); if (document.querySelector('.nt-dir')?.textContent !== '~/Notes') throw new Error('dir: ' + document.querySelector('.nt-dir')?.textContent); })`,
+    `__click('[data-a="notes-home"]'); const rows = () => [...document.querySelectorAll('.nt-row')].map((r) => r.textContent).join('|'); return __until(() => rows() === '▾ideas|Later|▾people|Maya|▾work|Plan Q1|Weekly|Welcome|▸trash').catch(() => { throw new Error('rows: ' + rows()); }).then(() => { if (document.querySelector('.nt-note')?.textContent !== 'no note open. C makes one.') throw new Error('a note open'); if (document.querySelector('.nt-dir')?.textContent !== '~/Notes') throw new Error('dir: ' + document.querySelector('.nt-dir')?.textContent); })`,
     undefined,
     0,
   ],
@@ -4881,6 +4881,181 @@ const STEPS: [string, string, string?, number?][] = [
   [
     'notes view quit saved',
     `const a = JSON.parse(localStorage.getItem('smoke:quit')); if (JSON.stringify(a) !== JSON.stringify(['ideas/Plan Q1.md', 'from another app.\\nmine. moved? gone?! bye', 'from another app.\\nmine. moved? gone?!'])) throw new Error('saveNow: ' + JSON.stringify(a))`,
+    undefined,
+    0,
+  ],
+  // ---------- notes keys (noteacts.ts): a fresh demo folder (the reload dropped the one above) ----------
+  [
+    'notes view again',
+    `return ${DEMO_IN}.then(() => __until(() => __S.screen === 'list' && document.querySelector('.row'))).then(() => { __key('4'); return __until(() => document.querySelector('[data-a="notes-home"]')); }).then((b) => { const e = new KeyboardEvent('keydown', { key: 'Tab', bubbles: true, cancelable: true }); document.body.dispatchEvent(e); if (e.defaultPrevented) throw new Error('Tab kept from the buttons'); b.click(); return __until(() => __S.notes?.dir === '~/Notes' && document.querySelectorAll('.nt-row').length === 9); })`,
+    undefined,
+    0,
+  ],
+  // J K step through the list, reading
+  [
+    'notes view j k',
+    `const at = (want) => { if (__S.notes.open !== want) throw new Error('at ' + __S.notes.open + ', not ' + want); }; __key('j'); at('ideas/Later.md'); __key('j'); at('people/Maya.md'); __key('k'); at('ideas/Later.md'); if (__S.notes.edit) throw new Error('editing')`,
+    undefined,
+    0,
+  ],
+  // ← → fold the open note's folder, kept
+  [
+    'notes view fold',
+    `const rows = () => [...document.querySelectorAll('.nt-row')].map((r) => r.textContent).join('|'); __key('ArrowLeft'); return __until(() => rows() === '▸ideas|▾people|Maya|▾work|Plan Q1|Weekly|Welcome|▸trash').catch(() => { throw new Error('rows: ' + rows()); }).then(() => { if (!JSON.parse(localStorage.getItem('dude:notes:folded')).includes('ideas')) throw new Error('fold not kept'); __key('ArrowRight'); return __until(() => rows().startsWith('▾ideas|Later|')); })`,
+    undefined,
+    0,
+  ],
+  // ↓ ↑ scroll the note
+  [
+    'notes view scroll',
+    `__notes.outside.put('Long.md', Array.from({ length: 200 }, (_, i) => 'line ' + i).join('\\n')); return __until(() => document.querySelector('[data-note="Long.md"]')).then((r) => { r.click(); return __until(() => __val('.nt-body .cm-content')?.startsWith('line 0')); }).then(() => { const b = document.querySelector('.nt-body'); __key('ArrowDown'); return __until(() => b.scrollTop > 0).then(() => { __key('ArrowUp'); return __until(() => b.scrollTop === 0); }); })`,
+    undefined,
+    0,
+  ],
+  // Tab and Shift Tab pick a link; Enter follows it
+  [
+    'notes view links',
+    `__click('[data-note="Welcome.md"]'); const on = () => document.querySelector('.nt-body .cm-wl-on')?.textContent; return __until(() => __S.notes.open === 'Welcome.md' && document.querySelectorAll('.nt-body .cm-wl').length === 2).then(() => { __key('Tab'); return __until(() => on() === '[[Plan Q1]]'); }).then(() => { __key('Tab'); return __until(() => on() === '[[Maya]]'); }).then(() => { __key('Tab', { shiftKey: true }); return __until(() => on() === '[[Plan Q1]]'); }).then(() => { __key('Enter'); return __until(() => __S.notes.open === 'work/Plan Q1.md' && !__S.notes.edit && __S.notes.pick === -1 && !document.querySelector('.cm-wl-on')); })`,
+    undefined,
+    0,
+  ],
+  // Alt ← and Alt → through the notes followed
+  [
+    'notes view history',
+    `__key('ArrowLeft', { altKey: true }); if (__S.notes.open !== 'Welcome.md') throw new Error('back: ' + __S.notes.open); __key('ArrowRight', { altKey: true }); if (__S.notes.open !== 'work/Plan Q1.md') throw new Error('forward: ' + __S.notes.open)`,
+    undefined,
+    0,
+  ],
+  // Tab goes on past the note's links to the notes linked from; Enter opens one
+  [
+    'notes view linked from',
+    `__key('Tab'); __key('Tab'); __key('Tab'); return __until(() => document.querySelector('.nt-back.on')?.textContent === 'Weekly').then(() => { __key('Enter'); return __until(() => __S.notes.open === 'work/Weekly.md'); })`,
+    undefined,
+    0,
+  ],
+  // editing, Alt Enter follows the link at the caret
+  [
+    'notes view alt enter',
+    `__key('Enter'); const c = () => document.querySelector('.nt-body .cm-content'); return __until(() => document.activeElement === c()).then(() => { __ed(c()).view.dispatch({ selection: { anchor: 11 } }); __key('Enter', { altKey: true }); return __until(() => __S.notes.open === 'people/Maya.md' && !__S.notes.edit); })`,
+    undefined,
+    0,
+  ],
+  // reading, a click on a link follows it (a path and a label: work/Plan Q1|the plan)
+  [
+    'notes view click link',
+    `const c = document.querySelector('.nt-body .cm-content'), v = __ed(c).view, r = v.coordsAtPos(v.state.doc.toString().indexOf('[[work') + 4); c.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true, clientX: r.left + 1, clientY: (r.top + r.bottom) / 2 })); return __until(() => __S.notes.open === 'work/Plan Q1.md' && !__S.notes.edit)`,
+    undefined,
+    0,
+  ],
+  // reading, a click elsewhere edits there
+  [
+    'notes view click edit',
+    `const c = document.querySelector('.nt-body .cm-content'), v = __ed(c).view, r = v.coordsAtPos(3); c.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true, clientX: r.left + 1, clientY: (r.top + r.bottom) / 2 })); return __until(() => __S.notes.edit && document.activeElement === c).then(() => { if (v.state.selection.main.head !== 3) throw new Error('caret at ' + v.state.selection.main.head); })`,
+    undefined,
+    0,
+  ],
+  // Mod Enter ticks the box on the caret's line, and unticks it; nothing else changes
+  [
+    'notes view tick',
+    `const c = document.querySelector('.nt-body .cm-content'), v = __ed(c).view, d = v.state.doc, was = d.toString(); v.dispatch({ selection: { anchor: d.line(d.lines - 1).to } }); __key('Enter', { ctrlKey: true }); if (__val('.nt-body .cm-content') !== was.replace('- [ ] book', '- [x] book')) throw new Error('ticked: ' + JSON.stringify(__val('.nt-body .cm-content'))); __key('Enter', { ctrlKey: true }); if (__val('.nt-body .cm-content') !== was) throw new Error('unticked: ' + JSON.stringify(__val('.nt-body .cm-content'))); __key('Escape'); return __until(() => !__S.notes.edit && !__S.notes.dirty)`,
+    undefined,
+    0,
+  ],
+  // C asks the title in place: a name files can't take, or one taken, is said; a good one makes the note, editing
+  [
+    'notes view new',
+    `const say = () => document.querySelector('.nt-ask-say.err')?.textContent; __key('c'); return __until(() => document.activeElement?.dataset.n === 'ask').then(() => { __type('[data-n="ask"]', 'a:b'); __key('Enter'); return __until(() => say()?.startsWith('no / ')); }).then(() => { __type('[data-n="ask"]', 'weekly'); __key('Enter'); return __until(() => say() === 'name taken.'); }).then(() => { __type('[data-n="ask"]', 'Ideas list'); __key('Enter'); return __until(() => __S.notes.open === 'work/Ideas list.md' && __S.notes.files['work/Ideas list.md'] === '' && __S.notes.edit && document.activeElement === document.querySelector('.nt-body .cm-content')); })`,
+    undefined,
+    0,
+  ],
+  // Esc on the title asked lets it go
+  [
+    'notes view new esc',
+    `__key('Escape'); __key('c'); return __until(() => document.activeElement?.dataset.n === 'ask').then(() => { __key('Escape'); return __until(() => !__S.notes.ask && __S.notes.open === 'work/Ideas list.md' && document.querySelector('.nt-h h1')?.textContent === 'Ideas list'); })`,
+    undefined,
+    0,
+  ],
+  // F2 renames: the links to it follow; Z puts back the name and the links
+  [
+    'notes view rename',
+    `__click('[data-note="people/Maya.md"]'); __key('F2'); return __until(() => document.activeElement?.dataset.n === 'ask' && document.activeElement.value === 'Maya').then(() => { __type('[data-n="ask"]', 'Maya Lee'); __key('Enter'); return __until(() => __S.notes.open === 'people/Maya Lee.md' && __toast() === 'renamed. 3 notes relinked. Z undo'); }).then(() => { const f = __S.notes.files; for (const p of ['Welcome.md', 'work/Plan Q1.md', 'work/Weekly.md']) if (!f[p].includes('[[Maya Lee]]') || f[p].includes('[[Maya]]')) throw new Error(p + ': ' + f[p]); __key('z'); return __until(() => __S.notes.open === 'people/Maya.md' && __S.notes.files['Welcome.md'].includes('[[Maya]]') && __S.notes.files['work/Weekly.md'] === 'talk to [[Maya]] about [[Plan Q1]].\\n' && !('people/Maya Lee.md' in __S.notes.files)); })`,
+    undefined,
+    0,
+  ],
+  // V moves the note to a folder picked; Z moves it back
+  [
+    'notes view move',
+    `__key('v'); return __until(() => document.querySelector('.cmd input')).then(() => { __type('.cmd input', 'work'); return __until(() => document.querySelector('.cmd li .t')?.textContent === 'work'); }).then(() => { __key('Enter'); return __until(() => __S.notes.open === 'work/Maya.md' && __toast() === 'moved to work. Z undo'); }).then(() => { __key('z'); return __until(() => __S.notes.open === 'people/Maya.md' && !('work/Maya.md' in __S.notes.files)); })`,
+    undefined,
+    0,
+  ],
+  // V to a folder not there makes it
+  [
+    'notes view move new folder',
+    `__key('v'); return __until(() => document.querySelector('.cmd input')).then(() => { __type('.cmd input', 'archive'); return __until(() => document.querySelector('.cmd li .t')?.textContent === 'New Folder: archive'); }).then(() => { __key('Enter'); return __until(() => __S.notes.open === 'archive/Maya.md' && document.querySelector('[data-dir="archive"]')); }).then(() => { __key('z'); return __until(() => __S.notes.open === 'people/Maya.md'); })`,
+    undefined,
+    0,
+  ],
+  // # puts it in the trash, the next note opens; Z brings it back
+  [
+    'notes view trash',
+    `__key('#'); return __until(() => __S.notes.files['.trash/Maya.md'] !== undefined && !('people/Maya.md' in __S.notes.files) && __S.notes.open === 'work/Ideas list.md' && __toast() === 'trashed. Z undo').then(() => { __key('z'); return __until(() => __S.notes.open === 'people/Maya.md' && !('.trash/Maya.md' in __S.notes.files)); })`,
+    undefined,
+    0,
+  ],
+  // a note in the trash reads, never edits; V moves it out
+  [
+    'notes view trash read only',
+    `__click('[data-dir=".trash"]'); return __until(() => document.querySelector('[data-note=".trash/Old.md"]')).then((r) => { r.click(); return __until(() => document.querySelector('.nt-said')?.textContent === 'in trash. read only. V moves out.'); }).then(() => { __key('Enter'); if (__S.notes.edit) throw new Error('edits in the trash'); __key('v'); return __until(() => document.querySelector('.cmd input')); }).then(() => { __type('.cmd input', 'ideas'); return __until(() => document.querySelector('.cmd li .t')?.textContent === 'ideas'); }).then(() => { __key('Enter'); return __until(() => __S.notes.open === 'ideas/Old.md' && document.querySelector('.nt-said')?.textContent === 'saved.'); })`,
+    undefined,
+    0,
+  ],
+  // / searches every note: hits best first, ↓ picks, Enter opens at the hit, Esc back to the list
+  [
+    'notes view search',
+    `__key('/'); return __until(() => document.activeElement?.dataset.n === 'find').then(() => { __type('[data-n="find"]', 'budget'); const hits = () => [...document.querySelectorAll('.nt-hit b')].map((b) => b.textContent).join('|'); return __until(() => hits() === 'Maya|Plan Q1').catch(() => { throw new Error('hits: ' + hits()); }); }).then(() => { __key('ArrowDown'); __key('Enter'); return __until(() => __S.notes.open === 'work/Plan Q1.md'); }).then(() => { __key('Escape'); return __until(() => !__S.notes.find && document.querySelector('[data-note="work/Plan Q1.md"]')); }).then(() => { __key('Enter'); const v = __ed(document.querySelector('.nt-body .cm-content')).view; return __until(() => __S.notes.edit && v.state.selection.main.head === v.state.doc.toString().indexOf('budget')); }).then(() => __key('Escape'))`,
+    undefined,
+    0,
+  ],
+  // Mod O, from mail: the notes by name; a name not there makes it in this folder
+  [
+    'notes view open note',
+    `__key('1'); return __until(() => __S.screen === 'list').then(() => { __key('o', { ctrlKey: true }); return __until(() => __S.screen === 'notes' && document.querySelector('.cmd input')); }).then(() => { __type('.cmd input', 'weekly'); return __until(() => document.querySelector('.cmd li .t')?.textContent === 'Weekly'); }).then(() => { __key('Enter'); return __until(() => __S.notes.open === 'work/Weekly.md'); }).then(() => { __key('o', { ctrlKey: true }); return __until(() => document.querySelector('.cmd input')); }).then(() => { __type('.cmd input', 'Brand new'); return __until(() => document.querySelector('.cmd li .t')?.textContent === 'New Note: Brand new'); }).then(() => { __key('Enter'); return __until(() => __S.notes.open === 'work/Brand new.md' && __S.notes.edit); })`,
+    undefined,
+    0,
+  ],
+  // [[ brings notes by name under the caret; Enter writes the link
+  [
+    'notes view suggest',
+    `__typeAt('.nt-body .cm-content', 'see [[pla'); return __until(() => [...document.querySelectorAll('.nt-sg .sg b')].map((b) => b.textContent).join('|') === 'Plan Q1').then(() => { __key('Enter'); return __until(() => __val('.nt-body .cm-content') === 'see [[Plan Q1]]' && !__S.sugg); }).then(() => { const v = __ed(document.querySelector('.nt-body .cm-content')).view; if (v.state.selection.main.head !== v.state.doc.length) throw new Error('caret at ' + v.state.selection.main.head); })`,
+    undefined,
+    0,
+  ],
+  // a link to a note not made yet makes it, here; one with a folder is refused
+  [
+    'notes view unmade link',
+    `__typeAt('.nt-body .cm-content', ' [[Someday Soon]] [[nowhere/X]]'); __key('Escape'); __key('Tab'); __key('Tab'); __key('Enter'); return __until(() => __S.notes.open === 'work/Someday Soon.md' && __S.notes.edit).then(() => { __key('Escape'); __key('ArrowLeft', { altKey: true }); if (__S.notes.open !== 'work/Brand new.md') throw new Error('back: ' + __S.notes.open); __key('Tab', { shiftKey: true }); __key('Enter'); return __until(() => __toast() === 'no note there. only a name makes one.' && __S.notes.open === 'work/Brand new.md' && !('nowhere/X.md' in __S.notes.files)); })`,
+    undefined,
+    0,
+  ],
+  // New Folder from the palette
+  [
+    'notes view new folder',
+    `__key('k', { ctrlKey: true }); return __until(() => document.querySelector('.cmd input')).then(() => { __type('.cmd input', 'new folder'); return __until(() => document.querySelector('.cmd li .t')?.textContent === 'New Folder'); }).then(() => { __key('Enter'); return __until(() => document.querySelector('.cmd input') && !document.querySelector('.cmd li')); }).then(() => { __type('.cmd input', 'projects'); return __until(() => document.querySelector('.cmd li .t')?.textContent === 'New Folder: projects'); }).then(() => { __key('Enter'); return __until(() => document.querySelector('[data-dir="projects"]') && __toast() === 'folder made.'); })`,
+    undefined,
+    0,
+  ],
+  // a note too big reads as too big, never edits
+  [
+    'notes view big',
+    `__notes.outside.put('Big.md', null); return __until(() => document.querySelector('[data-note="Big.md"]')).then((r) => { r.click(); return __until(() => document.querySelector('.nt-big')?.textContent === 'too big. open in another app.'); }).then(() => { __key('Enter'); if (__S.notes.edit) throw new Error('edits a big note'); })`,
+    undefined,
+    0,
+  ],
+  // in the box, Tab stays in it
+  [
+    'notes view tab in box',
+    `__click('[data-note="Welcome.md"]'); __key('Enter'); const c = () => document.querySelector('.nt-body .cm-content'); return __until(() => document.activeElement === c()).then(() => { const e = new KeyboardEvent('keydown', { key: 'Tab', bubbles: true, cancelable: true }); c().dispatchEvent(e); if (!e.defaultPrevented) throw new Error('Tab left the box'); if (!__S.notes.edit || document.activeElement !== c()) throw new Error('not editing'); __key('Escape'); })`,
     undefined,
     0,
   ],

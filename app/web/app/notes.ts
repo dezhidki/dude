@@ -12,6 +12,7 @@ import { errText } from '../errors.ts';
 import { dirOf, inTrash, type Link, linksIn, resolve, titleOf } from '../notelinks.ts';
 import { leaveMail } from './calendar.ts';
 import { change, DESKTOP, LS, type NotesState, S, toast } from './core.ts';
+import { closeSugg } from './people.ts';
 
 /** the folder's calls: main's, or the demo's */
 export const N: Notes = window.notes ?? DemoNotes;
@@ -39,6 +40,11 @@ export const nm = {
   goneTimer: undefined as ReturnType<typeof setTimeout> | undefined,
   /** each note's links, kept while its text is the same */
   links: new Map<string, { text: string; links: Link[] }>(),
+  /** the notes followed, for Alt ← and Alt → */
+  back: [] as string[],
+  fwd: [] as string[],
+  /** the folder as read at the first 4 */
+  ready: null as Promise<void> | null,
 };
 
 const SAVE_MS = 600;
@@ -212,7 +218,7 @@ export function goNotes() {
   leaveMail();
   S.screen = 'notes';
   if (!S.notes) {
-    void take(N.open());
+    nm.ready ??= take(N.open());
   }
 }
 
@@ -231,8 +237,8 @@ export const useHomeNotes = () => switchTo(() => N.useHome());
 /** a folder from main's dialog */
 export const pickNotes = () => switchTo(() => N.pick());
 
-/** the note at path opens for reading (null: none); the one open before saves first */
-export function openNote(path: string | null) {
+/** the note at path opens for reading (null: none), at a place in its text if given; the one open before saves first */
+export function openNote(path: string | null, at?: number) {
   const n = S.notes;
   if (!n || (path !== null && !(path in n.files))) {
     return;
@@ -244,6 +250,10 @@ export function openNote(path: string | null) {
     nm.text = nm.base ?? '';
     nm.ed?.reset(nm.text);
     LS.cache('notes:last', path);
+  }
+  if (path && at !== undefined) {
+    nm.carets.set(path, at);
+    nm.ed?.view.dispatch({ selection: { anchor: Math.min(at, nm.text.length) }, scrollIntoView: true });
   }
   n.edit = false;
   n.pick = -1;
@@ -270,7 +280,19 @@ export function stopEdit() {
     nm.carets.set(n.open, nm.ed.caret());
   }
   n.edit = false;
+  if (S.sugg?.el === nm.ed?.view.contentDOM) {
+    closeSugg();
+  }
   saveNote();
+}
+
+/** every save answered: a move or a trash goes after them */
+export function settled(): Promise<void> {
+  saveNote();
+  return new Promise((ok) => {
+    const look = () => (nm.flying || nm.waiting.size ? setTimeout(look, 20) : ok());
+    look();
+  });
 }
 
 /** the open note typed in (its editor's own edits only) */
@@ -462,12 +484,14 @@ export function applyDiff(d: NotesDiff, outside: boolean) {
   }
 }
 
-/** the open note renamed or moved elsewhere: it follows, caret and all */
-function follow(to: string) {
+/** the open note renamed or moved (here or elsewhere): it follows, caret and all */
+export function follow(to: string) {
   const n = S.notes as NotesState,
     from = n.open as string;
   n.open = to;
   nm.followed = from;
+  nm.back = nm.back.map((p) => (p === from ? to : p));
+  nm.fwd = nm.fwd.map((p) => (p === from ? to : p));
   const w = nm.waiting.get(from);
   if (w) {
     nm.waiting.delete(from);

@@ -649,7 +649,7 @@ const freeName = (p: string) => {
   return r;
 };
 export const DemoNotes: Notes & {
-  outside: { put(p: string, t: string): void; drop(p: string): void; move(a: string, b: string): void };
+  outside: { put(p: string, t: string | null): void; drop(p: string): void; move(a: string, b: string): void };
 } = {
   async open() {
     return folderOf();

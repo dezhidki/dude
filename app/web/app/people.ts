@@ -248,6 +248,17 @@ export function takeSugg(i?: number, go = true) {
   if (!p) {
     return;
   }
+  const ed = edOf(sg.el);
+  if ('insert' in p && ed) {
+    closeSugg(); // a note's [[ (noteacts.ts noteSuggest)
+    const at = sg.start + p.insert.length;
+    ed.view.dispatch({
+      changes: { from: sg.start, to: sg.end, insert: p.insert },
+      selection: { anchor: at },
+      userEvent: 'input.complete',
+    });
+    return;
+  }
   if ('insert' in p) {
     const el = sg.el as HTMLInputElement,
       v = el.value;

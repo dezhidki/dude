@@ -1,13 +1,29 @@
-// The notes screen: the folder's notes in a list on the left, the open note on the right (the writing box, read only
-// till Enter), and the notes that link to it below. Its logic is notes.ts.
+// The notes screen: the folder's notes in a list on the left (or the search's hits), the open note on the right (the
+// writing box, read only till Enter), and the notes that link to it below. Its logic is notes.ts and noteacts.ts.
 
-import { Compartment, EditorState } from '@codemirror/state';
-import { EditorView } from '@codemirror/view';
-import { createEffect, For, onCleanup, Show, untrack } from 'solid-js';
-import { mountEditor, setup } from '../editor.ts';
-import { inTrash, titleOf } from '../notelinks.ts';
+import { Compartment, EditorState, Prec, StateEffect, StateField } from '@codemirror/state';
+import { Decoration, type DecorationSet, EditorView, ViewPlugin, type ViewUpdate } from '@codemirror/view';
+import { createEffect, For, onSettled, Show, untrack } from 'solid-js';
+import { type Ed, mountEditor, setup } from '../editor.ts';
+import { inTrash, linksIn, titleOf } from '../notelinks.ts';
+import { tip } from './commands.ts';
+import { held, Sugg } from './composer.tsx';
 import { change, on, S } from './core.ts';
-import { caretOf, edited, foldDir, linkedFrom, nm, noteRows, openNote, pickNotes, useHomeNotes } from './notes.ts';
+import { press } from './events.ts';
+import { ic } from './icons.tsx';
+import { followLink, hits, noteSuggest, openHit, picks } from './noteacts.ts';
+import {
+  caretOf,
+  edited,
+  foldDir,
+  linkedFrom,
+  nm,
+  noteRows,
+  openNote,
+  pickNotes,
+  startEdit,
+  useHomeNotes,
+} from './notes.ts';
 
 export function NotesPage() {
   return (
@@ -43,38 +59,103 @@ function NoteList() {
         <span class="nt-dir" title={S.notes?.dir ?? ''}>
           {S.notes?.dir}
         </span>
+        <span class="grow" />
+        <button
+          class="ibtn"
+          data-a="new-note"
+          onClick={press('create-note')}
+          title={tip('create-note')}
+          aria-label={tip('create-note')}
+        >
+          +
+        </button>
       </header>
-      <div class="nt-list">
-        <For each={noteRows()} fallback={<p class="nt-quiet nt-none">no notes yet.</p>}>
-          {(r) =>
-            r.dir ? (
-              <button
-                class="nt-row nt-fold"
-                style={{ '--d': r.depth }}
-                data-dir={r.path}
-                aria-expanded={S.notes?.folded.includes(r.path) ? 'false' : 'true'}
-                onClick={on(() => foldDir(r.path))}
-              >
-                <span class="nt-tw" aria-hidden="true">
-                  {S.notes?.folded.includes(r.path) ? '▸' : '▾'}
-                </span>
-                {r.name}
-              </button>
-            ) : (
-              <div
-                class={['nt-row', { on: S.notes?.open === r.path }]}
-                style={{ '--d': r.depth }}
-                data-note={r.path}
-                aria-current={S.notes?.open === r.path ? 'true' : undefined}
-                onClick={on(() => openNote(r.path))}
-              >
-                {titleOf(r.path)}
-              </div>
-            )
+      {S.notes?.find ? <Find /> : <Rows />}
+    </aside>
+  );
+}
+
+function Rows() {
+  return (
+    <div class="nt-list">
+      <For each={noteRows()} fallback={<p class="nt-quiet nt-none">no notes yet. C makes one.</p>}>
+        {(r) =>
+          r.dir ? (
+            <button
+              class="nt-row nt-fold"
+              style={{ '--d': r.depth }}
+              data-dir={r.path}
+              aria-expanded={S.notes?.folded.includes(r.path) ? 'false' : 'true'}
+              onClick={on(() => foldDir(r.path))}
+            >
+              <span class="nt-tw" aria-hidden="true">
+                {S.notes?.folded.includes(r.path) ? '▸' : '▾'}
+              </span>
+              {r.name}
+            </button>
+          ) : (
+            <div
+              class={['nt-row', { on: S.notes?.open === r.path }]}
+              style={{ '--d': r.depth }}
+              data-note={r.path}
+              aria-current={S.notes?.open === r.path ? 'true' : undefined}
+              onClick={on(() => openNote(r.path))}
+            >
+              {titleOf(r.path)}
+            </div>
+          )
+        }
+      </For>
+    </div>
+  );
+}
+
+// the search over all notes, in place of the list: its words, and its hits best first
+function Find() {
+  const q = () => S.notes?.find?.q ?? '';
+  let el: HTMLInputElement | undefined;
+  onSettled(() => el?.focus());
+  return (
+    <div class="nt-find">
+      <input
+        ref={el}
+        class="nt-q"
+        data-n="find"
+        placeholder="words. all must be in."
+        aria-label="Search Notes"
+        role="combobox"
+        aria-expanded="true"
+        aria-controls="nt-hits"
+        aria-activedescendant={hits().length ? `nt-hit-${S.notes?.find?.i ?? 0}` : undefined}
+        value={q()}
+        onInput={on((e: InputEvent) => {
+          const f = S.notes?.find;
+          if (f) {
+            f.q = (e.currentTarget as HTMLInputElement).value;
+            f.i = 0;
           }
+        })}
+      />
+      <div class="nt-list" role="listbox" id="nt-hits" aria-label="Hits">
+        <For each={hits()} fallback={<p class="nt-quiet nt-none">{q().trim() ? 'nothing.' : 'Esc back to list.'}</p>}>
+          {(h, i) => (
+            // biome-ignore lint/a11y/useFocusableInteractive: focus stays in the field; ↑ ↓ move the choice
+            <div
+              class={['nt-hit', { on: i() === S.notes?.find?.i }]}
+              id={`nt-hit-${i()}`}
+              data-hit={h.path}
+              role="option"
+              aria-selected={i() === S.notes?.find?.i ? 'true' : 'false'}
+              onMouseDown={(e) => e.preventDefault()}
+              onClick={on(() => openHit(i()))}
+            >
+              <b>{titleOf(h.path)}</b>
+              <span>{h.line}</span>
+            </div>
+          )}
         </For>
       </div>
-    </aside>
+    </div>
   );
 }
 
@@ -88,7 +169,7 @@ function said(): string {
     return 'gone elsewhere. type to keep it.';
   }
   if (inTrash(n.open)) {
-    return 'in trash. read only.';
+    return 'in trash. read only. V moves out.';
   }
   return n.dirty || n.files[n.open] === null ? '' : 'saved.';
 }
@@ -98,36 +179,92 @@ function OpenNote() {
   const big = () => open() !== null && S.notes?.files[open() as string] === null;
   return (
     <section class="nt-note" aria-label="Note">
-      {open() === null ? (
-        <p class="nt-quiet nt-none">no note open.</p>
-      ) : (
-        <>
-          <header class="nt-h">
-            <h1>{titleOf(open() as string)}</h1>
+      <Show
+        when={open() !== null || !!S.notes?.ask}
+        fallback={<p class="nt-quiet nt-none">no note open. C makes one.</p>}
+      >
+        <header class="nt-h">
+          <Show when={S.notes?.ask} fallback={<h1>{titleOf(open() ?? '')}</h1>}>
+            <Ask />
+          </Show>
+          <Show when={!S.notes?.ask}>
             <span class="grow" />
             <span class={['nt-said', { gone: !!S.notes?.gone }]} role="status">
               {said()}
             </span>
-          </header>
+            <Show when={open() !== null && !inTrash(open() as string)}>
+              <button
+                class="ibtn"
+                data-a="trash-note"
+                onClick={press('trash-note')}
+                title={tip('trash-note')}
+                aria-label={tip('trash-note')}
+              >
+                <ic.trash />
+              </button>
+            </Show>
+          </Show>
+        </header>
+        <Show when={open() !== null && S.notes?.ask?.kind !== 'new'}>
           <Show when={!big()} fallback={<p class="nt-quiet nt-big">too big. open in another app.</p>}>
             <NoteEditor />
           </Show>
           <LinkedFrom />
-        </>
-      )}
+        </Show>
+      </Show>
     </section>
+  );
+}
+
+// the title asked in place (C, F2): Enter takes it, Esc lets it go (events.ts NOTES_ASK)
+function Ask() {
+  const a = () => S.notes?.ask;
+  let el: HTMLInputElement | undefined;
+  onSettled(() => {
+    el?.focus();
+    el?.select();
+  });
+  return (
+    <div class="nt-ask">
+      <input
+        ref={el}
+        class="nt-title"
+        data-n="ask"
+        aria-label={a()?.kind === 'new' ? 'New Note' : 'Rename Note'}
+        aria-describedby="nt-ask-say"
+        placeholder="name."
+        value={a()?.text ?? ''}
+        onInput={on((e: InputEvent) => {
+          const x = S.notes?.ask;
+          if (x) {
+            x.text = (e.currentTarget as HTMLInputElement).value;
+            x.err = '';
+          }
+        })}
+      />
+      <span id="nt-ask-say" class={['nt-ask-say', { err: !!a()?.err }]} role="status">
+        {a()?.err ||
+          (a()?.kind === 'new'
+            ? `new note in ${a()?.dir || S.notes?.dir}. Enter makes it. Esc no.`
+            : 'new name. links follow. Enter takes it. Esc no.')}
+      </span>
+    </div>
   );
 }
 
 function LinkedFrom() {
   const from = () => (S.notes?.open ? linkedFrom(S.notes.open) : []);
+  const picked = () => {
+    const x = picks()[S.notes?.pick ?? -1];
+    return x && 'from' in x ? x.from : null;
+  };
   return (
     <Show when={from().length}>
       <footer class="nt-from">
         <span class="nt-quiet">linked from:</span>
         <For each={from()}>
           {(p) => (
-            <button class="nt-back" data-from={p} onClick={on(() => openNote(p))}>
+            <button class={['nt-back', { on: picked() === p }]} data-from={p} onClick={on(() => openNote(p))}>
               {titleOf(p)}
             </button>
           )}
@@ -136,6 +273,67 @@ function LinkedFrom() {
     </Show>
   );
 }
+
+// [[…]] in the box: drawn as links; the one Tab picked, outlined
+const WL = Decoration.mark({ class: 'cm-wl' }),
+  PICK = Decoration.mark({ class: 'cm-wl-on' });
+const pickFx = StateEffect.define<{ from: number; to: number } | null>();
+const picked = StateField.define<DecorationSet>({
+  create: () => Decoration.none,
+  update(set, tr) {
+    let out = set.map(tr.changes);
+    for (const e of tr.effects) {
+      if (e.is(pickFx)) {
+        out = e.value ? Decoration.set([PICK.range(e.value.from, e.value.to)]) : Decoration.none;
+      }
+    }
+    return out;
+  },
+  provide: (f) => EditorView.decorations.from(f),
+});
+const wikiLinks = ViewPlugin.fromClass(
+  class {
+    decorations: DecorationSet;
+    constructor(v: EditorView) {
+      this.decorations = this.links(v);
+    }
+    update(u: ViewUpdate) {
+      if (u.docChanged) {
+        this.decorations = this.links(u.view);
+      }
+    }
+    // ponytail: the whole note read at each change; a note near the 5 MB limit would want the lines on screen only
+    links(v: EditorView) {
+      const l = linksIn(v.state.doc.toString()).filter((x) => x.target && !x.md);
+      return Decoration.set(l.map((x) => WL.range(x.from, x.to)));
+    }
+  },
+  { decorations: (p) => p.decorations },
+);
+
+// reading: a click on a link follows it, a click elsewhere edits there (a drag selects, to copy)
+const readClick = EditorView.domEventHandlers({
+  click: (e, v) => {
+    const p = S.notes?.open;
+    if (!p || S.notes?.edit || !v.state.selection.main.empty) {
+      return false;
+    }
+    const at = v.posAtCoords(e);
+    if (at === null) {
+      return false;
+    }
+    const l = linksIn(nm.text).find((x) => x.from <= at && at < x.to);
+    change(() => {
+      if (l) {
+        followLink(l);
+      } else {
+        nm.carets.set(p, at);
+        startEdit();
+      }
+    });
+    return true;
+  },
+});
 
 // the open note's writing box: one for the screen, its text swapped as notes open (notes.ts openNote); read only till
 // Enter (editable), and typing in it goes to notes.ts edited
@@ -153,34 +351,82 @@ function NoteEditor() {
       const p = untrack(() => S.notes?.open);
       if (edit && p) {
         ed.focus(caretOf(p));
-      } else if (ed.view.hasFocus) {
+      } else if (document.activeElement === ed.view.contentDOM) {
         ed.view.contentDOM.blur();
       }
     },
   );
-  onCleanup(() => {
-    nm.ed?.destroy();
-    nm.ed = undefined;
+  // the link Tab picked: outlined, and in view
+  createEffect(
+    () => S.notes?.pick ?? -1,
+    (i) => {
+      const x = untrack(picks)[i],
+        l = x && 'link' in x ? x.link : null;
+      nm.ed?.view.dispatch({
+        effects: [pickFx.of(l), ...(l ? [EditorView.scrollIntoView(l.from, { y: 'center' })] : [])],
+      });
+    },
+  );
+  // the [[ suggestions, under the caret
+  const at = () => {
+    const sg = S.sugg,
+      v = nm.ed?.view;
+    if (!sg || !v || sg.el !== v.contentDOM) {
+      return null;
+    }
+    const c = v.coordsAtPos(sg.start),
+      box = v.dom.closest('.nt-note')?.getBoundingClientRect();
+    return c && box ? { left: `${c.left - box.left}px`, top: `${c.bottom - box.top}px` } : null;
+  };
+  let mine: Ed | undefined;
+  onSettled(() => () => {
+    mine?.destroy();
+    if (nm.ed === mine) {
+      nm.ed = undefined;
+    }
   });
   return (
-    <div
-      class="nt-body editor"
-      ref={(el) => {
-        const ed = mountEditor(el, {
-          doc: nm.text,
-          attrs: { 'data-n': 'text', 'aria-label': 'Note text', 'aria-multiline': 'true' },
-          onChange: (t) => change(() => edited(t)),
-          extensions: [setup, mode.of(can(untrack(() => !!S.notes?.edit)))],
-        });
-        // another note's text: a fresh state (its own undo), editable as the screen says now
-        nm.ed = {
-          ...ed,
-          reset: (t) => {
-            ed.reset(t);
-            ed.view.dispatch({ effects: mode.reconfigure(can(untrack(() => !!S.notes?.edit))) });
-          },
-        };
-      }}
-    />
+    <>
+      <div
+        class="nt-body editor"
+        ref={(el) => {
+          const ed = mountEditor(el, {
+            doc: nm.text,
+            attrs: { 'data-n': 'text', 'data-a': 'note', 'aria-label': 'Note text' },
+            onChange: (t) => change(() => edited(t)),
+            extensions: [
+              Prec.highest(EditorView.domEventHandlers({ keydown: held })),
+              setup,
+              mode.of(can(untrack(() => !!S.notes?.edit))),
+              wikiLinks,
+              picked,
+              readClick,
+              EditorView.updateListener.of((u) => {
+                // typed, or the caret moved: what follows a [[ (untracked: the focus effect's dispatch lands here)
+                if ((u.docChanged || u.selectionSet) && untrack(() => !!S.notes?.edit)) {
+                  untrack(() => noteSuggest(u.view, u.docChanged));
+                }
+              }),
+            ],
+          });
+          // another note's text: a fresh state (its own undo), editable as the screen says now
+          mine = {
+            ...ed,
+            reset: (t) => {
+              ed.reset(t);
+              ed.view.dispatch({ effects: mode.reconfigure(can(untrack(() => !!S.notes?.edit))) });
+            },
+          };
+          nm.ed = mine;
+        }}
+      />
+      <Show when={at()}>
+        {(p) => (
+          <div class="nt-sg" style={p()}>
+            <Sugg field="note" />
+          </div>
+        )}
+      </Show>
+    </>
   );
 }

@@ -1,0 +1,510 @@
+// What the notes screen's keys and commands do (notes.ts holds the folder, the open note and its saves): stepping
+// through the list and the links, following a link, the title asked in place, rename, move and trash (each put back
+// by Z), the search, the [[ suggestions and ticking a box.
+
+import type { EditorView } from '@codemirror/view';
+import type { NotesDiff } from '../api.ts';
+import { diff } from '../editor.ts';
+import {
+  dirOf,
+  findNotes,
+  type Hit,
+  inTrash,
+  type Link,
+  linksIn,
+  linkTo,
+  relink,
+  resolve,
+  titleError,
+  titleOf,
+} from '../notelinks.ts';
+import type { Row } from './commands/command.ts';
+import { change, fold, M, S, toast } from './core.ts';
+import { openCmd } from './layer.tsx';
+import {
+  applyDiff,
+  foldDir,
+  follow,
+  goNotes,
+  linkedFrom,
+  N,
+  nm,
+  noteErr,
+  noteRows,
+  openNote,
+  paths,
+  settled,
+  startEdit,
+} from './notes.ts';
+import { closeSugg } from './people.ts';
+
+/** a path in dir (the top: '') */
+const inDir = (dir: string, name: string) => (dir ? `${dir}/${name}.md` : `${name}.md`);
+/** where a new note goes from the open one: its folder (from the trash, the top) */
+const here = () => {
+  const p = S.notes?.open;
+  return p && !inTrash(p) ? dirOf(p) : '';
+};
+const taken = (path: string) => paths().some((p) => p.toLowerCase() === path.toLowerCase());
+
+// ---------- the list ----------
+
+/** the notes in the list's order (a folded folder's left out) */
+const listed = () => noteRows().flatMap((r) => (r.dir ? [] : [r.path]));
+
+/** J / K: the next or previous note in the list */
+export function stepNote(d: 1 | -1) {
+  const l = listed(),
+    i = S.notes?.open ? l.indexOf(S.notes.open) : -1,
+    to = l[i < 0 ? (d > 0 ? 0 : l.length - 1) : i + d];
+  if (to) {
+    openNote(to);
+  }
+}
+
+/** ← / →: the open note's folder folded, or unfolded */
+export function foldHere(on: boolean) {
+  const p = S.notes?.open;
+  if (p?.includes('/')) {
+    foldDir(inTrash(p) ? '.trash' : dirOf(p), on);
+  }
+}
+
+/** ↓ / ↑: the note scrolled */
+export const scrollNote = (d: 1 | -1) => document.querySelector('.nt-body')?.scrollBy({ top: d * 72 });
+
+// ---------- links ----------
+
+/** what Tab steps through: the open note's links, then the notes linked from */
+export function picks(): ({ link: Link } | { from: string })[] {
+  const p = S.notes?.open;
+  return p ? [...linksIn(nm.text).map((link) => ({ link })), ...linkedFrom(p).map((from) => ({ from }))] : [];
+}
+
+/** Tab / Shift Tab: the next or previous link picked */
+export function stepLink(d: 1 | -1) {
+  const n = S.notes,
+    all = picks().length;
+  if (n && all) {
+    n.pick = n.pick < 0 ? (d > 0 ? 0 : all - 1) : (n.pick + d + all) % all;
+  }
+}
+
+/** Enter on the link picked: followed */
+export function followPick() {
+  const x = picks()[S.notes?.pick ?? -1];
+  if (x && 'link' in x) {
+    followLink(x.link);
+  } else if (x) {
+    goTo(x.from);
+  }
+}
+
+/** Alt Enter: the link at the caret followed */
+export function followAtCaret() {
+  const at = nm.ed?.caret() ?? -1;
+  const l = linksIn(nm.text).find((x) => x.from <= at && at <= x.to);
+  if (l) {
+    followLink(l);
+  }
+}
+
+/** a link followed: the note it reaches opens (Alt ← comes back); a web address opens in the browser. A note not made
+ * yet is made in this note's folder, when the link's name can be a title */
+export function followLink(l: Link) {
+  const n = S.notes;
+  if (!n?.open) {
+    return;
+  }
+  if (l.url) {
+    window.open(l.url, '_blank', 'noopener');
+    return;
+  }
+  const to = resolve(l, n.open, paths());
+  if (to) {
+    return goTo(to);
+  }
+  const name = l.target ?? '',
+    err = name.includes('/') ? 'no note there. only a name makes one.' : titleError(name);
+  if (err) {
+    return toast(err);
+  }
+  void makeNote(inDir(here(), name));
+}
+
+/** the note at to opens (at a place in its text, if given); the one open now is the way back */
+export function goTo(to: string, at?: number) {
+  const from = S.notes?.open;
+  if (from && from !== to) {
+    nm.back.push(from);
+    nm.fwd = [];
+  }
+  openNote(to, at);
+}
+
+/** Alt ← / Alt →: back or on through the notes followed (one gone since is passed over) */
+export function history(d: 1 | -1) {
+  const n = S.notes,
+    from = d < 0 ? nm.back : nm.fwd,
+    to = d < 0 ? nm.fwd : nm.back;
+  while (n && from.length) {
+    const p = from.pop() as string;
+    if (p in n.files) {
+      if (n.open) {
+        to.push(n.open);
+      }
+      return openNote(p);
+    }
+  }
+}
+
+// ---------- making, renaming, moving, trashing ----------
+
+/** a new empty note at path (or the next free name), open and editing */
+async function makeNote(path: string) {
+  let d: NotesDiff;
+  try {
+    d = await N.create(path, '');
+  } catch (e) {
+    return toast(`note fail: ${noteErr(e)}`);
+  }
+  change(() => {
+    applyDiff(d, false);
+    goTo(d.files[0].path);
+    startEdit();
+  });
+}
+
+/** C / F2: the title asked in place (in this folder, or the open note's) */
+export function askTitle(kind: 'new' | 'rename') {
+  const n = S.notes;
+  if (!n?.dir || (kind === 'rename' && (!n.open || inTrash(n.open)))) {
+    return;
+  }
+  n.ask = {
+    kind,
+    dir: kind === 'new' ? here() : dirOf(n.open as string),
+    text: kind === 'new' ? '' : titleOf(n.open as string),
+    err: '',
+  };
+}
+
+/** Enter on the title asked: the note made, or renamed; a title files or links can't take is said under it */
+export function takeTitle() {
+  const n = S.notes,
+    a = n?.ask;
+  if (!n || !a) {
+    return;
+  }
+  const t = a.text.trim(),
+    path = inDir(a.dir, t),
+    same = a.kind === 'rename' && path.toLowerCase() === n.open?.toLowerCase(); // another case of its own name
+  a.err = titleError(t) ?? (!same && taken(path) ? 'name taken.' : '');
+  if (a.err) {
+    return;
+  }
+  n.ask = null;
+  if (a.kind === 'new') {
+    void makeNote(path);
+  } else if (n.open && path !== n.open) {
+    void relocate(n.open, path, 'renamed.');
+  }
+}
+
+/** the links in other notes that reached from put right to reach to (was and now: the paths before and after); only
+ * in notes given, if any. The notes changed, by path */
+async function relinkAll(was: string[], from: string, to: string, only?: string[]): Promise<string[]> {
+  const files = S.notes?.files ?? {},
+    now = paths(),
+    writes: Promise<NotesDiff>[] = [],
+    changed: string[] = [];
+  for (const p of only ?? now) {
+    const t = files[p];
+    if (p === to || inTrash(p) || t == null) {
+      continue;
+    }
+    if (p === S.notes?.open) {
+      // its text may not be saved yet: put right in the box, it saves as typing does
+      const fresh = relink(nm.text, p, was, now, from, to);
+      if (fresh !== nm.text && nm.ed) {
+        changed.push(p);
+        nm.ed.view.dispatch({ changes: diff(nm.text, fresh) });
+      }
+      continue;
+    }
+    const fresh = relink(t, p, was, now, from, to);
+    if (fresh !== t) {
+      changed.push(p);
+      writes.push(N.write(p, fresh, t));
+    }
+  }
+  const done = await Promise.allSettled(writes);
+  change(() => {
+    for (const r of done) {
+      if (r.status === 'fulfilled') {
+        applyDiff(r.value, false);
+        if (r.value.files.length > 1) {
+          toast(`${titleOf(r.value.files[1].path)} changed elsewhere too. other copy kept.`, 6000);
+        }
+      }
+    }
+  });
+  const failed = done.find((r) => r.status === 'rejected');
+  if (failed) {
+    toast(`links fail: ${noteErr((failed as PromiseRejectedResult).reason)}`, 7000);
+  }
+  return changed;
+}
+
+/** the open note renamed or moved (from may be in the trash), the links to it put right; Z puts both back, the links
+ * by rewriting them, so an edit made since stays */
+async function relocate(from: string, to: string, said: string) {
+  await settled();
+  const was = paths();
+  let d: NotesDiff;
+  try {
+    d = await N.move(from, to);
+  } catch (e) {
+    return toast(noteErr(e) === 'name taken.' ? 'name taken there.' : `move fail: ${noteErr(e)}`);
+  }
+  change(() => {
+    applyDiff(d, false);
+    if (S.notes?.open === from) {
+      follow(to);
+    }
+  });
+  const changed = await relinkAll(was, from, to);
+  M.undo.push({
+    note: async () => {
+      await settled();
+      const now = paths();
+      let back: NotesDiff;
+      try {
+        back = await N.move(to, from);
+      } catch (e) {
+        return toast(`undo fail: ${noteErr(e)}`);
+      }
+      change(() => {
+        applyDiff(back, false);
+        if (S.notes?.open === to) {
+          follow(from);
+        }
+      });
+      await relinkAll(now, to, from, changed);
+      toast('undone.');
+    },
+  });
+  const n = changed.length;
+  toast([`${said}${n ? ` ${n} note${n > 1 ? 's' : ''} relinked.` : ''} `, 'Z', ' undo']);
+}
+
+/** V's choice: the open note moved into dir (out of the trash too) */
+function moveTo(dir: string) {
+  const p = S.notes?.open;
+  if (!p) {
+    return;
+  }
+  const to = inDir(dir, titleOf(p));
+  if (to !== p) {
+    void relocate(p, to, `moved to ${dir || S.notes?.dir}.`);
+  }
+}
+
+/** #: the open note into the trash folder; the next in the list opens. Z brings it back */
+export async function trashNote() {
+  const p = S.notes?.open;
+  if (!p || inTrash(p)) {
+    return;
+  }
+  const l = listed(),
+    i = l.indexOf(p),
+    next = l[i + 1] ?? l[i - 1] ?? null;
+  await settled();
+  let d: NotesDiff;
+  try {
+    d = await N.trash(p);
+  } catch (e) {
+    return toast(`trash fail: ${noteErr(e)}`);
+  }
+  const bin = d.files[0].path;
+  change(() => {
+    applyDiff(d, false);
+    if (S.notes?.open === p) {
+      openNote(next !== p && next && next in (S.notes?.files ?? {}) ? next : null);
+    }
+  });
+  M.undo.push({
+    note: async () => {
+      let back: NotesDiff;
+      try {
+        back = await N.move(bin, p);
+      } catch (e) {
+        return toast(`undo fail: ${noteErr(e)}`);
+      }
+      change(() => {
+        applyDiff(back, false);
+        goTo(p);
+      });
+      toast('undone.');
+    },
+  });
+  toast(['trashed. ', 'Z', ' undo']);
+}
+
+/** New Folder's choice: a folder, from the top (a / makes one in another) */
+async function makeFolder(q: string) {
+  const path = q.trim().replace(/^\/+|\/+$/g, ''),
+    err = path.split('/').map(titleError).find(Boolean);
+  if (err) {
+    return toast(err);
+  }
+  try {
+    const d = await N.mkdir(path);
+    change(() => applyDiff(d, false));
+    toast('folder made.');
+  } catch (e) {
+    toast(`folder fail: ${noteErr(e)}`);
+  }
+}
+
+// ---------- the palette's pickers (palette.ts) ----------
+
+const match = (q: string, ...s: string[]) => !q || s.some((x) => fold(x).includes(fold(q)));
+
+/** Mod O: the notes by name; Enter on a name not there makes it in this folder */
+export function noteRowsFor(q: string): Row[] {
+  const t = q.trim(),
+    rows = paths()
+      .filter((p) => !inTrash(p) && match(t, titleOf(p), p))
+      .sort((a, b) => titleOf(a).localeCompare(titleOf(b), undefined, { sensitivity: 'base', numeric: true }))
+      .map((p): Row => ({ t: titleOf(p), lbl: dirOf(p), run: () => goTo(p) }));
+  if (t && !paths().some((p) => !inTrash(p) && titleOf(p).toLowerCase() === t.toLowerCase())) {
+    rows.push({
+      t: `New Note: ${t}`,
+      lbl: here(),
+      run: () => {
+        const err = titleError(t);
+        return err ? toast(err) : makeNote(inDir(here(), t));
+      },
+    });
+  }
+  return rows;
+}
+
+/** V: the folders to move the open note into, the top first; a new one as typed */
+export function folderRowsFor(q: string): Row[] {
+  const n = S.notes;
+  const dirs = [
+    ...new Set([...(n?.dirs ?? []), ...noteRows().flatMap((r) => (r.dir && r.path !== '.trash' ? [r.path] : []))]),
+  ].sort();
+  const rows: Row[] = ['', ...dirs]
+    .filter((d) => match(q, d || (n?.dir ?? '')))
+    .map((d) => ({ t: d || (n?.dir ?? ''), lbl: d ? '' : 'top', run: () => moveTo(d) }));
+  const t = q.trim();
+  if (t && !dirs.includes(t)) {
+    rows.push({
+      t: `New Folder: ${t}`,
+      run: () => {
+        void makeFolder(t).then(() => change(() => moveTo(t)));
+      },
+    });
+  }
+  return rows;
+}
+
+/** New Folder: the name typed */
+export const newFolderRows = (q: string): Row[] =>
+  q.trim() ? [{ t: `New Folder: ${q.trim()}`, run: () => void makeFolder(q) }] : [];
+
+/** Mod O, from any screen: to the notes, then the notes by name */
+export async function jumpNote() {
+  goNotes();
+  await nm.ready;
+  if (S.notes?.dir) {
+    change(() => openCmd('note'));
+  }
+}
+
+// ---------- search ----------
+
+/** the search's hits, best first */
+export const hits = (): Hit[] =>
+  S.notes?.find
+    ? findNotes(
+        S.notes.find.q,
+        Object.entries(S.notes.files).map(([path, text]) => ({ path, text })),
+      )
+    : [];
+
+/** /: the search over all notes, in place of the list */
+export function searchNotes() {
+  const n = S.notes;
+  if (n?.dir) {
+    n.find = { q: n.find?.q ?? '', i: 0 };
+  }
+}
+export function stepHit(d: 1 | -1) {
+  const f = S.notes?.find,
+    all = hits().length;
+  if (f && all) {
+    f.i = (f.i + d + all) % all;
+  }
+}
+/** Enter on a hit: its note opens at it */
+export function openHit(i = S.notes?.find?.i ?? 0) {
+  const h = hits()[i];
+  if (h) {
+    goTo(h.path, h.at);
+  }
+}
+
+// ---------- writing ----------
+
+/** [[ typed: the notes whose names hold what follows it, under the caret; taking one writes its link. A caret moved
+ * keeps the list up to date, or closes it; only typing opens it (a click into a link written opens none) */
+export function noteSuggest(v: EditorView, typed: boolean) {
+  const el = v.contentDOM,
+    at = v.state.selection.main.head,
+    line = v.state.doc.lineAt(at),
+    m = v.state.selection.main.empty ? /\[\[([^[\]|#^]*)$/.exec(line.text.slice(0, at - line.from)) : null,
+    mine = S.sugg?.el === el;
+  if (!m || !(typed || mine)) {
+    if (mine) {
+      change(closeSugg);
+    }
+    return;
+  }
+  const q = m[1],
+    all = paths(),
+    closed = line.text.slice(at - line.from).startsWith(']]'),
+    starts = (p: string) => Number(!fold(titleOf(p)).startsWith(fold(q)));
+  const items = all
+    .filter((p) => !inTrash(p) && p !== S.notes?.open && match(q, titleOf(p)))
+    .sort((a, b) => starts(a) - starts(b) || titleOf(a).localeCompare(titleOf(b)))
+    .slice(0, 8)
+    .map((p) => ({ label: titleOf(p), hint: dirOf(p), insert: `${linkTo(p, all)}${closed ? '' : ']]'}` }));
+  if (!items.length && !mine) {
+    return;
+  }
+  change(() => {
+    if (!items.length) {
+      return closeSugg();
+    }
+    const i = mine ? Math.min(Math.max(S.sugg?.i ?? 0, 0), items.length - 1) : 0;
+    S.sugg = { el, start: at - q.length, end: at, items, i };
+  });
+}
+
+/** Mod Enter: the box on the caret's line ticked, or unticked */
+export function tickLine() {
+  const v = nm.ed?.view;
+  if (!v) {
+    return;
+  }
+  const line = v.state.doc.lineAt(v.state.selection.main.head),
+    m = /^(\s*(?:[-*+]|\d+[.)])\s+\[)([ xX])\]/.exec(line.text);
+  if (m) {
+    const at = line.from + m[1].length;
+    v.dispatch({ changes: { from: at, to: at + 1, insert: m[2] === ' ' ? 'x' : ' ' }, userEvent: 'input' });
+  }
+}
