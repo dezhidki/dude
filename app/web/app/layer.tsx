@@ -4,7 +4,7 @@
 import { createMemo, For, onSettled, Show } from 'solid-js';
 import type { Row as PaletteRow } from './commands/command.ts';
 import { keyRow, SHEET, tip } from './commands.ts';
-import { change, glyph, layer, M, type Overlay, on, type PickerMode, S, toasts } from './core.ts';
+import { glyph, layer, M, type Overlay, on, type PickerMode, S, toasts } from './core.ts';
 import { press } from './events.ts';
 import { ic } from './icons.tsx';
 import { LockDialog } from './keys.tsx';
@@ -76,11 +76,6 @@ export function renderLayer(fresh?: boolean) {
     M.fileUrl = null;
   }
   const had = !fresh && layer.querySelector('.cmd input');
-  change(() => {
-    if (o?.kind === 'cmd') {
-      o.i = Math.min(o.i, Math.max(0, paletteItems(o.q).length - 1));
-    }
-  });
   if (o?.kind !== 'cmd') {
     return;
   }
@@ -100,7 +95,7 @@ const cmd = () => (S.overlay?.kind === 'cmd' ? S.overlay : null);
 function Palette(props: { o: Extract<Overlay, { kind: 'cmd' }> }) {
   const head = (): [keyof typeof ic, string, string] =>
     props.o.mode ? PICKERS[props.o.mode].head : ['cmd', 'dude command', ''];
-  const rows = createMemo(() => paletteItems(cmd()?.q)); // one list for the rows and the field's aria
+
   return (
     <div class="scrim" data-a="close" onClick={on((e) => e.target === e.currentTarget && closeLayer())}>
       <div class="cmd" role="dialog" aria-label={head()[1]}>
@@ -117,12 +112,12 @@ function Palette(props: { o: Extract<Overlay, { kind: 'cmd' }> }) {
             aria-autocomplete="list"
             aria-expanded="true"
             aria-controls="cmd-rows"
-            aria-activedescendant={rows().length ? `cmd-row-${cmd()?.i ?? 0}` : undefined}
+            aria-activedescendant={paletteRows().length ? `cmd-row-${cmd()?.i ?? 0}` : undefined}
           />
         </div>
         {/* biome-ignore lint/a11y/noNoninteractiveElementToInteractiveRole: the rows the field picks from (↑ ↓) */}
         <ul role="listbox" id="cmd-rows" aria-label={head()[1]}>
-          <For each={rows()} keyed={false}>
+          <For each={paletteRows()} keyed={false}>
             {(c, i) => (
               // biome-ignore lint/a11y/useFocusableInteractive: focus stays in the field; ↑ ↓ move the choice
               <li
@@ -220,20 +215,28 @@ const KeysDialog = () => (
 );
 
 // a new overlay object is a new dialog (keyed); changes to the same one update it
-export const Layer = () => (
-  <Show when={S.overlay} keyed>
-    {(o) => (
-      <>
-        {o.kind === 'cmd' ? (
-          <Palette o={o} />
-        ) : o.kind === 'file' ? (
-          <Viewer o={o} />
-        ) : o.kind === 'keys' ? (
-          <KeysDialog />
-        ) : o.kind === 'lock' ? (
-          <LockDialog o={o} />
-        ) : null}
-      </>
-    )}
-  </Show>
-);
+/** the open palette's rows, made once per change: the arrow keys, Enter and the view all read these. Layer makes the
+ * list when it is drawn, not at load: paletteItems reads modules that load after this one */
+let rows: () => PaletteRow[] = () => [];
+export const paletteRows = () => rows();
+
+export const Layer = () => {
+  rows = createMemo(() => (S.overlay?.kind === 'cmd' ? paletteItems(S.overlay.q) : []));
+  return (
+    <Show when={S.overlay} keyed>
+      {(o) => (
+        <>
+          {o.kind === 'cmd' ? (
+            <Palette o={o} />
+          ) : o.kind === 'file' ? (
+            <Viewer o={o} />
+          ) : o.kind === 'keys' ? (
+            <KeysDialog />
+          ) : o.kind === 'lock' ? (
+            <LockDialog o={o} />
+          ) : null}
+        </>
+      )}
+    </Show>
+  );
+};

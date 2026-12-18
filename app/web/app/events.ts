@@ -69,9 +69,9 @@ import {
 import { current, load, readIndex } from './data.ts';
 import { goto, openFolderPick } from './folders.ts';
 import { lockKey } from './keys.tsx';
-import { closeLayer, openCmd, renderLayer, runCmd } from './layer.tsx';
+import { closeLayer, openCmd, paletteRows, renderLayer, runCmd } from './layer.tsx';
 import { closeMenu, menuItems, openMenu, runMenu } from './menu.tsx';
-import { openPalette, paletteItems } from './palette.ts';
+import { openPalette } from './palette.ts';
 import { PANE, paneItems } from './pane.tsx';
 import { closeSugg, srcOf, takeSugg } from './people.ts';
 import { refreshCal, render, renderSignin } from './render.tsx';
@@ -467,7 +467,7 @@ function layerKey({ e, k }: Key): boolean {
       e.preventDefault();
       return true;
     }
-    const items = paletteItems(o.q);
+    const items = paletteRows(); // its pick may be past a row gone since: the arrows wrap it, Enter takes the last
     if (k === 'ArrowDown' || (k === 'Tab' && !e.shiftKey)) {
       e.preventDefault();
       o.i = (o.i + 1) % Math.max(1, items.length);
@@ -478,7 +478,7 @@ function layerKey({ e, k }: Key): boolean {
       renderLayer();
     } else if (k === 'Enter') {
       e.preventDefault();
-      runCmd(items[o.i]);
+      runCmd(items[Math.min(o.i, items.length - 1)]);
     }
   }
   return true;
