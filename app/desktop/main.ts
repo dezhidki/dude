@@ -165,8 +165,9 @@ function loadAccounts(): Acct[] {
   return kept.list;
 }
 
-/** the accounts as they are kept: a sign-in, sign-out or calendar connect that can't be saved fails, and says so */
-const saveAccounts = (list: Acct[]) => vault.save(pack(list, aiKey));
+/** the accounts as they are kept: a sign-in, sign-out or calendar connect that can't be saved fails, and says so. The
+ * key goes in only the way the user picked (vault.keepsKey) */
+const saveAccounts = (list: Acct[]) => vault.save(pack(list, vault.keepsKey ? aiKey : ''));
 
 /** a token renewed by a mail or calendar call that worked: a save that fails goes to the log, as the call isn't failed
  * for it, nor sent again */
@@ -198,7 +199,7 @@ const stopRuns = () => {
 };
 const aiSetup = (): AiSetup => ({
   key: !!aiKey,
-  kept: aiKey && vault.writes ? vault.status().store : null,
+  kept: aiKey && vault.keepsKey ? vault.status().store : null,
   claude: !!ai.findClaude(),
 });
 

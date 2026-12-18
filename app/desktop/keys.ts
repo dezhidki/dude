@@ -280,9 +280,12 @@ export class Vault {
     Object.assign(this, { picked: null, kind: null, text: null, lk: undefined, lost: false });
   }
 
-  /** a save writes now; false while a passphrase or keyring that has the file doesn't answer (it would hide it) */
-  get writes(): boolean {
-    return !!this.how();
+  /** a save keeps the OpenRouter key now: the way the sign-in is kept, plain text only when picked. False while nothing
+   * is picked and there is no keyring (the start's ask not answered), or a passphrase or keyring that has the file
+   * doesn't answer: the key stays in memory */
+  get keepsKey(): boolean {
+    const how = this.how();
+    return !!how && (how !== 'plain' || this.picked === 'plain');
   }
 
   status(): KeyStatus {

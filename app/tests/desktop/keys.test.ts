@@ -326,19 +326,26 @@ assert.deepStrictEqual(asked, []);
   reset();
   fs.mkdirSync(dir);
   up = false;
+  // AS2: no keyring and nothing picked (the start's ask closed), on Linux or elsewhere: the key is not kept, as it would
+  // go plain; plain text picked: it is
+  fs.writeFileSync(file, TOKENS);
+  ({ v } = fresh());
+  assert.deepStrictEqual([v.status().ask, v.keepsKey, fresh(false).v.keepsKey], [true, false, false]);
+  await v.choose('plain', both);
+  assert.deepStrictEqual([v.status().ask, v.keepsKey], [false, true]);
   ({ v } = fresh());
   await v.choose('passphrase', both, 'pw');
   assert.ok(!raw().includes('sk-or-1'));
   ({ v } = fresh());
-  assert.strictEqual(v.writes, false); // not unlocked yet: a save writes nothing
+  assert.strictEqual(v.keepsKey, false); // not unlocked yet: a save writes nothing
   assert.deepStrictEqual(unpack(await v.unlock('pw')), { list: [a], aiKey: 'sk-or-1' });
-  assert.strictEqual(v.writes, true);
+  assert.strictEqual(v.keepsKey, true);
   up = true;
   await v.choose('keyring', both);
   assert.ok(!raw().includes('sk-or-1'));
   up = false;
   ({ v } = fresh()); // its keyring does not answer: lost, and a save writes nothing
-  assert.deepStrictEqual([v.status().lost, v.writes], [true, false]);
+  assert.deepStrictEqual([v.status().lost, v.keepsKey], [true, false]);
   up = true;
   assert.strictEqual(unpack(fresh().text).aiKey, 'sk-or-1');
   // AS1: with a key set, a sign-out of the last account still ends the sign-in set aside (AK3); a key saved before any
