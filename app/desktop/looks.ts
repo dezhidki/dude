@@ -3,8 +3,8 @@
 // server. A crafted text whose parse wants gigabytes ends that renderer, and neither the window nor the mail engine
 // grows; code a parser bug let in there reads no file, reaches no server and starts no process. The window reaches it
 // through here by a MessagePort as it would a Web Worker (web/looks.ts). 'stop' (a job's 1 s ran out: Lezer can't be
-// stopped any other way) ends that renderer, its memory with it, and starts another. Any other end goes to the log, once
-// a minute at most: a renderer that keeps ending shows only as plain boxes.
+// stopped any other way) ends that renderer, its memory with it, and starts another. Each end goes to the log, once a
+// minute at most for a stop and for any other end: a renderer that keeps ending shows only as plain boxes.
 import fs from 'node:fs';
 import path from 'node:path';
 import { BrowserWindow, MessageChannelMain, type MessagePortMain, session } from 'electron';
@@ -25,8 +25,15 @@ export function looksProcess(
   );
   s.setPermissionRequestHandler((_w, _p, answer) => answer(false));
   let w: BrowserWindow | null = null,
-    to: MessagePortMain | null = null,
-    said = 0; // when an end last went to the log
+    to: MessagePortMain | null = null;
+  const said = { ended: 0, stopped: 0 }, // when each kind of end last went to the log
+    say = (kind: keyof typeof said, line: string) => {
+      if (Date.now() - said[kind] > 60e3) {
+        said[kind] = Date.now();
+        log(line);
+      }
+    },
+    asked = new Map<number, unknown>(); // the jobs sent on and not yet answered, oldest first
   const start = () => {
     const c = new BrowserWindow({
       show: false,
@@ -39,14 +46,14 @@ export function looksProcess(
       },
     });
     const { port1, port2 } = new MessageChannelMain();
-    port1.on('message', ({ data }) => port.postMessage(data));
+    port1.on('message', ({ data }) => {
+      asked.delete(data.id);
+      port.postMessage(data);
+    });
     port1.start();
     c.webContents.on('render-process-gone', (_e, d) => {
       if (w === c) {
-        if (Date.now() - said > 60e3) {
-          said = Date.now();
-          log(`looks ended: ${d.reason} ${d.exitCode}`);
-        }
+        say('ended', `looks ended: ${d.reason} ${d.exitCode}`);
         end(); // out of memory: the window's jobs in it get null at their 1 s, and the next job starts another
       }
     });
@@ -65,12 +72,16 @@ export function looksProcess(
   };
   port.on('message', ({ data }) => {
     if (data === 'stop') {
+      const [job] = asked.values(); // the oldest ran out: its size goes to the log, never its text
+      say('stopped', `looks stopped: over 1 s, size ${job === undefined ? 0 : JSON.stringify(job).length}`);
+      asked.clear(); // the window sends those still waiting again
       end();
       start();
     } else {
       if (!w) {
         start();
       }
+      asked.set(data.id, data.ask);
       to?.postMessage(data);
     }
   });

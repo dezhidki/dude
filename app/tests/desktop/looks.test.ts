@@ -2,7 +2,7 @@
 // The looks process (desktop/looks.ts): a box's looks come back by the port, and a job whose memory has no end ends that
 // process at its cap, not the one that asked; the next job starts another. 'stop' drops a running job the same way.
 // What runs there (a parser bug's code would) has no Node, reads no file and reaches no server, by http or a WebSocket
-// (AP1, AV3). An end that isn't a 'stop' goes to the log, once a minute (AP9). It waits for each answer and each end, not
+// (AP1, AV3). An end goes to the log, once a minute for each kind (AP9, AV5). It waits for each answer and each end, not
 // for a fixed time: on a busy machine a window takes seconds to start
 import assert from 'node:assert';
 import { spawnSync } from 'node:child_process';
@@ -104,6 +104,11 @@ if (!process.versions.electron) {
       port2.postMessage({ id: ++n, ask: 'grow' });
       port2.postMessage('stop');
       assert.strictEqual(await ask('c'), 'c');
+      // a 'stop' goes to the log too, once a minute: why, and the size of the job that ran out, not its text (AV5)
+      port2.postMessage({ id: ++n, ask: 'grow' });
+      port2.postMessage('stop');
+      assert.strictEqual(await ask('d'), 'd');
+      assert.deepStrictEqual(logged.slice(1), ['looks stopped: over 1 s, size 6'], logged.join('\n'));
       console.log('looks process ok');
     } catch (e) {
       console.log(e);
