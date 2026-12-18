@@ -5,7 +5,6 @@ import { errText } from '../errors.ts';
 import { matchQuery } from '../search.ts';
 import { meAddr, whenLabel } from './compose.ts';
 import { B, type Conv, change, keyOf, LS, M, now, S, type Split, toast } from './core.ts';
-import { render } from './render.tsx';
 import { scheduled } from './send.ts';
 
 export const snoozes = () => LS.get<Record<string, number>>('snooze', {});
@@ -85,7 +84,6 @@ export function addSplit(name: string, q: string) {
   S.split = id;
   S.sel = 0;
   S.screen = 'list';
-  render();
   toast(`split “${name}” made. Tab move.`);
 }
 
@@ -97,7 +95,6 @@ export function removeSplit(id: string) {
   if (S.split === id) {
     S.split = 'important';
   }
-  render();
   toast('split gone.');
 }
 
@@ -177,7 +174,6 @@ export async function load(view = S.view, keepSel = false) {
       S.threads = cached || [];
     }
     S.loading = !cached;
-    render();
   });
   // nothing in memory: show last time's copy from disk at once, then refresh from the server
   if (!cached && B.listCached && cacheable) {
@@ -187,7 +183,6 @@ export async function load(view = S.view, keepSel = false) {
         if (quick?.length && S.view === view && S.loading) {
           S.threads = quick;
           S.loading = false;
-          render();
         }
       });
     } catch {}
@@ -266,9 +261,6 @@ export async function load(view = S.view, keepSel = false) {
     }
     learnMyName(S.threads);
     reselect(keepSel ? selId : undefined);
-    if (S.screen === 'list') {
-      render();
-    }
     prefetch(current());
   });
 }
