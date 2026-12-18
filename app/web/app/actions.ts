@@ -8,7 +8,6 @@ import { B, type Conv, change, LS, M, type Mail1, minus, plus, root, S, toast, t
 import { allSplits, current, load, readIndex, unRemind, visible } from './data.ts';
 import { goto } from './folders.ts';
 import { searchSuggest } from './people.ts';
-import { render } from './render.tsx';
 import { closeThread, step, tidyDrafts, withLocalDraft } from './thread.ts';
 import { setTodos } from './todo.ts';
 
@@ -134,7 +133,6 @@ export async function act(action: Action, list = targets(), quiet = false, folde
       });
     }
     S.sel = Math.min(S.sel, Math.max(0, visible().length - 1));
-    render();
   });
   if (!quiet) {
     toast([`${LABEL[action]}${list.length > 1 ? ` · ${list.length}` : ''} `, 'Z', ' undo']);
@@ -162,7 +160,7 @@ export async function undo() {
     if ('todos' in u) {
       setTodos(u.todos, false);
       toast('undone.');
-      return render();
+      return;
     }
   } catch (e) {
     M.undo.push(u); // not undone (a full store): the next Z tries it again
@@ -171,13 +169,11 @@ export async function undo() {
   if ('send' in u) {
     clearTimeout(u.send);
     toast(u.stop('send stop.'));
-    render();
     return;
   }
   if ('away' in u) {
     clearTimeout(u.away);
     toast(u.back());
-    render();
     return;
   }
   const threads = await u.threads;
@@ -222,7 +218,6 @@ export function openSearch() {
   }
   S.screen = 'search';
   S.search = { q: S.search?.q || '' };
-  render();
   void readIndex();
   onSettled(() => {
     const i = root.querySelector<HTMLInputElement>('.sq');
@@ -258,7 +253,6 @@ export function closeSearch() {
     S.screen = 'thread';
     S.open = b.open;
     S.msgs = b.msgs as Mail1[];
-    render();
   } else {
     S.screen = 'list';
     void load(b?.view && b.view !== 'search' ? b.view : 'inbox');
@@ -273,7 +267,6 @@ export function switchSplit(d = 1) {
     i = sp.findIndex((x) => x.id === S.split);
   S.split = sp[(i + d + sp.length) % sp.length].id;
   S.sel = 0;
-  render();
 }
 
 export function pick() {
@@ -283,7 +276,6 @@ export function pick() {
   }
   S.picked = S.picked.has(t.id) ? minus(S.picked, t.id) : plus(S.picked, t.id);
   step(1);
-  render();
 }
 
 export function selectAll(fromHere: boolean) {
@@ -291,6 +283,5 @@ export function selectAll(fromHere: boolean) {
   (fromHere ? v.slice(S.sel) : v).forEach((t) => {
     S.picked = plus(S.picked, t.id);
   });
-  render();
   toast(`${v.filter((t) => S.picked.has(t.id)).length} picked.`); // not those gone from the list
 }
