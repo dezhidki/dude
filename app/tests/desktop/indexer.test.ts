@@ -175,9 +175,7 @@ db.put = (rows) => {
   putV(rows);
 };
 ix = startIndexer(acct, db, log, o);
-for (let i = 0; i < 2000 && !(ix.progress().done && puts.length === 3); i++) {
-  await sleep(); // not until(): a refill that never comes fails on the rows below, not on a time-out
-}
+await until(() => ix.progress().done && puts.length === 3).catch(() => {}); // a refill that never comes fails on the rows below
 await ix.stop();
 db.put = putV;
 assert.deepStrictEqual(db.uids('INBOX'), [1, 2, 3, 4, 5]);
