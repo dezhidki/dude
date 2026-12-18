@@ -382,8 +382,8 @@ export const scheduledDraft = (m: OutMsg): Composer => ({
 /** At an account's start: what keepForLater kept and what its outbox holds come back for C, with word of why. A send the
  * server took (marked so, or in Sent) stays gone and its copies leave Drafts; so does a kept mail whose copy left Drafts
  * meanwhile (sent from the phone, or deleted). With Drafts not read, one kept only for its Bcc comes back unsaved, and
- * says so (keptHere). Scheduled mails from before they were kept per account never said their
- * account: each is kept as a draft, not scheduled, and saved to no Drafts until C resumes it */
+ * says so (keptHere). Scheduled mails from before they were kept per account never said their account: each is kept as
+ * a draft, not scheduled, and saved to no Drafts until C resumes it */
 export async function keptBack() {
   const me = meAddr(),
     k = `kept:${me}`,
