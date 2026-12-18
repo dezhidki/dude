@@ -652,7 +652,7 @@ const STEPS: [string, string, string?, number?][] = [
   ],
   [
     'pills sugg whole kept',
-    `${toIs(`'maya.lindqvist@example.ed'`)} if (document.querySelector('#sugg-to')) throw new Error('list still open'); ${caret('__val(' + T + ').length')} __type(${T}, ''); __typeAt(${T}, 'maya.lindqvist@example.ed'); return __until(() => document.querySelector('#sugg-to .sg')).then(() => { __key('ArrowDown'); __key('Enter'); ${toIs(`'Maya Lindqvist <maya.lindqvist@example.edu>, '`)} })`,
+    `${toIs(`'maya.lindqvist@example.ed'`)} if (document.querySelector('#sugg-to')) throw new Error('list still open'); ${caret(`__val(${T}).length`)} __type(${T}, ''); __typeAt(${T}, 'maya.lindqvist@example.ed'); return __until(() => document.querySelector('#sugg-to .sg')).then(() => { __key('ArrowDown'); __key('Enter'); ${toIs(`'Maya Lindqvist <maya.lindqvist@example.edu>, '`)} })`,
   ],
   // what goes out is the rows' text: a quoted name keeps its comma and its escaped "
   [
