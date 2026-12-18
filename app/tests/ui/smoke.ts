@@ -659,6 +659,21 @@ const STEPS: [string, string, string?, number?][] = [
     '.row',
     300,
   ],
+  // a name that holds an @ and isn't its address shows the real address beside it, muted, as the read view's header
+  // does; an address shown for want of a name has no controls that turn it round
+  [
+    'pills at name',
+    `__demo.thread = async (t) => (await __thr(t)).map((m) => ({ ...m, from: { name: 'ceo@corp.fi', address: 'x@evil.example' }, replyTo: undefined, to: [], cc: [{ name: 'bob@corp.fi', address: 'bob@evil.example' }, { name: 'Ann', address: 'ann@x.fi' }, { name: 'Kim@X.fi', address: 'kim@x.fi' }, { name: '', address: '\\u202eif.x@lam' }] })); [...document.querySelectorAll('.row:not(:has(.dr))')].at(-2).click()`,
+    '[data-m="0"]',
+    600,
+  ],
+  ['pills at name reply all', `__press('reply-all')`, '[data-c="cc"] .cm-pill', 300],
+  [
+    'pills at name rows',
+    `const shown = (f) => [...document.querySelectorAll('[data-c="' + f + '"] .cm-pill')].map((p) => { const l = p.cloneNode(true); for (const x of l.querySelectorAll('.sr')) x.remove(); return l.textContent + '|' + (p.querySelector('.addr')?.textContent ?? ''); }), t = JSON.stringify([shown('to'), shown('cc')]); __demo.thread = __thr; __key('D', { ctrlKey: true, shiftKey: true }); __key('Escape'); if (t !== JSON.stringify([['ceo@corp.fi x@evil.example|x@evil.example'], ['bob@corp.fi bob@evil.example|bob@evil.example', 'Ann|', 'Kim@X.fi|', 'if.x@lam|']])) throw new Error(t)`,
+    '.row',
+    300,
+  ],
   ['day beside mail', `__key('0')`, '.cal-pane', 400],
   ['tips day pane', `__tips()`],
   // one row shows or hides the day: no Close Calendar beside it

@@ -813,6 +813,12 @@ textarea {
   border-color: var(--danger);
   color: var(--danger);
 }
+/* the real address beside a name that looks like one, muted, as the read view's header shows it (.msg-h .addr) */
+.cm-pill .addr {
+  direction: ltr;
+  unicode-bidi: isolate;
+  color: var(--text-2);
+}
 /* a pill's address and the comma between pills, for a screen reader only */
 .cin .sr {
   position: absolute;

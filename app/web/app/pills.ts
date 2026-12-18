@@ -21,7 +21,7 @@ import {
   WidgetType,
 } from '@codemirror/view';
 import { entries, isAddr, toPerson } from '../reply.ts';
-import { nameOf } from './core.ts';
+import { addrBeside, nameOf, shown } from './core.ts';
 
 const setSpot = StateEffect.define<boolean>();
 // The caret at the end is the typing spot, after the last pill, though no comma follows it: set as the row loses the
@@ -55,7 +55,8 @@ function atSpot(s: EditorState) {
   );
 }
 
-/** an entry as a pill: its name (or address), and for a screen reader "name, address"; a click opens it */
+/** an entry as a pill: its name (or address), and for a screen reader "name, address"; a name that looks like an
+ * address shows the real one beside it, muted, as the read view's header does; a click opens it */
 class Pill extends WidgetType {
   text: string;
   end: number;
@@ -70,14 +71,21 @@ class Pill extends WidgetType {
   toDOM(v: EditorView) {
     const p = toPerson(this.text),
       ok = isAddr(this.text),
+      beside = ok && /[@＠﹫]/.test(p.name) && addrBeside(p), // ponytail: these @ only, not every lookalike
       el = document.createElement('span'),
       sr = document.createElement('span');
     el.className = ok ? 'cm-pill' : 'cm-pill bad';
     el.textContent = nameOf(p);
+    if (beside) {
+      const a = document.createElement('span');
+      a.className = 'addr';
+      a.textContent = shown(p.address);
+      el.append(' ', a);
+    }
     sr.className = 'sr';
-    sr.textContent = !ok ? ', not an address.' : p.name ? `, ${p.address}` : '';
+    sr.textContent = !ok ? ', not an address.' : p.name && !beside ? `, ${shown(p.address)}` : '';
     el.append(sr);
-    el.title = !ok ? 'not an address.' : p.name ? `${nameOf(p)} <${p.address}>` : p.address;
+    el.title = !ok ? 'not an address.' : p.name ? `${nameOf(p)} <${shown(p.address)}>` : shown(p.address);
     el.addEventListener('mousedown', (e) => {
       e.preventDefault();
       v.dispatch({ selection: { anchor: this.end }, effects: setSpot.of(false) });

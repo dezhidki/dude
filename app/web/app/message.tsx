@@ -10,6 +10,7 @@ import { tip } from './commands.ts';
 import { meAddr, resumeDraft, startCompose } from './compose.ts';
 import { Composer } from './composer.tsx';
 import {
+  addrBeside,
   carbon,
   fileBits,
   firstOf,
@@ -207,15 +208,7 @@ function OpenMsg(props: { i: number; focus: boolean }) {
   const m = () => S.msgs[props.i] || {};
   const to = () => [...(m().to || []), ...(m().cc || [])].map((p) => p.name || p.address).join(', ');
   const parts = () => splitQuote(m().text);
-  const addrToo = () => {
-    const f = m().from;
-    return (
-      !isMe(f) &&
-      !!f?.name &&
-      !!f.address &&
-      f.name.replace(/^["']+|["']+$/g, '').toLowerCase() !== f.address.toLowerCase()
-    );
-  };
+  const addrToo = () => !isMe(m().from) && addrBeside(m().from);
   return (
     <article class={['msg open', { focus: props.focus }]} data-m={props.i} onClick={on(() => clickMsg(props.i))}>
       <div class="msg-h" onDblClick={on(() => toggleMsg(props.i))}>
