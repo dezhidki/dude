@@ -1,4 +1,4 @@
-import { splitList, toPerson } from '../desktop/addresses.ts';
+import { isAddr, splitList, toPerson } from '../desktop/addresses.ts';
 import type { Msg, Person } from './api.ts';
 
 export { entries, isAddr, splitList, toPerson } from '../desktop/addresses.ts';
@@ -64,8 +64,10 @@ export function rtaOf(m: M, me: string) {
   if (!m.replyTo?.length || m.bcc?.length) {
     return false; // RTA and Bcc never mix
   }
-  const to = [...new Set((m.to || []).map(addr))].filter((a) => a !== me);
-  const cc = (m.cc || []).map(addr);
+  // an entry a draft kept aside (nope, desktop/mail.ts lostOf) is in no Reply-To: only addresses count
+  const sent = (l: Person[] = []) => l.filter((p) => isAddr(p.address)).map(addr);
+  const to = [...new Set(sent(m.to))].filter((a) => a !== me);
+  const cc = sent(m.cc);
   const got = new Set(m.replyTo.map(addr));
   const is = (want: Set<string>) => got.size === want.size && [...got].every((a) => want.has(a));
   return is(new Set([me, ...(to.length > 1 ? to : []), ...cc])) || is(new Set([me, ...to, ...cc]));
