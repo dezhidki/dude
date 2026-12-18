@@ -3,7 +3,7 @@
 // (imap.ts), a folder's mail list and its disk cache (lists.ts), sending (outgoing.ts), suggestions (contacts.ts)
 // and push (push.ts).
 import { domainToASCII } from 'node:url';
-import type { AppendResponseObject, CopyResponseObject, FetchMessageObject, MailboxObject } from 'imapflow';
+import type { AppendResponseObject, CopyResponseObject, FetchMessageObject, ImapFlow, MailboxObject } from 'imapflow';
 import { type AddressObject, type Attachment, type ParsedMail, simpleParser } from 'mailparser';
 import MailComposer from 'nodemailer/lib/mail-composer/index.js';
 import type { Action, Folder, Invite, Msg, OutMsg, Thread } from '../web/api.ts';
@@ -305,16 +305,19 @@ export async function related(acct: Acct, t: Thread, have: ChainOf[]): Promise<M
   return out;
 }
 
+/** these mails of folder f, read from c (f open) and remembered */
+async function readInto(c: ImapFlow, acct: Acct, f: string, uids: number[], draft: boolean): Promise<void> {
+  for await (const m of c.fetch(uids.join(','), { uid: true, source: true }, { uid: true })) {
+    remember(`${acct.email}|${f}|${m.uid}`, { ...(await parseMsg(m, draft)), folder: f });
+  }
+}
+
 /** these mails of a folder, read once and then remembered */
 async function copies(acct: Acct, f: string, uids: number[], draft = false): Promise<Msg[]> {
   const k = `${acct.email}|${f}|`,
     need = uids.filter((u) => !msgCache.has(k + u));
   if (need.length) {
-    await withBox(acct, f, async (c) => {
-      for await (const m of c.fetch(need.join(','), { uid: true, source: true }, { uid: true })) {
-        remember(k + m.uid, { ...(await parseMsg(m, draft)), folder: f });
-      }
-    });
+    await withBox(acct, f, (c) => readInto(c, acct, f, need, draft));
   }
   return uids.map((u) => msgCache.get(k + u)).filter(Boolean) as Msg[];
 }
@@ -415,9 +418,7 @@ export async function thread(acct: Acct, t: Thread, opts: { peek?: boolean; unre
   if (need.length || markRead) {
     await withBox(acct, t.folder, async (c) => {
       if (need.length) {
-        for await (const m of c.fetch(need.join(','), { uid: true, source: true }, { uid: true })) {
-          remember(k + m.uid, { ...(await parseMsg(m, t.folder === e.folders.drafts)), folder: t.folder });
-        }
+        await readInto(c, acct, t.folder, need, t.folder === e.folders.drafts);
       }
       if (markRead) {
         await c.messageFlagsAdd((t.uids as number[]).join(','), ['\\Seen'], { uid: true }).catch(() => {});
