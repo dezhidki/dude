@@ -5131,6 +5131,13 @@ const STEPS: [string, string, string?, number?][] = [
     undefined,
     0,
   ],
+  // V moves a note out of the trash; Z puts it back in the trash
+  [
+    'notes view untrash undo',
+    `if (!document.querySelector('[data-note=".trash/Old.md"]')) __click('[data-dir=".trash"]'); return __until(() => document.querySelector('[data-note=".trash/Old.md"]')).then((r) => { r.click(); __key('v'); return __until(() => document.querySelector('.cmd input')); }).then(() => { __type('.cmd input', 'ideas'); return __until(() => document.querySelector('.cmd li .t')?.textContent === 'ideas'); }).then(() => { __key('Enter'); return __until(() => __S.notes.open === 'ideas/Old.md' && __toast() === 'moved to ideas. Z undo'); }).then(() => { __key('z'); return __until(() => __S.notes.open === '.trash/Old.md' && !('ideas/Old.md' in __S.notes.files) && __toast() === 'undone.'); })`,
+    undefined,
+    0,
+  ],
 ];
 
 const HELPERS = `

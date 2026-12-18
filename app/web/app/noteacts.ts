@@ -286,17 +286,19 @@ async function relocate(from: string, to: string, said: string) {
       const now = paths();
       let back: NotesDiff;
       try {
-        back = await N.move(to, from);
+        // out of the trash: back in it (main moves nothing into the trash but by trash, under a free name there)
+        back = await (inTrash(from) ? N.trash(to) : N.move(to, from));
       } catch (e) {
         return toast(`undo fail: ${noteErr(e)}`);
       }
+      const at = back.files[0].path;
       change(() => {
         applyDiff(back, false);
         if (S.notes?.open === to) {
-          follow(from);
+          follow(at);
         }
       });
-      await relinkAll(now, to, from, changed);
+      await relinkAll(now, to, at, changed);
       toast('undone.');
     },
   });
