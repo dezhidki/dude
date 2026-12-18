@@ -13,7 +13,6 @@ import { addSplit, current, customSplits, removeSplit, visible } from './data.ts
 import { BOXES, ensureFolders, gotoFolder, makeFolder, moveTo } from './folders.ts';
 import type { ic } from './icons.tsx';
 import { openCmd } from './layer.tsx';
-import { render } from './render.tsx';
 import { sendLater } from './send.ts';
 import { rememberCaret, saveSnippet, snippets, useSnippet } from './snippets.ts';
 import { attachMail, boardFilter, eventMails, labels, todos } from './todo.ts';
@@ -137,7 +136,6 @@ export const PICKERS: Record<PickerMode, { head: [keyof typeof ic, string, strin
             M.calScroll = undefined;
             S.pane = 'calendar';
             LS.cache('pane', S.pane);
-            render();
           },
         }));
     },
