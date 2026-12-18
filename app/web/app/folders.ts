@@ -7,7 +7,6 @@ import { act, targets } from './actions.ts';
 import { B, type Conv, change, fold, S, toast, told, VIEWS } from './core.ts';
 import { load } from './data.ts';
 import { openCmd, renderLayer } from './layer.tsx';
-import { render } from './render.tsx';
 import { closeThread } from './thread.ts';
 
 /** the folders every account has, as Move offers them */
@@ -46,7 +45,6 @@ export const goto = (view: string, split?: string) => () => {
     void load(view);
   } else {
     S.sel = 0;
-    render();
   }
 };
 
