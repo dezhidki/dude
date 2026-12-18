@@ -644,6 +644,16 @@ const STEPS: [string, string, string?, number?][] = [
     'pills sugg taken',
     `${toIs(`'Maya Lindqvist <maya.lindqvist@example.edu>, '`)} ${pillsAre(`['Maya Lindqvist <maya.lindqvist@example.edu>']`)} if (document.querySelector('#sugg-to')) throw new Error('list still open'); ${caret('__val(' + T + ').length')}`,
   ],
+  // a whole address typed, though a suggestion starts with it: none is picked, Tab and Enter keep what's typed, and
+  // Enter shuts the list; ↓ still picks one
+  [
+    'pills sugg whole',
+    `__type(${T}, ''); __typeAt(${T}, 'maya.lindqvist@example.ed'); return __until(() => document.querySelector('#sugg-to .sg')).then(() => { __key('Tab'); ${toIs(`'maya.lindqvist@example.ed'`)} if (document.querySelector(${T}).getAttribute('aria-activedescendant')) throw new Error('one picked'); __key('Enter'); })`,
+  ],
+  [
+    'pills sugg whole kept',
+    `${toIs(`'maya.lindqvist@example.ed'`)} if (document.querySelector('#sugg-to')) throw new Error('list still open'); ${caret('__val(' + T + ').length')} __type(${T}, ''); __typeAt(${T}, 'maya.lindqvist@example.ed'); return __until(() => document.querySelector('#sugg-to .sg')).then(() => { __key('ArrowDown'); __key('Enter'); ${toIs(`'Maya Lindqvist <maya.lindqvist@example.edu>, '`)} })`,
+  ],
   // what goes out is the rows' text: a quoted name keeps its comma and its escaped "
   [
     'pills send',

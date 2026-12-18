@@ -73,7 +73,7 @@ import { closeLayer, openCmd, paletteRows, renderLayer, runCmd } from './layer.t
 import { closeMenu, menuItems, openMenu, runMenu } from './menu.tsx';
 import { openPalette } from './palette.ts';
 import { PANE, paneItems } from './pane.tsx';
-import { closeSugg, srcOf, takeSugg } from './people.ts';
+import { closeSugg, PEOPLE, srcOf, takeSugg } from './people.ts';
 import { refreshCal, render, renderSignin } from './render.tsx';
 import { keptBack, sendComposer } from './send.ts';
 import { openSettings, type Prefs, setSetting } from './settings.tsx';
@@ -332,7 +332,12 @@ function suggKey({ e, k, mod, tgt }: Key): boolean {
     sg.i = sg.i < 0 && k === 'ArrowUp' ? n - 1 : (sg.i + (k === 'ArrowDown' ? 1 : -1) + n) % n;
     return true;
   }
-  const tab = srcOf(sg.el)?.tab;
+  const src = srcOf(sg.el),
+    tab = src?.tab;
+  if (k === 'Enter' && !mod && sg.i < 0 && src === PEOPLE) {
+    closeSugg(); // a whole address typed, none picked (people.ts suggest): Enter keeps it, and the list goes
+    return false;
+  }
   if (k === 'Tab' && !e.shiftKey && tab === 'move-on') {
     takeSugg(); // the highlighted choice, and the cursor moves on
     return true;

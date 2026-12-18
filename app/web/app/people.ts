@@ -4,7 +4,7 @@
 
 import type { Contact, Person, ShowAs } from '../api.ts';
 import { diff, edOf } from '../editor.ts';
-import { entries } from '../reply.ts';
+import { entries, isAddr } from '../reply.ts';
 import { completions } from '../search.ts';
 import { recentSearches, runSearch } from './actions.ts';
 import { showChoices } from './calendar.ts';
@@ -185,15 +185,18 @@ export function suggest(el: HTMLElement) {
     return closeSugg();
   }
   loadContacts();
-  const offer = (items: Person[]) => {
+  // a whole address typed (its domain has a dot): none is picked, so Enter and Tab keep it, though a suggestion starts
+  // with it; else the first, or the one ↑ ↓ picked
+  const whole = isAddr(tok) && /\.[^.@]+$/.test(tok),
+    was = () => (S.sugg?.el === el ? S.sugg.i : -1);
+  const offer = (items: Person[], i: number) => {
     if (!items.length || document.activeElement !== el) {
       return closeSugg();
     }
-    const i = S.sugg && S.sugg.el === el ? Math.min(S.sugg.i, items.length - 1) : 0;
-    S.sugg = { el, start, end: pos, items, i }; // the field's Sugg (composer.tsx) shows it
+    S.sugg = { el, start, end: pos, items, i: Math.min(i, items.length - 1) }; // the field's Sugg (composer.tsx) shows it
   };
   const local = matchPeople(tok);
-  offer(local);
+  offer(local, whole ? -1 : Math.max(was(), 0));
   askSoon();
   const people = B.people;
   if (people && tok.length >= 3) {
@@ -204,7 +207,12 @@ export function suggest(el: HTMLElement) {
         return;
       }
       const have = new Set(local.map((p) => p.address.toLowerCase()));
-      change(() => offer([...local, ...more.filter((p) => !have.has(p.address.toLowerCase()))].slice(0, 8)));
+      change(() =>
+        offer(
+          [...local, ...more.filter((p) => !have.has(p.address.toLowerCase()))].slice(0, 8),
+          whole ? was() : Math.max(was(), 0),
+        ),
+      );
     }, 250);
   }
 }
@@ -275,7 +283,7 @@ export interface Src {
   leave?(el: HTMLInputElement): void;
   tab: 'first' | 'picked' | 'move-on';
 }
-const PEOPLE: Src = { refresh: suggest, tab: 'first' };
+export const PEOPLE: Src = { refresh: suggest, tab: 'picked' };
 const SEARCH: Src = { refresh: searchSuggest, tab: 'first' };
 const SHOW: Src = {
   refresh: (el) => {

@@ -52,12 +52,14 @@ export function editor(o: {
   };
 }
 
-// the keys a row's open suggestions take before its box: ↑ ↓ pick, Enter and Tab take, Esc shuts (events.ts suggKey)
+// the keys a row's open suggestions take before its box: ↑ ↓ pick, Enter and Tab take the picked one, Esc shuts
+// (events.ts suggKey); with none picked, Enter and Tab are the box's
 const held = (e: KeyboardEvent, v: EditorView) =>
   S.sugg?.el === v.contentDOM &&
   !e.ctrlKey &&
   !e.metaKey &&
-  (e.key === 'Tab' ? !e.shiftKey : /^(ArrowDown|ArrowUp|Enter|Escape)$/.test(e.key));
+  (/^(ArrowDown|ArrowUp|Escape)$/.test(e.key) ||
+    (S.sugg.i >= 0 && (e.key === 'Enter' || (e.key === 'Tab' && !e.shiftKey))));
 
 // A To, Cc or Bcc row: the list as it goes out, each address a pill (pills.ts); people come up under it as it's typed
 const row = (f: 'to' | 'cc' | 'bcc', label: string) =>
