@@ -213,7 +213,14 @@ const Signin = () => (
         <div class="signin-more">
           {DESKTOP ? (
             <>
-              <input type="email" placeholder="you@uni.fi" data-a="email" value={S.email || ''} autocomplete="email" />
+              <input
+                type="email"
+                placeholder="you@uni.fi"
+                aria-label="Email"
+                data-a="email"
+                value={S.email || ''}
+                autocomplete="email"
+              />
               <button data-a="signin-ms" onClick={press('signin-ms')}>
                 microsoft sign in
               </button>

@@ -37,6 +37,7 @@ const Ring = (props: { on: boolean; title: string; onClick: () => void; tab?: bo
     class={['tb-ring', { on: props.on }]}
     tabindex={props.tab ? undefined : '-1'}
     title={props.title}
+    aria-label={props.title}
     aria-pressed={props.on ? 'true' : 'false'}
     onClick={on((e: MouseEvent) => {
       e.stopPropagation();

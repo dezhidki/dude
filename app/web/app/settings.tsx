@@ -77,14 +77,15 @@ export async function readSandbox() {
   }
 }
 
-// One choice of a few: the button for what's set is on. data-<attr>=<value> is what events.js reads.
+// One choice of a few: the button for what's set is on. data-<attr>=<value> is what events.js reads; the heading
+// with id set-<attr> names the group.
 export const Seg = <T extends string | number | boolean>(props: {
   attr: string;
   opts: [T, string][];
   cur: T;
   pick: (v: T) => void;
 }) => (
-  <div class="seg">
+  <fieldset class="seg" aria-labelledby={`set-${props.attr}`}>
     <For each={props.opts}>
       {([v, l]) => (
         <button
@@ -97,7 +98,7 @@ export const Seg = <T extends string | number | boolean>(props: {
         </button>
       )}
     </For>
-  </div>
+  </fieldset>
 );
 
 export const Settings = () => (
@@ -112,7 +113,7 @@ export const Settings = () => (
         <h1>settings</h1>
       </div>
       <section>
-        <h3>signature</h3>
+        <h2>signature</h2>
         <p class="hint">goes under mail. **bold** *italic* `code` links ok.</p>
         <div class="editor">
           <div
@@ -126,13 +127,19 @@ export const Settings = () => (
         </div>
       </section>
       <section>
-        <h3>name</h3>
+        <h2>name</h2>
         <p class="hint">name on your mail.</p>
         {/* the name is kept trimmed: what's typed stays as typed (defaultValue) */}
-        <input class="field" data-set="name" defaultValue={S.account?.name || ''} placeholder="name" />
+        <input
+          class="field"
+          data-set="name"
+          defaultValue={S.account?.name || ''}
+          placeholder="name"
+          aria-label="Name"
+        />
       </section>
       <section>
-        <h3>undo send</h3>
+        <h2 id="set-undo">undo send</h2>
         <p class="hint">time to hit Z after send or discard.</p>
         <Seg
           attr="undo"
@@ -150,7 +157,7 @@ export const Settings = () => (
         />
       </section>
       <section>
-        <h3>check mail</h3>
+        <h2 id="set-poll">check mail</h2>
         <p class="hint">
           {S.pushLive === undefined
             ? 'server tells dude when mail lands. timer is backup.'
@@ -175,7 +182,7 @@ export const Settings = () => (
         />
       </section>
       <section>
-        <h3>ping</h3>
+        <h2 id="set-notify">ping</h2>
         <p class="hint">new mail ping. dude live in tray.</p>
         <Seg
           attr="notify"
@@ -191,7 +198,7 @@ export const Settings = () => (
         />
       </section>
       <section>
-        <h3>look</h3>
+        <h2 id="set-theme">look</h2>
         <Seg
           attr="theme"
           pick={(v) => setTheme(v === 'carbon')}
@@ -203,7 +210,7 @@ export const Settings = () => (
         />
       </section>
       <section>
-        <h3>weekends</h3>
+        <h2 id="set-weekends">weekends</h2>
         <p class="hint">week and board.</p>
         <Seg
           attr="weekends"
@@ -216,7 +223,7 @@ export const Settings = () => (
         />
       </section>
       <section>
-        <h3>declined events</h3>
+        <h2 id="set-declined">declined events</h2>
         <p class="hint">meetings you declined.</p>
         <Seg
           attr="declined"
@@ -229,7 +236,7 @@ export const Settings = () => (
         />
       </section>
       <section>
-        <h3>week starts</h3>
+        <h2 id="set-monday">week starts</h2>
         <Seg
           attr="monday"
           pick={(v) => setCalOpt('monday', v === 'mon')}
@@ -241,7 +248,7 @@ export const Settings = () => (
         />
       </section>
       <section>
-        <h3>splits</h3>
+        <h2>splits</h2>
         {customSplits().length ? (
           <For each={customSplits()}>
             {(sp) => (
@@ -270,7 +277,7 @@ export const Settings = () => (
         </button>
       </section>
       <section>
-        <h3>images</h3>
+        <h2>images</h2>
         <p class="hint">
           {SET().imagesFrom?.length
             ? 'remote images always show from these.'
@@ -297,7 +304,7 @@ export const Settings = () => (
       </section>
       {B.indexStatus && S.index ? (
         <section>
-          <h3>search index</h3>
+          <h2 id="set-index">search index</h2>
           <p class="hint">
             {S.index.on
               ? `${S.index.mails.toLocaleString()} mails · ${Math.round(S.index.bytes / 1e6)} MB${S.index.done ? '. all here.' : ` · ${S.index.pct}%. old mail come too.`}`
@@ -324,7 +331,7 @@ export const Settings = () => (
         </section>
       ) : null}
       <section>
-        <h3>account</h3>
+        <h2>account</h2>
         <div class="setrow">
           <span>{S.account?.email || ''}</span>
           {B.demo ? null : (
@@ -336,7 +343,7 @@ export const Settings = () => (
       </section>
       {S.keys?.choices.length ? (
         <section>
-          <h3>sign-in</h3>
+          <h2 id="set-keep">sign-in</h2>
           <p class="hint">{kept(S.keys.store)}</p>
           <Seg
             attr="keep"
@@ -349,13 +356,13 @@ export const Settings = () => (
       ) : null}
       {S.sandboxed === false ? (
         <section>
-          <h3>sandbox</h3>
+          <h2>sandbox</h2>
           <p class="hint">off. this system blocks it for an AppImage. a mail's page stays locked down. see README.</p>
         </section>
       ) : null}
       <AiSection />
       <section>
-        <h3>keys</h3>
+        <h2>keys</h2>
         <button class="link" data-a="keys" onClick={press('keyboard-shortcuts')}>
           all keys
         </button>
@@ -377,7 +384,7 @@ export function SettingsPane() {
     <aside class="pane contact-pane">
       <div class="contact">
         <div class="nm">looks like</div>
-        <div class="sigprev" innerHTML={sig()} />
+        {SET().signature.trim() ? <div class="sigprev" innerHTML={sig()} /> : <p class="hint">no signature.</p>}
       </div>
     </aside>
   );

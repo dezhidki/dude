@@ -643,6 +643,7 @@ function EvForm() {
             </span>
             <input
               data-e="guests"
+              aria-label="Guests"
               role="combobox"
               aria-autocomplete="list"
               aria-controls="sugg-guests"
@@ -659,6 +660,7 @@ function EvForm() {
             </span>
             <input
               data-e="when"
+              aria-label="When"
               value={f().when ?? ''}
               placeholder={f().start ? `change time: fri ${clock(15)} 1 h` : `tomorrow ${clock(14)} 30 min`}
             />
@@ -670,6 +672,7 @@ function EvForm() {
             </span>
             <input
               data-e="where"
+              aria-label="Where"
               role="combobox"
               aria-autocomplete="list"
               aria-controls="sugg-where"
@@ -707,7 +710,7 @@ function EvForm() {
             <span>
               <ic.lines />
             </span>
-            <input data-e="notes" value={f().notes ?? ''} placeholder="notes" />
+            <input data-e="notes" value={f().notes ?? ''} placeholder="notes" aria-label="Notes" />
           </label>
         </div>
       )}

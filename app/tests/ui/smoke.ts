@@ -124,6 +124,7 @@ const REAL_AGAIN = (stub: string) =>
 const STEPS: [string, string, string?, number?][] = [
   ['sign-in screen', '0', '[data-a="start"]'],
   ['go', `__click('[data-a="start"]')`, '[data-a="demo"]'],
+  ['sign-in named', `__named()`],
   ['demo mailbox', `__click('[data-a="demo"]')`, '.row', 700],
   ['tips list', `__tips()`],
   ['next', `__key('j')`, '.row.sel'],
@@ -134,6 +135,11 @@ const STEPS: [string, string, string?, number?][] = [
   ['write', `__type('[data-c="text"]', 'Thursday works.')`],
   // Esc out of the palette gives the reply box its focus back: the next letter is typed, not a mail key
   ['palette esc', `__key('k', { ctrlKey: true })`, '.cmd input', 200],
+  // a dialog is modal to a screen reader: the palette, the keys sheet, the lock (IM11)
+  [
+    'palette modal',
+    `if (document.querySelector('.cmd[role="dialog"]')?.getAttribute('aria-modal') !== 'true') throw new Error('palette not modal')`,
+  ],
   [
     'palette esc focus',
     `__key('Escape'); if (document.activeElement !== document.querySelector('[data-c="text"]')) throw new Error('focus on ' + document.activeElement?.tagName)`,
@@ -949,6 +955,7 @@ const STEPS: [string, string, string?, number?][] = [
     'week pick hint',
     `const p = document.querySelector('[data-e="when"]').placeholder, t = new Date(2000, 0, 1, 15).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }).toLowerCase().replace(/\\s/g, ' '); if (p !== 'change time: fri ' + t + ' 1 h') throw new Error('hint: ' + p + ', the clock: ' + t)`,
   ],
+  ['week pick named', `__named()`],
   [
     'week pick opened',
     `if (!__p.endsWith('|' + __S.eventForm?.id)) throw new Error('opened ' + __S.eventForm?.id); __key('Escape')`,
@@ -1648,6 +1655,11 @@ const STEPS: [string, string, string?, number?][] = [
     'board title',
     `const h = document.querySelector('.tb-h h1').textContent, a = document.querySelector('.tb-add')?.title; if (!/^\\d{1,2}( \\S+)? – \\d{1,2} \\S+$/.test(h)) throw new Error('title: ' + h); if (a !== 'New Todo (D)') throw new Error('add: ' + a)`,
   ],
+  // the tick ring is named by what it does, and takes a click 24px across around its 14px (IM10)
+  [
+    'board ring',
+    `const r = [...document.querySelectorAll('.tb-card .tb-ring')].find((x) => x.getBoundingClientRect().top > 0), b = r.getBoundingClientRect(), x = b.left + b.width / 2, y = b.top + b.height / 2; if (!r.getAttribute('aria-label') || r.getAttribute('aria-label') !== r.title) throw new Error('ring named ' + r.getAttribute('aria-label')); for (const [dx, dy] of [[11, 0], [-11, 0], [0, 11], [0, -11]]) { const at = document.elementFromPoint(x + dx, y + dy); if (at !== r) throw new Error('a click ' + dx + ',' + dy + ' from the ring hits ' + at?.className); }`,
+  ],
   [
     'board plus',
     `window.__d = document.querySelector('.tb-h h1').textContent; if (document.querySelector('.tb-h [data-a="wk-next"]').title !== 'Next Week (+)') throw new Error('tooltip: ' + document.querySelector('.tb-h [data-a="wk-next"]').title); __key('+')`,
@@ -1811,6 +1823,16 @@ const STEPS: [string, string, string?, number?][] = [
   ],
   ['settings', `__key(',', { ctrlKey: true })`, '.thread', 300],
   ['tips settings', `__tips()`],
+  // settings: its fields and each row of choices are named by their heading; headings go h1, h2 (IM9, IM12)
+  [
+    'settings named',
+    `__named(); const bad = [...document.querySelectorAll('.settings .seg')].filter((g) => !(g.tagName === 'FIELDSET' || g.getAttribute('role') === 'group') || !document.getElementById(g.getAttribute('aria-labelledby'))?.textContent); if (bad.length) throw new Error(bad.length + ' choice rows with no name: ' + bad.map((g) => g.textContent).join(', ')); if (document.querySelector('.settings h3')) throw new Error('settings goes h1 to h3')`,
+  ],
+  // an empty signature says so beside settings, not an empty preview (IM12)
+  [
+    'settings no signature',
+    `__type('[data-set="signature"]', ''); return __until(() => [...document.querySelectorAll('.contact .hint')].some((p) => p.textContent === 'no signature.'))`,
+  ],
   // any server tells dude when mail lands (IMAP IDLE), not only Outlook
   [
     'settings push hint',
@@ -1822,7 +1844,7 @@ const STEPS: [string, string, string?, number?][] = [
   ],
   [
     'settings no index in demo',
-    `if ([...document.querySelectorAll('h3')].some((h) => h.textContent === 'search index')) throw new Error('index section in the demo')`,
+    `if ([...document.querySelectorAll('h2')].some((h) => h.textContent === 'search index')) throw new Error('index section in the demo')`,
   ],
   [
     'settings signature',
@@ -1848,6 +1870,10 @@ const STEPS: [string, string, string?, number?][] = [
   ['settings rail mail open', `__key(',', { ctrlKey: true })`, '.settings', 300],
   ['settings rail mail', `__click('[data-a="go-mail"]')`, '.row', 300],
   ['keys', `__key('?')`, '.keys'],
+  [
+    'keys modal',
+    `if (document.querySelector('.keys').closest('[role="dialog"]')?.getAttribute('aria-modal') !== 'true') throw new Error('keys not modal')`,
+  ],
   // every group can be reached: the sheet grows down, not off to the right, scrolls to its last group, shows its
   // scrollbar, and has the focus, so ↓ ↑ and Page Down scroll it
   [
@@ -4565,7 +4591,7 @@ const STEPS: [string, string, string?, number?][] = [
   ],
   [
     'keys settings hint',
-    `const h = [...document.querySelectorAll('.settings section')].find((x) => x.querySelector('h3')?.textContent === 'sign-in'); if (!h?.textContent.includes('kept as plain text. only your user can read it. not safe from stolen disk') || !h.textContent.includes('mail cache and search index stay plain') || document.querySelector('[data-keep="keyring"]')) throw new Error('sign-in: ' + h?.textContent)`,
+    `const h = [...document.querySelectorAll('.settings section')].find((x) => x.querySelector('h2')?.textContent === 'sign-in'); if (!h?.textContent.includes('kept as plain text. only your user can read it. not safe from stolen disk') || !h.textContent.includes('mail cache and search index stay plain') || document.querySelector('[data-keep="keyring"]')) throw new Error('sign-in: ' + h?.textContent)`,
   ],
   ['keys set', `__click('[data-keep="passphrase"]')`, '.lock input[data-a="again"]', 300],
   [
@@ -4587,6 +4613,11 @@ const STEPS: [string, string, string?, number?][] = [
   ],
   // AJ8: the guide says sway's lines run at the next login; AJ1, AJ14: the start says what it did with the sign-in
   ['keys guide', `__key('Escape'); __lock({ step: 'guide' })`, '.lock pre', 300],
+  // a lock step with no field takes the focus on the dialog, so a screen reader says it (IM11)
+  [
+    'keys guide focus',
+    `const l = document.querySelector('.lock'); return __until(() => document.activeElement === l).then(() => { if (l.getAttribute('aria-modal') !== 'true') throw new Error('lock not modal'); })`,
+  ],
   [
     'keys guide says',
     `const t = document.querySelector('.lock').textContent; __key('Escape'); if (!t.includes('then log out and in (or run both lines now), then restart dude. first use each login: keyring ask password.')) throw new Error(t)`,
@@ -4922,7 +4953,7 @@ const STEPS: [string, string, string?, number?][] = [
   // settings says so while it lasts. Last: the line stays in settings after
   [
     'sandbox off',
-    `document.activeElement?.blur(); __key('Escape'); localStorage.removeItem('dude:sandboxSaid'); __B.sandboxed = async () => false; __key(',', { ctrlKey: true }); return __until(() => [...document.querySelectorAll('.settings h3')].some((h) => h.textContent === 'sandbox')).then(() => { if (__toast() !== 'no sandbox: this system blocks it for an AppImage. see settings.') throw new Error('toast: ' + __toast()); })`,
+    `document.activeElement?.blur(); __key('Escape'); localStorage.removeItem('dude:sandboxSaid'); __B.sandboxed = async () => false; __key(',', { ctrlKey: true }); return __until(() => [...document.querySelectorAll('.settings h2')].some((h) => h.textContent === 'sandbox')).then(() => { if (__toast() !== 'no sandbox: this system blocks it for an AppImage. see settings.') throw new Error('toast: ' + __toast()); })`,
   ],
   [
     'sandbox once',
@@ -4936,7 +4967,7 @@ const STEPS: [string, string, string?, number?][] = [
   ],
   [
     'ai off',
-    `window.__ai = []; window.__aiSet = { key: false, kept: null, claude: true }; const rec = (k, f) => { __B[k] = (...a) => (__ai.push([k, ...a]), f(...a)); }; rec('aiSetup', async () => __aiSet); rec('aiKey', async (k) => (__aiSet = { ...__aiSet, key: !!k, kept: k ? 'keyring' : null })); rec('aiModels', async (p) => (p === 'claude' ? { models: ['sonnet', 'opus', 'haiku', 'fable'].map((id) => ({ id, name: id })), left: null } : { models: [{ id: 'x/big', name: 'X: Big', price: { input: 3, output: 15 } }, { id: 'x/mini', name: 'X: Mini', price: { input: 0.15, output: 0.6 } }, { id: 'y/mini-pro', name: 'Y: Mini Pro', price: { input: 1, output: 4 } }], left: 7.5 })); rec('ai', async () => ({ json: { answer: 'hello dude.' }, usage: { input: 1200, output: 80, cost: 0.004, ms: 900 } })); rec('aiStop', async () => {}); __key(',', { ctrlKey: true }); const sec = () => [...document.querySelectorAll('.settings h3')].find((h) => h.textContent === 'ai')?.parentElement; return __until(sec).then((h) => { if (h.querySelector('[data-ai="off"]')?.getAttribute('aria-pressed') !== 'true' || h.querySelector('[data-a="aikey"], [data-a="aimodel"], [data-a="ai-test"]') || !h.textContent.includes('off. nothing leaves dude.')) throw new Error('ai section: ' + h.textContent); })`,
+    `window.__ai = []; window.__aiSet = { key: false, kept: null, claude: true }; const rec = (k, f) => { __B[k] = (...a) => (__ai.push([k, ...a]), f(...a)); }; rec('aiSetup', async () => __aiSet); rec('aiKey', async (k) => (__aiSet = { ...__aiSet, key: !!k, kept: k ? 'keyring' : null })); rec('aiModels', async (p) => (p === 'claude' ? { models: ['sonnet', 'opus', 'haiku', 'fable'].map((id) => ({ id, name: id })), left: null } : { models: [{ id: 'x/big', name: 'X: Big', price: { input: 3, output: 15 } }, { id: 'x/mini', name: 'X: Mini', price: { input: 0.15, output: 0.6 } }, { id: 'y/mini-pro', name: 'Y: Mini Pro', price: { input: 1, output: 4 } }], left: 7.5 })); rec('ai', async () => ({ json: { answer: 'hello dude.' }, usage: { input: 1200, output: 80, cost: 0.004, ms: 900 } })); rec('aiStop', async () => {}); __key(',', { ctrlKey: true }); const sec = () => [...document.querySelectorAll('.settings h2')].find((h) => h.textContent === 'ai')?.parentElement; return __until(sec).then((h) => { if (h.querySelector('[data-ai="off"]')?.getAttribute('aria-pressed') !== 'true' || h.querySelector('[data-a="aikey"], [data-a="aimodel"], [data-a="ai-test"]') || !h.textContent.includes('off. nothing leaves dude.')) throw new Error('ai section: ' + h.textContent); })`,
   ],
   [
     'ai openrouter',
@@ -5045,6 +5076,13 @@ window.__tips = () => {
     if (!k.closest('.keys') && !rows.some((r) => r.k.split('+').includes(k.textContent))) bad.push('cap ' + k.textContent);
   }
   if (bad.length) throw new Error('keys with no command: ' + [...new Set(bad)].join(', '));
+};
+// every field shown has a name a screen reader says, not only a placeholder that goes once it's filled (IM9)
+window.__named = () => {
+  const bad = [...document.querySelectorAll('input:not([type="hidden"]), textarea, [contenteditable="true"]')].filter(
+    (el) => el.getClientRects().length && !el.getAttribute('aria-label') && !el.getAttribute('aria-labelledby') && ![...(el.labels || [])].some((l) => l.textContent.trim()),
+  );
+  if (bad.length) throw new Error('fields with no name: ' + bad.map((el) => el.outerHTML.slice(0, 90)).join(', '));
 };
 // an element's text against what is drawn under it, as WCAG counts contrast: its colour, then each background and
 // opacity up the page, composited (a fading box fades its text and its fill alike)

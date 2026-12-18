@@ -86,7 +86,7 @@ function Palette(props: { o: Extract<Overlay, { kind: 'cmd' }> }) {
 
   return (
     <div class="scrim" data-a="close" onClick={on((e) => e.target === e.currentTarget && closeLayer())}>
-      <div class="cmd" role="dialog" aria-label={head()[1]}>
+      <div class="cmd" role="dialog" aria-modal="true" aria-label={head()[1]}>
         <div class="cmd-h">
           {ic[head()[0]]()}
           {` ${head()[1]}`}
@@ -136,7 +136,7 @@ function Palette(props: { o: Extract<Overlay, { kind: 'cmd' }> }) {
 }
 
 const Viewer = (props: { o: Extract<Overlay, { kind: 'file' }> }) => (
-  <div class="viewer" role="dialog" aria-label={props.o.name}>
+  <div class="viewer" role="dialog" aria-modal="true" aria-label={props.o.name}>
     <div class="vbar">
       <span class="vname">{props.o.name}</span>
       <button data-a="file-save" onClick={press('file-save')} title={tip('save-file')}>
@@ -168,7 +168,7 @@ const sheet = () =>
 
 const KeysDialog = () => (
   <div class="scrim dim" data-a="close" onClick={on((e) => e.target === e.currentTarget && closeLayer())}>
-    <div class="dlg" role="dialog" aria-label="keys" style="width:720px">
+    <div class="dlg" role="dialog" aria-modal="true" aria-label="keys" style="width:720px">
       <h2>keys</h2>
       <div class="keys" tabindex="-1">
         <For each={sheet()}>
