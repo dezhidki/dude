@@ -1078,3 +1078,84 @@ test('the whole Google series: read, changed in place by its master, deleted', a
   await remove(goog, 'O1', true);
   assert.ok(calls.at(-1)?.method === 'DELETE' && calls.at(-1)?.url.endsWith('/R1?sendUpdates=all'));
 });
+
+// two moves listed out of date order, each found in its own one-day window: each write goes to its own occurrence
+const Lt = (y: number, m: number, d: number, h: number, mi: number) => new Date(y, m - 1, d, h, mi).getTime();
+const mv2 = (d: number, to: number) => ({
+  date: L(2027, 4, d),
+  start: Lt(2027, 4, to, 13, 30),
+  end: Lt(2027, 4, to, 14, 30),
+});
+const first = { title: 'S', guests: [], start: Lt(2027, 3, 23, 13, 30), end: Lt(2027, 3, 23, 14, 30) };
+
+test('a Google series with two moves: each goes to its own instance, in move order', async (t) => {
+  const patches: [string, string][] = [];
+  t.mock.method(globalThis, 'fetch', async (u: unknown, o?: RequestInit) => {
+    const url = String(u);
+    if (url.includes('/instances?')) {
+      const from = Date.parse(new URL(url).searchParams.get('timeMin') as string);
+      const at = ['2027-04-06T13:30:00+03:00', '2027-04-13T13:30:00+03:00'].find(
+        (s) => Math.abs(Date.parse(s) - from) < 86400e3,
+      );
+      return new Response(
+        JSON.stringify({ items: at ? [{ id: `X_${at.slice(8, 10)}`, originalStartTime: { dateTime: at } }] : [] }),
+      );
+    }
+    if (o?.method === 'PATCH') {
+      patches.push([url.replace(/^.*\/events\/|\?.*$/g, ''), JSON.parse(String(o.body)).start.dateTime]);
+    }
+    return new Response('{"id":"X"}');
+  });
+  const repeat: Repeat = { every: 'week', interval: 1, days: ['tue'], move: [mv2(13, 14), mv2(6, 7)] };
+  await create(goog, { ...first, repeat });
+  assert.deepStrictEqual(patches, [
+    ['X_13', '2027-04-14T10:30:00Z'],
+    ['X_06', '2027-04-07T10:30:00Z'],
+  ]);
+});
+
+test('an EWS series with a skip and two moves: each move goes to its own occurrence, in move order', async (t) => {
+  const occ = [
+    ['O2', '2027-03-30T10:30:00Z'],
+    ['O3', '2027-04-06T10:30:00Z'],
+    ['O4', '2027-04-13T10:30:00Z'],
+  ];
+  let upd = '';
+  t.mock.method(globalThis, 'fetch', async (_u: unknown, o?: RequestInit) => {
+    const b = String(o?.body);
+    if (b.includes('<m:GetItem')) {
+      return new Response('<t:UID>U1</t:UID>');
+    }
+    if (b.includes('<m:FindItem')) {
+      const w = /StartDate="([^"]+)" EndDate="([^"]+)"/.exec(b) as RegExpExecArray;
+      return new Response(
+        occ
+          .filter(([, s]) => Date.parse(s) >= Date.parse(w[1]) && Date.parse(s) < Date.parse(w[2]))
+          .map(
+            ([id, s]) =>
+              `<t:CalendarItem><t:ItemId Id="${id}"/><t:Subject>a</t:Subject><t:Start>${s}</t:Start><t:End>${s}</t:End><t:UID>U1</t:UID><t:CalendarItemType>Occurrence</t:CalendarItemType></t:CalendarItem>`,
+          )
+          .join(''),
+      );
+    }
+    if (b.includes('<m:UpdateItem')) {
+      upd = b;
+    }
+    return new Response('<t:ItemId Id="M" ChangeKey="Y"/>');
+  });
+  const repeat: Repeat = {
+    every: 'week',
+    interval: 1,
+    days: ['tue'],
+    skip: [L(2027, 3, 30)],
+    move: [mv2(13, 14), mv2(6, 7)],
+  };
+  await create(ms365, { ...first, repeat });
+  assert.deepStrictEqual(
+    [...upd.matchAll(/<t:ItemId Id="([^"]+)"\/><t:Updates>.*?<t:Start>([^<]+)</g)].map((m) => [m[1], m[2]]),
+    [
+      ['O4', '2027-04-14T10:30:00Z'],
+      ['O3', '2027-04-07T10:30:00Z'],
+    ],
+  );
+});
