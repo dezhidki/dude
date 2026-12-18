@@ -223,11 +223,12 @@ async function take(f: Promise<NotesFolder | null>) {
     return; // the dialog closed with none
   }
   change(() => {
-    S.notes = fresh(got);
+    const n = fresh(got),
+      last = LS.get<string | null>('notes:last', null);
+    S.notes = n;
     nm.links.clear();
     nm.carets.clear();
-    const last = LS.get<string | null>('notes:last', null);
-    openNote(last && last in got.files ? last : null);
+    openNote(last && last in n.files ? last : null);
   });
   if (got.dir !== null) {
     await keepHeld();
@@ -530,8 +531,8 @@ function notesAtLeave() {
   if (!n?.open) {
     return;
   }
-  if (nm.ed) {
-    nm.carets.set(n.open, nm.ed.caret());
+  if (nm.ed && n.edit) {
+    nm.carets.set(n.open, nm.ed.caret()); // only read: Enter there next still goes to the end
   }
   if (n.gone) {
     clearTimeout(nm.goneTimer);

@@ -5124,6 +5124,13 @@ const STEPS: [string, string, string?, number?][] = [
     undefined,
     0,
   ],
+  // the next start: 4 opens the note open last; one only read, Enter edits it at its end
+  [
+    'notes view 4 opens the last',
+    `if (__S.notes.open !== 'work/Weekly.md') throw new Error('open: ' + __S.notes.open); if (__val('.nt-body .cm-content') !== __S.notes.files['work/Weekly.md']) throw new Error('box: ' + __val('.nt-body .cm-content')); __key('j'); __key('k'); __key('Enter'); const v = __ed(document.querySelector('.nt-body .cm-content')).view; return __until(() => __S.notes.edit && v.state.selection.main.head === v.state.doc.length).catch(() => { throw new Error('a note only read: Enter puts the caret at ' + v.state.selection.main.head); }).then(() => __key('Escape'))`,
+    undefined,
+    0,
+  ],
   // a mouse click on a button there (trash, a folder) leaves it no focus: Enter then edits the note, not the button
   [
     'notes view click trash then enter',
@@ -5207,6 +5214,93 @@ const STEPS: [string, string, string?, number?][] = [
   [
     'notes view rows by tab',
     `const tab = (o = {}) => { const e = new KeyboardEvent('keydown', { key: 'Tab', bubbles: true, cancelable: true, ...o }); (document.activeElement || document.body).dispatchEvent(e); return e.defaultPrevented; }; __click('[data-note="Welcome.md"]'); return __until(() => __S.notes.open === 'Welcome.md').then(() => { const r = document.querySelector('[data-note="Welcome.md"]'); if (r.tagName !== 'BUTTON' || r.getAttribute('aria-current') !== 'true') throw new Error('row: ' + r.outerHTML.slice(0, 120)); document.activeElement?.blur(); if (!tab() || !tab()) throw new Error('links not stepped'); if (tab() || __S.notes.pick !== -1) throw new Error('Tab kept past the last link'); if (!tab({ shiftKey: true }) || __S.notes.pick !== 1) throw new Error('Shift Tab back to the last link'); __key('Escape'); r.focus(); if (tab()) throw new Error('Tab kept on a row'); __key('k'); return __until(() => __S.notes.open !== 'Welcome.md' && document.activeElement?.dataset.note === __S.notes.open); }).then(() => { __key('j'); return __until(() => __S.notes.open === 'Welcome.md' && document.activeElement?.dataset.note === 'Welcome.md'); }).then(() => { document.querySelector('[data-note="work/Plan Q1.md"]').focus(); __enter(); return __until(() => __S.notes.open === 'work/Plan Q1.md' && !__S.notes.edit); }).then(() => document.activeElement?.blur())`,
+    undefined,
+    0,
+  ],
+  // a note left while typed in (no Esc, before the typing's wait): saved at once
+  [
+    'notes view save on leave',
+    `__click('[data-note="people/Maya.md"]'); __key('Enter'); return __until(() => document.activeElement === document.querySelector('.nt-body .cm-content')).then(() => { __typeAt('.nt-body .cm-content', ' LEFT'); __click('[data-note="work/Plan Q1.md"]'); return __until(() => __S.notes.files['people/Maya.md'].endsWith(' LEFT'), 300); }).then(() => { if (__S.notes.open !== 'work/Plan Q1.md' || __S.notes.dirty) throw new Error('open ' + __S.notes.open); })`,
+    undefined,
+    0,
+  ],
+  // reading, a click on a note it's linked from opens that one
+  [
+    'notes view click linked from',
+    `return __until(() => document.querySelector('.nt-back[data-from="people/Maya.md"]')).then((b) => { b.click(); return __until(() => __S.notes.open === 'people/Maya.md' && !__S.notes.edit); })`,
+    undefined,
+    0,
+  ],
+  // a web link: Tab picks it, Enter opens it in the browser; the note stays
+  [
+    'notes view web link',
+    `const was = window.open, got = []; window.open = (...a) => { got.push(a[0]); return null; }; __key('Tab'); __key('Tab'); return __until(() => document.querySelector('.nt-body .cm-wl-on, .nt-body .cm-content')).then(() => { __key('Enter'); window.open = was; if (got.join() !== 'https://example.org/budget') throw new Error('opened ' + got.join()); if (__S.notes.open !== 'people/Maya.md') throw new Error('left for ' + __S.notes.open); __key('Escape'); })`,
+    undefined,
+    0,
+  ],
+  // [[Name#Heading]] reaches the note
+  [
+    'notes view heading link',
+    `__notes.outside.put('Heads.md', 'see [[Plan Q1#Goals]].\\n'); return __until(() => document.querySelector('[data-note="Heads.md"]')).then((r) => { r.click(); __key('Tab'); __key('Enter'); return __until(() => __S.notes.open === 'work/Plan Q1.md'); })`,
+    undefined,
+    0,
+  ],
+  // two notes with one name: a rename puts right only the links that reached the one renamed
+  [
+    'notes view rename same name',
+    `__notes.outside.put('a/Same.md', 'first.\\n'); __notes.outside.put('b/Same.md', 'second.\\n'); __notes.outside.put('Two.md', 'x [[a/Same]] y [[b/Same]] z [[Same]]\\n'); return __until(() => document.querySelector('[data-note="a/Same.md"]') && document.querySelector('[data-note="Two.md"]')).then(() => { __click('[data-note="a/Same.md"]'); __key('F2'); return __until(() => document.activeElement?.dataset.n === 'ask'); }).then(() => { __type('[data-n="ask"]', 'Same Two'); __key('Enter'); return __until(() => __S.notes.open === 'a/Same Two.md' && __S.notes.files['Two.md'] === 'x [[Same Two]] y [[b/Same]] z [[Same Two]]\\n').catch(() => { throw new Error('Two: ' + __S.notes.files['Two.md']); }); })`,
+    undefined,
+    0,
+  ],
+  // another app's rename seen as a remove, then a new note with its text within 3 s: the open note follows
+  [
+    'notes view outside rename in two',
+    `__click('[data-note="b/Same.md"]'); return __until(() => __S.notes.open === 'b/Same.md').then(() => { __notes.outside.drop('b/Same.md'); return __until(() => __S.notes.gone); }).then(() => { __notes.outside.put('b/Same again.md', 'second.\\n'); return __until(() => __S.notes.open === 'b/Same again.md' && !__S.notes.gone); }).then(() => { if (Object.keys(__S.notes.files).some((p) => p.includes('(kept)') && p.startsWith('b/'))) throw new Error('kept a copy'); })`,
+    undefined,
+    0,
+  ],
+  // the palette's note commands, typed while the note holds text not saved
+  [
+    'notes view palette rename dirty',
+    `__key('Enter'); return __until(() => document.activeElement === document.querySelector('.nt-body .cm-content')).then(() => { __typeAt('.nt-body .cm-content', 'RENAME1'); return __cmd('Rename Note'); }).then(() => __until(() => document.activeElement?.dataset.n === 'ask')).then(() => { __type('[data-n="ask"]', 'Same Three'); __key('Enter'); return __until(() => __S.notes.open === 'b/Same Three.md' && __S.notes.files['b/Same Three.md']?.endsWith('RENAME1') && !__S.notes.dirty, 2000); }).then(() => { if (Object.keys(__S.notes.files).some((p) => /copy|kept/.test(p) && p.startsWith('b/'))) throw new Error('a copy made'); })`,
+    undefined,
+    0,
+  ],
+  [
+    'notes view palette move',
+    `return __cmd('Move Note').then(() => __until(() => document.querySelector('.cmd input'))).then(() => { __type('.cmd input', 'ideas'); return __until(() => document.querySelector('.cmd li .t')?.textContent === 'ideas'); }).then(() => { __key('Enter'); return __until(() => __S.notes.open === 'ideas/Same Three.md'); })`,
+    undefined,
+    0,
+  ],
+  [
+    'notes view palette trash',
+    `return __cmd('Trash Note').then(() => __until(() => '.trash/Same Three.md' in __S.notes.files && __toast() === 'trashed. Z undo')).then(() => { __key('z'); return __until(() => __S.notes.open === 'ideas/Same Three.md'); })`,
+    undefined,
+    0,
+  ],
+  [
+    'notes view palette search',
+    `return __cmd('Search Notes').then(() => __until(() => document.activeElement?.dataset.n === 'find')).then(() => { __type('[data-n="find"]', 'RENAME1'); return __until(() => document.querySelector('.nt-hit b')?.textContent === 'Same Three'); }).then(() => { __key('Escape'); return __until(() => !__S.notes.find); })`,
+    undefined,
+    0,
+  ],
+  [
+    'notes view palette open note',
+    `return __cmd('Open Note').then(() => __until(() => document.querySelector('.cmd input') && document.querySelector('.cmd li'))).then(() => { __type('.cmd input', 'maya'); return __until(() => document.querySelector('.cmd li .t')?.textContent === 'Maya'); }).then(() => { __key('Enter'); return __until(() => __S.notes.open === 'people/Maya.md'); })`,
+    undefined,
+    0,
+  ],
+  // the quit with a save on its way and newer text typed: saved from the text that save leaves (the last steps here)
+  [
+    'notes view quit flying',
+    `const real = __notes.write, rs = __notes.saveNow; __notes.write = async (...a) => { const r = await real(...a); await new Promise((ok) => setTimeout(ok, 3000)); return r; }; __notes.saveNow = (...a) => { localStorage.setItem('smoke:quit2', JSON.stringify(a)); return rs(...a); }; __key('Enter'); return __until(() => document.activeElement === document.querySelector('.nt-body .cm-content')).then(() => { __typeAt('.nt-body .cm-content', 'Q1'); __key('Escape'); __key('Enter'); __typeAt('.nt-body .cm-content', 'Q2'); })`,
+    undefined,
+    0,
+  ],
+  ['notes view quit flying reload', 'location.reload()', undefined, 300],
+  [
+    'notes view quit flying saved',
+    `const a = JSON.parse(localStorage.getItem('smoke:quit2')); if (a?.[0] !== 'people/Maya.md' || !a[1].includes('Q1Q2') || !a[2]?.includes('Q1') || a[2].includes('Q2')) throw new Error('saveNow: ' + JSON.stringify(a))`,
     undefined,
     0,
   ],
