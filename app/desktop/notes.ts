@@ -30,9 +30,13 @@ const lstat = (abs: string) => {
   }
 };
 
+// biome-ignore lint/suspicious/noControlCharactersInRegex: Windows refuses control characters in names
+const WIN_BAD = /[:*?"<>|\x00-\x1f]|[. ]$|~\d|^(con|prn|aux|nul|com[0-9¹²³]|lpt[0-9¹²³])(\.|$)/i;
+
 /** rel as a path in the folder: a note (`.md`), a folder, or a note that may be in the trash. Refused: anything
- * not written as itself (`a//b`, `./a`, `a/../b`), a `\`, a dot part (the trash only first, for a note), and a part
- * on the way that is a symlink */
+ * not written as itself (`a//b`, `./a`, `a/../b`), a `\`, a dot part (the trash only first, for a note), a part
+ * on the way that is a symlink, and on Windows a part it rewrites or aliases (`a:s` a stream, `GIT~1` an 8.3 name for
+ * .git, a trailing dot or space, a device such as CON) */
 function inside(rel: unknown, kind: 'note' | 'dir' | 'trash'): string {
   const top = root ?? fail('NO_FOLDER');
   if (
@@ -48,7 +52,7 @@ function inside(rel: unknown, kind: 'note' | 'dir' | 'trash'): string {
   const parts = rel.split('/');
   const ok = (s: string, i: number) =>
     s && s !== '..' && (!s.startsWith('.') || (kind === 'trash' && i === 0 && s === TRASH && parts.length > 1));
-  if (!parts.every(ok)) {
+  if (!parts.every(ok) || (process.platform === 'win32' && parts.some((s) => WIN_BAD.test(s)))) {
     return fail('BAD_PATH');
   }
   for (let i = 1; i <= parts.length; i++) {

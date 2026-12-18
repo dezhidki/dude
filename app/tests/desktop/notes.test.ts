@@ -279,6 +279,35 @@ assert.strictEqual(fs.readFileSync(path.join(latin, 'bom.md'), 'utf8'), '\uFEFFo
 fs.writeFileSync(path.join(latin, 'later.md'), cafe);
 assert.deepStrictEqual(notes.rescan()?.files, [{ path: 'later.md', text: 'caf\uFFFD\n', lock: 'NOT_UTF8' }]);
 
+// Windows: a name it rewrites or aliases is refused (a stream after :, an 8.3 short name such as GIT~1 for .git, a
+// trailing dot or space, a device); elsewhere such a name is a note like any other
+const platform = Object.getOwnPropertyDescriptor(process, 'platform') as PropertyDescriptor;
+Object.defineProperty(process, 'platform', { value: 'win32' });
+for (const bad of [
+  'pic.md:s.md',
+  'C:x.md',
+  'GIT~1/x.md',
+  'OBSIDI~1/x.md',
+  'TRASH~1/x.md',
+  'work./x.md',
+  'work /x.md',
+  'CON.md',
+  'nul.md',
+  'com1.md',
+  'LPT¹.md',
+  'a*b.md',
+  'a?.md',
+  'a"b.md',
+  'a<b.md',
+  'a|b.md',
+]) {
+  throws(() => notes.write(bad, 'x', null), 'BAD_PATH');
+}
+assert.strictEqual(notes.write('Plan~ok.md', 'x', null).files[0].path, 'Plan~ok.md');
+Object.defineProperty(process, 'platform', platform);
+assert.strictEqual(notes.write('a:b.md', 'x', null).files[0].path, 'a:b.md');
+assert.strictEqual(notes.write('Plan~1.md', 'x', null).files[0].path, 'Plan~1.md');
+
 // no folder in use: every call says so
 notes.useDir(null);
 throws(() => notes.write('a.md', 'x', null), 'NO_FOLDER');
