@@ -120,8 +120,9 @@ function words(s: string): string[] {
 // From must be one line holding one plain address, the address the window gets. mailparser tidies a second line, a
 // list, a comment or a route down to one address, and decodes an encoded word or punycode in it, and the server's
 // sender check may have read another one. A host in punycode is the host it decodes to while that is in Latin letters
-// (ä, é) or has none (пример.рф). A Latin letter beside another script's, or beside one that draws as another (ı ĸ þ ſ),
-// can draw as a known host (pаypal.com, its а Cyrillic; gıthub.com, its ı dotless): odd. A name that
+// (ä, é) or has none (пример.рф). One with a Latin letter and another script's letter, or a Latin letter that draws as
+// another (ı ĸ þ ſ), can draw as a known host (pаypal.com, its а Cyrillic; gıthub.com, its ı dotless): odd. So is
+// 中文.com: no table here says which scripts look Latin. A name that
 // holds any other address ("Bob <bob@x.com>" <evil@…>, even beside the sender's own) shows that one: each word of it,
 // split at spaces with quotes, brackets and , ; : off its ends. A full-width ＠ counts, and so does any host but one
 // plain ASCII word or one of Han, kana or Hangul (田中＠営業部): a dot at its end, a letter that draws as a dot (ꓸ, a

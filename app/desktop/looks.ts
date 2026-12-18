@@ -17,8 +17,8 @@ export function looksProcess(
   heapMb = 256,
 ): () => void {
   const s = session.fromPartition('looks'); // in memory, and its own: no cookie, cache or permission of the window's
-  // its page, as a data: page: no file's origin. A page loads, and nothing else does (a file, http, a WebSocket), whatever
-  // gets past looks.html's policy
+  // its page goes in as a data: page, which has no file's origin. Such a page loads and nothing else does (a file, http,
+  // a WebSocket), whatever gets past looks.html's policy
   const page = `data:text/html;charset=utf-8,${encodeURIComponent(fs.readFileSync(path.join(import.meta.dirname, 'looks.html'), 'utf8'))}`;
   s.webRequest.onBeforeRequest((d, answer) =>
     answer({ cancel: d.resourceType !== 'mainFrame' || !d.url.startsWith('data:') }),

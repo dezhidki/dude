@@ -917,10 +917,10 @@ const STEPS: [string, string, string?, number?][] = [
     `if (__S.eventForm || __val('[data-todo="title"]') !== 'Week todo kept') throw new Error('todo gone, event ' + __S.eventForm?.id); __click('[data-a="close-todo"]')`,
   ],
   // j k on the week, and in the day beside the mail, bring a pick off screen into view, and it stays there: events at
-  // 1:00 and 22:00 today
+  // 1:00 and 22:00 on the day in view
   [
     'far events',
-    `__key('t'); window.__wce = __B.calEvents; const d = new Date(); d.setHours(0, 0, 0, 0); const t = d.getTime(); __B.calEvents = async (f, to) => [...(await __wce.call(__B, f, to)), { id: 'far-early', title: 'Early bird', start: t + 3600e3, end: t + 2 * 3600e3 }, { id: 'far-late', title: 'Late owl', start: t + 22 * 3600e3, end: t + 23 * 3600e3 }].filter((e) => e.start < to && e.end > f); __press('refresh-calendar')`,
+    `window.__wce = __B.calEvents; const t = __S.calDay; __B.calEvents = async (f, to) => [...(await __wce.call(__B, f, to)), { id: 'far-early', title: 'Early bird', start: t + 3600e3, end: t + 2 * 3600e3 }, { id: 'far-late', title: 'Late owl', start: t + 22 * 3600e3, end: t + 23 * 3600e3 }].filter((e) => e.start < to && e.end > f); __press('refresh-calendar')`,
     '.wk [data-ev="far-late"]',
     600,
   ],
@@ -4479,8 +4479,8 @@ const STEPS: [string, string, string?, number?][] = [
     'cal fail refresh',
     `__press('refresh-calendar'); return new Promise((r) => setTimeout(r, 300)).then(() => { const n = __cfn; __B.calEvents = __cf0; if (n !== 2) throw new Error('refresh loads: ' + n); __press('refresh-calendar'); return __until(() => !__note() && !__S.cal.loading.size && __S.cal.days.size > 0); })`,
   ],
-  // a week that failed says so while another loads, and when you come back to it within the minute; a minute on, it is
-  // asked again at a change, and retry asks at once
+  // a week that failed still says so when you come back to it within the minute, after another week loaded; a minute on,
+  // a change asks it again, and retry asks at once
   [
     'cal fail week',
     `window.__cfOff = true; __B.calEvents = async (f, t) => { __cfn++; if (__cfOff) throw new Error('offline'); return __cf0.call(__B, f, t); }; __press('refresh-calendar'); return __until(() => __note() === 'calendar no load. retry')`,
