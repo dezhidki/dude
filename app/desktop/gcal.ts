@@ -1,8 +1,22 @@
 // Google's side of the calendar: the Calendar API call, its event and its start/end as dude reads and writes
-// them, and a series' recurrence lines (RRULE, EXDATE). Uses the calendar scope Thunderbird's Google sign-in
-// already asks for.
+// them, a series' recurrence lines (RRULE, EXDATE), and its operations on events (google). Uses the calendar scope
+// Thunderbird's Google sign-in already asks for.
 import type { EventInput, Repeat, ShowAs, Weekday } from '../web/api.ts';
-import { DAYS, iso, midnight, type Nth, refused, repeatOk, whole } from './calshared.ts';
+import {
+  answered,
+  type Cal,
+  cancelled,
+  DAYS,
+  ewsWord,
+  iso,
+  localZone,
+  midnight,
+  type Nth,
+  refused,
+  repeatOk,
+  seriesMade,
+  whole,
+} from './calshared.ts';
 import { localDate, stamp } from './ics.ts';
 import { type Acct, freshToken } from './oauth.ts';
 
@@ -13,14 +27,14 @@ interface GTime {
   timeZone?: string;
 }
 
-export interface GAttendee {
+interface GAttendee {
   email?: string;
   displayName?: string;
   self?: boolean;
   responseStatus?: string;
 }
 
-export interface GEvent {
+interface GEvent {
   id: string;
   status?: string;
   summary?: string;
@@ -36,16 +50,16 @@ export interface GEvent {
   originalStartTime?: GTime;
 }
 
-export interface GReply {
+interface GReply {
   id?: string;
   items?: GEvent[];
   error?: { message?: string; errors?: { reason?: string }[] };
 }
 
-export const transp = (ev: { showAs?: ShowAs }) =>
+const transp = (ev: { showAs?: ShowAs }) =>
   ev.showAs ? { transparency: ev.showAs === 'free' ? 'transparent' : 'opaque' } : {};
 
-export const GCAL = 'https://www.googleapis.com/calendar/v3/calendars/primary/events';
+const GCAL = 'https://www.googleapis.com/calendar/v3/calendars/primary/events';
 
 // Google's start/end: date-only for all-day, explicit nulls so a PATCH can switch between the two.
 type GWhen = ({ date: string; dateTime: null } | { dateTime: string; date: null }) & { timeZone?: string };
@@ -59,7 +73,7 @@ export function gWhen(ev: Pick<EventInput, 'start' | 'end' | 'allDay'>, zone?: s
 }
 
 // Start, end and show-as as Google wants them, for a new event and for a change.
-export const gTimes = (ev: Pick<EventInput, 'start' | 'end' | 'allDay' | 'showAs'>, zone?: string) => ({
+const gTimes = (ev: Pick<EventInput, 'start' | 'end' | 'allDay' | 'showAs'>, zone?: string) => ({
   ...gWhen(ev, zone),
   ...transp(ev),
 });
@@ -174,7 +188,7 @@ export function parseRrule(lines: string[]): Repeat | null {
 // an event already gone (410) is done; any other call on one throws. The sign-in is refused by a 401, or a 403 for a
 // token without the calendar's scope; any other 403 (a change only the organiser may make, a rate limit) is the
 // calendar's own no.
-export async function gfetch(acct: Acct, url: string, opts: RequestInit = {}, soft = false): Promise<unknown> {
+async function gfetch(acct: Acct, url: string, opts: RequestInit = {}, soft = false): Promise<unknown> {
   const r = await fetch(url, {
     ...opts,
     headers: { Authorization: `Bearer ${await freshToken(acct)}`, 'Content-Type': 'application/json' },
@@ -193,17 +207,17 @@ export async function gfetch(acct: Acct, url: string, opts: RequestInit = {}, so
 }
 
 // Google's answers as the invitation's (ICS) words, and back
-export const G_STATUS: Record<string, string> = {
+const G_STATUS: Record<string, string> = {
   accepted: 'ACCEPTED',
   tentative: 'TENTATIVE',
   declined: 'DECLINED',
   needsAction: 'NEEDS-ACTION',
 };
 
-export const G_ANSWER = Object.fromEntries(Object.entries(G_STATUS).map(([g, s]) => [s, g]));
+const G_ANSWER = Object.fromEntries(Object.entries(G_STATUS).map(([g, s]) => [s, g]));
 
 // What dude shows of a Google event: an all-day date is its local midnight; anything not free is busy.
-export const gShown = (e: GEvent) => {
+const gShown = (e: GEvent) => {
   const at = (t?: GTime) => Date.parse(t ? t.dateTime || `${t.date}T00:00:00` : '0'); // no time: '0' reads as 2000-01-01
   return {
     title: e.summary || '(no title)',
@@ -217,7 +231,7 @@ export const gShown = (e: GEvent) => {
 
 // Each moved date of a series, set to its new time. One day per request, so a busy calendar can't hide a date;
 // every date is found before anything changes. id: the series.
-export async function gMoves(
+async function gMoves(
   acct: Acct,
   seriesId: string,
   moves: NonNullable<Repeat['move']>,
@@ -248,7 +262,153 @@ export async function gMoves(
 }
 
 // The series a Google occurrence belongs to (an event that isn't one: itself).
-export async function gSeries(acct: Acct, id: string): Promise<GEvent> {
+async function gSeries(acct: Acct, id: string): Promise<GEvent> {
   const e = (await gfetch(acct, `${GCAL}/${encodeURIComponent(id)}`)) as GEvent;
   return e.recurringEventId ? ((await gfetch(acct, `${GCAL}/${encodeURIComponent(e.recurringEventId)}`)) as GEvent) : e;
 }
+
+// ---------- Google's operations on events: calendar.ts calls them through `google` ----------
+export const google: Cal = {
+  // Events between two times, oldest first.
+  async events(acct, from, to) {
+    const q = new URLSearchParams({
+      timeMin: iso(from),
+      timeMax: iso(to),
+      singleEvents: 'true',
+      orderBy: 'startTime',
+      maxResults: '250',
+    });
+    const j = (await gfetch(acct, `${GCAL}?${q}`)) as GReply;
+    return (j.items || [])
+      .filter((e) => e.status !== 'cancelled')
+      .map((e) => ({
+        id: e.id,
+        ...gShown(e),
+        organizer: (e.organizer && (e.organizer.displayName || e.organizer.email)) || '',
+        server: true,
+        ...(e.recurringEventId ? { series: e.recurringEventId } : {}),
+        isMeeting: (e.attendees || []).length > 0 || !!(e.organizer && !e.organizer.self), // someone else's: theirs, guests or none
+        isOrganizer: !e.organizer || !!e.organizer.self,
+        response: (() => {
+          const me = (e.attendees || []).find((a) => a.self);
+          return me ? ewsWord(G_STATUS[me.responseStatus as string]) : 'Organizer';
+        })(),
+      }));
+  },
+
+  async create(acct, ev) {
+    const rep = ev.repeat,
+      zone = localZone();
+    const j = (await gfetch(acct, `${GCAL}?sendUpdates=all`, {
+      method: 'POST',
+      body: JSON.stringify({
+        summary: ev.title,
+        location: ev.where || undefined,
+        description: ev.notes || undefined,
+        ...gTimes(ev, rep && zone),
+        ...(rep ? { recurrence: gRecurrence(rep, ev.start, !!ev.allDay, zone) } : {}),
+        attendees: ev.guests.map((email) => ({ email })),
+      }),
+    })) as GReply;
+    const id = j.id as string;
+    if (rep?.move?.length) {
+      await gMoves(acct, id, rep.move, !!ev.allDay).catch(seriesMade);
+    }
+    return rep ? { id, series: id } : { id };
+  },
+
+  // Google has no meeting request items: an invitation there is answered by its event
+  async meeting() {
+    throw new Error('CAL_NOT_CONNECTED');
+  },
+
+  async respond(acct, inv, word) {
+    const j = (await gfetch(
+      acct,
+      inv.gid
+        ? `${GCAL}/${encodeURIComponent(inv.gid)}`
+        : `${GCAL}?iCalUID=${encodeURIComponent(inv.uid as string)}&showDeleted=true`, // a cancelled one too
+      {},
+      true,
+    )) as (GReply & GEvent) | null;
+    const found = inv.gid ? (j ? [j] : []) : j?.items || [],
+      ev = found.find((e) => e.status !== 'cancelled');
+    if (found.length && !ev) {
+      throw cancelled();
+    }
+    if (!ev) {
+      return null;
+    }
+    const me = String(acct.email).toLowerCase(),
+      mine = (a: GAttendee) => a.self || String(a.email).toLowerCase() === me;
+    const attendees = (ev.attendees || []).map((a): GAttendee => (mine(a) ? { ...a, responseStatus: word[0] } : a));
+    if (!attendees.some(mine)) {
+      attendees.push({ email: acct.email, responseStatus: word[0] });
+    }
+    await answered(
+      gfetch(acct, `${GCAL}/${encodeURIComponent(ev.id)}?sendUpdates=all`, {
+        method: 'PATCH',
+        body: JSON.stringify({ attendees }),
+      }),
+    );
+    return { ok: true };
+  },
+
+  // no address book here
+  async people() {
+    return [];
+  },
+
+  async detail(acct, id, series) {
+    const e = series ? await gSeries(acct, id) : ((await gfetch(acct, `${GCAL}/${encodeURIComponent(id)}`)) as GEvent);
+    return {
+      notes: e.description || '',
+      organizer: e.organizer ? { name: e.organizer.displayName || '', email: e.organizer.email || '' } : null,
+      attendees: (e.attendees || []).map((a) => ({
+        name: a.displayName || '',
+        email: a.email || '',
+        status: G_STATUS[a.responseStatus as string] || '',
+      })),
+      ...(series ? { series: { ...gShown(e), repeat: parseRrule(e.recurrence ?? []) } } : {}),
+    };
+  },
+
+  async update(acct, id, ev, { rep, at, guests }, series) {
+    const keep = new Map((ev.attendees || []).map((a) => [String(a.email).toLowerCase(), a]));
+    const gid = series ? (await gSeries(acct, id)).id : id,
+      zone = localZone();
+    await gfetch(acct, `${GCAL}/${encodeURIComponent(gid)}?sendUpdates=all`, {
+      method: 'PATCH',
+      body: JSON.stringify({
+        summary: ev.title,
+        ...(ev.where === undefined ? {} : { location: ev.where }),
+        ...(ev.notes === undefined ? {} : { description: ev.notes }), // undefined: never loaded, leave it
+        ...(at ? gTimes(at, rep && zone) : transp(ev)),
+        ...(rep && at ? { recurrence: gRecurrence(rep, at.start, !!at.allDay, zone) } : {}),
+        ...(ev.guests
+          ? {
+              attendees: guests.map((g) => {
+                const a = keep.get(g.toLowerCase());
+                return a
+                  ? {
+                      email: a.email,
+                      responseStatus: G_ANSWER[a.status] || 'needsAction',
+                    }
+                  : { email: g };
+              }),
+            }
+          : {}),
+      }),
+    });
+    if (rep?.move?.length && at) {
+      await gMoves(acct, gid, rep.move, !!at.allDay);
+    }
+    return { ok: true };
+  },
+
+  async remove(acct, id, series) {
+    const gid = series ? (await gSeries(acct, id)).id : id;
+    await gfetch(acct, `${GCAL}/${encodeURIComponent(gid)}?sendUpdates=all`, { method: 'DELETE' });
+    return { ok: true };
+  },
+};
