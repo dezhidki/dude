@@ -45,7 +45,6 @@ import { command } from './commands.ts';
 import { B, type CalItem, type Conv, change, LS, M, now, root, S, type TodoForm, toast } from './core.ts';
 import { current } from './data.ts';
 import { openCmd } from './layer.tsx';
-import { render } from './render.tsx';
 import { openThread } from './thread.ts';
 import { dayEvents, isAllDay, weekDays, weekStartOf } from './week.tsx';
 
@@ -668,7 +667,6 @@ export function goBoard() {
     S.boardDay = today;
     S.todoSel = firstCard(today);
   }
-  render();
   // narrow windows open on today, not on a past Sunday (only when it scrolls, and today is shown)
   onSettled(() => {
     const cols = root.querySelector<HTMLElement>('.tb-cols'),
