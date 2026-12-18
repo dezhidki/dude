@@ -637,6 +637,7 @@ export const nameOf = (p: Person | null | undefined) => (p && (shownName(p) || p
  * break in it (an encoded word can decode to one) is a space: the box is one line */
 export const addrList = (a: Person[] | null | undefined) =>
   (a || [])
+    .filter((p) => p.address) // someone with none (a Bcc'd mail's undisclosed-recipients) can't be written to
     .map(({ name, address }) => {
       const n = (name || '').replace(/[\r\n]+/g, ' ');
       return n

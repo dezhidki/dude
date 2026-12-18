@@ -20,15 +20,8 @@ import {
   type ViewUpdate,
   WidgetType,
 } from '@codemirror/view';
-import { entries, toPerson } from '../reply.ts';
+import { entries, isAddr, toPerson } from '../reply.ts';
 import { nameOf } from './core.ts';
-
-// an entry that can go out: an address, after no name, a plain one or a wholly quoted one
-const isAddr = (x: string) => {
-  const p = toPerson(x),
-    name = p.name ? x.slice(0, x.lastIndexOf('<')).trim() : '';
-  return /^[^\s@<>"]+@[^\s@<>"]+$/.test(p.address) && (!name.includes('"') || /^"(?:[^"\\]|\\.)*"$/.test(name));
-};
 
 const setSpot = StateEffect.define<boolean>();
 // The caret at the end is the typing spot, after the last pill, though no comma follows it: set as the row loses the

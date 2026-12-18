@@ -5,6 +5,7 @@ import type { Extension } from '@codemirror/state';
 import type { EditorView } from '@codemirror/view';
 import { createRenderEffect, For, onCleanup, Show, untrack } from 'solid-js';
 import { type Ed, mountEditor, nl } from '../editor.ts';
+import { oneLine } from '../reply.ts';
 import { tip } from './commands.ts';
 import { scheduleDraftSave } from './compose.ts';
 import { change, type Composer as Draft, fileBits, on, S } from './core.ts';
@@ -70,7 +71,7 @@ const row = (f: 'to' | 'cc' | 'bcc', label: string) =>
       'aria-label': label,
       spellcheck: 'false',
     },
-    text: () => (S.composer?.[f] ?? '').replace(/\r\n?|\n/g, ', '), // one line, as a paste makes it (pills.ts)
+    text: () => oneLine(S.composer?.[f] ?? ''),
     key: () => S.composer,
     set: (t, ed) => {
       if (S.composer) {

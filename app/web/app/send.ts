@@ -6,7 +6,7 @@ import { onSettled, snapshot } from 'solid-js';
 import type { OutMsg } from '../api.ts';
 import { fit, inDrafts, type Kept, keepBeside, keptSaid, type Outgoing, ownCopy, sortKept, unsure } from '../draft.ts';
 import { errText, fullStop } from '../errors.ts';
-import { keptList, toPeople } from '../reply.ts';
+import { entries, isAddr, keptList, oneLine, toPeople } from '../reply.ts';
 import { act } from './actions.ts';
 import { forgetCalendar } from './calendar.ts';
 import {
@@ -52,10 +52,27 @@ import { SET } from './settings.tsx';
 import { forgetPolls } from './start.ts';
 import { refetchSent } from './thread.ts';
 
+/** the first entry of To, Cc or Bcc that isn't an address: its row, its text and where it ends there (as the row
+ * shows it, on one line) */
+function notAddr(c: Composer) {
+  for (const f of ['to', 'cc', 'bcc'] as const) {
+    const s = oneLine(c[f] || ''),
+      e = entries(s).find((x) => !isAddr(s.slice(x.from, x.to)));
+    if (e) {
+      return { f, text: s.slice(e.from, e.to), at: e.to };
+    }
+  }
+  return null;
+}
+
 /** why c can't go out now (later: at a set time), or '': the send keys' toast, and a plan step's refusal */
 export function sendRefusal(c: Composer, later = false): string {
   if (!c.to.trim()) {
     return 'need who.';
+  }
+  const bad = notAddr(c)?.text;
+  if (bad) {
+    return `not an address: ${bad.length > 60 ? `${[...bad].slice(0, 60).join('')}…` : bad}.`;
   }
   if (filesLoading(c)) {
     return 'files still coming. wait.';
@@ -67,8 +84,11 @@ function notReady(c: Composer, later?: boolean) {
   const no = sendRefusal(c, later);
   if (no) {
     toast(no);
+    const bad = notAddr(c);
     if (!c.to.trim()) {
       focusComposer('to');
+    } else if (bad) {
+      focusComposer(bad.f, bad.at); // the caret at its end: it shows as its text, to put right
     }
   }
   return !!no;

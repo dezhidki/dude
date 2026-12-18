@@ -12,7 +12,7 @@ fakeModules({
   '../markdown.ts': 'export const esc = String; export const links = String;', // its languages want a page
 });
 const { addrList, chord, firstOf, listDate, MOD } = await import('../../web/app/core.ts');
-const { splitList, toPeople } = await import('../../web/reply.ts');
+const { isAddr, splitList, toPeople } = await import('../../web/reply.ts');
 
 // a sender's first name, as the board, the palette and {first_name} show it
 for (const [name, address, first] of [
@@ -73,5 +73,41 @@ assert.deepStrictEqual(toPeople('"a<b" <x@y.fi>'), [{ name: 'a<b', address: 'x@y
 assert.deepStrictEqual(splitList('"Doe, Ja'), ['"Doe, Ja']);
 assert.deepStrictEqual(splitList('a@x.fi, "Doe, Ja'), ['a@x.fi', '"Doe, Ja']);
 assert.deepStrictEqual(splitList('O"Neil <o@x.fi>, b@y.fi'), ['O"Neil <o@x.fi>', 'b@y.fi']); // a " inside a name: a character
+// a quote left open holds no address after an <address>: the entries after it are their own
+assert.deepStrictEqual(splitList('b@y.fi, "Pat <p@x.fi>, c@z.fi'), ['b@y.fi', '"Pat <p@x.fi>', 'c@z.fi']);
+// a line break parts two entries, as a comma does (the row shows it as one)
+assert.deepStrictEqual(splitList('a@x.fi\nb@y.fi\r\nc@z.fi'), ['a@x.fi', 'b@y.fi', 'c@z.fi']);
+// what can go out: an address, after no name, a plain one or a wholly quoted one, a (comment) after it or not
+for (const x of [
+  'a@x.fi',
+  '<a@x.fi>',
+  'Jo Ek <a@x.fi>',
+  '"Doe, Jane" <j@x.fi>',
+  'Pat <p@x.fi> (work)',
+  'a@x.fi (Al)',
+  'list: a@x.fi', // a group's first, as typed (list: a@x.fi, b@y.fi;)
+  '"j d"@x.fi',
+]) {
+  assert.ok(isAddr(x), x);
+}
+for (const x of [
+  'Doe',
+  'nope',
+  '"Pat <p@x.fi>',
+  'O"Neil <o@x.fi>',
+  'undisclosed-recipients <>',
+  'a@x.fi\u2028Bcc: s@e.fi',
+]) {
+  assert.ok(!isAddr(x), x);
+}
+assert.deepStrictEqual(toPeople('Pat <p@x.fi> (work)'), [{ name: 'Pat', address: 'p@x.fi' }]);
+// someone with no address (a Bcc'd mail's undisclosed-recipients) isn't put in a box
+assert.strictEqual(
+  addrList([
+    { name: 'undisclosed-recipients', address: '' },
+    { name: 'Bob, Jr.', address: 'bob@x.fi' },
+  ]),
+  '"Bob, Jr." <bob@x.fi>',
+);
 
 console.log(`core ok (a list date ${best.toFixed(1)} µs)`);

@@ -2,9 +2,10 @@
 // (outgoing.ts), so both split a list alike. Pure: the window imports it from here, as the packaged app ships only
 // desktop/*.ts.
 
-// an entry: a quoted name ("…", \" and \\ inside), an <address>, or any other character but , and ;. A quote at an
-// entry's start that isn't closed yet runs to the end: its commas are still the name's
-const ENTRY = /\s*"(?:[^"\\]|\\.)*$|(?:"(?:[^"\\]|\\.)*"|<[^>]*>|[^,;])+/g;
+// an entry: a quoted name ("…", \" and \\ inside), an <address>, or any other character but , ; and a line break. A
+// quote at an entry's start that isn't closed yet, and has no < after it, runs to the end: its commas are still the
+// name's, being typed. One with an <address> after it is done, and holds no address after that
+const ENTRY = /\s*"(?:[^"\\<]|\\.)*$|(?:"(?:[^"\\]|\\.)*"|<[^>]*>|[^,;\r\n])+/g;
 
 /** a list's entries, where they are: the text is s.slice(from, to); end also takes the spaces after it */
 export function entries(s: string) {

@@ -588,6 +588,20 @@ const STEPS: [string, string, string?, number?][] = [
     'pills bad',
     `__typeAt(${T}, 'nope'); __focus('[data-c="subject"]'); ${pillsAre(`['a@b.fi', 'k@z.fi', 'not an address.']`)} if (!document.querySelector('[data-c="to"] .cm-pill.bad')) throw new Error('not marked')`,
   ],
+  // Send with an entry that isn't an address sends nothing: it says which, and the caret is on it; a quote left open
+  // holds only itself; Cc is checked too
+  [
+    'pills send bad',
+    `const was = window.__lastSent; __focus('[data-c="subject"]'); __press('send'); if (__toast() !== 'not an address: nope.' || window.__lastSent !== was) throw new Error('toast: ' + __toast()); return __until(() => document.activeElement === document.querySelector(${T})).then(() => { ${caret(`__val(${T}).length`)} })`,
+  ],
+  [
+    'pills send open quote',
+    `__type(${T}, 'b@y.fi, "Pat <p@x.fi>, c@z.fi'); __focus('[data-c="subject"]'); ${pillsAre(`['b@y.fi', 'not an address.', 'c@z.fi']`)} __press('send'); if (__toast() !== 'not an address: "Pat <p@x.fi>.') throw new Error('toast: ' + __toast()); return __until(() => document.activeElement === document.querySelector(${T})).then(() => { ${caret('21')} })`,
+  ],
+  [
+    'pills send bad cc',
+    `__type(${T}, 'a@b.fi'); __key('C', { ctrlKey: true, shiftKey: true }); return __until(() => document.querySelector('[data-c="cc"]')).then(() => { __type('[data-c="cc"]', 'Doe, Jane <j@x.fi>'); __focus('[data-c="subject"]'); __press('send'); if (__toast() !== 'not an address: Doe.') throw new Error('toast: ' + __toast()); return __until(() => document.activeElement === document.querySelector('[data-c="cc"]')); }).then(() => { const c = __ed(document.querySelector('[data-c="cc"]')).caret(); __type('[data-c="cc"]', ''); if (c !== 3) throw new Error('cc caret at ' + c); })`,
+  ],
   // a suggestion's ↑ ↓ and Enter go to the list, not the row's caret; the pick is a pill
   [
     'pills sugg',

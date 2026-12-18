@@ -34,16 +34,33 @@ export function replyRecipients(m: M, mode: 'reply' | 'replyall', me: string) {
   return { to: everyone.slice(0, 1), cc: everyone.slice(1) };
 }
 
-/** one entry as a person: a quoted name loses its quotes and escapes; the address is the last <…> */
+/** one entry as a person: a quoted name loses its quotes and escapes; the address is the last <…>; a (comment) at the
+ * end says nothing of where it goes */
 export function toPerson(x: string): Person {
-  const m = /^(.*)<([^<>]+)>$/.exec(x);
+  const s = x.replace(/\s*\([^()]*\)$/, ''),
+    m = /^(.*)<([^<>]+)>$/.exec(s);
   if (!m) {
-    return { name: '', address: x };
+    return { name: '', address: s };
   }
   const n = (m[1] as string).trim(),
     q = /^"(.*)"$/.exec(n);
   return { name: q ? (q[1] as string).replace(/\\(.)/g, '$1') : n, address: (m[2] as string).trim() };
 }
+
+/** an entry that can go out: an address (its local part quoted or not), after no name, a plain one or a wholly quoted
+ * one; a group's name before it (list: a@x.fi, b@y.fi;) is no part of it */
+export const isAddr = (x: string) => {
+  const s = x.replace(/^[^"<>@,;:]+:\s*/, ''),
+    p = toPerson(s),
+    name = p.name ? s.slice(0, s.lastIndexOf('<')).trim() : '';
+  return (
+    /^(?:[^\s@<>"]+|"(?:[^"\\]|\\.)*")@[^\s@<>"]+$/.test(p.address) &&
+    (!name.includes('"') || /^"(?:[^"\\]|\\.)*"$/.test(name))
+  );
+};
+
+/** a box's text on one line, as an address row shows it: a line break is a comma, as when it's pasted (pills.ts) */
+export const oneLine = (s: string) => s.replace(/\r\n?|\n/g, ', ');
 
 /** a box's entries as people: "Doe, Jane" <j@x.fi> is one */
 export const toPeople = (s: unknown): Person[] => splitList(s).map(toPerson);
