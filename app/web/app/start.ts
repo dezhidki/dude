@@ -111,7 +111,6 @@ async function poll() {
       const selId = current()?.id;
       S.threads = list;
       reselect(selId);
-      render();
     });
   }
 }
@@ -163,7 +162,6 @@ async function checkThread() {
     if (fresh.length) {
       change(() => {
         S.newer = { thread: next, msgs: got, count: fresh.length };
-        render();
       });
     }
   } catch {
@@ -195,7 +193,6 @@ export function showNewMessages() {
   if (S.focus < 0) {
     S.focus = merged.length - 1;
   }
-  render();
   onSettled(() => {
     root.querySelector('.msg.focus')?.scrollIntoView({ block: 'nearest' });
   });
@@ -236,6 +233,7 @@ export function opened(acc: Account[]) {
     void keptBack();
     stampRefs();
   });
+  render();
   setTimeout(loadContacts, 8000);
 }
 
@@ -286,9 +284,6 @@ export function start() {
         if (live !== S.pushLive) {
           change(() => {
             S.pushLive = live;
-            if (S.screen === 'settings') {
-              render();
-            }
           });
         }
       } catch {}
