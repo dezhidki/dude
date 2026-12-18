@@ -42,9 +42,10 @@ export function targets(): Conv[] {
   if (S.screen === 'thread' && S.open) {
     return [S.open];
   }
-  const v = visible();
-  if (S.picked.size) {
-    return v.filter((t) => S.picked.has(t.id));
+  const v = visible(),
+    picked = v.filter((t) => S.picked.has(t.id)); // a pick gone from the list since (a refresh, another split) is none
+  if (picked.length) {
+    return picked;
   }
   return v[S.sel] ? [v[S.sel]] : [];
 }
@@ -291,5 +292,5 @@ export function selectAll(fromHere: boolean) {
     S.picked = plus(S.picked, t.id);
   });
   render();
-  toast(`${S.picked.size} picked.`);
+  toast(`${v.filter((t) => S.picked.has(t.id)).length} picked.`); // not those gone from the list
 }

@@ -2057,6 +2057,17 @@ const STEPS: [string, string, string?, number?][] = [
     'cmd quiet act back',
     `__key('z'); __key('z'); __key('Escape'); return __until(() => !__S.picked.size && __bc.every((id) => __S.threads.some((t) => t.id === id)), 3000)`,
   ],
+  // AP4: a pick gone from the list since (done on the phone, then a refresh) is no pick: E acts on the row at the cursor
+  [
+    'stale pick',
+    `document.activeElement?.blur(); __press('select-conversation'); window.__pk = [...__S.picked]; if (__pk.length !== 1) throw new Error('picks ' + __pk); __key('j'); window.__l2 = __B.list; __B.list = async (w) => (await __l2.call(__B, w)).filter((t) => t.id !== __pk[0]); window.__rows = () => document.querySelectorAll('.row').length; const n0 = __rows(); __press('refresh'); return __until(() => !__S.loading && __rows() === n0 - 1, 3000).then(() => { const n = __rows(); __key('e'); return __until(() => __rows() === n - 1, 2000).catch(() => { throw new Error('E did nothing: picks ' + [...__S.picked]); }); })`,
+    undefined,
+    300,
+  ],
+  [
+    'stale pick back',
+    `__key('z'); __B.list = __l2; __key('Escape'); __press('refresh'); return __until(() => !__S.loading && __S.threads.some((t) => t.id === __pk[0]) && !__S.picked.size, 3000)`,
+  ],
   [
     'cmd quiet open',
     `[...document.querySelectorAll('.row')].find((r) => !r.textContent.includes(__t.subject) && !/Invitation|Poster/.test(r.textContent)).click()`,
