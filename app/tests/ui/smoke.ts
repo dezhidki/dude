@@ -104,6 +104,8 @@ const caret = (n: string) =>
 const pillsAre = (want: string) =>
   `if (JSON.stringify(__pills('to')) !== JSON.stringify(${want})) throw new Error('pills ' + JSON.stringify(__pills('to')));`;
 const toIs = (want: string) => `if (__val(${T}) !== ${want}) throw new Error('to ' + JSON.stringify(__val(${T})));`;
+// a click in the To row, right of its last pill, as the mouse gives it
+const CLICK_PAST = `{ const r = document.querySelector(${T}).getBoundingClientRect(), x = r.right - 20, y = r.top + r.height / 2, el = document.elementFromPoint(x, y); for (const type of ['mousedown', 'mouseup']) el.dispatchEvent(new MouseEvent(type, { clientX: x, clientY: y, bubbles: true, cancelable: true, button: 0, detail: 1 })); }`;
 // [what, js run in the page, a selector that must then be there, ms to wait first (or until the selector shows, if it wasn't there before)]
 const STEPS: [string, string, string?, number?][] = [
   ['sign-in screen', '0', '[data-a="start"]'],
@@ -555,6 +557,16 @@ const STEPS: [string, string, string?, number?][] = [
   [
     'pills backspace comma',
     `__typeAt(${T}, ', '); ${pillsAre(`['a@b.fi', 'x@y.fi', 'Doe, Jane <j@x.fi>', 'k@z.fi']`)} __key('Backspace'); ${pillsAre(`['a@b.fi', 'x@y.fi', 'Doe, Jane <j@x.fi>']`)} ${caret('__val(' + T + ').length - 2')}`,
+  ],
+  // a click right of the last pill goes to the typing spot, with a comma after that pill or not: what's typed next is a
+  // new address
+  [
+    'pills click past',
+    `__type(${T}, 'Maya Lindqvist <maya@x.edu>, b@y.fi'); __focus('[data-c="subject"]'); ${CLICK_PAST} __typeAt(${T}, 'c@z.fi'); ${toIs(`'Maya Lindqvist <maya@x.edu>, b@y.fi, c@z.fi'`)}`,
+  ],
+  [
+    'pills click past comma',
+    `__type(${T}, 'Maya Lindqvist <maya@x.edu>, b@y.fi, '); __focus('[data-c="subject"]'); ${CLICK_PAST} __typeAt(${T}, 'c@z.fi'); ${toIs(`'Maya Lindqvist <maya@x.edu>, b@y.fi, c@z.fi'`)}`,
   ],
   // back in a row whose last address has no comma after it, typing starts a new address
   [

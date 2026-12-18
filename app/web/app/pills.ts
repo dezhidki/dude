@@ -213,6 +213,26 @@ const KEYS = [
 export const pills = (held: (e: KeyboardEvent, v: EditorView) => boolean): Extension => [
   Prec.highest(EditorView.domEventHandlers({ keydown: held })),
   EditorView.domEventHandlers({
+    // a click right of the last pill or under it: CodeMirror would put the caret before that pill, so here it goes to
+    // the typing spot (Shift: the selection runs to the end)
+    mousedown: (e, v) => {
+      const len = v.state.doc.length,
+        end = v.coordsAtPos(len, -1), // x only: after the gap widget its top and bottom are one point
+        bottom = v.lineBlockAt(len).bottom + v.documentTop; // the row's last visual line ends here
+      if (
+        e.button !== 0 ||
+        !end ||
+        e.clientY < bottom - v.defaultLineHeight ||
+        (e.clientY <= bottom && e.clientX <= end.right)
+      ) {
+        return false;
+      }
+      e.preventDefault();
+      const anchor = e.shiftKey ? v.state.selection.main.anchor : len;
+      v.dispatch({ selection: { anchor, head: len }, effects: setSpot.of(anchor === len) });
+      v.focus();
+      return true;
+    },
     focusout: (_, v) => {
       if (v.dom.isConnected) {
         go(v, v.state.doc.length, true); // all pills; back by Tab, the caret is at the typing spot
