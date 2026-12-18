@@ -81,13 +81,17 @@ export function picks(): ({ link: Link } | { from: string })[] {
   return p ? [...linksIn(nm.text).map((link) => ({ link })), ...linkedFrom(p).map((from) => ({ from }))] : [];
 }
 
-/** Tab / Shift Tab: the next or previous link picked */
-export function stepLink(d: 1 | -1) {
+/** Tab / Shift Tab: the next or previous link picked; past the last (or the first) none, and false: the browser's Tab
+ * goes on to the buttons (the list's notes) */
+export function stepLink(d: 1 | -1): boolean {
   const n = S.notes,
     all = picks().length;
-  if (n && all) {
-    n.pick = n.pick < 0 ? (d > 0 ? 0 : all - 1) : (n.pick + d + all) % all;
+  if (!n || !all) {
+    return false;
   }
+  const i = n.pick < 0 ? (d > 0 ? 0 : all - 1) : n.pick + d;
+  n.pick = i < all ? i : -1;
+  return n.pick >= 0;
 }
 
 /** Enter on the link picked: followed */

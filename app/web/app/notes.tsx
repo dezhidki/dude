@@ -81,6 +81,16 @@ function NoteList() {
 }
 
 function Rows() {
+  // J / K with a note's row focused: the focus goes along to the note open
+  createEffect(
+    () => S.notes?.open,
+    (p) => {
+      const a = document.activeElement as HTMLElement | null;
+      if (p && a?.dataset.note && a.dataset.note !== p) {
+        document.querySelector<HTMLElement>(`[data-note="${CSS.escape(p)}"]`)?.focus();
+      }
+    },
+  );
   return (
     <div class="nt-list">
       <For each={noteRows()} fallback={<p class="nt-quiet nt-none">no notes yet. C makes one.</p>}>
@@ -100,15 +110,16 @@ function Rows() {
               {r.name}
             </button>
           ) : (
-            <div
+            <button
               class={['nt-row', { on: S.notes?.open === r.path }]}
               style={{ '--d': r.depth }}
               data-note={r.path}
               aria-current={S.notes?.open === r.path ? 'true' : undefined}
+              onMouseDown={noFocus}
               onClick={on(() => openNote(r.path))}
             >
               {titleOf(r.path)}
-            </div>
+            </button>
           )
         }
       </For>

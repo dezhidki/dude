@@ -80,7 +80,6 @@ import {
   history,
   jumpNote,
   openHit,
-  picks,
   scrollNote,
   searchNotes,
   stepHit,
@@ -514,8 +513,8 @@ const NOTES_KEYS: Record<string, KeyFn> = {
   ArrowRight: () => foldHere(false),
   // a link picked with Tab is followed (over a button clicked before); else a focused button's own Enter stays its own
   Enter: ({ tgt }) => ((S.notes?.pick ?? -1) >= 0 ? followPick() : tgt.tagName === 'BUTTON' ? false : startEdit()),
-  // with no link to step to, Tab is the browser's (the buttons)
-  Tab: ({ e }) => (picks().length ? stepLink(e.shiftKey ? -1 : 1) : false),
+  // the note's links, then the browser's Tab (the buttons, the list's notes); from a button it's the browser's
+  Tab: ({ e, tgt }) => tgt.tagName !== 'BUTTON' && stepLink(e.shiftKey ? -1 : 1),
   Escape: () => {
     if (S.notes) {
       S.notes.pick = -1; // never out of the notes: Esc after editing is pressed twice often

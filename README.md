@@ -112,7 +112,7 @@ Search words: `/` opens search. empty box lists your recent searches, then the c
 | `J` / `K` (notes) | next / previous note |
 | `↓` `↑` / `←` `→` (notes) | scroll the note / fold, unfold its folder |
 | `Enter` / `Esc` (notes) | edit / stop editing. it saves as you type |
-| `Tab` / `Shift Tab` (notes) | next / previous link, then the notes linked from. `Enter` follows |
+| `Tab` / `Shift Tab` (notes) | next / previous link, then the notes linked from, then the buttons and the list. `Enter` follows |
 | `Alt Enter` / `Mod Enter` | in a note: follow the link at the caret / tick or untick the box on the line |
 | `Alt ←` / `Alt →` | back / forward through links followed |
 | `C` / `Mod O` / `/` (notes) | new note / open note by name (any screen) / search all notes |

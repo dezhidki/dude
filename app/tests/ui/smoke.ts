@@ -5066,10 +5066,10 @@ const STEPS: [string, string, string?, number?][] = [
     undefined,
     0,
   ],
-  // a link picked with Tab: Enter follows it, even with a folder button focused (clicked before)
+  // a link picked with Tab: Enter follows it, even after a mouse click on a folder button (which keeps no focus)
   [
     'notes view enter link over button',
-    `__click('[data-note="Welcome.md"]'); document.querySelector('[data-dir="work"]').focus(); __key('Tab'); return __until(() => document.querySelector('.nt-body .cm-wl-on')).then(() => { __key('Enter'); return __until(() => __S.notes.open === 'work/Plan Q1.md'); }).then(() => { if (__S.notes.folded.includes('work')) throw new Error('folded the folder'); })`,
+    `__click('[data-note="Welcome.md"]'); for (let i = 0; i < 2; i++) { const b = document.querySelector('[data-dir="work"]'), d = new MouseEvent('mousedown', { bubbles: true, cancelable: true }); b.dispatchEvent(d); if (!d.defaultPrevented) b.focus(); b.click(); } __key('Tab'); return __until(() => document.querySelector('.nt-body .cm-wl-on')).then(() => { __key('Enter'); return __until(() => __S.notes.open === 'work/Plan Q1.md'); }).then(() => { if (__S.notes.folded.includes('work')) throw new Error('folded the folder'); })`,
     undefined,
     0,
   ],
@@ -5199,6 +5199,14 @@ const STEPS: [string, string, string?, number?][] = [
   [
     'notes view saving',
     `const real = __notes.write, said = () => document.querySelector('.nt-said')?.textContent; __notes.write = async (...a) => { await new Promise((ok) => setTimeout(ok, 700)); return real(...a); }; __key('Enter'); return __until(() => document.activeElement === document.querySelector('.nt-body .cm-content')).then(() => { __typeAt('.nt-body .cm-content', ' slow'); __key('Escape'); if (said() === 'saving.') throw new Error('saving. at once'); return __until(() => said() === 'saving.', 600); }).then(() => __until(() => said() === 'saved.' && __S.notes.files['people/Maya.md'].endsWith(' slow'), 1500)).finally(() => { __notes.write = real; })`,
+    undefined,
+    0,
+  ],
+  // the list's notes are buttons Tab reaches: Tab past a note's last link goes on to them (the browser's), Tab among
+  // them stays the browser's, J and K take the focus along, Enter opens the one focused
+  [
+    'notes view rows by tab',
+    `const tab = (o = {}) => { const e = new KeyboardEvent('keydown', { key: 'Tab', bubbles: true, cancelable: true, ...o }); (document.activeElement || document.body).dispatchEvent(e); return e.defaultPrevented; }; __click('[data-note="Welcome.md"]'); return __until(() => __S.notes.open === 'Welcome.md').then(() => { const r = document.querySelector('[data-note="Welcome.md"]'); if (r.tagName !== 'BUTTON' || r.getAttribute('aria-current') !== 'true') throw new Error('row: ' + r.outerHTML.slice(0, 120)); document.activeElement?.blur(); if (!tab() || !tab()) throw new Error('links not stepped'); if (tab() || __S.notes.pick !== -1) throw new Error('Tab kept past the last link'); if (!tab({ shiftKey: true }) || __S.notes.pick !== 1) throw new Error('Shift Tab back to the last link'); __key('Escape'); r.focus(); if (tab()) throw new Error('Tab kept on a row'); __key('k'); return __until(() => __S.notes.open !== 'Welcome.md' && document.activeElement?.dataset.note === __S.notes.open); }).then(() => { __key('j'); return __until(() => __S.notes.open === 'Welcome.md' && document.activeElement?.dataset.note === 'Welcome.md'); }).then(() => { document.querySelector('[data-note="work/Plan Q1.md"]').focus(); __enter(); return __until(() => __S.notes.open === 'work/Plan Q1.md' && !__S.notes.edit); }).then(() => document.activeElement?.blur())`,
     undefined,
     0,
   ],
