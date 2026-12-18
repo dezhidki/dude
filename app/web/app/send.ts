@@ -72,7 +72,7 @@ export function sendRefusal(c: Composer, later = false): string {
   }
   const bad = notAddr(c)?.text;
   if (bad) {
-    return `not an address: ${bad.length > 60 ? `${[...bad].slice(0, 60).join('')}…` : bad}.`;
+    return `not an address: ${fullStop(bad.length > 60 ? `${[...bad].slice(0, 60).join('')}…` : bad)}`;
   }
   if (filesLoading(c)) {
     return 'files still coming. wait.';

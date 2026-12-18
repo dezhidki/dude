@@ -642,6 +642,11 @@ const STEPS: [string, string, string?, number?][] = [
     'pills send bad cc',
     `__type(${T}, 'a@b.fi'); __key('C', { ctrlKey: true, shiftKey: true }); return __until(() => document.querySelector('[data-c="cc"]')).then(() => { __type('[data-c="cc"]', 'Doe, Jane <j@x.fi>'); __focus('[data-c="subject"]'); __press('send'); if (__toast() !== 'not an address: Doe.') throw new Error('toast: ' + __toast()); return __until(() => document.activeElement === document.querySelector('[data-c="cc"]')); }).then(() => { const c = __ed(document.querySelector('[data-c="cc"]')).caret(); __type('[data-c="cc"]', ''); if (c !== 3) throw new Error('cc caret at ' + c); })`,
   ],
+  // an entry that ends in a full stop gets no second one
+  [
+    'pills send bad stop',
+    `__type(${T}, 'a@b.fi, Dr.'); __focus('[data-c="subject"]'); __press('send'); const t = __toast(); __type(${T}, ''); if (t !== 'not an address: Dr.') throw new Error('toast: ' + t);`,
+  ],
   // a suggestion's ↑ ↓ and Enter go to the list, not the row's caret; the pick is a pill
   [
     'pills sugg',
