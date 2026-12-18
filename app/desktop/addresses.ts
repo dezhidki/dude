@@ -40,14 +40,14 @@ export function toPerson(x: string): Person {
   return { name: q ? (q[1] as string).replace(/\\(.)/g, '$1') : n, address: (m[2] as string).trim() };
 }
 
-/** an entry that can go out: an address (its local part quoted or not), after no name, a plain one or a wholly quoted
- * one; a group's name before it (list: a@x.fi, b@y.fi;) is no part of it */
+/** an entry that can go out: an address (its local part quoted or not), after no name or a name whose quotes close and
+ * that has no < or > outside them (Al <a@x.fi> <b@y.fi> would show b@y.fi and go to a@x.fi); a group's name before it
+ * (list: a@x.fi, b@y.fi;) is no part of it */
 export const isAddr = (x: string) => {
   const s = x.replace(/^[^"<>@,;:]+:\s*/, ''),
     p = toPerson(s),
     name = p.name ? s.slice(0, s.lastIndexOf('<')).trim() : '';
   return (
-    /^(?:[^\s@<>"]+|"(?:[^"\\]|\\.)*")@[^\s@<>"]+$/.test(p.address) &&
-    (!name.includes('"') || /^"(?:[^"\\]|\\.)*"$/.test(name))
+    /^(?:[^\s@<>"]+|"(?:[^"\\]|\\.)*")@[^\s@<>"]+$/.test(p.address) && /^(?:[^"<>]|"(?:[^"\\]|\\.)*")*$/.test(name)
   );
 };

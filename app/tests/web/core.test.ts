@@ -83,6 +83,8 @@ for (const x of [
   '<a@x.fi>',
   'Jo Ek <a@x.fi>',
   '"Doe, Jane" <j@x.fi>',
+  'Jane "JJ" Doe <j@x.fi>', // quoted words in a plain name: nodemailer sends it to j@x.fi
+  '"a<b" <x@y.fi>',
   'Pat <p@x.fi> (work)',
   'a@x.fi (Al)',
   'list: a@x.fi', // a group's first, as typed (list: a@x.fi, b@y.fi;)
@@ -97,6 +99,8 @@ for (const x of [
   'O"Neil <o@x.fi>',
   'undisclosed-recipients <>',
   'a@x.fi\u2028Bcc: s@e.fi',
+  'Al <a@x.fi> <b@y.fi>', // a < or > in a plain name: the pill would say b@y.fi, nodemailer sends to a@x.fi
+  'Jane <j@x.fi> and Bob <b@y.fi>',
 ]) {
   assert.ok(!isAddr(x), x);
 }
