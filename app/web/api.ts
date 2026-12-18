@@ -486,6 +486,27 @@ type Always =
 /** what the screens talk to: the desktop engine or the demo */
 export type Backend = Pick<Mail, Always> & Partial<Omit<Mail, Always>> & { demo?: boolean };
 
+/** a note as main reads it: its path in the notes folder (`work/Plan Q1.md`, `/` between folders; `.trash/` for the
+ * trash) and its text (null: over 5 MB, never opened) */
+export interface NoteFile {
+  path: string;
+  text: string | null;
+}
+
+/** what changed in the notes folder: notes new or changed, paths gone, and the folders when they changed */
+export interface NotesDiff {
+  files: NoteFile[];
+  gone: string[];
+  dirs?: string[];
+}
+
+/** the notes folder read whole: dir as shown (null: none picked yet), its notes and its folders */
+export interface NotesFolder {
+  dir: string | null;
+  files: NoteFile[];
+  dirs: string[];
+}
+
 declare global {
   interface Window {
     mail?: Mail;

@@ -1,0 +1,149 @@
+// Run: node tests/desktop/notes.test.ts (a temp notes folder; never the home folder)
+// The notes folder as main keeps it: every path inside it, no symlink followed, a save swapped in whole, never over
+// another app's change, and a file another app removed never written back quietly.
+import assert from 'node:assert';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import * as notes from '../../desktop/notes.ts';
+
+const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'dude-notes-'));
+const dir = path.join(tmp, 'Notes'),
+  away = path.join(tmp, 'away');
+const put = (rel: string, text: string | Buffer) => {
+  fs.mkdirSync(path.dirname(path.join(dir, rel)), { recursive: true });
+  fs.writeFileSync(path.join(dir, rel), text);
+};
+const read = (rel: string) => fs.readFileSync(path.join(dir, rel), 'utf8');
+const has = (rel: string) => fs.existsSync(path.join(dir, rel));
+const throws = (f: () => unknown, msg: string) => assert.throws(f, (e: Error) => e.message === msg);
+
+put('a.md', 'old');
+put('work/b.md', 'b text');
+put('.trash/c.md', 'in trash');
+put('x.txt', 'not a note');
+put('.obsidian/d.md', 'config');
+put('.git/e.md', 'git');
+put('big.md', Buffer.alloc(6 * 1048576, 'x'));
+fs.mkdirSync(away);
+fs.writeFileSync(path.join(away, 'secret.md'), 'secret');
+fs.symlinkSync(path.join(away, 'secret.md'), path.join(dir, 'link.md'));
+fs.symlinkSync(away, path.join(dir, 'out'));
+
+// the folder read: notes and the trash, never a symlink, a dot-folder or another file; a big note without its text
+const first = notes.useDir(dir);
+assert.deepStrictEqual(
+  first.files.map((x) => x.path),
+  ['.trash/c.md', 'a.md', 'big.md', 'work/b.md'],
+);
+assert.deepStrictEqual(first.dirs, ['work']);
+assert.strictEqual(first.files.find((x) => x.path === 'big.md')?.text, null);
+assert.strictEqual(first.files.find((x) => x.path === 'a.md')?.text, 'old');
+
+// a save swaps the file in whole: no temp file is left
+assert.deepStrictEqual(notes.write('a.md', 'new', 'old'), { files: [{ path: 'a.md', text: 'new' }], gone: [] });
+assert.strictEqual(read('a.md'), 'new');
+assert.deepStrictEqual(
+  fs.readdirSync(dir).filter((n) => n.endsWith('.tmp')),
+  [],
+);
+
+// every path stays inside the folder, past no symlink, a .md outside any dot-folder
+for (const bad of [
+  '../x.md',
+  '/etc/x.md',
+  'a.txt',
+  '.obsidian/x.md',
+  'work\\x.md',
+  'out/x.md',
+  'link.md',
+  'work//x.md',
+  './a.md',
+  'work/../a.md',
+  '',
+  'a.md\0.md',
+]) {
+  throws(() => notes.write(bad, 'x', null), 'BAD_PATH');
+}
+assert.deepStrictEqual(fs.readdirSync(away), ['secret.md']);
+assert.strictEqual(fs.readFileSync(path.join(away, 'secret.md'), 'utf8'), 'secret');
+
+// changed elsewhere too: the other app's text is kept beside it, and dude's goes in the note
+fs.writeFileSync(path.join(dir, 'a.md'), 'theirs');
+assert.deepStrictEqual(notes.write('a.md', 'mine', 'new'), {
+  files: [
+    { path: 'a (other copy).md', text: 'theirs' },
+    { path: 'a.md', text: 'mine' },
+  ],
+  gone: [],
+});
+assert.strictEqual(read('a.md'), 'mine');
+assert.strictEqual(read('a (other copy).md'), 'theirs');
+fs.writeFileSync(path.join(dir, 'a.md'), 'theirs again');
+notes.write('a.md', 'mine again', 'mine');
+assert.strictEqual(read('a (other copy) 2.md'), 'theirs again');
+// the same text on both sides is no conflict
+fs.writeFileSync(path.join(dir, 'a.md'), 'same');
+notes.write('a.md', 'same', 'mine again');
+assert.ok(!has('a (other copy) 3.md'));
+
+// removed elsewhere: never written back quietly; base null brings it back
+fs.rmSync(path.join(dir, 'a.md'));
+throws(() => notes.write('a.md', 'mine', 'same'), 'GONE');
+assert.ok(!has('a.md'));
+notes.write('a.md', 'mine', null);
+assert.strictEqual(read('a.md'), 'mine');
+
+// made new: a free name
+assert.deepStrictEqual(notes.create('a.md', ''), { files: [{ path: 'a 2.md', text: '' }], gone: [] });
+assert.strictEqual(read('a 2.md'), '');
+assert.deepStrictEqual(notes.create('work/New.md', 'hi').files, [{ path: 'work/New.md', text: 'hi' }]);
+
+// moved: never over another note
+assert.deepStrictEqual(notes.move('a 2.md', 'work/a 2.md'), {
+  files: [{ path: 'work/a 2.md', text: '' }],
+  gone: ['a 2.md'],
+});
+throws(() => notes.move('work/a 2.md', 'a.md'), 'TAKEN');
+assert.strictEqual(read('a.md'), 'mine');
+assert.ok(has('work/a 2.md'));
+throws(() => notes.move('a.md', '.trash/z.md'), 'BAD_PATH');
+throws(() => notes.move('nope.md', 'nope2.md'), 'GONE');
+
+// trashed into .trash, a free name there; moved back out
+assert.deepStrictEqual(notes.trash('work/b.md'), {
+  files: [{ path: '.trash/b.md', text: 'b text' }],
+  gone: ['work/b.md'],
+});
+put('work/b.md', 'b two');
+assert.deepStrictEqual(notes.trash('work/b.md').files, [{ path: '.trash/b 2.md', text: 'b two' }]);
+assert.deepStrictEqual(notes.move('.trash/b.md', 'b.md').gone, ['.trash/b.md']);
+assert.strictEqual(read('b.md'), 'b text');
+throws(() => notes.trash('.trash/c.md'), 'BAD_PATH');
+
+// folders: made inside, never through a symlink or into a dot-folder
+assert.deepStrictEqual(notes.mkdir('ideas/later').dirs, ['ideas', 'ideas/later', 'work']);
+assert.ok(fs.statSync(path.join(dir, 'ideas/later')).isDirectory());
+for (const bad of ['out/x', '.git/x', '../x', 'a/./b']) {
+  throws(() => notes.mkdir(bad), 'BAD_PATH');
+}
+
+// a note in a folder not there yet: the folder is made, inside
+assert.deepStrictEqual(notes.create('new/deeper/n.md', 'n').files, [{ path: 'new/deeper/n.md', text: 'n' }]);
+assert.strictEqual(read('new/deeper/n.md'), 'n');
+// a trash that is a symlink is never written into
+fs.renameSync(path.join(dir, '.trash'), path.join(tmp, 'trash-was'));
+fs.symlinkSync(away, path.join(dir, '.trash'));
+throws(() => notes.trash('a.md'), 'BAD_PATH');
+throws(() => notes.move('.trash/secret.md', 'secret.md'), 'BAD_PATH');
+assert.ok(has('a.md'));
+assert.deepStrictEqual(fs.readdirSync(away), ['secret.md']);
+
+// a note over 5 MB is never written
+throws(() => notes.write('big.md', 'x', null), 'TOO_BIG');
+
+// no folder in use: every call says so
+notes.useDir(null);
+throws(() => notes.write('a.md', 'x', null), 'NO_FOLDER');
+
+fs.rmSync(tmp, { recursive: true, force: true });

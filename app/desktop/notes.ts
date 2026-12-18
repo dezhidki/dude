@@ -1,0 +1,274 @@
+// The notes folder (piece 1 of notes): main keeps its path, reads it into memory and does every write. The window
+// sends paths inside it only (`work/Plan.md`), checked here: none leaves the folder, goes past a symlink or into a
+// dot-folder but the trash. A save swaps the file in whole, never over another app's change (that text is kept beside
+// it), and never writes back a file another app removed. Everything here is synchronous: one change at a time.
+import crypto from 'node:crypto';
+import fs from 'node:fs';
+import path from 'node:path';
+import type { NoteFile, NotesDiff, NotesFolder } from '../web/api.ts';
+
+/** a note over this is listed, never opened or written */
+const BIG = 5 * 1048576;
+const TRASH = '.trash';
+
+/** the folder in use (its real path), null: none */
+let root: string | null = null;
+/** each note as last read or written: its text (null: too big), and its time and size, so a look finds what changed */
+const mem = new Map<string, { text: string | null; mtime: number; size: number }>();
+let dirsNow: string[] = [];
+
+const fail = (code: 'BAD_PATH' | 'GONE' | 'TAKEN' | 'TOO_BIG' | 'NO_FOLDER'): never => {
+  throw new Error(code);
+};
+const lstat = (abs: string) => {
+  try {
+    return fs.lstatSync(abs);
+  } catch {
+    return null;
+  }
+};
+
+/** rel as a path in the folder: a note (`.md`), a folder, or a note that may be in the trash. Refused: anything
+ * not written as itself (`a//b`, `./a`, `a/../b`), a `\`, a dot part (the trash only first, for a note), and a part
+ * on the way that is a symlink */
+function inside(rel: unknown, kind: 'note' | 'dir' | 'trash'): string {
+  const top = root ?? fail('NO_FOLDER');
+  if (
+    typeof rel !== 'string' ||
+    !rel ||
+    /[\\\0]/.test(rel) ||
+    path.posix.isAbsolute(rel) ||
+    path.posix.normalize(rel) !== rel ||
+    (kind !== 'dir' && !rel.endsWith('.md'))
+  ) {
+    return fail('BAD_PATH');
+  }
+  const parts = rel.split('/');
+  const ok = (s: string, i: number) =>
+    s && s !== '..' && (!s.startsWith('.') || (kind === 'trash' && i === 0 && s === TRASH && parts.length > 1));
+  if (!parts.every(ok)) {
+    return fail('BAD_PATH');
+  }
+  for (let i = 1; i <= parts.length; i++) {
+    const st = lstat(path.join(top, ...parts.slice(0, i)));
+    if (!st) {
+      break; // the rest isn't there yet
+    }
+    if (st.isSymbolicLink()) {
+      return fail('BAD_PATH');
+    }
+  }
+  return path.join(top, ...parts);
+}
+
+/** a note's text on the disk; undefined: no file */
+function disk(abs: string): string | undefined {
+  const st = lstat(abs);
+  if (!st) {
+    return undefined;
+  }
+  if (st.size > BIG) {
+    return fail('TOO_BIG');
+  }
+  return fs.readFileSync(abs, 'utf8');
+}
+
+/** what the folder holds now, read again */
+function remember(rel: string, abs: string, text: string | null) {
+  const st = fs.statSync(abs);
+  mem.set(rel, { text, mtime: st.mtimeMs, size: st.size });
+}
+
+/** a temp file beside abs holding text, flushed to the disk: renamed or linked into place, so no app sees half a note */
+function temp(abs: string, text: string): string {
+  fs.mkdirSync(path.dirname(abs), { recursive: true });
+  const tmp = path.join(path.dirname(abs), `.${path.basename(abs)}.${crypto.randomBytes(4).toString('hex')}.tmp`);
+  const was = lstat(abs);
+  fs.writeFileSync(tmp, text, { flag: 'wx', flush: true, mode: was ? was.mode & 0o777 : undefined });
+  return tmp;
+}
+
+/** from put at to, never over a file there (TAKEN): a hard link where the disk has them, else a rename after a look */
+function place(from: string, to: string) {
+  try {
+    fs.linkSync(from, to);
+  } catch {
+    const was = lstat(to),
+      src = lstat(from);
+    if (was && !(src && was.ino === src.ino && was.dev === src.dev)) {
+      return fail('TAKEN'); // not the same file under another case of its name
+    }
+    // ponytail: look then rename where the disk has no hard links (FAT, some shares): a file made in between is lost
+    fs.renameSync(from, to);
+    return;
+  }
+  fs.unlinkSync(from);
+}
+
+/** rel as the nth of its name: itself, then with ` 2`, ` 3`… before `.md` */
+const numbered = (rel: string, n: number) => (n < 2 ? rel : `${rel.slice(0, -3)} ${n}.md`);
+
+/** text as a new note at rel, or the first free numbered name */
+export function create(rel: string, text: string): NotesDiff {
+  const abs = inside(rel, 'note');
+  if (text.length > BIG) {
+    return fail('TOO_BIG');
+  }
+  const tmp = temp(abs, text);
+  try {
+    for (let n = 1; ; n++) {
+      const r = numbered(rel, n),
+        to = inside(r, 'note');
+      if (lstat(to)) {
+        continue;
+      }
+      try {
+        place(tmp, to);
+      } catch (e) {
+        if ((e as Error).message === 'TAKEN') {
+          continue; // made by another app just now
+        }
+        throw e;
+      }
+      remember(r, to, text);
+      return { files: [{ path: r, text }], gone: [] };
+    }
+  } finally {
+    fs.rmSync(tmp, { force: true });
+  }
+}
+
+/** text saved as the note at rel. base is the text it was written from: null for a note being made (or made again).
+ * A file another app removed is never written back (GONE). Another app's text that is neither base nor this one is
+ * kept beside it as `Title (other copy).md` first */
+export function write(rel: string, text: string, base: string | null): NotesDiff {
+  const abs = inside(rel, 'note'),
+    cur = disk(abs);
+  if (text.length > BIG) {
+    return fail('TOO_BIG');
+  }
+  if (cur === undefined && base !== null) {
+    return fail('GONE');
+  }
+  const files: NoteFile[] = [];
+  if (cur !== undefined && cur !== base && cur !== text) {
+    files.push(...create(`${rel.slice(0, -3)} (other copy).md`, cur).files);
+  }
+  const tmp = temp(abs, text);
+  try {
+    fs.renameSync(tmp, abs);
+  } catch (e) {
+    fs.rmSync(tmp, { force: true });
+    throw e;
+  }
+  remember(rel, abs, text);
+  files.push({ path: rel, text });
+  return { files, gone: [] };
+}
+
+/** a note moved or renamed (from may be in the trash), never over another */
+export function move(from: string, to: string): NotesDiff {
+  const a = inside(from, 'trash'),
+    b = inside(to, 'note'),
+    text = disk(a);
+  if (text === undefined) {
+    return fail('GONE');
+  }
+  fs.mkdirSync(path.dirname(b), { recursive: true });
+  place(a, b);
+  mem.delete(from);
+  remember(to, b, text);
+  return { files: [{ path: to, text }], gone: [from] };
+}
+
+/** a note into .trash/, under a free name there */
+export function trash(rel: string): NotesDiff {
+  const a = inside(rel, 'note'),
+    text = disk(a);
+  if (text === undefined) {
+    return fail('GONE');
+  }
+  const top = path.join(root as string, TRASH);
+  if (lstat(top)?.isSymbolicLink()) {
+    return fail('BAD_PATH');
+  }
+  fs.mkdirSync(top, { recursive: true });
+  for (let n = 1; ; n++) {
+    const r = numbered(`${TRASH}/${path.posix.basename(rel)}`, n),
+      b = inside(r, 'trash');
+    try {
+      place(a, b);
+    } catch (e) {
+      if ((e as Error).message === 'TAKEN') {
+        continue;
+      }
+      throw e;
+    }
+    mem.delete(rel);
+    remember(r, b, text);
+    return { files: [{ path: r, text }], gone: [rel] };
+  }
+}
+
+/** a folder made, with those it is in */
+export function mkdir(rel: string): NotesDiff {
+  fs.mkdirSync(inside(rel, 'dir'), { recursive: true });
+  dirsNow = walk().dirs;
+  return { files: [], gone: [], dirs: dirsNow };
+}
+
+/** the folder's notes (their stats) and folders, as they are: no dot-folder but the trash, no symlink, only `.md` */
+function walk() {
+  const notes = new Map<string, fs.Stats>(),
+    dirs: string[] = [];
+  const go = (abs: string, rel: string) => {
+    let list: fs.Dirent[] = [];
+    try {
+      list = fs.readdirSync(abs, { withFileTypes: true });
+    } catch {} // one it may not read: left out
+    for (const d of list) {
+      const r = rel ? `${rel}/${d.name}` : d.name;
+      if ((d.name.startsWith('.') && r !== TRASH) || d.name.includes('\\') || d.isSymbolicLink()) {
+        continue;
+      }
+      const p = path.join(abs, d.name);
+      if (d.isDirectory()) {
+        if (r !== TRASH) {
+          dirs.push(r);
+        }
+        go(p, r);
+      } else if (d.isFile() && d.name.endsWith('.md')) {
+        const st = lstat(p);
+        if (st) {
+          notes.set(r, st);
+        }
+      }
+    }
+  };
+  if (root) {
+    go(root, '');
+  }
+  return { notes, dirs: dirs.sort() };
+}
+
+const byPath = (a: NoteFile, b: NoteFile) => (a.path < b.path ? -1 : 1);
+
+/** the folder at abs taken into use and read whole (null: none) */
+export function useDir(abs: string | null): NotesFolder {
+  mem.clear();
+  root = abs && fs.realpathSync(abs);
+  const { notes, dirs } = walk();
+  dirsNow = dirs;
+  const files: NoteFile[] = [];
+  for (const [rel, st] of notes) {
+    let text: string | null = null;
+    try {
+      text = st.size > BIG ? null : fs.readFileSync(path.join(root as string, rel), 'utf8');
+    } catch {
+      continue; // gone since
+    }
+    mem.set(rel, { text, mtime: st.mtimeMs, size: st.size });
+    files.push({ path: rel, text });
+  }
+  return { dir: abs, files: files.sort(byPath), dirs };
+}
