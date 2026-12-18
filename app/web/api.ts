@@ -441,6 +441,15 @@ export interface Mail {
   pushStatus(): Promise<{ live: boolean }>;
   /** whether Chromium's sandbox is on: off where the system blocks it, as Ubuntu does for an AppImage */
   sandboxed(): Promise<boolean>;
+  /** an ai run, asked in main (the key never comes here); fails in dude's words, or with `ai stopped.` */
+  ai(req: AiRequest): Promise<AiReply>;
+  /** stops every ai run going */
+  aiStop(): Promise<void>;
+  aiSetup(): Promise<AiSetup>;
+  /** sets the OpenRouter key; '' removes it */
+  aiKey(key: string): Promise<AiSetup>;
+  /** the picker's models, and OpenRouter's credits left in dollars (null: none known) */
+  aiModels(provider: AiProvider): Promise<{ models: AiModel[]; left: number | null }>;
   onOpen(cb: (id: string) => void): void;
   onDo(cb: (what: string) => void): void;
   onAuth(cb: (info: AuthInfo) => void): void;

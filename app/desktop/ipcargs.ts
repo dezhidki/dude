@@ -1,7 +1,7 @@
 // What each call from the window may take, checked in main before it runs: main trusted the window's TypeScript types
 // alone. Each argument is checked at its top (a string, a number, an object, one of some words); what a call reads
 // deeper into a request is checked where it is written (calshared.ts repeatOk).
-import type { Action, Answer, Mail, Store } from '../web/api.ts';
+import type { Action, AiProvider, Answer, Mail, Store } from '../web/api.ts';
 
 /** the calls main answers: the page's Mail contract, less its events, with setUnread sent as unread */
 export type Calls = Omit<Mail, 'onOpen' | 'onDo' | 'onAuth' | 'onMail' | 'setUnread'> & { unread: Mail['setUnread'] };
@@ -94,6 +94,11 @@ const ARGS: ArgChecks = {
   unread: [num],
   pushStatus: [],
   sandboxed: [],
+  ai: [obj], // ai.ts checks what's inside (requestError)
+  aiStop: [],
+  aiSetup: [],
+  aiKey: [str],
+  aiModels: [every<AiProvider>({ openrouter: 0, claude: 0 })],
 };
 
 /** the call is one main answers and its arguments are of the shapes it takes, none past them */

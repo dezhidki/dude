@@ -15,7 +15,8 @@ import {
   shell,
   Tray,
 } from 'electron';
-import type { Msg, Note } from '../web/api.ts';
+import type { AiSetup, Msg, Note } from '../web/api.ts';
+import * as ai from './ai.ts';
 import { calendarSaidNo, isAuthError, tryAgain } from './auth-errors.ts';
 import './ca.ts';
 import * as calendar from './calendar.ts';
@@ -188,6 +189,19 @@ const active = () => {
 
 const shown = (a: Acct) => ({ email: a.email, provider: a.provider });
 
+/** the ai runs going: a stop (Esc in the window) or a quit ends each, and kills a Claude Code still running */
+const runs = new Set<AbortController>();
+const stopRuns = () => {
+  for (const c of runs) {
+    c.abort();
+  }
+};
+const aiSetup = (): AiSetup => ({
+  key: !!aiKey,
+  kept: aiKey && vault.writes ? vault.status().store : null,
+  claude: !!ai.findClaude(),
+});
+
 const handlers = {
   accounts: () => accounts.map(shown),
   signIn: async (provider, email) => {
@@ -349,6 +363,30 @@ const handlers = {
   },
   notify: (n) => notify(n),
   unread: (n) => setUnread(Math.max(0, +n || 0)),
+  // ---- ai (ai.ts): the key stays here ----
+  ai: async (req) => {
+    const c = new AbortController();
+    runs.add(c);
+    try {
+      return await ai.ask(req, { key: aiKey, signal: c.signal, log: logLine });
+    } finally {
+      runs.delete(c);
+    }
+  },
+  aiStop: () => stopRuns(),
+  aiSetup: () => aiSetup(),
+  aiKey: (key) => {
+    const was = aiKey;
+    aiKey = key.trim();
+    try {
+      saveAccounts(accounts);
+    } catch (e) {
+      aiKey = was; // not saved: as before
+      throw e;
+    }
+    return aiSetup();
+  },
+  aiModels: (provider) => ai.models(provider, aiKey),
 } satisfies {
   [K in keyof Calls]: (...args: Parameters<Calls[K]>) => ReturnType<Calls[K]> | Awaited<ReturnType<Calls[K]>>;
 };
@@ -377,8 +415,8 @@ const MAIL: { [K in keyof Calls]?: 'retry' | 'no-resend' } = {
   rsvp: 'no-resend',
 };
 
-/** failures the window expects (offline, no calendar): not logged */
-const QUIET = new Set<keyof Calls>(['calEvents', 'meeting', 'contacts', 'calRooms', 'calRoomsFree']);
+/** failures the window expects (offline, no calendar), and ai runs (ai.ts logs its own line): not logged */
+const QUIET = new Set<keyof Calls>(['calEvents', 'meeting', 'contacts', 'calRooms', 'calRoomsFree', 'ai']);
 
 function askToSignIn(a: Acct, e: unknown) {
   win?.webContents.send('dude:auth', {
@@ -610,6 +648,7 @@ function createWindow() {
 
 app.on('before-quit', () => {
   quitting = true;
+  stopRuns();
 });
 
 app.whenReady().then(() => {

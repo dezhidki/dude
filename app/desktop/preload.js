@@ -63,6 +63,11 @@ contextBridge.exposeInMainWorld(
     onMail: (cb) => ipcRenderer.on('dude:mail', () => cb()),
     pushStatus: () => call('pushStatus'),
     sandboxed: () => call('sandboxed'),
+    ai: (req) => call('ai', req),
+    aiStop: () => call('aiStop'),
+    aiSetup: () => call('aiSetup'),
+    aiKey: (key) => call('aiKey', key),
+    aiModels: (provider) => call('aiModels', provider),
   }),
 );
 
