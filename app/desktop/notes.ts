@@ -184,7 +184,7 @@ const numbered = (rel: string, n: number) => (n < 2 ? rel : `${rel.slice(0, -3)}
 /** text as a new note at rel, or the first free numbered name */
 export function create(rel: string, text: string): NotesDiff {
   const abs = inside(rel, 'note');
-  if (text.length > BIG) {
+  if (Buffer.byteLength(text) > BIG) {
     return fail('TOO_BIG');
   }
   const tmp = temp(abs, text);
@@ -217,7 +217,7 @@ export function create(rel: string, text: string): NotesDiff {
 export function write(rel: string, text: string, base: string | null): NotesDiff {
   const abs = inside(rel, 'note'),
     cur = disk(abs);
-  if (text.length > BIG) {
+  if (Buffer.byteLength(text) > BIG) {
     return fail('TOO_BIG');
   }
   if (cur === undefined && base !== null) {

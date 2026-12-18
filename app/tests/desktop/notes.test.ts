@@ -341,6 +341,12 @@ notes.write(t240, 'mine', null);
 fs.writeFileSync(path.join(long, t240), 'theirs');
 assert.strictEqual(notes.write(t240, 'mine again', 'mine').files.length, 2);
 
+// the 5 MB cap counts bytes, as reads do: dude never writes a note it then won't open
+const euros = '€'.repeat(2 * 1048576); // 6 MB as UTF-8
+throws(() => notes.write('euro.md', euros, null), 'TOO_BIG');
+throws(() => notes.create('euro.md', euros), 'TOO_BIG');
+assert.ok(!fs.existsSync(path.join(long, 'euro.md')));
+
 // no folder in use: every call says so
 notes.useDir(null);
 throws(() => notes.write('a.md', 'x', null), 'NO_FOLDER');
