@@ -917,10 +917,11 @@ const STEPS: [string, string, string?, number?][] = [
     `if (__S.eventForm || __val('[data-todo="title"]') !== 'Week todo kept') throw new Error('todo gone, event ' + __S.eventForm?.id); __click('[data-a="close-todo"]')`,
   ],
   // j k on the week, and in the day beside the mail, bring a pick off screen into view, and it stays there: events at
-  // 1:00 and 22:00 on the day in view
+  // 1:00 and 22:00 on the day in view. The demo's own calEvents goes back, not B's wrapper of it: a wrapper on a wrapper
+  // answers later, and 'cmd series year made' then edits before its reload lands
   [
     'far events',
-    `window.__wce = __B.calEvents; const t = __S.calDay; __B.calEvents = async (f, to) => [...(await __wce.call(__B, f, to)), { id: 'far-early', title: 'Early bird', start: t + 3600e3, end: t + 2 * 3600e3 }, { id: 'far-late', title: 'Late owl', start: t + 22 * 3600e3, end: t + 23 * 3600e3 }].filter((e) => e.start < to && e.end > f); __press('refresh-calendar')`,
+    `window.__wce = __demo.calEvents; const t = __S.calDay; __B.calEvents = async (f, to) => [...(await __wce.call(__demo, f, to)), { id: 'far-early', title: 'Early bird', start: t + 3600e3, end: t + 2 * 3600e3 }, { id: 'far-late', title: 'Late owl', start: t + 22 * 3600e3, end: t + 23 * 3600e3 }].filter((e) => e.start < to && e.end > f); __press('refresh-calendar')`,
     '.wk [data-ev="far-late"]',
     600,
   ],
@@ -934,7 +935,7 @@ const STEPS: [string, string, string?, number?][] = [
   ],
   [
     'far events gone',
-    `document.activeElement.blur(); __B.calEvents = __wce; __press('refresh-calendar'); __key('2'); return __until(() => !document.querySelector('[data-ev="far-late"]') && !__S.cal.loading.size)`,
+    `document.activeElement.blur(); __demo.calEvents = __wce; __press('refresh-calendar'); __key('2'); return __until(() => !document.querySelector('[data-ev="far-late"]') && !__S.cal.loading.size)`,
     '.wk',
     400,
   ],
