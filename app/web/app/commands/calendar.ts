@@ -310,12 +310,15 @@ export const CALENDAR = table([
     when: () => (S.screen === 'board' && !!evOf(S.todoSel)) || (S.screen === 'calendar' && !S.todoForm && !!weekPick()),
     inputs: schema({ target: ref('event', 'the event'), ...EV }, ['target']),
     run: () => void openEvent(String(evOf(S.todoSel)?.ev.id)),
-    apply: (v) => {
-      const x = mine(eventOf(v.target));
-      return changeEvent(x, {
-        ...eventChanges(v, x),
-        ...spanOf(v, { start: x.start, end: x.end, allDay: !!x.allDay }),
-      });
+    apply: async (v) => {
+      const x = mine(eventOf(v.target)),
+        upd = { ...eventChanges(v, x), ...spanOf(v, { start: x.start, end: x.end, allDay: !!x.allDay }) };
+      // the calendar writes the guests back as given: those already asked keep their answers, as the form's do
+      const d = v.guests && x.server ? await B.calDetail(x.id).catch(() => null) : undefined;
+      if (d === null) {
+        throw new Error('event no load.');
+      }
+      return change(() => changeEvent(x, { ...upd, attendees: d?.attendees }));
     },
   }),
   {

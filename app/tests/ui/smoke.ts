@@ -2326,6 +2326,13 @@ const STEPS: [string, string, string?, number?][] = [
     undefined,
     0,
   ],
+  // AP7: a plan step's guests on an event keep the answers of those already asked (Google writes them back as given)
+  [
+    'cmd event guests',
+    `const D = __demo, det = D.calDetail, upd = D.calUpdate, att = [{ name: 'Maya', email: 'maya.lindqvist@example.edu', status: 'ACCEPTED' }]; let got = null; D.calDetail = async (id) => (id === __ev ? { notes: '', organizer: null, attendees: att } : det.call(D, id)); D.calUpdate = async (id, ev) => { got = ev; return upd.call(D, id, ev); }; return __run('edit-event', { target: __ev, guests: ['maya.lindqvist@example.edu'] }).then(() => { if (JSON.stringify(got?.attendees) !== JSON.stringify(att)) throw new Error('attendees: ' + JSON.stringify(got?.attendees)); return __until(() => __evId('Cmd event') === __ev, 3000); }).then(() => __run('edit-event', { target: __ev, guests: [] })).finally(() => { D.calDetail = det; D.calUpdate = upd; })`,
+    undefined,
+    400,
+  ],
   ['cmd event rsvp', `return __run('rsvp-event-yes', { target: 'cm' })`, undefined, 400],
   [
     'cmd event rsvp pick',
