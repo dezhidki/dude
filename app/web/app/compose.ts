@@ -33,7 +33,6 @@ import {
 } from './core.ts';
 import { setSnoozes, visible } from './data.ts';
 import { openCmd, renderLayer } from './layer.tsx';
-import { render } from './render.tsx';
 import { SET, sigBlock } from './settings.tsx';
 import { closeThread, lastRealIndex } from './thread.ts';
 
@@ -66,7 +65,6 @@ export function startCompose(mode: Composer['mode'], fresh?: Composer) {
     S.composer = c;
     cycled = back ? S.composer : null;
     S.screen = 'compose';
-    render();
     focusComposer(c.to ? 'text' : 'to');
     if (back && M.drafts.length) {
       toast([`${M.drafts.length + 1} kept. `, 'C', ' again for next.']);
@@ -105,7 +103,6 @@ export function startCompose(mode: Composer['mode'], fresh?: Composer) {
   if (mode === 'forward') {
     mailFiles(S.composer as Composer, m); // the store's copy: writes to `c` would not draw
   }
-  render();
   focusComposer(mode === 'forward' ? 'to' : 'text');
 }
 
@@ -339,7 +336,6 @@ export function discardComposer() {
       leaveCompose(true);
     } else {
       dropComposer();
-      render();
     }
     if (lose) {
       toast('draft gone.'); // no undo wait: no Z
@@ -367,8 +363,6 @@ export function discardComposer() {
   M.undo.push(u);
   if (S.screen === 'compose') {
     leaveCompose(true);
-  } else {
-    render();
   }
   toast(['draft gone. ', 'Z', ' undo'], wait);
 }
@@ -412,7 +406,6 @@ export function resumeDraft(i: number) {
   } else {
     openCopy(m, 'reply');
   }
-  render();
   focusComposer('text');
 }
 
@@ -488,7 +481,6 @@ export function leaveCompose(discard?: boolean) {
     S.open = b.open as Conv;
     S.msgs = b.msgs as Mail1[];
   }
-  render();
 }
 
 export function focusNow(f: string) {
@@ -511,7 +503,6 @@ export function showCc() {
     return;
   }
   S.composer.showCc = true;
-  render();
   focusComposer('cc');
 }
 
@@ -531,7 +522,6 @@ export function showBcc() {
     return;
   }
   S.composer.showBcc = true;
-  render();
   focusComposer('bcc');
 }
 
@@ -547,7 +537,6 @@ export function toggleRta() {
   S.composer.rta = !S.composer.rta;
   toast(S.composer.rta ? 'replies go to all.' : 'replies go to you.');
   scheduleDraftSave();
-  render();
 }
 
 // the quote as it first stands in the box
@@ -671,7 +660,6 @@ export function remind(until: number, list = targets()) {
   }
   S.picked = new Set([...S.picked].filter((id) => !ids.has(id)));
   S.sel = Math.min(S.sel, Math.max(0, visible().length - 1));
-  render();
   renderLayer();
   toast([`remind ${whenLabel(until)} `, 'Z', ' undo']);
 }
@@ -745,7 +733,6 @@ export function attachFiles() {
       fr.readAsDataURL(f);
     }
     if (S.composer === c) {
-      render();
       scheduleDraftSave();
     }
   };
