@@ -61,6 +61,8 @@ export function ensureCalDay(force?: boolean) {
 
 /** a reload's number (reloadCal): a load asked before it never lands */
 let calGen = 0;
+/** day key -> when its load failed: asked again after a minute or by a refresh, not as the screen settles */
+const failedAt = new Map<string, number>();
 
 async function ensureCalRange(from: number, n: number, force?: boolean) {
   const st = await calStatus();
@@ -69,8 +71,12 @@ async function ensureCalRange(from: number, n: number, force?: boolean) {
   }
   const days = Array.from({ length: n }, (_, i) => addDays(from, i));
   const need = days.filter((t) => {
-    const h = S.cal.days.get(dayKey(t));
-    return !S.cal.loading.has(dayKey(t)) && (force || !h || Date.now() - h.at > 5 * 60e3);
+    const k = dayKey(t),
+      h = S.cal.days.get(k);
+    return (
+      !S.cal.loading.has(k) &&
+      (force || ((!h || Date.now() - h.at > 5 * 60e3) && Date.now() - (failedAt.get(k) ?? 0) > 60e3))
+    );
   });
   if (!need.length) {
     return;
@@ -90,6 +96,13 @@ async function ensureCalRange(from: number, n: number, force?: boolean) {
   }
   if (gen !== calGen) {
     return; // asked before a reload, which asked its days again: what it has may be from before a change
+  }
+  for (const t of need) {
+    if (failed === undefined) {
+      failedAt.delete(dayKey(t));
+    } else {
+      failedAt.set(dayKey(t), Date.now());
+    }
   }
   // an all-day event sits on local midnights, whatever zone the server counted its dates in; a change on its way shows
   const snapped = list
@@ -879,6 +892,7 @@ const meetings = new Map<string, Invite | 'busy' | 'fail'>(); // Outlook item id
 /** signed out: none of the account's calendar stays, nor a read of it still on its way (it never answers); inside change() */
 export function forgetCalendar() {
   meetings.clear();
+  failedAt.clear();
   saving.clear();
   S.cal.days = new Map();
   S.cal.loading = new Set();

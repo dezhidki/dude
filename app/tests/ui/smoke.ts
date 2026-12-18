@@ -4212,6 +4212,16 @@ const STEPS: [string, string, string?, number?][] = [
     'when view says',
     `const t = document.querySelector('.evview .evline span').textContent; __B.calEvents = __cal0; __key('Escape'); if (!/ – .+ · all day$/.test(t) || /\\d[:.]\\d\\d/.test(t)) throw new Error('when: ' + t)`,
   ],
+  // a calendar load that fails is not asked again at once (it was, some 45 times a second, while the screen settled
+  // after each answer); a refresh asks again
+  [
+    'cal fail once',
+    `window.__cf0 = __B.calEvents; window.__cfn = 0; __B.calEvents = async () => { __cfn++; await new Promise((r) => setTimeout(r, 20)); throw new Error('boom'); }; __press('refresh-calendar'); return new Promise((r) => setTimeout(r, 1000)).then(() => { const n = __cfn, e = __S.cal.error; if (n !== 1 || e !== 'calendar no load.') { __B.calEvents = __cf0; throw new Error('loads: ' + n + ', ' + e); } })`,
+  ],
+  [
+    'cal fail refresh',
+    `__press('refresh-calendar'); return new Promise((r) => setTimeout(r, 300)).then(() => { const n = __cfn; __B.calEvents = __cf0; if (n !== 2) throw new Error('refresh loads: ' + n); __press('refresh-calendar'); return __until(() => !__S.cal.error && !__S.cal.loading.size && __S.cal.days.size > 0); })`,
+  ],
   // an invitation over days says its last day too, in the short way
   [
     'when invite',
