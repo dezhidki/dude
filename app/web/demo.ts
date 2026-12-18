@@ -8,6 +8,8 @@ import type {
   EventInput,
   Guest,
   Invite,
+  NoteFile,
+  NoteLock,
   Notes,
   NotesDiff,
   NotesFolder,
@@ -612,7 +614,14 @@ const shelf = {
   dir: null as string | null,
   files: new Map<string, string | null>(),
   dirs: new Set<string>(),
+  /** the notes read only (main: a file not UTF-8) */
+  locks: new Map<string, NoteLock>(),
   tell: (_: NotesDiff) => {},
+};
+/** a note as main hands it over: its read-only word with it */
+const noteFile = (path: string, text: string | null): NoteFile => {
+  const lock = shelf.locks.get(path);
+  return lock ? { path, text, lock } : { path, text };
 };
 const NOTE_NO = (code: string): never => {
   throw new Error(code);
@@ -628,7 +637,7 @@ const notePath = (p: string, trash = false) =>
       : p;
 const folderOf = (): NotesFolder => ({
   dir: shelf.dir,
-  files: [...shelf.files].sort(([a], [b]) => (a < b ? -1 : 1)).map(([path, text]) => ({ path, text })),
+  files: [...shelf.files].sort(([a], [b]) => (a < b ? -1 : 1)).map(([path, text]) => noteFile(path, text)),
   dirs: [...shelf.dirs].sort(),
 });
 /** the folders a note's path is in, kept (the trash isn't one) */
@@ -640,6 +649,13 @@ const dirsOf = (p: string) => {
     }
   });
 };
+const moveLock = (a: string, b: string) => {
+  const l = shelf.locks.get(a);
+  shelf.locks.delete(a);
+  if (l) {
+    shelf.locks.set(b, l);
+  }
+};
 const freeName = (p: string) => {
   let n = 1,
     r = p;
@@ -649,7 +665,11 @@ const freeName = (p: string) => {
   return r;
 };
 export const DemoNotes: Notes & {
-  outside: { put(p: string, t: string | null): void; drop(p: string): void; move(a: string, b: string): void };
+  outside: {
+    put(p: string, t: string | null, lock?: NoteLock): void;
+    drop(p: string): void;
+    move(a: string, b: string): void;
+  };
 } = {
   async open() {
     return folderOf();
@@ -669,6 +689,9 @@ export const DemoNotes: Notes & {
   },
   async write(p, text, base) {
     const cur = shelf.files.get(notePath(p));
+    if (shelf.locks.has(p)) {
+      return NOTE_NO(shelf.locks.get(p) as string);
+    }
     if (cur === undefined && base !== null) {
       return NOTE_NO('GONE');
     }
@@ -701,8 +724,9 @@ export const DemoNotes: Notes & {
     }
     shelf.files.delete(a);
     shelf.files.set(b, text);
+    moveLock(a, b);
     dirsOf(b);
-    return { files: [{ path: b, text }], gone: [a] };
+    return { files: [noteFile(b, text)], gone: [a] };
   },
   async trash(p) {
     const text = shelf.files.get(notePath(p));
@@ -712,11 +736,15 @@ export const DemoNotes: Notes & {
     const r = freeName(`.trash/${p.split('/').at(-1)}`);
     shelf.files.delete(p);
     shelf.files.set(r, text);
-    return { files: [{ path: r, text }], gone: [p] };
+    moveLock(p, r);
+    return { files: [noteFile(r, text)], gone: [p] };
   },
   saveNow(p, text, base) {
     try {
       const cur = shelf.files.get(notePath(p));
+      if (shelf.locks.has(p)) {
+        return shelf.locks.get(p) as string;
+      }
       if (cur === undefined && base !== null) {
         return 'GONE';
       }
@@ -734,22 +762,29 @@ export const DemoNotes: Notes & {
   },
   // another app's changes, as main's watch tells them (the smoke's)
   outside: {
-    put(p, raw) {
+    put(p, raw, lock) {
       const t = raw?.replace(/\r\n?/g, '\n') ?? null; // main hands texts over with \n line ends (desktop/notes.ts lf)
       shelf.files.set(p, t);
+      if (lock) {
+        shelf.locks.set(p, lock);
+      } else {
+        shelf.locks.delete(p);
+      }
       dirsOf(p);
-      shelf.tell({ files: [{ path: p, text: t }], gone: [] });
+      shelf.tell({ files: [noteFile(p, t)], gone: [] });
     },
     drop(p) {
       shelf.files.delete(p);
+      shelf.locks.delete(p);
       shelf.tell({ files: [], gone: [p] });
     },
     move(a, b) {
       const t = shelf.files.get(a) ?? '';
       shelf.files.delete(a);
       shelf.files.set(b, t);
+      moveLock(a, b);
       dirsOf(b);
-      shelf.tell({ files: [{ path: b, text: t }], gone: [a] });
+      shelf.tell({ files: [noteFile(b, t)], gone: [a] });
     },
   },
 };

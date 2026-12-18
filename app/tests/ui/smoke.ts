@@ -5174,6 +5174,13 @@ const STEPS: [string, string, string?, number?][] = [
     undefined,
     0,
   ],
+  // a note that isn't UTF-8 reads, never edits (a save would lose its bytes), and says so
+  [
+    'notes view not utf-8',
+    `__notes.outside.put('Latin.md', 'caf\\uFFFD\\n', 'NOT_UTF8'); return __until(() => document.querySelector('[data-note="Latin.md"]')).then((r) => { r.click(); return __until(() => __S.notes.open === 'Latin.md' && document.querySelector('.nt-said')?.textContent === 'not utf-8. read only.'); }).then(() => { __key('Enter'); const c = document.querySelector('.nt-body .cm-content'), v = __ed(c).view, r = v.coordsAtPos(1); c.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true, clientX: r.left + 1, clientY: (r.top + r.bottom) / 2 })); if (__S.notes.edit || c.getAttribute('contenteditable') !== 'false') throw new Error('edits a note not utf-8'); })`,
+    undefined,
+    0,
+  ],
 ];
 
 const HELPERS = `

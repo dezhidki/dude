@@ -6,7 +6,7 @@
 import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
-import type { NoteFile, NotesDiff, NotesFolder } from '../web/api.ts';
+import type { NoteFile, NoteLock, NotesDiff, NotesFolder } from '../web/api.ts';
 import { writeJson } from './files.ts';
 
 /** a note over this is listed, never opened or written */
@@ -19,7 +19,7 @@ let root: string | null = null;
 const mem = new Map<string, { text: string | null; mtime: number; size: number }>();
 let dirsNow: string[] = [];
 
-const fail = (code: 'BAD_PATH' | 'GONE' | 'TAKEN' | 'TOO_BIG' | 'NO_FOLDER'): never => {
+const fail = (code: 'BAD_PATH' | 'GONE' | 'TAKEN' | 'TOO_BIG' | 'NO_FOLDER' | NoteLock): never => {
   throw new Error(code);
 };
 const lstat = (abs: string) => {
@@ -66,28 +66,42 @@ function inside(rel: unknown, kind: 'note' | 'dir' | 'trash'): string {
 /** a note's text as the window holds it: each line end \n, as its box (CodeMirror) has them, so places in it match */
 const lf = (text: string) => text.replace(/\r\n?/g, '\n');
 
-/** a note's text on the disk, as written (\r\n kept); undefined: no file */
-function disk(abs: string): string | undefined {
+// a BOM stays in the text, so it is written back as it was
+const UTF8 = new TextDecoder('utf-8', { fatal: true, ignoreBOM: true });
+
+/** a note's file, undefined: none; null: too big to read */
+function bytes(abs: string): Buffer | null | undefined {
   const st = lstat(abs);
   if (!st) {
     return undefined;
   }
-  if (st.size > BIG) {
-    return fail('TOO_BIG');
-  }
-  return fs.readFileSync(abs, 'utf8');
+  return st.size > BIG ? null : fs.readFileSync(abs);
 }
 
-/** a note's text as it moves, null: too big to hand over (it moves all the same); undefined: no file */
-function moving(abs: string): string | null | undefined {
+/** a note's text on the disk, as written (\r\n kept), for a save over it; undefined: no file. One too big, or not
+ * UTF-8 (its bytes would be lost), is refused */
+function disk(abs: string): string | undefined {
+  const b = bytes(abs);
+  if (b === null) {
+    return fail('TOO_BIG');
+  }
   try {
-    const t = disk(abs);
-    return t === undefined ? t : lf(t);
-  } catch (e) {
-    if ((e as Error).message === 'TOO_BIG') {
-      return null;
-    }
-    throw e;
+    return b && UTF8.decode(b);
+  } catch {
+    return fail('NOT_UTF8');
+  }
+}
+
+/** a note as the window gets it: its text (null: too big), and why it's read only, if it is; undefined: no file */
+function readNote(abs: string): Omit<NoteFile, 'path'> | undefined {
+  const b = bytes(abs);
+  if (!b) {
+    return b === null ? { text: null } : undefined;
+  }
+  try {
+    return { text: lf(UTF8.decode(b)) };
+  } catch {
+    return { text: lf(b.toString('utf8')), lock: 'NOT_UTF8' };
   }
 }
 
@@ -188,24 +202,18 @@ export function write(rel: string, text: string, base: string | null): NotesDiff
 export function move(from: string, to: string): NotesDiff {
   const a = inside(from, 'trash'),
     b = inside(to, 'note'),
-    text = moving(a);
-  if (text === undefined) {
-    return fail('GONE');
-  }
+    f = readNote(a) ?? fail('GONE');
   fs.mkdirSync(path.dirname(b), { recursive: true });
   place(a, b);
   mem.delete(from);
-  remember(to, b, text);
-  return { files: [{ path: to, text }], gone: [from] };
+  remember(to, b, f.text);
+  return { files: [{ path: to, ...f }], gone: [from] };
 }
 
 /** a note into .trash/, under a free name there */
 export function trash(rel: string): NotesDiff {
   const a = inside(rel, 'note'),
-    text = moving(a);
-  if (text === undefined) {
-    return fail('GONE');
-  }
+    f = readNote(a) ?? fail('GONE');
   const top = path.join(root as string, TRASH);
   if (lstat(top)?.isSymbolicLink()) {
     return fail('BAD_PATH');
@@ -223,8 +231,8 @@ export function trash(rel: string): NotesDiff {
       throw e;
     }
     mem.delete(rel);
-    remember(r, b, text);
-    return { files: [{ path: r, text }], gone: [rel] };
+    remember(r, b, f.text);
+    return { files: [{ path: r, ...f }], gone: [rel] };
   }
 }
 
@@ -285,15 +293,16 @@ export function rescan(): NotesDiff | null {
     if (was && was.mtime === st.mtimeMs && was.size === st.size) {
       continue;
     }
-    let text: string | null = null;
+    let f: Omit<NoteFile, 'path'> | undefined;
     try {
-      text = st.size > BIG ? null : lf(fs.readFileSync(path.join(root as string, rel), 'utf8'));
-    } catch {
-      continue; // gone since: the next look says so
+      f = readNote(path.join(root as string, rel));
+    } catch {} // gone since: the next look says so
+    if (!f) {
+      continue;
     }
-    mem.set(rel, { text, mtime: st.mtimeMs, size: st.size });
-    if (!was || was.text !== text) {
-      files.push({ path: rel, text });
+    mem.set(rel, { text: f.text, mtime: st.mtimeMs, size: st.size });
+    if (!was || was.text !== f.text) {
+      files.push({ path: rel, ...f });
     }
   }
   const moved = dirs.join('/') !== dirsNow.join('/');
@@ -347,14 +356,15 @@ export function useDir(abs: string | null): NotesFolder {
   dirsNow = dirs;
   const files: NoteFile[] = [];
   for (const [rel, st] of notes) {
-    let text: string | null = null;
+    let f: Omit<NoteFile, 'path'> | undefined;
     try {
-      text = st.size > BIG ? null : lf(fs.readFileSync(path.join(root as string, rel), 'utf8'));
-    } catch {
-      continue; // gone since
+      f = readNote(path.join(root as string, rel));
+    } catch {} // gone since
+    if (!f) {
+      continue;
     }
-    mem.set(rel, { text, mtime: st.mtimeMs, size: st.size });
-    files.push({ path: rel, text });
+    mem.set(rel, { text: f.text, mtime: st.mtimeMs, size: st.size });
+    files.push({ path: rel, ...f });
   }
   return { dir: abs, files: files.sort(byPath), dirs };
 }

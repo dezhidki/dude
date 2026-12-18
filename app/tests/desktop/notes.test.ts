@@ -258,6 +258,27 @@ fs.writeFileSync(path.join(crlf, 'huge.md'), Buffer.alloc(6 * 1048576, 'x'));
 notes.rescan();
 assert.deepStrictEqual(notes.trash('huge.md'), { files: [{ path: '.trash/huge.md', text: null }], gone: ['huge.md'] });
 
+// a note that isn't UTF-8 (Latin-1 from an old editor): read, marked read only, and its bytes never written over;
+// moved and trashed as they are
+const latin = path.join(tmp, 'Latin'),
+  cafe = Buffer.from([0x63, 0x61, 0x66, 0xe9, 0x0a]);
+fs.mkdirSync(latin);
+fs.writeFileSync(path.join(latin, 'l.md'), cafe);
+fs.writeFileSync(path.join(latin, 'bom.md'), '\uFEFFok\n');
+assert.deepStrictEqual(notes.useDir(latin).files, [
+  { path: 'bom.md', text: '\uFEFFok\n' },
+  { path: 'l.md', text: 'caf\uFFFD\n', lock: 'NOT_UTF8' },
+]);
+throws(() => notes.write('l.md', 'caf\uFFFD\n!', 'caf\uFFFD\n'), 'NOT_UTF8');
+assert.strictEqual(notes.saveNow('l.md', 'x', 'caf\uFFFD\n'), 'NOT_UTF8');
+assert.deepStrictEqual(fs.readFileSync(path.join(latin, 'l.md')), cafe);
+assert.deepStrictEqual(notes.move('l.md', 'm.md').files, [{ path: 'm.md', text: 'caf\uFFFD\n', lock: 'NOT_UTF8' }]);
+assert.deepStrictEqual(fs.readFileSync(path.join(latin, 'm.md')), cafe);
+notes.write('bom.md', '\uFEFFok!\n', '\uFEFFok\n');
+assert.strictEqual(fs.readFileSync(path.join(latin, 'bom.md'), 'utf8'), '\uFEFFok!\n');
+fs.writeFileSync(path.join(latin, 'later.md'), cafe);
+assert.deepStrictEqual(notes.rescan()?.files, [{ path: 'later.md', text: 'caf\uFFFD\n', lock: 'NOT_UTF8' }]);
+
 // no folder in use: every call says so
 notes.useDir(null);
 throws(() => notes.write('a.md', 'x', null), 'NO_FOLDER');

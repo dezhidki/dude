@@ -17,6 +17,7 @@ import {
   edited,
   foldDir,
   linkedFrom,
+  NOTE_SAYS,
   nm,
   noteRows,
   openNote,
@@ -187,6 +188,9 @@ function said(): string {
   }
   if (inTrash(n.open)) {
     return 'in trash. read only. V moves out.';
+  }
+  if (n.locked[n.open]) {
+    return NOTE_SAYS[n.locked[n.open]];
   }
   return n.dirty || n.files[n.open] === null ? '' : 'saved.';
 }

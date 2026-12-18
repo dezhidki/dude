@@ -15,6 +15,7 @@ import type {
   KeyStatus,
   Mail,
   Msg,
+  NoteLock,
   OutFile,
   OutMsg,
   Person,
@@ -233,6 +234,8 @@ export interface NotesState {
   dir: string | null;
   /** each note's text as the folder has it (null: too big to open), by its path in the folder */
   files: Record<string, string | null>;
+  /** the notes that open read only, and why (main's word) */
+  locked: Record<string, NoteLock>;
   dirs: string[];
   open: string | null;
   edit: boolean;

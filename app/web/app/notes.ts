@@ -60,18 +60,19 @@ const RETRY_MS = 2000;
 /** how long after a note goes elsewhere one with its text counts as it, renamed or moved */
 const MOVE_MS = 3000;
 
+/** the folder's words (main's failures, and why a note is read only), said */
+export const NOTE_SAYS: Record<string, string> = {
+  BAD_PATH: 'bad name.',
+  GONE: 'gone elsewhere.',
+  TAKEN: 'name taken.',
+  TOO_BIG: 'too big. open in another app.',
+  NO_FOLDER: 'pick a folder for notes.',
+  NOT_UTF8: 'not utf-8. read only.',
+};
 /** a failure's word from the folder, said */
 export const noteErr = (e: unknown) => {
   const t = errText(e).replace(/^Error invoking remote method 'notes': (Error: )?/, '');
-  return (
-    {
-      BAD_PATH: 'bad name.',
-      GONE: 'gone elsewhere.',
-      TAKEN: 'name taken.',
-      TOO_BIG: 'too big. open in another app.',
-      NO_FOLDER: 'pick a folder for notes.',
-    }[t] ?? t
-  );
+  return NOTE_SAYS[t] ?? t;
 };
 
 /** the notes in the open folder, by path (none: no folder yet) */
@@ -186,6 +187,7 @@ function fresh(f: NotesFolder): NotesState {
   return {
     dir: f.dir,
     files: Object.fromEntries(f.files.map((x) => [x.path, x.text])),
+    locked: Object.fromEntries(f.files.flatMap((x) => (x.lock ? [[x.path, x.lock]] : []))),
     dirs: f.dirs,
     open: null,
     edit: false,
@@ -309,10 +311,11 @@ export function openNote(path: string | null, at?: number) {
   n.pick = -1;
 }
 
-/** Enter: edit, the caret where it last was (at the end in a note not edited yet); the link Tab picked let go */
+/** Enter: edit, the caret where it last was (at the end in a note not edited yet); the link Tab picked let go. A note
+ * too big, read only or in the trash only reads */
 export function startEdit() {
   const n = S.notes;
-  if (!n?.open || n.files[n.open] === null || n.open.startsWith('.trash/')) {
+  if (!n?.open || n.files[n.open] === null || n.locked[n.open] || n.open.startsWith('.trash/')) {
     return;
   }
   n.edit = true;
@@ -523,9 +526,15 @@ export function applyDiff(d: NotesDiff, outside: boolean) {
   const was = n.open !== null ? n.files[n.open] : undefined;
   for (const p of d.gone) {
     delete n.files[p];
+    delete n.locked[p];
   }
   for (const f of d.files) {
     n.files[f.path] = f.text;
+    if (f.lock) {
+      n.locked[f.path] = f.lock;
+    } else {
+      delete n.locked[f.path];
+    }
   }
   if (d.dirs) {
     n.dirs = d.dirs;

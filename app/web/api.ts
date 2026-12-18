@@ -488,9 +488,14 @@ export type Backend = Pick<Mail, Always> & Partial<Omit<Mail, Always>> & { demo?
 
 /** a note as main reads it: its path in the notes folder (`work/Plan Q1.md`, `/` between folders; `.trash/` for the
  * trash) and its text (null: over 5 MB, never opened) */
+/** why a note opens read only: its file isn't UTF-8 (a save would lose its bytes) */
+export type NoteLock = 'NOT_UTF8';
+
 export interface NoteFile {
   path: string;
   text: string | null;
+  /** read only, and why; none: it can be written */
+  lock?: NoteLock;
 }
 
 /** what changed in the notes folder: notes new or changed, paths gone, and the folders when they changed */
@@ -508,7 +513,7 @@ export interface NotesFolder {
 }
 
 /** the notes folder, from main (desktop/notes.ts through preload.js) or the demo's store. Paths are inside the folder;
- * a failure's message is its word: BAD_PATH, GONE (another app removed it), TAKEN, TOO_BIG or NO_FOLDER */
+ * a failure's message is its word: BAD_PATH, GONE (another app removed it), TAKEN, TOO_BIG, NO_FOLDER or a NoteLock */
 export interface Notes {
   /** the folder main keeps, read whole and watched (dir null: none picked yet) */
   open(): Promise<NotesFolder>;
