@@ -5,7 +5,6 @@ import { errText } from '../../errors.ts';
 import { undo } from '../actions.ts';
 import { B, change, MOD, S, setBackend, setTheme, toast } from '../core.ts';
 import { renderLayer } from '../layer.tsx';
-import { render } from '../render.tsx';
 import { forget, keepForLater } from '../send.ts';
 import { openSettings, SET, setSetting } from '../settings.tsx';
 import { table } from './command.ts';
@@ -70,7 +69,6 @@ export const APP = table([
         S.account = null;
         S.screen = 'signin';
         S.more = false;
-        render();
       });
       try {
         await B.signOut(email);
@@ -93,7 +91,6 @@ export const APP = table([
         S.account = null;
         S.screen = 'signin';
         S.more = false;
-        render();
       });
     },
   },
