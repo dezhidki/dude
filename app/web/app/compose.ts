@@ -566,19 +566,20 @@ function quoteText(mode: Composer['mode'], m: Msg) {
 }
 
 // a quote stays the same from save to save: its HTML job runs once, not at each draft save, where it would hold up the
-// boxes' looks. A null (it ran out) is kept only for a long quote: a short one's was a slow moment, asked again
-let lastQuote: { q: string; h: Promise<string | null> } | undefined;
+// boxes' looks. One that ran out (null) is asked again at the next save or the send: a slow moment passes. A long one
+// that runs out again goes as its text from then on; a short one is always asked again
+let lastQuote: { q: string; h: Promise<string | null>; again: boolean } | undefined;
 function quoteHtml(q: string) {
-  if (lastQuote?.q !== q) {
-    const h: Promise<string | null> = html(q).then((x) => {
-      if (x === null && q.length < 5000 && lastQuote?.h === h) {
-        lastQuote = undefined;
-      }
-      return x;
-    });
-    lastQuote = { q, h };
+  const was = lastQuote?.q === q ? lastQuote : undefined;
+  if (was && !was.again) {
+    return was.h;
   }
-  return lastQuote.h;
+  const now = { q, h: html(q), again: false };
+  void now.h.then((x) => {
+    now.again = x === null && (!was || q.length < 5000);
+  });
+  lastQuote = now;
+  return now.h;
 }
 
 // The mail as it goes out, read from c now. Its HTML comes a moment later from the looks worker (looks.ts), within 1 s

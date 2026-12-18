@@ -4409,15 +4409,22 @@ const STEPS: [string, string, string?, number?][] = [
   ['slow quote conv', `document.querySelector('.row').click()`, '.msg', 500],
   ['slow quote reply', `document.activeElement?.blur(); __key('r')`, '[data-c="text"]', 300],
   ['slow quote open', `__click('.composer .dots')`, '[data-c="quote"]', 200],
+  // AP5: a long quote whose HTML job ran out once (a slow moment) is asked again at the next save, which carries it
+  // coloured, not as its text
+  [
+    'quote miss',
+    `const P = Worker.prototype.postMessage, D = __demo, wait = (ms) => new Promise((r) => setTimeout(r, ms)); let missed = 0; const html = []; Worker.prototype.postMessage = function (m) { if ((m?.ask?.html?.length || 0) > 5000 && !missed++) return; return P.call(this, m); }; D.saveDraft = async (m) => (html.push(m.html), { uid: null }); __type('[data-c="quote"]', 'On x wrote:\\n> ' + 'Plain words here. '.repeat(400)); __type('[data-c="text"]', 'a'); return wait(2500).then(() => { __type('[data-c="text"]', 'ab'); return wait(2500); }).then(() => { const h = html.at(-1) || ''; if (!missed || html.length < 2 || !h.includes('gmail_quote') || h.includes('white-space:pre-wrap')) throw new Error(missed + ' missed, ' + html.length + ' saves, last ' + JSON.stringify(h.slice(-200))); }).finally(() => { Worker.prototype.postMessage = P; delete D.saveDraft; })`,
+  ],
   // the quote box's own looks give up first (a send right away would wait behind them, the text's too)
   [
     'slow quote fill',
     `__type('[data-c="quote"]', 'On x wrote:\\n> \`\`\`js\\n> ' + '(*'.repeat(40000) + '\\n> \`\`\`'); return new Promise((r) => setTimeout(r, 1500))`,
   ],
-  // AO5: the quote's HTML job runs once, not at each draft save: there it held up the boxes' looks a second each time
+  // AO5: the quote's HTML job runs twice at most (AP5: one that ran out is asked again once), not at each draft save:
+  // there it held up the boxes' looks a second each time
   [
     'slow quote saves',
-    `const P = Worker.prototype.postMessage, D = __demo, wait = (ms) => new Promise((r) => setTimeout(r, ms)); window.__qAsks = 0; window.__qSaves = 0; Worker.prototype.postMessage = function (m) { if ((m?.ask?.html?.length || 0) > 50000) __qAsks++; return P.call(this, m); }; D.saveDraft = async () => (__qSaves++, { uid: null }); __type('[data-c="text"]', 'a'); return wait(2500).then(() => { __type('[data-c="text"]', 'ab'); return wait(2500); }).then(() => { if (__qSaves < 2 || __qAsks > 1) throw new Error(__qSaves + ' saves asked ' + __qAsks + ' times'); }).finally(() => { Worker.prototype.postMessage = P; delete D.saveDraft; })`,
+    `const P = Worker.prototype.postMessage, D = __demo, wait = (ms) => new Promise((r) => setTimeout(r, ms)); window.__qAsks = 0; window.__qSaves = 0; Worker.prototype.postMessage = function (m) { if ((m?.ask?.html?.length || 0) > 50000) __qAsks++; return P.call(this, m); }; D.saveDraft = async () => (__qSaves++, { uid: null }); __type('[data-c="text"]', 'a'); return wait(2500).then(() => { __type('[data-c="text"]', 'ab'); return wait(2500); }).then(() => { __type('[data-c="text"]', 'abc'); return wait(2500); }).then(() => { if (__qSaves < 3 || __qAsks > 2) throw new Error(__qSaves + ' saves asked ' + __qAsks + ' times'); }).finally(() => { Worker.prototype.postMessage = P; delete D.saveDraft; })`,
   ],
   [
     'slow quote send',
