@@ -1068,7 +1068,13 @@ labelled = [];
 const bridged: unknown[][] = [];
 let api: { related: (t: unknown, have: unknown[]) => Promise<unknown> } | undefined;
 new Function('require', readFileSync(new URL('../../desktop/preload.js', import.meta.url), 'utf8'))(() => ({
-  contextBridge: { exposeInMainWorld: (_: string, v: typeof api) => (api = v) },
+  contextBridge: {
+    exposeInMainWorld: (name: string, v: typeof api) => {
+      if (name === 'mail') {
+        api = v; // the notes' world comes after it
+      }
+    },
+  },
   ipcRenderer: { invoke: async (...a: unknown[]) => bridged.push(a), on: () => {} },
 }));
 await api?.related(planT, [{ uid: 1, messageId: '<1@x>', text: 'long' }, { messageId: '<sent1@gmail.example>' }]);

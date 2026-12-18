@@ -4,6 +4,7 @@ import {
   app,
   BrowserWindow,
   clipboard,
+  dialog,
   ipcMain,
   Menu,
   MessageChannelMain,
@@ -15,18 +16,19 @@ import {
   shell,
   Tray,
 } from 'electron';
-import type { AiSetup, Msg, Note } from '../web/api.ts';
+import type { AiSetup, Msg, Note, NotesDiff } from '../web/api.ts';
 import * as ai from './ai.ts';
 import { calendarSaidNo, isAuthError, tryAgain } from './auth-errors.ts';
 import './ca.ts';
 import * as calendar from './calendar.ts';
 import { download } from './files.ts';
-import { type Calls, callOk } from './ipcargs.ts';
+import { type Calls, callOk, type NoteCalls, noteCallOk } from './ipcargs.ts';
 import { busNames, keyringFor, pack, unpack, Vault } from './keys.ts';
 import * as local from './local.ts';
 import { looksProcess } from './looks.ts';
 import * as mail from './mail.ts';
 import { menuFor } from './menu.ts';
+import * as notes from './notes.ts';
 import type { Acct } from './oauth.ts';
 import * as oauth from './oauth.ts';
 
@@ -141,6 +143,7 @@ const store = () => path.join(app.getPath('userData'), 'accounts.json');
 mail.setCacheDir(path.join(app.getPath('userData'), 'mailcache'));
 calendar.setRoomsDir(path.join(app.getPath('userData'), 'mailcache'));
 local.setDir(path.join(app.getPath('userData'), 'search'));
+notes.setHome(app.getPath('userData'), app.getPath('home'));
 
 // Tokens are kept by the system keychain when one answers, else under a passphrase or as plain text, as picked
 // (keys.ts). On Linux with no keyring Electron reports none (its basic_text store has a key built into Chromium).
@@ -572,6 +575,59 @@ ipcMain.handle('mail', async (e, name: string, ...args: unknown[]) => {
     throw new Error(`bad call ${name}`); // not one main answers, or not with these (ipcargs.ts)
   }
   return run(name, args);
+});
+
+// The notes folder (notes.ts): its own calls, apart from the mail's. Notes belong to no account: no sign-in, no retry.
+// Main keeps the folder's path: only its dialog or ~/Notes sets it, so the window never names a folder. Another app's
+// changes go to the window as they come
+const notesChanged = (d: NotesDiff) => win?.webContents.send('dude:notes', d);
+const watched = <T>(f: T) => {
+  notes.watch(notesChanged);
+  return f;
+};
+const noteHandlers = {
+  open: () => watched(notes.open()),
+  pick: async () => {
+    const r = await dialog.showOpenDialog(win, { properties: ['openDirectory', 'createDirectory'] });
+    return r.canceled || !r.filePaths[0] ? null : watched(notes.choose(r.filePaths[0]));
+  },
+  useHome: () => watched(notes.useHome()),
+  write: (p, t, b) => notes.write(p, t, b),
+  create: (p, t) => notes.create(p, t),
+  mkdir: (p) => notes.mkdir(p),
+  move: (a, b) => notes.move(a, b),
+  trash: (p) => notes.trash(p),
+} satisfies {
+  [K in keyof NoteCalls]: (
+    ...args: Parameters<NoteCalls[K]>
+  ) => ReturnType<NoteCalls[K]> | Awaited<ReturnType<NoteCalls[K]>>;
+};
+/** a notes failure the window says itself (notes.ts): not logged */
+const NOTE_WORDS = /^(BAD_PATH|GONE|TAKEN|TOO_BIG|NO_FOLDER)$/;
+
+ipcMain.handle('notes', async (e, name: string, ...args: unknown[]) => {
+  if (e.sender !== win?.webContents) {
+    throw new Error('refused');
+  }
+  if (!noteCallOk(name, args)) {
+    throw new Error(`bad call ${name}`);
+  }
+  try {
+    return await (noteHandlers[name] as Fn)(...args);
+  } catch (err) {
+    if (!NOTE_WORDS.test((err as Error).message)) {
+      logError(`notes ${name}`, err);
+    }
+    throw err;
+  }
+});
+
+// the save at quit: the page's pagehide can't wait for an answer, so it waits here, synchronously (as write's checks)
+ipcMain.on('notes-now', (e, ...args: unknown[]) => {
+  e.returnValue =
+    e.sender === win?.webContents && noteCallOk('write', args)
+      ? notes.saveNow(...(args as Parameters<typeof notes.saveNow>))
+      : 'refused';
 });
 
 // Renew the access token before it runs out (every 5 minutes, when under 15 minutes are left),

@@ -71,6 +71,26 @@ contextBridge.exposeInMainWorld(
   }),
 );
 
+/** @param {string} name @param {...unknown} args */
+const note = (name, ...args) => ipcRenderer.invoke('notes', name, ...args);
+
+// the notes folder (desktop/notes.ts): main keeps its path, so no call here names a folder
+contextBridge.exposeInMainWorld(
+  'notes',
+  /** @type {import('../web/api.ts').Notes} */ ({
+    open: () => note('open'),
+    pick: () => note('pick'),
+    useHome: () => note('useHome'),
+    write: (path, text, base) => note('write', path, text, base),
+    create: (path, text) => note('create', path, text),
+    mkdir: (path) => note('mkdir', path),
+    move: (from, to) => note('move', from, to),
+    trash: (path) => note('trash', path),
+    saveNow: (path, text, base) => ipcRenderer.sendSync('notes-now', path, text, base),
+    onChange: (cb) => ipcRenderer.on('dude:notes', (_, d) => cb(d)),
+  }),
+);
+
 // the looks process's port (desktop/looks.ts) to the page, which colours its boxes there (web/looks.ts)
 const page = /** @type {{ postMessage(m: string, origin: string, ports: unknown[]): void }} */ (
   /** @type {unknown} */ (globalThis)

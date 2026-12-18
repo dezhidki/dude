@@ -7,7 +7,7 @@ import type { Repeat } from '../../web/api.ts';
 import { fakeModules } from './fake-modules.ts';
 
 fakeModules({ './oauth.ts': "export const freshToken = async () => 't';" }); // no Electron here
-const { callOk } = await import('../../desktop/ipcargs.ts');
+const { callOk, noteCallOk } = await import('../../desktop/ipcargs.ts');
 const { recurrenceXml } = await import('../../desktop/ews.ts');
 const { gRecurrence } = await import('../../desktop/gcal.ts');
 
@@ -60,6 +60,38 @@ for (const [name, ...args] of [
   ['aiStop', 1],
 ] as [string, ...unknown[]][]) {
   assert.ok(!callOk(name, args), `${name} ${JSON.stringify(args)} taken`);
+}
+
+// the notes calls: note paths and texts only, never a folder for main to use (it keeps its own); main checks each path
+for (const [name, ...args] of [
+  ['open'],
+  ['pick'],
+  ['useHome'],
+  ['write', 'a.md', 't', null],
+  ['write', 'work/a.md', 't', 'base'],
+  ['create', 'a.md', ''],
+  ['mkdir', 'work'],
+  ['move', 'a.md', 'work/a.md'],
+  ['trash', 'a.md'],
+] as [string, ...unknown[]][]) {
+  assert.ok(noteCallOk(name, args), `notes ${name} refused`);
+}
+for (const [name, ...args] of [
+  ['open', '/home'],
+  ['pick', '/etc'],
+  ['useHome', '/'],
+  ['write', 'a.md', 1, null],
+  ['write', 'a.md', 't'], // base left out: null says made new
+  ['write', 'a.md', 't', null, 'x'],
+  ['create', { path: 'a.md' }, ''],
+  ['move', 'a.md'],
+  ['trash', ['a.md']],
+  ['saveNow', 'a.md', 't', null], // the quit's own channel, not this one
+  ['onChange'],
+  ['list'],
+  ['__proto__'],
+] as [string, ...unknown[]][]) {
+  assert.ok(!noteCallOk(name, args), `notes ${name} ${JSON.stringify(args)} taken`);
 }
 
 // a series' rule: text where a number or a word goes never reaches the EWS XML or the RRULE

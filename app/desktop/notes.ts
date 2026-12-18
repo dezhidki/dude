@@ -1,11 +1,13 @@
-// The notes folder (piece 1 of notes): main keeps its path, reads it into memory and does every write. The window
-// sends paths inside it only (`work/Plan.md`), checked here: none leaves the folder, goes past a symlink or into a
+// The notes folder (piece 1 of notes): main keeps its path (notes.json in the app's data folder, set only by main's own
+// folder dialog or as ~/Notes), reads it into memory, watches it and does every write. The window sends paths inside it
+// only (`work/Plan.md`), checked here: none leaves the folder, goes past a symlink or into a
 // dot-folder but the trash. A save swaps the file in whole, never over another app's change (that text is kept beside
 // it), and never writes back a file another app removed. Everything here is synchronous: one change at a time.
 import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import type { NoteFile, NotesDiff, NotesFolder } from '../web/api.ts';
+import { writeJson } from './files.ts';
 
 /** a note over this is listed, never opened or written */
 const BIG = 5 * 1048576;
@@ -339,4 +341,60 @@ export function useDir(abs: string | null): NotesFolder {
     files.push({ path: rel, text });
   }
   return { dir: abs, files: files.sort(byPath), dirs };
+}
+
+// ---------- the folder in use: main's own ----------
+let keptIn = '',
+  home = '';
+
+/** where main keeps the folder's path (the app's data folder), and the home folder ~/Notes goes in */
+export function setHome(data: string, homeDir: string) {
+  keptIn = path.join(data, 'notes.json');
+  home = homeDir;
+}
+
+/** the folder kept, null: none picked yet */
+export function kept(): string | null {
+  try {
+    const d = JSON.parse(fs.readFileSync(keptIn, 'utf8')).dir;
+    return typeof d === 'string' ? d : null;
+  } catch {
+    return null;
+  }
+}
+
+/** the folder as the window shows it: ~ for the home folder */
+const shown = (abs: string) => (abs === home || abs.startsWith(home + path.sep) ? `~${abs.slice(home.length)}` : abs);
+
+/** the folder kept, read whole and in use; none when it isn't there (a drive not plugged in): the window asks again */
+export function open(): NotesFolder {
+  const d = kept();
+  if (!d || !lstat(d)?.isDirectory()) {
+    useDir(null);
+    return { dir: null, files: [], dirs: [] };
+  }
+  return { ...useDir(d), dir: shown(d) };
+}
+
+/** abs, from main's own folder dialog, kept and opened */
+export function choose(abs: string): NotesFolder {
+  writeJson(keptIn, { dir: abs });
+  return open();
+}
+
+/** ~/Notes, made if missing, kept and opened */
+export function useHome(): NotesFolder {
+  const d = path.join(home, 'Notes');
+  fs.mkdirSync(d, { recursive: true });
+  return choose(d);
+}
+
+/** the save at quit: synchronous (the page is going), 'ok' or what failed */
+export function saveNow(rel: string, text: string, base: string | null): string {
+  try {
+    write(rel, text, base);
+    return 'ok';
+  } catch (e) {
+    return (e as Error).message;
+  }
 }

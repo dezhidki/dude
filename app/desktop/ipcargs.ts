@@ -1,7 +1,7 @@
 // What each call from the window may take, checked in main before it runs: main trusted the window's TypeScript types
 // alone. Each argument is checked at its top (a string, a number, an object, one of some words); what a call reads
 // deeper into a request is checked where it is written (calshared.ts repeatOk).
-import type { Action, AiProvider, Answer, Mail, Store } from '../web/api.ts';
+import type { Action, AiProvider, Answer, Mail, Notes, Store } from '../web/api.ts';
 
 /** the calls main answers: the page's Mail contract, less its events, with setUnread sent as unread */
 export type Calls = Omit<Mail, 'onOpen' | 'onDo' | 'onAuth' | 'onMail' | 'setUnread'> & { unread: Mail['setUnread'] };
@@ -101,8 +101,25 @@ const ARGS: ArgChecks = {
   aiModels: [every<AiProvider>({ openrouter: 0, claude: 0 })],
 };
 
+/** args are of the shapes a call with these checks takes, none past them */
+const fits = (want: Check[], args: unknown[]) => args.length <= want.length && want.every((c, i) => c(args[i]));
+
 /** the call is one main answers and its arguments are of the shapes it takes, none past them */
-export const callOk = (name: string, args: unknown[]): name is keyof Calls => {
-  const want: Check[] | null = Object.hasOwn(ARGS, name) ? ARGS[name as keyof Calls] : null;
-  return !!want && args.length <= want.length && want.every((c, i) => c(args[i]));
+export const callOk = (name: string, args: unknown[]): name is keyof Calls =>
+  Object.hasOwn(ARGS, name) && fits(ARGS[name as keyof Calls], args);
+
+/** the notes calls main answers (notes.ts): the page's Notes, less its event and the quit's save (its own channel, with
+ * write's checks). No call names a folder: main keeps its own, and checks each note path inside it */
+export type NoteCalls = Omit<Notes, 'onChange' | 'saveNow'>;
+const NOTE_ARGS: { [K in keyof NoteCalls]: Checks<Parameters<NoteCalls[K]>> } = {
+  open: [],
+  pick: [],
+  useHome: [],
+  write: [str, str, (v) => v === null || str(v)],
+  create: [str, str],
+  mkdir: [str],
+  move: [str, str],
+  trash: [str],
 };
+export const noteCallOk = (name: string, args: unknown[]): name is keyof NoteCalls =>
+  Object.hasOwn(NOTE_ARGS, name) && fits(NOTE_ARGS[name as keyof NoteCalls], args);

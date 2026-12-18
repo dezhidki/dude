@@ -507,8 +507,33 @@ export interface NotesFolder {
   dirs: string[];
 }
 
+/** the notes folder, from main (desktop/notes.ts through preload.js) or the demo's store. Paths are inside the folder;
+ * a failure's message is its word: BAD_PATH, GONE (another app removed it), TAKEN, TOO_BIG or NO_FOLDER */
+export interface Notes {
+  /** the folder main keeps, read whole and watched (dir null: none picked yet) */
+  open(): Promise<NotesFolder>;
+  /** main's folder dialog: the folder picked, kept and opened; null: closed with none */
+  pick(): Promise<NotesFolder | null>;
+  /** ~/Notes, made if missing, kept and opened */
+  useHome(): Promise<NotesFolder>;
+  /** text saved over the note, written from base (null: made, or made again). Another app's text is kept beside it */
+  write(path: string, text: string, base: string | null): Promise<NotesDiff>;
+  /** a new note, under a free name (path, else `Name 2.md`…) */
+  create(path: string, text: string): Promise<NotesDiff>;
+  mkdir(path: string): Promise<NotesDiff>;
+  /** moved or renamed, never over another note (TAKEN) */
+  move(from: string, to: string): Promise<NotesDiff>;
+  /** into the trash folder */
+  trash(path: string): Promise<NotesDiff>;
+  /** write, synchronous: the save at quit. 'ok' or the failure's word */
+  saveNow(path: string, text: string, base: string | null): string;
+  /** another app's changes, as they come */
+  onChange(cb: (d: NotesDiff) => void): void;
+}
+
 declare global {
   interface Window {
     mail?: Mail;
+    notes?: Notes;
   }
 }

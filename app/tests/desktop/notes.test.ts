@@ -179,6 +179,35 @@ for (let i = 0; i < 100 && !told.length; i++) {
 }
 assert.deepStrictEqual(told, [{ files: [{ path: 'a.md', text: 'theirs' }], gone: [] }]);
 
+// main keeps the folder: ~/Notes (made), or one its own dialog gave; open() reads it again at the next start
+const data = path.join(tmp, 'data'),
+  home = path.join(tmp, 'home');
+fs.mkdirSync(data);
+fs.mkdirSync(home);
+notes.setHome(data, home);
+assert.strictEqual(notes.kept(), null);
+assert.deepStrictEqual(notes.open(), { dir: null, files: [], dirs: [] });
+assert.deepStrictEqual(notes.useHome(), { dir: '~/Notes', files: [], dirs: [] });
+assert.ok(fs.statSync(path.join(home, 'Notes')).isDirectory());
+assert.strictEqual(notes.kept(), path.join(home, 'Notes'));
+assert.deepStrictEqual(JSON.parse(fs.readFileSync(path.join(data, 'notes.json'), 'utf8')), {
+  dir: path.join(home, 'Notes'),
+});
+// the save at quit: synchronous, its failure said as its word
+assert.strictEqual(notes.saveNow('q.md', 'typed at quit', null), 'ok');
+assert.strictEqual(fs.readFileSync(path.join(home, 'Notes/q.md'), 'utf8'), 'typed at quit');
+assert.strictEqual(notes.saveNow('../q.md', 'x', null), 'BAD_PATH');
+assert.strictEqual(notes.saveNow('gone.md', 'x', 'was'), 'GONE');
+assert.deepStrictEqual(notes.choose(fresh).dir, fresh);
+assert.strictEqual(notes.kept(), fresh);
+assert.deepStrictEqual(
+  notes.open().files.map((x) => x.path),
+  ['.trash/n.md', 'a.md', 'made.md', 'same.md'],
+);
+// a kept folder gone (a drive not there): none, so the window asks again
+fs.writeFileSync(path.join(data, 'notes.json'), JSON.stringify({ dir: path.join(tmp, 'nowhere') }));
+assert.strictEqual(notes.open().dir, null);
+
 // no folder in use: every call says so
 notes.useDir(null);
 throws(() => notes.write('a.md', 'x', null), 'NO_FOLDER');
