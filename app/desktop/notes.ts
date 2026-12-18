@@ -33,12 +33,21 @@ const lstat = (abs: string) => {
 // biome-ignore lint/suspicious/noControlCharactersInRegex: Windows refuses control characters in names
 const WIN_BAD = /[:*?"<>|\x00-\x1f]|[. ]$|~\d|^(con|prn|aux|nul|com[0-9¹²³]|lpt[0-9¹²³])(\.|$)/i;
 
+/** the folder in use, while it is still itself: not swapped for a symlink elsewhere (a sync peer can) */
+function real(): string | null {
+  try {
+    return root && fs.realpathSync(root) === root ? root : null;
+  } catch {
+    return null; // not there now
+  }
+}
+
 /** rel as a path in the folder: a note (`.md`), a folder, or a note that may be in the trash. Refused: anything
  * not written as itself (`a//b`, `./a`, `a/../b`), a `\`, a dot part (the trash only first, for a note), a part
  * on the way that is a symlink, and on Windows a part it rewrites or aliases (`a:s` a stream, `GIT~1` an 8.3 name for
  * .git, a trailing dot or space, a device such as CON) */
 function inside(rel: unknown, kind: 'note' | 'dir' | 'trash'): string {
-  const top = root ?? fail('NO_FOLDER');
+  const top = real() ?? fail('NO_FOLDER');
   if (
     typeof rel !== 'string' ||
     !rel ||
@@ -73,13 +82,33 @@ const lf = (text: string) => text.replace(/\r\n?/g, '\n');
 // a BOM stays in the text, so it is written back as it was
 const UTF8 = new TextDecoder('utf-8', { fatal: true, ignoreBOM: true });
 
-/** a note's file, undefined: none; null: too big to read */
+const READ = fs.constants.O_RDONLY | (fs.constants.O_NOFOLLOW ?? 0) | (fs.constants.O_NONBLOCK ?? 0);
+
+/** a note's file, undefined: none; null: too big to read. Opened never through a symlink, and only a plain file read:
+ * a FIFO or a device would hold main's one thread for good */
 function bytes(abs: string): Buffer | null | undefined {
-  const st = lstat(abs);
-  if (!st) {
-    return undefined;
+  let fd: number;
+  try {
+    fd = fs.openSync(abs, READ);
+  } catch (e) {
+    const code = (e as NodeJS.ErrnoException).code;
+    if (code === 'ENOENT' || code === 'ENOTDIR') {
+      return undefined;
+    }
+    if (code === 'ELOOP') {
+      return fail('BAD_PATH'); // a symlink put there since inside() looked
+    }
+    throw e;
   }
-  return st.size > BIG ? null : fs.readFileSync(abs);
+  try {
+    const st = fs.fstatSync(fd);
+    if (!st.isFile()) {
+      return fail('BAD_PATH');
+    }
+    return st.size > BIG ? null : fs.readFileSync(fd);
+  } finally {
+    fs.closeSync(fd);
+  }
 }
 
 /** a note's text on the disk, as written (\r\n kept), for a save over it; undefined: no file. One too big, or not
@@ -121,6 +150,12 @@ function temp(abs: string, text: string): string {
   const tmp = path.join(path.dirname(abs), `.${path.basename(abs)}.${crypto.randomBytes(4).toString('hex')}.tmp`);
   const was = lstat(abs);
   fs.writeFileSync(tmp, text, { flag: 'wx', flush: true, mode: was ? was.mode & 0o777 : undefined });
+  // its folder looked at again after the last mkdir: a folder on the way swapped for a symlink since inside() is refused.
+  // ponytail: Node has no openat/renameat; a folder swapped between this look and the rename still wins
+  if (fs.realpathSync(path.dirname(tmp)) !== path.dirname(abs)) {
+    fs.rmSync(tmp, { force: true });
+    return fail('BAD_PATH');
+  }
   return tmp;
 }
 
@@ -275,8 +310,9 @@ function walk() {
       }
     }
   };
-  if (root) {
-    go(root, '');
+  const top = real();
+  if (top) {
+    go(top, '');
   }
   return { notes, dirs: dirs.sort() };
 }

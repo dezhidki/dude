@@ -2,6 +2,7 @@
 // The notes folder as main keeps it: every path inside it, no symlink followed, a save swapped in whole, never over
 // another app's change, and a file another app removed never written back quietly.
 import assert from 'node:assert';
+import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -307,6 +308,23 @@ assert.strictEqual(notes.write('Plan~ok.md', 'x', null).files[0].path, 'Plan~ok.
 Object.defineProperty(process, 'platform', platform);
 assert.strictEqual(notes.write('a:b.md', 'x', null).files[0].path, 'a:b.md');
 assert.strictEqual(notes.write('Plan~1.md', 'x', null).files[0].path, 'Plan~1.md');
+
+// a note path that is no file (a FIFO from a sync tool) is refused at once, never read: main would hang
+const fifo = path.join(tmp, 'Fifo');
+fs.mkdirSync(fifo);
+notes.useDir(fifo);
+execFileSync('mkfifo', [path.join(fifo, 'pipe.md')]);
+throws(() => notes.write('pipe.md', 'x', null), 'BAD_PATH');
+throws(() => notes.trash('pipe.md'), 'BAD_PATH');
+// the folder swapped for a symlink elsewhere (a sync peer): nothing read or written there
+notes.write('mine.md', 'mine', null);
+fs.renameSync(fifo, path.join(tmp, 'Fifo-was'));
+fs.mkdirSync(path.join(tmp, 'elsewhere'));
+fs.writeFileSync(path.join(tmp, 'elsewhere', 'outside.md'), 'not for dude');
+fs.symlinkSync(path.join(tmp, 'elsewhere'), fifo);
+throws(() => notes.create('planted.md', 'x'), 'NO_FOLDER');
+assert.deepStrictEqual(notes.rescan(), { files: [], gone: ['mine.md'] });
+assert.deepStrictEqual(fs.readdirSync(path.join(tmp, 'elsewhere')), ['outside.md']);
 
 // no folder in use: every call says so
 notes.useDir(null);
