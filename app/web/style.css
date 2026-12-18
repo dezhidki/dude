@@ -121,7 +121,7 @@ textarea {
 #root {
   height: 100%;
   display: flex;
-  flex-direction: column; /* the sign-in bar, when it shows, above the shell */
+  flex-direction: column; /* the sign-in bar, when it shows, under the shell */
 }
 .key {
   display: inline-flex;
@@ -1959,6 +1959,7 @@ textarea {
 
 /* ---------- "Sign in again" bar ---------- */
 .authbar {
+  order: 1; /* under the shell: when it comes mid-session, the app gets shorter from below and nothing under the pointer moves */
   align-self: center;
   flex-shrink: 0;
   display: flex;
@@ -1971,6 +1972,17 @@ textarea {
   background: #b3261e;
   color: #fff;
   animation: k-pop 0.16s cubic-bezier(0.2, 0.9, 0.3, 1.1);
+}
+:root:has(.authbar) #toast {
+  bottom: 92px; /* toasts above the bar, not over it */
+}
+@media (max-width: 768px) {
+  .authbar {
+    margin-bottom: 64px; /* above the tab bar */
+  }
+  :root:has(.authbar) #toast {
+    bottom: 136px;
+  }
 }
 .authbar button {
   flex-shrink: 0;

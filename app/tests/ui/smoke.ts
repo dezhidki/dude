@@ -3646,10 +3646,11 @@ const STEPS: [string, string, string?, number?][] = [
     undefined,
     0,
   ],
-  // the bar sits above the app, not over its header (IM15)
+  // the bar sits under the app, not over it, and the app's top stays where it was: nothing under the pointer moves
+  // (IM15, UR3). Toasts rise above it
   [
     'login dead bar',
-    `const a = document.querySelector('.authbar').getBoundingClientRect(), s = document.querySelector('.shell').getBoundingClientRect(); if (a.bottom > s.top) throw new Error('the bar covers the app: ' + a.bottom + ' over ' + s.top)`,
+    `const a = document.querySelector('.authbar').getBoundingClientRect(), s = document.querySelector('.shell').getBoundingClientRect(), t = document.querySelector('#toast').getBoundingClientRect(); if (s.top !== 0) throw new Error('the app moved down: ' + s.top); if (a.top < s.bottom) throw new Error('the bar covers the app: ' + a.top + ' over ' + s.bottom); if (t.bottom > a.top) throw new Error('a toast over the bar: ' + t.bottom + ' past ' + a.top)`,
   ],
   [
     'login dead kept',
