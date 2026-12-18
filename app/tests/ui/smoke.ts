@@ -106,6 +106,13 @@ const pillsAre = (want: string) =>
 const toIs = (want: string) => `if (__val(${T}) !== ${want}) throw new Error('to ' + JSON.stringify(__val(${T})));`;
 // a click in the To row, right of its last pill, as the mouse gives it
 const CLICK_PAST = `{ const r = document.querySelector(${T}).getBoundingClientRect(), x = r.right - 20, y = r.top + r.height / 2, el = document.elementFromPoint(x, y); for (const type of ['mousedown', 'mouseup']) el.dispatchEvent(new MouseEvent(type, { clientX: x, clientY: y, bubbles: true, cancelable: true, button: 0, detail: 1 })); }`;
+// the pills steps' conversation, one opened before them, so it is in the window's cache. An open shows the cached
+// messages first and takes the server's only when they differ: the stub's have other ids (__otherIds), a step waits for
+// them, and after it opens the conversation again on the real ones (the cache then holds what it held before)
+const NOTES = `[...document.querySelectorAll('.row')].find((r) => r.textContent.includes('Course assistants meeting notes'))`;
+const STUBBED = (stub: string) => `__until(() => __S.msgs.at(-1)?.from?.address === '${stub}')`;
+const REAL_AGAIN = (stub: string) =>
+  `__until(() => document.querySelector('.row')).then(() => { ${NOTES}.click(); return __until(() => __S.msgs.length && !__S.msgs.some((m) => m.from?.address === '${stub}')); }).then(() => { __key('Escape'); return __until(() => !!document.querySelector('.row')); })`;
 // [what, js run in the page, a selector that must then be there, ms to wait first (or until the selector shows, if it wasn't there before)]
 const STEPS: [string, string, string?, number?][] = [
   ['sign-in screen', '0', '[data-a="start"]'],
@@ -613,11 +620,12 @@ const STEPS: [string, string, string?, number?][] = [
     'pills look',
     `const edge = (p) => { const i = document.createElement('i'), row = p.closest('.crow'); i.style.color = getComputedStyle(p).borderTopColor; row.append(i); const r = __contrast(i); i.remove(); return r.toFixed(2); }, seen = (p) => { const l = p.cloneNode(true); for (const x of l.querySelectorAll('.sr')) x.remove(); return l.textContent; }, dark = document.documentElement.classList.contains('carbon'), out = []; const look = () => { const ps = [...document.querySelectorAll('[data-c="to"] .cm-pill')]; out.push(ps.map(edge).join('/')); }; __press('theme-light'); return __until(() => !document.documentElement.classList.contains('carbon')).then(() => { look(); __press('theme-carbon'); return __until(() => document.documentElement.classList.contains('carbon')); }).then(() => { look(); if (!dark) __press('theme-light'); const bad = document.querySelector('[data-c="to"] .cm-pill.bad'); if (out.join('/').split('/').some((r) => r < 3) || seen(bad) !== '!nope' || bad.querySelector('.sr').textContent !== ', not an address.') throw new Error(out.join(' | ') + ' ' + seen(bad)); })`,
   ],
-  // Send with an entry that isn't an address sends nothing: it says which, and the caret is on it; a quote left open
+  // Send with an entry that isn't an address sends nothing: it says which, and the caret is on it (a plan step's send
+  // refuses in the same words); a quote left open
   // holds only itself; Cc is checked too
   [
     'pills send bad',
-    `const was = window.__lastSent; __focus('[data-c="subject"]'); __press('send'); if (__toast() !== 'not an address: nope.' || window.__lastSent !== was) throw new Error('toast: ' + __toast()); return __until(() => document.activeElement === document.querySelector(${T})).then(() => { ${caret(`__val(${T}).length`)} })`,
+    `const was = window.__lastSent; __focus('[data-c="subject"]'); __press('send'); if (__toast() !== 'not an address: nope.' || window.__lastSent !== was) throw new Error('toast: ' + __toast()); return __until(() => document.activeElement === document.querySelector(${T})).then(() => { ${caret(`__val(${T}).length`)} return __fails('send', {}, 'not an address: nope.'); })`,
   ],
   [
     'pills send open quote',
@@ -667,14 +675,14 @@ const STEPS: [string, string, string?, number?][] = [
   // step's address with one gives a pill per line, and the window goes on
   [
     'pills break',
-    `window.__thr = __demo.thread; __demo.thread = async (t) => (await __thr(t)).map((m) => ({ ...m, from: { name: 'Evil\\r\\nBcc: spy@e.fi', address: 'evil@x.fi' }, cc: [{ name: 'Pat\\nCc: x@e.fi', address: 'pat@x.fi' }] })); [...document.querySelectorAll('.row:not(:has(.dr))')].at(-1).click()`,
+    `window.__thr = __demo.thread; window.__otherIds = (m) => ({ id: m.id + '.x', messageId: m.messageId && m.messageId + '.x' }); __demo.thread = async (t) => (await __thr(t)).map((m) => ({ ...m, ...__otherIds(m), from: { name: 'Evil\\r\\nBcc: spy@e.fi', address: 'evil@x.fi' }, to: [], cc: [{ name: 'Pat\\nCc: x@e.fi', address: 'pat@x.fi' }] })); ${NOTES}.click(); return ${STUBBED('evil@x.fi')}`,
     '[data-m="0"]',
     600,
   ],
   ['pills break reply all', `__press('reply-all')`, '[data-c="cc"] .cm-pill', 300],
   [
     'pills break rows',
-    `${toIs(`'"Evil Bcc: spy@e.fi" <evil@x.fi>'`)} if (__val('[data-c="cc"]') !== '"Pat Cc: x@e.fi" <pat@x.fi>') throw new Error('cc ' + __val('[data-c="cc"]')); __demo.thread = __thr; __key('D', { ctrlKey: true, shiftKey: true }); __key('Escape'); return __until(() => document.querySelector('.row')).then(() => __run('compose', { to: ['a@x.fi\\nb@y.fi'], subject: 'break' }))`,
+    `${toIs(`'"Evil Bcc: spy@e.fi" <evil@x.fi>'`)} if (__val('[data-c="cc"]') !== '"Pat Cc: x@e.fi" <pat@x.fi>') throw new Error('cc ' + __val('[data-c="cc"]')); __demo.thread = __thr; __key('D', { ctrlKey: true, shiftKey: true }); __key('Escape'); return ${REAL_AGAIN('evil@x.fi')}.then(() => __run('compose', { to: ['a@x.fi\\nb@y.fi'], subject: 'break' }))`,
     '[data-c="to"] .cm-pill',
     300,
   ],
@@ -688,14 +696,14 @@ const STEPS: [string, string, string?, number?][] = [
   // does; an address shown for want of a name has no controls that turn it round
   [
     'pills at name',
-    `__demo.thread = async (t) => (await __thr(t)).map((m) => ({ ...m, from: { name: 'ceo@corp.fi', address: 'x@evil.example' }, replyTo: undefined, to: [], cc: [{ name: 'bob@corp.fi', address: 'bob@evil.example' }, { name: 'Ann', address: 'ann@x.fi' }, { name: 'Kim@X.fi', address: 'kim@x.fi' }, { name: '', address: '\\u202eif.x@lam' }] })); [...document.querySelectorAll('.row:not(:has(.dr))')].at(-2).click()`,
+    `__demo.thread = async (t) => (await __thr(t)).map((m) => ({ ...m, ...__otherIds(m), from: { name: 'ceo@corp.fi', address: 'x@evil.example' }, replyTo: undefined, to: [], cc: [{ name: 'bob@corp.fi', address: 'bob@evil.example' }, { name: 'Ann', address: 'ann@x.fi' }, { name: 'Kim@X.fi', address: 'kim@x.fi' }, { name: '', address: '\\u202eif.x@lam' }] })); ${NOTES}.click(); return ${STUBBED('x@evil.example')}`,
     '[data-m="0"]',
     600,
   ],
   ['pills at name reply all', `__press('reply-all')`, '[data-c="cc"] .cm-pill', 300],
   [
     'pills at name rows',
-    `const shown = (f) => [...document.querySelectorAll('[data-c="' + f + '"] .cm-pill')].map((p) => { const l = p.cloneNode(true); for (const x of l.querySelectorAll('.sr')) x.remove(); return l.textContent + '|' + (p.querySelector('.addr')?.textContent ?? ''); }), t = JSON.stringify([shown('to'), shown('cc')]); __demo.thread = __thr; __key('D', { ctrlKey: true, shiftKey: true }); __key('Escape'); if (t !== JSON.stringify([['ceo@corp.fi x@evil.example|x@evil.example'], ['bob@corp.fi bob@evil.example|bob@evil.example', 'Ann|', 'Kim@X.fi|', 'if.x@lam|']])) throw new Error(t)`,
+    `const shown = (f) => [...document.querySelectorAll('[data-c="' + f + '"] .cm-pill')].map((p) => { const l = p.cloneNode(true); for (const x of l.querySelectorAll('.sr')) x.remove(); return l.textContent + '|' + (p.querySelector('.addr')?.textContent ?? ''); }), t = JSON.stringify([shown('to'), shown('cc')]); __demo.thread = __thr; __key('D', { ctrlKey: true, shiftKey: true }); __key('Escape'); if (t !== JSON.stringify([['ceo@corp.fi x@evil.example|x@evil.example'], ['bob@corp.fi bob@evil.example|bob@evil.example', 'Ann|', 'Kim@X.fi|', 'if.x@lam|']])) throw new Error(t); return ${REAL_AGAIN('x@evil.example')}`,
     '.row',
     300,
   ],
