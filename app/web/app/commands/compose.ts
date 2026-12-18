@@ -20,7 +20,6 @@ import {
 } from '../compose.ts';
 import { addrList, type Composer, type Conv, firstOf, MOD, S, toast } from '../core.ts';
 import { openCmd } from '../layer.tsx';
-import { render } from '../render.tsx';
 import { sendComposer, sendLater, sendRefusal } from '../send.ts';
 import { SET, setSetting, sigBlock } from '../settings.tsx';
 import { snippetPick } from '../snippets.ts';
@@ -41,7 +40,6 @@ function needComposer(): Composer {
 function setField(k: 'to' | 'cc' | 'bcc' | 'subject' | 'text', value: string) {
   needComposer()[k] = value;
   scheduleDraftSave();
-  render();
 }
 
 /** a plan step's reply, reply all or forward: its text goes above what's in the box. A reply written here already
@@ -111,7 +109,6 @@ function instantIntro() {
   c.bcc = addrList([m.from]);
   c.showBcc = true;
   c.text = `Thanks ${firstOf(m.from)} (to bcc)!\n\n${c.text}`;
-  render();
   focusComposer(c.to ? 'text' : 'to');
 }
 
