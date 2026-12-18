@@ -3,18 +3,25 @@
 // server. A crafted text whose parse wants gigabytes ends that renderer, and neither the window nor the mail engine
 // grows; code a parser bug let in there reads no file, reaches no server and starts no process. The window reaches it
 // through here by a MessagePort as it would a Web Worker (web/looks.ts). 'stop' (a job's 1 s ran out: Lezer can't be
-// stopped any other way) ends that renderer, its memory with it, and starts another.
+// stopped any other way) ends that renderer, its memory with it, and starts another. Any other end goes to the log, once
+// a minute at most: a renderer that keeps ending shows only as plain boxes.
 import fs from 'node:fs';
 import path from 'node:path';
 import { BrowserWindow, MessageChannelMain, type MessagePortMain, session } from 'electron';
 
 /** the looks of one page (bundle: the looks worker's file), by its port. Returns its end (the page is gone) */
-export function looksProcess(bundle: string, port: MessagePortMain, heapMb = 256): () => void {
+export function looksProcess(
+  bundle: string,
+  port: MessagePortMain,
+  log: (line: string) => void,
+  heapMb = 256,
+): () => void {
   const s = session.fromPartition('looks'); // in memory, and its own: no cookie, cache or permission of the window's
   s.webRequest.onBeforeRequest({ urls: ['*://*/*'] }, (_d, answer) => answer({ cancel: true })); // and looks.html's policy
   s.setPermissionRequestHandler((_w, _p, answer) => answer(false));
   let w: BrowserWindow | null = null,
-    to: MessagePortMain | null = null;
+    to: MessagePortMain | null = null,
+    said = 0; // when an end last went to the log
   const start = () => {
     const c = new BrowserWindow({
       show: false,
@@ -29,8 +36,12 @@ export function looksProcess(bundle: string, port: MessagePortMain, heapMb = 256
     const { port1, port2 } = new MessageChannelMain();
     port1.on('message', ({ data }) => port.postMessage(data));
     port1.start();
-    c.webContents.on('render-process-gone', () => {
+    c.webContents.on('render-process-gone', (_e, d) => {
       if (w === c) {
+        if (Date.now() - said > 60e3) {
+          said = Date.now();
+          log(`looks ended: ${d.reason} ${d.exitCode}`);
+        }
         end(); // out of memory: the window's jobs in it get null at their 1 s, and the next job starts another
       }
     });

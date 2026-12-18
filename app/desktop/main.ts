@@ -572,7 +572,7 @@ function createWindow() {
     endLooks();
     if (bundle) {
       const { port1, port2 } = new MessageChannelMain();
-      endLooks = looksProcess(path.join(assets, bundle), port1);
+      endLooks = looksProcess(path.join(assets, bundle), port1, logLine);
       win.webContents.postMessage('dude:looks', null, [port2]);
     }
   });
