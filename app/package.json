@@ -6,7 +6,7 @@
   "description": "dude screens (also a demo in any browser).",
   "scripts": {
     "build": "node build.mjs",
-    "test": "node --test",
+    "test": "node desktop/node_modules/electron/install.js && node --test",
     "smoke": "node build.mjs dist-dev --dev && desktop/node_modules/.bin/electron --no-sandbox tests/ui/smoke.ts dist-dev",
     "lint": "biome check --error-on-warnings && npm run types",
     "types": "tsc -p web && tsc -p desktop && tsc -p tests/web",
