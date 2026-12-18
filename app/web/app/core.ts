@@ -224,8 +224,32 @@ export interface CalState {
   loading: Set<string>;
 }
 
+/** the notes screen (notes.ts): the folder as main read it, and the note open */
+export interface NotesState {
+  /** the folder as shown (`~/Notes`); null: none picked yet */
+  dir: string | null;
+  /** each note's text as the folder has it (null: too big to open), by its path in the folder */
+  files: Record<string, string | null>;
+  dirs: string[];
+  open: string | null;
+  edit: boolean;
+  /** the open note holds text not saved yet */
+  dirty: boolean;
+  /** the open note was removed by another app: on screen still, till typing brings it back */
+  gone: boolean;
+  /** the search over all notes, and the hit picked */
+  find: { q: string; i: number } | null;
+  /** the title asked in place: of a new note in dir, or of the open note (rename) */
+  ask: { kind: 'new' | 'rename'; dir: string; text: string; err: string } | null;
+  /** the link picked with Tab in the open note (its place in linksIn), -1: none */
+  pick: number;
+  /** the folders folded in the list */
+  folded: string[];
+}
+
 export interface State {
-  screen: 'signin' | 'list' | 'thread' | 'compose' | 'search' | 'settings' | 'calendar' | 'board';
+  screen: 'signin' | 'list' | 'thread' | 'compose' | 'search' | 'settings' | 'calendar' | 'board' | 'notes';
+  notes?: NotesState | null;
   more: boolean;
   email?: string;
   account: Account | null;
@@ -431,6 +455,8 @@ const [store, setStore] = createStore<State>({
   folders: null,
 });
 export const S = store;
+/** the screens that leave the mail behind: 1 goes back to it */
+export const awayFromMail = () => S.screen === 'calendar' || S.screen === 'board' || S.screen === 'notes';
 export const isGmail = () => !!(S.account && S.account.provider === 'google');
 let changing = 0;
 export function change<T>(fn: () => T): T {

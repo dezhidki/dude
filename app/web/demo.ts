@@ -8,6 +8,9 @@ import type {
   EventInput,
   Guest,
   Invite,
+  Notes,
+  NotesDiff,
+  NotesFolder,
   OutMsg,
   Person,
   Repeat,
@@ -592,5 +595,160 @@ export const DemoBackend: Backend = {
       cal.splice(i, 1);
     }
     return { ok: true };
+  },
+};
+
+// ---------- the notes folder: in memory, with an outside app the smoke can play ----------
+const SEED: Record<string, string> = {
+  'Welcome.md': '# Welcome\n\nnotes are plain `.md` files. write; it saves.\n\n- see [[Plan Q1]]\n- [ ] ask [[Maya]]\n',
+  'work/Plan Q1.md': '# Plan Q1\n\n- ask [[Maya]] about the budget\n- [ ] book a room for the kickoff\n',
+  'work/Weekly.md': 'talk to [[Maya]] about [[Plan Q1]].\n',
+  'people/Maya.md': 'Maya runs the budget. see [[work/Plan Q1|the plan]] and https://example.org/budget.\n',
+  'ideas/Later.md': 'a [[Someday]] note, not made yet.\n',
+  '.trash/Old.md': 'an old note.\n',
+};
+/** the demo's folder: its shown name (null: none picked), its notes, its folders, and who hears of outside changes */
+const shelf = {
+  dir: null as string | null,
+  files: new Map<string, string | null>(),
+  dirs: new Set<string>(),
+  tell: (_: NotesDiff) => {},
+};
+const NOTE_NO = (code: string): never => {
+  throw new Error(code);
+};
+/** a path as main checks it (desktop/notes.ts inside), less the symlinks */
+const notePath = (p: string, trash = false) =>
+  !shelf.dir
+    ? NOTE_NO('NO_FOLDER')
+    : !p.endsWith('.md') ||
+        p.includes('\\') ||
+        p.split('/').some((s, i) => !s || s === '..' || (s.startsWith('.') && !(trash && i === 0 && s === '.trash')))
+      ? NOTE_NO('BAD_PATH')
+      : p;
+const folderOf = (): NotesFolder => ({
+  dir: shelf.dir,
+  files: [...shelf.files].sort(([a], [b]) => (a < b ? -1 : 1)).map(([path, text]) => ({ path, text })),
+  dirs: [...shelf.dirs].sort(),
+});
+/** the folders a note's path is in, kept (the trash isn't one) */
+const dirsOf = (p: string) => {
+  const parts = p.split('/').slice(0, -1);
+  parts.forEach((_, i) => {
+    if (parts[0] !== '.trash') {
+      shelf.dirs.add(parts.slice(0, i + 1).join('/'));
+    }
+  });
+};
+const freeName = (p: string) => {
+  let n = 1,
+    r = p;
+  while (shelf.files.has(r)) {
+    r = `${p.slice(0, -3)} ${++n}.md`;
+  }
+  return r;
+};
+export const DemoNotes: Notes & {
+  outside: { put(p: string, t: string): void; drop(p: string): void; move(a: string, b: string): void };
+} = {
+  async open() {
+    return folderOf();
+  },
+  async pick() {
+    return DemoNotes.useHome();
+  },
+  async useHome() {
+    if (!shelf.dir) {
+      shelf.dir = '~/Notes';
+      for (const [p, t] of Object.entries(SEED)) {
+        shelf.files.set(p, t);
+        dirsOf(p);
+      }
+    }
+    return folderOf();
+  },
+  async write(p, text, base) {
+    const cur = shelf.files.get(notePath(p));
+    if (cur === undefined && base !== null) {
+      return NOTE_NO('GONE');
+    }
+    const other =
+      cur != null && cur !== base && cur !== text
+        ? await DemoNotes.create(`${p.slice(0, -3)} (other copy).md`, cur)
+        : null;
+    shelf.files.set(p, text);
+    dirsOf(p);
+    return { files: [...(other?.files ?? []), { path: p, text }], gone: [] };
+  },
+  async create(p, text) {
+    const r = freeName(notePath(p));
+    shelf.files.set(r, text);
+    dirsOf(r);
+    return { files: [{ path: r, text }], gone: [] };
+  },
+  async mkdir(p) {
+    notePath(`${p}/x.md`);
+    dirsOf(`${p}/x.md`);
+    return { files: [], gone: [], dirs: [...shelf.dirs].sort() };
+  },
+  async move(a, b) {
+    const text = shelf.files.get(notePath(a, true));
+    if (text === undefined) {
+      return NOTE_NO('GONE');
+    }
+    if (shelf.files.has(notePath(b))) {
+      return NOTE_NO('TAKEN');
+    }
+    shelf.files.delete(a);
+    shelf.files.set(b, text);
+    dirsOf(b);
+    return { files: [{ path: b, text }], gone: [a] };
+  },
+  async trash(p) {
+    const text = shelf.files.get(notePath(p));
+    if (text === undefined) {
+      return NOTE_NO('GONE');
+    }
+    const r = freeName(`.trash/${p.split('/').at(-1)}`);
+    shelf.files.delete(p);
+    shelf.files.set(r, text);
+    return { files: [{ path: r, text }], gone: [p] };
+  },
+  saveNow(p, text, base) {
+    try {
+      const cur = shelf.files.get(notePath(p));
+      if (cur === undefined && base !== null) {
+        return 'GONE';
+      }
+      if (cur != null && cur !== base && cur !== text) {
+        shelf.files.set(freeName(`${p.slice(0, -3)} (other copy).md`), cur);
+      }
+      shelf.files.set(p, text);
+      return 'ok';
+    } catch (e) {
+      return (e as Error).message;
+    }
+  },
+  onChange(cb) {
+    shelf.tell = cb;
+  },
+  // another app's changes, as main's watch tells them (the smoke's)
+  outside: {
+    put(p, t) {
+      shelf.files.set(p, t);
+      dirsOf(p);
+      shelf.tell({ files: [{ path: p, text: t }], gone: [] });
+    },
+    drop(p) {
+      shelf.files.delete(p);
+      shelf.tell({ files: [], gone: [p] });
+    },
+    move(a, b) {
+      const t = shelf.files.get(a) ?? '';
+      shelf.files.delete(a);
+      shelf.files.set(b, t);
+      dirsOf(b);
+      shelf.tell({ files: [{ path: b, text: t }], gone: [a] });
+    },
   },
 };

@@ -72,6 +72,7 @@ import { goto, openFolderPick } from './folders.ts';
 import { lockKey } from './keys.tsx';
 import { closeLayer, openCmd, palettePick, paletteRows, renderLayer, runCmd } from './layer.tsx';
 import { closeMenu, menuItems, openMenu, runMenu } from './menu.tsx';
+import { goNotes, startEdit, stopEdit } from './notes.ts';
 import { openPalette } from './palette.ts';
 import { PANE, paneItems } from './pane.tsx';
 import { closeSugg, PEOPLE, srcOf, takeSugg } from './people.ts';
@@ -286,7 +287,8 @@ document.addEventListener('input', (e) => change(() => onInput(e)));
 const typing = (el: HTMLElement | null) =>
   el && (el.tagName === 'INPUT' || el.tagName === 'TEXTAREA' || el.isContentEditable);
 /** the rail's keys, for the screens whose own keys take every other: 1 2 3 go to the mail, the week, the board */
-const railKey = (k: string) => (({ 1: goMail, 2: goCal, 3: goBoard }) as Record<string, (() => void) | undefined>)[k];
+const railKey = (k: string) =>
+  (({ 1: goMail, 2: goCal, 3: goBoard, 4: goNotes }) as Record<string, (() => void) | undefined>)[k];
 
 // Focus the next or previous field or button in page order, no wrap.
 function stepFocus(from: HTMLElement, dir: 1 | -1) {
@@ -480,6 +482,39 @@ function layerKey({ e, k }: Key): boolean {
       e.preventDefault();
       runCmd(items[at]);
     }
+  }
+  return true;
+}
+
+/** the notes screen's keys, reading (notes.ts) */
+const NOTES_KEYS: Record<string, KeyFn> = {
+  Enter: ({ tgt }) => (tgt.tagName === 'BUTTON' ? false : startEdit()), // a focused button's own Enter stays its own
+  1: goMail,
+  2: goCal,
+  3: goBoard,
+  '?': () => void command('keyboard-shortcuts').run(),
+};
+
+// the notes screen: its keys while reading; while editing, Esc and the writing box's own. Above the todo form's, which
+// would take Esc from the note's box (a contenteditable, not an input)
+function notesKey(x: Key): boolean {
+  const { e, k, mod, tgt } = x;
+  if (S.screen !== 'notes' || tgt.closest?.('.pane')) {
+    return false;
+  }
+  if (tgt.closest?.('.nt-body')) {
+    if (k === 'Escape') {
+      e.preventDefault();
+      stopEdit();
+    }
+    return true; // the rest are the box's
+  }
+  if (typing(tgt)) {
+    return false;
+  }
+  const fn = mod || e.altKey ? undefined : NOTES_KEYS[k];
+  if (fn && fn(x) !== false) {
+    e.preventDefault();
   }
   return true;
 }
@@ -680,6 +715,7 @@ const CALENDAR_KEYS: Record<string, KeyFn> = {
   Escape: goMail,
   1: goMail,
   3: goBoard,
+  4: goNotes,
   c: () => startCompose('new'),
   '?': () => void command('keyboard-shortcuts').run(),
 };
@@ -788,6 +824,7 @@ const MAIL_KEYS: Record<string, KeyFn> = {
   0: () => void command('toggle-calendar').run(),
   2: goCal,
   3: goBoard,
+  4: goNotes,
   b: () => eventDialog(),
   B: () => eventDialog(),
   '-': () => dayMove(-1),
@@ -837,6 +874,7 @@ const HANDLERS = [
   settingsKey,
   paletteChord,
   layerKey,
+  notesKey,
   quickAddKey,
   eventFormKey,
   todoFormKeys,
@@ -864,6 +902,7 @@ if (!DESKTOP) {
       mail: Object.keys(MAIL_KEYS),
       calendar: Object.keys(CALENDAR_KEYS),
       board: Object.keys(BOARD_KEYS),
+      notes: Object.keys(NOTES_KEYS),
       composer: Object.keys(COMPOSER_CHORDS),
     }),
     __chord: chord,

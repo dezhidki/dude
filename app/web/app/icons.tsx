@@ -34,6 +34,12 @@ export const ic = {
       <path d="M9.6 9.6L13.3 13.3" />
     </svg>
   ),
+  note: () => (
+    <svg width="13" height="14" viewBox="0 0 13 14" fill="none" stroke="currentColor" stroke-width="1.3">
+      <path d="M1.7.7h6.6l3 3v9.6H1.7z" />
+      <path d="M4.2 6.5h4.6M4.2 9.5h4.6" />
+    </svg>
+  ),
   check: () => (
     <svg width="14" height="11" viewBox="0 0 14 11" fill="none" stroke="currentColor" stroke-width="1.5">
       <path d="M1 5.5l4 4L13 1" />

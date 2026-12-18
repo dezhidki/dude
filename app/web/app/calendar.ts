@@ -12,6 +12,7 @@ import { addDays, dayEnd, dayKey, dayStart, keyDay, parseWhen, snapDay } from '.
 import { act } from './actions.ts';
 import { leaveCompose, meAddr, stashReply } from './compose.ts';
 import {
+  awayFromMail,
   B,
   type CAL_OPTS,
   type CalItem,
@@ -741,15 +742,15 @@ export function goCal() {
   if (S.screen === 'calendar') {
     return;
   }
-  leaveMail('board');
+  leaveMail();
   S.mmMonth = null;
   M.calScroll = undefined;
   S.screen = 'calendar';
 }
 
-/** Leaving for the calendar or the board: a message being written is kept, and 1 comes back to the mail screen
- * left here. Coming from the other of the two (other) keeps the one it saved. */
-export function leaveMail(other: 'calendar' | 'board') {
+/** Leaving for the calendar, the board or the notes: a message being written is kept, and 1 comes back to the mail
+ * screen left here. Coming from another of them keeps the one it saved. */
+export function leaveMail() {
   if (S.screen === 'compose') {
     leaveCompose();
   }
@@ -757,7 +758,7 @@ export function leaveMail(other: 'calendar' | 'board') {
     stashReply();
   }
   leaveTodoMail(); // left by another way than Esc (or the mail was left before)
-  if (S.screen !== other) {
+  if (!awayFromMail()) {
     M.calFrom = { screen: S.screen === 'thread' ? 'thread' : 'list', open: S.open, msgs: S.msgs };
   }
   S.composer = null;
@@ -769,7 +770,7 @@ export function goMail() {
     S.screen = 'list'; // its Esc too
     return;
   }
-  if (S.screen !== 'calendar' && S.screen !== 'board') {
+  if (!awayFromMail()) {
     return;
   }
   const b = M.calFrom || { screen: 'list' };

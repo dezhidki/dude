@@ -1,0 +1,511 @@
+// The notes screen (piece 1 of notes): the folder main reads and watches (desktop/notes.ts through window.notes, or
+// the demo's in memory), the note open, its saves, and what another app changes in the folder.
+//
+// Only the open note holds text not saved yet. Its editor descends from `base`, the folder's text when it opened or
+// last saved: a save sends both, and main keeps another app's text beside it when the folder's is neither. A note
+// removed by another app is never written back unless typed in again, and text not saved is never dropped.
+
+import type { Notes, NotesDiff, NotesFolder } from '../api.ts';
+import { DemoNotes } from '../demo.ts';
+import type { Ed } from '../editor.ts';
+import { errText } from '../errors.ts';
+import { dirOf, inTrash, type Link, linksIn, resolve, titleOf } from '../notelinks.ts';
+import { leaveMail } from './calendar.ts';
+import { change, DESKTOP, LS, type NotesState, S, toast } from './core.ts';
+
+/** the folder's calls: main's, or the demo's */
+export const N: Notes = window.notes ?? DemoNotes;
+
+/** what the notes screen keeps beside the store: the open note's text and base, its editor, and the saves */
+export const nm = {
+  /** the open note's text in the editor (the store gets it at each save) */
+  text: '',
+  /** the folder's text the open note's editor descends from; null: made, or made again */
+  base: null as string | null,
+  /** the open note's editor (notes.tsx) */
+  ed: undefined as Ed | undefined,
+  /** where the caret was in each note, for Enter */
+  carets: new Map<string, number>(),
+  timer: undefined as ReturnType<typeof setTimeout> | undefined,
+  /** saves to send, oldest first: each note's latest text, and the folder's text it was written from */
+  waiting: new Map<string, { text: string; base: string | null }>(),
+  /** the save on its way (one at a time) */
+  flying: null as { path: string; text: string } | null,
+  /** the note the open one was before another app renamed or moved it */
+  followed: null as string | null,
+  /** the open note removed by another app: its text then, matched for a few seconds against a note showing up
+   * elsewhere (a rename or move) */
+  goneText: null as string | null,
+  goneTimer: undefined as ReturnType<typeof setTimeout> | undefined,
+  /** each note's links, kept while its text is the same */
+  links: new Map<string, { text: string; links: Link[] }>(),
+};
+
+const SAVE_MS = 600;
+/** how long after a note goes elsewhere one with its text counts as it, renamed or moved */
+const MOVE_MS = 3000;
+
+/** a failure's word from the folder, said */
+export const noteErr = (e: unknown) => {
+  const t = errText(e).replace(/^Error invoking remote method 'notes': (Error: )?/, '');
+  return (
+    {
+      BAD_PATH: 'bad name.',
+      GONE: 'gone elsewhere.',
+      TAKEN: 'name taken.',
+      TOO_BIG: 'too big. open in another app.',
+      NO_FOLDER: 'pick a folder for notes.',
+    }[t] ?? t
+  );
+};
+
+/** the notes in the open folder, by path (none: no folder yet) */
+export const paths = () => Object.keys(S.notes?.files ?? {});
+
+/** a note's links, read once per text */
+export function linksOf(path: string, text: string): Link[] {
+  let c = nm.links.get(path);
+  if (c?.text !== text) {
+    c = { text, links: linksIn(text) };
+    nm.links.set(path, c);
+  }
+  return c.links;
+}
+
+/** the notes that link to path, by path: only a link whose name ends as its title can, so only those are resolved */
+export function linkedFrom(path: string): string[] {
+  const n = S.notes;
+  if (!n) {
+    return [];
+  }
+  const all = Object.keys(n.files),
+    name = titleOf(path).toLowerCase();
+  return all
+    .filter((p) => {
+      const t = n.files[p];
+      return (
+        p !== path &&
+        !p.startsWith('.trash/') &&
+        t != null &&
+        linksOf(p, t).some((l) => l.target?.toLowerCase().split('/').at(-1) === name && resolve(l, p, all) === path)
+      );
+    })
+    .sort((a, b) => titleOf(a).localeCompare(titleOf(b)));
+}
+
+/** a row of the list: a folder (it folds) or a note, and how deep it sits */
+export type NoteRow =
+  | { dir: true; path: string; name: string; depth: number }
+  | { dir: false; path: string; depth: number };
+
+const byName = (a: string, b: string) => a.localeCompare(b, undefined, { sensitivity: 'base', numeric: true });
+const nameOf = (p: string) => p.slice(p.lastIndexOf('/') + 1);
+const add = (m: Map<string, string[]>, k: string, v: string) => {
+  const l = m.get(k);
+  if (l) {
+    l.push(v);
+  } else {
+    m.set(k, [v]);
+  }
+};
+
+/** the list as shown: in each folder its folders, then its notes, by name; a folded one's hidden; the trash last */
+export function noteRows(): NoteRow[] {
+  const n = S.notes;
+  if (!n) {
+    return [];
+  }
+  const dirs = new Set(n.dirs),
+    kids = new Map<string, string[]>(),
+    notes = new Map<string, string[]>(),
+    trash: string[] = [];
+  for (const p of Object.keys(n.files)) {
+    if (inTrash(p)) {
+      trash.push(p);
+      continue;
+    }
+    add(notes, dirOf(p), p);
+    for (let i = p.indexOf('/'); i > 0; i = p.indexOf('/', i + 1)) {
+      dirs.add(p.slice(0, i)); // a folder main hasn't said yet (made with a note in it)
+    }
+  }
+  for (const d of dirs) {
+    add(kids, dirOf(d), d);
+  }
+  const out: NoteRow[] = [],
+    folded = new Set(n.folded);
+  const walk = (dir: string, depth: number) => {
+    for (const d of (kids.get(dir) ?? []).sort((a, b) => byName(nameOf(a), nameOf(b)))) {
+      out.push({ dir: true, path: d, name: nameOf(d), depth });
+      if (!folded.has(d)) {
+        walk(d, depth + 1);
+      }
+    }
+    for (const p of (notes.get(dir) ?? []).sort((a, b) => byName(titleOf(a), titleOf(b)))) {
+      out.push({ dir: false, path: p, depth });
+    }
+  };
+  walk('', 0);
+  if (trash.length) {
+    out.push({ dir: true, path: '.trash', name: 'trash', depth: 0 });
+    if (!folded.has('.trash')) {
+      for (const p of trash.sort((a, b) => byName(titleOf(a), titleOf(b)))) {
+        out.push({ dir: false, path: p, depth: 1 });
+      }
+    }
+  }
+  return out;
+}
+
+/** a folder folded, or unfolded (kept for the next start) */
+export function foldDir(dir: string, on = !S.notes?.folded.includes(dir)) {
+  const n = S.notes;
+  if (!n || n.folded.includes(dir) === on) {
+    return;
+  }
+  n.folded = on ? [...n.folded, dir] : n.folded.filter((d) => d !== dir);
+  LS.cache('notes:folded', n.folded);
+}
+
+function fresh(f: NotesFolder): NotesState {
+  return {
+    dir: f.dir,
+    files: Object.fromEntries(f.files.map((x) => [x.path, x.text])),
+    dirs: f.dirs,
+    open: null,
+    edit: false,
+    dirty: false,
+    gone: false,
+    find: null,
+    ask: null,
+    pick: -1,
+    folded: LS.get('notes:folded', ['.trash']),
+  };
+}
+
+/** a folder from main taken in: the note open last opens */
+async function take(f: Promise<NotesFolder | null>) {
+  let got: NotesFolder | null;
+  try {
+    got = await f;
+  } catch (e) {
+    toast(`notes fail: ${noteErr(e)}`);
+    return;
+  }
+  if (!got) {
+    return; // the dialog closed with none
+  }
+  change(() => {
+    S.notes = fresh(got);
+    nm.links.clear();
+    nm.carets.clear();
+    const last = LS.get<string | null>('notes:last', null);
+    openNote(last && last in got.files ? last : null);
+  });
+}
+
+/** 4: the notes, at the note open last */
+export function goNotes() {
+  if (S.screen === 'notes') {
+    return;
+  }
+  leaveMail();
+  S.screen = 'notes';
+  if (!S.notes) {
+    void take(N.open());
+  }
+}
+
+/** another folder: the open note's text not saved goes first, synchronously, so none lands in the new one */
+function switchTo(call: () => Promise<NotesFolder | null>) {
+  notesAtQuit();
+  nm.waiting.clear();
+  if (S.notes) {
+    S.notes.dirty = false;
+    S.notes.gone = false;
+  }
+  void take(call());
+}
+/** ~/Notes, made if missing (the first 4's offer) */
+export const useHomeNotes = () => switchTo(() => N.useHome());
+/** a folder from main's dialog */
+export const pickNotes = () => switchTo(() => N.pick());
+
+/** the note at path opens for reading (null: none); the one open before saves first */
+export function openNote(path: string | null) {
+  const n = S.notes;
+  if (!n || (path !== null && !(path in n.files))) {
+    return;
+  }
+  if (n.open !== path) {
+    notesAtLeave();
+    n.open = path;
+    nm.base = path ? n.files[path] : null;
+    nm.text = nm.base ?? '';
+    nm.ed?.reset(nm.text);
+    LS.cache('notes:last', path);
+  }
+  n.edit = false;
+  n.pick = -1;
+}
+
+/** Enter: edit, the caret where it last was (at the end in a note not edited yet) */
+export function startEdit() {
+  const n = S.notes;
+  if (!n?.open || n.files[n.open] === null || n.open.startsWith('.trash/')) {
+    return;
+  }
+  n.edit = true;
+}
+/** where Enter puts the caret in the open note */
+export const caretOf = (path: string) => nm.carets.get(path) ?? nm.text.length;
+
+/** Esc: reading again, saved at once */
+export function stopEdit() {
+  const n = S.notes;
+  if (!n?.edit) {
+    return;
+  }
+  if (n.open && nm.ed) {
+    nm.carets.set(n.open, nm.ed.caret());
+  }
+  n.edit = false;
+  saveNote();
+}
+
+/** the open note typed in (its editor's own edits only) */
+export function edited(text: string) {
+  const n = S.notes;
+  if (!n?.open) {
+    return;
+  }
+  nm.text = text;
+  n.dirty = true;
+  if (n.gone) {
+    // typed in after another app removed it: the user wants it, so it comes back
+    n.gone = false;
+    nm.base = null;
+    nm.goneText = null;
+    clearTimeout(nm.goneTimer);
+  }
+  clearTimeout(nm.timer);
+  nm.timer = setTimeout(() => change(saveNote), SAVE_MS);
+}
+
+/** where a removed note's text not saved is kept */
+const kept = (path: string) => `${path.slice(0, -3)} (kept).md`;
+/** the open note's text, to save next (from the text the save before leaves, if one waits) */
+const saveWaiting = (path: string) =>
+  nm.waiting.set(path, { text: nm.text, base: nm.waiting.get(path)?.base ?? nm.base });
+
+/** the open note's text saved, if it has any not saved */
+export function saveNote() {
+  const n = S.notes;
+  clearTimeout(nm.timer);
+  if (!n?.open || !n.dirty || n.gone) {
+    return;
+  }
+  saveWaiting(n.open);
+  pump();
+}
+
+/** the next save sent, once the last is answered: each from the text the last one left in the folder */
+function pump() {
+  const next = !nm.flying && nm.waiting.entries().next().value;
+  if (!next) {
+    return;
+  }
+  const [path, { text, base }] = next;
+  nm.waiting.delete(path);
+  nm.flying = { path, text };
+  const landed = (d: NotesDiff) => {
+    const n = S.notes;
+    const w = nm.waiting.get(path);
+    if (w) {
+      w.base = text;
+    }
+    if (n?.open === path) {
+      nm.base = text;
+      n.dirty = nm.text !== text;
+    }
+    applyDiff(d, false);
+    if (d.files.some((f) => f.path !== path)) {
+      toast(`${titleOf(path)} changed elsewhere too. other copy kept.`, 6000);
+    }
+  };
+  const failed = (e: unknown) => {
+    const n = S.notes;
+    if (noteErr(e) !== 'gone elsewhere.') {
+      toast(`save fail: ${noteErr(e)}`, 7000);
+    } else if (n?.open === path) {
+      nm.waiting.delete(path);
+      goneOpen(nm.base);
+    } else if (nm.followed !== path) {
+      // a note left, removed by another app before its last save: that text kept beside where it was
+      const w = nm.waiting.get(path);
+      nm.waiting.delete(path);
+      void N.create(kept(path), w?.text ?? text).then(
+        (d) => change(() => applyDiff(d, false)),
+        (x) => toast(`keep fail: ${noteErr(x)}`, 7000),
+      );
+    }
+  };
+  void N.write(path, text, base).then(
+    (d) =>
+      change(() => {
+        nm.flying = null;
+        landed(d);
+        pump();
+      }),
+    (e) =>
+      change(() => {
+        nm.flying = null;
+        failed(e);
+        pump();
+      }),
+  );
+}
+
+/** the open note removed by another app: it stays on screen, gone; a note with its text showing up in a few seconds
+ * is it moved, and it follows. Text not saved by then goes into `Title (kept).md` */
+function goneOpen(was: string | null) {
+  const n = S.notes as NotesState;
+  n.gone = true;
+  clearTimeout(nm.timer);
+  nm.goneText = was;
+  nm.waiting.delete(n.open as string); // its save would fail: typing brings it back
+  clearTimeout(nm.goneTimer);
+  nm.goneTimer = setTimeout(() => change(keepGone), MOVE_MS);
+}
+
+/** the gone note's text not saved, kept as `Title (kept).md` beside where it was */
+function keepGone() {
+  const n = S.notes;
+  nm.goneText = null;
+  if (!n?.open || !n.gone || !n.dirty) {
+    return;
+  }
+  const path = n.open,
+    text = nm.text;
+  n.dirty = false;
+  void N.create(kept(path), text).then(
+    (d) => change(() => applyDiff(d, false)),
+    (e) => toast(`keep fail: ${noteErr(e)}`, 7000),
+  );
+}
+
+/** the open note left (another opens, or the folder changes): its text saved now */
+function notesAtLeave() {
+  const n = S.notes;
+  if (!n?.open) {
+    return;
+  }
+  if (nm.ed) {
+    nm.carets.set(n.open, nm.ed.caret());
+  }
+  if (n.gone) {
+    clearTimeout(nm.goneTimer);
+    keepGone();
+    n.gone = false;
+  } else {
+    saveNote();
+  }
+  n.dirty = false; // its save carries its text from here
+}
+
+/** what changed in the folder: a save's or another app's (outside). Another app's change to the open note shows when
+ * it holds nothing not saved; else a save at once keeps both (main puts theirs beside it) */
+export function applyDiff(d: NotesDiff, outside: boolean) {
+  const n = S.notes;
+  if (!n) {
+    return;
+  }
+  const was = n.open !== null ? n.files[n.open] : undefined;
+  for (const p of d.gone) {
+    delete n.files[p];
+  }
+  for (const f of d.files) {
+    n.files[f.path] = f.text;
+  }
+  if (d.dirs) {
+    n.dirs = d.dirs;
+  }
+  if (!outside || !n.open) {
+    return;
+  }
+  const open = n.open,
+    busy = n.dirty || nm.flying?.path === open || nm.waiting.has(open);
+  // gone from here, its text there: renamed or moved, and the open note follows (its text not saved goes there)
+  const lost = d.gone.includes(open) ? (was ?? null) : n.gone ? nm.goneText : undefined;
+  if (lost !== undefined) {
+    const to = d.files.find((f) => f.text === lost && f.text !== null && f.path !== open)?.path;
+    if (to) {
+      follow(to);
+    } else if (d.gone.includes(open)) {
+      goneOpen(lost);
+    }
+    return;
+  }
+  const mine = d.files.find((f) => f.path === open);
+  if (!mine || mine.text === nm.text) {
+    if (mine) {
+      nm.base = mine.text;
+    }
+    return;
+  }
+  if (busy) {
+    saveNote(); // both changed: dude's stays, theirs goes beside it
+  } else if (mine.text !== null) {
+    nm.base = mine.text;
+    nm.text = mine.text;
+    nm.ed?.setText(mine.text);
+  }
+}
+
+/** the open note renamed or moved elsewhere: it follows, caret and all */
+function follow(to: string) {
+  const n = S.notes as NotesState,
+    from = n.open as string;
+  n.open = to;
+  nm.followed = from;
+  const w = nm.waiting.get(from);
+  if (w) {
+    nm.waiting.delete(from);
+    nm.waiting.set(to, w);
+  }
+  n.gone = false;
+  nm.goneText = null;
+  clearTimeout(nm.goneTimer);
+  const c = nm.carets.get(from);
+  if (c !== undefined) {
+    nm.carets.set(to, c);
+  }
+  LS.cache('notes:last', to);
+  if (n.dirty) {
+    saveNote();
+  }
+}
+
+/** the quit (pagehide): text not saved goes now, synchronously; a save on its way reaches main first (in order) */
+export function notesAtQuit() {
+  const n = S.notes;
+  clearTimeout(nm.timer);
+  if (n?.open && n.dirty) {
+    if (n.gone) {
+      N.saveNow(kept(n.open), nm.text, null);
+    } else {
+      saveWaiting(n.open);
+    }
+  }
+  for (const [path, w] of nm.waiting) {
+    if (N.saveNow(path, w.text, nm.flying?.path === path ? nm.flying.text : w.base) === 'GONE') {
+      N.saveNow(kept(path), w.text, null);
+    }
+  }
+}
+// another app's changes, as main sees them
+N.onChange((d) => change(() => applyDiff(d, true)));
+
+if (!DESKTOP) {
+  Object.assign(window, { __notes: N }); // the smoke plays another app with it (demo.ts DemoNotes.outside)
+}

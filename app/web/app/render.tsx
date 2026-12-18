@@ -7,13 +7,14 @@ import { Board } from './board.tsx';
 import { ensureCalDay, formDay, invOf, readInvites, showTime } from './calendar.ts';
 import { tip } from './commands.ts';
 import { ComposePage } from './composer.tsx';
-import { change, DESKTOP, M, redraws, root, S, ticks } from './core.ts';
+import { awayFromMail, change, DESKTOP, M, redraws, root, S, ticks } from './core.ts';
 import { press } from './events.ts';
 import { ic } from './icons.tsx';
 import { renderLayer } from './layer.tsx';
 import { List, SearchPage } from './list.tsx';
 import { Menu } from './menu.tsx';
 import { Thread } from './message.tsx';
+import { NotesPage } from './notes.tsx';
 import { Pane } from './pane.tsx';
 import { Settings } from './settings.tsx';
 import { HPX, Week } from './week.tsx';
@@ -33,9 +34,9 @@ function Shell() {
       <div class="shell">
         <nav class="rail" aria-label="Apps">
           <button
-            class={{ on: S.screen !== 'calendar' && S.screen !== 'board' }}
+            class={{ on: !awayFromMail() }}
             data-a="go-mail"
-            aria-current={S.screen !== 'calendar' && S.screen !== 'board' ? 'page' : undefined}
+            aria-current={!awayFromMail() ? 'page' : undefined}
             onClick={press('back-to-mail')}
             title={tip('back-to-mail')}
             aria-label="Mail"
@@ -61,6 +62,16 @@ function Shell() {
             aria-label="Board"
           >
             <ic.check />
+          </button>
+          <button
+            class={{ on: S.screen === 'notes' }}
+            data-a="go-notes"
+            aria-current={S.screen === 'notes' ? 'page' : undefined}
+            onClick={press('open-notes')}
+            title={tip('open-notes')}
+            aria-label="Notes"
+          >
+            <ic.note />
           </button>
         </nav>
         {/* a new screen (another conversation, folder or split) is new elements, and slides in */}
@@ -89,6 +100,8 @@ function Shell() {
                   <Week />
                 ) : S.screen === 'board' ? (
                   <Board />
+                ) : S.screen === 'notes' ? (
+                  <NotesPage />
                 ) : (
                   <List />
                 )}
@@ -123,6 +136,9 @@ function Shell() {
         </button>
         <button data-a="go-board" onClick={press('open-board')}>
           board
+        </button>
+        <button data-a="go-notes" onClick={press('open-notes')}>
+          notes
         </button>
         <button data-a="cmd" onClick={press('cmd')}>
           more

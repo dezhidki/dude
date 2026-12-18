@@ -2258,7 +2258,7 @@ const STEPS: [string, string, string?, number?][] = [
   // in a tooltip and the palette too: none known only to the code. These work and are not shown, as the sheet says
   [
     'keys shown',
-    `const shown = new Set(__keys().map((r) => r.k)), t = __keyTables(), named = { ArrowLeft: '←', ArrowRight: '→', ArrowDown: '↓', ArrowUp: '↑', Escape: 'Esc', ' ': 'Space' }, also = ['=', 'B', 'T'], as = (k) => __chord(named[k] ? [named[k]] : /^[A-Z]$/.test(k) ? ['Shift', k] : [k.length === 1 ? k.toUpperCase() : k]), out = [...new Set([...t.mail, ...t.calendar, ...t.board])].filter((k) => !also.includes(k) && !(k === 'g' ? [...shown].some((c) => c.startsWith('G+')) : shown.has(as(k)))).concat(t.composer.map((k) => __chord([t.mod, 'Shift', k.toUpperCase()])).filter((c) => !shown.has(c))); if (out.length) throw new Error('not shown: ' + out.join(' '))`,
+    `const shown = new Set(__keys().map((r) => r.k)), t = __keyTables(), named = { ArrowLeft: '←', ArrowRight: '→', ArrowDown: '↓', ArrowUp: '↑', Escape: 'Esc', ' ': 'Space' }, also = ['=', 'B', 'T'], as = (k) => __chord(named[k] ? [named[k]] : /^[A-Z]$/.test(k) ? ['Shift', k] : [k.length === 1 ? k.toUpperCase() : k]), out = [...new Set([...t.mail, ...t.calendar, ...t.board, ...t.notes])].filter((k) => !also.includes(k) && !(k === 'g' ? [...shown].some((c) => c.startsWith('G+')) : shown.has(as(k)))).concat(t.composer.map((k) => __chord([t.mod, 'Shift', k.toUpperCase()])).filter((c) => !shown.has(c))); if (out.length) throw new Error('not shown: ' + out.join(' '))`,
     undefined,
     0,
   ],
@@ -4801,6 +4801,88 @@ const STEPS: [string, string, string?, number?][] = [
   [
     'ai off again',
     `__click('[data-ai="off"]'); return __until(() => !document.querySelector('[data-a="aimodel"]') && [...document.querySelectorAll('.settings .hint')].some((p) => p.textContent === 'off. nothing leaves dude.')).then(() => { if (JSON.parse(localStorage.getItem('dude:settings')).aiProvider) throw new Error('still on'); for (const k of ['aiSetup', 'aiKey', 'aiModels', 'ai', 'aiStop']) delete __B[k]; })`,
+  ],
+
+  // ---------- notes (notes.ts): the demo's folder in memory, another app played by __notes.outside ----------
+  [
+    'notes view first 4',
+    `__key('4'); return __until(() => __S.screen === 'notes' && document.querySelector('.nt-pick')?.textContent.includes('pick a folder for notes.'))`,
+    undefined,
+    0,
+  ],
+  [
+    'notes view home',
+    `__click('[data-a="notes-home"]'); const rows = () => [...document.querySelectorAll('.nt-row')].map((r) => r.textContent).join('|'); return __until(() => rows() === '▾ideas|Later|▾people|Maya|▾work|Plan Q1|Weekly|Welcome|▸trash').catch(() => { throw new Error('rows: ' + rows()); }).then(() => { if (document.querySelector('.nt-note')?.textContent !== 'no note open.') throw new Error('a note open'); if (document.querySelector('.nt-dir')?.textContent !== '~/Notes') throw new Error('dir: ' + document.querySelector('.nt-dir')?.textContent); })`,
+    undefined,
+    0,
+  ],
+  [
+    'notes view open',
+    `__click('[data-note="work/Plan Q1.md"]'); return __until(() => document.querySelector('.nt-h h1')?.textContent === 'Plan Q1' && __val('.nt-body .cm-content')?.startsWith('# Plan Q1')).then(() => { if (document.querySelector('.nt-body .cm-content').getAttribute('contenteditable') !== 'false') throw new Error('editable while reading'); const from = [...document.querySelectorAll('.nt-back')].map((b) => b.textContent).join(' '); if (from !== 'Maya Weekly Welcome') throw new Error('linked from: ' + from); if (document.querySelector('.nt-said').textContent !== 'saved.') throw new Error('said: ' + document.querySelector('.nt-said').textContent); })`,
+    undefined,
+    0,
+  ],
+  [
+    'notes view edit',
+    `__key('Enter'); const c = () => document.querySelector('.nt-body .cm-content'); return __until(() => c().getAttribute('contenteditable') === 'true' && document.activeElement === c()).then(() => { const v = __ed(c()).view; if (v.state.selection.main.head !== v.state.doc.length) throw new Error('caret at ' + v.state.selection.main.head); })`,
+    undefined,
+    0,
+  ],
+  // it saves a moment after typing stops, not at each key
+  [
+    'notes view type',
+    `__typeAt('.nt-body .cm-content', 'more.'); if (__S.notes.files['work/Plan Q1.md'].endsWith('more.')) throw new Error('saved at once'); if (document.querySelector('.nt-said').textContent) throw new Error('said saved while typing'); return __until(() => __S.notes.files['work/Plan Q1.md'].endsWith('kickoff\\nmore.') && document.querySelector('.nt-said').textContent === 'saved.', 1500).then(() => __notes.open()).then((f) => { if (!f.files.find((x) => x.path === 'work/Plan Q1.md').text.endsWith('more.')) throw new Error('not in the folder'); })`,
+    undefined,
+    0,
+  ],
+  // Esc: reading again, saved at once
+  [
+    'notes view esc',
+    `__typeAt('.nt-body .cm-content', ' x'); __key('Escape'); return __until(() => __S.notes.files['work/Plan Q1.md'].endsWith('more. x'), 300).then(() => { if (document.querySelector('.nt-body .cm-content').getAttribute('contenteditable') !== 'false' || __S.notes.edit) throw new Error('still editing'); })`,
+    undefined,
+    0,
+  ],
+  // another app's change shows in a note holding nothing not saved
+  [
+    'notes view outside clean',
+    `__notes.outside.put('work/Plan Q1.md', 'from another app.\\n'); return __until(() => __val('.nt-body .cm-content') === 'from another app.\\n' && __S.notes.files['work/Plan Q1.md'] === 'from another app.\\n')`,
+    undefined,
+    0,
+  ],
+  // both changed: dude's stays in the note, theirs beside it, at once (not after the typing's wait)
+  [
+    'notes view outside dirty',
+    `__key('Enter'); __typeAt('.nt-body .cm-content', 'mine.'); __notes.outside.put('work/Plan Q1.md', 'theirs.\\n'); return __until(() => __S.notes.files['work/Plan Q1 (other copy).md'] === 'theirs.\\n' && __S.notes.files['work/Plan Q1.md'] === 'from another app.\\nmine.' && __toast() === 'Plan Q1 changed elsewhere too. other copy kept.', 300).then(() => { if (__val('.nt-body .cm-content') !== 'from another app.\\nmine.') throw new Error('box: ' + __val('.nt-body .cm-content')); if (!document.querySelector('[data-note="work/Plan Q1 (other copy).md"]')) throw new Error('no other copy listed'); })`,
+    undefined,
+    0,
+  ],
+  // renamed or moved elsewhere: the open note follows, and its text not saved goes there
+  [
+    'notes view outside move',
+    `__typeAt('.nt-body .cm-content', ' moved?'); __notes.outside.move('work/Plan Q1.md', 'ideas/Plan Q1.md'); return __until(() => __S.notes.open === 'ideas/Plan Q1.md' && __S.notes.files['ideas/Plan Q1.md'] === 'from another app.\\nmine. moved?' && !('work/Plan Q1.md' in __S.notes.files) && !__S.notes.gone, 1500).then(() => { if (document.activeElement !== document.querySelector('.nt-body .cm-content')) throw new Error('lost the caret'); })`,
+    undefined,
+    0,
+  ],
+  // removed elsewhere: on screen still; its text not saved kept as (kept), and typing brings it back
+  [
+    'notes view outside drop',
+    `__typeAt('.nt-body .cm-content', ' gone?'); __notes.outside.drop('ideas/Plan Q1.md'); return __until(() => document.querySelector('.nt-said.gone')?.textContent === 'gone elsewhere. type to keep it.' && !('ideas/Plan Q1.md' in __S.notes.files)).then(() => __until(() => __S.notes.files['ideas/Plan Q1 (kept).md'] === 'from another app.\\nmine. moved? gone?', 4000)).then(() => { if ('ideas/Plan Q1.md' in __S.notes.files) throw new Error('written back'); __typeAt('.nt-body .cm-content', '!'); return __until(() => __S.notes.files['ideas/Plan Q1.md'] === 'from another app.\\nmine. moved? gone?!' && !__S.notes.gone, 1500); })`,
+    undefined,
+    0,
+  ],
+  // the quit: pagehide saves the text not saved yet, synchronously (the last step: the page goes)
+  [
+    'notes view quit',
+    `const real = __notes.saveNow.bind(__notes); __notes.saveNow = (...a) => { localStorage.setItem('smoke:quit', JSON.stringify(a)); return real(...a); }; return __until(() => !__S.notes.dirty, 1500).then(() => __typeAt('.nt-body .cm-content', ' bye'))`,
+    undefined,
+    0,
+  ],
+  ['notes view reload', 'location.reload()', undefined, 300],
+  [
+    'notes view quit saved',
+    `const a = JSON.parse(localStorage.getItem('smoke:quit')); if (JSON.stringify(a) !== JSON.stringify(['ideas/Plan Q1.md', 'from another app.\\nmine. moved? gone?! bye', 'from another app.\\nmine. moved? gone?!'])) throw new Error('saveNow: ' + JSON.stringify(a))`,
+    undefined,
+    0,
   ],
 ];
 

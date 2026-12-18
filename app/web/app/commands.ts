@@ -8,16 +8,18 @@ import { CALENDAR } from './commands/calendar.ts';
 import type { Command, Row } from './commands/command.ts';
 import { COMPOSE } from './commands/compose.ts';
 import { MAIL } from './commands/mail.ts';
+import { NOTES } from './commands/notes.ts';
 import { TODO } from './commands/todo.ts';
 import { B, change, chord, DESKTOP, MOD, S } from './core.ts';
 
-export const COMMANDS: readonly Command[] = [...MAIL, ...COMPOSE, ...CALENDAR, ...TODO, ...APP];
+export const COMMANDS: readonly Command[] = [...MAIL, ...COMPOSE, ...CALENDAR, ...TODO, ...NOTES, ...APP];
 type OwnId<C> = C extends { id: infer I } ? (string extends I ? never : I) : never;
 export type CommandId = OwnId<
   | (typeof MAIL)[number]
   | (typeof COMPOSE)[number]
   | (typeof CALENDAR)[number]
   | (typeof TODO)[number]
+  | (typeof NOTES)[number]
   | (typeof APP)[number]
 >;
 export const command = (id: CommandId) => COMMANDS.find((c) => c.id === id) as Command;
@@ -47,7 +49,7 @@ export const ORDER = `
   ${DYN}
   edit-event send rsvp-event-yes rsvp-event-maybe rsvp-event-no load-images always-load-images-sender
   always-load-images-domain save-attachment change-text save-event edit-todo mark-event-done todo-from-event
-  save-todo ai-test`
+  save-todo ai-test open-notes`
   .trim()
   .split(/\s+/);
 // each command once: one left out would never show in the palette
@@ -135,7 +137,7 @@ export const SHEET = (
       `next-conversation previous-conversation next-message next-message-n previous-message previous-message-p open
       back go-to-folder go-to-side-pane pane-next pane-next-j pane-previous pane-previous-k pane-open pane-leave
       pane-leave-esc next-split previous-split search command keyboard-shortcuts settings back-to-mail toggle-calendar
-      previous-day next-day open-week open-board show-new`,
+      previous-day next-day open-week open-board open-notes show-new`,
     ],
     [
       'mail',

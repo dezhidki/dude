@@ -3289,3 +3289,194 @@ textarea {
     margin: 6px 16px 0;
   }
 }
+
+/* ---------- notes (notes.tsx): the list on the left, the open note on the right ---------- */
+.nt {
+  display: flex;
+  height: 100%;
+  min-height: 0;
+}
+.nt-side {
+  width: 264px;
+  flex-shrink: 0;
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  background: var(--pane);
+  border-right: 1px solid var(--line);
+}
+.nt-sh {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  padding: 22px 16px 12px 24px;
+  min-width: 0;
+}
+.nt-sh h1,
+.nt-h h1 {
+  margin: 0;
+  font: 400 22px / 28px var(--sans);
+  color: var(--text);
+  white-space: nowrap;
+}
+.nt-dir {
+  color: var(--text-3);
+  font: 400 11px / 16px var(--mono);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  min-width: 0;
+}
+.nt-list {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  padding: 4px 0 24px;
+}
+.nt-row {
+  display: block;
+  width: 100%;
+  text-align: left;
+  padding: 0 16px 0 calc(24px + var(--d) * 16px);
+  font: 400 14px / 30px var(--sans);
+  color: var(--text-2);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  cursor: pointer;
+}
+.nt-row:hover {
+  color: var(--text);
+  background: var(--hover);
+}
+.nt-row.on {
+  color: var(--text);
+  background: var(--hi);
+  box-shadow: inset 2px 0 var(--brand);
+}
+.nt-fold {
+  color: var(--text);
+  font-weight: 700;
+}
+.nt-tw {
+  display: inline-block;
+  width: 14px;
+  color: var(--text-3);
+  font-weight: 400;
+}
+.nt-quiet {
+  color: var(--text-3);
+}
+.nt-none {
+  margin: 8px 24px;
+}
+.nt-note {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+}
+.nt-note > .nt-none {
+  margin: 80px auto 0;
+}
+.nt-h {
+  display: flex;
+  align-items: baseline;
+  gap: 12px;
+  padding: 22px 28px 4px 48px;
+  min-width: 0;
+}
+.nt-h h1 {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.nt-h .grow {
+  flex: 1;
+}
+.nt-said {
+  flex-shrink: 0;
+  color: var(--text-3);
+  font: 400 12px / 16px var(--mono);
+}
+.nt-said.gone {
+  color: var(--danger);
+}
+.nt-body {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  padding: 0 28px 48px 48px;
+}
+.nt-body .cm-editor {
+  min-height: 100%;
+}
+.nt-body .cm-content {
+  min-height: 200px;
+}
+.nt-big {
+  margin: 24px 48px;
+}
+.nt-from {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 14px;
+  padding: 12px 28px 16px 48px;
+  border-top: 1px solid var(--line);
+  font-size: 14px;
+}
+.nt-back {
+  color: var(--link);
+}
+.nt-back:hover {
+  text-decoration: underline;
+}
+.nt-pick {
+  margin: 120px auto 0;
+  max-width: 420px;
+  padding: 0 24px;
+  font-size: 17px;
+  color: var(--text);
+}
+.nt-pick p {
+  margin: 0 0 8px;
+}
+.nt-pick .nt-quiet {
+  font-size: 14px;
+}
+.nt-pick-b {
+  display: flex;
+  gap: 10px;
+  margin-top: 20px;
+}
+/* phones: the list above the note, the note to the tab bar */
+@media (max-width: 768px) {
+  .nt {
+    flex-direction: column;
+    padding-bottom: 56px;
+  }
+  .nt-side {
+    width: auto;
+    max-height: 34vh;
+    border-right: 0;
+    border-bottom: 1px solid var(--line);
+  }
+  .nt-sh {
+    padding: 14px 12px 6px 16px;
+  }
+  .nt-row {
+    padding-left: calc(16px + var(--d) * 16px);
+  }
+  .nt-h,
+  .nt-from {
+    padding-left: 16px;
+    padding-right: 12px;
+  }
+  .nt-h {
+    padding-top: 12px;
+  }
+  .nt-body {
+    padding: 0 12px 24px 16px;
+  }
+}

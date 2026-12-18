@@ -6,6 +6,7 @@ import { onSettled } from 'solid-js';
 import type { Account } from '../api.ts';
 import { leaveCompose, startCompose } from './compose.ts';
 import {
+  awayFromMail,
   B,
   type Conv,
   change,
@@ -24,6 +25,7 @@ import {
 } from './core.ts';
 import { autoClear, current, load, mergeMsgs, related, reselect, snapKey, snoozed, splitOf } from './data.ts';
 import { keysAtStart, openLock } from './keys.tsx';
+import { notesAtQuit } from './notes.ts';
 import { loadContacts } from './people.ts';
 import { showApp } from './render.tsx';
 import { keepForLater, keptBack, sendDue } from './send.ts';
@@ -105,7 +107,7 @@ async function poll() {
   }
   void mail.setUnread(list.filter((t) => t.unread && splitOf(t) !== 'other').length);
   // on the calendar or board the list is hidden: refresh it too, so going back (1) shows the new mail
-  const away = S.screen === 'calendar' || S.screen === 'board';
+  const away = awayFromMail();
   if (S.view === 'inbox' && (away || (S.screen === 'list' && !S.overlay && !S.composer && !S.menu))) {
     change(() => {
       const selId = current()?.id;
@@ -298,7 +300,10 @@ export function start() {
   }
   // The app quits (or the page reloads): a send waiting out its undo stops, and what the server may lack is kept for the
   // next start. Only when the page really goes: a navigation the app stops never gets here
-  addEventListener('pagehide', () => keepForLater('quit'));
+  addEventListener('pagehide', () => {
+    notesAtQuit(); // first: a note's last words, synchronously
+    keepForLater('quit');
+  });
   // localStorage full (a big send's journal can fill it for a while): what you did isn't kept, and says so. A failure
   // its toast told (core.ts told) needs nothing more
   const full = (e: Event, x: unknown) => {

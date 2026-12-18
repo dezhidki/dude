@@ -45,6 +45,7 @@ import { command } from './commands.ts';
 import { B, type CalItem, type Conv, change, LS, M, now, root, S, type TodoForm, toast } from './core.ts';
 import { current } from './data.ts';
 import { openCmd } from './layer.tsx';
+import { goNotes } from './notes.ts';
 import { openThread } from './thread.ts';
 import { dayEvents, isAllDay, weekDays, weekStartOf } from './week.tsx';
 
@@ -609,6 +610,7 @@ export const BOARD_KEYS: Record<string, (e: KeyboardEvent) => unknown> = {
   '?': () => void command('keyboard-shortcuts').run(),
   1: goMail,
   2: goCal,
+  4: goNotes,
 };
 
 // E X: the picked todo, or timed event, done or not
@@ -659,7 +661,7 @@ export function goBoard() {
   if (S.screen === 'board') {
     return;
   }
-  leaveMail('calendar');
+  leaveMail();
   S.screen = 'board';
   seedDemo();
   const today = dayKey(now());

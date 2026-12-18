@@ -34,7 +34,7 @@ export const goto = (view: string, split?: string) => () => {
       S.msgs = [];
     }
   }
-  if (S.screen === 'calendar' || S.screen === 'board') {
+  if (S.screen === 'calendar' || S.screen === 'board' || S.screen === 'notes') {
     S.screen = 'list';
     S.eventForm = null;
   }

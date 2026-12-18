@@ -25,7 +25,7 @@ export function Pane() {
         <SettingsPane />
       ) : S.todoForm ? (
         <TodoPane />
-      ) : S.screen === 'board' ? (
+      ) : S.screen === 'notes' ? null : S.screen === 'board' ? (
         <CalSide />
       ) : S.screen === 'calendar' || S.pane === 'calendar' || S.eventForm || invOf() ? (
         S.screen === 'calendar' ? (

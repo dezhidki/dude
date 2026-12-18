@@ -230,7 +230,7 @@ export const MAIL = table([
     t: 'Back to Mail',
     k: ['1'],
     a: ['inbox', 'mail', 'close calendar'],
-    when: () => S.screen === 'calendar' || S.screen === 'board',
+    when: () => S.screen === 'calendar' || S.screen === 'board' || S.screen === 'notes',
     run: () => goMail(),
   },
   {
