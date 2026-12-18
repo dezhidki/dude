@@ -49,6 +49,7 @@ import {
   showCc,
   startCompose,
   toggleRta,
+  writeAgain,
 } from './compose.ts';
 import {
   B,
@@ -557,8 +558,22 @@ const COMPOSER_CHORDS: Record<string, () => void> = {
   d: discardComposer,
 };
 
+// Esc in a field leaves it, the mail open: the screen's keys work, as after a click outside. With no field focused,
+// Enter writes again and Esc does what it did in the field (the composer's hint says so)
 function composerKey({ e, k, mod, tgt }: Key): boolean {
   const c = S.composer;
+  if (c && tgt === document.body && (S.screen === 'thread' || S.screen === 'compose')) {
+    if (k === 'Enter' && !mod) {
+      e.preventDefault();
+      writeAgain();
+      return true;
+    }
+    if (k === 'Escape' && S.screen === 'thread' && !c.text.trim() && !c.asIs) {
+      e.preventDefault();
+      discardComposer(); // an empty reply goes; a copy opened from Drafts and left as it was stays there
+      return true;
+    }
+  }
   if (!c || !(typing(tgt) || S.screen === 'compose')) {
     return false;
   }
@@ -584,12 +599,11 @@ function composerKey({ e, k, mod, tgt }: Key): boolean {
     stepFocus(tgt, e.shiftKey ? -1 : 1);
   } else if (k === 'Escape') {
     e.preventDefault();
-    if (S.screen === 'compose') {
-      leaveCompose();
-    } else if (!c.text.trim() && !c.asIs) {
-      discardComposer(); // an empty reply being written goes; a copy opened from Drafts and left as it was stays there
+    if (typing(tgt)) {
+      M.left = tgt;
+      tgt.blur();
     } else {
-      tgt.blur?.();
+      leaveCompose(); // the compose page, no field focused
     }
   }
   return true;

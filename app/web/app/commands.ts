@@ -87,6 +87,8 @@ export const KEYS = [
   { id: 'leave-quote', t: 'Leave Quoted Text', k: ['Shift', 'Tab'] },
   { id: 'next-field', t: 'Next Field', k: ['Ctrl', 'Tab'] }, // Ctrl on a Mac too: ⌘ Tab is the system's
   { id: 'previous-field', t: 'Previous Field', k: ['Ctrl', 'Shift', 'Tab'] },
+  { id: 'leave-field', t: 'Leave Field', k: ['Esc'] },
+  { id: 'back-to-writing', t: 'Back to Writing', k: ['Enter'] },
   { id: 'bold', t: 'Bold', k: [MOD, 'B'] },
   { id: 'italic', t: 'Italic', k: [MOD, 'I'] },
   { id: 'code', t: 'Code', k: [MOD, 'E'] },
@@ -145,7 +147,8 @@ export const SHEET = (
     [
       'writing',
       `reply-all reply forward compose send send-later discard-draft change-cc change-bcc replies-to-all attach-files
-      use-snippet quoted-text leave-quote next-field previous-field bold italic code indent outdent`,
+      use-snippet quoted-text leave-quote next-field previous-field leave-field back-to-writing bold italic code indent
+      outdent`,
     ],
     [
       'folders',

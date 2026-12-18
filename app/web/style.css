@@ -879,6 +879,15 @@ textarea {
 .cfoot .grow {
   flex: 1;
 }
+/* with no field focused (Esc left it, or a click), Enter and Esc are the composer's (events.ts composerKey) */
+.chint {
+  display: none;
+  font: 11px var(--mono);
+  color: var(--text-3);
+}
+:root:not(:focus-within) .chint {
+  display: inline;
+}
 
 /* ---------- Search page ---------- */
 .search-head {

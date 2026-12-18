@@ -499,6 +499,21 @@ export function focusComposer(f: string, at?: number) {
   onSettled(() => focusNow(f, at));
 }
 
+/** back to the field Esc left, its caret where it was (else the message's) */
+export function writeAgain() {
+  const el =
+      M.left?.isConnected && M.left.closest('.composer')
+        ? M.left
+        : root.querySelector<HTMLElement>('.composer [data-c="text"]'),
+    v = edOf(el)?.view;
+  if (v) {
+    v.focus();
+    v.dispatch({ scrollIntoView: true });
+  } else {
+    el?.focus();
+  }
+}
+
 export function showCc() {
   if (!S.composer) {
     return;

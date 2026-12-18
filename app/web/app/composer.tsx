@@ -210,6 +210,7 @@ export function Composer() {
         <button data-a="later" onClick={press('send-later')} title={tip('send-later')}>
           later
         </button>
+        <span class="chint">Enter: write. Esc: close.</span>
         <span class="grow" />
         <button class="ibtn" data-a="attach" onClick={press('attach-files')} title={tip('attach-files')}>
           <ic.clip />
