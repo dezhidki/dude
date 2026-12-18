@@ -1442,26 +1442,25 @@ const STEPS: [string, string, string?, number?][] = [
   ['stale board', `__key('3')`, '[data-todo-id="stale"]', 400],
   ['stale open', `__click('[data-todo-id="stale"] .ml')`, undefined, 500],
   ['stale back', `__key('Escape')`, '.tb', 300],
-  // AO4: a todo kept by 0.5.15 has no mids: it opens only if its mail holds its row's Message-ID, and gets mids then
+  // AO4, AP3: a todo kept by 0.5.15, or from a search row, has no mids. Its row's Message-ID may be another folder's
+  // mail (your reply in Sent, the newest), so it opens by its account and gets mids then: from the next open its mail
+  // at its place must hold one of them, or it says so
   [
     'old todo',
     `const D = __demo, l = JSON.parse(localStorage.getItem('dude:todos')), kept = JSON.stringify([l, localStorage.getItem('dude:eventMails')]), real = { ...__S.threads.find((t) => !kept.includes('"' + t.id + '"')), acct: __S.account.email }; window.__was = { thread: D.thread }; D.thread = async (t, o) => (await __was.thread.call(D, t, o)).map((m, i) => ({ ...m, messageId: '<old-' + i + '@demo>', folder: t.folder, uid: t.uids?.[i] })); const { mids, ...ref } = { ...real, messageId: '<other@demo>', uids: [7] }; l.push({ id: 'old', title: 'old', day: null, mails: [ref] }); localStorage.setItem('dude:todos', JSON.stringify(l)); __key('1'); __key('3')`,
     '[data-todo-id="old"]',
     400,
   ],
-  [
-    'old other',
-    `__click('[data-todo-id="old"] .ml'); return __until(() => __toast() === 'mail not here.', 2000).then(() => { if (__S.screen !== 'board') throw new Error('opened: ' + __S.screen); })`,
-  ],
-  [
-    'old open',
-    `const l = JSON.parse(localStorage.getItem('dude:todos')); l.find((t) => t.id === 'old').mails[0].messageId = '<old-0@demo>'; localStorage.setItem('dude:todos', JSON.stringify(l)); __key('1'); __key('3'); return __until(() => document.querySelector('[data-todo-id="old"] .ml')).then((b) => b.click())`,
-    '.msg',
-    500,
-  ],
+  ['old open', `__click('[data-todo-id="old"] .ml')`, '.msg', 500],
   [
     'old mids',
-    `__demo.thread = __was.thread; const m = __todo('old').mails[0], l = JSON.parse(localStorage.getItem('dude:todos')).filter((t) => t.id !== 'old'); localStorage.setItem('dude:todos', JSON.stringify(l)); if (m.mids?.join() !== '<old-0@demo>') throw new Error('mids: ' + JSON.stringify(m.mids)); __key('Escape'); __key('1'); __key('3')`,
+    `const m = __todo('old').mails[0]; if (m.mids?.join() !== '<old-0@demo>') throw new Error('mids: ' + JSON.stringify(m.mids)); __demo.thread = async (t, o) => (await __was.thread.call(__demo, t, o)).map((m, i) => ({ ...m, messageId: '<new-' + i + '@demo>', folder: t.folder, uid: t.uids?.[i] })); __key('Escape'); __key('1'); __key('3')`,
+    '[data-todo-id="old"]',
+    300,
+  ],
+  [
+    'old other',
+    `__click('[data-todo-id="old"] .ml'); return __until(() => __toast() === 'mail not here.', 2000).then(() => { if (__S.screen !== 'board') throw new Error('opened: ' + __S.screen); __demo.thread = __was.thread; localStorage.setItem('dude:todos', JSON.stringify(JSON.parse(localStorage.getItem('dude:todos')).filter((t) => t.id !== 'old'))); __key('1'); __key('3'); })`,
     '.tb',
     300,
   ],

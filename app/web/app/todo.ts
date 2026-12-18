@@ -312,15 +312,16 @@ export const detachMail = (x: { id?: string; series?: string }, mailId: string) 
 /** a kept mail's Message-IDs: its mids, or for one kept before mids (0.5.15, or from a search row) its row's */
 const idsOf = (m: TodoMail) => (m.mids?.length ? m.mids : [m.messageId]).filter(Boolean) as string[];
 
-/** a todo's or event's mail opens only if it is that mail: the conversation at its place holds one of its Message-IDs,
+/** a todo's or event's mail opens only if it is that mail: the conversation at its place holds one of its mids,
  * whatever case or alias of this account it was kept from. Else its uid names another mail (another account's, or one
- * the server numbered again), which isn't shown or acted on: said so. One with no Message-ID goes by its account. One
- * kept with no mids gets them, once, from its mails at its place, so it is found by them once it moves */
+ * the server numbered again), which isn't shown or acted on: said so. One kept with no mids (0.5.15, or from a search
+ * row, whose Message-ID is the row's newest mail's: your reply in Sent) goes by this account, and gets them, once, from
+ * its mails at its place, so it is checked by them from then on, and found by them once it moves */
 async function isHere(m: TodoMail) {
   const ids = idsOf(m),
     other = !sameAcct(m.acct, S.account?.email),
     got = ids.length || !other ? await B.thread(m as Conv, { peek: true }).catch(() => null) : null, // null: not read now; openThread says why, and tries again
-    ok = got && ids.length ? got.some((x) => ids.includes(x.messageId as string)) : !other;
+    ok = got && ids.length && (m.mids?.length || other) ? got.some((x) => ids.includes(x.messageId as string)) : !other;
   if (!ok) {
     toast(other ? `mail in ${m.acct}. sign in there to open.` : 'mail not here.');
   } else if (got && !m.mids?.length) {
