@@ -284,6 +284,11 @@ const STEPS: [string, string, string?, number?][] = [
   // Esc in a field leaves it, the mail open, even an empty reply: the screen's keys work (0 shows the day beside, = moves
   // it), and a hint says Enter writes again, at the caret. Esc that closes a list in the field closes only that
   ['esc open', `__key('Enter')`, '.msg', 500],
+  // in a narrow column (the day pane open, a small window) the back arrow keeps clear of the title and the cards (IM5)
+  [
+    'narrow arrow',
+    `const t = document.querySelector('.thread'); t.style.width = '520px'; const b = document.querySelector('.back').getBoundingClientRect(), r = document.createRange(); r.selectNodeContents(document.querySelector('.thead h1')); const h = r.getBoundingClientRect(), m = document.querySelector('.msg').getBoundingClientRect(); t.style.width = ''; if (h.left < b.right + 8 || m.left < b.right) throw new Error('arrow to ' + b.right + ', title from ' + h.left + ', card from ' + m.left)`,
+  ],
   ['esc reply', `if (__S.pane === 'calendar') __press('toggle-calendar'); __key('r')`, '[data-c="text"]', 300],
   [
     'esc leave',
@@ -1971,6 +1976,11 @@ const STEPS: [string, string, string?, number?][] = [
   ['week todo close', `document.activeElement.blur(); __key('Escape')`],
   // the board keeps the calendar's side pane (month, account) when nothing is open
   ['board side', `__key('3')`, '.pane.board-side .mm-g', 400],
+  // and beside it, in the default 1400px window, seven columns show whole: no last one cut off (IM2)
+  [
+    'board seven',
+    `const g = document.querySelector('.tb-cols'), was = g.scrollLeft; g.scrollLeft = 0; const r = g.getBoundingClientRect(), cols = [...g.querySelectorAll('.tb-col')], whole = cols.filter((c) => c.getBoundingClientRect().right <= r.right + 1).length; g.scrollLeft = was; if (getComputedStyle(document.querySelector('.pane.board-side')).display === 'none' || whole < Math.min(7, cols.length)) throw new Error(whole + ' of ' + cols.length + ' columns whole in ' + r.width + 'px')`,
+  ],
   // weekends / declined / week start live in settings now, shared by the week and the board
   ['week options gone', `__key('2')`, '.wk', 400],
   [
