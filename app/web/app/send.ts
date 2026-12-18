@@ -47,7 +47,6 @@ import {
 import { learnMyName, prefetch, snapKey } from './data.ts';
 import { forgetFolders } from './folders.ts';
 import { forgetPeople } from './people.ts';
-import { render } from './render.tsx';
 import { SET } from './settings.tsx';
 import { forgetPolls } from './start.ts';
 import { refetchSent } from './thread.ts';
@@ -151,8 +150,6 @@ export function sendComposer(done?: boolean): Promise<void> | undefined {
   }
   if (S.screen === 'compose') {
     leaveCompose(true);
-  } else {
-    render();
   }
   if (mine) {
     onSettled(() => {
@@ -211,7 +208,6 @@ export function sendComposer(done?: boolean): Promise<void> | undefined {
           needSignIn();
         }
         toast(stop(`not sent: ${dead ? 'sign-in dead.' : fullStop(why)}`));
-        render();
       });
       return;
     } finally {
@@ -229,9 +225,6 @@ export function sendComposer(done?: boolean): Promise<void> | undefined {
           if (m.messageId === messageId) {
             m.pending = false; // what's on screen
           }
-        }
-        if (S.screen === 'thread') {
-          render();
         }
       });
       if (inThread) {
@@ -507,8 +500,6 @@ export function sendLater(at: number) {
   dropComposer(); // the mail waits here now, not in Drafts
   if (S.screen === 'compose') {
     leaveCompose(true);
-  } else {
-    render();
   }
   toast(`send ${whenLabel(at)}.`);
 }
