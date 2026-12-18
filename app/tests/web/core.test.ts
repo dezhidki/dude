@@ -75,6 +75,10 @@ assert.deepStrictEqual(splitList('a@x.fi, "Doe, Ja'), ['a@x.fi', '"Doe, Ja']);
 assert.deepStrictEqual(splitList('O"Neil <o@x.fi>, b@y.fi'), ['O"Neil <o@x.fi>', 'b@y.fi']); // a " inside a name: a character
 // a quote left open holds no address after an <address>: the entries after it are their own
 assert.deepStrictEqual(splitList('b@y.fi, "Pat <p@x.fi>, c@z.fi'), ['b@y.fi', '"Pat <p@x.fi>', 'c@z.fi']);
+// a paste of many < that never close is read in one pass, not once from each (100,000 took 3 s)
+const lt = performance.now();
+assert.strictEqual(splitList('<'.repeat(100000)).length, 1);
+assert.ok(performance.now() - lt < 500, `${performance.now() - lt} ms`);
 // a line break parts two entries, as a comma does (the row shows it as one)
 assert.deepStrictEqual(splitList('a@x.fi\nb@y.fi\r\nc@z.fi'), ['a@x.fi', 'b@y.fi', 'c@z.fi']);
 // what can go out: an address, after no name, a plain one or a wholly quoted one, a (comment) after it or not
