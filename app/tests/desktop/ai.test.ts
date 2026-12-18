@@ -41,6 +41,7 @@ const ANSWERS: Record<string, [number, unknown]> = {
   private: [404, { error: { message: 'No endpoints found matching your data policy (Free model publication)' } }],
   odd: [500, { error: { message: 'Upstream fell over' } }],
   prose: [200, { choices: [{ message: { content: 'Sure! here it is' } }] }],
+  huge: [200, { choices: [{ message: { content: 'x'.repeat(2 ** 21) } }] }], // a reply past max_tokens: 2 MiB
 };
 const server = http.createServer((q, r) => {
   let raw = '';
@@ -119,6 +120,7 @@ const opts = (key = 'sk-test') => ({
   assert.strictEqual(rf.type, 'json_schema');
   assert.deepStrictEqual(rf.json_schema.schema, SCHEMA);
   assert.deepStrictEqual(s?.body?.provider, { data_collection: 'deny', require_parameters: true });
+  assert.strictEqual(s?.body?.max_tokens, 8192); // AS4: a reply has a ceiling, on the user's credits
   const l = lines.at(-1) ?? '';
   assert.match(l, /^ai openrouter ok: /);
   for (const w of ['system words', 'turn words', 'hi']) {
@@ -133,6 +135,7 @@ for (const [model, said] of [
   ['private', 'openrouter: no private provider for this model. pick another.'],
   ['odd', 'openrouter: Upstream fell over.'],
   ['prose', 'ai reply not json.'],
+  ['huge', 'openrouter: reply too big.'], // AS4: read up to 1 MiB, no more
 ]) {
   await assert.rejects(ask(req({ model }), opts()), { message: said });
   assert.ok(lines.at(-1)?.startsWith(`ai openrouter ${model}: failed`), lines.at(-1));

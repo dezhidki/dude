@@ -56,8 +56,27 @@ interface Failed {
   error?: { code?: number; message?: string };
 }
 
+/** a body read up to max bytes: past it, the rest is not read and the call fails */
+async function body(r: Response, max: number): Promise<string> {
+  const parts: Uint8Array[] = [];
+  let n = 0;
+  try {
+    for await (const c of r.body ?? []) {
+      n += c.length;
+      if (n > max) {
+        break;
+      }
+      parts.push(c);
+    }
+  } catch {} // cut short: what came, which won't read as JSON
+  if (n > max) {
+    throw new Error('openrouter: reply too big.');
+  }
+  return Buffer.concat(parts).toString();
+}
+
 /** an OpenRouter call; a refusal in dude's words. No key: no Authorization header */
-async function call<T>(at: string, key: string, base: string, init: RequestInit = {}): Promise<T> {
+async function call<T>(at: string, key: string, base: string, init: RequestInit = {}, max = Infinity): Promise<T> {
   let r: Response;
   try {
     r = await fetch(`${base}${at}`, {
@@ -67,7 +86,11 @@ async function call<T>(at: string, key: string, base: string, init: RequestInit 
   } catch (e) {
     throw (e as Error).name === 'AbortError' ? e : new Error('openrouter: no answer. offline?');
   }
-  const j = (await r.json().catch(() => ({}))) as T & Failed;
+  const text = await body(r, max);
+  let j = {} as T & Failed;
+  try {
+    j = JSON.parse(text);
+  } catch {}
   if (!r.ok || j.error) {
     const code = r.ok ? Number(j.error?.code) : r.status,
       m = String(j.error?.message ?? `http ${r.status}`);
@@ -93,18 +116,28 @@ async function openRouter(req: AiRequest, key: string, signal: AbortSignal, base
   if (!key) {
     throw new Error('need openrouter key. see settings.');
   }
-  const j = await call<Completion>('/chat/completions', key, base, {
-    method: 'POST',
-    signal,
-    body: JSON.stringify({
-      model: req.model,
-      messages: [{ role: 'system', content: req.system }, ...req.turns.map((t) => ({ role: t.role, content: t.text }))],
-      response_format: { type: 'json_schema', json_schema: { name: 'reply', strict: true, schema: req.schema } },
-      // no provider that keeps or trains on what it's sent; only those that take the reply's schema
-      provider: { data_collection: 'deny', require_parameters: true },
-      usage: { include: true },
-    }),
-  });
+  const j = await call<Completion>(
+    '/chat/completions',
+    key,
+    base,
+    {
+      method: 'POST',
+      signal,
+      body: JSON.stringify({
+        model: req.model,
+        messages: [
+          { role: 'system', content: req.system },
+          ...req.turns.map((t) => ({ role: t.role, content: t.text })),
+        ],
+        response_format: { type: 'json_schema', json_schema: { name: 'reply', strict: true, schema: req.schema } },
+        max_tokens: 8192, // a plan is far smaller; one cut short fails as not json
+        // no provider that keeps or trains on what it's sent; only those that take the reply's schema
+        provider: { data_collection: 'deny', require_parameters: true },
+        usage: { include: true },
+      }),
+    },
+    2 ** 20, // 8192 tokens are some 32 kB: a reply 30 times that is not read
+  );
   const u = j.usage;
   return {
     json: parsed(j.choices?.[0]?.message?.content),
