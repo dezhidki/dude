@@ -2,9 +2,12 @@
 // The ai providers against fakes: OpenRouter is a local HTTP server, Claude Code a script on PATH. No real server, no
 // real claude.
 import assert from 'node:assert';
+import fs from 'node:fs';
 import http from 'node:http';
 import type { AddressInfo } from 'node:net';
-import { ask, models, requestError } from '../../desktop/ai.ts';
+import os from 'node:os';
+import path from 'node:path';
+import { ask, claudeArgs, findClaude, models, requestError } from '../../desktop/ai.ts';
 import type { AiRequest } from '../../web/api.ts';
 
 const SYS = 'system words: secret plan',
@@ -177,3 +180,131 @@ assert.strictEqual(requestError('x'), 'request');
 }
 
 server.close();
+
+// ---------- Claude Code: a fake claude on PATH ----------
+// It writes what it got beside itself (its argv, env, folder, stdin, system prompt, pid), then answers by its model
+const fake = fs.mkdtempSync(path.join(os.tmpdir(), 'dude-fake-claude-')),
+  home = fs.mkdtempSync(path.join(os.tmpdir(), 'dude-fake-home-')),
+  record = path.join(fake, 'record.json');
+fs.writeFileSync(
+  path.join(fake, 'claude'),
+  `#!/usr/bin/env node
+const fs = require('fs'), path = require('path');
+const arg = (k) => process.argv.find((a) => a.startsWith(k + '='))?.slice(k.length + 1);
+let input = '';
+process.stdin.on('data', (d) => (input += d));
+process.stdin.on('end', () => {
+  const model = arg('--model') ?? '';
+  fs.writeFileSync(path.join(__dirname, 'record.json'), JSON.stringify({ argv: process.argv.slice(2), env: process.env,
+    cwd: process.cwd(), files: fs.readdirSync(process.cwd()), input, system: fs.readFileSync(arg('--system-prompt-file'), 'utf8'),
+    pid: process.pid }));
+  const usage = { input_tokens: 10, cache_read_input_tokens: 5, cache_creation_input_tokens: 0, output_tokens: 7 };
+  if (model === 'slow') return setInterval(() => {}, 1000);
+  if (model === 'broken') { process.stderr.write('boom'); process.exit(3); }
+  if (model === 'refused') {
+    console.log(JSON.stringify({ type: 'result', is_error: true, result: 'Invalid API key · Please run /login' }));
+    process.exit(1);
+  }
+  const out = model === 'text' ? { result: '{"answer":"yo"}' } : { result: '', structured_output: { answer: 'hi' } };
+  console.log(JSON.stringify({ type: 'result', subtype: 'success', is_error: false, ...out, total_cost_usd: 0.0123, usage }));
+});
+`,
+  { mode: 0o755 },
+);
+const env = {
+  PATH: `${fake}${path.delimiter}${path.dirname(process.execPath)}`,
+  HOME: home,
+  LANG: 'C',
+  DUDE_SECRET: 'x',
+};
+const copts = () => ({ key: '', signal: new AbortController().signal, log: (l: string) => lines.push(l), env });
+const cr = (model: string, turns = req().turns) => req({ provider: 'claude', model, turns });
+const got = () => JSON.parse(fs.readFileSync(record, 'utf8'));
+
+assert.strictEqual(findClaude(env), path.join(fake, 'claude'));
+{
+  const turns = [
+    { role: 'user' as const, text: 'a' },
+    { role: 'assistant' as const, text: 'b' },
+    { role: 'user' as const, text: 'c' },
+  ];
+  const r = await ask(cr('sonnet', turns), copts());
+  assert.deepStrictEqual(r.json, { answer: 'hi' });
+  assert.deepStrictEqual({ ...r.usage, ms: 0 }, { input: 15, output: 7, cost: 0.0123, ms: 0 });
+  const g = got(),
+    sys = path.join(path.dirname(g.cwd), 'system.txt');
+  // its flags: JSON out against the schema, no tools, no MCP servers, no settings or hooks, no saved session; each value
+  // joined to its flag, so none can read as one
+  assert.deepStrictEqual(g.argv, claudeArgs(cr('sonnet'), sys));
+  assert.deepStrictEqual(g.argv, [
+    '-p',
+    '--output-format=json',
+    `--json-schema=${JSON.stringify(SCHEMA)}`,
+    '--tools=',
+    '--strict-mcp-config',
+    '--setting-sources=',
+    '--no-session-persistence',
+    `--system-prompt-file=${sys}`,
+    '--model=sonnet',
+  ]);
+  assert.strictEqual(g.input, 'User: a\n\nAssistant: b\n\nUser: c');
+  assert.strictEqual(g.system, SYS);
+  assert.strictEqual(path.basename(g.cwd), 'run');
+  assert.deepStrictEqual(g.files, []);
+  assert.deepStrictEqual(Object.keys(g.env).sort(), [
+    'CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC',
+    'HOME',
+    'LANG',
+    'PATH',
+  ]);
+  assert.ok(!fs.existsSync(path.dirname(g.cwd)), 'its folder stays');
+  assert.match(lines.at(-1) ?? '', /^ai claude sonnet: /);
+}
+// one turn goes as it is; no model: no flag, Claude Code's own
+await ask(cr(''), copts());
+assert.strictEqual(got().input, 'turn words: meet friday');
+assert.ok(!got().argv.some((a: string) => a.startsWith('--model')));
+
+assert.deepStrictEqual((await ask(cr('text'), copts())).json, { answer: 'yo' });
+await assert.rejects(ask(cr('refused'), copts()), { message: 'claude: Invalid API key · Please run /login.' });
+await assert.rejects(ask(cr('broken'), copts()), { message: 'claude: exit 3.' });
+
+// a stop kills it, and its folder goes
+{
+  fs.rmSync(record, { force: true });
+  const c = new AbortController(),
+    run = ask(cr('slow'), { ...copts(), signal: c.signal });
+  while (!fs.existsSync(record)) {
+    await new Promise((ok) => setTimeout(ok, 20));
+  }
+  c.abort();
+  await assert.rejects(run, { message: 'ai stopped.' });
+  const { pid, cwd } = got(),
+    alive = () => {
+      try {
+        process.kill(pid, 0);
+        return true;
+      } catch {
+        return false;
+      }
+    };
+  for (let i = 0; i < 100 && alive(); i++) {
+    await new Promise((ok) => setTimeout(ok, 20));
+  }
+  assert.ok(!alive(), 'claude still runs');
+  assert.ok(!fs.existsSync(path.dirname(cwd)), 'its folder stays');
+}
+
+// none on PATH nor where its installer puts it (checked first: a real claude never runs here)
+{
+  const none = { PATH: home, HOME: home }; // empty: a claude installed beside node never counts here
+  assert.strictEqual(findClaude(none), null);
+  assert.strictEqual(findClaude({ PATH: path.relative(process.cwd(), fake), HOME: home }), null); // only whole paths
+  await assert.rejects(ask(cr('sonnet'), { ...copts(), env: none }), { message: 'claude not found.' });
+}
+assert.deepStrictEqual(await models('claude', ''), {
+  models: ['sonnet', 'opus', 'haiku', 'fable'].map((id) => ({ id, name: id })),
+  left: null,
+});
+fs.rmSync(fake, { recursive: true, force: true });
+fs.rmSync(home, { recursive: true, force: true });

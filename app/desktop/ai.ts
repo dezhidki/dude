@@ -1,7 +1,11 @@
 // The ai providers, in main: OpenRouter with your key, or Claude Code on this computer. The window asks through
 // main.ts's ai call and never sees the key. Each run writes one log line: provider, model, sizes and time, never its
 // words. Tested by tests/desktop/ai.test.ts against fakes; scripts/ai-check.mjs checks the real services.
-import type { AiModel, AiProvider, AiReply, AiRequest, AiUsage } from '../web/api.ts';
+import { spawn } from 'node:child_process';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import type { AiModel, AiProvider, AiReply, AiRequest, AiTurn, AiUsage } from '../web/api.ts';
 
 export const OPENROUTER = 'https://openrouter.ai/api/v1';
 
@@ -53,10 +57,10 @@ interface Failed {
 }
 
 /** an OpenRouter call; a refusal in dude's words. No key: no Authorization header */
-async function call<T>(path: string, key: string, base: string, init: RequestInit = {}): Promise<T> {
+async function call<T>(at: string, key: string, base: string, init: RequestInit = {}): Promise<T> {
   let r: Response;
   try {
-    r = await fetch(`${base}${path}`, {
+    r = await fetch(`${base}${at}`, {
       ...init,
       headers: { 'content-type': 'application/json', ...(key ? { authorization: `Bearer ${key}` } : {}) },
     });
@@ -130,7 +134,7 @@ export async function models(
   base = OPENROUTER,
 ): Promise<{ models: AiModel[]; left: number | null }> {
   if (provider === 'claude') {
-    throw new Error('claude not found.'); // Task 2
+    return { models: CLAUDE_MODELS, left: null };
   }
   const [list, credits] = await Promise.all([
     call<ModelList>('/models', '', base),
@@ -154,6 +158,157 @@ export async function models(
   };
 }
 
+// ---------- Claude Code ----------
+
+/** its model names; any other it knows can be typed. None: its own default */
+export const CLAUDE_MODELS: AiModel[] = ['sonnet', 'opus', 'haiku', 'fable'].map((id) => ({ id, name: id }));
+
+/** claude on PATH, else where its installer puts it (an app started from the desktop may get a shorter PATH). Only
+ * whole paths: a PATH entry like . would run whatever claude sits in the folder dude started in */
+export function findClaude(env: NodeJS.ProcessEnv = process.env): string | null {
+  const home = env.HOME ?? env.USERPROFILE,
+    name = process.platform === 'win32' ? 'claude.exe' : 'claude',
+    dirs = [
+      ...(env.PATH ?? '').split(path.delimiter),
+      ...(home ? [path.join(home, '.local', 'bin'), path.join(home, '.claude', 'local')] : []),
+    ];
+  for (const d of dirs.filter((x) => path.isAbsolute(x))) {
+    const f = path.join(d, name);
+    try {
+      fs.accessSync(f, fs.constants.X_OK);
+      if (fs.statSync(f).isFile()) {
+        return f;
+      }
+    } catch {}
+  }
+  return null;
+}
+
+/** one turn of JSON against the schema, with none of its tools, MCP servers, settings or hooks, and no saved session.
+ * Each value joined to its flag (--x=v): none can read as a flag */
+export function claudeArgs(req: AiRequest, systemFile: string): string[] {
+  return [
+    '-p',
+    '--output-format=json',
+    `--json-schema=${JSON.stringify(req.schema)}`,
+    '--tools=',
+    '--strict-mcp-config',
+    '--setting-sources=',
+    '--no-session-persistence',
+    `--system-prompt-file=${systemFile}`,
+    ...(req.model ? [`--model=${req.model}`] : []),
+  ];
+}
+
+// what claude needs to run and find its sign-in, and nothing else of dude's
+const KEEP = [
+  'HOME',
+  'USER',
+  'LOGNAME',
+  'LANG',
+  'LC_ALL',
+  'TMPDIR',
+  'TEMP',
+  'TMP',
+  'USERPROFILE',
+  'APPDATA',
+  'LOCALAPPDATA',
+  'SYSTEMROOT',
+  'CLAUDE_CONFIG_DIR',
+  'HTTPS_PROXY',
+  'HTTP_PROXY',
+  'NO_PROXY',
+  'https_proxy',
+  'http_proxy',
+  'no_proxy',
+];
+
+/** claude's environment: its folder first on PATH (an npm claude finds its node there), no updates or reports */
+export function claudeEnv(env: NodeJS.ProcessEnv, bin: string): NodeJS.ProcessEnv {
+  return {
+    ...Object.fromEntries(KEEP.filter((k) => env[k] !== undefined).map((k) => [k, env[k]])),
+    PATH: [path.dirname(bin), env.PATH].filter(Boolean).join(path.delimiter),
+    CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC: '1',
+  };
+}
+
+/** the run so far as one prompt (no saved session to continue) */
+const prompt = (turns: AiTurn[]) =>
+  turns.length === 1
+    ? turns[0].text
+    : turns.map((t) => `${t.role === 'user' ? 'User' : 'Assistant'}: ${t.text}`).join('\n\n');
+
+interface ClaudeOut {
+  is_error?: boolean;
+  subtype?: string;
+  result?: string;
+  structured_output?: unknown;
+  total_cost_usd?: number;
+  usage?: {
+    input_tokens?: number;
+    cache_read_input_tokens?: number;
+    cache_creation_input_tokens?: number;
+    output_tokens?: number;
+  };
+}
+
+/** claude -p in an empty folder of its own, the prompt on stdin, the system prompt from a file beside that folder. A
+ * stop kills it (SIGTERM, then SIGKILL after 2 s); the folder goes however it ends */
+async function claude(req: AiRequest, signal: AbortSignal, env: NodeJS.ProcessEnv): Promise<Answer> {
+  const bin = findClaude(env);
+  if (!bin) {
+    throw new Error('claude not found.');
+  }
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'dude-ai-')),
+    sys = path.join(dir, 'system.txt'),
+    cwd = path.join(dir, 'run');
+  try {
+    fs.writeFileSync(sys, req.system, { mode: 0o600 });
+    fs.mkdirSync(cwd);
+    const { code, out } = await new Promise<{ code: number | null; out: string }>((ok, no) => {
+      const p = spawn(bin, claudeArgs(req, sys), { cwd, env: claudeEnv(env, bin), signal, windowsHide: true });
+      let text = '',
+        ended = false;
+      p.stdout.on('data', (d) => {
+        text += d;
+      });
+      p.stderr.resume();
+      p.stdin.on('error', () => {}); // it quit before reading all of it: its exit says why
+      p.on('exit', () => {
+        ended = true;
+      });
+      p.on('error', (e) => {
+        if (e.name === 'AbortError') {
+          setTimeout(() => ended || p.kill('SIGKILL'), 2000).unref();
+        }
+        no(e);
+      });
+      p.on('close', (c) => ok({ code: c, out: text }));
+      p.stdin.end(prompt(req.turns));
+    });
+    let j: ClaudeOut;
+    try {
+      j = JSON.parse(out.trim().split('\n').at(-1) ?? '');
+    } catch {
+      throw new Error(`claude: exit ${code}.`);
+    }
+    if (j.is_error) {
+      throw new Error(`claude: ${said(j.result || j.subtype || 'failed')}`);
+    }
+    const u = j.usage ?? {};
+    return {
+      json: j.structured_output !== undefined ? j.structured_output : parsed(j.result),
+      usage: {
+        input: (u.input_tokens ?? 0) + (u.cache_read_input_tokens ?? 0) + (u.cache_creation_input_tokens ?? 0),
+        output: u.output_tokens ?? 0,
+        cost: j.total_cost_usd ?? null,
+      },
+    };
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+}
+
 // ---------- a run ----------
 
 const kB = (n: number) => `${(n / 1024).toFixed(1)} kB`;
@@ -161,7 +316,7 @@ const kB = (n: number) => `${(n / 1024).toFixed(1)} kB`;
 /** a run: the window's request checked, sent to its provider, timed, and logged in one line with none of its words */
 export async function ask(
   req: AiRequest,
-  o: { key: string; signal: AbortSignal; log: (line: string) => void; base?: string },
+  o: { key: string; signal: AbortSignal; log: (line: string) => void; base?: string; env?: NodeJS.ProcessEnv },
 ): Promise<AiReply> {
   const bad = requestError(req);
   if (bad) {
@@ -172,7 +327,10 @@ export async function ask(
     who = `ai ${req.provider} ${req.model || 'default'}`,
     secs = () => `${((Date.now() - t0) / 1000).toFixed(2)} s`;
   try {
-    const r = await openRouter(req, o.key, o.signal, o.base ?? OPENROUTER);
+    const r =
+      req.provider === 'openrouter'
+        ? await openRouter(req, o.key, o.signal, o.base ?? OPENROUTER)
+        : await claude(req, o.signal, o.env ?? process.env);
     o.log(`${who}: ${kB(sent)} sent, ${kB(Buffer.byteLength(JSON.stringify(r.json)))} back, ${secs()}`);
     return { json: r.json, usage: { ...r.usage, ms: Date.now() - t0 } };
   } catch (e) {
