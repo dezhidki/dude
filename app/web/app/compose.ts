@@ -18,6 +18,7 @@ import {
   DAY,
   era,
   fullDate,
+  glyph,
   keyOf,
   layer,
   M,
@@ -48,6 +49,27 @@ function leaveOld() {
 /** the kept mail C brought back last: left again while others are kept, it goes under them, so C gives the next */
 let cycled: Composer | null = null;
 
+/** a kept draft's toast, after what `said`: C brings it back (or the next of several), Shift C writes a blank mail */
+export const keptToast = (said: string, next = false): ToastMsg => [
+  said,
+  'C',
+  next ? ' for next. ' : ' resume. ',
+  glyph('Shift'),
+  ' ',
+  'C',
+  ' new.',
+];
+
+const blankMail = (): Composer => ({ mode: 'new', to: '', cc: '', subject: '', text: sigBlock() });
+
+/** a blank new mail, whatever is kept (Shift+C): a mail open on the compose page is left first, kept as Esc keeps it */
+export function newMail() {
+  if (S.screen === 'compose' && S.composer) {
+    leaveCompose();
+  }
+  startCompose('new', blankMail());
+}
+
 /** fresh: a new mail with what's in it already (else C brings back the newest kept one, or a blank one) */
 export function startCompose(mode: Composer['mode'], fresh?: Composer) {
   if (mode === 'new' && S.screen === 'compose' && S.composer) {
@@ -57,7 +79,7 @@ export function startCompose(mode: Composer['mode'], fresh?: Composer) {
   if (mode === 'new') {
     M.back = S.screen === 'compose' ? M.back : { screen: S.screen, open: S.open, msgs: S.msgs };
     const back = fresh ? undefined : M.drafts.pop(),
-      c = fresh || back || { mode, to: '', cc: '', subject: '', text: sigBlock() };
+      c = fresh || back || blankMail();
     if (back) {
       delete back.noAccount; // resumed: a mail of the account you're in
     }
@@ -381,7 +403,7 @@ export function stashReply() {
     kept = S.replyDrafts.get(k);
   if (kept && kept !== c) {
     M.drafts.push(c); // the conversation keeps the reply it holds already (a forward on it): C brings this one back
-    toast(['draft kept. ', 'C', ' resume.']);
+    toast(keptToast('draft kept. '));
   } else {
     S.replyDrafts = plus(S.replyDrafts, k, c);
   }
@@ -470,7 +492,7 @@ export function leaveCompose(discard?: boolean) {
     }
     void saveDraftNow(S.composer);
     clearTimeout(draftTimer);
-    toast(['draft kept. ', 'C', under ? ' for next.' : ' resume.']);
+    toast(keptToast('draft kept. ', under));
   }
   S.composer = null;
   const b = M.back || { screen: 'list' };
@@ -628,18 +650,25 @@ export function keepUnsent(draft: Composer, inThread: Conv | null, said: string)
     return `${said} ${draft.mode === 'forward' ? 'forward' : 'reply'} kept as draft.`;
   }
   M.drafts.push(draft);
-  return [`${said} draft kept. `, 'C', ' resume.'];
+  return keptToast(`${said} draft kept. `);
 }
 
 // ---------- reminders ----------
+/** when a reminder or a send is: the weekday and time, and the date too from six days on (a weekday is no longer one) */
 export const whenLabel = (t: number) =>
-  new Date(t).toLocaleString([], { weekday: 'short', hour: 'numeric', minute: '2-digit' });
+  new Date(t).toLocaleString([], {
+    weekday: 'short',
+    ...(t - Date.now() >= 6 * DAY ? { day: 'numeric', month: 'short' } : {}),
+    hour: 'numeric',
+    minute: '2-digit',
+  });
 
 // Choices for the Remind me / Send later palette: what was typed (if it reads as a time), then presets.
 /** [label, time, how it reads] */
 type WhenOption = [string, number, string];
 
-export function whenOptions(q0: string | undefined): WhenOption[] {
+/** shrug: someday reads as a shrug (Remind); else as its date (Send later: the mail goes then) */
+export function whenOptions(q0: string | undefined, shrug = true): WhenOption[] {
   const now = new Date(),
     at = (text: string) => (parseWhen(text, now) as { start: number }).start;
   const presets: [string, number][] = [
@@ -652,7 +681,7 @@ export function whenOptions(q0: string | undefined): WhenOption[] {
   const typed = q ? parseWhen(q, now) : null;
   const list = presets
     .filter(([l]) => !q || l.startsWith(q))
-    .map(([l, t]): WhenOption => [l, t, l === 'someday' ? '¯\\_(ツ)_/¯' : whenLabel(t)]);
+    .map(([l, t]): WhenOption => [l, t, l === 'someday' && shrug ? '¯\\_(ツ)_/¯' : whenLabel(t)]);
   if (typed && !list.some(([l]) => l === q)) {
     list.unshift([q, typed.start, whenLabel(typed.start)]);
   }

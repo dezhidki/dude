@@ -38,8 +38,8 @@ function folderRows(q: string, mode: 'move' | 'copy'): Row[] {
 }
 
 /** Remind Me's and Send Later's rows: the times offered for what's typed */
-function whenRows(q: string, then: (at: number) => unknown): Row[] {
-  return whenOptions(q).map(([l, at, label]) => ({
+function whenRows(q: string, then: (at: number) => unknown, shrug = true): Row[] {
+  return whenOptions(q, shrug).map(([l, at, label]) => ({
     t: l,
     lbl: label,
     run: () => then(at),
@@ -199,7 +199,7 @@ export const PICKERS: Record<PickerMode, { head: [keyof typeof ic, string, strin
   },
   later: {
     head: ['clock', 'send when', 'when? 8 am, 3 days, aug 7'],
-    items: (q) => whenRows(q, sendLater),
+    items: (q) => whenRows(q, sendLater, false),
   },
 };
 

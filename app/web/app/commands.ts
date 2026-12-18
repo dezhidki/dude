@@ -45,7 +45,7 @@ export const ORDER = `
   theme-carbon theme-light notifications-important notifications-all notifications-off
   refresh-calendar next-day previous-day keyboard-shortcuts sign-out leave-demo
   ${DYN}
-  edit-event send rsvp-event-yes rsvp-event-maybe rsvp-event-no load-images always-load-images-sender
+  new-mail edit-event send rsvp-event-yes rsvp-event-maybe rsvp-event-no load-images always-load-images-sender
   always-load-images-domain save-attachment change-text save-event edit-todo mark-event-done todo-from-event
   save-todo ai-test`
   .trim()
@@ -146,9 +146,9 @@ export const SHEET = (
     ],
     [
       'writing',
-      `reply-all reply forward compose send send-later discard-draft change-cc change-bcc replies-to-all attach-files
-      use-snippet quoted-text leave-quote next-field previous-field leave-field back-to-writing bold italic code indent
-      outdent`,
+      `reply-all reply forward compose new-mail send send-later discard-draft change-cc change-bcc replies-to-all
+      attach-files use-snippet quoted-text leave-quote next-field previous-field leave-field back-to-writing bold italic
+      code indent outdent`,
     ],
     [
       'folders',

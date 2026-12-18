@@ -437,7 +437,11 @@ const DESIGNED =
 function frame(f: HTMLIFrameElement) {
   const grow = () => {
     try {
-      f.style.height = `${(f.contentDocument as Document).body.scrollHeight}px`;
+      // a line wider than the frame scrolls sideways: room for that scrollbar under the mail, not over its last line
+      const d = f.contentDocument as Document,
+        de = d.documentElement,
+        bar = de.scrollWidth > de.clientWidth ? (f.contentWindow as Window).innerHeight - de.clientHeight : 0;
+      f.style.height = `${d.body.scrollHeight + bar}px`;
     } catch {}
   };
   let width = 0;
@@ -492,5 +496,5 @@ function srcdoc(m: Mail1, i: number) {
   // No frame either: a srcdoc frame is not fetched, so CSP lets it in, and its <link> is written &lt;link.
   return `<!doctype html><html><head><meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src data:${imagesOn(m) ? ' https:' : ''}; style-src 'unsafe-inline'"><meta charset="utf-8"><base target="_blank"><style>
         html{color-scheme:${dark && !paper ? 'dark' : 'light'}}html,body{background:${bg}!important;color:${fg}!important}body{margin:0;padding:${paper ? '16px' : '2px'};font:16px/24px -apple-system,"Segoe UI",sans-serif;overflow-wrap:anywhere}
-        img{max-width:100%;height:auto}table{max-width:100%}a{color:${paper || !dark ? '#1a5fa8' : '#7cc0ff'}}${themed}${fold}</style></head><body>${(m.html as string).replace(/<(link|iframe|frame|object|embed)\b/gi, '<x-$1')}</body></html>`;
+        img{max-width:100%;height:auto}table{max-width:100%}pre{white-space:pre-wrap}a{color:${paper || !dark ? '#1a5fa8' : '#7cc0ff'}}${themed}${fold}</style></head><body>${(m.html as string).replace(/<(link|iframe|frame|object|embed)\b/gi, '<x-$1')}</body></html>`;
 }

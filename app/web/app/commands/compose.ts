@@ -10,6 +10,7 @@ import {
   composeNew,
   discardComposer,
   focusComposer,
+  newMail,
   openWhen,
   rtaRefusal,
   scheduleDraftSave,
@@ -169,6 +170,14 @@ export const COMPOSE = table([
       scheduleDraftSave(); // in Drafts soon, as a typed one is: a reload doesn't lose it
     },
   }),
+  // C gives a kept draft first; this is always a blank one
+  {
+    id: 'new-mail',
+    t: 'New Mail',
+    k: ['Shift', 'C'],
+    a: ['blank mail'],
+    run: () => newMail(),
+  },
   takes({
     id: 'send-later',
     marked: true,

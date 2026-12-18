@@ -29,6 +29,7 @@ import {
   filesLoading,
   focusComposer,
   keepUnsent,
+  keptToast,
   leaveCompose,
   meAddr,
   newMessageId,
@@ -466,7 +467,7 @@ export async function keptBack() {
       void saveDraftNow(x.c); // Drafts may hold older words of it, or none
     }
   }
-  toast([keptSaid(back), 'C', ' resume.']);
+  toast(keptToast(keptSaid(back)));
 }
 
 /** signed out: what was kept is for that account alone (keepForLater kept it), so none of it reaches the next one; nor

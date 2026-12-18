@@ -1950,6 +1950,11 @@ const STEPS: [string, string, string?, number?][] = [
     undefined,
     300,
   ],
+  // the same toast again replaces the one showing: no stack of copies (IM6)
+  [
+    'toast once',
+    `__key('z'); __key('z'); const n = [...document.querySelectorAll('#toast > div')].filter((d) => d.textContent === 'nothing undo.').length; if (n !== 1) throw new Error(n + ' toasts say nothing undo.')`,
+  ],
   // the palette doesn't offer a todo off the week shown
   ['off week', `__key('=')`, undefined, 300],
   ['off week palette', `__key('k', { ctrlKey: true })`, '.cmd input'],
@@ -2015,6 +2020,16 @@ const STEPS: [string, string, string?, number?][] = [
   [
     'frame grown',
     `const f = document.querySelector('.msg.open iframe'), h = f.contentDocument.body.scrollHeight; if (f.offsetHeight < h) throw new Error('frame ' + f.offsetHeight + 'px for ' + h + 'px of mail')`,
+  ],
+  // a pre with a long line wraps in its layout table, so the paragraphs beside it stay in the frame; a line kept wide
+  // (white-space:pre) scrolls sideways, and the frame grows by that scrollbar instead of scrolling down too (IM7)
+  [
+    'frame wide',
+    `const d = document.querySelector('.msg.open iframe').contentDocument, i = d.createElement('img'); d.body.insertAdjacentHTML('beforeend', '<table id="w1"><tr><td><pre>' + 'for f in *.txt; do mv; done '.repeat(12) + '</pre><p>after it</p></td></tr></table><pre id="w2" style="white-space:pre">' + 'wide '.repeat(200) + '</pre>'); i.src = 'data:image/svg+xml,' + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="10" height="10"/>'); d.body.append(i)`,
+  ],
+  [
+    'frame wide fits',
+    `const d = document.querySelector('.msg.open iframe').contentDocument, de = d.documentElement, t = d.getElementById('w1').getBoundingClientRect().width, [sw, cw, sh, ch] = [de.scrollWidth, de.clientWidth, de.scrollHeight, de.clientHeight]; d.getElementById('w1').remove(); d.getElementById('w2').remove(); if (t > cw) throw new Error('a pre widens its table to ' + t + 'px in ' + cw + 'px'); if (sw <= cw) throw new Error('no line runs wide'); if (sh > ch) throw new Error('the frame scrolls down: ' + sh + 'px in ' + ch + 'px')`,
   ],
   // no <link> looks up a host, nor one in a frame of the mail's own (the newsletter nests one, written &lt;link)
   [
@@ -2620,7 +2635,7 @@ const STEPS: [string, string, string?, number?][] = [
   // item 1: a plan step's send settles once the mail is out, or fails in its toast's words when the server says no
   [
     'cmd send fails',
-    `const D = __demo, send = D.send; window.__set = localStorage.getItem('dude:settings'); localStorage.setItem('dude:settings', JSON.stringify({ ...JSON.parse(__set), undoSeconds: 1 })); D.send = async () => { throw new Error('boom'); }; __run('compose', { to: ['a@b.c'], subject: 'Fails', text: 'x' }); return __fails('send', {}, 'not sent: boom. draft kept. C resume.').finally(() => { D.send = send; })`,
+    `const D = __demo, send = D.send; window.__set = localStorage.getItem('dude:settings'); localStorage.setItem('dude:settings', JSON.stringify({ ...JSON.parse(__set), undoSeconds: 1 })); D.send = async () => { throw new Error('boom'); }; __run('compose', { to: ['a@b.c'], subject: 'Fails', text: 'x' }); return __fails('send', {}, 'not sent: boom. draft kept. C resume. Shift C new.').finally(() => { D.send = send; })`,
     undefined,
     300,
   ],
@@ -3192,7 +3207,7 @@ const STEPS: [string, string, string?, number?][] = [
   ],
   [
     'two replies failed',
-    `const t = __toast(), v = __val('[data-c="text"]'); window.__sendFails = ''; document.activeElement?.blur(); __key('Escape'); if (t !== 'not sent: server said no. draft kept. C resume.' || !v.startsWith('Plan B.')) throw new Error('toast: ' + t + ', box: ' + v)`,
+    `const t = __toast(), v = __val('[data-c="text"]'); window.__sendFails = ''; document.activeElement?.blur(); __key('Escape'); if (t !== 'not sent: server said no. draft kept. C resume. Shift C new.' || !v.startsWith('Plan B.')) throw new Error('toast: ' + t + ', box: ' + v)`,
     '.row',
     300,
   ],
@@ -3242,7 +3257,7 @@ const STEPS: [string, string, string?, number?][] = [
   ],
   [
     'two replies again back',
-    `const t = __toast(); window.__sendFails = ''; ${ROOM}; if (t !== 'not sent: server said no. draft kept. C resume.') throw new Error('toast: ' + t)`,
+    `const t = __toast(); window.__sendFails = ''; ${ROOM}; if (t !== 'not sent: server said no. draft kept. C resume. Shift C new.') throw new Error('toast: ' + t)`,
     '.draftrow',
     500,
   ],
@@ -3310,7 +3325,7 @@ const STEPS: [string, string, string?, number?][] = [
   ],
   [
     'two mails failed',
-    `const t = __toast(); window.__sendFails = ''; document.activeElement?.blur(); __key('c'); if (t !== 'not sent: server said no. draft kept. C resume.') throw new Error('toast: ' + t)`,
+    `const t = __toast(); window.__sendFails = ''; document.activeElement?.blur(); __key('c'); if (t !== 'not sent: server said no. draft kept. C resume. Shift C new.') throw new Error('toast: ' + t)`,
     '[data-c="text"]',
     300,
   ],
@@ -3348,7 +3363,7 @@ const STEPS: [string, string, string?, number?][] = [
   ],
   [
     'forward over reply left',
-    `document.activeElement?.blur(); __key('Escape'); if (__toast() !== 'draft kept. C resume.') throw new Error('toast: ' + __toast())`,
+    `document.activeElement?.blur(); __key('Escape'); if (__toast() !== 'draft kept. C resume. Shift C new.') throw new Error('toast: ' + __toast())`,
     '.row',
     300,
   ],
@@ -3434,7 +3449,7 @@ const STEPS: [string, string, string?, number?][] = [
   ],
   [
     'kept count next',
-    `document.activeElement?.blur(); __key('Escape'); const t = __toast(); __key('c'); const v = __val('[data-c="text"]'); if (t !== 'draft kept. C for next.' || !v.startsWith('Mail A.') || __toast() !== '2 kept. C again for next.') throw new Error('left: ' + t + ', C gave: ' + v + ', ' + __toast())`,
+    `document.activeElement?.blur(); __key('Escape'); const t = __toast(); __key('c'); const v = __val('[data-c="text"]'); if (t !== 'draft kept. C for next. Shift C new.' || !v.startsWith('Mail A.') || __toast() !== '2 kept. C again for next.') throw new Error('left: ' + t + ', C gave: ' + v + ', ' + __toast())`,
     undefined,
     0,
   ],
@@ -3443,6 +3458,44 @@ const STEPS: [string, string, string?, number?][] = [
     `const n = () => [...document.querySelectorAll('#toast > div')].filter((d) => d.textContent.includes('for next')).length, was = n(); ${AWAY_0}; __key('c'); const v = __val('[data-c="text"]'); ${AWAY_0}; if (!v.startsWith('Mail B.') || n() !== was || __drafts.size) throw new Error('C gave: ' + v + ', toasts: ' + n() + ' (' + was + '); Drafts: ' + ${IN_DRAFTS})`,
     '.row',
     0,
+  ],
+  // with a draft kept, C brings it back and Shift+C writes a blank mail, the kept one still kept (IM3)
+  [
+    'new mail',
+    `__run('compose', { to: ['maya.lindqvist@example.edu'], subject: 'Mail N', text: 'Mail N.' }); document.activeElement?.blur(); __key('Escape'); const t = __toast(); __key('C', { shiftKey: true }); if (t !== 'draft kept. C resume. Shift C new.' || __S.screen !== 'compose' || __val('[data-c="subject"]') !== '' || __val('[data-c="to"]') !== '') throw new Error('toast: ' + t + ', Shift+C gave: ' + __S.screen + ' ' + __val('[data-c="subject"]'))`,
+    undefined,
+    0,
+  ],
+  // on the compose page with no field focused, 0 shows the day beside the mail and - = + move it; nothing is typed
+  [
+    'compose day keys',
+    `document.activeElement?.blur(); const day = __S.calDay, p0 = __S.pane; __key('0'); if (__S.pane === p0) throw new Error('0 did nothing'); if (__S.pane !== 'calendar') __key('0'); return __until(() => document.querySelector('.cal-pane')).then(() => { __key('='); const d1 = __S.calDay; __key('-'); __key('+'); __key('-'); if (d1 <= day || __S.calDay !== day) throw new Error('day moved ' + (d1 - day) + ', back ' + (__S.calDay - day)); if (__S.pane !== p0) __key('0'); if (__S.pane !== p0 || __S.screen !== 'compose' || __val('[data-c="to"]') !== '' || __val('[data-c="subject"]') !== '') throw new Error('pane ' + __S.pane + ', ' + __S.screen + ', to ' + __val('[data-c="to"]')); })`,
+    undefined,
+    0,
+  ],
+  [
+    'new mail kept',
+    `document.activeElement?.blur(); __key('Escape'); __key('c'); const s = __val('[data-c="subject"]'); ${AWAY_0}; if (s !== 'Mail N') throw new Error('C gave: ' + s)`,
+    '.row',
+    0,
+  ],
+  // send later's someday says the date the mail goes out; remind's stays a shrug (IM8)
+  [
+    'later someday',
+    `__run('compose', { to: ['maya.lindqvist@example.edu'], subject: 'Mail S8', text: 'Mail S8.' }); __press('send-later')`,
+    '.cmd li',
+    300,
+  ],
+  [
+    'later someday date',
+    `const r = [...document.querySelectorAll('.cmd li')].find((l) => l.textContent.startsWith('someday')), d = new Date(Date.now() + 90 * 864e5); if (!r || r.textContent.includes('ツ') || !r.textContent.includes(d.toLocaleDateString([], { day: 'numeric', month: 'short' }))) throw new Error('someday reads: ' + r?.textContent); __key('Escape'); document.activeElement?.blur(); ${AWAY_0}`,
+    '.row',
+    300,
+  ],
+  ['remind someday', `__key('h')`, '.cmd li', 300],
+  [
+    'remind someday shrug',
+    `const r = [...document.querySelectorAll('.cmd li')].find((l) => l.textContent.startsWith('someday')); if (!r?.textContent.includes('(ツ)')) throw new Error('someday reads: ' + r?.textContent); __key('Escape')`,
   ],
   // a mail open on the compose screen: a plan's step that writes a new one says so, and keeps none that never opens
   [
@@ -3520,7 +3573,7 @@ const STEPS: [string, string, string?, number?][] = [
   // didn't go and where it is
   [
     'login dead',
-    `window.__wasSend = __B.send; __B.send = () => Promise.reject(new Error('SIGNIN_NEEDED Token has been expired or revoked.')); __run('compose', { to: ['maya.lindqvist@example.edu'], subject: 'Mail L', text: 'Mail L.' }); const set = localStorage.getItem('dude:settings'); localStorage.setItem('dude:settings', JSON.stringify({ ...JSON.parse(set), undoSeconds: 0 })); __run('send'); localStorage.setItem('dude:settings', set); return __until(() => document.querySelector('.authbar') && __toast().startsWith('not sent')).then(() => { if (__toast() !== 'not sent: sign-in dead. draft kept. C resume.') throw new Error('toast: ' + __toast()); })`,
+    `window.__wasSend = __B.send; __B.send = () => Promise.reject(new Error('SIGNIN_NEEDED Token has been expired or revoked.')); __run('compose', { to: ['maya.lindqvist@example.edu'], subject: 'Mail L', text: 'Mail L.' }); const set = localStorage.getItem('dude:settings'); localStorage.setItem('dude:settings', JSON.stringify({ ...JSON.parse(set), undoSeconds: 0 })); __run('send'); localStorage.setItem('dude:settings', set); return __until(() => document.querySelector('.authbar') && __toast().startsWith('not sent')).then(() => { if (__toast() !== 'not sent: sign-in dead. draft kept. C resume. Shift C new.') throw new Error('toast: ' + __toast()); })`,
     undefined,
     0,
   ],
@@ -3589,7 +3642,7 @@ const STEPS: [string, string, string?, number?][] = [
   ],
   [
     'sign out back',
-    `document.activeElement?.blur(); __key('Escape'); __B.accounts = __acc; let n = 0; return __press('sign-out').then(() => { n = JSON.parse(localStorage.getItem('dude:kept:' + __me) || '[]').length; return ${DEMO_IN}; }).then(() => __until(() => __S.account?.email === __me && !!document.querySelector('.row'))).then(() => n && __until(() => __toast().endsWith('C resume.'))).then(() => { const got = []; for (let i = 0; i < n; i++) { __key('c'); got.push((__val('[data-c="text"]') || '').split('\\n')[0]); __key('D', { ctrlKey: true, shiftKey: true }); } if (got.some((v) => /Mail K|Plan K/.test(v))) throw new Error('C gave what Drafts has: ' + got); if (__wrong.length) throw new Error('to other@example.edu: ' + __wrong); ${RELATED}; __key('g'); __key('a'); return __until(() => ${LISTED}); }).then(() => { ${ROOM}; return __until(() => document.querySelector('.draftrow')?.textContent.includes('Plan K.')).catch(() => { throw new Error('no draft row Plan K; Drafts: ' + ${IN_DRAFTS}); }); }).then(() => { document.activeElement?.blur(); __key('Escape'); __key('g'); __key('d'); return __until(() => [...document.querySelectorAll('.row')].some((r) => r.textContent.includes('Mail K'))); })`,
+    `document.activeElement?.blur(); __key('Escape'); __B.accounts = __acc; let n = 0; return __press('sign-out').then(() => { n = JSON.parse(localStorage.getItem('dude:kept:' + __me) || '[]').length; return ${DEMO_IN}; }).then(() => __until(() => __S.account?.email === __me && !!document.querySelector('.row'))).then(() => n && __until(() => __toast().endsWith('C resume. Shift C new.'))).then(() => { const got = []; for (let i = 0; i < n; i++) { __key('c'); got.push((__val('[data-c="text"]') || '').split('\\n')[0]); __key('D', { ctrlKey: true, shiftKey: true }); } if (got.some((v) => /Mail K|Plan K/.test(v))) throw new Error('C gave what Drafts has: ' + got); if (__wrong.length) throw new Error('to other@example.edu: ' + __wrong); ${RELATED}; __key('g'); __key('a'); return __until(() => ${LISTED}); }).then(() => { ${ROOM}; return __until(() => document.querySelector('.draftrow')?.textContent.includes('Plan K.')).catch(() => { throw new Error('no draft row Plan K; Drafts: ' + ${IN_DRAFTS}); }); }).then(() => { document.activeElement?.blur(); __key('Escape'); __key('g'); __key('d'); return __until(() => [...document.querySelectorAll('.row')].some((r) => r.textContent.includes('Mail K'))); })`,
     undefined,
     0,
   ],
@@ -3598,7 +3651,7 @@ const STEPS: [string, string, string?, number?][] = [
   [
     'send stop out',
     "document.activeElement?.blur(); __key('Escape'); __run('compose', { to: ['maya.lindqvist@example.edu'], subject: 'Mail W', text: 'Mail W.' }); " +
-      `const set = localStorage.getItem('dude:settings'); localStorage.setItem('dude:settings', JSON.stringify({ ...JSON.parse(set), undoSeconds: 60 })); const p = __run('send'); localStorage.setItem('dude:settings', set); let said = null; p.then(() => { said = 'went'; }, (e) => { said = e.message; }); return __press('sign-out').then(() => __until(() => said !== null, 2000)).then(() => { if (said !== 'not sent: you signed out before it went.') throw new Error('send said: ' + said); return ${DEMO_IN}; }).then(() => __until(() => __S.account?.email === __me && !!document.querySelector('.row'))).then(() => __until(() => __toast() === 'not sent: you signed out before it went. C resume.')).then(() => { document.activeElement?.blur(); __key('c'); const v = __val('[data-c="subject"]'); ${AWAY_0}; if (v !== 'Mail W') throw new Error('C gave: ' + v); })`,
+      `const set = localStorage.getItem('dude:settings'); localStorage.setItem('dude:settings', JSON.stringify({ ...JSON.parse(set), undoSeconds: 60 })); const p = __run('send'); localStorage.setItem('dude:settings', set); let said = null; p.then(() => { said = 'went'; }, (e) => { said = e.message; }); return __press('sign-out').then(() => __until(() => said !== null, 2000)).then(() => { if (said !== 'not sent: you signed out before it went.') throw new Error('send said: ' + said); return ${DEMO_IN}; }).then(() => __until(() => __S.account?.email === __me && !!document.querySelector('.row'))).then(() => __until(() => __toast() === 'not sent: you signed out before it went. C resume. Shift C new.')).then(() => { document.activeElement?.blur(); __key('c'); const v = __val('[data-c="subject"]'); ${AWAY_0}; if (v !== 'Mail W') throw new Error('C gave: ' + v); })`,
     undefined,
     0,
   ],
@@ -3614,7 +3667,7 @@ const STEPS: [string, string, string?, number?][] = [
   ['quit wait gone', 'location.reload()', undefined, 0],
   [
     'quit wait back',
-    `__B.saveDraft = async () => ({ uid: 501 }); __B.deleteDraft = async () => {}; window.__list0 = __B.list; __B.list = (v) => (v === 'drafts' || v === 'sent' ? Promise.resolve([]) : __list0.call(__B, v)); return ${DEMO_IN}.then(() => __until(() => __toast() === 'not sent: you quit before it went. C resume.')).then(() => { const wire = JSON.parse(localStorage.getItem('smoke:wire')); if (wire.length) throw new Error('sent at the quit: ' + wire); })`,
+    `__B.saveDraft = async () => ({ uid: 501 }); __B.deleteDraft = async () => {}; window.__list0 = __B.list; __B.list = (v) => (v === 'drafts' || v === 'sent' ? Promise.resolve([]) : __list0.call(__B, v)); return ${DEMO_IN}.then(() => __until(() => __toast() === 'not sent: you quit before it went. C resume. Shift C new.')).then(() => { const wire = JSON.parse(localStorage.getItem('smoke:wire')); if (wire.length) throw new Error('sent at the quit: ' + wire); })`,
     undefined,
     0,
   ],
@@ -3643,7 +3696,7 @@ const STEPS: [string, string, string?, number?][] = [
   ['quit bcc gone', 'location.reload()', undefined, 0],
   [
     'quit bcc back',
-    `window.__bcc = []; __B.saveDraft = async (m) => { __bcc.push(m.subject); return { uid: 602 }; }; __B.deleteDraft = async () => {}; window.__list0 = __B.list; __B.list = (v) => (v === 'drafts' ? Promise.reject(new Error('offline')) : __list0.call(__B, v)); return ${DEMO_IN}.then(() => __until(() => __toast().endsWith('C resume.'))).then(() => new Promise((r) => setTimeout(r, 100))).then(() => { const t = __toast(); if (t !== 'draft kept here only, not saved to Drafts: maybe sent or deleted elsewhere. C resume.' || __bcc.length) throw new Error(t + ' saved: ' + __bcc); __key('c'); const s = __val('[data-c="subject"]'), b = __val('[data-c="bcc"]'); document.activeElement?.blur(); __key('Escape'); if (s !== 'Mail B' || b !== 'Mom') throw new Error('C gave: ' + [s, b]); })`,
+    `window.__bcc = []; __B.saveDraft = async (m) => { __bcc.push(m.subject); return { uid: 602 }; }; __B.deleteDraft = async () => {}; window.__list0 = __B.list; __B.list = (v) => (v === 'drafts' ? Promise.reject(new Error('offline')) : __list0.call(__B, v)); return ${DEMO_IN}.then(() => __until(() => __toast().endsWith('C resume. Shift C new.'))).then(() => new Promise((r) => setTimeout(r, 100))).then(() => { const t = __toast(); if (t !== 'draft kept here only, not saved to Drafts: maybe sent or deleted elsewhere. C resume. Shift C new.' || __bcc.length) throw new Error(t + ' saved: ' + __bcc); __key('c'); const s = __val('[data-c="subject"]'), b = __val('[data-c="bcc"]'); document.activeElement?.blur(); __key('Escape'); if (s !== 'Mail B' || b !== 'Mom') throw new Error('C gave: ' + [s, b]); })`,
     '.row',
     0,
   ],
@@ -3666,7 +3719,7 @@ const STEPS: [string, string, string?, number?][] = [
   ['quit cut gone', 'location.reload()', undefined, 0],
   [
     'quit cut back',
-    `window.__dels = []; __B.deleteDraft = async (u, k) => { __dels.push(k); }; window.__list0 = __B.list; const id = localStorage.getItem('smoke:sent'); __B.list = (v) => (v === 'sent' ? Promise.resolve([{ id: 'sent:1', folder: 'sent', subject: 'Mail G', from: { name: 'Me', address: 'me@x.y' }, to: [], date: Date.now(), unread: false, starred: false, list: false, count: 1, snippet: 'Mail G.', size: 1, messageId: id, key: id }]) : v === 'drafts' ? Promise.resolve([]) : __list0.call(__B, v)); return ${DEMO_IN}.then(() => __until(() => __toast() === 'maybe not sent. check Sent. C resume.')).then(() => { const k = /^<dude\\.draft\\.(\\w+)\\./.exec(localStorage.getItem('smoke:gdraft'))[1]; return __until(() => __dels.includes(k), 1000).catch(() => { throw new Error('Mail G copies left in Drafts: deleted ' + __dels + ', not ' + k); }); })`,
+    `window.__dels = []; __B.deleteDraft = async (u, k) => { __dels.push(k); }; window.__list0 = __B.list; const id = localStorage.getItem('smoke:sent'); __B.list = (v) => (v === 'sent' ? Promise.resolve([{ id: 'sent:1', folder: 'sent', subject: 'Mail G', from: { name: 'Me', address: 'me@x.y' }, to: [], date: Date.now(), unread: false, starred: false, list: false, count: 1, snippet: 'Mail G.', size: 1, messageId: id, key: id }]) : v === 'drafts' ? Promise.resolve([]) : __list0.call(__B, v)); return ${DEMO_IN}.then(() => __until(() => __toast() === 'maybe not sent. check Sent. C resume. Shift C new.')).then(() => { const k = /^<dude\\.draft\\.(\\w+)\\./.exec(localStorage.getItem('smoke:gdraft'))[1]; return __until(() => __dels.includes(k), 1000).catch(() => { throw new Error('Mail G copies left in Drafts: deleted ' + __dels + ', not ' + k); }); })`,
     undefined,
     0,
   ],
@@ -3686,7 +3739,7 @@ const STEPS: [string, string, string?, number?][] = [
   ],
   [
     'sign out cut back',
-    `__B.accounts = __acc; __B.send = __send1; __said.length = 0; return Promise.resolve(__press('sign-out')).then(() => ${DEMO_IN}).then(() => __until(() => __said.some((n) => n.textContent === 'not sent: failed after you signed out. C resume.'))).then(() => { __sayObs.disconnect(); __key('c'); const v = __val('[data-c="text"]') || ''; __key('D', { ctrlKey: true, shiftKey: true }); if (!v.startsWith('Mail H.')) throw new Error('C gave: ' + v); })`,
+    `__B.accounts = __acc; __B.send = __send1; __said.length = 0; return Promise.resolve(__press('sign-out')).then(() => ${DEMO_IN}).then(() => __until(() => __said.some((n) => n.textContent === 'not sent: failed after you signed out. C resume. Shift C new.'))).then(() => { __sayObs.disconnect(); __key('c'); const v = __val('[data-c="text"]') || ''; __key('D', { ctrlKey: true, shiftKey: true }); if (!v.startsWith('Mail H.')) throw new Error('C gave: ' + v); })`,
     '.row',
     0,
   ],
@@ -3749,7 +3802,7 @@ const STEPS: [string, string, string?, number?][] = [
   ],
   [
     'scheduled back',
-    `__B.accounts = __acc; localStorage.setItem('dude:scheduled', JSON.stringify([{ at: Date.now() + 864e5, msg: { to: 'maya.lindqvist@example.edu', subject: 'Mail O', text: 'Mail O.' } }])); return Promise.resolve(__press('sign-out')).then(() => ${DEMO_IN}).then(() => __until(() => __S.account?.email === __me && !!document.querySelector('.row'))).then(() => __until(() => __toast() === 'old scheduled mail not sent. kept as draft. C resume.')).then(() => { __press('go-to-scheduled'); return __until(() => __S.view === 'scheduled' && !__S.loading && !!document.querySelector('.row')); }).then(() => { const rows = [...document.querySelectorAll('.row')].map((r) => r.textContent); if (!rows.some((r) => r.includes('Mail S')) || rows.some((r) => r.includes('Mail O'))) throw new Error('scheduled: ' + rows.map((r) => r.slice(0, 40))); const now = Date.now; Date.now = () => now() + 3 * 864e5; return __sendDue().finally(() => { Date.now = now; }); }).then(() => { __B.send = __send; if (!__sent.includes(__me + ' Mail S') || __sent.some((x) => !x.startsWith(__me + ' ') || x.endsWith(' Mail O'))) throw new Error('sent: ' + __sent); document.activeElement?.blur(); __key('c'); const v = __val('[data-c="text"]') || ''; __key('D', { ctrlKey: true, shiftKey: true }); if (!v.startsWith('Mail O.')) throw new Error('C gave: ' + v); __key('g'); __key('i'); })`,
+    `__B.accounts = __acc; localStorage.setItem('dude:scheduled', JSON.stringify([{ at: Date.now() + 864e5, msg: { to: 'maya.lindqvist@example.edu', subject: 'Mail O', text: 'Mail O.' } }])); return Promise.resolve(__press('sign-out')).then(() => ${DEMO_IN}).then(() => __until(() => __S.account?.email === __me && !!document.querySelector('.row'))).then(() => __until(() => __toast() === 'old scheduled mail not sent. kept as draft. C resume. Shift C new.')).then(() => { __press('go-to-scheduled'); return __until(() => __S.view === 'scheduled' && !__S.loading && !!document.querySelector('.row')); }).then(() => { const rows = [...document.querySelectorAll('.row')].map((r) => r.textContent); if (!rows.some((r) => r.includes('Mail S')) || rows.some((r) => r.includes('Mail O'))) throw new Error('scheduled: ' + rows.map((r) => r.slice(0, 40))); const now = Date.now; Date.now = () => now() + 3 * 864e5; return __sendDue().finally(() => { Date.now = now; }); }).then(() => { __B.send = __send; if (!__sent.includes(__me + ' Mail S') || __sent.some((x) => !x.startsWith(__me + ' ') || x.endsWith(' Mail O'))) throw new Error('sent: ' + __sent); document.activeElement?.blur(); __key('c'); const v = __val('[data-c="text"]') || ''; __key('D', { ctrlKey: true, shiftKey: true }); if (!v.startsWith('Mail O.')) throw new Error('C gave: ' + v); __key('g'); __key('i'); })`,
     undefined,
     0,
   ],
@@ -3797,7 +3850,7 @@ const STEPS: [string, string, string?, number?][] = [
   ['sched cut gone', 'location.reload()', undefined, 0],
   [
     'sched cut back',
-    `return ${DEMO_IN}.then(() => __until(() => __toast() === 'maybe not sent. check Sent. C resume.')).then(() => { __key('c'); const v = __val('[data-c="text"]') || ''; __key('D', { ctrlKey: true, shiftKey: true }); if (!v.startsWith('Mail T.')) throw new Error('C gave: ' + v); })`,
+    `return ${DEMO_IN}.then(() => __until(() => __toast() === 'maybe not sent. check Sent. C resume. Shift C new.')).then(() => { __key('c'); const v = __val('[data-c="text"]') || ''; __key('D', { ctrlKey: true, shiftKey: true }); if (!v.startsWith('Mail T.')) throw new Error('C gave: ' + v); })`,
     '.row',
     0,
   ],
@@ -3812,7 +3865,7 @@ const STEPS: [string, string, string?, number?][] = [
   ['crash wait gone', 'location.reload()', undefined, 0],
   [
     'crash wait back',
-    `return ${DEMO_IN}.then(() => __until(() => __toast() === 'maybe not sent. check Sent. C resume.')).then(() => { __key('c'); const v = __val('[data-c="text"]') || ''; __key('D', { ctrlKey: true, shiftKey: true }); if (!v.startsWith('Mail X.')) throw new Error('C gave: ' + v); })`,
+    `return ${DEMO_IN}.then(() => __until(() => __toast() === 'maybe not sent. check Sent. C resume. Shift C new.')).then(() => { __key('c'); const v = __val('[data-c="text"]') || ''; __key('D', { ctrlKey: true, shiftKey: true }); if (!v.startsWith('Mail X.')) throw new Error('C gave: ' + v); })`,
     '.row',
     0,
   ],
@@ -3828,21 +3881,21 @@ const STEPS: [string, string, string?, number?][] = [
   ['old sched gone', 'location.reload()', undefined, 0],
   [
     'old sched back',
-    `window.__saved = []; __B.saveDraft = async (m) => (__saved.push(m.subject), { uid: 700 + __saved.length }); __B.deleteDraft = async () => {}; return ${DEMO_IN}.then(() => __until(() => __toast() === 'old scheduled mail not sent. kept as draft. C resume.')).then(() => new Promise((r) => setTimeout(r, 50))).then(() => { if (__saved.length) throw new Error('saved: ' + __saved); })`,
+    `window.__saved = []; __B.saveDraft = async (m) => (__saved.push(m.subject), { uid: 700 + __saved.length }); __B.deleteDraft = async () => {}; return ${DEMO_IN}.then(() => __until(() => __toast() === 'old scheduled mail not sent. kept as draft. C resume. Shift C new.')).then(() => new Promise((r) => setTimeout(r, 50))).then(() => { if (__saved.length) throw new Error('saved: ' + __saved); })`,
     undefined,
     0,
   ],
   ['old sched again', 'location.reload()', undefined, 0],
   [
     'old sched still',
-    `window.__saved = []; __B.saveDraft = async (m) => (__saved.push(m.subject), { uid: 700 + __saved.length }); __B.deleteDraft = async () => {}; return ${DEMO_IN}.then(() => __until(() => __toast() === 'old scheduled mail not sent. kept as draft. C resume.')).then(() => new Promise((r) => setTimeout(r, 50))).then(() => { if (__saved.length) throw new Error('saved after another restart: ' + __saved); window.__tried = 0; __B.saveDraft = () => (__tried++, Promise.reject(new Error('offline'))); document.activeElement?.blur(); __key('c'); const v = __val('[data-c="text"]') || ''; document.activeElement?.blur(); __key('Escape'); if (!v.startsWith('Mail U.')) throw new Error('C gave: ' + v); return __until(() => __tried > 0); }).then(() => new Promise((r) => setTimeout(r)))`,
+    `window.__saved = []; __B.saveDraft = async (m) => (__saved.push(m.subject), { uid: 700 + __saved.length }); __B.deleteDraft = async () => {}; return ${DEMO_IN}.then(() => __until(() => __toast() === 'old scheduled mail not sent. kept as draft. C resume. Shift C new.')).then(() => new Promise((r) => setTimeout(r, 50))).then(() => { if (__saved.length) throw new Error('saved after another restart: ' + __saved); window.__tried = 0; __B.saveDraft = () => (__tried++, Promise.reject(new Error('offline'))); document.activeElement?.blur(); __key('c'); const v = __val('[data-c="text"]') || ''; document.activeElement?.blur(); __key('Escape'); if (!v.startsWith('Mail U.')) throw new Error('C gave: ' + v); return __until(() => __tried > 0); }).then(() => new Promise((r) => setTimeout(r)))`,
     undefined,
     0,
   ],
   ['old sched resumed', 'location.reload()', undefined, 0],
   [
     'old sched mine',
-    `window.__saved = []; __B.saveDraft = async (m) => (__saved.push(m.subject), { uid: 700 + __saved.length }); __B.deleteDraft = async () => {}; return ${DEMO_IN}.then(() => __until(() => __toast() === 'draft kept. C resume.' && __saved.includes('Mail U'))).then(() => { document.activeElement?.blur(); __key('c'); const v = __val('[data-c="text"]') || ''; ${AWAY_0}; if (!v.startsWith('Mail U.')) throw new Error('C gave: ' + v); })`,
+    `window.__saved = []; __B.saveDraft = async (m) => (__saved.push(m.subject), { uid: 700 + __saved.length }); __B.deleteDraft = async () => {}; return ${DEMO_IN}.then(() => __until(() => __toast() === 'draft kept. C resume. Shift C new.' && __saved.includes('Mail U'))).then(() => { document.activeElement?.blur(); __key('c'); const v = __val('[data-c="text"]') || ''; ${AWAY_0}; if (!v.startsWith('Mail U.')) throw new Error('C gave: ' + v); })`,
     '.row',
     0,
   ],
@@ -3856,7 +3909,7 @@ const STEPS: [string, string, string?, number?][] = [
   ],
   [
     'wire back lands',
-    `__held.find((x) => x.s === 'Mail Y').ok(); return __until(() => __toast() === 'sent.').then(() => { __held.find((x) => x.s === 'Mail Z').no(new Error('no network')); return __until(() => __toast() === 'not sent: no network. draft kept. C resume.'); }).then(() => { __sayObs.disconnect(); __B.send = __send3; document.activeElement?.blur(); __key('c'); const v = __val('[data-c="text"]') || ''; __key('D', { ctrlKey: true, shiftKey: true }); if (!v.startsWith('Mail Z.')) throw new Error('C gave: ' + v); const left = localStorage.getItem('dude:outbox:' + __me); if (left) throw new Error('outbox: ' + left); })`,
+    `__held.find((x) => x.s === 'Mail Y').ok(); return __until(() => __toast() === 'sent.').then(() => { __held.find((x) => x.s === 'Mail Z').no(new Error('no network')); return __until(() => __toast() === 'not sent: no network. draft kept. C resume. Shift C new.'); }).then(() => { __sayObs.disconnect(); __B.send = __send3; document.activeElement?.blur(); __key('c'); const v = __val('[data-c="text"]') || ''; __key('D', { ctrlKey: true, shiftKey: true }); if (!v.startsWith('Mail Z.')) throw new Error('C gave: ' + v); const left = localStorage.getItem('dude:outbox:' + __me); if (left) throw new Error('outbox: ' + left); })`,
     '.row',
     0,
   ],
@@ -3870,7 +3923,7 @@ const STEPS: [string, string, string?, number?][] = [
   ['dup gone', 'location.reload()', undefined, 0],
   [
     'dup back',
-    `window.__saves = 0; window.__dd = () => JSON.parse(localStorage.getItem('smoke:drafts') || '{}'); __B.saveDraft = async (m) => { __saves++; const d = __dd(), u = Math.max(800, ...Object.keys(d).map(Number)) + 1; d[u] = { subject: m.subject, messageId: m.messageId }; if (m.replaceUid) delete d[m.replaceUid]; localStorage.setItem('smoke:drafts', JSON.stringify(d)); return { uid: u }; }; __B.deleteDraft = async (u, k) => { const d = __dd(); for (const x of Object.keys(d)) if (+x === u || (k && d[x].messageId.includes('.' + k + '.'))) delete d[x]; localStorage.setItem('smoke:drafts', JSON.stringify(d)); }; window.__list1 = __B.list; __B.list = (v) => (v === 'drafts' ? Promise.resolve(Object.entries(__dd()).map(([u, m]) => ({ id: 'dr' + u, uid: +u, uids: [+u], folder: 'drafts', subject: m.subject, messageId: m.messageId, key: m.messageId, from: { name: 'Me', address: 'me@x.y' }, to: [], snippet: '', date: Date.now(), unread: false, count: 1 }))) : __list1.call(__B, v)); return ${DEMO_IN}.then(() => __until(() => __toast() === 'draft kept. C resume.' && __saves > 0)).then(() => new Promise((r) => setTimeout(r, 50))).then(() => { const d = Object.entries(__dd()); if (d.length !== 1) throw new Error('copies in Drafts: ' + d.map(([u, m]) => u + ' ' + m.subject)); document.activeElement?.blur(); __key('c'); const v = __val('[data-c="text"]') || ''; ${AWAY_0}; if (!v.startsWith('Mail D.')) throw new Error('C gave: ' + v); })`,
+    `window.__saves = 0; window.__dd = () => JSON.parse(localStorage.getItem('smoke:drafts') || '{}'); __B.saveDraft = async (m) => { __saves++; const d = __dd(), u = Math.max(800, ...Object.keys(d).map(Number)) + 1; d[u] = { subject: m.subject, messageId: m.messageId }; if (m.replaceUid) delete d[m.replaceUid]; localStorage.setItem('smoke:drafts', JSON.stringify(d)); return { uid: u }; }; __B.deleteDraft = async (u, k) => { const d = __dd(); for (const x of Object.keys(d)) if (+x === u || (k && d[x].messageId.includes('.' + k + '.'))) delete d[x]; localStorage.setItem('smoke:drafts', JSON.stringify(d)); }; window.__list1 = __B.list; __B.list = (v) => (v === 'drafts' ? Promise.resolve(Object.entries(__dd()).map(([u, m]) => ({ id: 'dr' + u, uid: +u, uids: [+u], folder: 'drafts', subject: m.subject, messageId: m.messageId, key: m.messageId, from: { name: 'Me', address: 'me@x.y' }, to: [], snippet: '', date: Date.now(), unread: false, count: 1 }))) : __list1.call(__B, v)); return ${DEMO_IN}.then(() => __until(() => __toast() === 'draft kept. C resume. Shift C new.' && __saves > 0)).then(() => new Promise((r) => setTimeout(r, 50))).then(() => { const d = Object.entries(__dd()); if (d.length !== 1) throw new Error('copies in Drafts: ' + d.map(([u, m]) => u + ' ' + m.subject)); document.activeElement?.blur(); __key('c'); const v = __val('[data-c="text"]') || ''; ${AWAY_0}; if (!v.startsWith('Mail D.')) throw new Error('C gave: ' + v); })`,
     '.row',
     0,
   ],
@@ -3885,7 +3938,7 @@ const STEPS: [string, string, string?, number?][] = [
   ['nosave gone', 'location.reload()', undefined, 0],
   [
     'nosave back',
-    `const before = Object.values(JSON.parse(localStorage.getItem('smoke:drafts') || '{}')).map((m) => m.text.split('\\n')[0]); if (before.join() !== 'Mail G.') throw new Error('Drafts at the quit: ' + before); window.__saves = 0; window.__dd = () => JSON.parse(localStorage.getItem('smoke:drafts') || '{}'); __B.saveDraft = async (m) => { __saves++; const d = __dd(), u = Math.max(800, ...Object.keys(d).map(Number)) + 1; d[u] = { subject: m.subject, messageId: m.messageId, text: m.text }; if (m.replaceUid) delete d[m.replaceUid]; localStorage.setItem('smoke:drafts', JSON.stringify(d)); return { uid: u }; }; __B.deleteDraft = async (u, k) => { const d = __dd(); for (const x of Object.keys(d)) if (+x === u || (k && d[x].messageId.includes('.' + k + '.'))) delete d[x]; localStorage.setItem('smoke:drafts', JSON.stringify(d)); }; window.__list1 = __B.list; __B.list = (v) => (v === 'drafts' ? Promise.resolve(Object.entries(__dd()).map(([u, m]) => ({ id: 'dr' + u, uid: +u, uids: [+u], mids: [m.messageId], folder: 'drafts', subject: m.subject, messageId: m.messageId, key: m.messageId, from: { name: 'Me', address: 'me@x.y' }, to: [], snippet: '', date: Date.now(), unread: false, count: 1 }))) : __list1.call(__B, v)); return ${DEMO_IN}.then(() => __until(() => __toast() === 'draft kept. C resume.' && __saves > 0)).then(() => new Promise((r) => setTimeout(r, 50))).then(() => { const t = Object.values(__dd()).map((m) => m.text.split('\\n')[0]); if (t.join() !== 'Mail G. More words.') throw new Error('Drafts after the start: ' + t); document.activeElement?.blur(); __key('c'); const v = __val('[data-c="text"]') || ''; ${AWAY_0}; if (!v.startsWith('Mail G. More words.')) throw new Error('C gave: ' + v); })`,
+    `const before = Object.values(JSON.parse(localStorage.getItem('smoke:drafts') || '{}')).map((m) => m.text.split('\\n')[0]); if (before.join() !== 'Mail G.') throw new Error('Drafts at the quit: ' + before); window.__saves = 0; window.__dd = () => JSON.parse(localStorage.getItem('smoke:drafts') || '{}'); __B.saveDraft = async (m) => { __saves++; const d = __dd(), u = Math.max(800, ...Object.keys(d).map(Number)) + 1; d[u] = { subject: m.subject, messageId: m.messageId, text: m.text }; if (m.replaceUid) delete d[m.replaceUid]; localStorage.setItem('smoke:drafts', JSON.stringify(d)); return { uid: u }; }; __B.deleteDraft = async (u, k) => { const d = __dd(); for (const x of Object.keys(d)) if (+x === u || (k && d[x].messageId.includes('.' + k + '.'))) delete d[x]; localStorage.setItem('smoke:drafts', JSON.stringify(d)); }; window.__list1 = __B.list; __B.list = (v) => (v === 'drafts' ? Promise.resolve(Object.entries(__dd()).map(([u, m]) => ({ id: 'dr' + u, uid: +u, uids: [+u], mids: [m.messageId], folder: 'drafts', subject: m.subject, messageId: m.messageId, key: m.messageId, from: { name: 'Me', address: 'me@x.y' }, to: [], snippet: '', date: Date.now(), unread: false, count: 1 }))) : __list1.call(__B, v)); return ${DEMO_IN}.then(() => __until(() => __toast() === 'draft kept. C resume. Shift C new.' && __saves > 0)).then(() => new Promise((r) => setTimeout(r, 50))).then(() => { const t = Object.values(__dd()).map((m) => m.text.split('\\n')[0]); if (t.join() !== 'Mail G. More words.') throw new Error('Drafts after the start: ' + t); document.activeElement?.blur(); __key('c'); const v = __val('[data-c="text"]') || ''; ${AWAY_0}; if (!v.startsWith('Mail G. More words.')) throw new Error('C gave: ' + v); })`,
     '.row',
     0,
   ],
@@ -3900,7 +3953,7 @@ const STEPS: [string, string, string?, number?][] = [
   ['flight gone', 'location.reload()', undefined, 0],
   [
     'flight back',
-    `const before = Object.values(JSON.parse(localStorage.getItem('smoke:drafts') || '{}')).map((m) => m.text.split('\\n')[0]); if (before.join() !== 'Mail H. On its way.') throw new Error('Drafts at the quit: ' + before); window.__saves = 0; window.__dd = () => JSON.parse(localStorage.getItem('smoke:drafts') || '{}'); __B.saveDraft = async (m) => { __saves++; const d = __dd(), u = Math.max(800, ...Object.keys(d).map(Number)) + 1; d[u] = { subject: m.subject, messageId: m.messageId, text: m.text }; if (m.replaceUid) delete d[m.replaceUid]; localStorage.setItem('smoke:drafts', JSON.stringify(d)); return { uid: u }; }; __B.deleteDraft = async (u, k) => { const d = __dd(); for (const x of Object.keys(d)) if (+x === u || (k && d[x].messageId.includes('.' + k + '.'))) delete d[x]; localStorage.setItem('smoke:drafts', JSON.stringify(d)); }; window.__list1 = __B.list; __B.list = (v) => (v === 'drafts' ? Promise.resolve(Object.entries(__dd()).map(([u, m]) => ({ id: 'dr' + u, uid: +u, uids: [+u], mids: [m.messageId], folder: 'drafts', subject: m.subject, messageId: m.messageId, key: m.messageId, from: { name: 'Me', address: 'me@x.y' }, to: [], snippet: '', date: Date.now(), unread: false, count: 1 }))) : __list1.call(__B, v)); return ${DEMO_IN}.then(() => __until(() => __toast() === 'draft kept. C resume.' && __saves > 0)).then(() => new Promise((r) => setTimeout(r, 50))).then(() => { const t = Object.values(__dd()).map((m) => m.text.split('\\n')[0]); if (t.join() !== 'Mail H. On its way.') throw new Error('Drafts after the start: ' + t); document.activeElement?.blur(); __key('c'); const v = __val('[data-c="text"]') || ''; ${AWAY_0}; if (!v.startsWith('Mail H. On its way.')) throw new Error('C gave: ' + v); })`,
+    `const before = Object.values(JSON.parse(localStorage.getItem('smoke:drafts') || '{}')).map((m) => m.text.split('\\n')[0]); if (before.join() !== 'Mail H. On its way.') throw new Error('Drafts at the quit: ' + before); window.__saves = 0; window.__dd = () => JSON.parse(localStorage.getItem('smoke:drafts') || '{}'); __B.saveDraft = async (m) => { __saves++; const d = __dd(), u = Math.max(800, ...Object.keys(d).map(Number)) + 1; d[u] = { subject: m.subject, messageId: m.messageId, text: m.text }; if (m.replaceUid) delete d[m.replaceUid]; localStorage.setItem('smoke:drafts', JSON.stringify(d)); return { uid: u }; }; __B.deleteDraft = async (u, k) => { const d = __dd(); for (const x of Object.keys(d)) if (+x === u || (k && d[x].messageId.includes('.' + k + '.'))) delete d[x]; localStorage.setItem('smoke:drafts', JSON.stringify(d)); }; window.__list1 = __B.list; __B.list = (v) => (v === 'drafts' ? Promise.resolve(Object.entries(__dd()).map(([u, m]) => ({ id: 'dr' + u, uid: +u, uids: [+u], mids: [m.messageId], folder: 'drafts', subject: m.subject, messageId: m.messageId, key: m.messageId, from: { name: 'Me', address: 'me@x.y' }, to: [], snippet: '', date: Date.now(), unread: false, count: 1 }))) : __list1.call(__B, v)); return ${DEMO_IN}.then(() => __until(() => __toast() === 'draft kept. C resume. Shift C new.' && __saves > 0)).then(() => new Promise((r) => setTimeout(r, 50))).then(() => { const t = Object.values(__dd()).map((m) => m.text.split('\\n')[0]); if (t.join() !== 'Mail H. On its way.') throw new Error('Drafts after the start: ' + t); document.activeElement?.blur(); __key('c'); const v = __val('[data-c="text"]') || ''; ${AWAY_0}; if (!v.startsWith('Mail H. On its way.')) throw new Error('C gave: ' + v); })`,
     '.row',
     0,
   ],
@@ -3915,7 +3968,7 @@ const STEPS: [string, string, string?, number?][] = [
   ['flight2 gone', 'location.reload()', undefined, 0],
   [
     'flight2 back',
-    `const before = Object.values(JSON.parse(localStorage.getItem('smoke:drafts') || '{}')).map((m) => m.text.split('\\n')[0]); if (before.join() !== 'Mail J.,Mail J. On its way.') throw new Error('Drafts at the quit: ' + before); window.__saves = 0; window.__dd = () => JSON.parse(localStorage.getItem('smoke:drafts') || '{}'); __B.saveDraft = async (m) => { __saves++; const d = __dd(), u = Math.max(800, ...Object.keys(d).map(Number)) + 1; d[u] = { subject: m.subject, messageId: m.messageId, text: m.text }; if (m.replaceUid) delete d[m.replaceUid]; localStorage.setItem('smoke:drafts', JSON.stringify(d)); return { uid: u }; }; __B.deleteDraft = async (u, k) => { const d = __dd(); for (const x of Object.keys(d)) if (+x === u || (k && d[x].messageId.includes('.' + k + '.'))) delete d[x]; localStorage.setItem('smoke:drafts', JSON.stringify(d)); }; window.__list1 = __B.list; __B.list = (v) => (v === 'drafts' ? Promise.resolve(Object.entries(__dd()).map(([u, m]) => ({ id: 'dr' + u, uid: +u, uids: [+u], mids: [m.messageId], folder: 'drafts', subject: m.subject, messageId: m.messageId, key: m.messageId, from: { name: 'Me', address: 'me@x.y' }, to: [], snippet: '', date: Date.now(), unread: false, count: 1 }))) : __list1.call(__B, v)); return ${DEMO_IN}.then(() => __until(() => __toast() === 'draft kept. C resume.' && __saves > 0)).then(() => new Promise((r) => setTimeout(r, 50))).then(() => { const t = Object.values(__dd()).map((m) => m.text.split('\\n')[0]); if (t.join() !== 'Mail J. On its way.') throw new Error('Drafts after the start: ' + t); document.activeElement?.blur(); __key('c'); const v = __val('[data-c="text"]') || ''; ${AWAY_0}; if (!v.startsWith('Mail J. On its way.')) throw new Error('C gave: ' + v); })`,
+    `const before = Object.values(JSON.parse(localStorage.getItem('smoke:drafts') || '{}')).map((m) => m.text.split('\\n')[0]); if (before.join() !== 'Mail J.,Mail J. On its way.') throw new Error('Drafts at the quit: ' + before); window.__saves = 0; window.__dd = () => JSON.parse(localStorage.getItem('smoke:drafts') || '{}'); __B.saveDraft = async (m) => { __saves++; const d = __dd(), u = Math.max(800, ...Object.keys(d).map(Number)) + 1; d[u] = { subject: m.subject, messageId: m.messageId, text: m.text }; if (m.replaceUid) delete d[m.replaceUid]; localStorage.setItem('smoke:drafts', JSON.stringify(d)); return { uid: u }; }; __B.deleteDraft = async (u, k) => { const d = __dd(); for (const x of Object.keys(d)) if (+x === u || (k && d[x].messageId.includes('.' + k + '.'))) delete d[x]; localStorage.setItem('smoke:drafts', JSON.stringify(d)); }; window.__list1 = __B.list; __B.list = (v) => (v === 'drafts' ? Promise.resolve(Object.entries(__dd()).map(([u, m]) => ({ id: 'dr' + u, uid: +u, uids: [+u], mids: [m.messageId], folder: 'drafts', subject: m.subject, messageId: m.messageId, key: m.messageId, from: { name: 'Me', address: 'me@x.y' }, to: [], snippet: '', date: Date.now(), unread: false, count: 1 }))) : __list1.call(__B, v)); return ${DEMO_IN}.then(() => __until(() => __toast() === 'draft kept. C resume. Shift C new.' && __saves > 0)).then(() => new Promise((r) => setTimeout(r, 50))).then(() => { const t = Object.values(__dd()).map((m) => m.text.split('\\n')[0]); if (t.join() !== 'Mail J. On its way.') throw new Error('Drafts after the start: ' + t); document.activeElement?.blur(); __key('c'); const v = __val('[data-c="text"]') || ''; ${AWAY_0}; if (!v.startsWith('Mail J. On its way.')) throw new Error('C gave: ' + v); })`,
     '.row',
     0,
   ],
@@ -3930,7 +3983,7 @@ const STEPS: [string, string, string?, number?][] = [
   ['theirs gone', 'location.reload()', undefined, 0],
   [
     'theirs back',
-    `const d = JSON.parse(localStorage.getItem('smoke:drafts')), [u] = Object.keys(d); d[+u + 1] = { ...d[u], text: 'Phone words.' }; delete d[u]; localStorage.setItem('smoke:drafts', JSON.stringify(d)); window.__saves = 0; window.__dd = () => JSON.parse(localStorage.getItem('smoke:drafts') || '{}'); __B.saveDraft = async (m) => { __saves++; const d = __dd(), u = Math.max(800, ...Object.keys(d).map(Number)) + 1; d[u] = { subject: m.subject, messageId: m.messageId, text: m.text }; if (m.replaceUid) delete d[m.replaceUid]; localStorage.setItem('smoke:drafts', JSON.stringify(d)); return { uid: u }; }; __B.deleteDraft = async (u, k) => { const d = __dd(); for (const x of Object.keys(d)) if (+x === u || (k && d[x].messageId.includes('.' + k + '.'))) delete d[x]; localStorage.setItem('smoke:drafts', JSON.stringify(d)); }; window.__list1 = __B.list; __B.list = (v) => (v === 'drafts' ? Promise.resolve(Object.entries(__dd()).map(([u, m]) => ({ id: 'dr' + u, uid: +u, uids: [+u], mids: [m.messageId], folder: 'drafts', subject: m.subject, messageId: m.messageId, key: m.messageId, from: { name: 'Me', address: 'me@x.y' }, to: [], snippet: '', date: Date.now(), unread: false, count: 1 }))) : __list1.call(__B, v)); return ${DEMO_IN}.then(() => __until(() => __toast() === 'changed elsewhere too. both copies kept. C resume.' && __saves > 0)).then(() => new Promise((r) => setTimeout(r, 50))).then(() => { const t = Object.values(__dd()).map((m) => m.text.split('\\n')[0]); if (t.length !== 2 || !t.includes('Phone words.')) throw new Error('Drafts: ' + t); document.activeElement?.blur(); __key('c'); const v = __val('[data-c="text"]') || ''; ${AWAY_0}; if (!v.startsWith('Mail E.')) throw new Error('C gave: ' + v); return __until(() => Object.keys(__dd()).length === 1); }).then(() => { const t = Object.values(__dd()).map((m) => m.text); if (t[0] !== 'Phone words.') throw new Error('Drafts after the throw away: ' + t); })`,
+    `const d = JSON.parse(localStorage.getItem('smoke:drafts')), [u] = Object.keys(d); d[+u + 1] = { ...d[u], text: 'Phone words.' }; delete d[u]; localStorage.setItem('smoke:drafts', JSON.stringify(d)); window.__saves = 0; window.__dd = () => JSON.parse(localStorage.getItem('smoke:drafts') || '{}'); __B.saveDraft = async (m) => { __saves++; const d = __dd(), u = Math.max(800, ...Object.keys(d).map(Number)) + 1; d[u] = { subject: m.subject, messageId: m.messageId, text: m.text }; if (m.replaceUid) delete d[m.replaceUid]; localStorage.setItem('smoke:drafts', JSON.stringify(d)); return { uid: u }; }; __B.deleteDraft = async (u, k) => { const d = __dd(); for (const x of Object.keys(d)) if (+x === u || (k && d[x].messageId.includes('.' + k + '.'))) delete d[x]; localStorage.setItem('smoke:drafts', JSON.stringify(d)); }; window.__list1 = __B.list; __B.list = (v) => (v === 'drafts' ? Promise.resolve(Object.entries(__dd()).map(([u, m]) => ({ id: 'dr' + u, uid: +u, uids: [+u], mids: [m.messageId], folder: 'drafts', subject: m.subject, messageId: m.messageId, key: m.messageId, from: { name: 'Me', address: 'me@x.y' }, to: [], snippet: '', date: Date.now(), unread: false, count: 1 }))) : __list1.call(__B, v)); return ${DEMO_IN}.then(() => __until(() => __toast() === 'changed elsewhere too. both copies kept. C resume. Shift C new.' && __saves > 0)).then(() => new Promise((r) => setTimeout(r, 50))).then(() => { const t = Object.values(__dd()).map((m) => m.text.split('\\n')[0]); if (t.length !== 2 || !t.includes('Phone words.')) throw new Error('Drafts: ' + t); document.activeElement?.blur(); __key('c'); const v = __val('[data-c="text"]') || ''; ${AWAY_0}; if (!v.startsWith('Mail E.')) throw new Error('C gave: ' + v); return __until(() => Object.keys(__dd()).length === 1); }).then(() => { const t = Object.values(__dd()).map((m) => m.text); if (t[0] !== 'Phone words.') throw new Error('Drafts after the throw away: ' + t); })`,
     '.row',
     0,
   ],
@@ -3946,7 +3999,7 @@ const STEPS: [string, string, string?, number?][] = [
   ['full sched gone', 'location.reload()', undefined, 0],
   [
     'full sched back',
-    `return ${DEMO_IN}.then(() => __until(() => __toast() === 'maybe not sent. check Sent. C resume.')).then(() => { document.activeElement?.blur(); __key('c'); const v = __val('[data-c="text"]') || ''; __key('D', { ctrlKey: true, shiftKey: true }); if (!v.startsWith('Mail F.')) throw new Error('C gave: ' + v); })`,
+    `return ${DEMO_IN}.then(() => __until(() => __toast() === 'maybe not sent. check Sent. C resume. Shift C new.')).then(() => { document.activeElement?.blur(); __key('c'); const v = __val('[data-c="text"]') || ''; __key('D', { ctrlKey: true, shiftKey: true }); if (!v.startsWith('Mail F.')) throw new Error('C gave: ' + v); })`,
     '.row',
     0,
   ],
@@ -4027,7 +4080,7 @@ const STEPS: [string, string, string?, number?][] = [
   ['room gone', 'location.reload()', undefined, 0],
   [
     'room back',
-    `window.__fill = () => { let n = 0, k = ''; for (const size of [1 << 18, 1 << 12, 1 << 6]) { try { for (;;) { localStorage.setItem('smoke:fill' + n, 'x'.repeat(size)); k = 'smoke:fill' + n++; } } catch {} } let lo = localStorage.getItem(k).length, hi = lo + 256; while (lo < hi) { const m = (lo + hi + 1) >> 1; try { localStorage.setItem(k, 'x'.repeat(m)); lo = m; } catch { hi = m - 1; } } }; window.__unfill = () => { for (const k of Object.keys(localStorage)) if (k.startsWith('smoke:fill')) localStorage.removeItem(k); }; __unfill(); return ${DEMO_IN}.then(() => __until(() => / C resume\\.$/.test(__toast()))).then(() => { if (__toast() !== 'maybe not sent. check Sent. 2 kept. files not kept: big.txt. add again. C resume.') throw new Error('toast: ' + __toast()); document.activeElement?.blur(); __key('c'); const r = __val('[data-c="subject"]'); __key('D', { ctrlKey: true, shiftKey: true }); __key('c'); const t = __val('[data-c="text"]') || ''; __key('D', { ctrlKey: true, shiftKey: true }); if (r !== 'Mail R' || !t.startsWith('Mail S. yyy')) throw new Error('C gave: ' + r + ', then: ' + t.slice(0, 12)); })`,
+    `window.__fill = () => { let n = 0, k = ''; for (const size of [1 << 18, 1 << 12, 1 << 6]) { try { for (;;) { localStorage.setItem('smoke:fill' + n, 'x'.repeat(size)); k = 'smoke:fill' + n++; } } catch {} } let lo = localStorage.getItem(k).length, hi = lo + 256; while (lo < hi) { const m = (lo + hi + 1) >> 1; try { localStorage.setItem(k, 'x'.repeat(m)); lo = m; } catch { hi = m - 1; } } }; window.__unfill = () => { for (const k of Object.keys(localStorage)) if (k.startsWith('smoke:fill')) localStorage.removeItem(k); }; __unfill(); return ${DEMO_IN}.then(() => __until(() => / C resume\\. Shift C new\\.$/.test(__toast()))).then(() => { if (__toast() !== 'maybe not sent. check Sent. 2 kept. files not kept: big.txt. add again. C resume. Shift C new.') throw new Error('toast: ' + __toast()); document.activeElement?.blur(); __key('c'); const r = __val('[data-c="subject"]'); __key('D', { ctrlKey: true, shiftKey: true }); __key('c'); const t = __val('[data-c="text"]') || ''; __key('D', { ctrlKey: true, shiftKey: true }); if (r !== 'Mail R' || !t.startsWith('Mail S. yyy')) throw new Error('C gave: ' + r + ', then: ' + t.slice(0, 12)); })`,
     '.row',
     0,
   ],
@@ -4043,7 +4096,7 @@ const STEPS: [string, string, string?, number?][] = [
   ['told gone', 'location.reload()', undefined, 0],
   [
     'told back',
-    `window.__fill = () => { let n = 0, k = ''; for (const size of [1 << 18, 1 << 12, 1 << 6]) { try { for (;;) { localStorage.setItem('smoke:fill' + n, 'x'.repeat(size)); k = 'smoke:fill' + n++; } } catch {} } let lo = localStorage.getItem(k).length, hi = lo + 256; while (lo < hi) { const m = (lo + hi + 1) >> 1; try { localStorage.setItem(k, 'x'.repeat(m)); lo = m; } catch { hi = m - 1; } } }; window.__unfill = () => { for (const k of Object.keys(localStorage)) if (k.startsWith('smoke:fill')) localStorage.removeItem(k); }; __unfill(); return ${DEMO_IN}.then(() => __until(() => { const t = [...document.querySelectorAll('#toast > div')].map((d) => d.textContent); return t.includes('storage full at quit: “Mail T” not kept. check Drafts.') && t.includes('not sent: you quit before it went. C resume.'); })).then(() => { document.activeElement?.blur(); __key('c'); const v = __val('[data-c="subject"]'); __key('D', { ctrlKey: true, shiftKey: true }); if (v !== 'Mail U') throw new Error('C gave: ' + v); })`,
+    `window.__fill = () => { let n = 0, k = ''; for (const size of [1 << 18, 1 << 12, 1 << 6]) { try { for (;;) { localStorage.setItem('smoke:fill' + n, 'x'.repeat(size)); k = 'smoke:fill' + n++; } } catch {} } let lo = localStorage.getItem(k).length, hi = lo + 256; while (lo < hi) { const m = (lo + hi + 1) >> 1; try { localStorage.setItem(k, 'x'.repeat(m)); lo = m; } catch { hi = m - 1; } } }; window.__unfill = () => { for (const k of Object.keys(localStorage)) if (k.startsWith('smoke:fill')) localStorage.removeItem(k); }; __unfill(); return ${DEMO_IN}.then(() => __until(() => { const t = [...document.querySelectorAll('#toast > div')].map((d) => d.textContent); return t.includes('storage full at quit: “Mail T” not kept. check Drafts.') && t.includes('not sent: you quit before it went. C resume. Shift C new.'); })).then(() => { document.activeElement?.blur(); __key('c'); const v = __val('[data-c="subject"]'); __key('D', { ctrlKey: true, shiftKey: true }); if (v !== 'Mail U') throw new Error('C gave: ' + v); })`,
     '.row',
     0,
   ],
@@ -4064,7 +4117,7 @@ const STEPS: [string, string, string?, number?][] = [
   ['quoted gone', 'location.reload()', undefined, 0],
   [
     'quoted back',
-    `window.__fill = () => { let n = 0, k = ''; for (const size of [1 << 18, 1 << 12, 1 << 6]) { try { for (;;) { localStorage.setItem('smoke:fill' + n, 'x'.repeat(size)); k = 'smoke:fill' + n++; } } catch {} } let lo = localStorage.getItem(k).length, hi = lo + 256; while (lo < hi) { const m = (lo + hi + 1) >> 1; try { localStorage.setItem(k, 'x'.repeat(m)); lo = m; } catch { hi = m - 1; } } }; window.__unfill = () => { for (const k of Object.keys(localStorage)) if (k.startsWith('smoke:fill')) localStorage.removeItem(k); }; __unfill(); return ${DEMO_IN}.then(() => __until(() => __toast() === 'draft kept. C resume.')).then(() => { document.activeElement?.blur(); __key('c'); const v = __val('[data-c="text"]') || ''; __key('D', { ctrlKey: true, shiftKey: true }); if (!v.startsWith('Reply V.')) throw new Error('C gave: ' + v.slice(0, 20)); })`,
+    `window.__fill = () => { let n = 0, k = ''; for (const size of [1 << 18, 1 << 12, 1 << 6]) { try { for (;;) { localStorage.setItem('smoke:fill' + n, 'x'.repeat(size)); k = 'smoke:fill' + n++; } } catch {} } let lo = localStorage.getItem(k).length, hi = lo + 256; while (lo < hi) { const m = (lo + hi + 1) >> 1; try { localStorage.setItem(k, 'x'.repeat(m)); lo = m; } catch { hi = m - 1; } } }; window.__unfill = () => { for (const k of Object.keys(localStorage)) if (k.startsWith('smoke:fill')) localStorage.removeItem(k); }; __unfill(); return ${DEMO_IN}.then(() => __until(() => __toast() === 'draft kept. C resume. Shift C new.')).then(() => { document.activeElement?.blur(); __key('c'); const v = __val('[data-c="text"]') || ''; __key('D', { ctrlKey: true, shiftKey: true }); if (!v.startsWith('Reply V.')) throw new Error('C gave: ' + v.slice(0, 20)); })`,
     '.row',
     0,
   ],
@@ -4079,7 +4132,7 @@ const STEPS: [string, string, string?, number?][] = [
   ['files gone', 'location.reload()', undefined, 0],
   [
     'files back',
-    `window.__fill = () => { let n = 0, k = ''; for (const size of [1 << 18, 1 << 12, 1 << 6]) { try { for (;;) { localStorage.setItem('smoke:fill' + n, 'x'.repeat(size)); k = 'smoke:fill' + n++; } } catch {} } let lo = localStorage.getItem(k).length, hi = lo + 256; while (lo < hi) { const m = (lo + hi + 1) >> 1; try { localStorage.setItem(k, 'x'.repeat(m)); lo = m; } catch { hi = m - 1; } } }; window.__unfill = () => { for (const k of Object.keys(localStorage)) if (k.startsWith('smoke:fill')) localStorage.removeItem(k); }; __unfill(); window.__saves = 0; window.__dd = () => JSON.parse(localStorage.getItem('smoke:drafts') || '{}'); __B.saveDraft = async (m) => { __saves++; const d = __dd(), u = Math.max(800, ...Object.keys(d).map(Number)) + 1; d[u] = { subject: m.subject, messageId: m.messageId, text: m.text, files: (m.files || []).length }; if (m.replaceUid) delete d[m.replaceUid]; localStorage.setItem('smoke:drafts', JSON.stringify(d)); return { uid: u }; }; __B.deleteDraft = async (u, k) => { const d = __dd(); for (const x of Object.keys(d)) if (+x === u || (k && d[x].messageId.includes('.' + k + '.'))) delete d[x]; localStorage.setItem('smoke:drafts', JSON.stringify(d)); }; window.__list1 = __B.list; __B.list = (v) => (v === 'drafts' ? Promise.resolve(Object.entries(__dd()).map(([u, m]) => ({ id: 'dr' + u, uid: +u, uids: [+u], mids: [m.messageId], folder: 'drafts', subject: m.subject, messageId: m.messageId, key: m.messageId, from: { name: 'Me', address: 'me@x.y' }, to: [], snippet: '', date: Date.now(), unread: false, count: 1 }))) : __list1.call(__B, v)); return ${DEMO_IN}.then(() => __until(() => __toast() === 'draft kept. files not kept: big.txt. copy in Drafts has them. C resume.' && __saves > 0)).then(() => new Promise((r) => setTimeout(r, 50))).then(() => { const d = Object.values(__dd()).map((m) => m.text.split('\\n')[0] + ' ' + m.files).sort(); if (d.join() !== 'Mail K. 1,Mail K. More. 0') throw new Error('Drafts after the start: ' + d); document.activeElement?.blur(); __key('c'); const v = __val('[data-c="text"]') || ''; ${AWAY_0}; if (!v.startsWith('Mail K. More.')) throw new Error('C gave: ' + v); return __until(() => Object.keys(__dd()).length === 1); }).then(() => { const d = Object.values(__dd()); if (d[0].files !== 1) throw new Error('the copy with the file went'); })`,
+    `window.__fill = () => { let n = 0, k = ''; for (const size of [1 << 18, 1 << 12, 1 << 6]) { try { for (;;) { localStorage.setItem('smoke:fill' + n, 'x'.repeat(size)); k = 'smoke:fill' + n++; } } catch {} } let lo = localStorage.getItem(k).length, hi = lo + 256; while (lo < hi) { const m = (lo + hi + 1) >> 1; try { localStorage.setItem(k, 'x'.repeat(m)); lo = m; } catch { hi = m - 1; } } }; window.__unfill = () => { for (const k of Object.keys(localStorage)) if (k.startsWith('smoke:fill')) localStorage.removeItem(k); }; __unfill(); window.__saves = 0; window.__dd = () => JSON.parse(localStorage.getItem('smoke:drafts') || '{}'); __B.saveDraft = async (m) => { __saves++; const d = __dd(), u = Math.max(800, ...Object.keys(d).map(Number)) + 1; d[u] = { subject: m.subject, messageId: m.messageId, text: m.text, files: (m.files || []).length }; if (m.replaceUid) delete d[m.replaceUid]; localStorage.setItem('smoke:drafts', JSON.stringify(d)); return { uid: u }; }; __B.deleteDraft = async (u, k) => { const d = __dd(); for (const x of Object.keys(d)) if (+x === u || (k && d[x].messageId.includes('.' + k + '.'))) delete d[x]; localStorage.setItem('smoke:drafts', JSON.stringify(d)); }; window.__list1 = __B.list; __B.list = (v) => (v === 'drafts' ? Promise.resolve(Object.entries(__dd()).map(([u, m]) => ({ id: 'dr' + u, uid: +u, uids: [+u], mids: [m.messageId], folder: 'drafts', subject: m.subject, messageId: m.messageId, key: m.messageId, from: { name: 'Me', address: 'me@x.y' }, to: [], snippet: '', date: Date.now(), unread: false, count: 1 }))) : __list1.call(__B, v)); return ${DEMO_IN}.then(() => __until(() => __toast() === 'draft kept. files not kept: big.txt. copy in Drafts has them. C resume. Shift C new.' && __saves > 0)).then(() => new Promise((r) => setTimeout(r, 50))).then(() => { const d = Object.values(__dd()).map((m) => m.text.split('\\n')[0] + ' ' + m.files).sort(); if (d.join() !== 'Mail K. 1,Mail K. More. 0') throw new Error('Drafts after the start: ' + d); document.activeElement?.blur(); __key('c'); const v = __val('[data-c="text"]') || ''; ${AWAY_0}; if (!v.startsWith('Mail K. More.')) throw new Error('C gave: ' + v); return __until(() => Object.keys(__dd()).length === 1); }).then(() => { const d = Object.values(__dd()); if (d[0].files !== 1) throw new Error('the copy with the file went'); })`,
     '.row',
     0,
   ],
@@ -4100,7 +4153,7 @@ const STEPS: [string, string, string?, number?][] = [
   ],
   [
     'outbox due',
-    `document.activeElement?.blur(); __run('compose', { to: ['maya.lindqvist@example.edu'], subject: 'Mail Z', text: 'Mail Z.' }); return Promise.resolve(__run('send-later', { at: __day(1) + 'T08:00' })).then(() => { const warns = () => [...document.querySelectorAll('#toast > div')].map((d) => d.textContent).filter((x) => x === 'storage full: keep dude open till sent.').length, n = warns(), set = Storage.prototype.setItem, now = Date.now; Storage.prototype.setItem = function (k, v) { if (k.startsWith('dude:outbox:') && v.includes('Mail Z')) throw new DOMException('full', 'QuotaExceededError'); return set.call(this, k, v); }; Date.now = () => now() + 3 * 864e5; try { void __sendDue(); } finally { Date.now = now; Storage.prototype.setItem = set; } return __until(() => warns() === n + 1); }).then(() => { if (__ob() !== 'Mail W,Mail X') throw new Error('outbox: ' + __ob()); })`,
+    `document.activeElement?.blur(); __run('compose', { to: ['maya.lindqvist@example.edu'], subject: 'Mail Z', text: 'Mail Z.' }); return Promise.resolve(__run('send-later', { at: __day(1) + 'T08:00' })).then(() => { const warns = () => [...document.querySelectorAll('#toast > div')].filter((d) => d.textContent === 'storage full: keep dude open till sent.'), was = warns(), set = Storage.prototype.setItem, now = Date.now; Storage.prototype.setItem = function (k, v) { if (k.startsWith('dude:outbox:') && v.includes('Mail Z')) throw new DOMException('full', 'QuotaExceededError'); return set.call(this, k, v); }; Date.now = () => now() + 3 * 864e5; try { void __sendDue(); } finally { Date.now = now; Storage.prototype.setItem = set; } return __until(() => warns().some((d) => !was.includes(d))); }).then(() => { if (__ob() !== 'Mail W,Mail X') throw new Error('outbox: ' + __ob()); })`,
     undefined,
     0,
   ],
@@ -4121,7 +4174,7 @@ const STEPS: [string, string, string?, number?][] = [
   ['later gone', 'location.reload()', undefined, 0],
   [
     'later back',
-    `window.__fill = () => { let n = 0, k = ''; for (const size of [1 << 18, 1 << 12, 1 << 6]) { try { for (;;) { localStorage.setItem('smoke:fill' + n, 'x'.repeat(size)); k = 'smoke:fill' + n++; } } catch {} } let lo = localStorage.getItem(k).length, hi = lo + 256; while (lo < hi) { const m = (lo + hi + 1) >> 1; try { localStorage.setItem(k, 'x'.repeat(m)); lo = m; } catch { hi = m - 1; } } }; window.__unfill = () => { for (const k of Object.keys(localStorage)) if (k.startsWith('smoke:fill')) localStorage.removeItem(k); }; __unfill(); window.__saves = 0; window.__dd = () => JSON.parse(localStorage.getItem('smoke:drafts') || '{}'); __B.saveDraft = async (m) => { __saves++; const d = __dd(), u = Math.max(800, ...Object.keys(d).map(Number)) + 1; d[u] = { subject: m.subject, messageId: m.messageId, text: m.text, files: (m.files || []).length }; if (m.replaceUid) delete d[m.replaceUid]; localStorage.setItem('smoke:drafts', JSON.stringify(d)); return { uid: u }; }; __B.deleteDraft = async (u, k) => { const d = __dd(); for (const x of Object.keys(d)) if (+x === u || (k && d[x].messageId.includes('.' + k + '.'))) delete d[x]; localStorage.setItem('smoke:drafts', JSON.stringify(d)); }; window.__list1 = __B.list; __B.list = (v) => (v === 'drafts' ? Promise.resolve(Object.entries(__dd()).map(([u, m]) => ({ id: 'dr' + u, uid: +u, uids: [+u], mids: [m.messageId], folder: 'drafts', subject: m.subject, messageId: m.messageId, key: m.messageId, from: { name: 'Me', address: 'me@x.y' }, to: [], snippet: '', date: Date.now(), unread: false, count: 1 }))) : __list1.call(__B, v)); return ${DEMO_IN}.then(() => __until(() => / C resume\\.$/.test(__toast()) && __saves > 0)).then(() => new Promise((r) => setTimeout(r, 50))).then(() => { if (__toast() !== 'draft kept. files not kept: big.txt. add again. C resume.') throw new Error('toast: ' + __toast()); const d = Object.values(__dd()).map((m) => m.text.split('\\n')[0] + ' ' + m.files); if (d.join() !== 'Mail L. 0') throw new Error('Drafts after the start: ' + d); document.activeElement?.blur(); __key('c'); const v = __val('[data-c="text"]') || ''; ${AWAY_0}; if (!v.startsWith('Mail L.')) throw new Error('C gave: ' + v); })`,
+    `window.__fill = () => { let n = 0, k = ''; for (const size of [1 << 18, 1 << 12, 1 << 6]) { try { for (;;) { localStorage.setItem('smoke:fill' + n, 'x'.repeat(size)); k = 'smoke:fill' + n++; } } catch {} } let lo = localStorage.getItem(k).length, hi = lo + 256; while (lo < hi) { const m = (lo + hi + 1) >> 1; try { localStorage.setItem(k, 'x'.repeat(m)); lo = m; } catch { hi = m - 1; } } }; window.__unfill = () => { for (const k of Object.keys(localStorage)) if (k.startsWith('smoke:fill')) localStorage.removeItem(k); }; __unfill(); window.__saves = 0; window.__dd = () => JSON.parse(localStorage.getItem('smoke:drafts') || '{}'); __B.saveDraft = async (m) => { __saves++; const d = __dd(), u = Math.max(800, ...Object.keys(d).map(Number)) + 1; d[u] = { subject: m.subject, messageId: m.messageId, text: m.text, files: (m.files || []).length }; if (m.replaceUid) delete d[m.replaceUid]; localStorage.setItem('smoke:drafts', JSON.stringify(d)); return { uid: u }; }; __B.deleteDraft = async (u, k) => { const d = __dd(); for (const x of Object.keys(d)) if (+x === u || (k && d[x].messageId.includes('.' + k + '.'))) delete d[x]; localStorage.setItem('smoke:drafts', JSON.stringify(d)); }; window.__list1 = __B.list; __B.list = (v) => (v === 'drafts' ? Promise.resolve(Object.entries(__dd()).map(([u, m]) => ({ id: 'dr' + u, uid: +u, uids: [+u], mids: [m.messageId], folder: 'drafts', subject: m.subject, messageId: m.messageId, key: m.messageId, from: { name: 'Me', address: 'me@x.y' }, to: [], snippet: '', date: Date.now(), unread: false, count: 1 }))) : __list1.call(__B, v)); return ${DEMO_IN}.then(() => __until(() => / C resume\\. Shift C new\\.$/.test(__toast()) && __saves > 0)).then(() => new Promise((r) => setTimeout(r, 50))).then(() => { if (__toast() !== 'draft kept. files not kept: big.txt. add again. C resume. Shift C new.') throw new Error('toast: ' + __toast()); const d = Object.values(__dd()).map((m) => m.text.split('\\n')[0] + ' ' + m.files); if (d.join() !== 'Mail L. 0') throw new Error('Drafts after the start: ' + d); document.activeElement?.blur(); __key('c'); const v = __val('[data-c="text"]') || ''; ${AWAY_0}; if (!v.startsWith('Mail L.')) throw new Error('C gave: ' + v); })`,
     '.row',
     0,
   ],
@@ -4197,7 +4250,7 @@ const STEPS: [string, string, string?, number?][] = [
   ['copy quit gone', 'location.reload()', undefined, 0],
   [
     'copy quit back',
-    `window.__saves = 0; window.__dd = () => JSON.parse(localStorage.getItem('smoke:drafts') || '{}'); __B.saveDraft = async (m) => { __saves++; const d = __dd(), u = Math.max(800, ...Object.keys(d).map(Number)) + 1; d[u] = { subject: m.subject, messageId: m.messageId, text: m.text, files: (m.files || []).length }; if (m.replaceUid) delete d[m.replaceUid]; localStorage.setItem('smoke:drafts', JSON.stringify(d)); return { uid: u }; }; __B.deleteDraft = async (u, k) => { const d = __dd(); for (const x of Object.keys(d)) if (+x === u || (k && d[x].messageId.includes('.' + k + '.'))) delete d[x]; localStorage.setItem('smoke:drafts', JSON.stringify(d)); }; window.__list1 = __B.list; __B.list = (v) => (v === 'drafts' ? Promise.resolve(Object.entries(__dd()).map(([u, m]) => ({ id: 'dr' + u, uid: +u, uids: [+u], mids: [m.messageId], folder: 'drafts', subject: m.subject, messageId: m.messageId, key: m.messageId, from: { name: 'Me', address: 'me@x.y' }, to: [], snippet: '', date: Date.now(), unread: false, count: 1 }))) : __list1.call(__B, v)); return ${DEMO_IN}.then(() => __until(() => / C resume\\.$/.test(__toast()) && __saves > 0)).then(() => new Promise((r) => setTimeout(r, 50))).then(() => { if (__toast() !== 'draft kept. files not kept: plan.pdf. copy in Drafts has them. C resume.') throw new Error('toast: ' + __toast()); const d = Object.values(__dd()).map((m) => m.text.split('\\n')[0] + ' ' + m.files).sort(); if (d.join() !== 'Mail M. 1,Mail M. Edited. 0') throw new Error('Drafts after the start: ' + d); document.activeElement?.blur(); __key('c'); const v = __val('[data-c="text"]') || ''; ${AWAY_0}; if (!v.startsWith('Mail M. Edited.')) throw new Error('C gave: ' + v); return __until(() => Object.keys(__dd()).length === 1); }).then(() => { if (__dd()[990]?.files !== 1) throw new Error('the copy with the file went'); localStorage.removeItem('smoke:drafts'); })`,
+    `window.__saves = 0; window.__dd = () => JSON.parse(localStorage.getItem('smoke:drafts') || '{}'); __B.saveDraft = async (m) => { __saves++; const d = __dd(), u = Math.max(800, ...Object.keys(d).map(Number)) + 1; d[u] = { subject: m.subject, messageId: m.messageId, text: m.text, files: (m.files || []).length }; if (m.replaceUid) delete d[m.replaceUid]; localStorage.setItem('smoke:drafts', JSON.stringify(d)); return { uid: u }; }; __B.deleteDraft = async (u, k) => { const d = __dd(); for (const x of Object.keys(d)) if (+x === u || (k && d[x].messageId.includes('.' + k + '.'))) delete d[x]; localStorage.setItem('smoke:drafts', JSON.stringify(d)); }; window.__list1 = __B.list; __B.list = (v) => (v === 'drafts' ? Promise.resolve(Object.entries(__dd()).map(([u, m]) => ({ id: 'dr' + u, uid: +u, uids: [+u], mids: [m.messageId], folder: 'drafts', subject: m.subject, messageId: m.messageId, key: m.messageId, from: { name: 'Me', address: 'me@x.y' }, to: [], snippet: '', date: Date.now(), unread: false, count: 1 }))) : __list1.call(__B, v)); return ${DEMO_IN}.then(() => __until(() => / C resume\\. Shift C new\\.$/.test(__toast()) && __saves > 0)).then(() => new Promise((r) => setTimeout(r, 50))).then(() => { if (__toast() !== 'draft kept. files not kept: plan.pdf. copy in Drafts has them. C resume. Shift C new.') throw new Error('toast: ' + __toast()); const d = Object.values(__dd()).map((m) => m.text.split('\\n')[0] + ' ' + m.files).sort(); if (d.join() !== 'Mail M. 1,Mail M. Edited. 0') throw new Error('Drafts after the start: ' + d); document.activeElement?.blur(); __key('c'); const v = __val('[data-c="text"]') || ''; ${AWAY_0}; if (!v.startsWith('Mail M. Edited.')) throw new Error('C gave: ' + v); return __until(() => Object.keys(__dd()).length === 1); }).then(() => { if (__dd()[990]?.files !== 1) throw new Error('the copy with the file went'); localStorage.removeItem('smoke:drafts'); })`,
     '.row',
     0,
   ],
@@ -4211,7 +4264,7 @@ const STEPS: [string, string, string?, number?][] = [
   ['fwd quit gone', 'location.reload()', undefined, 0],
   [
     'fwd quit back',
-    `return ${DEMO_IN}.then(() => __until(() => / C resume\\.$/.test(__toast()))).then(() => { if (__toast() !== 'draft kept. files not kept: ridge.jpg, summit.jpg, route.gpx. add again. C resume.') throw new Error('toast: ' + __toast()); document.activeElement?.blur(); __key('c'); const v = __val('[data-c="subject"]'), n = __S.composer?.files?.length || 0; __key('D', { ctrlKey: true, shiftKey: true }); if (v !== 'Fwd: Photos from the hike' || n) throw new Error('C gave: ' + v + ' with ' + n + ' files'); })`,
+    `return ${DEMO_IN}.then(() => __until(() => / C resume\\. Shift C new\\.$/.test(__toast()))).then(() => { if (__toast() !== 'draft kept. files not kept: ridge.jpg, summit.jpg, route.gpx. add again. C resume. Shift C new.') throw new Error('toast: ' + __toast()); document.activeElement?.blur(); __key('c'); const v = __val('[data-c="subject"]'), n = __S.composer?.files?.length || 0; __key('D', { ctrlKey: true, shiftKey: true }); if (v !== 'Fwd: Photos from the hike' || n) throw new Error('C gave: ' + v + ' with ' + n + ' files'); })`,
     '.row',
     0,
   ],
@@ -4414,7 +4467,7 @@ const STEPS: [string, string, string?, number?][] = [
   ],
   [
     'z away back',
-    `document.activeElement?.blur(); __key('z'); if (__toast() !== 'undone. draft kept. C resume.') throw new Error('toast: ' + __toast()); return new Promise((r) => setTimeout(r, 1000)).then(() => { const d = [...__drafts.values()]; if (d.length !== 1 || !d[0].text.startsWith('Mail U. Edited.') || d[0].files?.length !== 1) throw new Error('Drafts: ' + ${IN_DRAFTS}); __key('c'); return __until(() => __val('[data-c="text"]')?.startsWith('Mail U. Edited.')); }).then(() => { if (__S.composer.files?.map((f) => f.name).join() !== 'plan.pdf') throw new Error('files: ' + __S.composer.files?.map((f) => f.name)); document.querySelector('[data-c="text"]').focus(); ${AWAY_0}; return __until(() => !__drafts.size); })`,
+    `document.activeElement?.blur(); __key('z'); if (__toast() !== 'undone. draft kept. C resume. Shift C new.') throw new Error('toast: ' + __toast()); return new Promise((r) => setTimeout(r, 1000)).then(() => { const d = [...__drafts.values()]; if (d.length !== 1 || !d[0].text.startsWith('Mail U. Edited.') || d[0].files?.length !== 1) throw new Error('Drafts: ' + ${IN_DRAFTS}); __key('c'); return __until(() => __val('[data-c="text"]')?.startsWith('Mail U. Edited.')); }).then(() => { if (__S.composer.files?.map((f) => f.name).join() !== 'plan.pdf') throw new Error('files: ' + __S.composer.files?.map((f) => f.name)); document.querySelector('[data-c="text"]').focus(); ${AWAY_0}; return __until(() => !__drafts.size); })`,
     '.row',
     0,
   ],

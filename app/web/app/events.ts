@@ -42,6 +42,7 @@ import {
   focusNow,
   leaveCompose,
   meAddr,
+  newMail,
   openWhen,
   resumeDraft,
   scheduleDraftSave,
@@ -573,6 +574,9 @@ function composerKey({ e, k, mod, tgt }: Key): boolean {
       discardComposer(); // an empty reply goes; a copy opened from Drafts and left as it was stays there
       return true;
     }
+    if (['0', '-', '=', '+'].includes(k)) {
+      return false; // the day beside the mail opens and moves, on the compose page too
+    }
   }
   if (!c || !(typing(tgt) || S.screen === 'compose')) {
     return false;
@@ -695,6 +699,7 @@ const CALENDAR_KEYS: Record<string, KeyFn> = {
   1: goMail,
   3: goBoard,
   c: () => startCompose('new'),
+  C: () => newMail(),
   '?': () => void command('keyboard-shortcuts').run(),
 };
 
@@ -792,6 +797,7 @@ const MAIL_KEYS: Record<string, KeyFn> = {
     }
   },
   c: () => startCompose('new'),
+  C: () => newMail(),
   d: () => todoFromMail(),
   '/': () => openSearch(),
   g: () => {

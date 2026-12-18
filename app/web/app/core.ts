@@ -687,9 +687,9 @@ export function needSignIn(info?: { email?: string; provider?: Provider }) {
   });
 }
 
-// A message at the bottom for a while: text, or [text, key, more] to show a key in it.
-/** a toast's text, or [text, key, more] to show a key in it */
-export type ToastMsg = string | [string, string, string?];
+// A message at the bottom for a while: text, or [text, key, more, key, …] to show keys in it.
+/** a toast's text, or [text, key, more, key, …] to show keys in it: every second one a key */
+export type ToastMsg = string | [string, ...string[]];
 const [toasts, setToasts] = createSignal<{ msg: ToastMsg }[]>([]);
 
 export { toasts };
@@ -699,8 +699,9 @@ export function toast(msg: ToastMsg, ms = 4000) {
     needSignIn();
     return;
   }
-  const t = { msg };
-  setToasts((l) => [...l, t]);
+  const t = { msg },
+    same = String(msg);
+  setToasts((l) => [...l.filter((x) => String(x.msg) !== same), t]); // the same text again: one toast, its time anew
   setTimeout(() => setToasts((l) => l.filter((x) => x !== t)), ms);
 }
 

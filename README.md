@@ -75,7 +75,8 @@ Search words: `/` opens search. empty box lists your recent searches, then the c
 | `Z` | undo (also undo send, discard) |
 | `O` / `Shift O` | expand message / all messages |
 | `Shift N` | show new messages in thread |
-| `C` / `R` / `F` | compose / reply / forward |
+| `C` / `R` / `F` | compose / reply / forward. `C` brings back a kept draft first |
+| `Shift C` | new mail. always blank, kept drafts stay kept |
 | `;` | insert snippet |
 | `Tab` / `Shift Tab` | in composer: into / out of quoted text (reply, forward) |
 | `Mod Enter` | send. In event or todo form: save |

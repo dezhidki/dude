@@ -17,19 +17,7 @@ export const Keys = (props: { k?: readonly string[] }) => (
 // ---------- toasts (#toast) ----------
 export const Toasts = () => (
   <For each={toasts()}>
-    {(t) => (
-      <div>
-        {Array.isArray(t.msg) ? (
-          <>
-            {t.msg[0]}
-            <span class="key">{t.msg[1]}</span>
-            {t.msg[2]}
-          </>
-        ) : (
-          t.msg
-        )}
-      </div>
-    )}
+    {(t) => <div>{Array.isArray(t.msg) ? t.msg.map((x, i) => (i % 2 ? <span class="key">{x}</span> : x)) : t.msg}</div>}
   </For>
 );
 
