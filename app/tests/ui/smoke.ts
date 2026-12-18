@@ -3495,6 +3495,29 @@ const STEPS: [string, string, string?, number?][] = [
     '.row',
     0,
   ],
+  // a draft whose Bcc holds an entry that isn't an address (Mom) is kept here at a quit, as no copy in Drafts keeps it.
+  // Sent from the phone meanwhile, and the start can't read Drafts (offline): it comes back for C with word that it may
+  // have gone, and isn't saved to Drafts again. The next start that reads Drafts, its copy gone, drops it
+  [
+    'quit bcc',
+    `document.activeElement?.blur(); __key('Escape'); window.__bcc = []; __B.saveDraft = async (m) => { __bcc.push(m.subject); return { uid: 601 }; }; __B.deleteDraft = async () => {}; __run('compose', { to: ['maya.lindqvist@example.edu'], bcc: ['Mom'], subject: 'Mail B', text: 'Mail B.' }); __key('Escape'); return __until(() => __bcc.length === 1).then(() => new Promise((r) => setTimeout(r)))`,
+    undefined,
+    0,
+  ],
+  ['quit bcc gone', 'location.reload()', undefined, 0],
+  [
+    'quit bcc back',
+    `window.__bcc = []; __B.saveDraft = async (m) => { __bcc.push(m.subject); return { uid: 602 }; }; __B.deleteDraft = async () => {}; window.__list0 = __B.list; __B.list = (v) => (v === 'drafts' ? Promise.reject(new Error('offline')) : __list0.call(__B, v)); return ${DEMO_IN}.then(() => __until(() => __toast().endsWith('C resume.'))).then(() => new Promise((r) => setTimeout(r, 100))).then(() => { const t = __toast(); if (t !== 'draft kept here only, not saved to Drafts: maybe sent or deleted elsewhere. C resume.' || __bcc.length) throw new Error(t + ' saved: ' + __bcc); __key('c'); const s = __val('[data-c="subject"]'), b = __val('[data-c="bcc"]'); __key('Escape'); if (s !== 'Mail B' || b !== 'Mom') throw new Error('C gave: ' + [s, b]); })`,
+    '.row',
+    0,
+  ],
+  ['quit bcc again', 'location.reload()', undefined, 0],
+  [
+    'quit bcc none',
+    `window.__list0 = __B.list; __B.list = (v) => (v === 'drafts' ? Promise.resolve([]) : __list0.call(__B, v)); return ${DEMO_IN}.then(() => __until(() => !!__S.account && !!document.querySelector('.row'))).then(() => new Promise((r) => setTimeout(r, 100))).then(() => { const kept = localStorage.getItem('dude:kept:' + __S.account.email), t = __toast(); __key('c'); const s = __val('[data-c="subject"]'); __key('Escape'); __B.list = __list0; if (s || kept || /kept/.test(t)) throw new Error('back after its copy left Drafts: ' + [s, kept, t]); })`,
+    '.row',
+    0,
+  ],
   // quit with two sends on the wire. The server got Mail G (in Sent at the next start): it stays gone, its copies
   // leave Drafts, and nothing is said of it. Mail F never got there: it comes back for C, with word that it may not
   // have gone
