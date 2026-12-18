@@ -980,7 +980,7 @@ const STEPS: [string, string, string?, number?][] = [
   ],
   // j k on the week, and in the day beside the mail, bring a pick off screen into view, and it stays there: events at
   // 1:00 and 22:00 on the day in view. The demo's own calEvents goes back, not B's wrapper of it: a wrapper on a wrapper
-  // answers later, and 'cmd series year made' then edits before its reload lands
+  // answers later
   [
     'far events',
     `window.__wce = __demo.calEvents; const t = __S.calDay; __B.calEvents = async (f, to) => [...(await __wce.call(__demo, f, to)), { id: 'far-early', title: 'Early bird', start: t + 3600e3, end: t + 2 * 3600e3 }, { id: 'far-late', title: 'Late owl', start: t + 22 * 3600e3, end: t + 23 * 3600e3 }].filter((e) => e.start < to && e.end > f); __press('refresh-calendar')`,
@@ -2818,10 +2818,11 @@ const STEPS: [string, string, string?, number?][] = [
     400,
   ],
   // T2: Edit Series on a rule no "every …" says (yearly) fails the step when the calendar says no; one that wrote the
-  // series and failed only on its skips or moves says so as is, with no change fail: before it
+  // series and failed only on its skips or moves says so as is, with no change fail: before it. A failed edit reloads
+  // the calendar: each call after one waits for the series to be shown again
   [
     'cmd series year made',
-    `if (__toast() !== 'series in calendar. 2 times.') throw new Error('toast: ' + __toast()); const D = __demo, us = D.calUpdateSeries; D.calUpdateSeries = async () => { throw new Error('series skip or move on change: not yet.'); }; return __until(() => __evId('Cmd year'), 3000).then((id) => __fails('edit-series', { target: id, title: 'Cmd year.' }, 'change fail: series skip or move on change: not yet.').then(() => { D.calUpdateSeries = async () => { throw new Error('series changed. skip or move fail: series has no 2027-05-04.'); }; return __fails('edit-series', { target: id, title: 'Cmd year.' }, 'series changed. skip or move fail: series has no 2027-05-04.'); }).then(() => id)).finally(() => { D.calUpdateSeries = us; }).then((id) => __run('delete-series', { target: id })).then(() => __run('create-event', { title: 'Cmd long', start: __day(1), end: __day(3), allDay: true, repeat: { every: 'week', count: 2 } }))`,
+    `if (__toast() !== 'series in calendar. 2 times.') throw new Error('toast: ' + __toast()); const D = __demo, us = D.calUpdateSeries; D.calUpdateSeries = async () => { throw new Error('series skip or move on change: not yet.'); }; return __until(() => __evId('Cmd year'), 3000).then((id) => __fails('edit-series', { target: id, title: 'Cmd year.' }, 'change fail: series skip or move on change: not yet.')).then(() => __until(() => __evId('Cmd year'), 3000)).then((id) => { D.calUpdateSeries = async () => { throw new Error('series changed. skip or move fail: series has no 2027-05-04.'); }; return __fails('edit-series', { target: id, title: 'Cmd year.' }, 'series changed. skip or move fail: series has no 2027-05-04.'); }).finally(() => { D.calUpdateSeries = us; }).then(() => __until(() => __evId('Cmd year'), 3000)).then((id) => __run('delete-series', { target: id })).then(() => __run('create-event', { title: 'Cmd long', start: __day(1), end: __day(3), allDay: true, repeat: { every: 'week', count: 2 } }))`,
     undefined,
     400,
   ],
