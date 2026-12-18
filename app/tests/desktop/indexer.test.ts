@@ -297,10 +297,10 @@ const db8 = new SearchDb(':memory:');
 const many = Array.from({ length: 1200 }, (_, i) => i + 1);
 db8.put(many.map((uid) => ({ ...mkRow(), uid, key: `k${uid}`, folder: 'INBOX', text: 'x' })));
 db8.setState({ folder: 'INBOX', validity: '2', low: 1, high: 1200, modseq: null, done: true, total: 1200 });
-const d8: (number[] | undefined)[] = [];
+const d8: number[][] = [];
 const drop8 = db8.drop.bind(db8);
 db8.drop = (f, u) => {
-  d8.push(u);
+  d8.push(u ?? db8.uids(f)); // a whole-folder drop takes every row still there
   drop8(f, u);
 };
 ix = startIndexer(acct, db8, log, o);
@@ -314,9 +314,28 @@ assert.deepStrictEqual(
   [...boxes.INBOX].sort((a, b) => a - b),
 );
 assert.ok(
-  d8.every((u) => !u || u.length <= 500),
-  String(d8.map((u) => u?.length)),
+  d8.every((u) => u.length <= 500),
+  String(d8.map((u) => u.length)),
 );
+
+// a UIDVALIDITY wipe of a big folder goes in drops of at most 500 rows too
+const dbV = new SearchDb(':memory:');
+dbV.put(many.map((uid) => ({ ...mkRow(), uid, key: `k${uid}`, folder: 'INBOX', text: 'x' })));
+dbV.setState({ folder: 'INBOX', validity: '1', low: 1, high: 1200, modseq: null, done: true, total: 1200 });
+const dV: number[] = [];
+const dropV = dbV.drop.bind(dbV);
+dbV.drop = (f, u) => {
+  dV.push((u ?? dbV.uids(f)).length); // a whole-folder drop takes every row still there
+  dropV(f, u);
+};
+ix = startIndexer(acct, dbV, log, o);
+await until(() => ix.progress().done && dbV.uids('INBOX').length === 5);
+await ix.stop();
+assert.deepStrictEqual(
+  dbV.uids('INBOX'),
+  [...boxes.INBOX].sort((a, b) => a - b),
+);
+assert.ok(dV.length > 0 && dV.every((k) => k <= 500), String(dV));
 
 // a poke that arrives during a running batch is remembered
 const db9 = new SearchDb(':memory:');
