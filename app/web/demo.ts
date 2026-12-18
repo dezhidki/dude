@@ -734,7 +734,8 @@ export const DemoNotes: Notes & {
   },
   // another app's changes, as main's watch tells them (the smoke's)
   outside: {
-    put(p, t) {
+    put(p, raw) {
+      const t = raw?.replace(/\r\n?/g, '\n') ?? null; // main hands texts over with \n line ends (desktop/notes.ts lf)
       shelf.files.set(p, t);
       dirsOf(p);
       shelf.tell({ files: [{ path: p, text: t }], gone: [] });

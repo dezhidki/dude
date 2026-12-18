@@ -5081,6 +5081,21 @@ const STEPS: [string, string, string?, number?][] = [
     undefined,
     0,
   ],
+  // a note written with \r\n (main hands it over with \n, as the box holds it): a search hit opens at the word, Tab
+  // picks its link
+  [
+    'notes view crlf',
+    `const lines = Array.from({ length: 40 }, (_, i) => 'line ' + i); __notes.outside.put('Crlf.md', lines.join('\\r\\n') + '\\r\\nsee [[Later]] zebraword\\r\\n'); return __until(() => document.querySelector('[data-note="Crlf.md"]')).then(() => { __key('/'); return __until(() => document.activeElement?.dataset.n === 'find'); }).then(() => { __type('[data-n="find"]', 'zebraword'); return __until(() => document.querySelector('.nt-hit')); }).then(() => { __key('Enter'); return __until(() => __S.notes.open === 'Crlf.md'); }).then(() => { __key('Escape'); __key('Enter'); const v = __ed(document.querySelector('.nt-body .cm-content')).view; return __until(() => __S.notes.edit && v.state.selection.main.head === v.state.doc.toString().indexOf('zebraword')); }).then(() => { __key('Escape'); __key('Tab'); return __until(() => document.querySelector('.nt-body .cm-wl-on')?.textContent === '[[Later]]'); }).then(() => { __key('Escape'); })`,
+    undefined,
+    0,
+  ],
+  // a rename relinks it, and Z puts the link back right in its box
+  [
+    'notes view crlf undo',
+    `const was = __val('.nt-body .cm-content'); __click('[data-note="ideas/Later.md"]'); __key('F2'); return __until(() => document.activeElement?.dataset.n === 'ask').then(() => { __type('[data-n="ask"]', 'Later Two'); __key('Enter'); return __until(() => __S.notes.open === 'ideas/Later Two.md' && __S.notes.files['Crlf.md'].includes('[[Later Two]] zebraword')); }).then(() => { __click('[data-note="Crlf.md"]'); return __until(() => __S.notes.open === 'Crlf.md'); }).then(() => { __key('z'); return __until(() => __S.notes.files['Crlf.md'] === was && __val('.nt-body .cm-content') === was && 'ideas/Later.md' in __S.notes.files, 2000); })`,
+    undefined,
+    0,
+  ],
 ];
 
 const HELPERS = `

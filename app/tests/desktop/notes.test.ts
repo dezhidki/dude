@@ -208,6 +208,31 @@ assert.deepStrictEqual(
 fs.writeFileSync(path.join(data, 'notes.json'), JSON.stringify({ dir: path.join(tmp, 'nowhere') }));
 assert.strictEqual(notes.open().dir, null);
 
+// line ends: the window gets \n only, as its box holds them, so a save from that text is no conflict; a note written
+// with \r\n keeps them
+const crlf = path.join(tmp, 'Crlf');
+fs.mkdirSync(crlf);
+fs.writeFileSync(path.join(crlf, 'w.md'), 'a\r\nb\r\n');
+assert.strictEqual(notes.useDir(crlf).files[0].text, 'a\nb\n');
+assert.deepStrictEqual(notes.write('w.md', 'a\nb\nc\n', 'a\nb\n'), {
+  files: [{ path: 'w.md', text: 'a\nb\nc\n' }],
+  gone: [],
+});
+assert.strictEqual(fs.readFileSync(path.join(crlf, 'w.md'), 'utf8'), 'a\r\nb\r\nc\r\n');
+assert.strictEqual(notes.rescan(), null);
+fs.writeFileSync(path.join(crlf, 'w.md'), 'x\r\ny');
+assert.deepStrictEqual(notes.rescan()?.files, [{ path: 'w.md', text: 'x\ny' }]);
+assert.deepStrictEqual(notes.move('w.md', 'v.md').files, [{ path: 'v.md', text: 'x\ny' }]);
+assert.deepStrictEqual(notes.trash('v.md').files, [{ path: '.trash/v.md', text: 'x\ny' }]);
+fs.writeFileSync(path.join(crlf, 'u.md'), 'theirs\r\n');
+notes.rescan();
+fs.writeFileSync(path.join(crlf, 'u.md'), 'theirs again\r\n');
+assert.deepStrictEqual(notes.write('u.md', 'mine\n', 'theirs\n').files, [
+  { path: 'u (other copy).md', text: 'theirs again\n' },
+  { path: 'u.md', text: 'mine\n' },
+]);
+assert.strictEqual(fs.readFileSync(path.join(crlf, 'u (other copy).md'), 'utf8'), 'theirs again\r\n');
+
 // no folder in use: every call says so
 notes.useDir(null);
 throws(() => notes.write('a.md', 'x', null), 'NO_FOLDER');

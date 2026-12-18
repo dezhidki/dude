@@ -63,7 +63,10 @@ function inside(rel: unknown, kind: 'note' | 'dir' | 'trash'): string {
   return path.join(top, ...parts);
 }
 
-/** a note's text on the disk; undefined: no file */
+/** a note's text as the window holds it: each line end \n, as its box (CodeMirror) has them, so places in it match */
+const lf = (text: string) => text.replace(/\r\n?/g, '\n');
+
+/** a note's text on the disk, as written (\r\n kept); undefined: no file */
 function disk(abs: string): string | undefined {
   const st = lstat(abs);
   if (!st) {
@@ -132,8 +135,8 @@ export function create(rel: string, text: string): NotesDiff {
         }
         throw e;
       }
-      remember(r, to, text);
-      return { files: [{ path: r, text }], gone: [] };
+      remember(r, to, lf(text));
+      return { files: [{ path: r, text: lf(text) }], gone: [] };
     }
   } finally {
     fs.rmSync(tmp, { force: true });
@@ -153,10 +156,10 @@ export function write(rel: string, text: string, base: string | null): NotesDiff
     return fail('GONE');
   }
   const files: NoteFile[] = [];
-  if (cur !== undefined && cur !== base && cur !== text) {
+  if (cur !== undefined && lf(cur) !== base && lf(cur) !== text) {
     files.push(...create(`${rel.slice(0, -3)} (other copy).md`, cur).files);
   }
-  const tmp = temp(abs, text);
+  const tmp = temp(abs, cur?.includes('\r\n') ? text.replace(/\n/g, '\r\n') : text);
   try {
     fs.renameSync(tmp, abs);
   } catch (e) {
@@ -179,8 +182,8 @@ export function move(from: string, to: string): NotesDiff {
   fs.mkdirSync(path.dirname(b), { recursive: true });
   place(a, b);
   mem.delete(from);
-  remember(to, b, text);
-  return { files: [{ path: to, text }], gone: [from] };
+  remember(to, b, lf(text));
+  return { files: [{ path: to, text: lf(text) }], gone: [from] };
 }
 
 /** a note into .trash/, under a free name there */
@@ -207,8 +210,8 @@ export function trash(rel: string): NotesDiff {
       throw e;
     }
     mem.delete(rel);
-    remember(r, b, text);
-    return { files: [{ path: r, text }], gone: [rel] };
+    remember(r, b, lf(text));
+    return { files: [{ path: r, text: lf(text) }], gone: [rel] };
   }
 }
 
@@ -271,7 +274,7 @@ export function rescan(): NotesDiff | null {
     }
     let text: string | null = null;
     try {
-      text = st.size > BIG ? null : fs.readFileSync(path.join(root as string, rel), 'utf8');
+      text = st.size > BIG ? null : lf(fs.readFileSync(path.join(root as string, rel), 'utf8'));
     } catch {
       continue; // gone since: the next look says so
     }
@@ -333,7 +336,7 @@ export function useDir(abs: string | null): NotesFolder {
   for (const [rel, st] of notes) {
     let text: string | null = null;
     try {
-      text = st.size > BIG ? null : fs.readFileSync(path.join(root as string, rel), 'utf8');
+      text = st.size > BIG ? null : lf(fs.readFileSync(path.join(root as string, rel), 'utf8'));
     } catch {
       continue; // gone since
     }
