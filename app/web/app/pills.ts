@@ -59,14 +59,12 @@ function atSpot(s: EditorState) {
  * address shows the real one beside it, muted, as the read view's header does; a click opens it */
 class Pill extends WidgetType {
   text: string;
-  end: number;
-  constructor(text: string, end: number) {
+  constructor(text: string) {
     super();
     this.text = text;
-    this.end = end;
   }
   override eq(o: Pill) {
-    return o.text === this.text && o.end === this.end;
+    return o.text === this.text; // where it is isn't asked: a pill moved by an edit before it is kept as it is
   }
   toDOM(v: EditorView) {
     const p = toPerson(this.text),
@@ -88,7 +86,8 @@ class Pill extends WidgetType {
     el.title = !ok ? 'not an address.' : p.name ? `${nameOf(p)} <${shown(p.address)}>` : shown(p.address);
     el.addEventListener('mousedown', (e) => {
       e.preventDefault();
-      v.dispatch({ selection: { anchor: this.end }, effects: setSpot.of(false) });
+      const at = v.posAtDOM(el); // the pill's start, its entry's
+      go(v, entries(v.state.doc.toString()).find((x) => x.from === at)?.end ?? at, false);
       v.focus();
     });
     return el;
@@ -130,7 +129,7 @@ function look(v: EditorView) {
       gaps.push(gap.range(at, e.from));
     }
     if (!mine || head < e.from || head > e.end || (shut && i === list.length - 1)) {
-      deco.push(Decoration.replace({ widget: new Pill(doc.slice(e.from, e.to), e.end) }).range(e.from, e.end));
+      deco.push(Decoration.replace({ widget: new Pill(doc.slice(e.from, e.to)) }).range(e.from, e.end));
     }
     at = e.end;
   });

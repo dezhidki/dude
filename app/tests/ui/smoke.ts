@@ -578,6 +578,15 @@ const STEPS: [string, string, string?, number?][] = [
     'pills drop last',
     `__type(${T}, 'a@b.fi, "Doe, Jane" <j@x.fi>, k@z.fi'); __key('End'); __key('Backspace', { ctrlKey: true }); ${toIs(`'a@b.fi, "Doe, Jane" <j@x.fi>, '`)} __key('Backspace', { ctrlKey: true }); ${toIs(`'a@b.fi, '`)}`,
   ],
+  // a long list scrolls inside its row, which stays five lines high; a click on a pill opens it, the caret at its end
+  [
+    'pills many',
+    `__type(${T}, Array.from({ length: 80 }, (_, i) => 'p' + i + '@x.fi').join(', ')); __focus('[data-c="subject"]'); const h = document.querySelector(${T}).closest('.cin').getBoundingClientRect().height, s = document.querySelector('.cin .cm-scroller'); if (h > 130 || s.scrollHeight <= s.clientHeight) throw new Error('row ' + h + ' px, scrolls ' + (s.scrollHeight > s.clientHeight))`,
+  ],
+  [
+    'pills click pill',
+    `document.querySelectorAll('[data-c="to"] .cm-pill')[1].dispatchEvent(new MouseEvent('mousedown', { bubbles: true, cancelable: true, button: 0 })); ${caret(`'p0@x.fi, p1@x.fi'.length`)}`,
+  ],
   // back in a row whose last address has no comma after it, typing starts a new address
   [
     'pills type again',

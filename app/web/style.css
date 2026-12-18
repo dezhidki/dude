@@ -784,6 +784,11 @@ textarea {
 .cin .cm-editor.cm-focused {
   outline: none;
 }
+/* five lines at most: a long list scrolls in its row, the message stays in view */
+.cin .cm-scroller {
+  max-height: 126px;
+  overflow-y: auto;
+}
 .cin .cm-content {
   padding: 3px 0;
   font: 15px / 24px var(--sans);
