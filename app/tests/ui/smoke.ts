@@ -5073,6 +5073,14 @@ const STEPS: [string, string, string?, number?][] = [
     undefined,
     0,
   ],
+  // trashed elsewhere while typed in: never followed into the trash (no save goes there); gone, and its text not
+  // saved kept as (kept) when the note is left before 3 s
+  [
+    'notes view outside trash',
+    `document.activeElement?.blur(); __key('Enter'); return __until(() => document.activeElement === document.querySelector('.nt-body .cm-content')).then(() => { __typeAt('.nt-body .cm-content', ' TRASHED'); __notes.outside.move('work/Plan Q1.md', '.trash/Plan Q1.md'); return __until(() => document.querySelector('.nt-said.gone')?.textContent === 'gone elsewhere. type to keep it.' && __S.notes.open === 'work/Plan Q1.md'); }).then(() => { __key('Escape'); __key('j'); return __until(() => __S.notes.open !== 'work/Plan Q1.md' && __S.notes.files['work/Plan Q1 (kept).md']?.endsWith('kickoff\\n TRASHED'), 500); }).then(() => { if (__toast().startsWith('save fail')) throw new Error(__toast()); if ('work/Plan Q1.md' in __S.notes.files) throw new Error('written back'); })`,
+    undefined,
+    0,
+  ],
 ];
 
 const HELPERS = `
