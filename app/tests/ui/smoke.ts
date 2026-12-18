@@ -5160,6 +5160,20 @@ const STEPS: [string, string, string?, number?][] = [
     undefined,
     0,
   ],
+  // Z undoes what was done on the screen it's pressed on: on the notes a note's rename, move or trash only; elsewhere
+  // never a note's
+  [
+    'notes view z here only',
+    `let id, done; const card = () => document.querySelector('.tb-card[data-todo-id="' + id + '"]'); __key('3'); return __until(() => __S.screen === 'board' && document.querySelector('.tb-card')).then(() => { if (!document.querySelector('.tb-card.sel[data-todo-id]')) __key('j'); return __until(() => document.querySelector('.tb-card.sel[data-todo-id]')); }).then((c) => { id = c.dataset.todoId; done = c.classList.contains('done'); __key('e'); return __until(() => card()?.classList.contains('done') !== done); }).then(() => { __key('4'); return __until(() => __S.screen === 'notes'); }).then(() => { __key('z'); return __until(() => __toast() === 'nothing undo.'); }).then(() => { __key('3'); return __until(() => __S.screen === 'board' && card()?.classList.contains('done') !== done); }).then(() => { __key('z'); return __until(() => card()?.classList.contains('done') === done); })`,
+    undefined,
+    0,
+  ],
+  [
+    'notes view z not elsewhere',
+    `__key('4'); return __until(() => __S.screen === 'notes').then(() => { __click('[data-note="Welcome.md"]'); __key('F2'); return __until(() => document.activeElement?.dataset.n === 'ask'); }).then(() => { __type('[data-n="ask"]', 'Welcome Two'); __key('Enter'); return __until(() => __S.notes.open === 'Welcome Two.md'); }).then(() => { __key('3'); return __until(() => __S.screen === 'board'); }).then(() => { __key('z'); return __until(() => __toast() === 'nothing undo.'); }).then(() => { if (!('Welcome Two.md' in __S.notes.files)) throw new Error('a note undone from the board'); __key('4'); return __until(() => __S.screen === 'notes'); }).then(() => { __key('z'); return __until(() => __S.notes.open === 'Welcome.md' && !('Welcome Two.md' in __S.notes.files)); })`,
+    undefined,
+    0,
+  ],
 ];
 
 const HELPERS = `

@@ -148,8 +148,11 @@ export async function act(action: Action, list = targets(), quiet = false, folde
   }
 }
 
+/** Z: the last thing done on this screen undone. On the notes only a note's rename, move or trash; elsewhere never one */
 export async function undo() {
-  const u = M.undo.pop();
+  const notes = S.screen === 'notes',
+    i = M.undo.findLastIndex((x) => 'note' in x === notes),
+    u = i < 0 ? undefined : M.undo.splice(i, 1)[0];
   if (!u) {
     return toast('nothing undo.');
   }

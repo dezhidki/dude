@@ -116,7 +116,7 @@ Search words: `/` opens search. empty box lists your recent searches, then the c
 | `Alt Enter` / `Mod Enter` | in a note: follow the link at the caret / tick or untick the box on the line |
 | `Alt ←` / `Alt →` | back / forward through links followed |
 | `C` / `Mod O` / `/` (notes) | new note / open note by name (any screen) / search all notes |
-| `V` / `F2` / `#` (notes) | move / rename (links follow) / trash. `Z` undoes |
+| `V` / `F2` / `#` (notes) | move / rename (links follow) / trash. `Z` undoes, on the notes only |
 | `[[` | in a note: link a note by name |
 
 ## Try it in a browser
