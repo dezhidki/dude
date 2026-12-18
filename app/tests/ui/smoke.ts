@@ -5127,7 +5127,7 @@ const STEPS: [string, string, string?, number?][] = [
   // a mouse click on a button there (trash, a folder) leaves it no focus: Enter then edits the note, not the button
   [
     'notes view click trash then enter',
-    `const press = (b) => { const d = new MouseEvent('mousedown', { bubbles: true, cancelable: true }); b.dispatchEvent(d); if (!d.defaultPrevented) b.focus(); b.click(); }; __click('[data-note="work/Plan Q1.md"]'); return __until(() => __S.notes.open === 'work/Plan Q1.md').then(() => { press(document.querySelector('[data-a="trash-note"]')); return __until(() => '.trash/Plan Q1.md' in __S.notes.files && __S.notes.open === 'work/Weekly.md', 2000); }).then(() => { const next = __S.notes.open; __enter(); return __until(() => __S.notes.edit && __S.notes.open === next).then(() => { __key('Escape'); press(document.querySelector('[data-dir="work"]')); __enter(); return __until(() => __S.notes.edit); }); }).then(() => { if (Object.keys(__S.notes.files).filter((p) => p.startsWith('.trash/')).length !== 2) throw new Error('trashed more'); __key('Escape'); __key('z'); return __until(() => 'work/Plan Q1.md' in __S.notes.files); })`,
+    `const press = (b) => { const d = new MouseEvent('mousedown', { bubbles: true, cancelable: true }); b.dispatchEvent(d); if (!d.defaultPrevented) b.focus(); b.click(); }; __click('[data-note="work/Plan Q1.md"]'); return __until(() => __S.notes.open === 'work/Plan Q1.md').then(() => { press(document.querySelector('[data-a="trash-note"]')); return __until(() => '.trash/Plan Q1.md' in __S.notes.files && __S.notes.open === 'work/Weekly.md', 2000); }).then(() => { const next = __S.notes.open; __enter(); return __until(() => __S.notes.edit && __S.notes.open === next).then(() => { __key('Escape'); press(document.querySelector('[data-dir="work"]')); __enter(); return __until(() => __S.notes.edit); }); }).then(() => { if (Object.keys(__S.notes.files).filter((p) => p.startsWith('.trash/')).length !== 2) throw new Error('trashed more'); __key('Escape'); __click('[data-dir="work"]'); __key('z'); return __until(() => 'work/Plan Q1.md' in __S.notes.files); })`,
     undefined,
     0,
   ],
@@ -5135,6 +5135,13 @@ const STEPS: [string, string, string?, number?][] = [
   [
     'notes view untrash undo',
     `if (!document.querySelector('[data-note=".trash/Old.md"]')) __click('[data-dir=".trash"]'); return __until(() => document.querySelector('[data-note=".trash/Old.md"]')).then((r) => { r.click(); __key('v'); return __until(() => document.querySelector('.cmd input')); }).then(() => { __type('.cmd input', 'ideas'); return __until(() => document.querySelector('.cmd li .t')?.textContent === 'ideas'); }).then(() => { __key('Enter'); return __until(() => __S.notes.open === 'ideas/Old.md' && __toast() === 'moved to ideas. Z undo'); }).then(() => { __key('z'); return __until(() => __S.notes.open === '.trash/Old.md' && !('ideas/Old.md' in __S.notes.files) && __toast() === 'undone.'); })`,
+    undefined,
+    0,
+  ],
+  // Pick Notes Folder with text not saved, the dialog closed with none: the text saved, and typing on is no conflict
+  [
+    'notes view pick cancel',
+    `const real = __notes.pick; __click('[data-note="work/Weekly.md"]'); __key('Enter'); return __until(() => document.activeElement === document.querySelector('.nt-body .cm-content')).then(() => { __typeAt('.nt-body .cm-content', ' AAA'); __notes.pick = async () => null; return __cmd('Pick Notes Folder'); }).then(() => __until(() => __S.notes.files['work/Weekly.md'].endsWith(' AAA'))).then(() => { __notes.pick = real; __key('Escape'); __key('Enter'); return __until(() => document.activeElement === document.querySelector('.nt-body .cm-content')); }).then(() => { __typeAt('.nt-body .cm-content', ' CCC'); __key('Escape'); return __until(() => __S.notes.files['work/Weekly.md'].endsWith(' AAA CCC') && !__S.notes.dirty); }).then(() => { const c = Object.keys(__S.notes.files).filter((p) => p.includes('other copy')); if (c.length) throw new Error('copies: ' + c); })`,
     undefined,
     0,
   ],

@@ -36,6 +36,8 @@ export const nm = {
   retry: undefined as ReturnType<typeof setTimeout> | undefined,
   /** the last save failed, and none has landed since: said once */
   failing: false,
+  /** one more at each folder switch: a save sent before one is answered for nothing */
+  epoch: 0,
   /** the note the open one was before another app renamed or moved it */
   followed: null as string | null,
   /** the open note removed by another app: its text then, matched for a few seconds against a note showing up
@@ -254,13 +256,23 @@ export function goNotes() {
   }
 }
 
-/** another folder: the open note's text not saved goes first, synchronously, so none lands in the new one */
+/** another folder: the open note's text not saved goes first, synchronously, so none lands in the new one. The
+ * folder has that text now: a save from it next (the dialog closed with none) starts from it */
 function switchTo(call: () => Promise<NotesFolder | null>) {
-  notesAtQuit();
+  const n = S.notes;
+  for (const [path, text] of notesAtQuit()) {
+    if (n) {
+      n.files[path] = text;
+    }
+    if (n?.open === path) {
+      nm.base = text;
+    }
+  }
   nm.waiting.clear();
-  if (S.notes) {
-    S.notes.dirty = false;
-    S.notes.gone = false;
+  nm.epoch++; // a save answered from now on was saved again here: its answer is old
+  if (n) {
+    n.dirty = false;
+    n.gone = false;
   }
   void take(call());
 }
@@ -426,17 +438,22 @@ function pump() {
       );
     }
   };
+  const epoch = nm.epoch;
   void N.write(path, text, base).then(
     (d) =>
       change(() => {
         nm.flying = null;
-        landed(d);
+        if (epoch === nm.epoch) {
+          landed(d);
+        }
         pump();
       }),
     (e) =>
       change(() => {
         nm.flying = null;
-        failed(e);
+        if (epoch === nm.epoch) {
+          failed(e);
+        }
         pump();
       }),
   );
@@ -566,9 +583,11 @@ export function follow(to: string) {
 }
 
 /** the quit (pagehide): text not saved goes now, synchronously; a save on its way reaches main first (in order). Text
- * the folder refuses goes beside its note as (kept); refused that too, it's held in dude till the next start */
-export function notesAtQuit() {
-  const n = S.notes;
+ * the folder refuses goes beside its note as (kept); refused that too, it's held in dude till the next start. The
+ * notes saved, with their text */
+export function notesAtQuit(): Map<string, string> {
+  const n = S.notes,
+    saved = new Map<string, string>();
   clearTimeout(nm.timer);
   clearTimeout(nm.retry);
   nm.retry = undefined;
@@ -586,7 +605,9 @@ export function notesAtQuit() {
     }
   }
   for (const [path, w] of nm.waiting) {
-    if (N.saveNow(path, w.text, nm.flying?.path === path ? nm.flying.text : w.base) !== 'ok') {
+    if (N.saveNow(path, w.text, nm.flying?.path === path ? nm.flying.text : w.base) === 'ok') {
+      saved.set(path, w.text);
+    } else {
       keep(path, w.text);
     }
   }
@@ -595,6 +616,7 @@ export function notesAtQuit() {
       LS.set('notes:unsaved', [...LS.get<Held[]>('notes:unsaved', []), ...held]);
     } catch {} // a full store: nothing more can hold it
   }
+  return saved;
 }
 // another app's changes, as main sees them
 N.onChange((d) => change(() => applyDiff(d, true)));
