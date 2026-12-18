@@ -27,7 +27,6 @@ import {
 } from './core.ts';
 import { press } from './events.ts';
 import { ic } from './icons.tsx';
-import { render } from './render.tsx';
 import { alwaysFrom, alwaysImages, imagesOff, imagesOn, showImages, toggleMsg } from './thread.ts';
 import { goBoard, openTodo, todosOf } from './todo.ts';
 
@@ -160,7 +159,6 @@ function clickMsg(i: number) {
     toggleMsg(i);
   } else if (S.focus !== i) {
     S.focus = i;
-    render();
   }
 }
 
@@ -302,7 +300,6 @@ function OpenMsg(props: { i: number; focus: boolean }) {
           onClick={on((e) => {
             e.stopPropagation();
             S.quotes = S.quotes.has(props.i) ? minus(S.quotes, props.i) : plus(S.quotes, props.i);
-            render();
           })}
         >
           …
@@ -421,7 +418,6 @@ function Invite(props: { i: number }) {
                   return;
                 }
                 showTime(inv.start as number);
-                render();
               })}
             >
               {spanText({ start: v().start as number, end: v().end as number, allDay: v().allDay })}
