@@ -17,7 +17,12 @@ export function looksProcess(
   heapMb = 256,
 ): () => void {
   const s = session.fromPartition('looks'); // in memory, and its own: no cookie, cache or permission of the window's
-  s.webRequest.onBeforeRequest({ urls: ['*://*/*'] }, (_d, answer) => answer({ cancel: true })); // and looks.html's policy
+  // its page, as a data: page: no file's origin. A page loads, and nothing else does (a file, http, a WebSocket), whatever
+  // gets past looks.html's policy
+  const page = `data:text/html;charset=utf-8,${encodeURIComponent(fs.readFileSync(path.join(import.meta.dirname, 'looks.html'), 'utf8'))}`;
+  s.webRequest.onBeforeRequest((d, answer) =>
+    answer({ cancel: d.resourceType !== 'mainFrame' || !d.url.startsWith('data:') }),
+  );
   s.setPermissionRequestHandler((_w, _p, answer) => answer(false));
   let w: BrowserWindow | null = null,
     to: MessagePortMain | null = null,
@@ -47,7 +52,7 @@ export function looksProcess(
     });
     const code = fs.readFileSync(bundle, 'utf8');
     c.webContents.once('did-finish-load', () => c.webContents.postMessage('dude:looks', code, [port2]));
-    void c.loadFile(path.join(import.meta.dirname, 'looks.html'));
+    void c.loadURL(page);
     w = c;
     to = port1;
   };

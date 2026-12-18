@@ -1,9 +1,9 @@
 // Run: node tests/desktop/looks.test.ts (it runs itself again in Electron, whose hidden window it needs)
 // The looks process (desktop/looks.ts): a box's looks come back by the port, and a job whose memory has no end ends that
 // process at its cap, not the one that asked; the next job starts another. 'stop' drops a running job the same way.
-// What runs there (a parser bug's code would) has no Node, reads no file and reaches no server (AP1). An end that isn't
-// a 'stop' goes to the log, once a minute (AP9). It waits for each answer and each end, not for a fixed time: on a busy
-// machine a window takes seconds to start
+// What runs there (a parser bug's code would) has no Node, reads no file and reaches no server, by http or a WebSocket
+// (AP1, AV3). An end that isn't a 'stop' goes to the log, once a minute (AP9). It waits for each answer and each end, not
+// for a fixed time: on a busy machine a window takes seconds to start
 import assert from 'node:assert';
 import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
@@ -38,14 +38,16 @@ if (!process.versions.electron) {
     const seen: string[] = [],
       srv = net.createServer((c) => c.on('data', (d) => seen.push(String(d).split('\r\n')[0] as string)));
     await new Promise<void>((r) => srv.listen(0, '127.0.0.1', r));
-    const http = `http://127.0.0.1:${(srv.address() as net.AddressInfo).port}/x`;
+    const http = `http://127.0.0.1:${(srv.address() as net.AddressInfo).port}/x`,
+      ws = `ws://127.0.0.1:${(srv.address() as net.AddressInfo).port}/w`;
     fs.writeFileSync(
       bundle,
       `globalThis.onmessage = async ({ data: { id, ask } }) => {
         if (ask?.can) {
           const got = (p) => Promise.race([p.then((r) => r.text()), new Promise((ok) => setTimeout(ok, 2000))]).then((t) => t ?? 'no', () => 'no');
           const fsm = typeof process === 'object' && process.getBuiltinModule?.('node:fs');
-          postMessage({ id, out: { node: typeof process, file: fsm ? fsm.readFileSync(ask.can.secret, 'utf8') : await got(fetch(ask.can.file)), http: await got(fetch(ask.can.http)) } });
+          const ws = await new Promise((ok) => { try { const w = new WebSocket(ask.can.ws); w.onopen = () => ok('open'); w.onerror = () => ok('no'); setTimeout(() => ok('no'), 2000); } catch { ok('no'); } });
+          postMessage({ id, out: { node: typeof process, file: fsm ? fsm.readFileSync(ask.can.secret, 'utf8') : await got(fetch(ask.can.file)), http: await got(fetch(ask.can.http)), ws } });
           return;
         }
         const keep = [];
@@ -82,8 +84,8 @@ if (!process.versions.electron) {
       });
     try {
       assert.strictEqual(await ask('a'), 'a');
-      const can = await ask({ can: { secret, file: url.pathToFileURL(secret).href, http } });
-      assert.deepStrictEqual(can, { node: 'undefined', file: 'no', http: 'no' });
+      const can = await ask({ can: { secret, file: url.pathToFileURL(secret).href, http, ws } });
+      assert.deepStrictEqual(can, { node: 'undefined', file: 'no', http: 'no', ws: 'no' });
       assert.deepStrictEqual(seen, [], 'the server was reached');
       const before = process.memoryUsage().rss;
       let ended = gone();
