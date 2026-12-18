@@ -24,7 +24,6 @@ import { boxOf, fileTo, goto, openFolderPick } from '../folders.ts';
 import { openCmd } from '../layer.tsx';
 import { openMenu } from '../menu.tsx';
 import { paneItems } from '../pane.tsx';
-import { render } from '../render.tsx';
 import { alwaysFrom, alwaysImages, expandAll, focusedMsg, imagesOff, showImages, toggleMsg } from '../thread.ts';
 import { type Command, table, takes } from './command.ts';
 import { future, mailOf, needOpen, OPEN } from './direct.ts';
@@ -388,7 +387,6 @@ export const MAIL = table([
     run: () => {
       S.unreadOnly = !S.unreadOnly;
       S.sel = 0;
-      render();
       toast(S.unreadOnly ? 'unread only.' : 'all mail.');
     },
   },
