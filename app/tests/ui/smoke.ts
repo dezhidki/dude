@@ -5153,6 +5153,13 @@ const STEPS: [string, string, string?, number?][] = [
     undefined,
     0,
   ],
+  // a link picked with Tab is let go when editing starts: Enter after editing edits again, follows nothing
+  [
+    'notes view pick then edit',
+    `__click('[data-note="Welcome.md"]'); return __until(() => __S.notes.open === 'Welcome.md').then(() => { __key('Tab'); return __until(() => document.querySelector('.nt-body .cm-wl-on')); }).then(() => { const c = document.querySelector('.nt-body .cm-content'), v = __ed(c).view, r = v.coordsAtPos(3); c.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true, clientX: r.left + 1, clientY: (r.top + r.bottom) / 2 })); return __until(() => __S.notes.edit); }).then(() => { __key('Escape'); __key('Enter'); return __until(() => __S.notes.edit && __S.notes.open === 'Welcome.md'); }).then(() => __key('Escape'))`,
+    undefined,
+    0,
+  ],
 ];
 
 const HELPERS = `

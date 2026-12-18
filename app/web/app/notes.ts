@@ -309,13 +309,14 @@ export function openNote(path: string | null, at?: number) {
   n.pick = -1;
 }
 
-/** Enter: edit, the caret where it last was (at the end in a note not edited yet) */
+/** Enter: edit, the caret where it last was (at the end in a note not edited yet); the link Tab picked let go */
 export function startEdit() {
   const n = S.notes;
   if (!n?.open || n.files[n.open] === null || n.open.startsWith('.trash/')) {
     return;
   }
   n.edit = true;
+  n.pick = -1;
 }
 /** where Enter puts the caret in the open note */
 export const caretOf = (path: string) => nm.carets.get(path) ?? nm.text.length;
