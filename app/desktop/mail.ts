@@ -5,10 +5,9 @@
 import { domainToASCII } from 'node:url';
 import type { AppendResponseObject, CopyResponseObject, FetchMessageObject, MailboxObject } from 'imapflow';
 import { type AddressObject, type Attachment, type ParsedMail, simpleParser } from 'mailparser';
-import addressparser from 'nodemailer/lib/addressparser/index.js';
 import MailComposer from 'nodemailer/lib/mail-composer/index.js';
 import type { Action, Folder, Invite, Msg, OutMsg, Person, Thread } from '../web/api.ts';
-import { splitList } from './addresses.ts';
+import { isAddr, splitList } from './addresses.ts';
 import { pickFolder, ROLES, toCriteria } from './criteria.ts';
 import { addr, connect, type Folders, ownFolders, withBox, withOwnBox } from './imap.ts';
 import { parseInvite } from './invite.ts';
@@ -560,25 +559,22 @@ export async function search(acct: Acct, q: string): Promise<Thread[]> {
   return results.sort((a, b) => b.date - a.date);
 }
 
-// A draft's To, Cc and Bcc entries that nodemailer can't write (no address in them: nope, "Doe, Ja) go in this header,
-// each with its place in its row, so a reopen from Drafts has the row as typed. Only what holds no address: the header
-// may outlive the draft if another app sends it. URI-encoded, a space every 76 characters: a header line can fold there
+// A draft's To, Cc and Bcc entries that aren't addresses (isAddr, the rule Send refuses by: nope, "Doe, Ja, a@x.fi b@y.fi)
+// go in this header, each with its place in its row, so a reopen from Drafts has the row as typed. nodemailer gets only
+// the addresses: it drops the rest, or misreads one as someone's address. URI-encoded, a space every 76 characters: a
+// header line can fold there
 const LOST = 'x-dude-lost';
 const lostOf = (msg: OutMsg) => {
   const lost = Object.fromEntries(
     (['to', 'cc', 'bcc'] as const)
-      .map((f) => [
-        f,
-        splitList(msg[f]).flatMap((e, i) =>
-          addressparser(e).some((a) => a.address || a.group?.length) ? [] : [[i, e]],
-        ),
-      ])
+      .map((f) => [f, splitList(msg[f]).flatMap((e, i) => (isAddr(e) ? [] : [[i, e]]))])
       .filter(([, l]) => l.length),
   );
   return Object.keys(lost).length
     ? { [LOST]: encodeURIComponent(JSON.stringify(lost)).replace(/.{76}/g, '$& ') }
     : undefined;
 };
+const only = (s?: string) => splitList(s).filter(isAddr);
 
 /** a draft's kept-aside entries by row, read in Drafts only: a mail from anyone can carry the header */
 function lostIn(p: ParsedMail, draft: boolean): Record<string, unknown> {
@@ -612,6 +608,10 @@ export async function saveDraft(acct: Acct, msg: OutMsg): Promise<{ uid: number 
   }
   const node = new MailComposer({
     ...fields(acct, msg),
+    to: only(msg.to),
+    cc: only(msg.cc),
+    bcc: only(msg.bcc),
+    replyTo: only(msg.replyTo),
     subject: msg.subject || '',
     text: msg.text || '',
     headers: lostOf(msg),

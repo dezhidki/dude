@@ -1,7 +1,7 @@
-import { splitList } from '../desktop/addresses.ts';
+import { splitList, toPerson } from '../desktop/addresses.ts';
 import type { Msg, Person } from './api.ts';
 
-export { entries, splitList } from '../desktop/addresses.ts';
+export { entries, isAddr, splitList, toPerson } from '../desktop/addresses.ts';
 
 type M = Pick<Msg, 'from' | 'to' | 'cc' | 'replyTo' | 'bcc'>;
 const low = (a: string | undefined) => (a || '').toLowerCase();
@@ -33,31 +33,6 @@ export function replyRecipients(m: M, mode: 'reply' | 'replyall', me: string) {
   const everyone = uniq([m.from, ...(m.to || []), ...(m.cc || [])].filter(notMe), addr);
   return { to: everyone.slice(0, 1), cc: everyone.slice(1) };
 }
-
-/** one entry as a person: a quoted name loses its quotes and escapes; the address is the last <…>; a (comment) at the
- * end says nothing of where it goes */
-export function toPerson(x: string): Person {
-  const s = x.replace(/\s*\([^()]*\)$/, ''),
-    m = /^(.*)<([^<>]+)>$/.exec(s);
-  if (!m) {
-    return { name: '', address: s };
-  }
-  const n = (m[1] as string).trim(),
-    q = /^"(.*)"$/.exec(n);
-  return { name: q ? (q[1] as string).replace(/\\(.)/g, '$1') : n, address: (m[2] as string).trim() };
-}
-
-/** an entry that can go out: an address (its local part quoted or not), after no name, a plain one or a wholly quoted
- * one; a group's name before it (list: a@x.fi, b@y.fi;) is no part of it */
-export const isAddr = (x: string) => {
-  const s = x.replace(/^[^"<>@,;:]+:\s*/, ''),
-    p = toPerson(s),
-    name = p.name ? s.slice(0, s.lastIndexOf('<')).trim() : '';
-  return (
-    /^(?:[^\s@<>"]+|"(?:[^"\\]|\\.)*")@[^\s@<>"]+$/.test(p.address) &&
-    (!name.includes('"') || /^"(?:[^"\\]|\\.)*"$/.test(name))
-  );
-};
 
 /** a box's text on one line, as an address row shows it: a line break is a comma, as when it's pasted (pills.ts) */
 export const oneLine = (s: string) => s.replace(/\r\n?|\n/g, ', ');

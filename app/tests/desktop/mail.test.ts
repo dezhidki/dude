@@ -487,6 +487,29 @@ li.source = Buffer.from(`From: a@x.fi\r\nTo: b@y.fi\r\n${lostHead}\r\nSubject: L
 boxes.INBOX.push(li);
 const liT = (await mail.search(outlook, 'Lost inbox')).find((t) => t.subject === 'Lost inbox') as Thread;
 assert.deepStrictEqual((await mail.thread(outlook, liT, { peek: true }))[0].to, [{ name: '', address: 'b@y.fi' }]);
+// an entry that isn't an address but that nodemailer would misread as one ("b@y.fi c@z.fi" <a@x.fi>, ""@x.fi, a group
+// of nope) is kept aside as typed too: reopened, it is still no address, and the server's To has only what was one
+await mail.saveDraft(outlook, {
+  to: 'a@x.fi b@y.fi c@z.fi, @x.fi, d@w.fi, a@@b',
+  cc: 'team: nope, a@x.fi',
+  subject: 's',
+  text: 't',
+});
+assert.match(appended.at(-1) as string, /^To: d@w\.fi$/m);
+const md = msg(56, 'Misread draft', maya, NOW);
+md.source = Buffer.from(appended.at(-1) as string);
+boxes.Drafts.push(md);
+const [mdm] = await mail.thread(outlook, { folder: 'Drafts', uids: [56] } as unknown as Thread, { peek: true });
+assert.deepStrictEqual(mdm.to, [
+  { name: '', address: 'a@x.fi b@y.fi c@z.fi' },
+  { name: '', address: '@x.fi' },
+  { name: '', address: 'd@w.fi' },
+  { name: '', address: 'a@@b' },
+]);
+assert.deepStrictEqual(mdm.cc, [
+  { name: '', address: 'team: nope' },
+  { name: '', address: 'a@x.fi' },
+]);
 // a draft read back from Drafts keeps its markdown text/plain; the same message from INBOX is read from its HTML
 const mdSrc = (s: string) =>
   Buffer.from(
