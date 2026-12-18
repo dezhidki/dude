@@ -7,7 +7,7 @@ import type { Acct } from './oauth.ts';
 
 /** what an update writes besides ev's own fields: the rule (a series' only with a new start), the times that go out
  * (one event's always, a series' only with its rule) and the guests that are addresses */
-export interface Change {
+interface Change {
   rep?: Repeat;
   at: EventInput | null;
   guests: string[];
