@@ -451,8 +451,12 @@ export function choose(abs: string): NotesFolder {
   return open();
 }
 
-/** ~/Notes, made if missing, kept and opened */
+/** ~/Notes, made if missing, kept and opened. Offered only while no folder is open (the first 4): with one open, the
+ * window can't drop the user's pick for it, so that one opens again */
 export function useHome(): NotesFolder {
+  if (root) {
+    return open();
+  }
   const d = path.join(home, 'Notes');
   fs.mkdirSync(d, { recursive: true });
   return choose(d);

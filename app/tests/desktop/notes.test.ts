@@ -206,6 +206,9 @@ assert.strictEqual(notes.saveNow('../q.md', 'x', null), 'BAD_PATH');
 assert.strictEqual(notes.saveNow('gone.md', 'x', 'was'), 'GONE');
 assert.deepStrictEqual(notes.choose(fresh).dir, fresh);
 assert.strictEqual(notes.kept(), fresh);
+// ~/Notes is offered only while no folder is open: a call for it then (a window gone bad) keeps the folder picked
+assert.strictEqual(notes.useHome().dir, fresh);
+assert.strictEqual(notes.kept(), fresh);
 assert.deepStrictEqual(
   notes.open().files.map((x) => x.path),
   ['.trash/n.md', 'a.md', 'made.md', 'same.md'],
