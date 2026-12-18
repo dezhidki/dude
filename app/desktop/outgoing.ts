@@ -7,8 +7,12 @@ import { buildReply, firstAddr } from './invite.ts';
 import { type Acct, freshToken, PROVIDERS } from './oauth.ts';
 import { wrap } from './wrap.ts';
 
+// a list's entries, split as the window's splitList (web/reply.ts) splits them: never at a , or ; in a quoted name
+// (\" and \\ inside it) or <…>, nor in a quote at an entry's start that isn't closed
 function splitAddrs(s: string | undefined) {
-  return (String(s || '').match(/(?:"[^"]*"|<[^>]*>|[^,;])+/g) || []).map((x) => x.trim()).filter(Boolean);
+  return (String(s || '').match(/\s*"(?:[^"\\]|\\.)*$|(?:"(?:[^"\\]|\\.)*"|<[^>]*>|[^,;])+/g) || [])
+    .map((x) => x.trim())
+    .filter(Boolean);
 }
 
 // Files you attach come from the window as base64.

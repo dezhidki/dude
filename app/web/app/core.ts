@@ -633,10 +633,13 @@ export function spanText(x: { start: number; end: number; allDay?: boolean }) {
 const shownName = (p: Person | null | undefined) => String(p?.name || '').replace(/[\u202a-\u202e\u2066-\u2069]/g, '');
 export const nameOf = (p: Person | null | undefined) => (p && (shownName(p) || p.address)) || 'unknown';
 
+/** people as a To box holds them: a name that would split or misread is quoted, its " and \\ escaped */
 export const addrList = (a: Person[] | null | undefined) =>
   (a || [])
     .map((p) =>
-      p.name ? `${/[,;"<>]/.test(p.name) ? `"${p.name.replace(/"/g, '')}"` : p.name} <${p.address}>` : p.address,
+      p.name
+        ? `${/[,;"<>@()[\]:\\]|^\s|\s$/.test(p.name) ? `"${p.name.replace(/["\\]/g, '\\$&')}"` : p.name} <${p.address}>`
+        : p.address,
     )
     .join(', ');
 

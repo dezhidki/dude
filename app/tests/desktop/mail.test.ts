@@ -419,6 +419,9 @@ await mail.saveDraft(outlook, { to: 'x@y.fi', subject: 's', text: 't', replyTo: 
 assert.match(appended.at(-1) as string, /^Reply-To: me@x\.fi, s@y\.fi$/m);
 await mail.send(outlook, { to: 'x@y.fi', subject: 's', text: 't', replyTo: 'me@x.fi, s@y.fi' });
 assert.deepStrictEqual(sent.at(-1)?.replyTo, ['me@x.fi', 's@y.fi']);
+// a quoted name with an escaped " and a comma in it is one address, as the window's To box holds it
+await mail.send(outlook, { to: '"O\\"Neil, Pat" <p@x.fi>, b@y.fi', subject: 's', text: 't' });
+assert.deepStrictEqual((sent.at(-1) as { to?: string[] }).to, ['"O\\"Neil, Pat" <p@x.fi>', 'b@y.fi']);
 // Bcc: a saved draft keeps the header, thread() reads it back, received mail without one gives undefined
 await mail.saveDraft(outlook, { to: 'x@y.fi', bcc: 'b@y.fi', subject: 's', text: 't' });
 assert.match(appended.at(-1) as string, /^Bcc: b@y\.fi$/m);

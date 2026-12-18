@@ -11,7 +11,8 @@ fakeModules({
   '../demo.ts': 'export const DemoBackend = {};',
   '../markdown.ts': 'export const esc = String; export const links = String;', // its languages want a page
 });
-const { chord, firstOf, listDate, MOD } = await import('../../web/app/core.ts');
+const { addrList, chord, firstOf, listDate, MOD } = await import('../../web/app/core.ts');
+const { splitList, toPeople } = await import('../../web/reply.ts');
 
 // a sender's first name, as the board, the palette and {first_name} show it
 for (const [name, address, first] of [
@@ -48,5 +49,24 @@ const mac: typeof import('../../web/app/core.ts') = await import(
 assert.strictEqual(mac.chord([mac.MOD, 'Shift', 'M']), '⌘⇧M');
 assert.strictEqual(mac.chord(['Ctrl', 'Shift', 'Tab']), '⌃⇧Tab');
 assert.strictEqual(mac.chord(['G', 'D']), 'G+D');
+
+// a name a To box holds comes back as it was: quoted when it must be, its " and \ escaped, never dropped
+const hard = ['Doe, Jane', 'O"Neil', 'a\\b', 'x@y via List', '田中, 太郎', '\u202eevil', ' Lead', 'Bo Ek'].map(
+  (name, i) => ({
+    name,
+    address: `p${i}@x.fi`,
+  }),
+);
+for (const p of hard) {
+  assert.deepStrictEqual(toPeople(addrList([p])), [p], addrList([p]));
+}
+assert.deepStrictEqual(toPeople(addrList(hard)), hard);
+assert.strictEqual(addrList([hard[1]]), '"O\\"Neil" <p1@x.fi>');
+assert.strictEqual(addrList([hard[7]]), 'Bo Ek <p7@x.fi>'); // a plain name stays bare
+assert.deepStrictEqual(toPeople('"a<b" <x@y.fi>'), [{ name: 'a<b', address: 'x@y.fi' }]); // the address is the last <…>
+// a quote still being typed holds its commas: one entry till it closes
+assert.deepStrictEqual(splitList('"Doe, Ja'), ['"Doe, Ja']);
+assert.deepStrictEqual(splitList('a@x.fi, "Doe, Ja'), ['a@x.fi', '"Doe, Ja']);
+assert.deepStrictEqual(splitList('O"Neil <o@x.fi>, b@y.fi'), ['O"Neil <o@x.fi>', 'b@y.fi']); // a " inside a name: a character
 
 console.log(`core ok (a list date ${best.toFixed(1)} µs)`);
