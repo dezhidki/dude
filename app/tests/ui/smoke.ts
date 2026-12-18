@@ -106,6 +106,8 @@ const pillsAre = (want: string) =>
 const toIs = (want: string) => `if (__val(${T}) !== ${want}) throw new Error('to ' + JSON.stringify(__val(${T})));`;
 // a click in the To row, right of its last pill, as the mouse gives it
 const CLICK_PAST = `{ const r = document.querySelector(${T}).getBoundingClientRect(), x = r.right - 20, y = r.top + r.height / 2, el = document.elementFromPoint(x, y); for (const type of ['mousedown', 'mouseup']) el.dispatchEvent(new MouseEvent(type, { clientX: x, clientY: y, bubbles: true, cancelable: true, button: 0, detail: 1 })); }`;
+// a click right of the To row's first line, which wraps to three to five: between its last pill and the row's edge
+const CLICK_PAST_TOP = `{ const r = document.querySelector(${T}).getBoundingClientRect(), ps = [...document.querySelectorAll('[data-c="to"] .cm-pill')].map((p) => p.getBoundingClientRect()), lines = new Set(ps.map((p) => p.top)).size, last = ps.filter((p) => p.top === ps[0].top).at(-1), x = (last.right + r.right) / 2, y = last.top + last.height / 2, el = document.elementFromPoint(x, y); if (lines < 3 || lines > 5 || r.right - last.right < 8) throw new Error(lines + ' lines, ' + (r.right - last.right) + ' px past'); for (const type of ['mousedown', 'mouseup']) el.dispatchEvent(new MouseEvent(type, { clientX: x, clientY: y, bubbles: true, cancelable: true, button: 0, detail: 1 })); }`;
 // the pills steps' conversation, one opened before them, so it is in the window's cache. An open shows the cached
 // messages first and takes the server's only when they differ: the stub's have other ids (__otherIds), a step waits for
 // them, and after it opens the conversation again on the real ones (the cache then holds what it held before)
@@ -574,6 +576,11 @@ const STEPS: [string, string, string?, number?][] = [
   [
     'pills click past comma',
     `__type(${T}, 'Maya Lindqvist <maya@x.edu>, b@y.fi, '); __focus('[data-c="subject"]'); ${CLICK_PAST} __typeAt(${T}, 'c@z.fi'); ${toIs(`'Maya Lindqvist <maya@x.edu>, b@y.fi, c@z.fi'`)}`,
+  ],
+  // in a row that wraps, a click right of any line's last pill goes there too, not into the entry before that pill
+  [
+    'pills click past wrapped',
+    `const all = Array.from({ length: 12 }, (_, i) => 'person' + i + '@example.fi').join(', '); __type(${T}, all); __focus('[data-c="subject"]'); ${CLICK_PAST_TOP} __typeAt(${T}, 'c@z.fi'); ${toIs("all + ', c@z.fi'")}`,
   ],
   // Home then Shift+End, or End then Shift+Home, selects the whole row: what's typed then takes every address's place
   [

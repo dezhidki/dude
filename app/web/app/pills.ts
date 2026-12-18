@@ -9,7 +9,15 @@ import {
   selectDocStart,
   standardKeymap,
 } from '@codemirror/commands';
-import { EditorState, type Extension, Prec, type Range, StateEffect, StateField } from '@codemirror/state';
+import {
+  EditorSelection,
+  EditorState,
+  type Extension,
+  Prec,
+  type Range,
+  StateEffect,
+  StateField,
+} from '@codemirror/state';
 import {
   type Command,
   Decoration,
@@ -236,18 +244,15 @@ export function pills(held: (e: KeyboardEvent, v: EditorView) => boolean): Exten
   return [
     Prec.highest(EditorView.domEventHandlers({ keydown: held })),
     EditorView.domEventHandlers({
-      // a click right of the last pill or under it: CodeMirror would put the caret before that pill, so here it goes to
-      // the typing spot (Shift: the selection runs to the end)
+      // a click right of a line's last pill, on any line of a row that wraps, or under the last line: CodeMirror would
+      // put the caret before that pill, so here it goes to the typing spot (Shift: the selection runs to the end)
       mousedown: (e, v) => {
+        // the clicked line's end, x only: after a gap widget its top and bottom are one point
         const len = v.state.doc.length,
-          end = v.coordsAtPos(len, -1), // x only: after the gap widget its top and bottom are one point
+          at = v.posAtCoords({ x: e.clientX, y: e.clientY }, false),
+          end = v.coordsAtPos(v.moveToLineBoundary(EditorSelection.cursor(at), true).head, -1),
           bottom = v.lineBlockAt(len).bottom + v.documentTop; // the row's last visual line ends here
-        if (
-          e.button !== 0 ||
-          !end ||
-          e.clientY < bottom - v.defaultLineHeight ||
-          (e.clientY <= bottom && e.clientX <= end.right)
-        ) {
+        if (e.button !== 0 || !end || (e.clientY <= bottom && e.clientX <= end.right)) {
           return false;
         }
         e.preventDefault();
