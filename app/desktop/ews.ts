@@ -1,14 +1,31 @@
 // Microsoft 365's side of the calendar: Exchange Web Services with Thunderbird's own client and its EWS scope
-// (a separate "connect calendar" sign-in). The SOAP call, and the XML dude writes (items, changes, zones,
-// recurrence) and reads back (events, meetings, a series' rule).
+// (a separate "connect calendar" sign-in). The SOAP call, the XML dude writes (items, changes, zones, recurrence)
+// and reads back (events, meetings, a series' rule), and its operations on events (exchange).
 import he from 'he';
-import type { CalEvent, EventInput, Guest, Invite, Repeat, ShowAs, Weekday } from '../web/api.ts';
-import { DAY, DAYS, iso, localZone, midnight, type Nth, refused, repeatOk, WD } from './calshared.ts';
+import type { CalDetail, CalEvent, EventInput, Guest, Invite, Repeat, ShowAs, Weekday } from '../web/api.ts';
+import {
+  answered,
+  type Cal,
+  cancelled,
+  DAY,
+  DAYS,
+  findOccurrences,
+  iso,
+  localZone,
+  midnight,
+  type Nth,
+  nextDay,
+  refused,
+  repeatOk,
+  STATUS,
+  seriesDone,
+  WD,
+} from './calshared.ts';
 import { localDate } from './ics.ts';
 import { type Acct, freshToken } from './oauth.ts';
 
 // Show-as in EWS words, read back by inverting.
-export const SHOW: Record<ShowAs, string> = {
+const SHOW: Record<ShowAs, string> = {
   free: 'Free',
   maybe: 'Tentative',
   busy: 'Busy',
@@ -26,7 +43,7 @@ export const x = (s: string | null | undefined) =>
     (c) => (({ '<': '&lt;', '>': '&gt;', '&': '&amp;', "'": '&apos;', '"': '&quot;' }) as Record<string, string>)[c],
   );
 
-export const unx = (s: string | undefined) => he.decode(String(s || '')).replace(/\r/g, '');
+const unx = (s: string | undefined) => he.decode(String(s || '')).replace(/\r/g, '');
 
 const offsetAt = (t: number) => -new Date(t).getTimezoneOffset(); // minutes east of UTC
 
@@ -174,37 +191,37 @@ export function parseRecurrence(item: string): Repeat | null {
   };
 }
 
-export const attendeesXml = (guests: string[]) =>
+const attendeesXml = (guests: string[]) =>
   `<t:RequiredAttendees>${guests.map((g) => `<t:Attendee><t:Mailbox><t:EmailAddress>${x(g)}</t:EmailAddress></t:Mailbox></t:Attendee>`).join('')}</t:RequiredAttendees>`;
 
-export const resourcesXml = (room: { address: string }) =>
+const resourcesXml = (room: { address: string }) =>
   `<t:Resources><t:Attendee><t:Mailbox><t:EmailAddress>${x(room.address)}</t:EmailAddress></t:Mailbox></t:Attendee></t:Resources>`;
 
 // UpdateItem pieces: set or clear one field; one request with one ItemChange per item.
-export const set = (uri: string, inner: string) =>
+const set = (uri: string, inner: string) =>
   `<t:SetItemField><t:FieldURI FieldURI="${uri}"/><t:CalendarItem>${inner}</t:CalendarItem></t:SetItemField>`;
 
-export const del = (uri: string) => `<t:DeleteItemField><t:FieldURI FieldURI="${uri}"/></t:DeleteItemField>`;
+const del = (uri: string) => `<t:DeleteItemField><t:FieldURI FieldURI="${uri}"/></t:DeleteItemField>`;
 
-export const setTimes = (ev: { start: number; end: number }) =>
+const setTimes = (ev: { start: number; end: number }) =>
   set('calendar:Start', `<t:Start>${iso(ev.start)}</t:Start>`) + set('calendar:End', `<t:End>${iso(ev.end)}</t:End>`);
 
 // An item by its id; series: the series the occurrence with that id belongs to.
-export const itemRef = (id: string, series = false) =>
+const itemRef = (id: string, series = false) =>
   series ? `<t:RecurringMasterItemId OccurrenceId="${x(id)}"/>` : `<t:ItemId Id="${x(id)}"/>`;
 
-export const idOf = (xml: string) => (/<t:ItemId Id="([^"]+)"/.exec(xml) || [])[1];
+const idOf = (xml: string) => (/<t:ItemId Id="([^"]+)"/.exec(xml) || [])[1];
 
-export const updateXml = (changes: [id: string, updates: string][], series = false) =>
+const updateXml = (changes: [id: string, updates: string][], series = false) =>
   `<m:UpdateItem ConflictResolution="AlwaysOverwrite" SendMeetingInvitationsOrCancellations="SendToAllAndSaveCopy"><m:ItemChanges>${changes.map(([id, u]) => `<t:ItemChange>${itemRef(id, series)}<t:Updates>${u}</t:Updates></t:ItemChange>`).join('')}</m:ItemChanges></m:UpdateItem>`;
 
 // Delete items you own; guests get a cancellation.
-export const deleteXml = (ids: string[], series = false) =>
+const deleteXml = (ids: string[], series = false) =>
   `<m:DeleteItem DeleteType="MoveToDeletedItems" SendMeetingCancellations="SendToAllAndSaveCopy"><m:ItemIds>${ids.map((id) => itemRef(id, series)).join('')}</m:ItemIds></m:DeleteItem>`;
 
 // The zones an item carries: a repeating one's with its clock changes, an all-day event's fixed offset, else none
 // (UTC).
-export const zones = (ev: Pick<EventInput, 'start' | 'end' | 'allDay'>, repeats: boolean): [string, string] | null =>
+const zones = (ev: Pick<EventInput, 'start' | 'end' | 'allDay'>, repeats: boolean): [string, string] | null =>
   repeats
     ? [ewsZoneRules('StartTimeZone', ev.start), ewsZoneRules('EndTimeZone', ev.end)]
     : ev.allDay
@@ -249,7 +266,7 @@ export async function ews(acct: Acct, body: string) {
 }
 
 // What dude shows of an EWS item (its first Start and End: a series' own, not its changed dates').
-export const ewsShown = (it: string) => ({
+const ewsShown = (it: string) => ({
   title: tag(it, 'Subject') || '(no title)',
   start: Date.parse(tag(it, 'Start')),
   end: Date.parse(tag(it, 'End')),
@@ -279,18 +296,6 @@ export function parseEws(xml: string): CalEvent[] {
 }
 
 // An Outlook meeting request by its item id: what the invitation says, as parseInvite gives it.
-const STATUS: Record<string, string> = {
-  Accept: 'ACCEPTED',
-  Tentative: 'TENTATIVE',
-  Decline: 'DECLINED',
-  NoResponseReceived: 'NEEDS-ACTION',
-  Unknown: 'NEEDS-ACTION',
-  Organizer: 'ACCEPTED',
-};
-
-/** an ICS answer as Outlook's word for it (the first in STATUS) */
-export const ewsWord = (s: string | undefined) => Object.keys(STATUS).find((w) => STATUS[w] === s) ?? '';
-
 export function parseMeeting(xml: string, id: string): Invite | null {
   const it =
     /<t:(MeetingRequest|MeetingCancellation|MeetingMessage|CalendarItem)\b[^>]*>([\s\S]*?)<\/t:\1>/.exec(xml) || [];
@@ -322,3 +327,187 @@ export function parseMeeting(xml: string, id: string): Invite | null {
     cancelled: it[1] === 'MeetingCancellation' || tag(body, 'IsCancelled') === 'true',
   };
 }
+
+const uidOf = async (acct: Acct, id: string) =>
+  tag(
+    await ews(
+      acct,
+      `<m:GetItem><m:ItemShape><t:BaseShape>IdOnly</t:BaseShape><t:AdditionalProperties><t:FieldURI FieldURI="calendar:UID"/></t:AdditionalProperties></m:ItemShape><m:ItemIds><t:ItemId Id="${x(id)}"/></m:ItemIds></m:GetItem>`,
+    ),
+    'UID',
+  );
+
+// A series' skipped and moved dates, applied to the occurrences Exchange made. id: the series or any occurrence.
+// The desktop can't load web/repeat.ts, and Exchange's own expansion is the truth: each date's occurrence is
+// looked up by the series' UID, not worked out as an InstanceIndex. A day per request: a view across months of a busy
+// calendar passes CalendarView's 250 items.
+async function ewsExceptions(acct: Acct, id: string, r: Repeat): Promise<void> {
+  const uid = await uidOf(acct, id);
+  const skip = r.skip ?? [],
+    move = r.move ?? [];
+  const ids = await findOccurrences([...skip, ...move.map((m) => m.date)], async (t) =>
+    (await exchange.events(acct, midnight(t), nextDay(t)))
+      .filter((e) => e.series === uid)
+      .map((e): [string, string] => [localDate(e.start), e.id]),
+  );
+  const gone = ids.slice(0, skip.length),
+    moved = move.map((m, i): [string, string] => [ids[skip.length + i], setTimes(m)]);
+  if (gone.length) {
+    await ews(acct, deleteXml(gone));
+  }
+  if (moved.length) {
+    await ews(acct, updateXml(moved));
+  }
+}
+
+// ---------- Microsoft 365's operations on events: calendar.ts calls them through `exchange` ----------
+export const exchange: Cal = {
+  // Events between two times, oldest first.
+  async events(acct, from, to) {
+    const xml = await ews(
+      acct,
+      `<m:FindItem Traversal="Shallow"><m:ItemShape><t:BaseShape>IdOnly</t:BaseShape><t:AdditionalProperties>
+    <t:FieldURI FieldURI="item:Subject"/><t:FieldURI FieldURI="calendar:Start"/><t:FieldURI FieldURI="calendar:End"/><t:FieldURI FieldURI="calendar:Location"/>
+    <t:FieldURI FieldURI="calendar:IsAllDayEvent"/><t:FieldURI FieldURI="calendar:Organizer"/><t:FieldURI FieldURI="calendar:MyResponseType"/><t:FieldURI FieldURI="calendar:IsMeeting"/><t:FieldURI FieldURI="calendar:IsCancelled"/><t:FieldURI FieldURI="calendar:LegacyFreeBusyStatus"/>
+    <t:FieldURI FieldURI="calendar:UID"/><t:FieldURI FieldURI="calendar:CalendarItemType"/></t:AdditionalProperties></m:ItemShape>
+    <m:CalendarView MaxEntriesReturned="250" StartDate="${iso(from)}" EndDate="${iso(to)}"/>
+    <m:ParentFolderIds><t:DistinguishedFolderId Id="calendar"/></m:ParentFolderIds></m:FindItem>`,
+    );
+    return parseEws(xml);
+  },
+
+  async create(acct, ev) {
+    const att = (ev.guests.length ? attendeesXml(ev.guests) : '') + (ev.room ? resourcesXml(ev.room) : '');
+    const rep = ev.repeat;
+    const xml = await ews(
+      acct,
+      `<m:CreateItem SendMeetingInvitations="${ev.guests.length || ev.room ? 'SendToAllAndSaveCopy' : 'SendToNone'}"><m:SavedItemFolderId><t:DistinguishedFolderId Id="calendar"/></m:SavedItemFolderId><m:Items>
+    <t:CalendarItem><t:Subject>${x(ev.title)}</t:Subject><t:Body BodyType="Text">${x(ev.notes || '')}</t:Body><t:Start>${iso(ev.start)}</t:Start><t:End>${iso(ev.end)}</t:End><t:IsAllDayEvent>${!!ev.allDay}</t:IsAllDayEvent>${ev.showAs ? `<t:LegacyFreeBusyStatus>${SHOW[ev.showAs]}</t:LegacyFreeBusyStatus>` : ''}${ev.where ? `<t:Location>${x(ev.where)}</t:Location>` : ''}${att}${rep ? recurrenceXml(rep, ev.start) : ''}${zones(ev, !!rep)?.join('') ?? ''}</t:CalendarItem>
+    </m:Items></m:CreateItem>`,
+    );
+    const id = idOf(xml);
+    if (rep?.skip?.length || rep?.move?.length) {
+      await ewsExceptions(acct, id, rep).catch(seriesDone('made'));
+    }
+    // a series: its dates carry its UID as their series, which mail on the new series is kept by
+    return rep ? { id, series: (await uidOf(acct, id).catch(() => '')) || undefined } : { id };
+  },
+
+  async meeting(acct, id) {
+    const xml = await ews(
+      acct,
+      `<m:GetItem><m:ItemShape><t:BaseShape>AllProperties</t:BaseShape></m:ItemShape><m:ItemIds><t:ItemId Id="${x(id)}"/></m:ItemIds></m:GetItem>`,
+    );
+    return parseMeeting(xml, id);
+  },
+
+  async respond(acct, inv, word) {
+    const answer1 = async (itemId: string) => {
+      await answered(
+        ews(
+          acct,
+          `<m:CreateItem MessageDisposition="SendAndSaveCopy"><m:Items><t:${word[1]}><t:ReferenceItemId Id="${x(itemId)}"/></t:${word[1]}></m:Items></m:CreateItem>`,
+        ),
+      );
+      return { ok: true };
+    };
+    if (inv.ews) {
+      return answer1(inv.ews); // the meeting request itself
+    }
+    const xml = await ews(
+      acct,
+      `<m:FindItem Traversal="Shallow"><m:ItemShape><t:BaseShape>IdOnly</t:BaseShape><t:AdditionalProperties><t:FieldURI FieldURI="calendar:UID"/><t:FieldURI FieldURI="calendar:IsCancelled"/></t:AdditionalProperties></m:ItemShape>
+    <m:CalendarView MaxEntriesReturned="100" StartDate="${iso((inv.start as number) - 60e3)}" EndDate="${iso((inv.end as number) + 60e3)}"/>
+    <m:ParentFolderIds><t:DistinguishedFolderId Id="calendar"/></m:ParentFolderIds></m:FindItem>`,
+    );
+    const found = [...xml.matchAll(/<t:CalendarItem(?:\s[^>]*)?>([\s\S]*?)<\/t:CalendarItem>/g)]
+      .map((m) => m[1])
+      .filter((it) => tag(it, 'UID').toLowerCase() === (inv.uid as string).toLowerCase());
+    const item = found.find((it) => tag(it, 'IsCancelled') !== 'true');
+    if (found.length && !item) {
+      throw cancelled();
+    }
+    const id = item && (/<t:ItemId Id="([^"]+)"/.exec(item) || [])[1];
+    if (!id) {
+      return null;
+    }
+    return answer1(id);
+  },
+
+  // Your organisation's address book (with the calendar connected): names matching what you type.
+  async people(acct, q) {
+    if (!acct.cal) {
+      return [];
+    }
+    const xml = await ews(
+      acct,
+      `<m:ResolveNames ReturnFullContactData="false" SearchScope="ActiveDirectoryContacts"><m:UnresolvedEntry>${x(q)}</m:UnresolvedEntry></m:ResolveNames>`,
+    );
+    return [...xml.matchAll(/<t:Mailbox>([\s\S]*?)<\/t:Mailbox>/g)]
+      .map((m) => ({ name: tag(m[1], 'Name'), address: tag(m[1], 'EmailAddress') }))
+      .filter((p) => /@/.test(p.address))
+      .slice(0, 8);
+  },
+
+  async detail(acct, id, series) {
+    const xml = await ews(
+      acct,
+      `<m:GetItem><m:ItemShape><t:BaseShape>AllProperties</t:BaseShape><t:BodyType>Text</t:BodyType>${series ? '<t:AdditionalProperties><t:FieldURI FieldURI="calendar:Recurrence"/><t:FieldURI FieldURI="calendar:ModifiedOccurrences"/><t:FieldURI FieldURI="calendar:DeletedOccurrences"/></t:AdditionalProperties>' : ''}</m:ItemShape><m:ItemIds>${itemRef(id, series)}</m:ItemIds></m:GetItem>`,
+    );
+    const m = parseMeeting(xml, id);
+    if (!m) {
+      return null;
+    }
+    // the Resources' own address tags, each decoded once: tag() would decode the whole list first, so a name holding
+    // &lt;t:EmailAddress&gt; would name any address a room
+    const resources = /<t:Resources(?:\s[^>]*)?>([\s\S]*?)<\/t:Resources>/.exec(xml)?.[1] ?? '';
+    const inRooms = [...resources.matchAll(/<t:EmailAddress>([^<]*)<\/t:EmailAddress>/g)].map((a) =>
+      unx(a[1]).toLowerCase(),
+    );
+    // parseMeeting always fills both
+    return {
+      notes: tag(xml, 'Body').trim(),
+      organizer: m.organizer as CalDetail['organizer'],
+      attendees: (m.attendees as Guest[]).map((a) =>
+        inRooms.includes(a.email.toLowerCase()) ? { ...a, room: true } : a,
+      ),
+      ...(series ? { series: { ...ewsShown(xml), repeat: parseRecurrence(xml) } } : {}),
+    };
+  },
+
+  async update(acct, id, ev, { rep, at, guests }, series) {
+    const z = at && zones(at, !!rep);
+    const changes = [
+      ...(ev.title === undefined ? [] : [set('item:Subject', `<t:Subject>${x(ev.title)}</t:Subject>`)]),
+      ...(ev.notes === undefined
+        ? [] // never loaded: leave it
+        : [ev.notes ? set('item:Body', `<t:Body BodyType="Text">${x(ev.notes)}</t:Body>`) : del('item:Body')]),
+      ...(at ? [setTimes(at), set('calendar:IsAllDayEvent', `<t:IsAllDayEvent>${!!at.allDay}</t:IsAllDayEvent>`)] : []),
+      ...(z ? [set('calendar:StartTimeZone', z[0]), set('calendar:EndTimeZone', z[1])] : []),
+      ...(ev.showAs
+        ? [set('calendar:LegacyFreeBusyStatus', `<t:LegacyFreeBusyStatus>${SHOW[ev.showAs]}</t:LegacyFreeBusyStatus>`)]
+        : []),
+      ...(ev.where === undefined
+        ? []
+        : [ev.where ? set('calendar:Location', `<t:Location>${x(ev.where)}</t:Location>`) : del('calendar:Location')]),
+      ...(ev.guests
+        ? [guests.length ? set('calendar:RequiredAttendees', attendeesXml(guests)) : del('calendar:RequiredAttendees')]
+        : []),
+      ...(ev.room === undefined
+        ? []
+        : [ev.room ? set('calendar:Resources', resourcesXml(ev.room)) : del('calendar:Resources')]),
+      ...(rep && at ? [set('calendar:Recurrence', recurrenceXml(rep, at.start))] : []), // last: after the start it follows
+    ];
+    const xml = await ews(acct, updateXml([[id, changes.join('')]], series));
+    if (rep?.skip?.length || rep?.move?.length) {
+      // the master the change answers with: the opened occurrence may be gone
+      await ewsExceptions(acct, idOf(xml), rep).catch(seriesDone('changed'));
+    }
+    return { ok: true };
+  },
+
+  async remove(acct, id, series) {
+    await ews(acct, deleteXml([id], series));
+    return { ok: true };
+  },
+};
