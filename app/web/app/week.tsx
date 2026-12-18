@@ -431,16 +431,17 @@ export function DayPane() {
   return (
     <aside class={['pane cal-pane', { 'with-form': !!S.eventForm }]}>
       {S.eventForm ? <EvForm /> : null}
+      {/* the arrows before the date, as on the week and the board: they stay put as its length changes */}
       <div class="cal-h">
-        <span class="d">
-          {new Date(t()).toLocaleDateString([], { weekday: 'short', month: 'short', day: 'numeric' })}
-        </span>
         <button class="ibtn" data-a="day-prev" onClick={press('previous-day')} title={tip('previous-day')}>
           <ic.left />
         </button>
         <button class="ibtn" data-a="day-next" onClick={press('next-day')} title={tip('next-day')}>
           <ic.right />
         </button>
+        <span class="d">
+          {new Date(t()).toLocaleDateString([], { weekday: 'short', month: 'short', day: 'numeric' })}
+        </span>
         <span class="grow" />
         {t() !== dayStart(now()) ? (
           <button class="cal-btn" data-a="day-today" onClick={press('day-today')} title="Back to Today">
