@@ -326,6 +326,21 @@ throws(() => notes.create('planted.md', 'x'), 'NO_FOLDER');
 assert.deepStrictEqual(notes.rescan(), { files: [], gone: ['mine.md'] });
 assert.deepStrictEqual(fs.readdirSync(path.join(tmp, 'elsewhere')), ['outside.md']);
 
+// a note with a long name (another app's, 248 bytes; the disk allows 255) saves: the temp file's name is short
+const long = path.join(tmp, 'Long'),
+  longName = `${'t'.repeat(245)}.md`;
+fs.mkdirSync(long);
+fs.writeFileSync(path.join(long, longName), 'one');
+notes.useDir(long);
+assert.deepStrictEqual(notes.write(longName, 'two', 'one').files, [{ path: longName, text: 'two' }]);
+assert.strictEqual(notes.saveNow(longName, 'three', 'two'), 'ok');
+assert.strictEqual(fs.readFileSync(path.join(long, longName), 'utf8'), 'three');
+// at 240 bytes (the longest dude names a note) the other copy fits too
+const t240 = `${'u'.repeat(237)}.md`;
+notes.write(t240, 'mine', null);
+fs.writeFileSync(path.join(long, t240), 'theirs');
+assert.strictEqual(notes.write(t240, 'mine again', 'mine').files.length, 2);
+
 // no folder in use: every call says so
 notes.useDir(null);
 throws(() => notes.write('a.md', 'x', null), 'NO_FOLDER');

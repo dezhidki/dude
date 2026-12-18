@@ -147,7 +147,9 @@ function remember(rel: string, abs: string, text: string | null) {
 /** a temp file beside abs holding text, flushed to the disk: renamed or linked into place, so no app sees half a note */
 function temp(abs: string, text: string): string {
   fs.mkdirSync(path.dirname(abs), { recursive: true });
-  const tmp = path.join(path.dirname(abs), `.${path.basename(abs)}.${crypto.randomBytes(4).toString('hex')}.tmp`);
+  // its own short name (a note's may be near the disk's 255 bytes), dot-named so apps pass it over, in the same folder
+  // so the rename is whole
+  const tmp = path.join(path.dirname(abs), `.${crypto.randomBytes(6).toString('hex')}.tmp`);
   const was = lstat(abs);
   fs.writeFileSync(tmp, text, { flag: 'wx', flush: true, mode: was ? was.mode & 0o777 : undefined });
   // its folder looked at again after the last mkdir: a folder on the way swapped for a symlink since inside() is refused.
