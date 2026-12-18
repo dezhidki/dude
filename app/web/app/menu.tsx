@@ -6,7 +6,6 @@ import { counts } from './data.ts';
 import { press } from './events.ts';
 import { ensureFolders, goto, gotoFolder } from './folders.ts';
 import { Keys } from './layer.tsx';
-import { render } from './render.tsx';
 import { scheduled } from './send.ts';
 import { openSettings } from './settings.tsx';
 
@@ -59,9 +58,6 @@ export function runMenu(i: number) {
   const it = menuItems()[i];
   closeMenu();
   it?.run();
-  if (S.screen === 'list') {
-    render();
-  }
 }
 
 export function closeMenu() {
