@@ -476,10 +476,10 @@ assert.deepStrictEqual(ldm.cc, [
   { name: '', address: 'c@z.fi' },
   { name: '', address: '"田中, 太' },
 ]);
-assert.deepStrictEqual(ldm.bcc, [
-  { name: '', address: 'root' },
-  { name: '', address: 'x@y.fi' },
-]);
+// a Bcc entry that isn't an address is in no header: another app that sends the draft (mutt) keeps an X- header, and
+// every recipient would read it. dude's own copy keeps it (draft.ts unsure)
+assert.ok(!(appended.at(-1) as string).includes('root'));
+assert.deepStrictEqual(ldm.bcc, [{ name: '', address: 'x@y.fi' }]);
 const lostHead = /^X-Dude-Lost:.*(?:\r\n .*)*/m.exec(appended.at(-1) as string)?.[0];
 assert.ok(lostHead);
 const li = msg(55, 'Lost inbox', maya, NOW);

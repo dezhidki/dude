@@ -16,6 +16,8 @@ assert.strictEqual(unsure({}), true); // never saved to Drafts
 assert.strictEqual(unsure({ draftUid: 5 }), false); // Drafts has it
 assert.strictEqual(unsure({ draftUid: 5, unsaved: true }), true); // its last save failed
 assert.strictEqual(unsure({ draftUid: 5, saving: true }), true); // a save on its way
+assert.strictEqual(unsure({ draftUid: 5, bcc: 'a@x.fi, Mom' }), true); // its Bcc holds what Drafts doesn't keep
+assert.strictEqual(unsure({ draftUid: 5, bcc: 'a@x.fi' }), false);
 console.log('unsure ok');
 
 // The next start: what comes back for C (the last first) and what was sent, whose copies leave Drafts

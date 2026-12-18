@@ -76,7 +76,7 @@ async function parseMsg(m: FetchMessageObject, draft = false): Promise<Msg> {
     to: withLost(addr((p.to as AddressObject | undefined)?.value), lost.to),
     cc: withLost(addr((p.cc as AddressObject | undefined)?.value), lost.cc),
     replyTo: p.replyTo ? addr(p.replyTo.value) : undefined,
-    bcc: p.bcc || lost.bcc ? withLost(addr((p.bcc as AddressObject | undefined)?.value), lost.bcc) : undefined,
+    bcc: p.bcc ? addr((p.bcc as AddressObject).value) : undefined,
     messageId: p.messageId,
     emailId: m.emailId,
     inReplyTo: p.inReplyTo,
@@ -559,14 +559,15 @@ export async function search(acct: Acct, q: string): Promise<Thread[]> {
   return results.sort((a, b) => b.date - a.date);
 }
 
-// A draft's To, Cc and Bcc entries that aren't addresses (isAddr, the rule Send refuses by: nope, "Doe, Ja, a@x.fi b@y.fi)
-// go in this header, each with its place in its row, so a reopen from Drafts has the row as typed. nodemailer gets only
-// the addresses: it drops the rest, or misreads one as someone's address. URI-encoded, a space every 76 characters: a
-// header line can fold there
+// A draft's To and Cc entries that aren't addresses (isAddr, the rule Send refuses by: nope, "Doe, Ja, a@x.fi b@y.fi) go
+// in this header, each with its place in its row, so a reopen from Drafts has the row as typed. nodemailer gets only the
+// addresses: it drops the rest, or misreads one as someone's address. Never Bcc's: another app that sends the draft
+// (mutt) keeps the header, and every recipient would read it; dude's own copy keeps them (web/draft.ts unsure).
+// URI-encoded, a space every 76 characters: a header line can fold there
 const LOST = 'x-dude-lost';
 const lostOf = (msg: OutMsg) => {
   const lost = Object.fromEntries(
-    (['to', 'cc', 'bcc'] as const)
+    (['to', 'cc'] as const)
       .map((f) => [f, splitList(msg[f]).flatMap((e, i) => (isAddr(e) ? [] : [[i, e]]))])
       .filter(([, l]) => l.length),
   );
