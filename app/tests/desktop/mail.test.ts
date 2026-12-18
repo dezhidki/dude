@@ -710,6 +710,16 @@ const froms = [
   ['From: PayPal <service@xn--pypal-4ve.com>', true],
   ['From: service@xn--pypal-4ve.com', true],
   ['From: Google <no-reply@xn--ggle-55da.com>', true],
+  // AV4: so is a Latin letter that draws as another (gıthub.com, its ı dotless) beside Latin ones, and a host of Latin
+  // and Cyrillic letters (раypal.com) or of look-alikes under .com (аррӏе.com); a host with no Latin letter is its own
+  ['From: GitHub <noreply@xn--gthub-n4a.com>', true],
+  ['From: Kaspersky <news@xn--aspersky-lmb.com>', true],
+  ['From: PayPal <service@xn--aypal-vva.com>', true],
+  ['From: service@paypa\u017f.com', true],
+  ['From: PayPal <service@xn--ypal-43d9g.com>', true],
+  ['From: Apple <id@xn--80ak6aa92e.com>', true],
+  ['From: Primer <info@xn--e1afmkfd.xn--p1ai>', false],
+  ['From: Tanaka <info@xn--r8jz45g.xn--zckzah>', false],
 ] as const;
 reset();
 for (const [i, [from]] of froms.entries()) {

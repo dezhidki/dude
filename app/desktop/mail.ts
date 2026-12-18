@@ -120,7 +120,8 @@ function words(s: string): string[] {
 // From must be one line holding one plain address, the address the window gets. mailparser tidies a second line, a
 // list, a comment or a route down to one address, and decodes an encoded word or punycode in it, and the server's
 // sender check may have read another one. A host in punycode is the host it decodes to while that is in Latin letters
-// (ä, é); one with another script's letter can draw as a known host (pаypal.com, its а Cyrillic): odd. A name that
+// (ä, é) or has none (пример.рф). A Latin letter beside another script's, or beside one that draws as another (ı ĸ þ ſ),
+// can draw as a known host (pаypal.com, its а Cyrillic; gıthub.com, its ı dotless): odd. A name that
 // holds any other address ("Bob <bob@x.com>" <evil@…>, even beside the sender's own) shows that one: each word of it,
 // split at spaces with quotes, brackets and , ; : off its ends. A full-width ＠ counts, and so does any host but one
 // plain ASCII word or one of Han, kana or Hangul (田中＠営業部): a dot at its end, a letter that draws as a dot (ꓸ, a
@@ -140,11 +141,13 @@ function oddFrom(p: ParsedMail): boolean {
   const a = /^(?:"[^"\\]*"\s*|[^"<>@(),;:\\]*)<([^<>]*)>$/.exec(v)?.[1] ?? v, // Name <address>
     address = (p.from?.value[0]?.address || '').toLowerCase(),
     // a host as sent (punycode, xn--) and as mailparser gives it (\u00e4, \u00f6) is the same one
-    ascii = (s: string) => s.replace(/[^@]*$/, (h) => domainToASCII(h) || h).toLowerCase();
+    ascii = (s: string) => s.replace(/[^@]*$/, (h) => domainToASCII(h) || h).toLowerCase(),
+    host = address.slice(address.lastIndexOf('@') + 1);
   return (
     !/^[^\s"<>@(),;:\\[\]]+@[^\s"<>@(),;:\\[\]]+$/.test(a) ||
     ascii(a) !== ascii(address) ||
-    /[^!-~\u00c0-\u00d6\u00d8-\u00f6\u00f8-\u017f]/.test(address.slice(address.lastIndexOf('@') + 1)) ||
+    (/\p{sc=Latin}/u.test(host) &&
+      /[^!-~\u00c0-\u00d6\u00d8-\u00f6\u00f8-\u017f]|[\u0131\u0138\u00fe\u017f]/.test(host)) ||
     (p.from?.value || []).some(
       (x) =>
         /[\u202d\u202e]/.test(x.name) ||
