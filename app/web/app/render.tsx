@@ -30,6 +30,16 @@ function Shell() {
   const key = createMemo(() => `${S.screen}|${S.screen === 'thread' ? S.open?.id : `${S.view}|${S.split}`}`);
   return (
     <>
+      {S.authNeeded ? (
+        <div class="authbar" role="alert">
+          <span>
+            sign-in for <b>{S.authNeeded?.email}</b> dead. mail stuck.
+          </span>
+          <button data-a="relogin" onClick={press('relogin')}>
+            sign in again
+          </button>
+        </div>
+      ) : null}
       <div class="shell">
         <nav class="rail" aria-label="Apps">
           <button
@@ -98,16 +108,6 @@ function Shell() {
         </Show>
         <Pane />
       </div>
-      {S.authNeeded ? (
-        <div class="authbar" role="alert">
-          <span>
-            sign-in for <b>{S.authNeeded?.email}</b> dead. mail stuck.
-          </span>
-          <button data-a="relogin" onClick={press('relogin')}>
-            sign in again
-          </button>
-        </div>
-      ) : null}
       <div class="tabbar">
         <button data-a="go-inbox" onClick={press('go-inbox')}>
           Inbox

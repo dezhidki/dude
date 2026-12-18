@@ -130,6 +130,7 @@ const STEPS: [string, string, string?, number?][] = [
   ['next', `__key('j')`, '.row.sel'],
   ['open', `__key('Enter')`, '.msg', 500],
   ['tips thread', `__tips()`],
+  ['thread targets', `__targets()`],
   ['reply', `__key('r')`, '[data-c="text"]', 300],
   ['tips reply', `__tips()`],
   ['write', `__type('[data-c="text"]', 'Thursday works.')`],
@@ -491,6 +492,7 @@ const STEPS: [string, string, string?, number?][] = [
   ],
   ['compose', `__key('c')`, '[data-c="to"]', 300],
   ['tips compose', `__tips()`],
+  ['compose targets', `__targets()`],
   [
     'compose row cue',
     `const c = getComputedStyle(document.querySelector('[data-c="to"]').closest('.crow').querySelector(':scope > b')).color; if (document.activeElement !== document.querySelector('[data-c="to"]') || c !== __brand()) throw new Error('To ' + c + ', not ' + __brand())`,
@@ -955,7 +957,11 @@ const STEPS: [string, string, string?, number?][] = [
     'week pick hint',
     `const p = document.querySelector('[data-e="when"]').placeholder, t = new Date(2000, 0, 1, 15).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }).toLowerCase().replace(/\\s/g, ' '); if (p !== 'change time: fri ' + t + ' 1 h') throw new Error('hint: ' + p + ', the clock: ' + t)`,
   ],
-  ['week pick named', `__named()`],
+  // the form's fields are named, its buttons take a 24px click, and its key hint stays one line beside delete (IM9, IM14, IM15)
+  [
+    'week pick named',
+    `const h = document.querySelector('.evbtns span'), r = h.getBoundingClientRect(), row = h.parentElement.getBoundingClientRect(); if (r.height > 24) throw new Error('the hint wraps: ' + r.height + 'px'); if (r.right > row.right - 36) throw new Error('the hint runs out of the form: ' + r.right + ' past ' + (row.right - 36)); __targets(); __named()`,
+  ],
   [
     'week pick opened',
     `if (!__p.endsWith('|' + __S.eventForm?.id)) throw new Error('opened ' + __S.eventForm?.id); __key('Escape')`,
@@ -3622,6 +3628,11 @@ const STEPS: [string, string, string?, number?][] = [
     undefined,
     0,
   ],
+  // the bar sits above the app, not over its header (IM15)
+  [
+    'login dead bar',
+    `const a = document.querySelector('.authbar').getBoundingClientRect(), s = document.querySelector('.shell').getBoundingClientRect(); if (a.bottom > s.top) throw new Error('the bar covers the app: ' + a.bottom + ' over ' + s.top)`,
+  ],
   [
     'login dead kept',
     `__B.send = __wasSend; __click('[data-a="relogin"]'); return __until(() => !document.querySelector('.authbar')).then(() => { __key('c'); const v = __val('[data-c="text"]'); __key('D', { ctrlKey: true, shiftKey: true }); if (!v.startsWith('Mail L.')) throw new Error('C gave: ' + v); return __until(() => ![...__drafts.values()].some((m) => m.subject === 'Mail L'), 4000); })`, // the 3 s undo, then its copy goes
@@ -4594,6 +4605,11 @@ const STEPS: [string, string, string?, number?][] = [
     `const h = [...document.querySelectorAll('.settings section')].find((x) => x.querySelector('h2')?.textContent === 'sign-in'); if (!h?.textContent.includes('kept as plain text. only your user can read it. not safe from stolen disk') || !h.textContent.includes('mail cache and search index stay plain') || document.querySelector('[data-keep="keyring"]')) throw new Error('sign-in: ' + h?.textContent)`,
   ],
   ['keys set', `__click('[data-keep="passphrase"]')`, '.lock input[data-a="again"]', 300],
+  // the lock's fields look like settings' fields (IM15)
+  [
+    'keys set field',
+    `const i = document.querySelector('.lock input'), f = getComputedStyle(i); if (f.height !== '34px' || f.borderRadius !== '4px') throw new Error('field: ' + f.height + ' ' + f.borderRadius)`,
+  ],
   [
     'keys set not same',
     `const [a, b] = document.querySelectorAll('.lock input'); a.value = 'one two'; b.value = 'one three'; b.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true })); return __until(() => document.querySelector('.lock-err')?.textContent === 'not same. type again.').then(() => { if (__kept.length) throw new Error('kept: ' + __kept); })`,
@@ -5083,6 +5099,14 @@ window.__named = () => {
     (el) => el.getClientRects().length && !el.getAttribute('aria-label') && !el.getAttribute('aria-labelledby') && ![...(el.labels || [])].some((l) => l.textContent.trim()),
   );
   if (bad.length) throw new Error('fields with no name: ' + bad.map((el) => el.outerHTML.slice(0, 90)).join(', '));
+};
+// every button shown takes a click 24px across, the board's tick ring by its ::after (IM14)
+window.__targets = () => {
+  const bad = [...document.querySelectorAll('button')]
+    .filter((b) => b.getClientRects().length && !b.classList.contains('tb-ring'))
+    .map((b) => [b, b.getBoundingClientRect()])
+    .filter(([, r]) => r.width < 24 || r.height < 24);
+  if (bad.length) throw new Error('small targets: ' + bad.map(([b, r]) => (b.dataset.a || b.className || b.textContent.trim()) + ' ' + Math.round(r.width) + '×' + Math.round(r.height)).join(', '));
 };
 // an element's text against what is drawn under it, as WCAG counts contrast: its colour, then each background and
 // opacity up the page, composited (a fading box fades its text and its fill alike)

@@ -120,6 +120,8 @@ textarea {
 }
 #root {
   height: 100%;
+  display: flex;
+  flex-direction: column; /* the sign-in bar, when it shows, above the shell */
 }
 .key {
   display: inline-flex;
@@ -244,7 +246,8 @@ textarea {
 /* ---------- Shell ---------- */
 .shell {
   display: flex;
-  height: 100%;
+  flex: 1;
+  min-height: 0;
   background: var(--page);
 }
 .rail {
@@ -653,17 +656,18 @@ textarea {
   color: var(--text-3);
 }
 .msg-h .macts .ibtn {
-  width: 22px;
-  height: 22px;
+  width: 24px;
+  height: 24px;
+  margin: -1px;
   font-size: 14px;
 }
 .dots {
   display: block;
-  margin-top: 6px;
+  margin: 2px 0 -4px; /* a 24px target, its dots where they were */
   color: var(--text-2);
   font-size: 16px;
   line-height: 12px;
-  padding: 2px 6px;
+  padding: 6px;
   border-radius: 4px;
   letter-spacing: 1px;
 }
@@ -855,6 +859,18 @@ textarea {
   font: 700 13px / 16px var(--sans);
   color: var(--text-3);
 }
+/* a text button's line is 16px: a 24px target, its word where it was */
+.ccbtn,
+.cfoot > button:not(.ibtn),
+.evbtns button:not(.save),
+.tb-link {
+  min-height: 24px;
+  margin-block: -4px;
+}
+.ccbtn {
+  padding-inline: 4px; /* Cc is 17px across */
+  margin-inline: -4px;
+}
 .ccbtn:hover {
   color: var(--text);
 }
@@ -1003,8 +1019,9 @@ textarea {
 }
 .evbtns {
   display: flex;
+  flex-wrap: wrap; /* the key hint to a line of its own when the pane is narrow, not cut */
   align-items: center;
-  gap: 24px;
+  gap: 12px 16px;
   padding: 14px 36px 18px;
 }
 .evbtns button {
@@ -1018,8 +1035,10 @@ textarea {
   border-radius: 2px;
 }
 .evbtns span {
+  margin-left: auto;
   color: var(--text-3);
   font-size: 12px;
+  white-space: nowrap;
 }
 
 /* ---------- Right pane ---------- */
@@ -1100,8 +1119,9 @@ textarea {
   white-space: nowrap;
 }
 .cal-h .ibtn {
-  width: 20px;
-  height: 20px;
+  width: 24px;
+  height: 24px;
+  margin: -2px;
 }
 .cal-b {
   flex: 1;
@@ -1867,7 +1887,8 @@ textarea {
   padding: 10px 14px;
   min-height: 96px;
 }
-.settings .field {
+.settings .field,
+.lock input {
   width: 100%;
   max-width: 360px;
   height: 34px;
@@ -1879,7 +1900,8 @@ textarea {
   font: 15px var(--sans);
   outline: none;
 }
-.settings .field:focus {
+.settings .field:focus,
+.lock input:focus {
   border-color: var(--brand);
 }
 .seg + .link {
@@ -1937,20 +1959,17 @@ textarea {
 
 /* ---------- "Sign in again" bar ---------- */
 .authbar {
-  position: fixed;
-  top: 12px;
-  left: 50%;
-  transform: translateX(-50%);
-  z-index: 60;
+  align-self: center;
+  flex-shrink: 0;
   display: flex;
   align-items: center;
   gap: 16px;
   max-width: calc(100vw - 24px);
+  margin: 8px 12px;
   padding: 10px 12px 10px 16px;
   border-radius: 6px;
   background: #b3261e;
   color: #fff;
-  box-shadow: 0 8px 30px rgba(0, 0, 0, 0.35);
   animation: k-pop 0.16s cubic-bezier(0.2, 0.9, 0.3, 1.1);
 }
 .authbar button {
@@ -2034,8 +2053,9 @@ textarea {
   white-space: nowrap;
 }
 .att-dl {
-  width: 22px;
-  height: 22px;
+  width: 24px;
+  height: 24px;
+  margin: -1px;
   display: grid;
   place-items: center;
   border-radius: 2px;
