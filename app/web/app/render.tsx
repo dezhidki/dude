@@ -19,11 +19,11 @@ import { Settings } from './settings.tsx';
 import { HPX, Week } from './week.tsx';
 
 // core sits below the screens: it redraws through these
-Object.assign(redraws, { render, renderLayer });
+Object.assign(redraws, { renderLayer });
 
-// render() has run once: before that nothing is drawn (at start the desktop app first asks for
-// the account, then shows the inbox, not the sign-in screen)
-const [rendered, setRendered] = createSignal(0);
+// nothing is drawn till the start knows the first screen (the desktop app first asks for the account, then shows the
+// inbox, not the sign-in screen)
+const [shown, setShown] = createSignal(false);
 
 function Shell() {
   // the screen as the slide-in counts it: another conversation, folder or split is another screen
@@ -142,15 +142,15 @@ export const App = () => {
   );
   return (
     <>
-      <Show when={rendered()}>{S.screen === 'signin' ? <Signin /> : <Shell />}</Show>
+      <Show when={shown()}>{S.screen === 'signin' ? <Signin /> : <Shell />}</Show>
       <Menu />
     </>
   );
 };
 
-/** the screen is ready to show (the start's first call: nothing is drawn before it) */
-export function render() {
-  change(() => setRendered((n) => n + 1));
+/** the start knows the first screen: draw it */
+export function showApp() {
+  change(() => setShown(true));
 }
 
 /** What a change brings, once it's drawn: the calendar beside an event form shows its day, and beside an invitation
@@ -189,20 +189,6 @@ function calScrollSetup() {
     M.calScroll = cb.scrollTop; // where it ended up (the hours may not reach that far)
   }
 }
-
-// While an event is being written, the day beside it follows what's typed (the form and your
-// cursor stay as they are).
-export function refreshCal() {
-  if (S.screen !== 'calendar' && !S.eventForm) {
-    return render();
-  }
-  change(() => {
-    S.calDay = (S.eventForm && formDay(S.eventForm)) ?? S.calDay;
-  });
-  void ensureCalDay();
-}
-
-export const renderSignin = render;
 
 // ---------- sign in ----------
 const Signin = () => (

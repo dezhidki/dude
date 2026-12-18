@@ -25,7 +25,7 @@ import {
 import { autoClear, current, load, mergeMsgs, related, reselect, snapKey, snoozed, splitOf } from './data.ts';
 import { keysAtStart, openLock } from './keys.tsx';
 import { loadContacts } from './people.ts';
-import { render } from './render.tsx';
+import { showApp } from './render.tsx';
 import { keepForLater, keptBack, sendDue } from './send.ts';
 import { readSandbox, SET } from './settings.tsx';
 import { dropWide, openThread, takeServerCopies, tidyDrafts } from './thread.ts';
@@ -224,7 +224,7 @@ if (!DESKTOP) {
 export function opened(acc: Account[]) {
   const a = acc[0];
   if (!a) {
-    return render();
+    return showApp();
   }
   change(() => {
     S.account = a;
@@ -233,7 +233,7 @@ export function opened(acc: Account[]) {
     void keptBack();
     stampRefs();
   });
-  render();
+  showApp();
   setTimeout(loadContacts, 8000);
 }
 
@@ -244,14 +244,14 @@ export function start() {
     try {
       const k = DESKTOP ? await B.keyStatus?.() : null;
       if (k?.locked) {
-        render();
+        showApp();
         return openLock({ step: 'unlock' }); // the sign-in waits for its passphrase
       }
       keysAtStart(k);
       const acc = DESKTOP ? await B.accounts() : [];
       return opened(acc);
     } catch {}
-    render();
+    showApp();
   })();
   // Refresh the open folder (not the inbox: poll() below does that) every two minutes.
   setInterval(() => {
