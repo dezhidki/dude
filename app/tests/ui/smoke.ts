@@ -1661,10 +1661,10 @@ const STEPS: [string, string, string?, number?][] = [
     'board title',
     `const h = document.querySelector('.tb-h h1').textContent, a = document.querySelector('.tb-add')?.title; if (!/^\\d{1,2}( \\S+)? – \\d{1,2} \\S+$/.test(h)) throw new Error('title: ' + h); if (a !== 'New Todo (D)') throw new Error('add: ' + a)`,
   ],
-  // the tick ring is named by what it does, and takes a click 24px across around its 14px (IM10)
+  // the tick ring is named by what it does, and takes a click 24px across, a card's 14px ring and an event's 12px (IM10)
   [
     'board ring',
-    `const r = [...document.querySelectorAll('.tb-card .tb-ring')].find((x) => x.getBoundingClientRect().top > 0), b = r.getBoundingClientRect(), x = b.left + b.width / 2, y = b.top + b.height / 2; if (!r.getAttribute('aria-label') || r.getAttribute('aria-label') !== r.title) throw new Error('ring named ' + r.getAttribute('aria-label')); for (const [dx, dy] of [[11, 0], [-11, 0], [0, 11], [0, -11]]) { const at = document.elementFromPoint(x + dx, y + dy); if (at !== r) throw new Error('a click ' + dx + ',' + dy + ' from the ring hits ' + at?.className); }`,
+    `const rings = ['.tb-card .tb-ring', '.tb-ev .tb-ring'].map((q) => [...document.querySelectorAll(q)].find((x) => x.getBoundingClientRect().top > 0)); if (!rings[0] || !rings[1]) throw new Error('no card or event ring'); for (const r of rings) { const b = r.getBoundingClientRect(), x = b.left + b.width / 2, y = b.top + b.height / 2; if (!r.getAttribute('aria-label') || r.getAttribute('aria-label') !== r.title) throw new Error('ring named ' + r.getAttribute('aria-label')); for (const [dx, dy] of [[11.5, 0], [-11.5, 0], [0, 11.5], [0, -11.5]]) { const at = document.elementFromPoint(x + dx, y + dy); if (at !== r) throw new Error('a click ' + dx + ',' + dy + ' from a ' + b.width + 'px ring hits ' + at?.className); } }`,
   ],
   [
     'board plus',

@@ -2846,8 +2846,12 @@ textarea {
 }
 .tb-ring::after {
   content: "";
-  position: absolute;
-  inset: -6.5px; /* a 24px target around the 14px ring (its 1.5px border inside) */
+  position: absolute; /* a 24px target centred on the ring, 14px or an event's 12px */
+  left: 50%;
+  top: 50%;
+  width: 24px;
+  height: 24px;
+  transform: translate(-50%, -50%);
 }
 .tb-ring:hover {
   border-color: var(--brand);
