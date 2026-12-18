@@ -572,6 +572,9 @@ function composerKey({ e, k, mod, tgt }: Key): boolean {
     if (['0', '-', '=', '+'].includes(k)) {
       return false; // the day beside the mail opens and moves, on the compose page too
     }
+    if (k === 'C' && !mod) {
+      return false; // Shift C: a blank new mail, this one kept, as everywhere (Ctrl Shift C stays the composer's cc)
+    }
   }
   if (!c || !(typing(tgt) || S.screen === 'compose')) {
     return false;

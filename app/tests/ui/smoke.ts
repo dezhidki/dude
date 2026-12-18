@@ -3638,6 +3638,13 @@ const STEPS: [string, string, string?, number?][] = [
     '.row',
     0,
   ],
+  // Shift C on the compose page, no field focused: a blank new mail, the open one kept, as Shift C does everywhere (UR5)
+  [
+    'compose shift c',
+    `__run('compose', { to: ['maya.lindqvist@example.edu'], subject: 'Mail S', text: 'Mail S.' }); document.activeElement?.blur(); __key('C', { shiftKey: true }); const got = __S.screen + ' ' + __val('[data-c="subject"]') + ' ' + __val('[data-c="to"]'), t = __toast(); document.activeElement?.blur(); __key('Escape'); __key('c'); const v = __val('[data-c="text"]'); __key('D', { ctrlKey: true, shiftKey: true }); if (got !== 'compose  ' || !t.startsWith('draft kept.') || !v.startsWith('Mail S.')) throw new Error('Shift C gave: ' + got + ', toast: ' + t + ', C gave: ' + v)`,
+    '.row',
+    0,
+  ],
   // a send that fails because the login is dead: the bar asks you to log in again, and the toast still says the mail
   // didn't go and where it is
   [
