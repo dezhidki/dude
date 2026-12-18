@@ -573,6 +573,11 @@ const STEPS: [string, string, string?, number?][] = [
     'pills select row',
     `__type(${T}, 'a@b.fi, "Doe, Jane" <j@x.fi>, k@z.fi'); const sel = () => { const s = __ed(document.querySelector(${T})).view.state.selection.main; return s.from + '..' + s.to; }, all = '0..' + __val(${T}).length; __key('Home'); __key('End', { shiftKey: true }); const a = sel(); __key('End'); __key('Home', { shiftKey: true }); if (a !== all || sel() !== all) throw new Error('selected ' + a + ', ' + sel()); __typeAt(${T}, 'x@y.fi'); ${toIs(`'x@y.fi'`)}`,
   ],
+  // Ctrl+Backspace at the typing spot removes the last address whole, with a comma after it or not
+  [
+    'pills drop last',
+    `__type(${T}, 'a@b.fi, "Doe, Jane" <j@x.fi>, k@z.fi'); __key('End'); __key('Backspace', { ctrlKey: true }); ${toIs(`'a@b.fi, "Doe, Jane" <j@x.fi>, '`)} __key('Backspace', { ctrlKey: true }); ${toIs(`'a@b.fi, '`)}`,
+  ],
   // back in a row whose last address has no comma after it, typing starts a new address
   [
     'pills type again',

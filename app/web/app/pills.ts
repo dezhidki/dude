@@ -186,14 +186,15 @@ const forward: Command = (v) => {
     next = list[i + 1];
   return v.state.selection.main.empty && i >= 0 && list[i]?.end === h && !!next && go(v, next.from, false);
 };
-// Ctrl+Backspace in an open entry: the whole entry goes, with its comma
+// Ctrl+Backspace in an open entry, or at the typing spot after the last: the whole entry goes, with its comma
 const drop: Command = (v) => {
-  const { list, i } = under(v.state),
-    e = list[i];
-  if (!e || atSpot(v.state)) {
+  const { h, list, i } = under(v.state),
+    at = i < 0 && h === v.state.doc.length ? list.length - 1 : i,
+    e = list[at];
+  if (!e || !v.state.selection.main.empty) {
     return false;
   }
-  const to = list[i + 1]?.from ?? v.state.doc.length;
+  const to = list[at + 1]?.from ?? v.state.doc.length;
   v.dispatch({ changes: { from: e.from, to }, selection: { anchor: e.from }, userEvent: 'delete' });
   return true;
 };
