@@ -692,6 +692,20 @@ const STEPS: [string, string, string?, number?][] = [
     '.row',
     300,
   ],
+  // a step's address with a comma in its name is one address, quoted as the box writes it; a step's string that holds
+  // a whole list stays that list
+  [
+    'pills step name',
+    `__run('compose', { to: ['Doe, Jane <j@x.fi>', '"O\\\\"Neil, Pat" <p@x.fi>', 'Al <a@x.fi>, b@y.fi'], subject: 'names' })`,
+    '[data-c="to"] .cm-pill',
+    300,
+  ],
+  [
+    'pills step name rows',
+    `${toIs(`'"Doe, Jane" <j@x.fi>, "O\\\\"Neil, Pat" <p@x.fi>, Al <a@x.fi>, b@y.fi'`)} ${pillsAre(`['Doe, Jane <j@x.fi>', 'O"Neil, Pat <p@x.fi>', 'Al <a@x.fi>', 'b@y.fi']`)} __key('D', { ctrlKey: true, shiftKey: true })`,
+    '.row',
+    300,
+  ],
   // a name that holds an @ and isn't its address shows the real address beside it, muted, as the read view's header
   // does; an address shown for want of a name has no controls that turn it round
   [
