@@ -1,0 +1,238 @@
+// The notes' rules over their texts, as Obsidian reads the same files: the names a note can take, its links, the note
+// a link reaches, links put right after a rename or move, and search. Pure: app/notes.ts and the tests use it.
+import { fold } from './search.ts';
+
+/** a note's title: its file name without .md */
+export const titleOf = (p: string) => p.slice(p.lastIndexOf('/') + 1, -3);
+/** a note's folder ('' at the top) */
+export const dirOf = (p: string) => p.slice(0, Math.max(0, p.lastIndexOf('/')));
+/** a note in the trash: no link reaches it, no search finds it */
+export const inTrash = (p: string) => p.startsWith('.trash/');
+
+// biome-ignore lint/suspicious/noControlCharactersInRegex: control characters break file names too
+const BAD = /[/\\:*?"<>|#^[\]\x00-\x1f]/;
+/** why a title can't be a note's file name (it breaks files on some systems, or links), null: it can */
+export function titleError(t: string): string | null {
+  if (!t.trim()) {
+    return 'need a name.';
+  }
+  if (BAD.test(t)) {
+    return 'no / \\ : * ? " < > | # ^ [ ] in names.';
+  }
+  if (t.startsWith('.')) {
+    return 'no dot first.';
+  }
+  if (/^(con|prn|aux|nul|com[1-9]|lpt[1-9])(\..*)?$/i.test(t)) {
+    return 'windows says no to that name.';
+  }
+  return new TextEncoder().encode(`${t}.md`).length > 240 ? 'name too long.' : null;
+}
+
+/** a link in a note: to a note (target: its name or path, no `.md`, no `#` or `^` part; md: a Markdown link, read from
+ * its note's folder) or to the web (url) */
+export interface Link {
+  from: number;
+  to: number;
+  target?: string;
+  md?: boolean;
+  url?: string;
+}
+
+// [[…]] (an embed's ! with it), [text](address), and a bare web address
+const LINK = /!?\[\[([^[\]\n]*)\]\]|\[[^[\]\n]*\]\(([^()\s]+)\)|https?:\/\/[^\s<>()[\]`]*[^\s<>()[\].,;:!?'"`*_]/g;
+
+/** the links in a note, in order; none in code (a fenced block, or between backticks) */
+export function linksIn(text: string): Link[] {
+  const out: Link[] = [];
+  let at = 0,
+    fence = false;
+  for (const line of text.split('\n')) {
+    if (/^ {0,3}(```|~~~)/.test(line)) {
+      fence = !fence;
+    } else if (!fence) {
+      const plain = line.replace(/`[^`]*`/g, (c) => ' '.repeat(c.length)); // code spans blanked, same length
+      for (const m of plain.matchAll(LINK)) {
+        const from = at + m.index,
+          to = from + m[0].length;
+        if (m[1] !== undefined) {
+          const target = m[1].split('|')[0].split(/[#^]/)[0].trim().replace(/\.md$/i, '');
+          if (target) {
+            out.push({ from, to, target });
+          }
+        } else if (m[2] !== undefined) {
+          const href = m[2];
+          if (/^(https?|mailto):/i.test(href)) {
+            out.push({ from, to, url: href });
+          } else if (!/^[a-z][\w+.-]*:/i.test(href)) {
+            const file = href.split('#')[0];
+            if (/\.md$/i.test(file)) {
+              let target = file.slice(0, -3);
+              try {
+                target = decodeURIComponent(target);
+              } catch {} // a stray % stays as written
+              out.push({ from, to, target, md: true });
+            }
+          }
+        } else {
+          out.push({ from, to, url: m[0] });
+        }
+      }
+    }
+    at += line.length + 1;
+  }
+  return out;
+}
+
+/** a path with its . and .. parts walked */
+function walk(p: string) {
+  const o: string[] = [];
+  for (const s of p.split('/')) {
+    if (s === '..') {
+      o.pop();
+    } else if (s && s !== '.') {
+      o.push(s);
+    }
+  }
+  return o.join('/');
+}
+const depth = (p: string) => p.split('/').length;
+/** the nearer of two notes a name reaches: fewer folders, then the shorter path */
+const nearer = (a: string, b: string) => depth(a) - depth(b) || a.length - b.length || (a < b ? -1 : 1);
+
+/** the note a link reaches from the note at `at`, null: none. A path is from the top (a Markdown link's from its own
+ * folder first), else the end of a path; a name anywhere, the nearer of two. Case doesn't count; the trash never */
+export function resolve(l: Link | undefined, at: string, paths: readonly string[]): string | null {
+  const t = l?.target?.toLowerCase();
+  if (!t) {
+    return null;
+  }
+  const live = paths.filter((p) => !inTrash(p)),
+    exact = (q: string) => live.find((p) => p.toLowerCase() === `${q}.md`);
+  if (l?.md || t.includes('/')) {
+    const hit = (l?.md && exact(walk(`${dirOf(at).toLowerCase()}/${t}`))) || exact(walk(t));
+    if (hit) {
+      return hit;
+    }
+  }
+  const end = `/${walk(t)}.md`;
+  return (
+    live
+      .filter((p) => {
+        const q = p.toLowerCase();
+        return `/${q}`.endsWith(end);
+      })
+      .sort(nearer)[0] ?? null
+  );
+}
+
+/** what dude writes in [[…]] for the note at target: its name, or its path when the name reaches another */
+export const linkTo = (target: string, paths: readonly string[]) =>
+  resolve({ from: 0, to: 0, target: titleOf(target) }, '', paths) === target ? titleOf(target) : target.slice(0, -3);
+
+/** a note path as a Markdown link writes it */
+const href = (p: string) =>
+  p
+    .split('/')
+    .map((s) => encodeURIComponent(s).replace(/[()]/g, (c) => `%${c.charCodeAt(0).toString(16).toUpperCase()}`))
+    .join('/');
+
+/** the note at `at`'s text with each link that reached `from` (among the paths was) and would not reach `to` (among
+ * now) put right: [[…]]'s name (its #, ^, | and ! kept), a Markdown link's file. The text itself when none */
+export function relink(
+  text: string,
+  at: string,
+  was: readonly string[],
+  now: readonly string[],
+  from: string,
+  to: string,
+): string {
+  let out = '',
+    last = 0;
+  for (const l of linksIn(text)) {
+    if (!l.target || resolve(l, at, was) !== from || resolve(l, at, now) === to) {
+      continue;
+    }
+    const raw = text.slice(l.from, l.to);
+    let put: string;
+    if (l.md) {
+      const open = raw.lastIndexOf('](') + 2,
+        addr = raw.slice(open, -1),
+        hash = addr.includes('#') ? addr.slice(addr.indexOf('#')) : '',
+        file = addr.slice(0, addr.length - hash.length),
+        same = dirOf(from) === dirOf(to); // a rename: only the file's name changes
+      const fresh = same ? file.slice(0, file.lastIndexOf('/') + 1) + href(`${titleOf(to)}.md`) : href(to);
+      put = `${raw.slice(0, open)}${fresh}${hash})`;
+    } else {
+      const open = raw.indexOf('[[') + 2,
+        inner = raw.slice(open, -2),
+        rest = inner.slice(inner.search(/[#^|]|$/));
+      put = `${raw.slice(0, open)}${linkTo(to, now)}${rest}]]`;
+    }
+    out += text.slice(last, l.from) + put;
+    last = l.to;
+  }
+  return last ? out + text.slice(last) : text;
+}
+
+/** a search's hit: the note, a line around its first word, and where in its text that word is */
+export interface Hit {
+  path: string;
+  line: string;
+  at: number;
+}
+
+// each note's folded text, kept while its text is the same: a search runs at each key
+const folded = new Map<string, { text: string; f: string }>();
+const foldOf = (path: string, text: string) => {
+  let c = folded.get(path);
+  if (c?.text !== text) {
+    c = { text, f: fold(text) };
+    folded.set(path, c);
+  }
+  return c.f;
+};
+const count = (s: string, w: string) => s.split(w).length - 1;
+
+/** the notes holding every word of q (case and accents left out; the trash never; a big note by its title), those with
+ * words in their title first, then by how often the words come */
+export function findNotes(q: string, files: readonly { path: string; text: string | null }[]): Hit[] {
+  const words = fold(q).split(/\s+/).filter(Boolean);
+  if (!words.length) {
+    return [];
+  }
+  const found: (Hit & { t: number; n: number })[] = [];
+  for (const { path, text } of files) {
+    if (inTrash(path)) {
+      continue;
+    }
+    const title = fold(titleOf(path)),
+      body = text === null ? '' : foldOf(path, text);
+    if (!words.every((w) => title.includes(w) || body.includes(w))) {
+      continue;
+    }
+    let at = 0,
+      line = '';
+    if (text !== null && words.some((w) => body.includes(w))) {
+      for (const l of text.split('\n')) {
+        const fl = fold(l),
+          i = Math.min(...words.map((w) => fl.indexOf(w)).filter((x) => x >= 0));
+        if (Number.isFinite(i)) {
+          line = l.trim().slice(0, 160);
+          at += fl.length === l.length ? i : 0; // an accent written apart: the line's start
+          break;
+        }
+        at += l.length + 1;
+      }
+    }
+    found.push({
+      path,
+      line,
+      at,
+      t: words.filter((w) => title.includes(w)).length,
+      n: words.reduce((n, w) => n + count(title, w) + count(body, w), 0),
+    });
+  }
+  return found
+    .sort((a, b) => b.t - a.t || b.n - a.n || (a.path < b.path ? -1 : 1))
+    .map(({ path, line, at }) => ({ path, line, at }));
+}

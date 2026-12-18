@@ -1,0 +1,125 @@
+// Run: node tests/web/notelinks.test.ts
+// The notes' rules over their texts: names a file can take, the links Obsidian writes, which note a link reaches,
+// links put right after a rename or move, and search.
+import assert from 'node:assert';
+import { findNotes, linksIn, linkTo, relink, resolve, titleError } from '../../web/notelinks.ts';
+
+// names: those that break files on some systems or break links are refused, in dude's words
+assert.strictEqual(titleError('Plan Q1'), null);
+assert.strictEqual(titleError('Kokous ääkkösillä'), null);
+assert.strictEqual(titleError('  '), 'need a name.');
+for (const t of ['a/b', 'a\\b', 'a:b', 'a*', 'a?', 'a"b', 'a<b', 'a>b', 'a|b', 'a#b', 'a^b', 'a[b', 'a]b', 'a\tb']) {
+  assert.strictEqual(titleError(t), 'no / \\ : * ? " < > | # ^ [ ] in names.', t);
+}
+assert.strictEqual(titleError('.hidden'), 'no dot first.');
+for (const t of ['CON', 'nul', 'Com1', 'LPT9', 'aux.txt']) {
+  assert.strictEqual(titleError(t), 'windows says no to that name.', t);
+}
+assert.strictEqual(titleError('console'), null);
+assert.strictEqual(titleError('ä'.repeat(118)), null); // 236 + 3 bytes
+assert.strictEqual(titleError('ä'.repeat(119)), 'name too long.');
+
+// links: dude's and Obsidian's forms; none in code
+const text = [
+  'ask [[Maya]] and [[people/Maya|her]]', //            0
+  'see [[Plan#Goals]], [[Plan^b1]] and ![[Chart]]',
+  'md [q](Other%20Note.md) [w](../up.md#top) [x](https://x.org/a) [img](a.png)',
+  'bare https://dude.example/x. done',
+  '`[[not a link]]` and [[#Heading]]',
+  '```',
+  '[[in code]] https://no.example',
+  '```',
+  '[[last]]',
+].join('\n');
+const got = linksIn(text).map((l) => [text.slice(l.from, l.to), l.target ?? l.url, !!l.md]);
+assert.deepStrictEqual(got, [
+  ['[[Maya]]', 'Maya', false],
+  ['[[people/Maya|her]]', 'people/Maya', false],
+  ['[[Plan#Goals]]', 'Plan', false],
+  ['[[Plan^b1]]', 'Plan', false],
+  ['![[Chart]]', 'Chart', false],
+  ['[q](Other%20Note.md)', 'Other Note', true],
+  ['[w](../up.md#top)', '../up', true],
+  ['[x](https://x.org/a)', 'https://x.org/a', false],
+  ['https://dude.example/x', 'https://dude.example/x', false],
+  ['[[last]]', 'last', false],
+]);
+assert.deepStrictEqual(linksIn('[[Name.md]]')[0]?.target, 'Name');
+
+// which note: by name anywhere, the shortest path when two share it, a path from the top, a md link from its folder;
+// never the trash
+const paths = ['people/Maya.md', 'old/people/Maya.md', 'work/Plan.md', 'Other Note.md', 'up.md', '.trash/Gone.md'];
+const res = (s: string, at = 'work/Weekly.md') => resolve(linksIn(s)[0], at, paths);
+assert.strictEqual(res('[[Maya]]'), 'people/Maya.md');
+assert.strictEqual(res('[[maya]]'), 'people/Maya.md');
+assert.strictEqual(res('[[old/people/Maya]]'), 'old/people/Maya.md');
+assert.strictEqual(res('[[people/Maya]]'), 'people/Maya.md');
+assert.strictEqual(res('[[Plan#Goals|the plan]]'), 'work/Plan.md');
+assert.strictEqual(res('[a](../up.md)'), 'up.md');
+assert.strictEqual(res('[a](Plan.md)'), 'work/Plan.md');
+assert.strictEqual(res('[a](Other%20Note.md)'), 'Other Note.md');
+assert.strictEqual(res('[[Gone]]'), null);
+assert.strictEqual(res('[[Nobody]]'), null);
+
+// what dude writes: the name, or the path when the name alone reaches another
+assert.strictEqual(linkTo('work/Plan.md', paths), 'Plan');
+assert.strictEqual(linkTo('old/people/Maya.md', paths), 'old/people/Maya');
+
+// a rename puts right the links that reached the note, and only those: [[Plan]] reaches the top Plan.md, the shorter
+const was = ['Plan.md', 'work/Plan.md', 'Weekly.md'],
+  now = ['Plan.md', 'work/Plan Q1.md', 'Weekly.md'],
+  re = (t: string, at = 'Weekly.md') => relink(t, at, was, now, 'work/Plan.md', 'work/Plan Q1.md');
+assert.strictEqual(
+  re('see [[work/Plan]] and [[work/Plan#Goals|goals]] and ![[work/Plan]], not [[Plan]]'),
+  'see [[Plan Q1]] and [[Plan Q1#Goals|goals]] and ![[Plan Q1]], not [[Plan]]',
+);
+assert.strictEqual(re('[a](work/Plan.md) [b](Plan.md#x)', 'work/x.md'), '[a](work/Plan%20Q1.md) [b](Plan%20Q1.md#x)');
+// and back (Z): the same rule the other way; the name alone reaches the top Plan.md, so the path
+assert.strictEqual(
+  relink('see [[Plan Q1]]', 'Weekly.md', now, was, 'work/Plan Q1.md', 'work/Plan.md'),
+  'see [[work/Plan]]',
+);
+// the shorter one renamed: [[Plan]] would reach the other now, so it is put right
+assert.strictEqual(
+  relink('[[Plan]]', 'Weekly.md', was, ['Root Plan.md', 'work/Plan.md', 'Weekly.md'], 'Plan.md', 'Root Plan.md'),
+  '[[Root Plan]]',
+);
+// moved: a name that still reaches it stays; a path is put right
+const was2 = ['work/Plan Q1.md', 'Weekly.md'],
+  now2 = ['done/Plan Q1.md', 'Weekly.md'];
+assert.strictEqual(
+  relink(
+    '[[Plan Q1]] [[work/Plan Q1]] [m](work/Plan%20Q1.md)',
+    'Weekly.md',
+    was2,
+    now2,
+    'work/Plan Q1.md',
+    'done/Plan Q1.md',
+  ),
+  '[[Plan Q1]] [[Plan Q1]] [m](done/Plan%20Q1.md)',
+);
+const unchanged = 'nothing here';
+assert.strictEqual(re(unchanged), unchanged);
+
+// search: every word, case and accents left out; title hits first, then by how often; a line around the first hit
+const files = [
+  { path: 'Budget.md', text: 'numbers\nfor maya' },
+  { path: 'Weekly.md', text: 'talk to Maya about the budget\nMaya said budget again' },
+  { path: 'Kahvila.md', text: 'Pääkallo kävi' },
+  { path: 'Big.md', text: null },
+  { path: '.trash/Budget old.md', text: 'budget maya' },
+];
+const hits = findNotes('BUDGET maya', files);
+assert.deepStrictEqual(
+  hits.map((h) => h.path),
+  ['Budget.md', 'Weekly.md'],
+);
+assert.deepStrictEqual(hits[1], { path: 'Weekly.md', line: 'talk to Maya about the budget', at: 8 });
+assert.deepStrictEqual(hits[0], { path: 'Budget.md', line: 'for maya', at: 12 });
+assert.deepStrictEqual(
+  findNotes('paakallo', files).map((h) => [h.path, h.at]),
+  [['Kahvila.md', 0]],
+);
+assert.deepStrictEqual(findNotes('  ', files), []);
+assert.deepStrictEqual(findNotes('maya zebra', files), []);
+console.log('notelinks ok');
