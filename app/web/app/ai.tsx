@@ -39,9 +39,11 @@ const setModel = (id: string) => {
 /** what main says of ai here, and the provider's models: when settings opens */
 export async function readAi() {
   const setup = (await B.aiSetup?.().catch(() => null)) ?? null;
-  setAi((s) => {
-    s.setup = setup;
-  });
+  change(() =>
+    setAi((s) => {
+      s.setup = setup;
+    }),
+  );
   if (setup) {
     await readModels();
   }
@@ -86,9 +88,11 @@ async function saveKey(el: HTMLInputElement | null, key: string) {
     if (el) {
       el.value = '';
     }
-    setAi((s) => {
-      s.setup = setup ?? s.setup;
-    });
+    change(() =>
+      setAi((s) => {
+        s.setup = setup ?? s.setup;
+      }),
+    );
     void readModels(); // the credits that key has
   } catch (e) {
     toast(`key not saved: ${errText(e)}`);
@@ -105,9 +109,11 @@ export async function ask(req: Omit<AiRequest, 'provider' | 'model'>): Promise<A
     throw new Error('no model. pick one in settings.');
   }
   const r = await B.ai({ ...req, provider: p, model: chosen() });
-  setAi((s) => {
-    s.last = r.usage;
-  });
+  change(() =>
+    setAi((s) => {
+      s.last = r.usage;
+    }),
+  );
   return r;
 }
 
@@ -140,9 +146,11 @@ export async function testAi() {
   } catch (e) {
     toast(errText(e));
   } finally {
-    setAi((s) => {
-      s.busy = false;
-    });
+    change(() =>
+      setAi((s) => {
+        s.busy = false;
+      }),
+    );
   }
 }
 
