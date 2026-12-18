@@ -78,6 +78,7 @@ function pickProvider(v: string) {
   setAi((s) => {
     s.models = [];
     s.left = null;
+    s.last = null; // the other provider's run
   });
   void readModels();
 }
