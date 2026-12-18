@@ -439,6 +439,20 @@ assert.deepStrictEqual(
   ['b@y.fi', 'c@z.fi'],
 );
 assert.strictEqual(rtm.bcc, undefined);
+// another app's draft with a group: its members come back as addresses (the group's name goes); an empty group stays
+// a name, as a Bcc'd mail's undisclosed-recipients shows
+const gd = msg(53, 'Group draft', maya, NOW);
+gd.source = Buffer.from(
+  'From: a@x.fi\r\nTo: team: a@x.fi, Bo <b@y.fi>;, c@z.fi\r\nCc: undisclosed-recipients:;\r\nSubject: t\r\n\r\nhi',
+);
+boxes.Drafts.push(gd);
+const [gdm] = await mail.thread(outlook, { folder: 'Drafts', uids: [53] } as unknown as Thread, { peek: true });
+assert.deepStrictEqual(gdm.to, [
+  { name: '', address: 'a@x.fi' },
+  { name: 'Bo', address: 'b@y.fi' },
+  { name: '', address: 'c@z.fi' },
+]);
+assert.deepStrictEqual(gdm.cc, [{ name: 'undisclosed-recipients', address: '' }]);
 // a draft read back from Drafts keeps its markdown text/plain; the same message from INBOX is read from its HTML
 const mdSrc = (s: string) =>
   Buffer.from(
