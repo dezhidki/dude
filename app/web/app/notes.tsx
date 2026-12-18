@@ -195,6 +195,13 @@ function said(): string {
   return n.dirty || n.files[n.open] === null ? '' : 'saved.';
 }
 
+/** the note at p starts with its own title as a heading (`# Title`): the header's title would say it twice */
+function headed(p: string | null): boolean {
+  const t = p ? S.notes?.files[p] : null,
+    m = t ? /^# +(.+?)[ #]*$/.exec(t.split('\n', 1)[0]) : null;
+  return !!p && m?.[1].toLowerCase() === titleOf(p).toLowerCase();
+}
+
 function OpenNote() {
   const open = () => S.notes?.open ?? null;
   const big = () => open() !== null && S.notes?.files[open() as string] === null;
@@ -205,7 +212,7 @@ function OpenNote() {
         fallback={<p class="nt-quiet nt-none">no note open. C makes one.</p>}
       >
         <header class="nt-h">
-          <Show when={S.notes?.ask} fallback={<h1>{titleOf(open() ?? '')}</h1>}>
+          <Show when={S.notes?.ask} fallback={<h1 class={{ sr: headed(open()) }}>{titleOf(open() ?? '')}</h1>}>
             <Ask />
           </Show>
           <Show when={!S.notes?.ask}>

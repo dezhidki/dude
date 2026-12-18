@@ -829,8 +829,9 @@ textarea {
   unicode-bidi: isolate;
   color: var(--text-2);
 }
-/* a pill's address and the comma between pills, for a screen reader only */
-.cin .sr {
+/* a pill's address and the comma between pills, a note's title its first line says: for a screen reader only */
+.cin .sr,
+.nt-h .sr {
   position: absolute;
   width: 1px;
   height: 1px;

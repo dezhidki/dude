@@ -5188,6 +5188,13 @@ const STEPS: [string, string, string?, number?][] = [
     undefined,
     0,
   ],
+  // a note that starts with its own title as a heading shows it once: the header's title is for a screen reader then
+  [
+    'notes view heading title',
+    `const shown = () => { const h = document.querySelector('.nt-h h1'); return h && getComputedStyle(h).position !== 'absolute'; }; __click('[data-note="work/Plan Q1.md"]'); return __until(() => __S.notes.open === 'work/Plan Q1.md' && document.querySelector('.nt-h h1')?.textContent === 'Plan Q1' && !shown()).then(() => { __click('[data-note="people/Maya.md"]'); return __until(() => __S.notes.open === 'people/Maya.md' && shown()); })`,
+    undefined,
+    0,
+  ],
 ];
 
 const HELPERS = `
