@@ -2850,7 +2850,7 @@ const STEPS: [string, string, string?, number?][] = [
   ],
   [
     'cmd series delete',
-    `const u = window.__seriesUpdate; if (u?.title !== 'Cmd series.' || u.repeat !== undefined || __toast() !== 'series changed.') throw new Error('sent: ' + JSON.stringify(u)); return __fails('edit-series', { target: __evId('Cmd series.'), start: __day(2) + 'T08:00' }, 'series time change needs repeat too.').then(() => __fails('edit-series', { target: __evId('Cmd series.'), title: ' ' }, 'event need name.')).then(() => __run('delete-series', { target: __evId('Cmd series.') }))`,
+    `const u = window.__seriesUpdate; if (u?.title !== 'Cmd series.' || u.repeat !== undefined || __toast() !== 'series changed.') throw new Error('sent: ' + JSON.stringify(u)); return __until(() => __evId('Cmd series.'), 3000).then((id) => __fails('edit-series', { target: id, start: __day(2) + 'T08:00' }, 'series time change needs repeat too.').then(() => __fails('edit-series', { target: id, title: ' ' }, 'event need name.')).then(() => __run('delete-series', { target: id })))`,
     undefined,
     400,
   ],
@@ -2870,13 +2870,15 @@ const STEPS: [string, string, string?, number?][] = [
   ],
   [
     'cmd series hour edit',
-    `if (__toast() !== 'series in calendar. 2 times.') throw new Error('toast: ' + __toast()); return __run('edit-series', { target: __evId('Cmd hour'), start: __day(2) + 'T12:00', repeat: { every: 'week', count: 2 } })`,
+    `if (__toast() !== 'series in calendar. 2 times.') throw new Error('toast: ' + __toast()); return __run('edit-series', { target: __evId('Cmd hour'), start: __day(1) + 'T12:00', repeat: { every: 'week', count: 2 } })`,
     undefined,
     400,
   ],
+  // the series reloads after a change: its id is waited for, not read at once. It stays on the day it was made: a day
+  // further on can be in next week, which isn't loaded (a Saturday's __day(2)), and a plan step targets what's loaded
   [
     'cmd series hour kept',
-    `const u = window.__seriesUpdate; if (u?.end - u?.start !== 3600e3 || u.repeat?.count !== 2 || __toast() !== 'series changed.') throw new Error('sent: ' + JSON.stringify(u)); window.__seriesUpdate = null; return __fails('edit-series', { target: __evId('Cmd hour'), start: __day(2) + 'T12:00', repeat: { every: 'week', count: 2, skip: [__day(3)] } }, 'series has no ' + __day(3) + '.').then(() => { if (window.__seriesUpdate) throw new Error('sent: ' + JSON.stringify(window.__seriesUpdate)); return __run('delete-series', { target: __evId('Cmd hour') }); })`,
+    `const u = window.__seriesUpdate; if (u?.end - u?.start !== 3600e3 || u.repeat?.count !== 2 || __toast() !== 'series changed.') throw new Error('sent: ' + JSON.stringify(u)); window.__seriesUpdate = null; return __until(() => __evId('Cmd hour'), 3000).then((id) => __fails('edit-series', { target: id, start: __day(2) + 'T12:00', repeat: { every: 'week', count: 2, skip: [__day(3)] } }, 'series has no ' + __day(3) + '.')).then(() => { if (window.__seriesUpdate) throw new Error('sent: ' + JSON.stringify(window.__seriesUpdate)); return __until(() => __evId('Cmd hour'), 3000).then((id) => __run('delete-series', { target: id })); })`,
     undefined,
     400,
   ],
