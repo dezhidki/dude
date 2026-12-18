@@ -1640,6 +1640,22 @@ const STEPS: [string, string, string?, number?][] = [
     undefined,
     300,
   ],
+  // the form and a plan step refuse alike (FQ4): no name, until and times both, a room on a series with no end. The
+  // plan step's own no-name refusals are cmd event moved, cmd series delete and cmd todo refused
+  ['refusals form', `document.activeElement?.blur(); __key('Escape'); __key('b')`, '[data-e="title"]', 300],
+  [
+    'refusals event',
+    `__key('Enter', { ctrlKey: true }); if (__toast() !== 'event need name.') throw new Error('toast: ' + __toast()); __type('[data-e="title"]', 'Refused'); __type('[data-e="when"]', 'every day 13.30 until feb 2 3 times'); __key('Enter', { ctrlKey: true }); if (__toast() !== 'until or times. not both.') throw new Error('toast: ' + __toast()); document.activeElement?.blur(); __key('Escape'); const cs = __B.calSeries; __B.calSeries = async (id) => ({ ...(await cs.call(__B, id)), attendees: [{ name: 'U357', email: 'u357@example.edu', status: 'ACCEPTED', room: true }] }); return __fails('edit-series', { target: __evId('Team day'), repeat: { every: 'year' } }, 'room no book a series with no end. give until or times.').finally(() => { __B.calSeries = cs; })`,
+    undefined,
+    300,
+  ],
+  ['refusals todo form', `__key('d')`, '[data-todo="title"]', 300],
+  [
+    'refusals todo',
+    `__type('[data-todo="title"]', ' '); __key('Enter', { ctrlKey: true }); if (__toast() !== 'todo need name.') throw new Error('toast: ' + __toast()); __click('[data-a="close-todo"]')`,
+    undefined,
+    300,
+  ],
   ['mail again', `__key('1')`, '.row', 300],
   // a mail that fails to open (a dropped connection) tries again by itself while it's open
   [

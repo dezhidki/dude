@@ -175,7 +175,4 @@ assert.throws(() => repeatOf({ every: 'month', nthDay: 'fri' }), { message: 'nee
 assert.throws(() => repeatOf({ every: 'month', monthDay: 3, nth: 2, nthDay: 'mon' }), {
   message: 'repeat.monthDay or repeat.nth. not both.',
 });
-// until and count both: the form's words
-assert.throws(() => repeatOf({ every: 'day', until: '2027-02-09', count: 2 }), {
-  message: 'until or times. not both.',
-});
+// until and count both are refused by the series, as the form refuses them (ruleRefusal; smoke: cmd series hour)

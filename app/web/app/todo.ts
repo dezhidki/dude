@@ -205,14 +205,18 @@ export function closeTodo() {
   S.todoForm = null;
 }
 
+/** why a todo can't be saved, or '': the form's toast and a plan step's error */
+export const todoRefusal = (title: string) => (title.trim() ? '' : 'todo need name.');
+
 export function saveTodo() {
   const f = S.todoForm;
   if (!f) {
     return;
   }
   const w = formWhen(f);
-  if (!f.title.trim()) {
-    toast('todo need name.');
+  const unnamed = todoRefusal(f.title);
+  if (unnamed) {
+    toast(unnamed);
     root.querySelector<HTMLInputElement>('[data-todo="title"]')?.focus();
     return;
   }

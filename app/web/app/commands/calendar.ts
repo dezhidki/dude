@@ -16,7 +16,7 @@ import {
   time,
   type ValueOf,
 } from '../../inputs.ts';
-import { occurrences, strayDate } from '../../repeat.ts';
+import { occurrences } from '../../repeat.ts';
 import { dayKey } from '../../when.ts';
 import {
   answerEvent,
@@ -30,6 +30,7 @@ import {
   deleteEventSeries,
   ensureCalDay,
   eventDialog,
+  eventRefusal,
   findEvent,
   goCal,
   guestsOf,
@@ -37,11 +38,11 @@ import {
   inviteRefusal,
   invOf,
   lastDay,
-  noEnd,
   openEvent,
   openSeries,
   removeEvent,
   rsvpEvent,
+  ruleRefusal,
   saveEvent,
   setCalOpt,
   showChoices,
@@ -97,9 +98,10 @@ function eventChanges(
   v: { title?: string; where?: string; notes?: string; guests?: string[]; showAs?: ShowAs },
   x: { title: string; where?: string; showAs?: ShowAs },
 ) {
-  const title = (v.title ?? x.title).trim();
-  if (!title) {
-    throw new Error('event need name.');
+  const title = (v.title ?? x.title).trim(),
+    no = eventRefusal(title);
+  if (no) {
+    throw new Error(no);
   }
   return {
     title,
@@ -115,10 +117,11 @@ function ruleOf(v: { repeat?: ValueOf<typeof REPEAT> }, s: Span): Repeat | undef
   if (v.repeat === undefined) {
     return undefined;
   }
-  if (S.cal.status?.connected !== true) {
-    throw new Error('repeat need calendar connected.');
+  const r = repeatOf(v.repeat, s),
+    no = ruleRefusal(r);
+  if (no) {
+    throw new Error(no);
   }
-  const r = repeatOf(v.repeat, s);
   if (!occurrences({ ...s, repeat: r }, 1, lastDay()).length) {
     throw new Error('repeat: no date fits.');
   }
@@ -280,12 +283,13 @@ export const CALENDAR = table([
       const upd = eventChanges(v, { ...s, title: s.title === '(no title)' ? '' : s.title }),
         span = v.repeat && spanOf(v, { start: s.start, end: s.end, allDay: s.allDay }),
         repeat = span && ruleOf(v, span);
-      if (noEnd(repeat) && d.attendees?.some((a) => a.room)) {
-        throw new Error('room no book a series with no end. give until or times.');
-      }
-      const stray = repeat && span ? strayDate({ ...span, repeat }) : null;
-      if (stray !== null) {
-        throw new Error(`series has no ${dayKey(stray)}.`); // before anything goes out, as a new series
+      const no = eventRefusal(
+        upd.title,
+        repeat,
+        d.attendees?.some((a) => a.room),
+      );
+      if (no) {
+        throw new Error(no);
       }
       // the guests' answers kept; with a rule, the time and rule go out, and the single-date changes are lost
       return change(() =>

@@ -268,9 +268,6 @@ export function repeatOf(v: ValueOf<typeof REPEAT>, s?: Span): Repeat {
   if (monthDay !== undefined && nth !== undefined) {
     throw new Error('repeat.monthDay or repeat.nth. not both.');
   }
-  if (until !== undefined && count !== undefined) {
-    throw new Error('until or times. not both.'); // the form's words
-  }
   const moved = move?.map((m) => {
     const [date, to, more] = m.split('>');
     if (to === undefined || more !== undefined || !s) {

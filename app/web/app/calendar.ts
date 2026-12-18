@@ -5,7 +5,7 @@
 import { onSettled } from 'solid-js';
 import type { Answer, Backend, CalDetail, EventInput, Invite, Repeat, ShowAs } from '../api.ts';
 import { calFail, errText, rsvpFail } from '../errors.ts';
-import { everyText, isEvery, occurrences, parseEvery, strayDate, whenText } from '../repeat.ts';
+import { everyText, isEvery, occurrences, parseEvery, type Series, strayDate, whenText } from '../repeat.ts';
 import { dropsRoom, sameRoom } from '../rooms.ts';
 import { type EventMails, type TodoMail, toSeries } from '../todos.ts';
 import { addDays, dayEnd, dayKey, dayStart, keyDay, parseWhen, snapDay } from '../when.ts';
@@ -224,6 +224,32 @@ export function eventTimes(f: EventForm): Times {
 /** a rule with neither until nor a count */
 export const noEnd = (r?: Repeat) => !!r && r.until == null && r.count == null;
 
+/** why an event can't be saved, or '': it needs a name, and a room books no series with no end. The form's toast and
+ * a plan step's error */
+export const eventRefusal = (title: string, repeat?: Repeat, room?: boolean) =>
+  !title.trim()
+    ? 'event need name.'
+    : room && noEnd(repeat)
+      ? 'room no book a series with no end. give until or times.'
+      : '';
+
+/** why a rule can't be made a series, or '': Outlook and Google keep only until, so a count beside it would be lost,
+ * and a series is made only in the linked calendar. The form's line under when and a plan step's error */
+export const ruleRefusal = (r?: Repeat) =>
+  r?.until != null && r.count != null
+    ? 'until or times. not both.'
+    : S.cal.status?.connected === true
+      ? ''
+      : 'repeat need calendar connected.';
+
+/** a series' skip or move date that isn't one of its dates: refused before anything goes out, so no series, no invites */
+function refuseStray(s: Series) {
+  const t = strayDate(s);
+  if (t !== null) {
+    throw new Error(`series has no ${dayKey(t)}.`);
+  }
+}
+
 /** Outlook (Exchange) puts a month without the series' day on its last day; Google skips it (occurrences' lastDay) */
 export const lastDay = () => S.account?.provider === 'microsoft';
 
@@ -260,18 +286,12 @@ export function seriesRefusal(f: EventForm): string {
   if (!t.ok) {
     return 'every? “every tue 13.30 until feb 2”';
   }
-  if (t.repeat?.until != null && t.repeat.count != null) {
-    return 'until or times. not both.'; // Outlook and Google keep only until, so the count would be lost
-  }
-  return S.cal.status?.connected === true ? '' : 'repeat need calendar connected.';
+  return ruleRefusal(t.repeat);
 }
 
 /** makes a series in the linked calendar, then its skipped and moved dates */
 async function createSeries(ev: EventInput & { repeat: Repeat }): Promise<{ id: string; series?: string }> {
-  const stray = strayDate({ ...ev, allDay: !!ev.allDay });
-  if (stray != null) {
-    throw new Error(`series has no ${dayKey(stray)}.`); // before anything is made: no series, no invites
-  }
+  refuseStray({ ...ev, allDay: !!ev.allDay });
   return B.calCreate(ev);
 }
 
@@ -307,9 +327,10 @@ export async function saveEvent() {
   if (!f) {
     return;
   }
-  const tm = eventTimes(f);
-  if (!f.title.trim()) {
-    toast('event need name.');
+  const tm = eventTimes(f),
+    unnamed = eventRefusal(f.title);
+  if (unnamed) {
+    toast(unnamed);
     root.querySelector<HTMLInputElement>('[data-e="title"]')?.focus();
     return;
   }
@@ -333,9 +354,10 @@ export async function saveEvent() {
     notes: f.notes,
     guests: guestsOf(f.guests),
   };
-  const roomChanged = !sameRoom(f.room, f.roomWas);
-  if (noEnd(tm.repeat) && f.room && (roomChanged || (f.roomWas && whenChanged(f)))) {
-    toast('room no book a series with no end. give until or times.'); // a new series or Edit Series: the form stays
+  const roomChanged = !sameRoom(f.room, f.roomWas),
+    roomNo = eventRefusal(f.title, tm.repeat, !!f.room && (roomChanged || (!!f.roomWas && whenChanged(f))));
+  if (roomNo) {
+    toast(roomNo); // a new series or Edit Series: the form stays
     return;
   }
   if (f.room) {
@@ -480,6 +502,9 @@ export async function changeEvent(
     );
     toast('event changed.');
     return;
+  }
+  if (whole && upd.repeat && upd.start !== undefined && upd.end !== undefined) {
+    refuseStray({ start: upd.start, end: upd.end, allDay: !!upd.allDay, repeat: upd.repeat }); // as a new series
   }
   const key = whole ? (x.series as string) : x.id,
     { id: _id, attendees: _att, room: _room, repeat: _rep, ...shown } = upd, // what the week and the form show of it
