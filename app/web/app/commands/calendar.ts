@@ -16,7 +16,7 @@ import {
   time,
   type ValueOf,
 } from '../../inputs.ts';
-import { occurrences } from '../../repeat.ts';
+import { occurrences, strayDate } from '../../repeat.ts';
 import { dayKey } from '../../when.ts';
 import {
   answerEvent,
@@ -283,6 +283,10 @@ export const CALENDAR = table([
         repeat = span && ruleOf(v, span);
       if (noEnd(repeat) && d.attendees?.some((a) => a.room)) {
         throw new Error('room no book a series with no end. give until or times.');
+      }
+      const stray = repeat && span ? strayDate({ ...span, repeat }) : null;
+      if (stray !== null) {
+        throw new Error(`series has no ${dayKey(stray)}.`); // before anything goes out, as a new series
       }
       // the guests' answers kept; with a rule, the time and rule go out, and the single-date changes are lost
       return change(() =>

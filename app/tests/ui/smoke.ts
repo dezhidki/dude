@@ -2453,7 +2453,8 @@ const STEPS: [string, string, string?, number?][] = [
     undefined,
     0,
   ],
-  // refused before anything is made; with repeat and only start, Edit Series keeps the series' length
+  // refused before anything is made; with repeat and only start, Edit Series keeps the series' length. A skip its new
+  // rule lacks is refused before anything goes out, as a new series' is
   [
     'cmd series hour',
     `const one = [...__S.cal.days.values()].flatMap((d) => d.list || []).find((x) => !x.series); if (!one) throw new Error('no event shown'); return __fails('delete-series', { target: one.id }, 'not a series.').then(() => __fails('create-event', { title: 'x', start: __day(1) + 'T10:00', repeat: { every: 'day', until: __day(0) } }, 'repeat: no date fits.')).then(() => __fails('create-event', { title: 'x', start: __day(1) + 'T10:00', repeat: { every: 'day', until: __day(3), count: 2 } }, 'until or times. not both.')).then(() => __run('create-event', { title: 'Cmd hour', start: __day(1) + 'T10:00', end: __day(1) + 'T11:00', repeat: { every: 'week', count: 2 } }))`,
@@ -2468,7 +2469,7 @@ const STEPS: [string, string, string?, number?][] = [
   ],
   [
     'cmd series hour kept',
-    `const u = window.__seriesUpdate; if (u?.end - u?.start !== 3600e3 || u.repeat?.count !== 2 || __toast() !== 'series changed.') throw new Error('sent: ' + JSON.stringify(u)); return __run('delete-series', { target: __evId('Cmd hour') })`,
+    `const u = window.__seriesUpdate; if (u?.end - u?.start !== 3600e3 || u.repeat?.count !== 2 || __toast() !== 'series changed.') throw new Error('sent: ' + JSON.stringify(u)); window.__seriesUpdate = null; return __fails('edit-series', { target: __evId('Cmd hour'), start: __day(2) + 'T12:00', repeat: { every: 'week', count: 2, skip: [__day(3)] } }, 'series has no ' + __day(3) + '.').then(() => { if (window.__seriesUpdate) throw new Error('sent: ' + JSON.stringify(window.__seriesUpdate)); return __run('delete-series', { target: __evId('Cmd hour') }); })`,
     undefined,
     400,
   ],
