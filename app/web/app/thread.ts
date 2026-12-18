@@ -8,7 +8,6 @@ import { toPeople } from '../reply.ts';
 import { blankDraft, focusComposer, openCopy, stashReply } from './compose.ts';
 import { B, type Composer, type Conv, change, keyOf, M, type Mail1, minus, plus, root, S, toast } from './core.ts';
 import { current, mergeMsgs, prefetch, related, visible } from './data.ts';
-import { render } from './render.tsx';
 import { scheduled, scheduledDraft, setScheduled } from './send.ts';
 import { SET, setSetting } from './settings.tsx';
 
@@ -46,7 +45,6 @@ export async function openThread(t0: Conv | undefined, plain = false) {
     if (early) {
       showMsgs(t, early);
     }
-    render();
     wasUnread = t.unread;
     if (t.unread) {
       t.unread = false;
@@ -104,7 +102,6 @@ export async function openThread(t0: Conv | undefined, plain = false) {
       M.tcache.set(t.id, S.msgs);
     });
   }
-  render();
   onSettled(() => {
     root.querySelector('.msg.focus')?.scrollIntoView({ block: 'nearest' });
   });
@@ -236,9 +233,6 @@ function mergeIn(t: Conv, more: Mail1[]) {
     );
   }
   M.tcache.set(t.id, S.msgs);
-  if (!S.composer) {
-    render();
-  }
 }
 
 async function openServerDraft(t: Conv) {
@@ -266,7 +260,6 @@ async function openServerDraft(t: Conv) {
         openCopy(m, m.inReplyTo ? 'reply' : 'new');
       }
       S.screen = 'compose';
-      render();
       focusComposer('text');
     });
   } catch (e) {
@@ -280,7 +273,6 @@ function openScheduled(t: Conv) {
   M.back = { screen: 'list' };
   S.composer = scheduledDraft(sched.msg);
   S.screen = 'compose';
-  render();
   focusComposer('text');
   toast('unscheduled. send now or later.');
 }
@@ -316,7 +308,6 @@ export function closeThread(keep?: boolean) {
   if (!keep) {
     S.composer = null;
   }
-  render();
   if (again) {
     void openThread(again, true);
   }
@@ -338,7 +329,7 @@ export function step(d: number) {
 
 function updateSel() {
   if (S.screen !== 'list' || !root.querySelector('.list')) {
-    return render();
+    return;
   }
   prefetch(current()); // only the highlight moves, and the pane beside it follows
 }
@@ -414,13 +405,11 @@ export function alwaysImages(who: string) {
 export function toggleMsg(i = S.focus) {
   S.expanded = S.expanded.has(i) ? minus(S.expanded, i) : plus(S.expanded, i);
   S.focus = i;
-  render();
 }
 
 export function expandAll() {
   const all = S.msgs.every((_, i) => S.expanded.has(i));
   S.expanded = all ? new Set([S.focus]) : new Set(S.msgs.map((_, i) => i));
-  render();
 }
 
 function scrollSel() {
