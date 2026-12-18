@@ -26,7 +26,7 @@ const seen = new Set<number>(),
   fetchOpts: unknown[] = [],
   locks: string[] = [],
   searches: { all?: boolean; uid?: string }[] = [];
-let lastFetchEnd = 0;
+let lastFetchEnd = process.threadCpuUsage(); // this thread's CPU time at the end of the last flags fetch
 let modseq = 10n,
   changed: number[] = [],
   validity = 1n,
@@ -90,7 +90,7 @@ class FakeImap {
       for (const uid of range.split(',').map(Number)) {
         yield { uid, flags: new Set(seen.has(uid) ? ['\\Seen'] : []), labels: new Set<string>() };
       }
-      lastFetchEnd = performance.now();
+      lastFetchEnd = process.threadCpuUsage();
       return;
     }
     for (const uid of range.split(',').map(Number)) {
@@ -124,12 +124,6 @@ const put = db.put.bind(db);
 db.put = (rows) => {
   puts.push(rows.map((r) => r.uid));
   put(rows);
-};
-const drops: (number[] | undefined)[] = [];
-const drop = db.drop.bind(db);
-db.drop = (f, u) => {
-  drops.push(u);
-  drop(f, u);
 };
 const mkRow = () => ({
   uid: 1,
@@ -170,16 +164,25 @@ await until(() => ix.progress().done);
 await ix.stop();
 assert.strictEqual(fetches, n);
 
-// UIDVALIDITY change: dropped in chunks, filled again
+// UIDVALIDITY change: the old numbering's rows, one the new numbering lacks too, are gone before the folder fills again
 validity = 2n;
+db.put([{ ...mkRow(), uid: 99, key: 'k99', folder: 'INBOX', text: 'x' }]);
 puts.length = 0;
-drops.length = 0;
+let atRefill: number[] | undefined;
+const putV = db.put;
+db.put = (rows) => {
+  atRefill ??= db.uids('INBOX');
+  putV(rows);
+};
 ix = startIndexer(acct, db, log, o);
-await until(() => ix.progress().done && puts.length === 3);
+for (let i = 0; i < 2000 && !(ix.progress().done && puts.length === 3); i++) {
+  await sleep(); // not until(): a refill that never comes fails on the rows below, not on a time-out
+}
 await ix.stop();
+db.put = putV;
+assert.deepStrictEqual(db.uids('INBOX'), [1, 2, 3, 4, 5]);
+assert.deepStrictEqual(atRefill, []);
 assert.deepStrictEqual(puts.flat(), [4, 5, 2, 3, 1]);
-assert.deepStrictEqual(drops[0], [1, 2, 3, 4, 5]);
-assert.deepStrictEqual(drops, [[1, 2, 3, 4, 5], undefined, undefined]);
 assert.strictEqual(db.state('INBOX')?.validity, '2');
 
 // a throttled fetch is retried
@@ -307,9 +310,14 @@ await until(() => ix.progress().done);
 ix.poke('INBOX');
 await until(() => db8.uids('INBOX').length === 5);
 await ix.stop();
+// the server's 5 stay and the 1,195 gone are dropped, none in a drop above 500 rows: one big drop would block main
 assert.deepStrictEqual(
-  d8.map((u) => u?.length),
-  [500, 500, 195],
+  db8.uids('INBOX'),
+  [...boxes.INBOX].sort((a, b) => a - b),
+);
+assert.ok(
+  d8.every((u) => !u || u.length <= 500),
+  String(d8.map((u) => u?.length)),
 );
 
 // a poke that arrives during a running batch is remembered
@@ -348,8 +356,8 @@ Date.now = real;
 await ix.stop();
 boxes.Archive = [];
 
-// one big batch is written in slices of at most 50, in order
-// and each slice comes after an FTS5 merge step of its own (automerge is off), with a wait in between
+// one big batch is written in slices of at most 50, with an FTS5 merge step for each (automerge is off), and a wait
+// between any two writes, so the main process never blocks on a long run of them
 const dbS = new SearchDb(':memory:');
 const putS = dbS.put.bind(dbS),
   mergeS = dbS.merge.bind(dbS),
@@ -376,13 +384,11 @@ ix = startIndexer(acct, dbS, log, {
 });
 await until(() => ix.progress().done);
 await ix.stop();
-assert.deepStrictEqual(
-  puts.map((p) => p.length),
-  [50, 50, 20],
-);
-assert.deepStrictEqual(puts.flat(), boxes.INBOX);
-assert.strictEqual(steps.filter((x) => x !== 's').join(''), 'mpmpmp');
-assert.ok(!/mp|pm/.test(steps.join('')), steps.join(''));
+assert.deepStrictEqual(dbS.uids('INBOX'), boxes.INBOX);
+assert.ok(puts.length > 1 && puts.every((p) => p.length <= 50), String(puts.map((p) => p.length)));
+const writes = (x: string) => steps.filter((s) => s === x).length;
+assert.ok(writes('m') >= writes('p'), steps.join(''));
+assert.ok(!/[mp]{2}/.test(steps.join('')), steps.join(''));
 boxes.INBOX = keepS;
 
 // Gmail: done = \Inbox label off the All Mail copy. changedSince flags + labels pass
@@ -456,7 +462,9 @@ await until(() => locks.includes('[Gmail]/All Mail'));
 await ix.stop();
 listed = ['INBOX', 'Archive'];
 
-// hourly all-flags pass on 50k read mails: grouping stays linear (the stretch between the last fetch and the first write)
+// hourly all-flags pass on 50k read mails: grouping stays linear (the stretch between the last fetch and the first
+// write). Timed as this thread's CPU, which leaves out waiting for a core on a busy machine: about 13 ms linear, 12 s
+// for the quadratic grouping it replaced (950b554)
 const dbF = new SearchDb(':memory:');
 const big = Array.from({ length: 50000 }, (_, i) => i + 1);
 for (const c of Array.from({ length: 100 }, (_, i) => big.slice(i * 500, i * 500 + 500))) {
@@ -472,13 +480,14 @@ dbF.setState({
   total: 50000,
 });
 boxes.Archive = big;
-let firstWrite = 0,
+let firstWrite = false,
   gap = 0;
 const flagsF = dbF.flags.bind(dbF);
 dbF.flags = (f, u, x) => {
   if (!firstWrite && f === 'Archive') {
-    firstWrite = performance.now();
-    gap = firstWrite - lastFetchEnd;
+    firstWrite = true;
+    const c = process.threadCpuUsage(lastFetchEnd);
+    gap = (c.user + c.system) / 1000;
   }
   flagsF(f, u, x);
 };
@@ -486,13 +495,14 @@ ix = startIndexer(acct, dbF, log, o);
 await until(() => ix.progress().done);
 Date.now = () => real() + 2 * 3600e3;
 ix.poke('Archive');
-await until(() => firstWrite > 0);
+await until(() => firstWrite);
 Date.now = real;
 await ix.stop();
-assert.ok(gap < 50, `grouping took ${gap} ms`);
+assert.ok(gap < 1000, `grouping took ${gap} ms of CPU`);
 boxes.Archive = [];
 
-// gone compare: with last pass list in hand, no db.uids (100k mails)
+// gone compare: with the last pass's server list in hand, a pass never reads a 100k-mail folder's uids back from the
+// store (a cost the store sees, not an order: any batching keeps it)
 const dbH = new SearchDb(':memory:');
 const huge = Array.from({ length: 100000 }, (_, i) => i + 1);
 for (let i = 0; i < 100; i++) {
