@@ -1023,11 +1023,11 @@ test('the whole EWS series: read from an occurrence, changed in place, deleted',
     message: 'series skip or move on change: not yet.',
   });
   assert.strictEqual(bodies.length, 0);
-  // with a new rule: its skips are found through the master the change answers with, not the opened occurrence
-  await assert.rejects(
-    update(ms365, 'O1', { ...seminar, repeat: { ...weekly, skip: [L(2027, 3, 30)] } }, true),
-    /series has no 2027-03-30/,
-  );
+  // with a new rule: its skips are found through the master the change answers with, not the opened occurrence. One
+  // missing fails after the series changed and went to the guests: the error says so, so a retry doesn't send it twice
+  await assert.rejects(update(ms365, 'O1', { ...seminar, repeat: { ...weekly, skip: [L(2027, 3, 30)] } }, true), {
+    message: 'series changed. skip or move fail: series has no 2027-03-30.',
+  });
   assert.ok(bodies[0].includes('<m:UpdateItem') && bodies[1].includes('<m:GetItem'));
   assert.ok(bodies[1].includes('<t:ItemId Id="X"/>') && !bodies[1].includes('O1'));
 });
@@ -1068,13 +1068,14 @@ test('the whole Google series: read, changed in place by its master, deleted', a
   p = calls.findLast((c) => c.method === 'PATCH');
   assert.strictEqual(JSON.parse(p?.body as string).start.timeZone, 'Europe/Helsinki');
   assert.match(JSON.parse(p?.body as string).recurrence[0], /^RRULE:FREQ=WEEKLY/);
-  // moved dates after a new rule: looked up in the series, not the opened occurrence
+  // moved dates after a new rule: looked up in the series, not the opened occurrence. One missing fails after the
+  // series changed: the error says so
   const mv = { date: L(2027, 4, 6), start: L(2027, 4, 7) + 13.5 * 3600e3, end: L(2027, 4, 7) + 14.5 * 3600e3 };
-  await assert.rejects(
-    update(goog, 'O1', { ...seminar, repeat: { ...weekly, move: [mv] } }, true),
-    /series has no 2027-04-06/,
-  );
+  await assert.rejects(update(goog, 'O1', { ...seminar, repeat: { ...weekly, move: [mv] } }, true), {
+    message: 'series changed. skip or move fail: series has no 2027-04-06.',
+  });
   assert.ok(calls.at(-1)?.url.includes('/R1/instances?'));
+  assert.ok(calls.at(-2)?.method === 'PATCH' && calls.at(-2)?.url.endsWith('/R1?sendUpdates=all'));
   await remove(goog, 'O1', true);
   assert.ok(calls.at(-1)?.method === 'DELETE' && calls.at(-1)?.url.endsWith('/R1?sendUpdates=all'));
 });

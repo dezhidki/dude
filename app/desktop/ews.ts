@@ -18,7 +18,7 @@ import {
   refused,
   repeatOk,
   STATUS,
-  seriesMade,
+  seriesDone,
   WD,
 } from './calshared.ts';
 import { localDate } from './ics.ts';
@@ -387,7 +387,7 @@ export const exchange: Cal = {
     );
     const id = idOf(xml);
     if (rep?.skip?.length || rep?.move?.length) {
-      await ewsExceptions(acct, id, rep).catch(seriesMade);
+      await ewsExceptions(acct, id, rep).catch(seriesDone('made'));
     }
     // a series: its dates carry its UID as their series, which mail on the new series is kept by
     return rep ? { id, series: (await uidOf(acct, id).catch(() => '')) || undefined } : { id };
@@ -500,7 +500,8 @@ export const exchange: Cal = {
     ];
     const xml = await ews(acct, updateXml([[id, changes.join('')]], series));
     if (rep?.skip?.length || rep?.move?.length) {
-      await ewsExceptions(acct, idOf(xml), rep); // the master the change answers with: the opened occurrence may be gone
+      // the master the change answers with: the opened occurrence may be gone
+      await ewsExceptions(acct, idOf(xml), rep).catch(seriesDone('changed'));
     }
     return { ok: true };
   },

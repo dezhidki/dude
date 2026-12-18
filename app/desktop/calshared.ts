@@ -89,11 +89,14 @@ export async function findOccurrences(
   });
 }
 
-// The series and its invitations exist when its skips or moves fail: say so, so a retry doesn't make it twice.
-export const seriesMade = (e: Error): never => {
-  e.message = `series made. skip or move fail: ${e.message.replace(/^calendar: /, '')}`;
-  throw e;
-};
+// The series is made or changed, and its guests told, when its skips or moves fail after: say so, so a retry doesn't
+// send it twice. Neither calendar lists a rule's dates before it is saved, so they can't be found first.
+export const seriesDone =
+  (did: 'made' | 'changed') =>
+  (e: Error): never => {
+    e.message = `series ${did}. skip or move fail: ${e.message.replace(/^calendar: /, '')}`;
+    throw e;
+  };
 
 export const cancelled = () => new Error('event cancelled. nothing to rsvp.');
 

@@ -16,7 +16,7 @@ import {
   nextDay,
   refused,
   repeatOk,
-  seriesMade,
+  seriesDone,
   whole,
 } from './calshared.ts';
 import { localDate, stamp } from './ics.ts';
@@ -308,7 +308,7 @@ export const google: Cal = {
     })) as GReply;
     const id = j.id as string;
     if (rep?.move?.length) {
-      await gMoves(acct, id, rep.move, !!ev.allDay).catch(seriesMade);
+      await gMoves(acct, id, rep.move, !!ev.allDay).catch(seriesDone('made'));
     }
     return rep ? { id, series: id } : { id };
   },
@@ -397,7 +397,7 @@ export const google: Cal = {
       }),
     });
     if (rep?.move?.length && at) {
-      await gMoves(acct, gid, rep.move, !!at.allDay);
+      await gMoves(acct, gid, rep.move, !!at.allDay).catch(seriesDone('changed'));
     }
     return { ok: true };
   },
