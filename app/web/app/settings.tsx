@@ -12,7 +12,6 @@ import { customSplits, readIndex, removeSplit } from './data.ts';
 import { press } from './events.ts';
 import { ic } from './icons.tsx';
 import { keepAs, kept, NAMES, ONLY, openLock, readKeys } from './keys.tsx';
-import { render } from './render.tsx';
 import { schedulePoll } from './start.ts';
 import { closeThread } from './thread.ts';
 
@@ -51,7 +50,6 @@ export function openSettings() {
   }
   S.screen = 'settings';
   S.menu = null;
-  render();
   void readIndex();
   void readKeys();
   void readSandbox();
@@ -133,7 +131,6 @@ export const Settings = () => (
           attr="undo"
           pick={(v) => {
             setSetting('undoSeconds', +v);
-            render();
           }}
           opts={[
             [0, 'off'],
@@ -159,7 +156,6 @@ export const Settings = () => (
           pick={(v) => {
             setSetting('pollSeconds', +v);
             schedulePoll();
-            render();
           }}
           opts={[
             [15, '15 s'],
@@ -178,7 +174,6 @@ export const Settings = () => (
           attr="notify"
           pick={(v) => {
             setSetting('notify', v);
-            render();
           }}
           opts={[
             ['important', 'important'],
@@ -253,7 +248,6 @@ export const Settings = () => (
                   onClick={on(() => {
                     removeSplit(sp.id);
                     S.screen = 'settings';
-                    render();
                   })}
                 >
                   remove
