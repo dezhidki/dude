@@ -84,9 +84,10 @@ const UTF8 = new TextDecoder('utf-8', { fatal: true, ignoreBOM: true });
 
 const READ = fs.constants.O_RDONLY | (fs.constants.O_NOFOLLOW ?? 0) | (fs.constants.O_NONBLOCK ?? 0);
 
-/** a note's file, undefined: none; null: too big to read. Opened never through a symlink, and only a plain file read:
- * a FIFO or a device would hold main's one thread for good */
-function bytes(abs: string): Buffer | null | undefined {
+/** a note's file: its bytes (null: too big to read) and whether it's marked read only (no owner write, as a user
+ * protects one); undefined: none. Opened never through a symlink, and only a plain file read: a FIFO or a device
+ * would hold main's one thread for good */
+function bytes(abs: string): { b: Buffer | null; ro: boolean } | undefined {
   let fd: number;
   try {
     fd = fs.openSync(abs, READ);
@@ -105,36 +106,42 @@ function bytes(abs: string): Buffer | null | undefined {
     if (!st.isFile()) {
       return fail('BAD_PATH');
     }
-    return st.size > BIG ? null : fs.readFileSync(fd);
+    return { b: st.size > BIG ? null : fs.readFileSync(fd), ro: !(st.mode & 0o200) };
   } finally {
     fs.closeSync(fd);
   }
 }
 
-/** a note's text on the disk, as written (\r\n kept), for a save over it; undefined: no file. One too big, or not
- * UTF-8 (its bytes would be lost), is refused */
+/** a note's text on the disk, as written (\r\n kept), for a save over it; undefined: no file. One too big, not UTF-8
+ * (its bytes would be lost) or marked read only is refused */
 function disk(abs: string): string | undefined {
-  const b = bytes(abs);
-  if (b === null) {
+  const f = bytes(abs);
+  if (!f) {
+    return undefined;
+  }
+  if (f.b === null) {
     return fail('TOO_BIG');
   }
+  let text: string;
   try {
-    return b && UTF8.decode(b);
+    text = UTF8.decode(f.b);
   } catch {
     return fail('NOT_UTF8');
   }
+  return f.ro ? fail('READ_ONLY') : text;
 }
 
 /** a note as the window gets it: its text (null: too big), and why it's read only, if it is; undefined: no file */
 function readNote(abs: string): Omit<NoteFile, 'path'> | undefined {
-  const b = bytes(abs);
-  if (!b) {
-    return b === null ? { text: null } : undefined;
+  const f = bytes(abs);
+  if (!f?.b) {
+    return f && { text: null };
   }
   try {
-    return { text: lf(UTF8.decode(b)) };
+    const text = lf(UTF8.decode(f.b));
+    return f.ro ? { text, lock: 'READ_ONLY' } : { text };
   } catch {
-    return { text: lf(b.toString('utf8')), lock: 'NOT_UTF8' };
+    return { text: lf(f.b.toString('utf8')), lock: 'NOT_UTF8' };
   }
 }
 

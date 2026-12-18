@@ -5181,6 +5181,13 @@ const STEPS: [string, string, string?, number?][] = [
     undefined,
     0,
   ],
+  // a note's file marked read only: read only here too, and says so
+  [
+    'notes view read only file',
+    `__notes.outside.put('Locked.md', 'keep me.\\n', 'READ_ONLY'); return __until(() => document.querySelector('[data-note="Locked.md"]')).then((r) => { r.click(); return __until(() => __S.notes.open === 'Locked.md' && document.querySelector('.nt-said')?.textContent === 'read only.'); }).then(() => { __key('Enter'); if (__S.notes.edit) throw new Error('edits a read-only note'); })`,
+    undefined,
+    0,
+  ],
 ];
 
 const HELPERS = `

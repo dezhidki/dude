@@ -603,7 +603,7 @@ const noteHandlers = {
   ) => ReturnType<NoteCalls[K]> | Awaited<ReturnType<NoteCalls[K]>>;
 };
 /** a notes failure the window says itself (notes.ts): not logged */
-const NOTE_WORDS = /^(BAD_PATH|GONE|TAKEN|TOO_BIG|NO_FOLDER|NOT_UTF8)$/;
+const NOTE_WORDS = /^(BAD_PATH|GONE|TAKEN|TOO_BIG|NO_FOLDER|NOT_UTF8|READ_ONLY)$/;
 
 ipcMain.handle('notes', async (e, name: string, ...args: unknown[]) => {
   if (e.sender !== win?.webContents) {

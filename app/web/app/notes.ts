@@ -68,6 +68,7 @@ export const NOTE_SAYS: Record<string, string> = {
   TOO_BIG: 'too big. open in another app.',
   NO_FOLDER: 'pick a folder for notes.',
   NOT_UTF8: 'not utf-8. read only.',
+  READ_ONLY: 'read only.',
 };
 /** a failure's word from the folder, said */
 export const noteErr = (e: unknown) => {

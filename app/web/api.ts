@@ -488,8 +488,8 @@ export type Backend = Pick<Mail, Always> & Partial<Omit<Mail, Always>> & { demo?
 
 /** a note as main reads it: its path in the notes folder (`work/Plan Q1.md`, `/` between folders; `.trash/` for the
  * trash) and its text (null: over 5 MB, never opened) */
-/** why a note opens read only: its file isn't UTF-8 (a save would lose its bytes) */
-export type NoteLock = 'NOT_UTF8';
+/** why a note opens read only: its file isn't UTF-8 (a save would lose its bytes), or is marked read only */
+export type NoteLock = 'NOT_UTF8' | 'READ_ONLY';
 
 export interface NoteFile {
   path: string;

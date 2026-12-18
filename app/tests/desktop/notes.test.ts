@@ -350,6 +350,13 @@ throws(() => notes.write('euro.md', euros, null), 'TOO_BIG');
 throws(() => notes.create('euro.md', euros), 'TOO_BIG');
 assert.ok(!fs.existsSync(path.join(long, 'euro.md')));
 
+// a note marked read only (mode 444, as a user protects one): read only here too, never written over
+fs.writeFileSync(path.join(long, 'locked.md'), 'keep me');
+fs.chmodSync(path.join(long, 'locked.md'), 0o444);
+assert.deepStrictEqual(notes.rescan()?.files, [{ path: 'locked.md', text: 'keep me', lock: 'READ_ONLY' }]);
+throws(() => notes.write('locked.md', 'overwritten', 'keep me'), 'READ_ONLY');
+assert.strictEqual(fs.readFileSync(path.join(long, 'locked.md'), 'utf8'), 'keep me');
+
 // no folder in use: every call says so
 notes.useDir(null);
 throws(() => notes.write('a.md', 'x', null), 'NO_FOLDER');
