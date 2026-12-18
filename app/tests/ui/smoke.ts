@@ -5124,6 +5124,13 @@ const STEPS: [string, string, string?, number?][] = [
     undefined,
     0,
   ],
+  // a mouse click on a button there (trash, a folder) leaves it no focus: Enter then edits the note, not the button
+  [
+    'notes view click trash then enter',
+    `const press = (b) => { const d = new MouseEvent('mousedown', { bubbles: true, cancelable: true }); b.dispatchEvent(d); if (!d.defaultPrevented) b.focus(); b.click(); }; __click('[data-note="work/Plan Q1.md"]'); return __until(() => __S.notes.open === 'work/Plan Q1.md').then(() => { press(document.querySelector('[data-a="trash-note"]')); return __until(() => '.trash/Plan Q1.md' in __S.notes.files && __S.notes.open === 'work/Weekly.md', 2000); }).then(() => { const next = __S.notes.open; __enter(); return __until(() => __S.notes.edit && __S.notes.open === next).then(() => { __key('Escape'); press(document.querySelector('[data-dir="work"]')); __enter(); return __until(() => __S.notes.edit); }); }).then(() => { if (Object.keys(__S.notes.files).filter((p) => p.startsWith('.trash/')).length !== 2) throw new Error('trashed more'); __key('Escape'); __key('z'); return __until(() => 'work/Plan Q1.md' in __S.notes.files); })`,
+    undefined,
+    0,
+  ],
 ];
 
 const HELPERS = `

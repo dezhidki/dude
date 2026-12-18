@@ -25,6 +25,9 @@ import {
   useHomeNotes,
 } from './notes.ts';
 
+/** a button the mouse presses takes no focus: Enter stays the note's (events.ts lets a focused button have it) */
+const noFocus = (e: MouseEvent) => e.preventDefault();
+
 export function NotesPage() {
   return (
     <div class="nt">
@@ -63,6 +66,7 @@ function NoteList() {
         <button
           class="ibtn"
           data-a="new-note"
+          onMouseDown={noFocus}
           onClick={press('create-note')}
           title={tip('create-note')}
           aria-label={tip('create-note')}
@@ -86,6 +90,7 @@ function Rows() {
               style={{ '--d': r.depth }}
               data-dir={r.path}
               aria-expanded={S.notes?.folded.includes(r.path) ? 'false' : 'true'}
+              onMouseDown={noFocus}
               onClick={on(() => foldDir(r.path))}
             >
               <span class="nt-tw" aria-hidden="true">
@@ -208,6 +213,7 @@ function OpenNote() {
               <button
                 class="ibtn"
                 data-a="trash-note"
+                onMouseDown={noFocus}
                 onClick={press('trash-note')}
                 title={tip('trash-note')}
                 aria-label={tip('trash-note')}
@@ -276,7 +282,12 @@ function LinkedFrom() {
         <span class="nt-quiet">linked from:</span>
         <For each={from()}>
           {(p) => (
-            <button class={['nt-back', { on: picked() === p }]} data-from={p} onClick={on(() => openNote(p))}>
+            <button
+              class={['nt-back', { on: picked() === p }]}
+              data-from={p}
+              onMouseDown={noFocus}
+              onClick={on(() => openNote(p))}
+            >
               {titleOf(p)}
             </button>
           )}
