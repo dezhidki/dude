@@ -142,6 +142,43 @@ assert.deepStrictEqual(fs.readdirSync(away), ['secret.md']);
 // a note over 5 MB is never written
 throws(() => notes.write('big.md', 'x', null), 'TOO_BIG');
 
+// what another app changed, found by a look: a new or changed text, a note gone, a new folder. dude's own saves and a
+// file touched with its text as it was are no change
+const fresh = path.join(tmp, 'Fresh');
+fs.mkdirSync(path.join(fresh, 'work'), { recursive: true });
+fs.writeFileSync(path.join(fresh, 'a.md'), 'old');
+fs.writeFileSync(path.join(fresh, 'work/b.md'), 'b');
+fs.writeFileSync(path.join(fresh, 'same.md'), 'same');
+notes.useDir(fresh);
+assert.strictEqual(notes.rescan(), null);
+fs.writeFileSync(path.join(fresh, 'a.md'), 'x');
+fs.writeFileSync(path.join(fresh, 'n.md'), 'n');
+fs.rmSync(path.join(fresh, 'work/b.md'));
+fs.mkdirSync(path.join(fresh, 'ideas'));
+fs.writeFileSync(path.join(fresh, 'same.md'), 'same');
+fs.utimesSync(path.join(fresh, 'same.md'), new Date(), new Date(Date.now() + 5000));
+assert.deepStrictEqual(notes.rescan(), {
+  files: [
+    { path: 'a.md', text: 'x' },
+    { path: 'n.md', text: 'n' },
+  ],
+  gone: ['work/b.md'],
+  dirs: ['ideas', 'work'],
+});
+notes.write('a.md', 'mine', 'x');
+notes.create('made.md', 'm');
+notes.trash('n.md');
+assert.strictEqual(notes.rescan(), null);
+
+// the watch tells of another app's change on its own
+const told: unknown[] = [];
+notes.watch((d) => told.push(d));
+fs.writeFileSync(path.join(fresh, 'a.md'), 'theirs');
+for (let i = 0; i < 100 && !told.length; i++) {
+  await new Promise((r) => setTimeout(r, 20));
+}
+assert.deepStrictEqual(told, [{ files: [{ path: 'a.md', text: 'theirs' }], gone: [] }]);
+
 // no folder in use: every call says so
 notes.useDir(null);
 throws(() => notes.write('a.md', 'x', null), 'NO_FOLDER');

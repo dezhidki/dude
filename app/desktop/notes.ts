@@ -253,8 +253,76 @@ function walk() {
 
 const byPath = (a: NoteFile, b: NoteFile) => (a.path < b.path ? -1 : 1);
 
+/** what another app changed since the last look: a note whose time or size moved is read again, and is a change only
+ * when its text did. null: nothing */
+export function rescan(): NotesDiff | null {
+  const { notes, dirs } = walk(),
+    files: NoteFile[] = [],
+    gone = [...mem.keys()].filter((rel) => !notes.has(rel));
+  for (const rel of gone) {
+    mem.delete(rel);
+  }
+  for (const [rel, st] of notes) {
+    const was = mem.get(rel);
+    if (was && was.mtime === st.mtimeMs && was.size === st.size) {
+      continue;
+    }
+    let text: string | null = null;
+    try {
+      text = st.size > BIG ? null : fs.readFileSync(path.join(root as string, rel), 'utf8');
+    } catch {
+      continue; // gone since: the next look says so
+    }
+    mem.set(rel, { text, mtime: st.mtimeMs, size: st.size });
+    if (!was || was.text !== text) {
+      files.push({ path: rel, text });
+    }
+  }
+  const moved = dirs.join('/') !== dirsNow.join('/');
+  dirsNow = dirs;
+  return files.length || gone.length || moved
+    ? { files: files.sort(byPath), gone: gone.sort(), ...(moved && { dirs }) }
+    : null;
+}
+
+let watcher: fs.FSWatcher | null = null,
+  soon: ReturnType<typeof setTimeout> | undefined,
+  every: ReturnType<typeof setInterval> | undefined;
+
+/** the folder watched: another app's changes go to send, 150 ms after the last event, and a look every 10 s catches
+ * what a watch misses (a network folder, a folder made under a watched one) */
+export function watch(send: (d: NotesDiff) => void) {
+  unwatch();
+  if (!root) {
+    return;
+  }
+  const look = () => {
+    const d = rescan();
+    if (d) {
+      send(d);
+    }
+  };
+  try {
+    watcher = fs.watch(root, { recursive: true }, () => {
+      clearTimeout(soon);
+      soon = setTimeout(look, 150);
+    });
+    watcher.on('error', () => {}); // the look every 10 s goes on
+  } catch {}
+  every = setInterval(look, 10e3);
+  every.unref();
+}
+
+function unwatch() {
+  watcher?.close();
+  watcher = null;
+  clearTimeout(soon);
+  clearInterval(every);
+}
+
 /** the folder at abs taken into use and read whole (null: none) */
 export function useDir(abs: string | null): NotesFolder {
+  unwatch();
   mem.clear();
   root = abs && fs.realpathSync(abs);
   const { notes, dirs } = walk();
