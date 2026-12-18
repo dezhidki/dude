@@ -312,6 +312,55 @@ export interface IndexStatus {
   done: boolean;
 }
 
+/** who answers an ai run: OpenRouter with your key, or Claude Code on this computer */
+export type AiProvider = 'openrouter' | 'claude';
+
+/** one turn of a run: your words (or what dude adds to them), or the model's earlier reply */
+export interface AiTurn {
+  role: 'user' | 'assistant';
+  text: string;
+}
+
+/** a run as the window asks it; the key stays in main */
+export interface AiRequest {
+  provider: AiProvider;
+  /** '' with Claude Code: its own default */
+  model: string;
+  system: string;
+  turns: AiTurn[];
+  /** the reply's JSON schema */
+  schema: Record<string, unknown>;
+}
+
+/** tokens in and out, dollars as the provider counts them (none if it doesn't), and the run's time */
+export interface AiUsage {
+  input: number;
+  output: number;
+  cost: number | null;
+  ms: number;
+}
+
+export interface AiReply {
+  json: unknown;
+  usage: AiUsage;
+}
+
+/** a model the picker offers; price in dollars per 1M tokens */
+export interface AiModel {
+  id: string;
+  name: string;
+  price?: { input: number; output: number };
+}
+
+export interface AiSetup {
+  /** an OpenRouter key is set (the window never gets it back) */
+  key: boolean;
+  /** how it is kept: as the sign-in is, or null: only until dude closes */
+  kept: Store | null;
+  /** Claude Code found here */
+  claude: boolean;
+}
+
 /** everything window.mail offers (desktop/preload.js) */
 export interface Mail {
   accounts(): Promise<Account[]>;
