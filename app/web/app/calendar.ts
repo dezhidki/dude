@@ -3,7 +3,7 @@
 // refreshed when older than 5 minutes; your local events show too.
 
 import { onSettled } from 'solid-js';
-import type { Answer, Backend, CalDetail, EventInput, Repeat, ShowAs } from '../api.ts';
+import type { Answer, CalDetail, EventInput, Repeat, ShowAs } from '../api.ts';
 import { calFail, errText, rsvpFail } from '../errors.ts';
 import { everyText, isEvery, occurrences, parseEvery, type Series, strayDate, whenText } from '../repeat.ts';
 import { dropsRoom, sameRoom } from '../rooms.ts';
@@ -134,9 +134,13 @@ async function ensureCalRange(from: number, n: number, force?: boolean) {
 }
 
 export async function connectCalendar() {
+  const connect = B.calConnect;
+  if (!connect) {
+    return; // only the desktop shows the button
+  }
   toast('sign-in window…');
   try {
-    await (B.calConnect as NonNullable<Backend['calConnect']>)(); // only the desktop shows the button
+    await connect();
     change(() => {
       S.cal.status = { connected: true, canConnect: true };
       S.cal.days = new Map();
@@ -294,10 +298,6 @@ async function createSeries(ev: EventInput & { repeat: Repeat }): Promise<{ id: 
 }
 
 const sent = (n: number) => (n ? ` ${n} invite${n > 1 ? 's' : ''} sent.` : '');
-
-/** an open event can take mail: one there (a series' date, or Edit Series, takes the series'), or a new one, held till
- * it is saved (a new series' then goes on every date) */
-export const takesMail = (f?: EventForm | null) => !!f;
 
 export function closeEvent() {
   S.eventForm = null;
@@ -553,8 +553,8 @@ export function setShowAs(x: ShowAs) {
 /** someone else's meeting: you answer it, not change it */
 export const theirs = (x: CalItem) => !!(x.server && x.isMeeting && !x.isOrganizer);
 
-/** the form for an event as the loaded list has it: what openEvent opens, and a plan step's change or delete */
-export function formFor(x: CalItem): EventForm {
+/** the form for an event as the loaded list has it: what openEvent opens */
+function formFor(x: CalItem): EventForm {
   return {
     kind: theirs(x) ? 'theirs' : x.server ? 'server' : 'local',
     id: x.id,
@@ -713,8 +713,6 @@ export async function removeEvent(x: { id: string; server?: boolean; series?: st
   }
 }
 
-export const deleteEventSeries = () => deleteEvent(true);
-
 /** the calendar asked again: every day shown is dropped and loads anew */
 export function reloadCal() {
   calGen++;
@@ -747,11 +745,7 @@ export function answerEvent(ans: Answer) {
 export async function rsvpEvent(x: { id: string; title: string }, ans: Answer) {
   toast('telling…');
   try {
-    await B.rsvp(
-      S.account && S.account.provider === 'google' ? { gid: x.id, title: x.title } : { ews: x.id, title: x.title },
-      ans,
-      S.account?.name || '',
-    );
+    await B.rsvp(isGmail() ? { gid: x.id, title: x.title } : { ews: x.id, title: x.title }, ans, S.account?.name || '');
     toast(`${SAID[ans]} organizer told.`);
     reloadCal();
   } catch (e) {

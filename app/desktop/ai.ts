@@ -7,7 +7,7 @@ import os from 'node:os';
 import path from 'node:path';
 import type { AiModel, AiProvider, AiReply, AiRequest, AiTurn, AiUsage } from '../web/api.ts';
 
-export const OPENROUTER = 'https://openrouter.ai/api/v1';
+const OPENROUTER = 'https://openrouter.ai/api/v1';
 
 /** what a provider gives back; ask() adds the time */
 type Answer = { json: unknown; usage: Omit<AiUsage, 'ms'> };
@@ -194,7 +194,7 @@ export async function models(
 // ---------- Claude Code ----------
 
 /** its model names; any other it knows can be typed. None: its own default */
-export const CLAUDE_MODELS: AiModel[] = ['sonnet', 'opus', 'haiku', 'fable'].map((id) => ({ id, name: id }));
+const CLAUDE_MODELS: AiModel[] = ['sonnet', 'opus', 'haiku', 'fable'].map((id) => ({ id, name: id }));
 
 /** claude on PATH, else where its installer puts it (an app started from the desktop may get a shorter PATH). Only
  * whole paths: a PATH entry like . would run whatever claude sits in the folder dude started in */

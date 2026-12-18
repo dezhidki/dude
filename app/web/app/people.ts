@@ -216,7 +216,7 @@ export function suggest(el: HTMLElement) {
 }
 
 /** An event's show as: every choice while the field shows the current one (or none), else those starting with the text. */
-export function showSuggest(el: HTMLInputElement) {
+function showSuggest(el: HTMLInputElement) {
   const f = S.eventForm,
     cur = f?.showAs ?? '',
     q = el.value.trim().toLowerCase(),

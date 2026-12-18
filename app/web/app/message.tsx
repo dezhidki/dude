@@ -213,7 +213,7 @@ function OpenMsg(props: { i: number; focus: boolean }) {
       <div class="msg-h" onDblClick={on(() => toggleMsg(props.i))}>
         <span class="nm" title={m().from?.address}>
           <span class="who">{isMe(m().from) ? 'Me' : nameOf(m().from)}</span>
-          {/* the real address beside the name, whole: a name can say anything (AM1). Not twice: a name that is it */}
+          {/* the real address beside the name, whole: a name can say anything. Not twice: a name that is it */}
           {addrToo() ? <span class="addr">{m().from?.address}</span> : null}
           {to() ? <span class="tolist">{`to ${to()}`}</span> : null}
         </span>

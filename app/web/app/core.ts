@@ -216,14 +216,14 @@ export interface Sugg {
   i: number;
 }
 
-export interface CalState {
+interface CalState {
   status: { connected: boolean; canConnect: boolean } | null;
   /** a day (dayKey) -> its events, and when they were read (failed: its last load didn't, and it shows what it had) */
   days: Map<string, { at: number; list: CalItem[]; failed?: true }>;
   loading: Set<string>;
 }
 
-export interface State {
+interface State {
   screen: 'signin' | 'list' | 'thread' | 'compose' | 'search' | 'settings' | 'calendar' | 'board';
   more: boolean;
   email?: string;
@@ -475,7 +475,7 @@ export function minus<K, V>(c: Map<K, V> | Set<K>, k: K) {
 }
 
 // What the app remembers that isn't on screen: a plain object, changed anywhere.
-export interface Mem {
+interface Mem {
   back: { screen: State['screen']; open?: Conv | null; view?: string; msgs?: Mail1[]; sel?: number } | null;
   calFrom: { screen: State['screen']; open?: Conv | null; msgs?: Mail1[] } | null;
   threadFrom: {
@@ -635,7 +635,7 @@ export function spanText(x: { start: number; end: number; allDay?: boolean }) {
 /** a name or an address as shown: without the controls that reorder text (the mail engine takes them out of names) */
 export const shown = (s: string | undefined) => String(s || '').replace(/[\u202a-\u202e\u2066-\u2069]/g, '');
 export const nameOf = (p: Person | null | undefined) => (p && (shown(p.name) || shown(p.address))) || 'unknown';
-/** a name that isn't its address: the real address shows beside it, whole, as a name can say anything (AM1) */
+/** a name that isn't its address: the real address shows beside it, whole, as a name can say anything */
 export const addrBeside = (p: Person | null | undefined) =>
   !!p?.name && !!p.address && p.name.replace(/^["']+|["']+$/g, '').toLowerCase() !== p.address.toLowerCase();
 

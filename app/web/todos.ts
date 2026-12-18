@@ -177,7 +177,7 @@ export function mailRef(t: Thread, acct?: string): TodoMail {
 export const sameAcct = (a: string | undefined, b: string | undefined) =>
   !a || !b || a.toLowerCase() === b.toLowerCase();
 
-/** mail kept before refs said whose (AK13) as this account's: dude has one at a time. The same list when none is */
+/** mail kept before each kept mail said which account it is from, as this account's: dude has one at a time. The same list when none is */
 export const withAcct = (l: TodoMail[], acct: string) =>
   l.some((m) => !m.acct) ? l.map((m) => (m.acct ? m : { ...m, acct })) : l;
 

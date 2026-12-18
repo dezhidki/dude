@@ -382,7 +382,7 @@ const handlers = {
     try {
       saveAccounts(accounts);
     } catch (e) {
-      aiKey = was; // not saved: as before
+      aiKey = was; // not saved: the key in use stays the old one
       throw e;
     }
     return aiSetup();

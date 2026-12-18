@@ -31,7 +31,6 @@ import {
   saveEvent,
   setShowAs,
   showChoices,
-  takesMail,
   weekMove,
 } from './calendar.ts';
 import { type CommandId, command } from './commands.ts';
@@ -142,7 +141,7 @@ export const press = (name: CommandId | keyof typeof ACTIONS, row?: () => number
   });
 };
 
-export const ACTIONS = {
+const ACTIONS = {
   start: () => {
     S.more = true;
     onSettled(() => {
@@ -242,7 +241,7 @@ function onInput(e: Event) {
       }
       LS.set(`myname:${meAddr()}`, el.value.trim());
     } else {
-      setSetting(el.dataset.set as keyof Prefs, el.value as never); // ponytail: a typed field's text, as before
+      setSetting(el.dataset.set as keyof Prefs, el.value as never); // ponytail: a typed field's text as it is, unchecked; parse it here if a typed setting is ever a number
     }
   }
   if (el.dataset.c && S.composer) {
@@ -513,7 +512,7 @@ function eventFormKey({ e, k, mod, tgt }: Key): boolean {
     if (f.kind !== 'theirs') {
       void saveEvent();
     }
-  } else if (mod && e.shiftKey && k.toLowerCase() === 'm' && takesMail(f)) {
+  } else if (mod && e.shiftKey && k.toLowerCase() === 'm' && f) {
     e.preventDefault();
     openCmd('attach'); // a series' date's mail is not the series', nor a repeating new event's
   } else if (k === 'Escape') {

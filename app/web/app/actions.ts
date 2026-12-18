@@ -180,7 +180,7 @@ export async function undo() {
   if (!threads) {
     return; // it failed: nothing to undo, and its toast said so
   }
-  await Promise.all(threads.map((t) => B.act(t, u.action as Action))); // ponytail: a copy has no inverse (undefined), as before
+  await Promise.all(threads.map((t) => B.act(t, u.action as Action))); // ponytail: a copy has no INVERSE: it acts with none, and the copy stays (undoing it needs the copy's own uid)
   toast('undone.');
   void load(S.view, true);
 }

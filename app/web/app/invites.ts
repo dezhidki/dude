@@ -1,7 +1,7 @@
 // ---------- invitations ----------
 // An invitation in an open mail: which one the buttons answer, what you said, and an Outlook one read from the calendar.
 
-import type { Answer, Backend, Invite } from '../api.ts';
+import type { Answer, Invite } from '../api.ts';
 import { errText, rsvpFail } from '../errors.ts';
 import { act } from './actions.ts';
 import { calStatus, reloadCal, SAID } from './calendar.ts';
@@ -30,7 +30,7 @@ export const invOf = () => {
 };
 
 export function rsvpOf(v: Invite): Answer | '' {
-  const said = LS.get<Record<string, Answer>>('rsvp', {})[(v.uid || v.ews) as string]; // as before: no id at all reads key "undefined"
+  const said = LS.get<Record<string, Answer>>('rsvp', {})[(v.uid || v.ews) as string]; // no id at all reads the key "undefined"
   if (said) {
     return said;
   }
@@ -121,7 +121,7 @@ export async function answerInvite(i: number, ans: Answer) {
     // an Outlook invite still being read: read it now
     try {
       const id = v.ews as string;
-      const got = await (B.meeting as NonNullable<Backend['meeting']>)(id);
+      const got = await B.meeting?.(id);
       if (got) {
         meetings.set(id, got);
         change(() => {

@@ -9,7 +9,7 @@ import { addDays, dayEnd, dayKey, dayStart } from './when.ts';
 export type Kind = 'mail' | 'message' | 'event' | 'todo';
 /** one input, taking a T. `ref` is dude's own keyword: the kind of thing the id names */
 /** _value is never set: it carries T for the compiler */
-export type Input<T = unknown> = { description: string; _value?: T } & (
+type Input<T = unknown> = { description: string; _value?: T } & (
   | { type: 'string'; enum?: readonly string[]; format?: 'date-time'; ref?: Kind }
   | { type: 'number' }
   | { type: 'boolean' }

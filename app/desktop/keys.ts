@@ -39,7 +39,7 @@ interface Sealed extends Cost {
 // about 128 MiB and a third of a second, once a start
 const COST: Cost = { N: 2 ** 17, r: 8, p: 1 };
 
-export const WRONG = 'wrong passphrase';
+const WRONG = 'wrong passphrase';
 const BROKEN = 'sign-in file broken. forgot: sign in again.';
 
 const kindOf = (raw: Buffer): Store => (raw[0] === 0x5b ? 'plain' : raw[0] === 0x7b ? 'passphrase' : 'keyring'); // [ {
@@ -317,7 +317,7 @@ export class Vault {
     if (s === 'passphrase') {
       return this.lk ? 'passphrase' : null;
     }
-    return s === 'plain' || this.kind !== 'keyring' ? 'plain' : null; // nothing picked, no keyring: plain, as before
+    return s === 'plain' || this.kind !== 'keyring' ? 'plain' : null; // nothing picked and no keyring: plain, as sign-in was kept before a way could be picked
   }
 
   /** read: it goes the way picked (plain from before, with a keyring now: into it), or stays as it was */

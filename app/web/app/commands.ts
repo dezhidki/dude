@@ -116,7 +116,7 @@ export const KEYS = [
   { id: 'tick-task', t: 'Tick Task', k: ['Space'] },
   { id: 'open-mail', t: 'Open Mail', k: ['Enter'] },
 ] as const satisfies readonly (Keyed & { id: string })[];
-export type KeyId = (typeof KEYS)[number]['id'];
+type KeyId = (typeof KEYS)[number]['id'];
 /** what the keys sheet and a tooltip show of a row */
 type Keyed = Pick<Row, 't' | 'k'>;
 

@@ -14,7 +14,6 @@ import {
   lastDay,
   openEvent,
   seriesRefusal,
-  takesMail,
   whenChanged,
 } from './calendar.ts';
 import { tip } from './commands.ts';
@@ -598,10 +597,11 @@ export function MailRow(props: {
   );
 }
 
-// the mail on an open event, kept in dude (a new event holds it until it is saved): see takesMail
+// the mail on an open event, kept in dude: one there (a series' date, or Edit Series, takes the series'), or a new one,
+// held till it is saved (a new series' then goes on every date)
 const EvMail = () => (
   <>
-    {takesMail(S.eventForm) ? (
+    {S.eventForm ? (
       <MailRow
         attach="attach-mail-to-event"
         mails={S.eventForm?.id ? eventMails(S.eventForm) : (S.eventForm?.mails ?? [])}

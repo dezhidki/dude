@@ -26,7 +26,6 @@ import {
   createEvent,
   dayMove,
   deleteEvent,
-  deleteEventSeries,
   ensureCalDay,
   eventDialog,
   eventRefusal,
@@ -42,7 +41,6 @@ import {
   saveEvent,
   setCalOpt,
   showChoices,
-  takesMail,
   theirs,
   weekMove,
 } from '../calendar.ts';
@@ -163,7 +161,7 @@ export const CALENDAR = table([
     id: 'attach-mail-to-event',
     t: 'Attach Mail to Event',
     k: [MOD, 'Shift', 'M'],
-    when: () => takesMail(S.eventForm) && !S.todoForm,
+    when: () => !!S.eventForm && !S.todoForm, // an open event takes mail (a new one holds it till it is saved)
     run: () => openCmd('attach'),
   },
   {
@@ -301,7 +299,7 @@ export const CALENDAR = table([
     a: ['remove series', 'cancel series', 'recurring'],
     when: () => !!S.eventForm?.series && S.eventForm.kind !== 'theirs',
     inputs: schema({ target: ref('event', 'any date of the series') }, ['target']),
-    run: () => deleteEventSeries(),
+    run: () => deleteEvent(true),
     apply: (v) => removeEvent(seriesDate(v.target), true),
   }),
   // its key is a hint: Enter is the board's own (todo.ts)
