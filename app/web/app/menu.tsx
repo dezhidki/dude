@@ -50,7 +50,7 @@ export function menuItems(): MenuItem[] {
 // once and nothing behind it blinks.
 export function openMenu() {
   change(() => {
-    S.menu = { sel: 0, fresh: true };
+    S.menu = { sel: 0 };
   });
   void ensureFolders();
 }
@@ -75,7 +75,7 @@ export function Menu() {
   return (
     <Show when={S.menu}>
       <div class="sidemenu-scrim" data-a="close-menu" onClick={press('close-menu')} />
-      <nav class={['sidemenu', { fresh: S.menu?.fresh }]} aria-label="Folders">
+      <nav class="sidemenu" aria-label="Folders">
         <div class="sm-head">{S.account?.email || ''}</div>
         <For each={items()} keyed={false}>
           {(it, i) => (

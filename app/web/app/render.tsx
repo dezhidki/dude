@@ -1,14 +1,13 @@
 // The app's shell, which puts the screens side by side (the list, a conversation, the pane, the calendar, …:
-// each in its own .tsx), the sign-in screen, and render(): call it after a change of screen, folder or
-// conversation: it settles what that brings (the enter animation, the day beside an invitation), loads the
-// calendar's days and puts the calendar's scroll back.
+// each in its own .tsx), the sign-in screen, and what follows each change once it's drawn (settle): the day beside
+// an event form or an invitation, the invitations read, the calendar's days loaded and its scroll put back.
 
-import { createMemo, createSignal, onSettled, Show } from 'solid-js';
+import { createEffect, createMemo, createSignal, Show } from 'solid-js';
 import { Board } from './board.tsx';
 import { ensureCalDay, formDay, invOf, readInvites, showTime } from './calendar.ts';
 import { tip } from './commands.ts';
 import { ComposePage } from './composer.tsx';
-import { change, DESKTOP, M, redraws, root, S } from './core.ts';
+import { change, DESKTOP, M, redraws, root, S, ticks } from './core.ts';
 import { press } from './events.ts';
 import { ic } from './icons.tsx';
 import { renderLayer } from './layer.tsx';
@@ -133,42 +132,51 @@ function Shell() {
   );
 }
 
-export const App = () => (
-  <>
-    <Show when={rendered()}>{S.screen === 'signin' ? <Signin /> : <Shell />}</Show>
-    <Menu />
-  </>
-);
+export const App = () => {
+  createEffect(ticks, () => queueMicrotask(settle)); // each change, once drawn
+  createEffect(
+    () => S.screen === 'signin',
+    (on) => {
+      document.body.classList.toggle('on-signin', on);
+    },
+  );
+  return (
+    <>
+      <Show when={rendered()}>{S.screen === 'signin' ? <Signin /> : <Shell />}</Show>
+      <Menu />
+    </>
+  );
+};
 
+/** the screen is ready to show (the start's first call: nothing is drawn before it) */
 export function render() {
+  change(() => setRendered((n) => n + 1));
+}
+
+/** What a change brings, once it's drawn: the calendar beside an event form shows its day, and beside an invitation
+ * (once a conversation) its day and hour; the invitations on screen are read, the calendar's days load and its scroll
+ * comes back. It changes only what differs, so the next pass changes nothing */
+function settle() {
   if (S.screen === 'signin') {
-    return renderSignin();
+    return;
   }
-  change(() => {
-    if (S.eventForm) {
-      S.calDay = formDay(S.eventForm) ?? S.calDay;
-    } else if (S.screen === 'thread' && S.open && M.invFor !== S.open.id) {
-      const v = invOf();
-      if (v) {
+  const day = S.eventForm ? formDay(S.eventForm) : null,
+    inv = !S.eventForm && S.screen === 'thread' && S.open && M.invFor !== S.open.id ? invOf() : null;
+  if ((day !== null && day !== S.calDay) || inv) {
+    change(() => {
+      if (day !== null) {
+        S.calDay = day;
+      } else if (inv && S.open) {
         M.invFor = S.open.id;
-        showTime(v.start as number);
+        showTime(inv.start as number);
       }
-    }
-    if (S.menu) {
-      S.menu.fresh = false; // a redraw lays it there again, without sliding
-    }
-    // the event form slides in once: on this redraw, not the next
-    if (S.eventForm) {
-      S.eventForm.fresh = S.eventForm.fresh === true ? 'drawn' : false;
-    }
-    readInvites();
-    setRendered((n) => n + 1);
-  });
-  document.body.classList.remove('on-signin');
+    });
+  }
+  readInvites();
   if (S.screen === 'calendar' || S.screen === 'board' || S.pane === 'calendar' || S.eventForm || invOf()) {
     void ensureCalDay();
   }
-  onSettled(calScrollSetup); // once the calendar is drawn
+  calScrollSetup();
 }
 
 function calScrollSetup() {
@@ -194,10 +202,7 @@ export function refreshCal() {
   void ensureCalDay();
 }
 
-export function renderSignin() {
-  document.body.classList.add('on-signin');
-  change(() => setRendered((n) => n + 1));
-}
+export const renderSignin = render;
 
 // ---------- sign in ----------
 const Signin = () => (

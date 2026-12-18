@@ -581,10 +581,16 @@ const HasMail = (props: { x: CalItem }) => (
 // An event: yours to write or change, or someone else's meeting to see and answer.
 function EvForm() {
   const f = (): Partial<EventForm> => S.eventForm || {};
+  // it slides in once: drawn again (another screen), it stays put
+  const slid = on((e: AnimationEvent) => {
+    if (e.target === e.currentTarget && S.eventForm) {
+      S.eventForm.fresh = false;
+    }
+  });
   return (
     <>
       {f().kind === 'theirs' ? (
-        <div class={['evform evview', { fresh: !!f().fresh }]}>
+        <div class={['evform evview', { fresh: !!f().fresh }]} onAnimationEnd={slid}>
           <div class="etitle-ro">{f().title}</div>
           <div class="evline">
             <ic.clock />
@@ -624,7 +630,7 @@ function EvForm() {
           {f().notes ? <div class="evnotes" innerHTML={linkify(f().notes)} /> : null}
         </div>
       ) : (
-        <div class={['evform', { fresh: !!f().fresh }]}>
+        <div class={['evform', { fresh: !!f().fresh }]} onAnimationEnd={slid}>
           <input class="etitle" data-e="title" value={f().title ?? ''} placeholder="what" aria-label="Event title" />
           <label class="evrow">
             <span>

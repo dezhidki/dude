@@ -925,7 +925,9 @@ async function fillMeeting(m: Mail1) {
   if (meetings.has(id)) {
     const got = meetings.get(id);
     if (got && typeof got === 'object') {
-      m.invite = got;
+      change(() => {
+        m.invite = got; // read already: no longer pending
+      });
     }
     return;
   }
@@ -956,7 +958,7 @@ async function fillMeeting(m: Mail1) {
   }
 }
 
-// An Outlook invite on screen (in an open message) is read from the calendar: render() asks.
+// An Outlook invite on screen (in an open message) is read from the calendar: asked after each change (settle).
 export function readInvites() {
   if (S.screen !== 'thread') {
     return;

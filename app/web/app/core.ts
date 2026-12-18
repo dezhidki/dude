@@ -133,8 +133,8 @@ export interface EventForm {
   organizer?: string;
   response?: string;
   said?: string;
-  /** just opened ('drawn' once drawn: the title gets focus once) */
-  fresh?: boolean | 'drawn';
+  /** just opened: it slides in once, till its animation ends or its details come */
+  fresh?: boolean;
   /** the fields typed in since the form opened (a plan step's count): saving sends their notes and guests, and the event's details coming in keep them */
   typed?: Partial<Record<EventField, boolean>>;
   /** notes and guests came from the server */
@@ -272,7 +272,7 @@ export interface State {
   keys?: KeyStatus | null;
   overlay: Overlay | null;
   sugg?: Sugg | null;
-  menu: { sel: number; fresh: boolean } | null;
+  menu: { sel: number } | null;
   folders: Folder[] | null;
   pushLive?: boolean;
   /** Chromium's sandbox, as read at start (desktop only): false where the system blocks it */

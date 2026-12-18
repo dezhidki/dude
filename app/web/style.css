@@ -1685,8 +1685,8 @@ textarea {
   border-right: 1px solid var(--line-2);
   left: 40px;
 }
-.sidemenu.fresh {
-  animation: k-slide 0.16s cubic-bezier(0.2, 0.8, 0.2, 1);
+.sidemenu {
+  animation: k-slide 0.16s cubic-bezier(0.2, 0.8, 0.2, 1); /* as it opens */
 }
 :root:not(.carbon) .sidemenu {
   box-shadow: 0 0 30px rgba(0, 0, 0, 0.18);
