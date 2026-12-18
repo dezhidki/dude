@@ -512,8 +512,8 @@ const NOTES_KEYS: Record<string, KeyFn> = {
   ArrowUp: () => scrollNote(-1),
   ArrowLeft: () => foldHere(true),
   ArrowRight: () => foldHere(false),
-  // a focused button's own Enter stays its own; a link picked with Tab is followed
-  Enter: ({ tgt }) => (tgt.tagName === 'BUTTON' ? false : (S.notes?.pick ?? -1) >= 0 ? followPick() : startEdit()),
+  // a link picked with Tab is followed (over a button clicked before); else a focused button's own Enter stays its own
+  Enter: ({ tgt }) => ((S.notes?.pick ?? -1) >= 0 ? followPick() : tgt.tagName === 'BUTTON' ? false : startEdit()),
   // with no link to step to, Tab is the browser's (the buttons)
   Tab: ({ e }) => (picks().length ? stepLink(e.shiftKey ? -1 : 1) : false),
   Escape: () => {

@@ -67,7 +67,7 @@ function NoteList() {
           title={tip('create-note')}
           aria-label={tip('create-note')}
         >
-          +
+          <ic.pen />
         </button>
       </header>
       {S.notes?.find ? <Find /> : <Rows />}
@@ -89,7 +89,7 @@ function Rows() {
               onClick={on(() => foldDir(r.path))}
             >
               <span class="nt-tw" aria-hidden="true">
-                {S.notes?.folded.includes(r.path) ? '▸' : '▾'}
+                {S.notes?.folded.includes(r.path) ? <ic.right /> : <ic.down />}
               </span>
               {r.name}
             </button>
@@ -136,6 +136,7 @@ function Find() {
           }
         })}
       />
+      <p class="nt-quiet nt-find-say">Enter opens. Esc back.</p>
       <div class="nt-list" role="listbox" id="nt-hits" aria-label="Hits">
         <For each={hits()} fallback={<p class="nt-quiet nt-none">{q().trim() ? 'nothing.' : 'Esc back to list.'}</p>}>
           {(h, i) => (
@@ -150,13 +151,24 @@ function Find() {
               onClick={on(() => openHit(i()))}
             >
               <b>{titleOf(h.path)}</b>
-              <span>{h.line}</span>
+              <span>{marked(h.line, q())}</span>
             </div>
           )}
         </For>
       </div>
     </div>
   );
+}
+
+/** a hit's line, the words searched marked (as typed: a word found by its accents folded stays plain) */
+function marked(line: string, q: string) {
+  const words = q
+    .split(/\s+/)
+    .filter(Boolean)
+    .map((w) => w.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'));
+  return words.length
+    ? line.split(new RegExp(`(${words.join('|')})`, 'i')).map((p, i) => (i % 2 ? <mark>{p}</mark> : p))
+    : line;
 }
 
 /** what the open note's header says of it */
@@ -192,7 +204,7 @@ function OpenNote() {
             <span class={['nt-said', { gone: !!S.notes?.gone }]} role="status">
               {said()}
             </span>
-            <Show when={open() !== null && !inTrash(open() as string)}>
+            <Show when={open() !== null && !inTrash(open() as string) && !S.notes?.gone}>
               <button
                 class="ibtn"
                 data-a="trash-note"

@@ -313,8 +313,8 @@ function moveTo(dir: string) {
 /** #: the open note into the trash folder; the next in the list opens. Z brings it back */
 export async function trashNote() {
   const p = S.notes?.open;
-  if (!p || inTrash(p)) {
-    return;
+  if (!p || inTrash(p) || S.notes?.gone) {
+    return; // gone elsewhere: nothing to trash
   }
   const l = listed(),
     i = l.indexOf(p),
