@@ -806,7 +806,7 @@ textarea {
   display: inline-block;
   margin: 1px 0;
   padding: 0 7px;
-  border: 1px solid var(--line-2);
+  border: 1px solid color-mix(in srgb, var(--text-3) 80%, var(--card)); /* 3:1 or more on the box, light and dark */
   border-radius: var(--r-m);
   background: var(--card);
   font: 14px / 20px var(--sans);
@@ -817,6 +817,11 @@ textarea {
 .cm-pill.bad {
   border-color: var(--danger);
   color: var(--danger);
+}
+/* a bad pill's !: not told by its colour alone */
+.cm-pill .mark {
+  margin-right: 4px;
+  font-weight: 700;
 }
 /* the real address beside a name that looks like one, muted, as the read view's header shows it (.msg-h .addr) */
 .cm-pill .addr {

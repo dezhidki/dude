@@ -74,6 +74,13 @@ class Pill extends WidgetType {
       sr = document.createElement('span');
     el.className = ok ? 'cm-pill' : 'cm-pill bad';
     el.textContent = nameOf(p);
+    if (!ok) {
+      const m = document.createElement('span'); // seen, not heard: the screen reader's words say it
+      m.className = 'mark';
+      m.setAttribute('aria-hidden', 'true');
+      m.textContent = '!';
+      el.prepend(m);
+    }
     if (beside) {
       const a = document.createElement('span');
       a.className = 'addr';

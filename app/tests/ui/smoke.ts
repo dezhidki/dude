@@ -597,6 +597,12 @@ const STEPS: [string, string, string?, number?][] = [
     'pills bad',
     `__typeAt(${T}, 'nope'); __focus('[data-c="subject"]'); ${pillsAre(`['a@b.fi', 'k@z.fi', 'not an address.']`)} if (!document.querySelector('[data-c="to"] .cm-pill.bad')) throw new Error('not marked')`,
   ],
+  // a pill's edge stands out from the box under it, 3:1 or more in light and dark; a bad one is told by a ! as well as
+  // its colour, and a screen reader hears not an address.
+  [
+    'pills look',
+    `const edge = (p) => { const i = document.createElement('i'), row = p.closest('.crow'); i.style.color = getComputedStyle(p).borderTopColor; row.append(i); const r = __contrast(i); i.remove(); return r.toFixed(2); }, seen = (p) => { const l = p.cloneNode(true); for (const x of l.querySelectorAll('.sr')) x.remove(); return l.textContent; }, dark = document.documentElement.classList.contains('carbon'), out = []; const look = () => { const ps = [...document.querySelectorAll('[data-c="to"] .cm-pill')]; out.push(ps.map(edge).join('/')); }; __press('theme-light'); return __until(() => !document.documentElement.classList.contains('carbon')).then(() => { look(); __press('theme-carbon'); return __until(() => document.documentElement.classList.contains('carbon')); }).then(() => { look(); if (!dark) __press('theme-light'); const bad = document.querySelector('[data-c="to"] .cm-pill.bad'); if (out.join('/').split('/').some((r) => r < 3) || seen(bad) !== '!nope' || bad.querySelector('.sr').textContent !== ', not an address.') throw new Error(out.join(' | ') + ' ' + seen(bad)); })`,
+  ],
   // Send with an entry that isn't an address sends nothing: it says which, and the caret is on it; a quote left open
   // holds only itself; Cc is checked too
   [
