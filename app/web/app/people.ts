@@ -185,13 +185,11 @@ export function suggest(el: HTMLElement) {
     return closeSugg();
   }
   loadContacts();
-  // a whole address typed (its domain has a dot) that the first suggestion's address doesn't go on from (a people
-  // search's near match): none is picked, so Enter and Tab keep it; else the first, or the one ↑ ↓ picked. One that
-  // goes on from it is picked: a domain half typed (…@aalto.f, …@corp.co for .com) is likelier than another address
-  // that differs only by its end, and would go out as typed, to no one or to a stranger's domain
+  // a whole address typed (its domain has a dot): none is picked, so Enter and Tab keep it, though a suggestion starts
+  // with it (a stranger's ann@x.fi.evil.example for ann@x.fi; half a domain, …@aalto.f, goes out as typed too); else
+  // the first, or the one ↑ ↓ picked
   const whole = isAddr(tok) && /\.[^.@]+$/.test(tok),
-    was = () => (S.sugg?.el === el ? S.sugg.i : -1),
-    keep = (items: Person[]) => whole && !items[0]?.address.toLowerCase().startsWith(tok.toLowerCase());
+    was = () => (S.sugg?.el === el ? S.sugg.i : -1);
   const offer = (items: Person[], i: number) => {
     if (!items.length || document.activeElement !== el) {
       return closeSugg();
@@ -199,7 +197,7 @@ export function suggest(el: HTMLElement) {
     S.sugg = { el, start, end: pos, items, i: Math.min(i, items.length - 1) }; // the field's Sugg (composer.tsx) shows it
   };
   const local = matchPeople(tok);
-  offer(local, keep(local) ? -1 : Math.max(was(), 0));
+  offer(local, whole ? -1 : Math.max(was(), 0));
   askSoon();
   const people = B.people;
   if (people && tok.length >= 3) {
@@ -211,7 +209,7 @@ export function suggest(el: HTMLElement) {
       }
       const have = new Set(local.map((p) => p.address.toLowerCase()));
       const items = [...local, ...more.filter((p) => !have.has(p.address.toLowerCase()))].slice(0, 8);
-      change(() => offer(items, keep(items) ? was() : Math.max(was(), 0)));
+      change(() => offer(items, whole ? was() : Math.max(was(), 0)));
     }, 250);
   }
 }

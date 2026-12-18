@@ -656,10 +656,15 @@ const STEPS: [string, string, string?, number?][] = [
     'pills sugg taken',
     `${toIs(`'Maya Lindqvist <maya.lindqvist@example.edu>, '`)} ${pillsAre(`['Maya Lindqvist <maya.lindqvist@example.edu>']`)} if (document.querySelector('#sugg-to')) throw new Error('list still open'); ${caret('__val(' + T + ').length')}`,
   ],
-  // a domain half typed (…@example.ed): the suggestion that goes on from it is picked, and Enter takes it
+  // a whole address typed (its domain has a dot) that a known address goes on from: none is picked, so Enter keeps
+  // what's typed, half a domain (…@example.ed) or a whole one that a stranger's look-alike goes on from
   [
     'pills sugg half',
-    `__type(${T}, ''); __typeAt(${T}, 'maya.lindqvist@example.ed'); return __until(() => document.querySelector('#sugg-to .sg')).then(() => { if (document.querySelector(${T}).getAttribute('aria-activedescendant') !== 'sugg-to-0') throw new Error('none picked'); __key('Enter'); ${toIs(`'Maya Lindqvist <maya.lindqvist@example.edu>, '`)} })`,
+    `__type(${T}, ''); __typeAt(${T}, 'maya.lindqvist@example.ed'); return __until(() => document.querySelector('#sugg-to .sg')).then(() => { if (document.querySelector(${T}).getAttribute('aria-activedescendant')) throw new Error('one picked'); __key('Enter'); ${toIs(`'maya.lindqvist@example.ed'`)} })`,
+  ],
+  [
+    'pills sugg look-alike',
+    `window.__people0 = __B.people; __B.people = async () => [{ name: 'Ann Virtanen', address: 'ann@x.fi.evil.example' }]; __type(${T}, ''); __typeAt(${T}, 'ann@x.fi'); return __until(() => document.querySelector('#sugg-to .sg')).then(() => { __key('Enter'); __B.people = __people0; ${toIs(`'ann@x.fi'`)} })`,
   ],
   // a whole address typed that the suggestion doesn't go on from (a people search finds Maya for maya@x.fi): none is
   // picked, Tab and Enter keep what's typed, and Enter shuts the list; ↓ still picks one
