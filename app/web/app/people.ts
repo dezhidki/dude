@@ -3,12 +3,14 @@
 // Outlook calendar is linked. The list sits under the field; ↑ ↓ pick, Enter or Tab take it.
 
 import type { Contact, Person, ShowAs } from '../api.ts';
+import { diff, edOf } from '../editor.ts';
+import { entries, isAddr } from '../reply.ts';
 import { completions } from '../search.ts';
 import { recentSearches, runSearch } from './actions.ts';
 import { MODEL } from './ai.tsx';
 import { showChoices } from './calendar.ts';
 import { meAddr } from './compose.ts';
-import { B, change, fold, isGmail, M, S } from './core.ts';
+import { addrList, B, change, fold, isGmail, M, S } from './core.ts';
 import { ensureFolders } from './folders.ts';
 import { forgetRooms, ROOMS } from './rooms.ts';
 
@@ -152,34 +154,65 @@ export const niceName = (n0: unknown) => {
   return m ? `${m[2]} ${m[1]}` : n;
 };
 
-export function suggest(el: HTMLInputElement | HTMLTextAreaElement) {
-  const v = el.value,
-    pos = el.selectionStart ?? v.length;
-  const start = Math.max(v.lastIndexOf(',', pos - 1), v.lastIndexOf(';', pos - 1)) + 1;
+/** a field's text and caret, and how to put new text in as typed: an input's, or an address row's box (pills.ts) */
+function fieldOf(el: HTMLElement) {
+  const ed = edOf(el);
+  if (ed) {
+    return {
+      v: ed.text(),
+      pos: ed.caret(),
+      put: (t: string, at: number) =>
+        ed.view.dispatch({ changes: diff(ed.text(), t), selection: { anchor: at }, userEvent: 'input.complete' }),
+    };
+  }
+  const i = el as HTMLInputElement;
+  return {
+    v: i.value,
+    pos: i.selectionStart ?? i.value.length,
+    put: (t: string, at: number) => {
+      i.value = t;
+      i.setSelectionRange(at, at);
+      i.dispatchEvent(new Event('input', { bubbles: true }));
+    },
+  };
+}
+
+/** people for the entry being typed: from its start (a quoted name's comma isn't one) to the caret */
+export function suggest(el: HTMLElement) {
+  const { v, pos } = fieldOf(el),
+    start = entries(v).find((e) => pos >= e.from && pos <= e.end)?.from ?? pos;
   const tok = v.slice(start, pos).trim();
   if (!tok || /[<>]/.test(tok)) {
     return closeSugg();
   }
   loadContacts();
-  const offer = (items: Person[]) => {
+  // a whole address typed (its domain has a dot) that the first suggestion's address doesn't go on from (a people
+  // search's near match): none is picked, so Enter and Tab keep it; else the first, or the one ↑ ↓ picked. One that
+  // goes on from it is picked: a domain half typed (…@aalto.f, …@corp.co for .com) is likelier than another address
+  // that differs only by its end, and would go out as typed, to no one or to a stranger's domain
+  const whole = isAddr(tok) && /\.[^.@]+$/.test(tok),
+    was = () => (S.sugg?.el === el ? S.sugg.i : -1),
+    keep = (items: Person[]) => whole && !items[0]?.address.toLowerCase().startsWith(tok.toLowerCase());
+  const offer = (items: Person[], i: number) => {
     if (!items.length || document.activeElement !== el) {
       return closeSugg();
     }
-    const i = S.sugg && S.sugg.el === el ? Math.min(S.sugg.i, items.length - 1) : 0;
-    S.sugg = { el, start, end: pos, items, i }; // the field's Sugg (composer.tsx) shows it
+    S.sugg = { el, start, end: pos, items, i: Math.min(i, items.length - 1) }; // the field's Sugg (composer.tsx) shows it
   };
   const local = matchPeople(tok);
-  offer(local);
+  offer(local, keep(local) ? -1 : Math.max(was(), 0));
   askSoon();
   const people = B.people;
   if (people && tok.length >= 3) {
     askSoon(async () => {
-      const more = await people(tok).catch((): Person[] => []);
-      if (document.activeElement !== el || el.value.slice(start, el.selectionStart as number).trim() !== tok) {
+      const more = await people(tok).catch((): Person[] => []),
+        now = fieldOf(el);
+      if (document.activeElement !== el || now.v.slice(start, now.pos).trim() !== tok) {
         return;
       }
       const have = new Set(local.map((p) => p.address.toLowerCase()));
-      change(() => offer([...local, ...more.filter((p) => !have.has(p.address.toLowerCase()))].slice(0, 8)));
+      const items = [...local, ...more.filter((p) => !have.has(p.address.toLowerCase()))].slice(0, 8);
+      change(() => offer(items, keep(items) ? was() : Math.max(was(), 0)));
     }, 250);
   }
 }
@@ -215,33 +248,31 @@ export function takeSugg(i?: number, go = true) {
   if (!p) {
     return;
   }
-  const v = sg.el.value;
   if ('insert' in p) {
+    const el = sg.el as HTMLInputElement,
+      v = el.value;
     closeSugg();
     if (p.room && S.eventForm) {
       S.eventForm.room = { name: p.room.name, address: p.room.address }; // before the input event: it keeps the room
     }
-    sg.el.value = v.slice(0, sg.start) + p.insert + v.slice(sg.end);
+    el.value = v.slice(0, sg.start) + p.insert + v.slice(sg.end);
     if (p.run && go) {
-      return runSearch(sg.el.value); // a recent search: taking it runs it, as its row on the page does
+      return runSearch(el.value); // a recent search: taking it runs it, as its row on the page does
     }
     const at = sg.start + p.insert.length;
-    sg.el.setSelectionRange(at, at);
-    sg.el.dispatchEvent(new Event('input', { bubbles: true }));
+    el.setSelectionRange(at, at);
+    el.dispatchEvent(new Event('input', { bubbles: true }));
     return;
   }
-  const n = niceName(p.name).replace(/[",;<>]/g, '');
-  const ins = `${n ? `${n} <${p.address}>` : p.address}, `;
-  let before = v.slice(0, sg.start);
+  const f = fieldOf(sg.el),
+    ins = `${addrList([{ name: niceName(p.name), address: p.address }])}, `; // a name's comma quoted, not dropped
+  let before = f.v.slice(0, sg.start);
   if (before && !/\s$/.test(before)) {
     before += ' ';
   }
-  const after = v.slice(sg.end).replace(/^[^,;]*[,;]?\s*/, '');
+  const after = f.v.slice(sg.end).replace(/^[^,;]*[,;]?\s*/, '');
   closeSugg();
-  sg.el.value = before + ins + after;
-  const at = (before + ins).length;
-  sg.el.setSelectionRange(at, at);
-  sg.el.dispatchEvent(new Event('input', { bubbles: true }));
+  f.put(before + ins + after, (before + ins).length);
 }
 
 /** a field's list: refresh after typing; focus and leave as the field gets and loses the cursor; what Tab takes:
@@ -252,7 +283,7 @@ export interface Src {
   leave?(el: HTMLInputElement): void;
   tab: 'first' | 'picked' | 'move-on';
 }
-const PEOPLE: Src = { refresh: suggest, tab: 'first' };
+export const PEOPLE: Src = { refresh: suggest, tab: 'picked' };
 const SEARCH: Src = { refresh: searchSuggest, tab: 'first' };
 const SHOW: Src = {
   refresh: (el) => {

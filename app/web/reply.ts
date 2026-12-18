@@ -1,8 +1,10 @@
+import { isAddr, splitList, toPerson } from '../desktop/addresses.ts';
 import type { Msg, Person } from './api.ts';
+
+export { entries, isAddr, splitList, toPerson } from '../desktop/addresses.ts';
 
 type M = Pick<Msg, 'from' | 'to' | 'cc' | 'replyTo' | 'bcc'>;
 const low = (a: string | undefined) => (a || '').toLowerCase();
-const addrOf = (s: string) => low(/<([^>]+)>/.exec(s)?.[1] || s.trim());
 const uniq = <T>(xs: T[], key: (x: T) => string) => {
   const seen = new Set<string>();
   return xs.filter((x) => !seen.has(key(x)) && seen.add(key(x)));
@@ -32,16 +34,12 @@ export function replyRecipients(m: M, mode: 'reply' | 'replyall', me: string) {
   return { to: everyone.slice(0, 1), cc: everyone.slice(1) };
 }
 
-/** a To, Cc or Reply-To box's entries: commas and semicolons inside a quoted name or <…> don't split */
-export const splitList = (s: unknown) =>
-  (String(s || '').match(/(?:"[^"]*"|<[^>]*>|[^,;])+/g) || []).map((x) => x.trim()).filter(Boolean);
+/** a box's text on one line, as an address row shows it: a line break is a comma, as when it's pasted (pills.ts) */
+export const oneLine = (s: string) => s.replace(/\r\n?|\n/g, ', ');
 
 /** a box's entries as people: "Doe, Jane" <j@x.fi> is one */
-export const toPeople = (s: unknown): Person[] =>
-  splitList(s).map((x) => {
-    const m = /^(.*?)\s*<([^>]+)>$/.exec(x);
-    return m ? { name: (m[1] as string).replace(/^"|"$/g, ''), address: m[2] as string } : { name: '', address: x };
-  });
+export const toPeople = (s: unknown): Person[] => splitList(s).map(toPerson);
+const addrOf = (s: string) => low(toPerson(s).address);
 const othersIn = (me: string, to: string) => uniq(splitList(to), addrOf).filter((x) => addrOf(x) !== addrOf(me));
 
 /** The Reply-To the RTA switch sets: you, then To, then Cc, without repeats. A lone To is the one who replies, so it is left out, unless it is the mailing list. */
@@ -66,8 +64,10 @@ export function rtaOf(m: M, me: string) {
   if (!m.replyTo?.length || m.bcc?.length) {
     return false; // RTA and Bcc never mix
   }
-  const to = [...new Set((m.to || []).map(addr))].filter((a) => a !== me);
-  const cc = (m.cc || []).map(addr);
+  // an entry a draft kept aside (nope, desktop/mail.ts lostOf) is in no Reply-To: only addresses count
+  const sent = (l: Person[] = []) => l.filter((p) => isAddr(p.address)).map(addr);
+  const to = [...new Set(sent(m.to))].filter((a) => a !== me);
+  const cc = sent(m.cc);
   const got = new Set(m.replyTo.map(addr));
   const is = (want: Set<string>) => got.size === want.size && [...got].every((a) => want.has(a));
   return is(new Set([me, ...(to.length > 1 ? to : []), ...cc])) || is(new Set([me, ...to, ...cc]));

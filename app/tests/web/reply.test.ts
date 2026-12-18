@@ -72,6 +72,12 @@ assert.strictEqual(rtaOf({ ...rta, to: [p('s@y.fi')], cc: [p('c@z.fi')], replyTo
 assert.strictEqual(rtaOf({ ...rta, to: [p('s@y.fi'), p('t@y.fi')], cc: [], replyTo: [p(me)] }, me), false);
 assert.strictEqual(rtaOf(base, me), false);
 assert.strictEqual(rtaOf(list, me), false);
+// a draft reopened from Drafts with an entry kept aside (nope): it is in To or Cc but in no Reply-To, and RTA is still on
+const two = { from: p(me), replyTo: [p(me), p('a@x.fi'), p('b@y.fi'), p('c@z.fi')] };
+assert.strictEqual(
+  rtaOf({ ...two, to: [p('a@x.fi'), p('b@y.fi'), p('nope')], cc: [p('c@z.fi'), p('"Doe, Ja')] }, me),
+  true,
+);
 
 // RTA and Bcc never mix
 assert.strictEqual(rtaReplyTo(true, me, 's@y.fi', '', ''), 'me@a.fi');

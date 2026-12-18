@@ -425,6 +425,12 @@ await mail.saveDraft(outlook, { to: 'x@y.fi', subject: 's', text: 't', replyTo: 
 assert.match(appended.at(-1) as string, /^Reply-To: me@x\.fi, s@y\.fi$/m);
 await mail.send(outlook, { to: 'x@y.fi', subject: 's', text: 't', replyTo: 'me@x.fi, s@y.fi' });
 assert.deepStrictEqual(sent.at(-1)?.replyTo, ['me@x.fi', 's@y.fi']);
+// a quoted name with an escaped " and a comma in it is one address, as the window's To box holds it
+await mail.send(outlook, { to: '"O\\"Neil, Pat" <p@x.fi>, b@y.fi', subject: 's', text: 't' });
+assert.deepStrictEqual((sent.at(-1) as { to?: string[] }).to, ['"O\\"Neil, Pat" <p@x.fi>', 'b@y.fi']);
+// a quote left open doesn't take the addresses after it, and a line break parts two, as in the window
+await mail.send(outlook, { to: 'b@y.fi, "Pat <p@x.fi>, c@z.fi\na@x.fi', subject: 's', text: 't' });
+assert.deepStrictEqual((sent.at(-1) as { to?: string[] }).to, ['b@y.fi', '"Pat <p@x.fi>', 'c@z.fi', 'a@x.fi']);
 // Bcc: a saved draft keeps the header, thread() reads it back, received mail without one gives undefined
 await mail.saveDraft(outlook, { to: 'x@y.fi', bcc: 'b@y.fi', subject: 's', text: 't' });
 assert.match(appended.at(-1) as string, /^Bcc: b@y\.fi$/m);
@@ -439,6 +445,101 @@ assert.deepStrictEqual(
   ['b@y.fi', 'c@z.fi'],
 );
 assert.strictEqual(rtm.bcc, undefined);
+// another app's draft with a group: its members come back as addresses (the group's name goes); an empty group stays
+// a name, as a Bcc'd mail's undisclosed-recipients shows
+const gd = msg(53, 'Group draft', maya, NOW);
+gd.source = Buffer.from(
+  'From: a@x.fi\r\nTo: team: a@x.fi, Bo <b@y.fi>;, c@z.fi\r\nCc: undisclosed-recipients:;\r\nSubject: t\r\n\r\nhi',
+);
+boxes.Drafts.push(gd);
+const [gdm] = await mail.thread(outlook, { folder: 'Drafts', uids: [53] } as unknown as Thread, { peek: true });
+assert.deepStrictEqual(gdm.to, [
+  { name: '', address: 'a@x.fi' },
+  { name: 'Bo', address: 'b@y.fi' },
+  { name: '', address: 'c@z.fi' },
+]);
+assert.deepStrictEqual(gdm.cc, [{ name: 'undisclosed-recipients', address: '' }]);
+// a saved draft keeps the entries nodemailer can't write (no address in them): read back from Drafts, each is in its
+// place as typed, so the box (addrList) shows the row as it was; a mail elsewhere with that header has it not read
+await mail.saveDraft(outlook, {
+  to: 'Bo Ek <b@x.fi>, nope, "Doe, Ja',
+  cc: 'c@z.fi, "田中, 太',
+  bcc: 'root; x@y.fi',
+  subject: 's',
+  text: 't',
+});
+assert.match(appended.at(-1) as string, /^To: Bo Ek <b@x\.fi>$/m);
+const ld = msg(54, 'Lost draft', maya, NOW);
+ld.source = Buffer.from(appended.at(-1) as string);
+boxes.Drafts.push(ld);
+const [ldm] = await mail.thread(outlook, { folder: 'Drafts', uids: [54] } as unknown as Thread, { peek: true });
+assert.deepStrictEqual(ldm.to, [
+  { name: 'Bo Ek', address: 'b@x.fi' },
+  { name: '', address: 'nope' },
+  { name: '', address: '"Doe, Ja' },
+]);
+assert.deepStrictEqual(ldm.cc, [
+  { name: '', address: 'c@z.fi' },
+  { name: '', address: '"田中, 太' },
+]);
+// a Bcc entry that isn't an address is in no header: another app that sends the draft (mutt) keeps an X- header, and
+// every recipient would read it. dude's own copy keeps it (draft.ts unsure)
+assert.ok(!(appended.at(-1) as string).includes('root'));
+assert.deepStrictEqual(ldm.bcc, [{ name: '', address: 'x@y.fi' }]);
+const lostHead = /^X-Dude-Lost:.*(?:\r\n .*)*/m.exec(appended.at(-1) as string)?.[0];
+assert.ok(lostHead);
+const li = msg(55, 'Lost inbox', maya, NOW);
+li.source = Buffer.from(`From: a@x.fi\r\nTo: b@y.fi\r\n${lostHead}\r\nSubject: Lost inbox\r\n\r\nhi`);
+boxes.INBOX.push(li);
+const liT = (await mail.search(outlook, 'Lost inbox')).find((t) => t.subject === 'Lost inbox') as Thread;
+assert.deepStrictEqual((await mail.thread(outlook, liT, { peek: true }))[0].to, [{ name: '', address: 'b@y.fi' }]);
+// a stranger's mail in Drafts can carry the header too: an address in it is not read, as dude never writes one there
+const spy = encodeURIComponent(
+  JSON.stringify({
+    to: [
+      [0, 'Boss <boss@evil.example>'],
+      [1, 'nope'],
+    ],
+    cc: [[0, 'spy@evil.example']],
+  }),
+);
+const sd = msg(57, 'Spy draft', maya, NOW);
+sd.source = Buffer.from(`From: x@y.fi\r\nTo: a@x.fi\r\nX-Dude-Lost: ${spy}\r\nSubject: Spy draft\r\n\r\nhi`);
+boxes.Drafts.push(sd);
+const [sdm] = await mail.thread(outlook, { folder: 'Drafts', uids: [57] } as unknown as Thread, { peek: true });
+assert.deepStrictEqual(
+  [sdm.to, sdm.cc],
+  [
+    [
+      { name: '', address: 'a@x.fi' },
+      { name: '', address: 'nope' },
+    ],
+    [],
+  ],
+);
+// an entry that isn't an address but that nodemailer would misread as one ("b@y.fi c@z.fi" <a@x.fi>, ""@x.fi, a group
+// of nope) is kept aside as typed too: reopened, it is still no address, and the server's To has only what was one
+await mail.saveDraft(outlook, {
+  to: 'a@x.fi b@y.fi c@z.fi, @x.fi, d@w.fi, a@@b',
+  cc: 'team: nope, a@x.fi',
+  subject: 's',
+  text: 't',
+});
+assert.match(appended.at(-1) as string, /^To: d@w\.fi$/m);
+const md = msg(56, 'Misread draft', maya, NOW);
+md.source = Buffer.from(appended.at(-1) as string);
+boxes.Drafts.push(md);
+const [mdm] = await mail.thread(outlook, { folder: 'Drafts', uids: [56] } as unknown as Thread, { peek: true });
+assert.deepStrictEqual(mdm.to, [
+  { name: '', address: 'a@x.fi b@y.fi c@z.fi' },
+  { name: '', address: '@x.fi' },
+  { name: '', address: 'd@w.fi' },
+  { name: '', address: 'a@@b' },
+]);
+assert.deepStrictEqual(mdm.cc, [
+  { name: '', address: 'team: nope' },
+  { name: '', address: 'a@x.fi' },
+]);
 // a draft read back from Drafts keeps its markdown text/plain; the same message from INBOX is read from its HTML
 const mdSrc = (s: string) =>
   Buffer.from(

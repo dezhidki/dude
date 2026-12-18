@@ -483,19 +483,20 @@ export function leaveCompose(discard?: boolean) {
   }
 }
 
-export function focusNow(f: string) {
+/** at: a writing box's caret (the message's: its start, scrolled into view) */
+export function focusNow(f: string, at = f === 'text' ? 0 : undefined) {
   const el =
     root.querySelector<HTMLInputElement>(`[data-c="${f}"]`) || layer.querySelector<HTMLInputElement>(`[data-c="${f}"]`);
   const ed = edOf(el);
   if (ed) {
-    ed.focus(f === 'text' ? 0 : undefined); // the message from its start, scrolled into view
+    ed.focus(at);
   } else {
     el?.focus();
   }
 }
 
-export function focusComposer(f: string) {
-  onSettled(() => focusNow(f));
+export function focusComposer(f: string, at?: number) {
+  onSettled(() => focusNow(f, at));
 }
 
 export function showCc() {

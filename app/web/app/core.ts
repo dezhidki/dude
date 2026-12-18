@@ -210,7 +210,7 @@ export type PickerMode =
 export type SuggHint = Hint & { room?: Person };
 /** suggestions under the field being typed in */
 export interface Sugg {
-  el: HTMLInputElement | HTMLTextAreaElement;
+  el: HTMLElement; // an input, or an address row's box (pills.ts)
   start: number;
   end: number;
   items: (Person | SuggHint)[];
@@ -631,21 +631,30 @@ export function spanText(x: { start: number; end: number; allDay?: boolean }) {
     : `${fullDate(x.start, year)} – ${fullDate(x.end, year)}`;
 }
 
-/** a name as shown: without the controls that reorder text (the mail engine takes them out too) */
-const shownName = (p: Person | null | undefined) => String(p?.name || '').replace(/[\u202a-\u202e\u2066-\u2069]/g, '');
-export const nameOf = (p: Person | null | undefined) => (p && (shownName(p) || p.address)) || 'unknown';
+/** a name or an address as shown: without the controls that reorder text (the mail engine takes them out of names) */
+export const shown = (s: string | undefined) => String(s || '').replace(/[\u202a-\u202e\u2066-\u2069]/g, '');
+export const nameOf = (p: Person | null | undefined) => (p && (shown(p.name) || shown(p.address))) || 'unknown';
+/** a name that isn't its address: the real address shows beside it, whole, as a name can say anything (AM1) */
+export const addrBeside = (p: Person | null | undefined) =>
+  !!p?.name && !!p.address && p.name.replace(/^["']+|["']+$/g, '').toLowerCase() !== p.address.toLowerCase();
 
+/** people as a To box holds them: a name that would split or misread is quoted, its " and \\ escaped, and a line
+ * break in it (an encoded word can decode to one) is a space: the box is one line */
 export const addrList = (a: Person[] | null | undefined) =>
   (a || [])
-    .map((p) =>
-      p.name ? `${/[,;"<>]/.test(p.name) ? `"${p.name.replace(/"/g, '')}"` : p.name} <${p.address}>` : p.address,
-    )
+    .filter((p) => p.address) // someone with none (a Bcc'd mail's undisclosed-recipients) can't be written to
+    .map(({ name, address }) => {
+      const n = (name || '').replace(/[\r\n]+/g, ' ');
+      return n
+        ? `${/[,;"<>@()[\]:\\]|^\s|\s$/.test(n) ? `"${n.replace(/["\\]/g, '\\$&')}"` : n} <${address}>`
+        : address;
+    })
     .join(', ');
 
 export { fold } from '../search.ts';
 
 export const firstOf = (p: Person | null | undefined) => {
-  const n = shownName(p).replace(/"/g, '').trim();
+  const n = shown(p?.name).replace(/"/g, '').trim();
   const m = /^([^,]+),\s*([^\s,]+)/.exec(n); // "Virtanen, Matti, TkT" is Matti
   if (m) {
     return m[2];

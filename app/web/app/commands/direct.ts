@@ -4,9 +4,10 @@
 // (the context builder, short ids) takes these alone.
 
 import { bool, ref, schema, toTime } from '../../inputs.ts';
+import { isAddr, splitList, toPerson } from '../../reply.ts';
 import { normLabel, type Todo } from '../../todos.ts';
 import { findEvent, theirs } from '../calendar.ts';
-import { type CalItem, type Conv, now, S } from '../core.ts';
+import { addrList, type CalItem, type Conv, now, S } from '../core.ts';
 import { todos } from '../todo.ts';
 
 /** a plan step's refusal: the reason the key's path would toast, thrown ('' goes on) */
@@ -52,8 +53,11 @@ export function needOpen(v: { target: string }) {
   }
 }
 
-/** a list input as the composer writes it */
-export const addrs = (x: string[] = []) => x.join(', ');
+/** a list input as the composer writes it: a string with one @ is one person, its name quoted by addrList (Doe, Jane
+ * <j@x.fi> would split in two); one with more, or a list of addresses already, stays as it is (Send refuses what isn't
+ * an address in it) */
+export const addrs = (x: string[] = []) =>
+  x.map((a) => (splitList(a).every(isAddr) || a.split('@').length !== 2 ? a : addrList([toPerson(a)]))).join(', ');
 
 /** a plan step's event, by id: on the loaded days, or kept here. Never the selection. */
 export function eventOf(id: string): CalItem {

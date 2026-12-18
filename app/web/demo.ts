@@ -16,6 +16,7 @@ import type {
 } from './api.ts';
 import { edOf } from './editor.ts';
 import { occurrences } from './repeat.ts';
+import { toPeople } from './reply.ts';
 import { matchQuery } from './search.ts';
 
 const now = Date.now(),
@@ -462,9 +463,9 @@ export const DemoBackend: Backend = {
   },
   async send(msg) {
     (window as { __lastSent?: OutMsg }).__lastSent = msg; // smoke reads it
-    const to = (msg.to.split(',')[0] as string).trim();
+    const [to] = toPeople(msg.to); // a name and its address, as a server reads them: a reply to it goes to the address
     threads.push(
-      mk('sent', to ? P(to, to) : me, msg.subject || '(no subject)', msg.text, 0, {
+      mk('sent', to || me, msg.subject || '(no subject)', msg.text, 0, {
         files: (msg.files || []).map((f) => [f.name, f.type, f.size || 0]),
       }),
     );

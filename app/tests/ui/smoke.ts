@@ -97,6 +97,24 @@ const backToDraft = (n: string, file: string): [string, string, string?, number?
   ],
 ];
 
+// the To row, its caret, its pills (their hover) and its text, checked
+const T = `'[data-c="to"]'`;
+const caret = (n: string) =>
+  `if (__ed(document.querySelector(${T})).caret() !== ${n}) throw new Error('caret at ' + __ed(document.querySelector(${T})).caret());`;
+const pillsAre = (want: string) =>
+  `if (JSON.stringify(__pills('to')) !== JSON.stringify(${want})) throw new Error('pills ' + JSON.stringify(__pills('to')));`;
+const toIs = (want: string) => `if (__val(${T}) !== ${want}) throw new Error('to ' + JSON.stringify(__val(${T})));`;
+// a click in the To row, right of its last pill, as the mouse gives it
+const CLICK_PAST = `{ const r = document.querySelector(${T}).getBoundingClientRect(), x = r.right - 20, y = r.top + r.height / 2, el = document.elementFromPoint(x, y); for (const type of ['mousedown', 'mouseup']) el.dispatchEvent(new MouseEvent(type, { clientX: x, clientY: y, bubbles: true, cancelable: true, button: 0, detail: 1 })); }`;
+// a click right of the To row's first line, which wraps to three to five: between its last pill and the row's edge
+const CLICK_PAST_TOP = `{ const r = document.querySelector(${T}).getBoundingClientRect(), ps = [...document.querySelectorAll('[data-c="to"] .cm-pill')].map((p) => p.getBoundingClientRect()), lines = new Set(ps.map((p) => p.top)).size, last = ps.filter((p) => p.top === ps[0].top).at(-1), x = (last.right + r.right) / 2, y = last.top + last.height / 2, el = document.elementFromPoint(x, y); if (lines < 3 || lines > 5 || r.right - last.right < 8) throw new Error(lines + ' lines, ' + (r.right - last.right) + ' px past'); for (const type of ['mousedown', 'mouseup']) el.dispatchEvent(new MouseEvent(type, { clientX: x, clientY: y, bubbles: true, cancelable: true, button: 0, detail: 1 })); }`;
+// the pills steps' conversation, one opened before them, so it is in the window's cache. An open shows the cached
+// messages first and takes the server's only when they differ: the stub's have other ids (__otherIds), a step waits for
+// them, and after it opens the conversation again on the real ones (the cache then holds what it held before)
+const NOTES = `[...document.querySelectorAll('.row')].find((r) => r.textContent.includes('Course assistants meeting notes'))`;
+const STUBBED = (stub: string) => `__until(() => __S.msgs.at(-1)?.from?.address === '${stub}')`;
+const REAL_AGAIN = (stub: string) =>
+  `__until(() => document.querySelector('.row')).then(() => { ${NOTES}.click(); return __until(() => __S.msgs.length && !__S.msgs.some((m) => m.from?.address === '${stub}')); }).then(() => { __key('Escape'); return __until(() => !!document.querySelector('.row')); })`;
 // [what, js run in the page, a selector that must then be there, ms to wait first (or until the selector shows, if it wasn't there before)]
 const STEPS: [string, string, string?, number?][] = [
   ['sign-in screen', '0', '[data-a="start"]'],
@@ -128,13 +146,13 @@ const STEPS: [string, string, string?, number?][] = [
   // a redraw (Show Cc) keeps the editor and its caret
   [
     'editor no remount',
-    `const e = document.querySelector('.composer .cm-editor'); e.__k = 1; __ed(e).view.dispatch({ selection: { anchor: 3 } }); __key('C', { ctrlKey: true, shiftKey: true })`,
+    `const e = document.querySelector('.composer .editor .cm-editor'); e.__k = 1; __ed(e).view.dispatch({ selection: { anchor: 3 } }); __key('C', { ctrlKey: true, shiftKey: true })`,
     '[data-c="cc"]',
     600, // also past CodeMirror's 500 ms: the next typing is an undo step of its own
   ],
   [
     'editor no remount kept',
-    `const e = document.querySelector('.composer .cm-editor'); if (e.__k !== 1) throw new Error('editor remounted'); if (__ed(e).caret() !== 3) throw new Error('caret at ' + __ed(e).caret())`,
+    `const e = document.querySelector('.composer .editor .cm-editor'); if (e.__k !== 1) throw new Error('editor remounted'); if (__ed(e).caret() !== 3) throw new Error('caret at ' + __ed(e).caret())`,
   ],
   [
     'editor undo',
@@ -472,7 +490,7 @@ const STEPS: [string, string, string?, number?][] = [
   ['editor esc again', `__key('c')`, '[data-c="text"]', 300],
   [
     'editor esc destroyed',
-    `const n = document.querySelectorAll('.cm-editor').length; if (n !== 1 || !window.__old.view.destroyed) throw new Error(n + ' editors, old one ' + (window.__old.view.destroyed ? '' : 'not ') + 'destroyed')`,
+    `const n = document.querySelectorAll('.editor .cm-editor').length; if (n !== 1 || !window.__old.view.destroyed) throw new Error(n + ' editors, old one ' + (window.__old.view.destroyed ? '' : 'not ') + 'destroyed')`,
   ],
   ['editor esc leave', `__key('Escape')`, '.row', 300],
   // RTA: Mod Shift E turns it on, and what goes out has Reply-To = you, then the Cc as it is at send time (a lone To is left out)
@@ -528,6 +546,213 @@ const STEPS: [string, string, string?, number?][] = [
   [
     'rta no composer',
     `const n = document.querySelectorAll('#toast > div').length; __key('E', { ctrlKey: true, shiftKey: true }); if (document.querySelectorAll('#toast > div').length !== n) throw new Error('toast with no composer')`,
+  ],
+  // To, Cc and Bcc: each address a pill, the one with the caret its text (pills.ts)
+  ['pills compose', `__key('c')`, '[data-c="to"]', 300],
+  [
+    'pills comma',
+    `__typeAt(${T}, 'a@b.c'); ${pillsAre('[]')} __typeAt(${T}, ','); ${pillsAre(`['a@b.c']`)} ${toIs(`'a@b.c,'`)} const r = document.querySelector(${T}); if (r.getAttribute('role') !== 'combobox' || r.getAttribute('aria-label') !== 'To') throw new Error('row is no combobox')`,
+  ],
+  [
+    'pills left',
+    `__key('ArrowLeft'); ${pillsAre('[]')} ${caret('5')} const l = document.querySelector(${T}).cloneNode(true); for (const x of l.querySelectorAll('.sr')) x.remove(); if (l.textContent !== 'a@b.c') throw new Error('shows ' + l.textContent)`,
+  ],
+  ['pills edit', `__key('Backspace'); __typeAt(${T}, 'fi'); ${toIs(`'a@b.fi,'`)}`],
+  ['pills right', `__key('ArrowRight'); ${pillsAre(`['a@b.fi']`)} ${caret('7')}`],
+  [
+    'pills paste',
+    `const t = document.querySelector(${T}), dt = new DataTransfer(); dt.setData('text/plain', 'x@y.fi; "Doe, Jane" <j@x.fi>\\nk@z.fi'); t.dispatchEvent(new ClipboardEvent('paste', { clipboardData: dt, bubbles: true, cancelable: true })); ${toIs(`'a@b.fi,x@y.fi; "Doe, Jane" <j@x.fi>, k@z.fi'`)} ${pillsAre(`['a@b.fi', 'x@y.fi', 'Doe, Jane <j@x.fi>']`)} const d = document.querySelectorAll('[data-c="to"] .cm-pill')[2]; if (d.textContent !== 'Doe, Jane, j@x.fi' || d.querySelector('.sr').textContent !== ', j@x.fi') throw new Error('pill reads ' + d.textContent)`,
+  ],
+  ['pills enter', `__key('Enter'); ${pillsAre(`['a@b.fi', 'x@y.fi', 'Doe, Jane <j@x.fi>', 'k@z.fi']`)}`],
+  // Backspace at the typing spot opens the last pill, the caret at its end; the next one deletes a character
+  [
+    'pills backspace',
+    `__key('Backspace'); ${pillsAre(`['a@b.fi', 'x@y.fi', 'Doe, Jane <j@x.fi>']`)} ${caret('__val(' + T + ').length')} __key('Backspace'); ${toIs(`'a@b.fi,x@y.fi; "Doe, Jane" <j@x.fi>, k@z.f'`)} __typeAt(${T}, 'i')`,
+  ],
+  [
+    'pills backspace comma',
+    `__typeAt(${T}, ', '); ${pillsAre(`['a@b.fi', 'x@y.fi', 'Doe, Jane <j@x.fi>', 'k@z.fi']`)} __key('Backspace'); ${pillsAre(`['a@b.fi', 'x@y.fi', 'Doe, Jane <j@x.fi>']`)} ${caret('__val(' + T + ').length - 2')}`,
+  ],
+  // a click right of the last pill goes to the typing spot, with a comma after that pill or not: what's typed next is a
+  // new address
+  [
+    'pills click past',
+    `__type(${T}, 'Maya Lindqvist <maya@x.edu>, b@y.fi'); __focus('[data-c="subject"]'); ${CLICK_PAST} __typeAt(${T}, 'c@z.fi'); ${toIs(`'Maya Lindqvist <maya@x.edu>, b@y.fi, c@z.fi'`)}`,
+  ],
+  [
+    'pills click past comma',
+    `__type(${T}, 'Maya Lindqvist <maya@x.edu>, b@y.fi, '); __focus('[data-c="subject"]'); ${CLICK_PAST} __typeAt(${T}, 'c@z.fi'); ${toIs(`'Maya Lindqvist <maya@x.edu>, b@y.fi, c@z.fi'`)}`,
+  ],
+  // in a row that wraps, a click right of any line's last pill goes there too, not into the entry before that pill
+  [
+    'pills click past wrapped',
+    `const all = Array.from({ length: 12 }, (_, i) => 'person' + i + '@example.fi').join(', '); __type(${T}, all); __focus('[data-c="subject"]'); ${CLICK_PAST_TOP} __typeAt(${T}, 'c@z.fi'); ${toIs("all + ', c@z.fi'")}`,
+  ],
+  // Home then Shift+End, or End then Shift+Home, selects the whole row: what's typed then takes every address's place
+  [
+    'pills select row',
+    `__type(${T}, 'a@b.fi, "Doe, Jane" <j@x.fi>, k@z.fi'); const sel = () => { const s = __ed(document.querySelector(${T})).view.state.selection.main; return s.from + '..' + s.to; }, all = '0..' + __val(${T}).length; __key('Home'); __key('End', { shiftKey: true }); const a = sel(); __key('End'); __key('Home', { shiftKey: true }); if (a !== all || sel() !== all) throw new Error('selected ' + a + ', ' + sel()); __typeAt(${T}, 'x@y.fi'); ${toIs(`'x@y.fi'`)}`,
+  ],
+  // Ctrl+Backspace at the typing spot removes the last address whole, with a comma after it or not
+  [
+    'pills drop last',
+    `__type(${T}, 'a@b.fi, "Doe, Jane" <j@x.fi>, k@z.fi'); __key('End'); __key('Backspace', { ctrlKey: true }); ${toIs(`'a@b.fi, "Doe, Jane" <j@x.fi>, '`)} __key('Backspace', { ctrlKey: true }); ${toIs(`'a@b.fi, '`)}`,
+  ],
+  // a long list scrolls inside its row, which stays five lines high; a click on a pill opens it, the caret at its end
+  [
+    'pills many',
+    `__type(${T}, Array.from({ length: 80 }, (_, i) => 'p' + i + '@x.fi').join(', ')); __focus('[data-c="subject"]'); const h = document.querySelector(${T}).closest('.cin').getBoundingClientRect().height, s = document.querySelector('.cin .cm-scroller'); if (h > 130 || s.scrollHeight <= s.clientHeight) throw new Error('row ' + h + ' px, scrolls ' + (s.scrollHeight > s.clientHeight))`,
+  ],
+  [
+    'pills click pill',
+    `document.querySelectorAll('[data-c="to"] .cm-pill')[1].dispatchEvent(new MouseEvent('mousedown', { bubbles: true, cancelable: true, button: 0 })); ${caret(`'p0@x.fi, p1@x.fi'.length`)}`,
+  ],
+  // an IME at the typing spot: its text gets its comma once it's done, never while it composes (Chromium's IME input,
+  // through CodeMirror, is in the pills review's probe, ime.mjs); one given up leaves the typing spot as it was
+  [
+    'pills ime',
+    `__type(${T}, 'a@b.fi'); __focus('[data-c="subject"]'); const t = document.querySelector(${T}), v = __ed(t).view, ev = (type) => t.dispatchEvent(new CompositionEvent(type, { bubbles: true })); ev('compositionstart'); v.dispatch({ changes: { from: 6, insert: 'た' }, selection: { anchor: 7 }, userEvent: 'input.type.compose' }); const mid = __val(${T}); ev('compositionend'); return __until(() => __val(${T}) !== mid).then(() => { if (mid !== 'a@b.fiた' || __val(${T}) !== 'a@b.fi, た') throw new Error(mid + ' then ' + __val(${T})); })`,
+  ],
+  [
+    'pills ime given up',
+    `__type(${T}, 'a@b.fi'); __focus('[data-c="subject"]'); const t = document.querySelector(${T}), v = __ed(t).view, ev = (type) => t.dispatchEvent(new CompositionEvent(type, { bubbles: true })); ev('compositionstart'); v.dispatch({ changes: { from: 6, insert: 'た' }, selection: { anchor: 7 }, userEvent: 'input.type.compose' }); v.dispatch({ changes: { from: 6, to: 7 }, selection: { anchor: 6 }, userEvent: 'input.type.compose' }); ev('compositionend'); return new Promise((r) => setTimeout(r, 50)).then(() => { __typeAt(${T}, 'x@y.fi'); ${toIs(`'a@b.fi, x@y.fi'`)} })`,
+  ],
+  // back in a row whose last address has no comma after it, typing starts a new address
+  [
+    'pills type again',
+    `__type(${T}, 'a@b.fi, k@z.fi'); __focus('[data-c="subject"]'); ${pillsAre(`['a@b.fi', 'k@z.fi']`)} __typeAt(${T}, 'b@q.fi'); ${toIs(`'a@b.fi, k@z.fi, b@q.fi'`)} ${pillsAre(`['a@b.fi', 'k@z.fi']`)}`,
+  ],
+  ['pills drop', `__key('Backspace', { ctrlKey: true }); ${toIs(`'a@b.fi, k@z.fi, '`)}`],
+  [
+    'pills bad',
+    `__typeAt(${T}, 'nope'); __focus('[data-c="subject"]'); ${pillsAre(`['a@b.fi', 'k@z.fi', 'not an address.']`)} if (!document.querySelector('[data-c="to"] .cm-pill.bad')) throw new Error('not marked')`,
+  ],
+  // a pill's edge stands out from the box under it, 3:1 or more in light and dark; a bad one is told by a ! as well as
+  // its colour, and a screen reader hears not an address.
+  [
+    'pills look',
+    `const edge = (p) => { const i = document.createElement('i'), row = p.closest('.crow'); i.style.color = getComputedStyle(p).borderTopColor; row.append(i); const r = __contrast(i); i.remove(); return r.toFixed(2); }, seen = (p) => { const l = p.cloneNode(true); for (const x of l.querySelectorAll('.sr')) x.remove(); return l.textContent; }, dark = document.documentElement.classList.contains('carbon'), out = []; const look = () => { const ps = [...document.querySelectorAll('[data-c="to"] .cm-pill')]; out.push(ps.map(edge).join('/')); }; __press('theme-light'); return __until(() => !document.documentElement.classList.contains('carbon')).then(() => { look(); __press('theme-carbon'); return __until(() => document.documentElement.classList.contains('carbon')); }).then(() => { look(); if (!dark) __press('theme-light'); const bad = document.querySelector('[data-c="to"] .cm-pill.bad'); if (out.join('/').split('/').some((r) => r < 3) || seen(bad) !== '!nope' || bad.querySelector('.sr').textContent !== ', not an address.') throw new Error(out.join(' | ') + ' ' + seen(bad)); })`,
+  ],
+  // Send with an entry that isn't an address sends nothing: it says which, and the caret is on it (a plan step's send
+  // refuses in the same words); a quote left open
+  // holds only itself; Cc is checked too
+  [
+    'pills send bad',
+    `const was = window.__lastSent; __focus('[data-c="subject"]'); __press('send'); if (__toast() !== 'not an address: nope.' || window.__lastSent !== was) throw new Error('toast: ' + __toast()); return __until(() => document.activeElement === document.querySelector(${T})).then(() => { ${caret(`__val(${T}).length`)} return __fails('send', {}, 'not an address: nope.'); })`,
+  ],
+  [
+    'pills send open quote',
+    `__type(${T}, 'b@y.fi, "Pat <p@x.fi>, c@z.fi'); __focus('[data-c="subject"]'); ${pillsAre(`['b@y.fi', 'not an address.', 'c@z.fi']`)} __press('send'); if (__toast() !== 'not an address: "Pat <p@x.fi>.') throw new Error('toast: ' + __toast()); return __until(() => document.activeElement === document.querySelector(${T})).then(() => { ${caret('21')} })`,
+  ],
+  [
+    'pills send bad cc',
+    `__type(${T}, 'a@b.fi'); __key('C', { ctrlKey: true, shiftKey: true }); return __until(() => document.querySelector('[data-c="cc"]')).then(() => { __type('[data-c="cc"]', 'Doe, Jane <j@x.fi>'); __focus('[data-c="subject"]'); __press('send'); if (__toast() !== 'not an address: Doe.') throw new Error('toast: ' + __toast()); return __until(() => document.activeElement === document.querySelector('[data-c="cc"]')); }).then(() => { const c = __ed(document.querySelector('[data-c="cc"]')).caret(); __type('[data-c="cc"]', ''); if (c !== 3) throw new Error('cc caret at ' + c); })`,
+  ],
+  // an entry that ends in a full stop gets no second one
+  [
+    'pills send bad stop',
+    `__type(${T}, 'a@b.fi, Dr.'); __focus('[data-c="subject"]'); __press('send'); const t = __toast(); __type(${T}, ''); if (t !== 'not an address: Dr.') throw new Error('toast: ' + t);`,
+  ],
+  // a suggestion's ↑ ↓ and Enter go to the list, not the row's caret; the pick is a pill
+  [
+    'pills sugg',
+    `__type(${T}, ''); __typeAt(${T}, 'maya'); return __until(() => document.querySelector('#sugg-to .sg')).then(() => { __key('ArrowDown'); __key('ArrowUp'); ${caret('4')} const r = document.querySelector(${T}); if (r.getAttribute('aria-expanded') !== 'true' || r.getAttribute('aria-activedescendant') !== 'sugg-to-0') throw new Error('list not told'); __key('Enter'); })`,
+  ],
+  [
+    'pills sugg taken',
+    `${toIs(`'Maya Lindqvist <maya.lindqvist@example.edu>, '`)} ${pillsAre(`['Maya Lindqvist <maya.lindqvist@example.edu>']`)} if (document.querySelector('#sugg-to')) throw new Error('list still open'); ${caret('__val(' + T + ').length')}`,
+  ],
+  // a domain half typed (…@example.ed): the suggestion that goes on from it is picked, and Enter takes it
+  [
+    'pills sugg half',
+    `__type(${T}, ''); __typeAt(${T}, 'maya.lindqvist@example.ed'); return __until(() => document.querySelector('#sugg-to .sg')).then(() => { if (document.querySelector(${T}).getAttribute('aria-activedescendant') !== 'sugg-to-0') throw new Error('none picked'); __key('Enter'); ${toIs(`'Maya Lindqvist <maya.lindqvist@example.edu>, '`)} })`,
+  ],
+  // a whole address typed that the suggestion doesn't go on from (a people search finds Maya for maya@x.fi): none is
+  // picked, Tab and Enter keep what's typed, and Enter shuts the list; ↓ still picks one
+  [
+    'pills sugg whole',
+    `window.__people0 = __B.people; __B.people = async () => [{ name: 'Maya Lindqvist', address: 'maya.lindqvist@example.edu' }]; __type(${T}, ''); __typeAt(${T}, 'maya@x.fi'); return __until(() => document.querySelector('#sugg-to .sg')).then(() => { __key('Tab'); ${toIs(`'maya@x.fi'`)} if (document.querySelector(${T}).getAttribute('aria-activedescendant')) throw new Error('one picked'); __key('Enter'); })`,
+  ],
+  [
+    'pills sugg whole kept',
+    `${toIs(`'maya@x.fi'`)} if (document.querySelector('#sugg-to')) throw new Error('list still open'); ${caret(`__val(${T}).length`)} __type(${T}, ''); __typeAt(${T}, 'maya@x.fi'); return __until(() => document.querySelector('#sugg-to .sg')).then(() => { __key('ArrowDown'); __key('Enter'); __B.people = __people0; ${toIs(`'Maya Lindqvist <maya.lindqvist@example.edu>, '`)} })`,
+  ],
+  // what goes out is the rows' text: a quoted name keeps its comma and its escaped "
+  [
+    'pills send',
+    `__type(${T}, '"Doe, Jane" <j@x.fi>, "O\\\\"Neil, Pat" <p@x.fi>'); __focus('[data-c="subject"]'); ${pillsAre(`['Doe, Jane <j@x.fi>', 'O"Neil, Pat <p@x.fi>']`)} __key('C', { ctrlKey: true, shiftKey: true }); __key('B', { ctrlKey: true, shiftKey: true }); return __until(() => document.querySelector('[data-c="bcc"]')).then(() => { __type('[data-c="cc"]', 'kim@z.fi; "Ek; Bo" <bo@z.fi>'); __focus('[data-c="bcc"]'); __type('[data-c="bcc"]', 'x@y.fi'); __type('[data-c="subject"]', 'pills'); if (JSON.stringify(__pills('cc')) !== '["kim@z.fi","Ek; Bo <bo@z.fi>"]') throw new Error('cc ' + __pills('cc')); const set = localStorage.getItem('dude:settings'); localStorage.setItem('dude:settings', JSON.stringify({ ...JSON.parse(set), undoSeconds: 0 })); const was = window.__lastSent; __run('send'); localStorage.setItem('dude:settings', set); return __until(() => window.__lastSent !== was, 3000); }).then(() => { const m = window.__lastSent; if (m.to !== '"Doe, Jane" <j@x.fi>, "O\\\\"Neil, Pat" <p@x.fi>' || m.cc !== 'kim@z.fi; "Ek; Bo" <bo@z.fi>' || m.bcc !== 'x@y.fi') throw new Error('sent ' + JSON.stringify([m.to, m.cc, m.bcc])); })`,
+    undefined,
+    300,
+  ],
+  // a draft left and taken up again has the same pills
+  ['pills draft', `document.activeElement?.blur(); __key('c')`, '[data-c="to"]', 300],
+  [
+    'pills draft leave',
+    `__type(${T}, '"Doe, Jane" <j@x.fi>, a\\\\b <c@x.fi>, "O\\\\"Neil" <o@x.fi>'); __type('[data-c="subject"]', 'kept pills'); document.activeElement?.blur(); __key('Escape')`,
+    '.row',
+    300,
+  ],
+  [
+    'pills draft back',
+    `if (!__toast().startsWith('draft kept.')) throw new Error('toast: ' + __toast()); __key('c')`,
+    '[data-c="to"] .cm-pill',
+    300,
+  ],
+  [
+    'pills draft same',
+    `${toIs(`'"Doe, Jane" <j@x.fi>, a\\\\b <c@x.fi>, "O\\\\"Neil" <o@x.fi>'`)} ${pillsAre(`['Doe, Jane <j@x.fi>', 'a\\\\b <c@x.fi>', 'O"Neil <o@x.fi>']`)} __key('D', { ctrlKey: true, shiftKey: true })`,
+    '.row',
+    300,
+  ],
+  // a From or Cc name with a line break in it (an encoded word can decode to one): Reply All gives one pill each, a
+  // step's address with one gives a pill per line, and the window goes on
+  [
+    'pills break',
+    `window.__thr = __demo.thread; window.__otherIds = (m) => ({ id: m.id + '.x', messageId: m.messageId && m.messageId + '.x' }); __demo.thread = async (t) => (await __thr(t)).map((m) => ({ ...m, ...__otherIds(m), from: { name: 'Evil\\r\\nBcc: spy@e.fi', address: 'evil@x.fi' }, to: [], cc: [{ name: 'Pat\\nCc: x@e.fi', address: 'pat@x.fi' }] })); ${NOTES}.click(); return ${STUBBED('evil@x.fi')}`,
+    '[data-m="0"]',
+    600,
+  ],
+  ['pills break reply all', `__press('reply-all')`, '[data-c="cc"] .cm-pill', 300],
+  [
+    'pills break rows',
+    `${toIs(`'"Evil Bcc: spy@e.fi" <evil@x.fi>'`)} if (__val('[data-c="cc"]') !== '"Pat Cc: x@e.fi" <pat@x.fi>') throw new Error('cc ' + __val('[data-c="cc"]')); __demo.thread = __thr; __key('D', { ctrlKey: true, shiftKey: true }); __key('Escape'); return ${REAL_AGAIN('evil@x.fi')}.then(() => __run('compose', { to: ['a@x.fi\\nb@y.fi'], subject: 'break' }))`,
+    '[data-c="to"] .cm-pill',
+    300,
+  ],
+  [
+    'pills break step',
+    `${pillsAre(`['a@x.fi', 'b@y.fi']`)} __key('D', { ctrlKey: true, shiftKey: true })`,
+    '.row',
+    300,
+  ],
+  // a step's address with a comma in its name is one address, quoted as the box writes it; a step's string that holds
+  // a whole list, or more than one @, stays that list: Lee, Kim <k@x.fi>, Bo <b@z.fi> is refused at Send, not sent to Bo
+  [
+    'pills step name',
+    `__run('compose', { to: ['Doe, Jane <j@x.fi>', '"O\\\\"Neil, Pat" <p@x.fi>', 'Al <a@x.fi>, b@y.fi', 'Lee, Kim <k@x.fi>, Bo <b@z.fi>'], subject: 'names' })`,
+    '[data-c="to"] .cm-pill',
+    300,
+  ],
+  [
+    'pills step name rows',
+    `${toIs(`'"Doe, Jane" <j@x.fi>, "O\\\\"Neil, Pat" <p@x.fi>, Al <a@x.fi>, b@y.fi, Lee, Kim <k@x.fi>, Bo <b@z.fi>'`)} ${pillsAre(`['Doe, Jane <j@x.fi>', 'O"Neil, Pat <p@x.fi>', 'Al <a@x.fi>', 'b@y.fi', 'not an address.', 'Kim <k@x.fi>', 'Bo <b@z.fi>']`)} return __fails('send', {}, 'not an address: Lee.').then(() => __key('D', { ctrlKey: true, shiftKey: true }))`,
+    '.row',
+    300,
+  ],
+  // a name that holds an @ and isn't its address shows the real address beside it, muted, as the read view's header
+  // does; an address shown for want of a name has no controls that turn it round
+  [
+    'pills at name',
+    `__demo.thread = async (t) => (await __thr(t)).map((m) => ({ ...m, ...__otherIds(m), from: { name: 'ceo@corp.fi', address: 'x@evil.example' }, replyTo: undefined, to: [], cc: [{ name: 'bob@corp.fi', address: 'bob@evil.example' }, { name: 'Ann', address: 'ann@x.fi' }, { name: 'Kim@X.fi', address: 'kim@x.fi' }, { name: '', address: '\\u202eif.x@lam' }] })); ${NOTES}.click(); return ${STUBBED('x@evil.example')}`,
+    '[data-m="0"]',
+    600,
+  ],
+  ['pills at name reply all', `__press('reply-all')`, '[data-c="cc"] .cm-pill', 300],
+  [
+    'pills at name rows',
+    `const shown = (f) => [...document.querySelectorAll('[data-c="' + f + '"] .cm-pill')].map((p) => { const l = p.cloneNode(true); for (const x of l.querySelectorAll('.sr')) x.remove(); return l.textContent + '|' + (p.querySelector('.addr')?.textContent ?? ''); }), t = JSON.stringify([shown('to'), shown('cc')]); __demo.thread = __thr; __key('D', { ctrlKey: true, shiftKey: true }); __key('Escape'); if (t !== JSON.stringify([['ceo@corp.fi x@evil.example|x@evil.example'], ['bob@corp.fi bob@evil.example|bob@evil.example', 'Ann|', 'Kim@X.fi|', 'if.x@lam|']])) throw new Error(t); return ${REAL_AGAIN('x@evil.example')}`,
+    '.row',
+    300,
   ],
   ['day beside mail', `__key('0')`, '.cal-pane', 400],
   ['tips day pane', `__tips()`],
@@ -4550,6 +4775,16 @@ window.__type = (sel, value) => {
   el.value = value;
   el.dispatchEvent(new Event('input', { bubbles: true }));
 };
+// typed at a writing box's caret, as a key press puts it in (over a selection)
+window.__typeAt = (sel, text) => {
+  const el = document.querySelector(sel);
+  if (!el) throw new Error('no ' + sel);
+  el.focus();
+  const v = __ed(el).view, r = v.state.selection.main;
+  v.dispatch({ changes: { from: r.from, to: r.to, insert: text }, selection: { anchor: r.from + text.length }, userEvent: 'input.type' });
+};
+// a row's pills as their hover says them, and its text
+window.__pills = (f) => [...document.querySelectorAll('[data-c="' + f + '"] .cm-pill')].map((p) => p.title);
 // a window without the system's focus gets no focus events: send them as a focused one would
 window.__focus = (sel) => {
   const el = document.querySelector(sel), was = document.activeElement;

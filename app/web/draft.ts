@@ -1,3 +1,5 @@
+import { isAddr, splitList } from '../desktop/addresses.ts';
+
 // A save replaces the whole draft, files and all. With a lot of files, saves wait so typing doesn't re-upload them every pause.
 const BIG = 1048576,
   GAP = 30000;
@@ -19,13 +21,15 @@ type Held = {
   /** the Message-IDs of its saves since the last whose uid came back: one may have landed, at a quit say */
   pendingIds?: string[];
   files?: { name: string; data: string; saved?: true }[];
+  bcc?: string;
 };
 
 /** the draft key in a saved copy's Message-ID */
 export const draftKeyOf = (id?: string) => /^<dude\.draft\.(\w+)\./.exec(id || '')?.[1];
 
-/** a mail the server may lack the last words of: never saved to Drafts, its last save failed, or one is on its way */
-export const unsure = (c: Held) => !c.draftUid || !!c.unsaved || !!c.saving;
+/** a mail the server may lack the last words of: never saved to Drafts, its last save failed, or one is on its way; or
+ * its Bcc holds an entry that isn't an address, which no copy in Drafts keeps (desktop/mail.ts lostOf) */
+export const unsure = (c: Held) => !c.draftUid || !!c.unsaved || !!c.saving || splitList(c.bcc).some((e) => !isAddr(e));
 
 /** why a kept mail is kept, least pressing first (C gives the most pressing first), and what the next start says */
 const WHY = {

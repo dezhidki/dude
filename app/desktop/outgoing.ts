@@ -2,14 +2,11 @@
 // draft carries (mail.ts saveDraft).
 import nodemailer from 'nodemailer';
 import type { Answer, EventInput, Invite, OutMsg } from '../web/api.ts';
+import { splitList } from './addresses.ts';
 import { buildInvite } from './ics.ts';
 import { buildReply, firstAddr } from './invite.ts';
 import { type Acct, freshToken, PROVIDERS } from './oauth.ts';
 import { wrap } from './wrap.ts';
-
-function splitAddrs(s: string | undefined) {
-  return (String(s || '').match(/(?:"[^"]*"|<[^>]*>|[^,;])+/g) || []).map((x) => x.trim()).filter(Boolean);
-}
 
 // Files you attach come from the window as base64.
 const files = (msg: OutMsg) =>
@@ -23,10 +20,10 @@ const files = (msg: OutMsg) =>
 /** what a sent mail and a saved draft both carry (each adds its subject and text) */
 export const fields = (acct: Acct, msg: OutMsg) => ({
   from: msg.fromName ? { name: msg.fromName, address: acct.email } : acct.email,
-  to: splitAddrs(msg.to),
-  cc: splitAddrs(msg.cc),
-  bcc: splitAddrs(msg.bcc),
-  replyTo: splitAddrs(msg.replyTo),
+  to: splitList(msg.to),
+  cc: splitList(msg.cc),
+  bcc: splitList(msg.bcc),
+  replyTo: splitList(msg.replyTo),
   html: msg.html || undefined,
   inReplyTo: msg.inReplyTo,
   references: msg.references,
