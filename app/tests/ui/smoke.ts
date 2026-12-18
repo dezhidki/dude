@@ -5059,6 +5059,13 @@ const STEPS: [string, string, string?, number?][] = [
     undefined,
     0,
   ],
+  // Settings: the notes folder, and a button to pick another
+  [
+    'notes view settings',
+    `__key(',', { ctrlKey: true }); return __until(() => document.querySelector('[data-a="notes-dir"]')?.textContent === '~/Notes').then(() => { __click('[data-a="settings-notes-pick"]'); return __until(() => __S.screen === 'notes' && __S.notes.dir === '~/Notes' && !!document.querySelector('.nt-row')); })`,
+    undefined,
+    0,
+  ],
 ];
 
 const HELPERS = `

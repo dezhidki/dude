@@ -324,6 +324,15 @@ export const Settings = () => (
         </section>
       ) : null}
       <section>
+        <h3>notes</h3>
+        <p class="hint" data-a="notes-dir">
+          {S.notes?.dir ?? (S.notes ? 'no folder yet.' : 'open notes (4) to see it.')}
+        </p>
+        <button class="link" data-a="settings-notes-pick" onClick={press('pick-notes-folder')}>
+          pick folder
+        </button>
+      </section>
+      <section>
         <h3>account</h3>
         <div class="setrow">
           <span>{S.account?.email || ''}</span>
