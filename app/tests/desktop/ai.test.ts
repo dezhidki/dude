@@ -263,6 +263,22 @@ assert.strictEqual(findClaude(env), path.join(fake, 'claude'));
   assert.ok(!fs.existsSync(path.dirname(g.cwd)), 'its folder stays');
   assert.match(lines.at(-1) ?? '', /^ai claude sonnet: /);
 }
+// AS7: a company CA reaches it as it reaches dude's own connections (ca.ts: the system store, which follows
+// SSL_CERT_FILE and SSL_CERT_DIR) and claude in a terminal (NODE_EXTRA_CA_CERTS); nothing more of dude's
+{
+  const ca = {
+    NODE_EXTRA_CA_CERTS: '/etc/corp-ca.pem',
+    SSL_CERT_FILE: '/etc/ssl/corp.pem',
+    SSL_CERT_DIR: '/etc/ssl/certs',
+  };
+  await ask(cr('sonnet'), { ...copts(), env: { ...env, ...ca, NODE_OPTIONS: '--require=/x.js' } });
+  const e = got().env;
+  assert.deepStrictEqual(
+    Object.keys(ca).map((k) => e[k]),
+    Object.values(ca),
+  );
+  assert.ok(!('NODE_OPTIONS' in e) && !('DUDE_SECRET' in e));
+}
 // AS3: one turn starts User: too, so no text can read as a Claude Code command (/cost runs one, and
 // --disable-slash-commands doesn't stop it); no model: no flag, Claude Code's own
 await ask(cr('', [{ role: 'user', text: '/cost' }]), copts());

@@ -254,6 +254,11 @@ const KEEP = [
   'https_proxy',
   'http_proxy',
   'no_proxy',
+  // a company CA behind TLS inspection: what claude in a terminal reads, and what ca.ts's system store follows. A
+  // packaged dude has no NODE_EXTRA_CA_CERTS to pass (its fuse unsets it)
+  'NODE_EXTRA_CA_CERTS',
+  'SSL_CERT_FILE',
+  'SSL_CERT_DIR',
 ];
 
 /** claude's environment: its folder first on PATH (an npm claude finds its node there), no updates or reports */
