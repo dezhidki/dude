@@ -703,16 +703,16 @@ const STEPS: [string, string, string?, number?][] = [
     300,
   ],
   // a step's address with a comma in its name is one address, quoted as the box writes it; a step's string that holds
-  // a whole list stays that list
+  // a whole list, or more than one @, stays that list: Lee, Kim <k@x.fi>, Bo <b@z.fi> is refused at Send, not sent to Bo
   [
     'pills step name',
-    `__run('compose', { to: ['Doe, Jane <j@x.fi>', '"O\\\\"Neil, Pat" <p@x.fi>', 'Al <a@x.fi>, b@y.fi'], subject: 'names' })`,
+    `__run('compose', { to: ['Doe, Jane <j@x.fi>', '"O\\\\"Neil, Pat" <p@x.fi>', 'Al <a@x.fi>, b@y.fi', 'Lee, Kim <k@x.fi>, Bo <b@z.fi>'], subject: 'names' })`,
     '[data-c="to"] .cm-pill',
     300,
   ],
   [
     'pills step name rows',
-    `${toIs(`'"Doe, Jane" <j@x.fi>, "O\\\\"Neil, Pat" <p@x.fi>, Al <a@x.fi>, b@y.fi'`)} ${pillsAre(`['Doe, Jane <j@x.fi>', 'O"Neil, Pat <p@x.fi>', 'Al <a@x.fi>', 'b@y.fi']`)} __key('D', { ctrlKey: true, shiftKey: true })`,
+    `${toIs(`'"Doe, Jane" <j@x.fi>, "O\\\\"Neil, Pat" <p@x.fi>, Al <a@x.fi>, b@y.fi, Lee, Kim <k@x.fi>, Bo <b@z.fi>'`)} ${pillsAre(`['Doe, Jane <j@x.fi>', 'O"Neil, Pat <p@x.fi>', 'Al <a@x.fi>', 'b@y.fi', 'not an address.', 'Kim <k@x.fi>', 'Bo <b@z.fi>']`)} return __fails('send', {}, 'not an address: Lee.').then(() => __key('D', { ctrlKey: true, shiftKey: true }))`,
     '.row',
     300,
   ],
