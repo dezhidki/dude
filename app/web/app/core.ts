@@ -352,7 +352,7 @@ export const chord = (k: readonly string[]) =>
     .replace(/([⌘⇧⌃])\+/g, '$1');
 
 /** render.tsx's redraws, handed over as it loads: core sits below every screen, so it imports none */
-export const redraws = { render: () => {}, renderLayer: () => {} };
+export const redraws = { renderLayer: () => {} };
 export const root = document.getElementById('root') as HTMLElement;
 export const layer = document.getElementById('layer') as HTMLElement;
 
@@ -528,9 +528,6 @@ document.documentElement.classList.toggle('carbon', LS.get('theme', 'carbon') ==
 export function setTheme(dark: boolean) {
   document.documentElement.classList.toggle('carbon', dark);
   LS.cache('theme', dark ? 'carbon' : 'light');
-  if (S.screen !== 'signin') {
-    redraws.render();
-  }
 }
 
 /** the mail's own folders, in the side menu's order: its view (and split), G key, name and palette words */
@@ -676,9 +673,6 @@ export function needSignIn(info?: { email?: string; provider?: Provider }) {
       email: info?.email || (S.account as Account).email,
       provider: info?.provider || (S.account as Account).provider,
     };
-    if (S.screen !== 'signin') {
-      redraws.render();
-    }
   });
 }
 
