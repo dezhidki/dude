@@ -1995,6 +1995,14 @@ const STEPS: [string, string, string?, number?][] = [
     undefined,
     0,
   ],
+  // Q23: each key a screen takes (the mail's, the week's, the board's, the composer's chords) is in the keys sheet, so
+  // in a tooltip and the palette too: none known only to the code. These work and are not shown, as the sheet says
+  [
+    'keys shown',
+    `const shown = new Set(__keys().map((r) => r.k)), t = __keyTables(), named = { ArrowLeft: '←', ArrowRight: '→', ArrowDown: '↓', ArrowUp: '↑', Escape: 'Esc', ' ': 'Space' }, also = ['=', 'B', 'T'], as = (k) => __chord(named[k] ? [named[k]] : /^[A-Z]$/.test(k) ? ['Shift', k] : [k.length === 1 ? k.toUpperCase() : k]), out = [...new Set([...t.mail, ...t.calendar, ...t.board])].filter((k) => !also.includes(k) && !(k === 'g' ? [...shown].some((c) => c.startsWith('G+')) : shown.has(as(k)))).concat(t.composer.map((k) => __chord([t.mod, 'Shift', k.toUpperCase()])).filter((c) => !shown.has(c))); if (out.length) throw new Error('not shown: ' + out.join(' '))`,
+    undefined,
+    0,
+  ],
   ['commands unknown', `return __fails('nope', {}, 'no command “nope”.')`, undefined, 0],
   // a command with no inputs runs only from its key or the palette: a plan step never runs it on the selection
   ['commands no inputs', `return __fails('refresh', {}, 'no direct run for “refresh”.')`, undefined, 0],

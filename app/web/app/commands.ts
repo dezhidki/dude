@@ -61,7 +61,8 @@ if (ORDER.length !== COMMANDS.length + 1 || !ORDER.includes(DYN) || COMMANDS.som
  * Keys that are no command (the palette has no row for them): moving about, the side pane's, the writing box's and the
  * board's. With the commands' keys they make the keys sheet and the tooltips. A key that does what another row's does
  * has a row of the same name, and the sheet shows both keys on one line. These also work and are not shown: = as +,
- * and the keys inside a list (the palette, the folder menu, suggestions). An empty split prompt says its Backspace.
+ * Shift+B and Shift+T as B and T, and the keys inside a list (the palette, the folder menu, suggestions). An empty
+ * split prompt says its Backspace. The smoke's "keys shown" checks the screens' key tables against these.
  */
 export const KEYS = [
   { id: 'next-conversation', t: 'Next Conversation', k: ['J'] },

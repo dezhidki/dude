@@ -49,7 +49,23 @@ import {
   startCompose,
   toggleRta,
 } from './compose.ts';
-import { B, change, type EventField, FOLDERS, isGmail, LS, M, openFile, root, S, setBackend, toast } from './core.ts';
+import {
+  B,
+  change,
+  chord,
+  DESKTOP,
+  type EventField,
+  FOLDERS,
+  isGmail,
+  LS,
+  M,
+  MOD,
+  openFile,
+  root,
+  S,
+  setBackend,
+  toast,
+} from './core.ts';
 import { current, load, readIndex } from './data.ts';
 import { goto, openFolderPick } from './folders.ts';
 import { lockKey } from './keys.tsx';
@@ -65,6 +81,7 @@ import { snippetPick } from './snippets.ts';
 import { showNewMessages } from './start.ts';
 import { closeThread, expandAll, moveFocus, openThread, showImages, step, toggleMsg } from './thread.ts';
 import {
+  BOARD_KEYS,
   boardKey,
   closeTodo,
   deleteTodo,
@@ -292,494 +309,565 @@ function stepFocus(from: HTMLElement, dir: 1 | -1) {
   }
 }
 
-function onKey(e: KeyboardEvent) {
-  const mod = e.metaKey || e.ctrlKey,
-    k = e.key,
-    o = S.overlay,
-    tgt = e.target as HTMLElement;
-  if (S.sugg && tgt === S.sugg.el) {
-    const sg = S.sugg;
-    if (k === 'ArrowDown' || k === 'ArrowUp') {
-      e.preventDefault();
-      const n = sg.items.length;
-      sg.i = sg.i < 0 && k === 'ArrowUp' ? n - 1 : (sg.i + (k === 'ArrowDown' ? 1 : -1) + n) % n;
-      return;
-    }
-    const tab = srcOf(sg.el)?.tab;
-    if (k === 'Tab' && !e.shiftKey && tab === 'move-on') {
-      takeSugg(); // the highlighted choice, and the cursor moves on
-      return;
-    }
-    if ((k === 'Enter' && !mod && sg.i >= 0) || (k === 'Tab' && !e.shiftKey && (sg.i >= 0 || tab !== 'picked'))) {
-      e.preventDefault();
-      takeSugg(Math.max(sg.i, 0), k === 'Enter');
-      return;
-    }
-    if (k === 'Escape') {
-      e.preventDefault();
-      closeSugg();
-      return;
-    }
+/** a key press as each mode's handler reads it */
+interface Key {
+  e: KeyboardEvent;
+  k: string;
+  mod: boolean;
+  tgt: HTMLElement;
+}
+/** a key's action in a mode's table; one that returns false didn't take it: the key is the browser's (a focused
+ * button's own Enter) */
+type KeyFn = (x: Key) => unknown;
+
+// suggestions under a field: ↓ ↑ pick, Tab and Enter take, Esc closes; any other key is the field's
+function suggKey({ e, k, mod, tgt }: Key): boolean {
+  const sg = S.sugg;
+  if (!sg || tgt !== sg.el) {
+    return false;
   }
+  if (k === 'ArrowDown' || k === 'ArrowUp') {
+    e.preventDefault();
+    const n = sg.items.length;
+    sg.i = sg.i < 0 && k === 'ArrowUp' ? n - 1 : (sg.i + (k === 'ArrowDown' ? 1 : -1) + n) % n;
+    return true;
+  }
+  const tab = srcOf(sg.el)?.tab;
+  if (k === 'Tab' && !e.shiftKey && tab === 'move-on') {
+    takeSugg(); // the highlighted choice, and the cursor moves on
+    return true;
+  }
+  if ((k === 'Enter' && !mod && sg.i >= 0) || (k === 'Tab' && !e.shiftKey && (sg.i >= 0 || tab !== 'picked'))) {
+    e.preventDefault();
+    takeSugg(Math.max(sg.i, 0), k === 'Enter');
+    return true;
+  }
+  if (k === 'Escape') {
+    e.preventDefault();
+    closeSugg();
+    return true;
+  }
+  return false;
+}
+
+// the lock (over the sign-in screen too) and the sign-in screen take every key; the rest waits
+function lockedKey({ e, k, tgt }: Key): boolean {
+  const o = S.overlay;
   if (o?.kind === 'lock') {
-    lockKey(e, o); // over the sign-in screen too; the rest waits
-    return;
+    lockKey(e, o);
+    return true;
   }
-  if (S.screen === 'signin') {
-    if (k === 'Enter' && tgt.dataset?.a === 'email') {
-      e.preventDefault();
-      void signIn(S.email && /gmail|googlemail/i.test(S.email) ? 'google' : 'microsoft');
-    }
-    return;
+  if (S.screen !== 'signin') {
+    return false;
   }
-  if (mod && k === ',') {
+  if (k === 'Enter' && tgt.dataset?.a === 'email') {
     e.preventDefault();
-    openSettings();
-    return;
+    void signIn(S.email && /gmail|googlemail/i.test(S.email) ? 'google' : 'microsoft');
   }
-  if (S.menu && !o) {
-    const items = menuItems();
-    const menu = S.menu;
-    const moveMenu = (d: number) => {
-      menu.sel = (menu.sel + d + items.length) % items.length;
-      onSettled(() => {
-        root.querySelector('.sm-item.on')?.scrollIntoView({ block: 'nearest' });
-      });
-    };
-    if (k === 'ArrowDown' || k === 'j') {
-      moveMenu(1);
-    } else if (k === 'ArrowUp' || k === 'k') {
-      moveMenu(-1);
+  return true;
+}
+
+function settingsChord({ e, k, mod }: Key): boolean {
+  if (!(mod && k === ',')) {
+    return false;
+  }
+  e.preventDefault();
+  openSettings();
+  return true;
+}
+
+// the folder menu takes every key while open
+function menuKey({ e, k }: Key): boolean {
+  const menu = S.menu;
+  if (!menu || S.overlay) {
+    return false;
+  }
+  const items = menuItems();
+  const moveMenu = (d: number) => {
+    menu.sel = (menu.sel + d + items.length) % items.length;
+    onSettled(() => {
+      root.querySelector('.sm-item.on')?.scrollIntoView({ block: 'nearest' });
+    });
+  };
+  if (k === 'ArrowDown' || k === 'j') {
+    moveMenu(1);
+  } else if (k === 'ArrowUp' || k === 'k') {
+    moveMenu(-1);
+  } else if (k === 'Enter') {
+    runMenu(menu.sel);
+  } else if (k === 'Escape' || k === 'ArrowRight' || k === 'ArrowLeft') {
+    closeMenu();
+  } else {
+    return true;
+  }
+  e.preventDefault();
+  return true;
+}
+
+// ⌃Tab steps through a form's fields (the composer has its own)
+function fieldTabKey({ e, k, mod, tgt }: Key): boolean {
+  if (!(k === 'Tab' && mod && typing(tgt) && !tgt.closest('.composer'))) {
+    return false;
+  }
+  e.preventDefault();
+  stepFocus(tgt, e.shiftKey ? -1 : 1);
+  return true;
+}
+
+function settingsKey({ e, k, tgt }: Key): boolean {
+  if (S.screen !== 'settings' || S.overlay) {
+    return false;
+  }
+  const go = !typing(tgt) && railKey(k);
+  if (k === 'Escape') {
+    e.preventDefault();
+    if (typing(tgt)) {
+      tgt.blur();
+    } else {
+      goMail();
+    }
+  } else if (go) {
+    e.preventDefault();
+    go();
+  }
+  return true;
+}
+
+// ⌘K opens the palette, or closes it; over anything else open, the palette's own
+function paletteChord({ e, k, mod }: Key): boolean {
+  if (!(mod && k.toLowerCase() === 'k')) {
+    return false;
+  }
+  e.preventDefault();
+  if (S.overlay?.kind === 'cmd') {
+    closeLayer();
+  } else {
+    openPalette();
+  }
+  return true;
+}
+
+// a layer open (the palette, a file, a picker) takes every key
+function layerKey({ e, k }: Key): boolean {
+  const o = S.overlay;
+  if (!o) {
+    return false;
+  }
+  if (k === 'Escape') {
+    e.preventDefault();
+    closeLayer();
+  } else if (o.kind === 'file') {
+    if (k === 's' || k === 'S') {
+      e.preventDefault();
+      ACTIONS['file-save']();
+    }
+  } else if (o.kind === 'cmd') {
+    if (k === 'Backspace' && !o.q && o.mode === 'split') {
+      openCmd();
+      e.preventDefault();
+      return true;
+    }
+    const items = paletteItems(o.q);
+    if (k === 'ArrowDown' || (k === 'Tab' && !e.shiftKey)) {
+      e.preventDefault();
+      o.i = (o.i + 1) % Math.max(1, items.length);
+      renderLayer();
+    } else if (k === 'ArrowUp' || (k === 'Tab' && e.shiftKey)) {
+      e.preventDefault();
+      o.i = (o.i - 1 + items.length) % Math.max(1, items.length);
+      renderLayer();
     } else if (k === 'Enter') {
-      runMenu(menu.sel);
-    } else if (k === 'Escape' || k === 'ArrowRight' || k === 'ArrowLeft') {
-      closeMenu();
-    } else {
-      return;
+      e.preventDefault();
+      runCmd(items[o.i]);
     }
+  }
+  return true;
+}
+
+// the board's quick add: Enter adds and stays, Shift+Enter adds to open it, Esc closes
+function quickAddKey({ e, k, mod, tgt }: Key): boolean {
+  const a = S.boardAdd;
+  if (tgt.dataset?.todo !== 'quick' || !a) {
+    return false;
+  }
+  const title = a.text.trim();
+  if (k === 'Enter' && !mod) {
     e.preventDefault();
-    return;
-  }
-  if (k === 'Tab' && mod && typing(tgt) && !tgt.closest('.composer')) {
+    if (title) {
+      a.text = '';
+      (tgt as HTMLInputElement).value = ''; // the field isn't bound to the text (typing lives there)
+      quickAdd(a.day, title, e.shiftKey);
+    }
+  } else if (k === 'Escape') {
     e.preventDefault();
-    stepFocus(tgt, e.shiftKey ? -1 : 1);
-    return;
+    S.boardAdd = null;
   }
-  if (S.screen === 'settings' && !o) {
-    const go = !typing(tgt) && railKey(k);
-    if (k === 'Escape') {
-      e.preventDefault();
-      if (typing(tgt)) {
-        tgt.blur();
-      } else {
-        goMail();
-      }
-    } else if (go) {
-      e.preventDefault();
-      go();
-    }
-    return;
+  return true;
+}
+
+function eventFormKey({ e, k, mod, tgt }: Key): boolean {
+  const f = S.eventForm;
+  if (!f) {
+    return false;
   }
-  if (mod && k.toLowerCase() === 'k') {
+  if (mod && k === 'Enter') {
     e.preventDefault();
-    if (o && o.kind === 'cmd') {
-      closeLayer();
-    } else {
-      openPalette();
+    if (f.kind !== 'theirs') {
+      void saveEvent();
     }
-    return;
+  } else if (mod && e.shiftKey && k.toLowerCase() === 'm' && takesMail(f)) {
+    e.preventDefault();
+    openCmd('attach'); // a series' date's mail is not the series', nor a repeating new event's
+  } else if (k === 'Escape') {
+    e.preventDefault();
+    closeEvent();
+  } else if (f.kind === 'theirs' && !typing(tgt) && ['y', 'm', 'n'].includes(k)) {
+    e.preventDefault();
+    void answerEvent(({ y: 'yes', m: 'maybe', n: 'no' } as Record<string, Answer>)[k] as Answer);
   }
-  if (o) {
-    if (k === 'Escape') {
-      e.preventDefault();
-      closeLayer();
-      return;
-    }
-    if (o.kind === 'file') {
-      if (k === 's' || k === 'S') {
-        e.preventDefault();
-        ACTIONS['file-save']();
-      }
-      return;
-    }
-    if (o.kind === 'cmd') {
-      if (k === 'Backspace' && !o.q && o.mode === 'split') {
-        openCmd();
-        e.preventDefault();
-        return;
-      }
-      const items = paletteItems(o.q);
-      if (k === 'ArrowDown' || (k === 'Tab' && !e.shiftKey)) {
-        e.preventDefault();
-        o.i = (o.i + 1) % Math.max(1, items.length);
-        renderLayer();
-      } else if (k === 'ArrowUp' || (k === 'Tab' && e.shiftKey)) {
-        e.preventDefault();
-        o.i = (o.i - 1 + items.length) % Math.max(1, items.length);
-        renderLayer();
-      } else if (k === 'Enter') {
-        e.preventDefault();
-        runCmd(items[o.i]);
-      }
-      return;
-    }
-    return;
-  }
-  // the board's quick add: Enter adds and stays, Shift+Enter adds to open it, Esc closes
-  if (tgt.dataset?.todo === 'quick' && S.boardAdd) {
-    const a = S.boardAdd,
-      title = a.text.trim();
-    if (k === 'Enter' && !mod) {
-      e.preventDefault();
-      if (title) {
-        a.text = '';
-        (tgt as HTMLInputElement).value = ''; // the field isn't bound to the text (typing lives there)
-        quickAdd(a.day, title, e.shiftKey);
-      }
-    } else if (k === 'Escape') {
-      e.preventDefault();
-      S.boardAdd = null;
-    }
-    return;
-  }
-  if (S.eventForm) {
-    if (mod && k === 'Enter') {
-      e.preventDefault();
-      if (S.eventForm.kind !== 'theirs') {
-        void saveEvent();
-      }
-    } else if (mod && e.shiftKey && k.toLowerCase() === 'm' && takesMail(S.eventForm)) {
-      e.preventDefault();
-      openCmd('attach'); // a series' date's mail is not the series', nor a repeating new event's
-    } else if (k === 'Escape') {
-      e.preventDefault();
-      closeEvent();
-    } else if (S.eventForm.kind === 'theirs' && !typing(tgt) && ['y', 'm', 'n'].includes(k)) {
-      e.preventDefault();
-      void answerEvent(({ y: 'yes', m: 'maybe', n: 'no' } as Record<string, Answer>)[k] as Answer);
-    }
-    return;
-  }
+  return true;
+}
+
+function todoFormKeys({ e, tgt }: Key): boolean {
   if (todoFormKey(e)) {
     e.preventDefault();
-    return;
+    return true;
   }
-  if (S.todoForm && tgt.closest?.('.todo-pane')) {
-    return; // the rest are its field's or button's (Enter on "save" clicks it), as in the event form
-  }
+  return !!(S.todoForm && tgt.closest?.('.todo-pane')); // the rest are its field's or button's (Enter on "save" clicks it), as in the event form
+}
+
+// 1 2 3 leave the compose page (it keeps the mail, as Esc does) and search
+function railLeaveKey({ e, k, mod, tgt }: Key): boolean {
   const rail = (S.screen === 'compose' || S.screen === 'search') && !mod && !e.altKey && !typing(tgt) && railKey(k);
-  if (rail) {
+  if (!rail) {
+    return false;
+  }
+  e.preventDefault();
+  rail();
+  return true;
+}
+
+/** the composer's ⌘⇧ chords, by letter */
+const COMPOSER_CHORDS: Record<string, () => void> = {
+  c: showCc,
+  b: showBcc,
+  e: toggleRta,
+  a: attachFiles,
+  l: () => openWhen('later'),
+  d: discardComposer,
+};
+
+function composerKey({ e, k, mod, tgt }: Key): boolean {
+  const c = S.composer;
+  if (!c || !(typing(tgt) || S.screen === 'compose')) {
+    return false;
+  }
+  const fn = mod && e.shiftKey ? COMPOSER_CHORDS[k.toLowerCase()] : undefined;
+  if (mod && k === 'Enter') {
     e.preventDefault();
-    rail(); // leaving the compose page keeps the mail, as Esc does
-    return;
-  }
-  if (S.composer && (typing(tgt) || S.screen === 'compose')) {
-    const kl = k.toLowerCase();
-    if (mod && k === 'Enter') {
-      e.preventDefault();
-      void sendComposer();
-    } else if (mod && e.shiftKey && kl === 'c') {
-      e.preventDefault();
-      showCc();
-    } else if (mod && e.shiftKey && kl === 'b') {
-      e.preventDefault();
-      showBcc();
-    } else if (mod && e.shiftKey && kl === 'e') {
-      e.preventDefault();
-      toggleRta();
-    } else if (mod && e.shiftKey && kl === 'a') {
-      e.preventDefault();
-      attachFiles();
-    } else if (mod && e.shiftKey && kl === 'l') {
-      e.preventDefault();
-      openWhen('later');
-    } else if (mod && e.shiftKey && kl === 'd') {
-      e.preventDefault();
-      discardComposer();
-    } else if (
-      k === 'Tab' &&
-      !e.shiftKey &&
-      !e.defaultPrevented &&
-      tgt.dataset?.c === 'text' &&
-      S.composer.quote !== undefined
-    ) {
-      e.preventDefault();
-      S.composer.showQuote = true;
-      render();
-      focusComposer('quote');
-    } else if (k === 'Tab' && e.shiftKey && !e.defaultPrevented && tgt.dataset?.c === 'quote') {
-      e.preventDefault();
-      focusNow('text');
-    } else if (k === 'Tab' && !e.shiftKey && !e.defaultPrevented && tgt.dataset?.c === 'subject') {
-      e.preventDefault();
-      focusNow('text');
-    } else if (k === 'Tab' && mod) {
-      e.preventDefault();
-      stepFocus(tgt, e.shiftKey ? -1 : 1);
-    } else if (k === 'Escape') {
-      e.preventDefault();
-      if (S.screen === 'compose') {
-        leaveCompose();
-      } else if (!S.composer.text.trim() && !S.composer.asIs) {
-        discardComposer(); // an empty reply being written goes; a copy opened from Drafts and left as it was stays there
-      } else {
-        tgt.blur?.();
-      }
+    void sendComposer();
+  } else if (fn) {
+    e.preventDefault();
+    fn();
+  } else if (k === 'Tab' && !e.shiftKey && !e.defaultPrevented && tgt.dataset?.c === 'text' && c.quote !== undefined) {
+    e.preventDefault();
+    c.showQuote = true;
+    render();
+    focusComposer('quote');
+  } else if (k === 'Tab' && e.shiftKey && !e.defaultPrevented && tgt.dataset?.c === 'quote') {
+    e.preventDefault();
+    focusNow('text');
+  } else if (k === 'Tab' && !e.shiftKey && !e.defaultPrevented && tgt.dataset?.c === 'subject') {
+    e.preventDefault();
+    focusNow('text');
+  } else if (k === 'Tab' && mod) {
+    e.preventDefault();
+    stepFocus(tgt, e.shiftKey ? -1 : 1);
+  } else if (k === 'Escape') {
+    e.preventDefault();
+    if (S.screen === 'compose') {
+      leaveCompose();
+    } else if (!c.text.trim() && !c.asIs) {
+      discardComposer(); // an empty reply being written goes; a copy opened from Drafts and left as it was stays there
+    } else {
+      tgt.blur?.();
     }
-    return;
   }
-  if (S.screen === 'search') {
-    if (k === 'Escape') {
-      e.preventDefault();
-      closeSearch();
-    } else if (k === 'Enter') {
-      e.preventDefault();
-      runSearch(root.querySelector<HTMLInputElement>('.sq')?.value || '');
-    }
-    return;
+  return true;
+}
+
+function searchKey({ e, k }: Key): boolean {
+  if (S.screen !== 'search') {
+    return false;
   }
+  if (k === 'Escape') {
+    e.preventDefault();
+    closeSearch();
+  } else if (k === 'Enter') {
+    e.preventDefault();
+    runSearch(root.querySelector<HTMLInputElement>('.sq')?.value || '');
+  }
+  return true;
+}
+
+// what's left of a field, a file card and the chords the screens below don't take
+function restKey({ e, k, mod, tgt }: Key): boolean {
   if (typing(tgt)) {
-    return;
+    return true;
   }
   // a file card (role=button) opens on Enter or Space, as a button would, not as the mail's Enter
   if ((k === 'Enter' || k === ' ') && tgt.getAttribute?.('role') === 'button') {
     e.preventDefault();
     tgt.click();
-    return;
+    return true;
   }
   if (mod && k.toLowerCase() === 'a' && S.screen === 'list') {
     e.preventDefault();
     selectAll(e.shiftKey);
-    return;
+    return true;
   }
-  if (e.altKey || (mod && k !== 'Enter')) {
-    return;
-  }
+  return e.altKey || (mod && k !== 'Enter');
+}
 
-  if (M.g) {
-    M.g = false;
-    const f = FOLDERS.find((x) => x.key?.toLowerCase() === k.toLowerCase());
-    if (f) {
-      e.preventDefault();
-      goto(f.view, f.split)();
-    }
-    return;
-  }
-  if (S.screen === 'board') {
-    if (boardKey(e)) {
-      e.preventDefault();
-    }
-    return; // the rest are the mail's (they'd act on a mail you can't see) or the browser's
-  }
-  if (S.screen === 'calendar') {
-    const picked = weekPick();
-    const fn = (
-      {
-        '-': () => weekMove(-1),
-        '=': () => weekMove(1),
-        '+': () => weekMove(1), // the plain key beside 0 on a Finnish keyboard
-        ArrowLeft: () => weekMove(-1),
-        ArrowRight: () => weekMove(1),
-        j: () => pickEvent(1),
-        ArrowDown: () => pickEvent(1),
-        k: () => pickEvent(-1),
-        ArrowUp: () => pickEvent(-1),
-        // a focused button's own Enter stays its own, and a todo typed beside the week stays open
-        Enter: picked && !S.todoForm && tgt.tagName !== 'BUTTON' && (() => openEvent(picked.ev.id)),
-        t: calToday,
-        T: calToday,
-        b: () => eventDialog(),
-        B: () => eventDialog(),
-        d: () => newTodo(dayKey(S.calDay)), // for the day in view (one gone by: today)
-        Escape: goMail,
-        1: goMail,
-        3: goBoard,
-        c: () => startCompose('new'),
-        '?': () => command('keyboard-shortcuts').run(),
-      } as Record<string, (() => unknown) | undefined>
-    )[k];
-    if (fn) {
-      e.preventDefault();
-      fn();
-    }
-    return;
-  }
-  // in the side pane (→ goes in): ↓ ↑ J K move, Enter opens, ← Esc go back; any other key is the mail's again
-  if (tgt.matches?.(PANE)) {
-    const all = paneItems(),
-      d = ({ ArrowDown: 1, j: 1, ArrowUp: -1, k: -1 } as Record<string, number | undefined>)[k];
-    if (d || k === 'Enter' || k === 'ArrowLeft' || k === 'Escape') {
-      e.preventDefault();
-      if (d) {
-        all[Math.max(0, Math.min(all.length - 1, all.indexOf(tgt) + d))]?.focus();
-      } else {
-        tgt.blur(); // and Enter opens it: its keys are the opened mail's or event's
-        if (k === 'Enter') {
-          tgt.click();
-        }
-      }
-      return;
-    }
-    tgt.blur();
-  }
-  const thread = S.screen === 'thread';
-  const handled = (() => {
-    switch (k) {
-      case 'ArrowLeft':
-        if (!thread) {
-          openMenu();
-        }
-        return true; // ← opens the folder menu
-      case 'ArrowRight':
-        paneItems()[0]?.focus();
-        return true;
-      case 'j':
-        step(1);
-        return true;
-      case 'k':
-        step(-1);
-        return true;
-      case 'ArrowDown':
-      case 'n':
-        thread ? moveFocus(1) : step(1);
-        return true;
-      case 'ArrowUp':
-      case 'p':
-        thread ? moveFocus(-1) : step(-1);
-        return true;
-      case 'Enter':
-        if (!thread) {
-          void openThread(current());
-        } else if (S.msgs[S.focus]?.draft) {
-          resumeDraft(S.focus);
-        } else if (S.msgs.length && !S.expanded.has(S.focus)) {
-          toggleMsg();
-        } else {
-          startCompose('replyall');
-        }
-        return true;
-      case 'Escape':
-        if (thread) {
-          closeThread();
-        } else if (S.picked.size) {
-          S.picked = new Set();
-          render();
-        } else if (S.view === 'search') {
-          closeSearch();
-        }
-        return true;
-      case 'e':
-        void toggleDone();
-        return true;
-      case 'E':
-        void act('undone');
-        return true;
-      case 'h':
-        openWhen('remind');
-        return true;
-      case 's':
-        toggle('star');
-        return true;
-      case 'u':
-        toggle('read');
-        return true;
-      case '#':
-        void act('trash');
-        return true;
-      case '!':
-        void act('spam');
-        return true;
-      case 'x':
-        if (!thread) {
-          pick();
-        }
-        return true;
-      case 'z':
-        void undo();
-        return true;
-      case 'r':
-        if (thread) {
-          startCompose('reply');
-        }
-        return true;
-      case 'f':
-        if (thread) {
-          startCompose('forward');
-        }
-        return true;
-      case 'c':
-        startCompose('new');
-        return true;
-      case 'd':
-        todoFromMail();
-        return true;
-      case '/':
-        openSearch();
-        return true;
-      case 'g':
-        M.g = true;
-        setTimeout(() => (M.g = false), 1500);
-        return true;
-      case 'Tab':
-        switchSplit(e.shiftKey ? -1 : 1);
-        return true;
-      case '0':
-        command('toggle-calendar').run();
-        return true;
-      case '2':
-        goCal();
-        return true;
-      case '3':
-        goBoard();
-        return true;
-      case 'b':
-      case 'B':
-        eventDialog();
-        return true;
-      case '-':
-        dayMove(-1);
-        return true;
-      case '=':
-      case '+':
-        dayMove(1);
-        return true;
-      case '?':
-        command('keyboard-shortcuts').run();
-        return true;
-      case 'o':
-        if (thread) {
-          toggleMsg();
-        }
-        return true;
-      case 'O':
-        if (thread) {
-          expandAll();
-        }
-        return true;
-      case 'i':
-        if (thread) {
-          showImages();
-        }
-        return true;
-      case 'v':
-        void openFolderPick('move');
-        return true;
-      case 'l':
-        void openFolderPick(isGmail() ? 'copy' : 'move');
-        return true;
-      case ';':
-        snippetPick();
-        return true;
-      case 'N':
-        if (thread) {
-          showNewMessages();
-        }
-        return true;
-    }
+// G then a folder's key
+function folderKey({ e, k }: Key): boolean {
+  if (!M.g) {
     return false;
-  })();
-  if (handled) {
+  }
+  M.g = false;
+  const f = FOLDERS.find((x) => x.key?.toLowerCase() === k.toLowerCase());
+  if (f) {
+    e.preventDefault();
+    goto(f.view, f.split)();
+  }
+  return true;
+}
+
+function boardKeys({ e }: Key): boolean {
+  if (S.screen !== 'board') {
+    return false;
+  }
+  if (boardKey(e)) {
     e.preventDefault();
   }
+  return true; // the rest are the mail's (they'd act on a mail you can't see) or the browser's
+}
+
+/** the week's keys */
+const CALENDAR_KEYS: Record<string, KeyFn> = {
+  '-': () => weekMove(-1),
+  '=': () => weekMove(1),
+  '+': () => weekMove(1), // the plain key beside 0 on a Finnish keyboard
+  ArrowLeft: () => weekMove(-1),
+  ArrowRight: () => weekMove(1),
+  j: () => pickEvent(1),
+  ArrowDown: () => pickEvent(1),
+  k: () => pickEvent(-1),
+  ArrowUp: () => pickEvent(-1),
+  // a focused button's own Enter stays its own, and a todo typed beside the week stays open
+  Enter: ({ tgt }) => {
+    const picked = weekPick();
+    if (!picked || S.todoForm || tgt.tagName === 'BUTTON') {
+      return false;
+    }
+    void openEvent(picked.ev.id);
+    return undefined;
+  },
+  t: calToday,
+  T: calToday,
+  b: () => eventDialog(),
+  B: () => eventDialog(),
+  d: () => newTodo(dayKey(S.calDay)), // for the day in view (one gone by: today)
+  Escape: goMail,
+  1: goMail,
+  3: goBoard,
+  c: () => startCompose('new'),
+  '?': () => void command('keyboard-shortcuts').run(),
+};
+
+function calendarKey(x: Key): boolean {
+  if (S.screen !== 'calendar') {
+    return false;
+  }
+  const fn = CALENDAR_KEYS[x.k];
+  if (fn && fn(x) !== false) {
+    x.e.preventDefault();
+  }
+  return true;
+}
+
+// in the side pane (→ goes in): ↓ ↑ J K move, Enter opens, ← Esc go back; any other key is the mail's again
+function paneKey({ e, k, tgt }: Key): boolean {
+  if (!tgt.matches?.(PANE)) {
+    return false;
+  }
+  const all = paneItems(),
+    d = ({ ArrowDown: 1, j: 1, ArrowUp: -1, k: -1 } as Record<string, number | undefined>)[k];
+  if (d || k === 'Enter' || k === 'ArrowLeft' || k === 'Escape') {
+    e.preventDefault();
+    if (d) {
+      all[Math.max(0, Math.min(all.length - 1, all.indexOf(tgt) + d))]?.focus();
+    } else {
+      tgt.blur(); // and Enter opens it: its keys are the opened mail's or event's
+      if (k === 'Enter') {
+        tgt.click();
+      }
+    }
+    return true;
+  }
+  tgt.blur();
+  return false;
+}
+
+const inThread = () => S.screen === 'thread';
+
+/** the list's and an open conversation's keys */
+const MAIL_KEYS: Record<string, KeyFn> = {
+  ArrowLeft: () => {
+    if (!inThread()) {
+      openMenu(); // ← opens the folder menu
+    }
+  },
+  ArrowRight: () => paneItems()[0]?.focus(),
+  j: () => step(1),
+  k: () => step(-1),
+  ArrowDown: () => (inThread() ? moveFocus(1) : step(1)),
+  n: () => (inThread() ? moveFocus(1) : step(1)),
+  ArrowUp: () => (inThread() ? moveFocus(-1) : step(-1)),
+  p: () => (inThread() ? moveFocus(-1) : step(-1)),
+  Enter: () => {
+    if (!inThread()) {
+      void openThread(current());
+    } else if (S.msgs[S.focus]?.draft) {
+      resumeDraft(S.focus);
+    } else if (S.msgs.length && !S.expanded.has(S.focus)) {
+      toggleMsg();
+    } else {
+      startCompose('replyall');
+    }
+  },
+  Escape: () => {
+    if (inThread()) {
+      closeThread();
+    } else if (S.picked.size) {
+      S.picked = new Set();
+      render();
+    } else if (S.view === 'search') {
+      closeSearch();
+    }
+  },
+  e: () => void toggleDone(),
+  E: () => void act('undone'),
+  h: () => openWhen('remind'),
+  s: () => toggle('star'),
+  u: () => toggle('read'),
+  '#': () => void act('trash'),
+  '!': () => void act('spam'),
+  x: () => {
+    if (!inThread()) {
+      pick();
+    }
+  },
+  z: () => void undo(),
+  r: () => {
+    if (inThread()) {
+      startCompose('reply');
+    }
+  },
+  f: () => {
+    if (inThread()) {
+      startCompose('forward');
+    }
+  },
+  c: () => startCompose('new'),
+  d: () => todoFromMail(),
+  '/': () => openSearch(),
+  g: () => {
+    M.g = true;
+    setTimeout(() => (M.g = false), 1500);
+  },
+  Tab: ({ e }) => switchSplit(e.shiftKey ? -1 : 1),
+  0: () => void command('toggle-calendar').run(),
+  2: goCal,
+  3: goBoard,
+  b: () => eventDialog(),
+  B: () => eventDialog(),
+  '-': () => dayMove(-1),
+  '=': () => dayMove(1),
+  '+': () => dayMove(1),
+  '?': () => void command('keyboard-shortcuts').run(),
+  o: () => {
+    if (inThread()) {
+      toggleMsg();
+    }
+  },
+  O: () => {
+    if (inThread()) {
+      expandAll();
+    }
+  },
+  i: () => {
+    if (inThread()) {
+      showImages();
+    }
+  },
+  v: () => void openFolderPick('move'),
+  l: () => void openFolderPick(isGmail() ? 'copy' : 'move'),
+  ';': () => snippetPick(),
+  N: () => {
+    if (inThread()) {
+      showNewMessages();
+    }
+  },
+};
+
+function mailKey(x: Key): boolean {
+  const fn = MAIL_KEYS[x.k];
+  if (fn && fn(x) !== false) {
+    x.e.preventDefault();
+  }
+  return true;
+}
+
+/** each mode's keys, asked in this order: the first that takes the key has it */
+const HANDLERS = [
+  suggKey,
+  lockedKey,
+  settingsChord,
+  menuKey,
+  fieldTabKey,
+  settingsKey,
+  paletteChord,
+  layerKey,
+  quickAddKey,
+  eventFormKey,
+  todoFormKeys,
+  railLeaveKey,
+  composerKey,
+  searchKey,
+  restKey,
+  folderKey,
+  boardKeys,
+  calendarKey,
+  paneKey,
+  mailKey,
+];
+
+function onKey(e: KeyboardEvent) {
+  const x: Key = { e, k: e.key, mod: e.metaKey || e.ctrlKey, tgt: e.target as HTMLElement };
+  HANDLERS.some((h) => h(x));
 }
 document.addEventListener('keydown', (e) => change(() => onKey(e)));
+if (!DESKTOP) {
+  // the smoke's check that each key taken here is shown: in the keys sheet, so in a tooltip or the palette too
+  Object.assign(window, {
+    __keyTables: () => ({
+      mod: MOD,
+      mail: Object.keys(MAIL_KEYS),
+      calendar: Object.keys(CALENDAR_KEYS),
+      board: Object.keys(BOARD_KEYS),
+      composer: Object.keys(COMPOSER_CHORDS),
+    }),
+    __chord: chord,
+  });
+}

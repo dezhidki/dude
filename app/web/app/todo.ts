@@ -523,109 +523,108 @@ export function evOf(key: string | null | undefined) {
   return m && ev ? { day: m[1], ev } : undefined;
 }
 
-// The board's keys, asked first when nothing is being typed: true when the key was one of them.
-export function boardKey(e: KeyboardEvent): boolean {
+// the board's columns, and its pick when it's a todo on screen or an event
+function boardHere() {
   const cols = boardCols(),
-    f = boardFilter(),
-    sel = todos().find((t) => t.id === S.todoSel && cols.includes(t.day) && shown(t, f)), // only a todo on screen
-    selEv = evOf(S.todoSel);
-  const pick = (d: -1 | 1) => {
-    const l = dayCards(S.boardDay ?? null);
-    if (l.length) {
-      S.todoSel = l[Math.min(l.length - 1, Math.max(0, l.indexOf(S.todoSel as string) + d))];
+    f = boardFilter();
+  return {
+    cols,
+    sel: todos().find((t) => t.id === S.todoSel && cols.includes(t.day) && shown(t, f)), // only a todo on screen
+    selEv: evOf(S.todoSel),
+  };
+}
+
+// ↓ ↑ J K: the next or previous card of the day
+function pickCard(d: -1 | 1) {
+  const l = dayCards(S.boardDay ?? null);
+  if (l.length) {
+    S.todoSel = l[Math.min(l.length - 1, Math.max(0, l.indexOf(S.todoSel as string) + d))];
+    scrollSel();
+  }
+}
+
+// ← →: the day before or after; with Shift, the todo goes there
+function sideways(e: KeyboardEvent, d: -1 | 1) {
+  const { cols, sel } = boardHere();
+  if (e.shiftKey) {
+    if (sel) {
+      moveTodo(sel.id, moveDay(cols, sel.day, d));
+    }
+  } else {
+    const i = cols.indexOf(S.boardDay as string | null); // -1 when unset or another week
+    S.boardDay = i < 0 ? cols[0] : moveDay(cols, cols[i], d);
+    S.todoSel = firstCard(S.boardDay ?? null);
+    scrollSel();
+  }
+}
+
+/** the board's keys; one that returns false didn't take it (a focused button's own Enter) */
+export const BOARD_KEYS: Record<string, (e: KeyboardEvent) => unknown> = {
+  Tab: (e) => {
+    const { cols } = boardHere(),
+      next = stepCard(cols.map(dayCards), S.todoSel, e.shiftKey ? -1 : 1);
+    if (next) {
+      S.todoSel = next;
+      S.boardDay = cols.find((k) => dayCards(k).includes(next)) ?? S.boardDay;
       scrollSel();
     }
-  };
-  switch (e.key) {
-    case 'Tab': {
-      const next = stepCard(cols.map(dayCards), S.todoSel, e.shiftKey ? -1 : 1);
-      if (next) {
-        S.todoSel = next;
-        S.boardDay = cols.find((k) => dayCards(k).includes(next)) ?? S.boardDay;
-        scrollSel();
-      }
-      return true;
+  },
+  ArrowLeft: (e) => sideways(e, -1),
+  ArrowRight: (e) => sideways(e, 1),
+  ArrowDown: () => pickCard(1),
+  j: () => pickCard(1),
+  ArrowUp: () => pickCard(-1),
+  k: () => pickCard(-1),
+  Enter: () => {
+    const { sel, selEv } = boardHere();
+    if (selEv) {
+      void openEvent(selEv.ev.id);
+    } else if (sel) {
+      openTodo(sel.id);
+    } else {
+      return false;
     }
-    case 'ArrowLeft':
-    case 'ArrowRight': {
-      const d = e.key === 'ArrowLeft' ? -1 : 1;
-      if (e.shiftKey) {
-        if (sel) {
-          moveTodo(sel.id, moveDay(cols, sel.day, d));
-        }
-      } else {
-        const i = cols.indexOf(S.boardDay as string | null); // -1 when unset or another week
-        S.boardDay = i < 0 ? cols[0] : moveDay(cols, cols[i], d);
-        S.todoSel = firstCard(S.boardDay ?? null);
-        scrollSel();
-      }
-      return true;
+    return undefined;
+  },
+  b: () => eventDialog(),
+  B: () => eventDialog(),
+  d: () => newTodoHere(),
+  e: () => tickPick(),
+  x: () => tickPick(),
+  '#': () => {
+    const { sel } = boardHere();
+    if (sel) {
+      deleteTodo(sel.id);
     }
-    case 'ArrowDown':
-    case 'j':
-      pick(1);
-      return true;
-    case 'ArrowUp':
-    case 'k':
-      pick(-1);
-      return true;
-    case 'Enter':
-      if (selEv) {
-        void openEvent(selEv.ev.id);
-      } else if (sel) {
-        openTodo(sel.id);
-      } else {
-        return false; // a focused button's own
-      }
-      return true;
-    case 'b':
-    case 'B':
-      eventDialog();
-      return true;
-    case 'd':
-      newTodoHere();
-      return true;
-    case 'e':
-    case 'x':
-      if (sel) {
-        toggleTodo(sel.id);
-      } else if (selEv && !isAllDay(selEv.ev)) {
-        toggleEvDone(selEv.day, selEv.ev);
-      }
-      return true;
-    case '#':
-      if (sel) {
-        deleteTodo(sel.id);
-      }
-      return true;
-    case 't':
-    case 'T':
-      calToday();
-      return true;
-    case '-':
-      weekMove(-1);
-      return true;
-    case '=':
-    case '+':
-      weekMove(1);
-      return true;
-    case 'z':
-      void undo();
-      return true;
-    case 'Escape':
-      S.boardAdd = null; // a quick add left open
-      return true;
-    case '?':
-      command('keyboard-shortcuts').run();
-      return true;
-    case '1':
-      goMail();
-      return true;
-    case '2':
-      goCal();
-      return true;
+  },
+  t: calToday,
+  T: calToday,
+  '-': () => weekMove(-1),
+  '=': () => weekMove(1),
+  '+': () => weekMove(1),
+  z: () => void undo(),
+  Escape: () => {
+    S.boardAdd = null; // a quick add left open
+  },
+  '?': () => void command('keyboard-shortcuts').run(),
+  1: goMail,
+  2: goCal,
+};
+
+// E X: the picked todo, or timed event, done or not
+function tickPick() {
+  const { sel, selEv } = boardHere();
+  if (sel) {
+    toggleTodo(sel.id);
+  } else if (selEv && !isAllDay(selEv.ev)) {
+    toggleEvDone(selEv.day, selEv.ev);
   }
-  return false;
+}
+
+// The board's keys, asked first when nothing is being typed: true when the key was one of them.
+export function boardKey(e: KeyboardEvent): boolean {
+  const fn = BOARD_KEYS[e.key];
+  return !!fn && fn(e) !== false;
 }
 
 // the day's first open todo, else its first card (what a day opens on)
