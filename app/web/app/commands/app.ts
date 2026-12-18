@@ -3,6 +3,7 @@
 
 import { errText } from '../../errors.ts';
 import { undo } from '../actions.ts';
+import { testAi } from '../ai.tsx';
 import { B, change, MOD, S, setBackend, setTheme, toast } from '../core.ts';
 import { renderLayer } from '../layer.tsx';
 import { render } from '../render.tsx';
@@ -97,4 +98,6 @@ export const APP = table([
       });
     },
   },
+  // settings' try button: one small ai run, never a palette row (the ai: commands come in phase 3)
+  { id: 'ai-test', t: 'ai: Test', when: () => false, run: () => testAi() },
 ]);

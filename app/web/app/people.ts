@@ -5,6 +5,7 @@
 import type { Contact, Person, ShowAs } from '../api.ts';
 import { completions } from '../search.ts';
 import { recentSearches, runSearch } from './actions.ts';
+import { MODEL } from './ai.tsx';
 import { showChoices } from './calendar.ts';
 import { meAddr } from './compose.ts';
 import { B, change, fold, isGmail, M, S } from './core.ts';
@@ -273,6 +274,9 @@ export function srcOf(el: HTMLElement): Src | undefined {
   }
   if (el.dataset.a === 'sq') {
     return SEARCH;
+  }
+  if (el.dataset.a === 'aimodel') {
+    return MODEL;
   }
   return !S.eventForm ? undefined : el.dataset.e === 'where' ? ROOMS : el.dataset.e === 'show' ? SHOW : undefined;
 }

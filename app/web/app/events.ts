@@ -18,6 +18,7 @@ import {
   toggleDone,
   undo,
 } from './actions.ts';
+import { aiBusy, stopAi } from './ai.tsx';
 import {
   answerEvent,
   calToday,
@@ -421,7 +422,9 @@ function settingsKey({ e, k, tgt }: Key): boolean {
   const go = !typing(tgt) && railKey(k);
   if (k === 'Escape') {
     e.preventDefault();
-    if (typing(tgt)) {
+    if (aiBusy()) {
+      stopAi(); // a run first: Esc again leaves
+    } else if (typing(tgt)) {
       tgt.blur();
     } else {
       goMail();

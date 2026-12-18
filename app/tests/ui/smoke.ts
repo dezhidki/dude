@@ -4423,6 +4423,48 @@ const STEPS: [string, string, string?, number?][] = [
     'sandbox once',
     `const said = () => [...document.querySelectorAll('#toast > div')].filter((t) => t.textContent.startsWith('no sandbox')).length, was = said(); __key('Escape'); __key(',', { ctrlKey: true }); return new Promise((r) => setTimeout(r, 300)).then(() => { if (said() > was) throw new Error('said again'); })`,
   ],
+  // LLM phase 2: settings' ai section, against stubs of main's ai calls (the demo has none; desktop/ai.ts has its own
+  // tests against fakes). ai: Test is a command, never a palette row
+  [
+    'ai hidden',
+    `if (!__commands().some((c) => c.id === 'ai-test')) throw new Error('no ai-test'); __key('Escape'); __key('k', { ctrlKey: true }); return __until(() => document.querySelector('.cmd input')).then(() => { __type('.cmd input', 'ai: test'); const t = [...document.querySelectorAll('.cmd li .t')].map((x) => x.textContent); __key('Escape'); if (t.includes('ai: Test')) throw new Error('in the palette'); })`,
+  ],
+  [
+    'ai off',
+    `window.__ai = []; window.__aiSet = { key: false, kept: null, claude: true }; const rec = (k, f) => { __B[k] = (...a) => (__ai.push([k, ...a]), f(...a)); }; rec('aiSetup', async () => __aiSet); rec('aiKey', async (k) => (__aiSet = { ...__aiSet, key: !!k, kept: k ? 'keyring' : null })); rec('aiModels', async (p) => (p === 'claude' ? { models: ['sonnet', 'opus', 'haiku', 'fable'].map((id) => ({ id, name: id })), left: null } : { models: [{ id: 'x/big', name: 'X: Big', price: { input: 3, output: 15 } }, { id: 'x/mini', name: 'X: Mini', price: { input: 0.15, output: 0.6 } }, { id: 'y/mini-pro', name: 'Y: Mini Pro', price: { input: 1, output: 4 } }], left: 7.5 })); rec('ai', async () => ({ json: { answer: 'hello dude.' }, usage: { input: 1200, output: 80, cost: 0.004, ms: 900 } })); rec('aiStop', async () => {}); __key(',', { ctrlKey: true }); const sec = () => [...document.querySelectorAll('.settings h3')].find((h) => h.textContent === 'ai')?.parentElement; return __until(sec).then((h) => { if (h.querySelector('[data-ai="off"]')?.getAttribute('aria-pressed') !== 'true' || h.querySelector('[data-a="aikey"], [data-a="aimodel"], [data-a="ai-test"]') || !h.textContent.includes('off. nothing leaves dude.')) throw new Error('ai section: ' + h.textContent); })`,
+  ],
+  [
+    'ai openrouter',
+    `__click('[data-ai="openrouter"]'); return __until(() => document.querySelector('[data-a="aikey"]') && document.querySelector('[data-a="aimodel"]') && __ai.some((c) => c[0] === 'aiModels' && c[1] === 'openrouter')).then(() => { const p = JSON.parse(localStorage.getItem('dude:settings')).aiProvider; if (p !== 'openrouter') throw new Error('stored ' + p); __click('[data-a="ai-test"]'); return __until(() => __toast() === 'no model. pick one in settings.'); }).then(() => { if (__ai.some((c) => c[0] === 'ai')) throw new Error('asked with no model'); })`,
+  ],
+  // the key goes to main once: not kept in the field, the settings or anywhere else in localStorage
+  [
+    'ai key',
+    `__type('[data-a="aikey"]', 'sk-smoke-1'); __key('Enter'); return __until(() => [...document.querySelectorAll('.settings .hint')].some((p) => p.textContent === 'key kept in keyring.')).then(() => { const k = __ai.find((c) => c[0] === 'aiKey'); if (k?.[1] !== 'sk-smoke-1') throw new Error('aiKey got ' + k?.[1]); if (__val('[data-a="aikey"]') !== '') throw new Error('the field kept it'); for (let i = 0; i < localStorage.length; i++) { if (localStorage.getItem(localStorage.key(i)).includes('sk-smoke-1')) throw new Error('in localStorage: ' + localStorage.key(i)); } const ph = document.querySelector('[data-a="aikey"]').placeholder; if (ph !== 'key set. paste new one to change.') throw new Error('placeholder ' + ph); })`,
+  ],
+  // the model picker, as show as: every model on focus, typing filters, Enter takes the first
+  [
+    'ai model filter',
+    `const rows = () => [...document.querySelectorAll('#sugg-aimodel .sg b')].map((b) => b.textContent).join(); __focus('[data-a="aimodel"]'); return __until(() => rows() === 'X: Big,X: Mini,Y: Mini Pro').then(() => { __type('[data-a="aimodel"]', 'mini'); return __until(() => rows() === 'X: Mini,Y: Mini Pro'); }).then(() => { __key('Enter'); return __until(() => !document.querySelector('#sugg-aimodel')); }).then(() => { const m = JSON.parse(localStorage.getItem('dude:settings')).aiModels?.openrouter; if (m !== 'x/mini' || __val('[data-a="aimodel"]') !== 'x/mini') throw new Error('stored ' + m + ', field ' + __val('[data-a="aimodel"]')); const h = [...document.querySelectorAll('.settings .hint')].map((p) => p.textContent).join(' | '); if (!h.includes('$7.50 left. this model: $0.15 in, $0.60 out per 1M tokens.')) throw new Error('hint ' + h); })`,
+  ],
+  [
+    'ai try',
+    `document.activeElement?.blur(); __click('[data-a="ai-test"]'); return __until(() => __toast() === 'ai says: hello dude.').then(() => { const r = __ai.find((c) => c[0] === 'ai')?.[1]; if (r?.provider !== 'openrouter' || r.model !== 'x/mini' || r.schema?.required?.[0] !== 'answer' || r.turns?.length !== 1) throw new Error('asked ' + JSON.stringify(r)); const h = [...document.querySelectorAll('.settings .hint')].map((p) => p.textContent).join(' | '); if (!h.includes('last run: 1.2k in, 80 out, $0.004.')) throw new Error('hint ' + h); })`,
+  ],
+  // Esc stops a run (main kills a running Claude Code), and stays on settings
+  [
+    'ai stop',
+    `let stop; __B.ai = (...a) => (__ai.push(['ai', ...a]), new Promise((ok, no) => { stop = () => no(new Error('ai stopped.')); })); __B.aiStop = async () => { __ai.push(['aiStop']); stop(); }; __click('[data-a="ai-test"]'); return __until(() => document.querySelector('[data-a="ai-test"]').textContent === 'stop' && [...document.querySelectorAll('.settings .hint')].some((p) => p.textContent === 'ai thinking. Esc stops.')).then(() => { __key('Escape'); return __until(() => __toast() === 'ai stopped.' && document.querySelector('[data-a="ai-test"]')?.textContent === 'try'); }).then(() => { if (!__ai.some((c) => c[0] === 'aiStop')) throw new Error('no aiStop'); if (__S.screen !== 'settings') throw new Error('left settings: ' + __S.screen); })`,
+  ],
+  // Claude Code: its model names, and any other typed as it is
+  [
+    'ai claude',
+    `const rows = () => [...document.querySelectorAll('#sugg-aimodel .sg b')].map((b) => b.textContent).join(' '); __click('[data-ai="claude"]'); return __until(() => document.querySelector('[data-a="aimodel"]')?.placeholder === 'default' && [...document.querySelectorAll('.settings .hint')].some((p) => p.textContent === 'runs claude code here. no tools, no mcp, no settings.')).then(() => { __focus('[data-a="aimodel"]'); return __until(() => rows() === 'sonnet opus haiku fable'); }).then(() => { __type('[data-a="aimodel"]', 'my-model'); return __until(() => !document.querySelector('#sugg-aimodel')); }).then(() => { const s = JSON.parse(localStorage.getItem('dude:settings')); if (s.aiProvider !== 'claude' || s.aiModels?.claude !== 'my-model' || s.aiModels?.openrouter !== 'x/mini') throw new Error('stored ' + JSON.stringify(s)); document.activeElement?.blur(); })`,
+  ],
+  [
+    'ai off again',
+    `__click('[data-ai="off"]'); return __until(() => !document.querySelector('[data-a="aimodel"]') && [...document.querySelectorAll('.settings .hint')].some((p) => p.textContent === 'off. nothing leaves dude.')).then(() => { if (JSON.parse(localStorage.getItem('dude:settings')).aiProvider) throw new Error('still on'); for (const k of ['aiSetup', 'aiKey', 'aiModels', 'ai', 'aiStop']) delete __B[k]; })`,
+  ],
 ];
 
 const HELPERS = `
