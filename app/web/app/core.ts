@@ -243,6 +243,8 @@ export interface NotesState {
   dirty: boolean;
   /** the open note was removed by another app: on screen still, till typing brings it back */
   gone: boolean;
+  /** the open note's save has been on its way a while (SLOW_MS): said */
+  saving: boolean;
   /** the search over all notes, and the hit picked */
   find: { q: string; i: number } | null;
   /** the title asked in place: of a new note in dir, or of the open note (rename) */

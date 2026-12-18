@@ -192,6 +192,9 @@ function said(): string {
   if (n.locked[n.open]) {
     return NOTE_SAYS[n.locked[n.open]];
   }
+  if (n.saving) {
+    return 'saving.';
+  }
   return n.dirty || n.files[n.open] === null ? '' : 'saved.';
 }
 

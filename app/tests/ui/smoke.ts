@@ -5195,6 +5195,13 @@ const STEPS: [string, string, string?, number?][] = [
     undefined,
     0,
   ],
+  // a save that takes a while says so (after 300 ms), then saved.
+  [
+    'notes view saving',
+    `const real = __notes.write, said = () => document.querySelector('.nt-said')?.textContent; __notes.write = async (...a) => { await new Promise((ok) => setTimeout(ok, 700)); return real(...a); }; __key('Enter'); return __until(() => document.activeElement === document.querySelector('.nt-body .cm-content')).then(() => { __typeAt('.nt-body .cm-content', ' slow'); __key('Escape'); if (said() === 'saving.') throw new Error('saving. at once'); return __until(() => said() === 'saving.', 600); }).then(() => __until(() => said() === 'saved.' && __S.notes.files['people/Maya.md'].endsWith(' slow'), 1500)).finally(() => { __notes.write = real; })`,
+    undefined,
+    0,
+  ],
 ];
 
 const HELPERS = `

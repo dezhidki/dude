@@ -57,6 +57,8 @@ export const nm = {
 const SAVE_MS = 600;
 /** how long the saves wait after one failed */
 const RETRY_MS = 2000;
+/** a save on its way this long is said (`saving.`): a quick one never flickers the header */
+const SLOW_MS = 300;
 /** how long after a note goes elsewhere one with its text counts as it, renamed or moved */
 const MOVE_MS = 3000;
 
@@ -200,6 +202,7 @@ function fresh(f: NotesFolder): NotesState {
     edit: false,
     dirty: false,
     gone: false,
+    saving: false,
     find: null,
     ask: null,
     pick: -1,
@@ -307,6 +310,7 @@ export function openNote(path: string | null, at?: number) {
       : undefined;
     nm.text = going ?? nm.base ?? '';
     n.dirty = going !== undefined && going !== nm.base;
+    n.saving = false; // the note left's save, if slow, is no news here
     nm.ed?.reset(nm.text);
     LS.cache('notes:last', path);
   }
@@ -455,11 +459,27 @@ function pump() {
       );
     }
   };
-  const epoch = nm.epoch;
+  const epoch = nm.epoch,
+    slow = setTimeout(
+      () =>
+        change(() => {
+          if (S.notes && nm.flying?.path === S.notes.open) {
+            S.notes.saving = true;
+          }
+        }),
+      SLOW_MS,
+    );
+  const answered = () => {
+    nm.flying = null;
+    clearTimeout(slow);
+    if (S.notes) {
+      S.notes.saving = false;
+    }
+  };
   void N.write(path, text, base).then(
     (d) =>
       change(() => {
-        nm.flying = null;
+        answered();
         if (epoch === nm.epoch) {
           landed(d);
         }
@@ -467,7 +487,7 @@ function pump() {
       }),
     (e) =>
       change(() => {
-        nm.flying = null;
+        answered();
         if (epoch === nm.epoch) {
           failed(e);
         }
