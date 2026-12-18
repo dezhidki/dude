@@ -32,7 +32,6 @@ import {
   toast,
   told,
 } from './core.ts';
-import { refreshCal, render } from './render.tsx';
 import { rememberRoom } from './rooms.ts';
 import { SET } from './settings.tsx';
 import { leaveTodoMail } from './thread.ts';
@@ -47,11 +46,8 @@ async function calStatus() {
       st = { connected: false, canConnect: false };
     }
     change(() => {
-      S.cal.status = st;
+      S.cal.status = st; // with no calendar, the "connect" prompt shows
     });
-    if (!st.connected && st.canConnect && (S.pane === 'calendar' || S.eventForm)) {
-      refreshCal(); // show the "connect" prompt
-    }
   }
   return S.cal.status;
 }
@@ -129,13 +125,6 @@ async function ensureCalRange(from: number, n: number, force?: boolean) {
       S.cal.loading = minus(S.cal.loading, dayKey(t));
     });
   });
-  redrawCal();
-}
-
-function redrawCal() {
-  if (S.screen === 'calendar' || S.screen === 'board' || S.pane === 'calendar' || S.eventForm || invOf()) {
-    refreshCal();
-  }
 }
 
 export async function connectCalendar() {
@@ -149,7 +138,6 @@ export async function connectCalendar() {
     });
     toast('calendar connected.');
     void ensureCalDay(true);
-    render();
   } catch (e) {
     toast(`calendar connect fail: ${errText(e)}`, 8000);
   }
@@ -187,7 +175,6 @@ export function eventDialog(at: { start?: number; end?: number } = {}) {
   if (S.screen !== 'calendar') {
     S.pane = 'calendar';
   }
-  render();
   onSettled(() => {
     root.querySelector<HTMLInputElement>('[data-e="title"]')?.focus();
   });
@@ -293,7 +280,6 @@ export function closeEvent() {
   if (S.screen !== 'calendar') {
     S.pane = M.paneBefore || S.pane;
   }
-  render();
 }
 
 // the mail held on a new event, kept under its id now it has one (dude only: no B.cal*). On a full store the event is
@@ -394,7 +380,6 @@ export const guestsOf = (text: string) => text.match(/[^\s<>,;"]+@[^\s<>,;"]+/g)
 export async function createEvent(ev: EventInput & { id: string }, mails?: TodoMail[]): Promise<void> {
   const r = ev.repeat;
   if (r) {
-    render();
     try {
       const made = await createSeries({ ...ev, repeat: r }),
         noMail = made.series ? keepMails(made.series, mails) : mails?.length ? ' mail not kept. attach again.' : '';
@@ -410,7 +395,6 @@ export async function createEvent(ev: EventInput & { id: string }, mails?: TodoM
   }
   const st = await calStatus();
   if (st?.connected) {
-    render();
     try {
       const made = await B.calCreate(ev),
         noMail = keepMails(made.id, mails);
@@ -429,7 +413,6 @@ export async function createEvent(ev: EventInput & { id: string }, mails?: TodoM
   const { room: _room, ...here } = ev; // a room is booked only by the calendar
   LS.set('events', [...events(), here]);
   const noMail = keepMails(ev.id, mails);
-  render();
   try {
     await B.invite(here);
     toast(
@@ -489,7 +472,6 @@ export async function changeEvent(
       events().map((e) => (e.id === x.id ? { ...e, ...given, id: e.id } : e)),
     );
     toast('event changed.');
-    render();
     return;
   }
   const key = whole ? (x.series as string) : x.id,
@@ -499,7 +481,6 @@ export async function changeEvent(
     mine = { as: as && Object.fromEntries(Object.entries(as).filter(([, v]) => v !== undefined)) };
   saving.set(key, mine);
   showSaving();
-  render();
   try {
     await (whole ? B.calUpdateSeries(x.id, upd) : B.calUpdate(x.id, upd as EventInput));
     toast(whole ? 'series changed.' : 'event changed.');
@@ -515,7 +496,6 @@ export async function changeEvent(
 
 export function dayMove(d: number) {
   S.calDay = dayStart(S.calDay + d * DAY + 2 * 3600e3);
-  render();
 }
 
 export function findEvent(id: string): CalItem | null {
@@ -586,7 +566,6 @@ export async function openEvent(id: string) {
   if (S.screen !== 'calendar') {
     S.pane = 'calendar';
   }
-  render();
   const f = S.eventForm,
     whereAt = f.where;
   if (!x.server) {
@@ -669,7 +648,6 @@ export async function openSeries() {
     };
     fillDetail(S.eventForm, d, false, s.where);
   });
-  render();
 }
 
 // Delete Event; whole: Delete Series, every date of the open date's series (Edit Series' delete button too).
@@ -691,11 +669,10 @@ export async function removeEvent(x: { id: string; server?: boolean; series?: st
       events().filter((e) => e.id !== x.id),
     );
     toast('event gone.');
-    return render();
+    return;
   }
   const gone = (e: CalItem) => (whole ? e.series === x.series : e.id === x.id);
   S.cal.days = new Map([...S.cal.days].map(([k, d]) => [k, { ...d, list: (d.list || []).filter((e) => !gone(e)) }]));
-  render();
   try {
     await (whole ? B.calDeleteSeries(x.id) : B.calDelete(x.id));
     toast(whole ? 'series gone.' : 'event gone.');
@@ -762,7 +739,6 @@ export function goCal() {
   S.mmMonth = null;
   M.calScroll = undefined;
   S.screen = 'calendar';
-  render();
 }
 
 /** Leaving for the calendar or the board: a message being written is kept, and 1 comes back to the mail screen
@@ -785,7 +761,6 @@ export function leaveMail(other: 'calendar' | 'board') {
 export function goMail() {
   if (S.screen === 'settings') {
     S.screen = 'list'; // its Esc too
-    render();
     return;
   }
   if (S.screen !== 'calendar' && S.screen !== 'board') {
@@ -798,7 +773,6 @@ export function goMail() {
     S.open = b.open as Conv;
     S.msgs = b.msgs as Mail1[];
   }
-  render();
 }
 
 /** the calendar on t's day, scrolled to an hour before t (an invitation's start) */
@@ -810,20 +784,17 @@ export function showTime(t: number) {
 export function weekMove(n: number) {
   S.calDay = addDays(weekStartOf(S.calDay), 7 * n);
   S.mmMonth = null;
-  render();
 }
 
 export function calToday() {
   S.calDay = dayStart(Date.now());
   S.mmMonth = null;
   M.calScroll = undefined;
-  render();
 }
 
 export function setCalOpt(k: keyof typeof CAL_OPTS, v: boolean) {
   LS.set(`cal:${k}`, v);
   S.mmMonth = null;
-  render();
 }
 
 // Pressing on an empty spot of a day makes an event there; dragging sets how long (15-minute steps).
@@ -953,9 +924,6 @@ async function fillMeeting(m: Mail1) {
     meetings.set(id, 'fail');
   }
   redraw();
-  if (S.screen === 'thread' && invOf()?.ews === id) {
-    render(); // its day beside it
-  }
 }
 
 // An Outlook invite on screen (in an open message) is read from the calendar: asked after each change (settle).
