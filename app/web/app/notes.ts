@@ -38,7 +38,8 @@ export const nm = {
   failing: false,
   /** one more at each folder switch: a save sent before one is answered for nothing */
   epoch: 0,
-  /** the note the open one was before another app renamed or moved it */
+  /** the note the open one was before another app renamed or moved it, while a save to it is on its way (that save
+   * fails: its text went with the note) */
   followed: null as string | null,
   /** the open note removed by another app: its text then, matched for a few seconds against a note showing up
    * elsewhere (a rename or move) */
@@ -405,6 +406,9 @@ function pump() {
       toast(`${titleOf(path)} changed elsewhere too. other copy kept.`, 6000);
     }
     nm.failing = false;
+    if (nm.followed === path) {
+      nm.followed = null; // it landed before the rename: nothing more of it to fail
+    }
   };
   const failed = (e: unknown) => {
     const n = S.notes;
@@ -428,7 +432,9 @@ function pump() {
     } else if (n?.open === path) {
       nm.waiting.delete(path);
       goneOpen(nm.base);
-    } else if (nm.followed !== path) {
+    } else if (nm.followed === path) {
+      nm.followed = null;
+    } else {
       // a note left, removed by another app before its last save: that text kept beside where it was
       const w = nm.waiting.get(path);
       nm.waiting.delete(path);
@@ -561,7 +567,7 @@ export function follow(to: string) {
   const n = S.notes as NotesState,
     from = n.open as string;
   n.open = to;
-  nm.followed = from;
+  nm.followed = nm.flying?.path === from ? from : null;
   nm.back = nm.back.map((p) => (p === from ? to : p));
   nm.fwd = nm.fwd.map((p) => (p === from ? to : p));
   const w = nm.waiting.get(from);

@@ -5145,6 +5145,14 @@ const STEPS: [string, string, string?, number?][] = [
     undefined,
     0,
   ],
+  // a note renamed elsewhere while its save was on its way follows (that save's text goes with it); a note made at the
+  // old name later, removed elsewhere before its save, still has its text kept
+  [
+    'notes view followed once',
+    `const real = __notes.write, kept = () => Object.entries(__S.notes.files).filter(([p, t]) => t?.includes('LOST?')).map(([p]) => p); __notes.write = async (...a) => { await new Promise((ok) => setTimeout(ok, 300)); return real(...a); }; __click('[data-note="work/Weekly.md"]'); __key('Enter'); return __until(() => document.activeElement === document.querySelector('.nt-body .cm-content')).then(() => { __typeAt('.nt-body .cm-content', ' F1'); __key('Escape'); __notes.outside.move('work/Weekly.md', 'work/Weekly Moved.md'); return __until(() => __S.notes.open === 'work/Weekly Moved.md' && __S.notes.files['work/Weekly Moved.md']?.endsWith(' F1') && !__S.notes.dirty, 2000); }).then(() => { __notes.outside.put('work/Weekly.md', 'made again.\\n'); return __until(() => document.querySelector('[data-note="work/Weekly.md"]')); }).then((r) => { r.click(); __key('Enter'); return __until(() => __S.notes.open === 'work/Weekly.md' && document.activeElement === document.querySelector('.nt-body .cm-content')); }).then(() => { __typeAt('.nt-body .cm-content', 'LOST?'); __key('Escape'); __key('k'); __notes.outside.drop('work/Weekly.md'); return __until(() => kept().length, 2000).catch(() => { throw new Error('text dropped'); }); }).then(() => { __notes.write = real; })`,
+    undefined,
+    0,
+  ],
 ];
 
 const HELPERS = `
