@@ -28,6 +28,13 @@ for (const [name, ...args] of [
   ['calRoomsFree', ['room@x.com'], 1, 2],
   ['unread', 3],
   ['accounts'],
+  ['ai', { provider: 'claude', model: '', system: 's', turns: [], schema: {} }], // ai.ts checks what's inside
+  ['aiStop'],
+  ['aiSetup'],
+  ['aiKey', 'sk-or-1'],
+  ['aiKey', ''],
+  ['aiModels', 'openrouter'],
+  ['aiModels', 'claude'],
 ] as [string, ...unknown[]][]) {
   assert.ok(callOk(name, args), `${name} refused`);
 }
@@ -45,6 +52,12 @@ for (const [name, ...args] of [
   ['toString'],
   ['__proto__'],
   ['nothing'],
+  ['ai', 'x'],
+  ['ai', [{}]],
+  ['aiKey', 3],
+  ['aiKey', { key: 'x' }],
+  ['aiModels', 'gpt'],
+  ['aiStop', 1],
 ] as [string, ...unknown[]][]) {
   assert.ok(!callOk(name, args), `${name} ${JSON.stringify(args)} taken`);
 }

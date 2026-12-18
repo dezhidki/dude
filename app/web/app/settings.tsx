@@ -1,8 +1,10 @@
 // ---------- settings ----------
 
 import { createEffect, createSignal, For } from 'solid-js';
+import type { AiProvider } from '../api.ts';
 import { esc } from '../links.ts';
 import { html } from '../looks.ts';
+import { AiSection, readAi } from './ai.tsx';
 import { setCalOpt } from './calendar.ts';
 import { tip } from './commands.ts';
 import { leaveCompose } from './compose.ts';
@@ -25,6 +27,10 @@ export interface Prefs {
   rsvpAndDone?: boolean;
   /** senders and domains whose mail shows remote images (lowercase) */
   imagesFrom?: string[];
+  /** who answers ai: commands; none: off */
+  aiProvider?: AiProvider;
+  /** the model picked for each provider */
+  aiModels?: Partial<Record<AiProvider, string>>;
 }
 
 export const SET = (): Prefs => ({ signature: '', undoSeconds: 3, ...LS.get<Partial<Prefs>>('settings', {}) });
@@ -53,6 +59,7 @@ export function openSettings() {
   void readIndex();
   void readKeys();
   void readSandbox();
+  void readAi();
 }
 
 /** read Chromium's sandbox into S.sandboxed (desktop only); off is said once, at the first start without it */
@@ -71,7 +78,7 @@ export async function readSandbox() {
 }
 
 // One choice of a few: the button for what's set is on. data-<attr>=<value> is what events.js reads.
-const Seg = <T extends string | number | boolean>(props: {
+export const Seg = <T extends string | number | boolean>(props: {
   attr: string;
   opts: [T, string][];
   cur: T;
@@ -346,6 +353,7 @@ export const Settings = () => (
           <p class="hint">off. this system blocks it for an AppImage. a mail's page stays locked down. see README.</p>
         </section>
       ) : null}
+      <AiSection />
       <section>
         <h3>keys</h3>
         <button class="link" data-a="keys" onClick={press('keyboard-shortcuts')}>

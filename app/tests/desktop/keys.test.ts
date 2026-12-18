@@ -3,7 +3,7 @@ import assert from 'node:assert';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { type Keyring, keyringFor, Vault } from '../../desktop/keys.ts';
+import { type Keyring, keyringFor, pack, unpack, Vault } from '../../desktop/keys.ts';
 import type { Store } from '../../web/api.ts';
 
 const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'dude-keys-')),
@@ -309,6 +309,60 @@ asked.length = 0;
 assert.strictEqual(keyringFor({ XDG_CURRENT_DESKTOP: 'KDE' }, bus(names)), null);
 assert.strictEqual(keyringFor({ DESKTOP_SESSION: 'plasma' }, bus(names)), null);
 assert.deepStrictEqual(asked, []);
+
+// The OpenRouter key rides in the sign-in file as its last entry: kept the way the sign-in is, in no file of its own
+{
+  const a = { email: 'me@x.fi', provider: 'microsoft' },
+    both = pack([a], 'sk-or-1');
+  assert.strictEqual(pack([], ''), '[]'); // no account and no key: no file
+  assert.notStrictEqual(pack([], 'sk-or-1'), '[]'); // the key alone keeps it
+  assert.strictEqual(pack([a], ''), JSON.stringify([a]));
+  assert.ok(both.startsWith('[')); // a plain file still reads as plain
+  assert.deepStrictEqual(unpack(both), { list: [a], aiKey: 'sk-or-1' });
+  assert.deepStrictEqual(unpack(pack([], 'sk-or-1')), { list: [], aiKey: 'sk-or-1' });
+  for (const t of [null, 'x', '{}']) {
+    assert.deepStrictEqual(unpack(t), { list: [], aiKey: '' });
+  }
+  reset();
+  fs.mkdirSync(dir);
+  up = false;
+  // AS2: no keyring and nothing picked (the start's ask closed), on Linux or elsewhere: the key is not kept, as it would
+  // go plain; plain text picked: it is
+  fs.writeFileSync(file, TOKENS);
+  ({ v } = fresh());
+  assert.deepStrictEqual([v.status().ask, v.keepsKey, fresh(false).v.keepsKey], [true, false, false]);
+  await v.choose('plain', both);
+  assert.deepStrictEqual([v.status().ask, v.keepsKey], [false, true]);
+  ({ v } = fresh());
+  await v.choose('passphrase', both, 'pw');
+  assert.ok(!raw().includes('sk-or-1'));
+  ({ v } = fresh());
+  assert.strictEqual(v.keepsKey, false); // not unlocked yet: a save writes nothing
+  assert.deepStrictEqual(unpack(await v.unlock('pw')), { list: [a], aiKey: 'sk-or-1' });
+  assert.strictEqual(v.keepsKey, true);
+  up = true;
+  await v.choose('keyring', both);
+  assert.ok(!raw().includes('sk-or-1'));
+  up = false;
+  ({ v } = fresh()); // its keyring does not answer: lost, and a save writes nothing
+  assert.deepStrictEqual([v.status().lost, v.keepsKey], [true, false]);
+  up = true;
+  assert.strictEqual(unpack(fresh().text).aiKey, 'sk-or-1');
+  // AS1: with a key set, a sign-out of the last account still ends the sign-in set aside (AK3); a key saved before any
+  // sign-in leaves it, for a keyring that reads it later
+  for (const signIn of [true, false]) {
+    reset();
+    fs.mkdirSync(dir);
+    fs.writeFileSync(file, ringFile);
+    v = new Vault(file, other, true);
+    v.open();
+    if (signIn) {
+      v.save(pack([a], 'sk-or-1'));
+    }
+    v.save(pack([], 'sk-or-1'));
+    assert.strictEqual(fs.existsSync(unread), !signIn, signIn ? 'set-aside sign-in kept' : 'set-aside sign-in gone');
+  }
+}
 
 reset();
 console.log('keys ok');

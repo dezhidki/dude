@@ -15,13 +15,14 @@ import {
   shell,
   Tray,
 } from 'electron';
-import type { Msg, Note } from '../web/api.ts';
+import type { AiSetup, Msg, Note } from '../web/api.ts';
+import * as ai from './ai.ts';
 import { calendarSaidNo, isAuthError, tryAgain } from './auth-errors.ts';
 import './ca.ts';
 import * as calendar from './calendar.ts';
 import { download } from './files.ts';
 import { type Calls, callOk } from './ipcargs.ts';
-import { busNames, keyringFor, Vault } from './keys.ts';
+import { busNames, keyringFor, pack, unpack, Vault } from './keys.ts';
 import * as local from './local.ts';
 import { looksProcess } from './looks.ts';
 import * as mail from './mail.ts';
@@ -144,6 +145,8 @@ local.setDir(path.join(app.getPath('userData'), 'search'));
 // Tokens are kept by the system keychain when one answers, else under a passphrase or as plain text, as picked
 // (keys.ts). On Linux with no keyring Electron reports none (its basic_text store has a key built into Chromium).
 let vault!: Vault;
+/** the OpenRouter key: kept with the accounts in the sign-in file (keys.ts pack); never sent to the window or logged */
+let aiKey = '';
 
 function loadAccounts(): Acct[] {
   vault = new Vault(store(), {
@@ -153,15 +156,18 @@ function loadAccounts(): Acct[] {
     encrypt: (t) => safeStorage.encryptString(t),
     decrypt: (b) => safeStorage.decryptString(b),
   });
+  let text: string | null = null;
   try {
-    return JSON.parse(vault.open() ?? '[]');
-  } catch {
-    return [];
-  }
+    text = vault.open();
+  } catch {}
+  const kept = unpack<Acct>(text);
+  aiKey = kept.aiKey;
+  return kept.list;
 }
 
-/** the accounts as they are kept: a sign-in, sign-out or calendar connect that can't be saved fails, and says so */
-const saveAccounts = (list: Acct[]) => vault.save(JSON.stringify(list));
+/** the accounts as they are kept: a sign-in, sign-out or calendar connect that can't be saved fails, and says so. The
+ * key goes in only the way the user picked (vault.keepsKey) */
+const saveAccounts = (list: Acct[]) => vault.save(pack(list, vault.keepsKey ? aiKey : ''));
 
 /** a token renewed by a mail or calendar call that worked: a save that fails goes to the log, as the call isn't failed
  * for it, nor sent again */
@@ -184,6 +190,19 @@ const active = () => {
 
 const shown = (a: Acct) => ({ email: a.email, provider: a.provider });
 
+/** the ai runs going: a stop (Esc in the window) or a quit ends each, and kills a Claude Code still running */
+const runs = new Set<AbortController>();
+const stopRuns = () => {
+  for (const c of runs) {
+    c.abort();
+  }
+};
+const aiSetup = (): AiSetup => ({
+  key: !!aiKey,
+  kept: aiKey && vault.keepsKey ? vault.status().store : null,
+  claude: !!ai.findClaude(),
+});
+
 const handlers = {
   accounts: () => accounts.map(shown),
   signIn: async (provider, email) => {
@@ -199,19 +218,20 @@ const handlers = {
   listCached: (view) => mail.listCached(active(), view),
   keyStatus: () => vault.status(),
   unlock: async (pass) => {
-    accounts = JSON.parse(await vault.unlock(pass));
+    ({ list: accounts, aiKey } = unpack<Acct>(await vault.unlock(pass)));
     if (accounts[0]) {
       local.start(accounts[0], logLine);
     }
     return accounts.map(shown);
   },
   keepAs: async (how, pass) => {
-    await vault.choose(how, JSON.stringify(accounts), pass);
+    await vault.choose(how, pack(accounts, aiKey), pass);
     return vault.status();
   },
   forgetKeys: () => {
     vault.forget();
     accounts = [];
+    aiKey = '';
   },
   signOut: async (email) => {
     await local.stop(email, true);
@@ -344,6 +364,30 @@ const handlers = {
   },
   notify: (n) => notify(n),
   unread: (n) => setUnread(Math.max(0, +n || 0)),
+  // ---- ai (ai.ts): the key stays here ----
+  ai: async (req) => {
+    const c = new AbortController();
+    runs.add(c);
+    try {
+      return await ai.ask(req, { key: aiKey, signal: c.signal, log: logLine });
+    } finally {
+      runs.delete(c);
+    }
+  },
+  aiStop: () => stopRuns(),
+  aiSetup: () => aiSetup(),
+  aiKey: (key) => {
+    const was = aiKey;
+    aiKey = key.trim();
+    try {
+      saveAccounts(accounts);
+    } catch (e) {
+      aiKey = was; // not saved: as before
+      throw e;
+    }
+    return aiSetup();
+  },
+  aiModels: (provider) => ai.models(provider, aiKey),
 } satisfies {
   [K in keyof Calls]: (...args: Parameters<Calls[K]>) => ReturnType<Calls[K]> | Awaited<ReturnType<Calls[K]>>;
 };
@@ -372,8 +416,8 @@ const MAIL: { [K in keyof Calls]?: 'retry' | 'no-resend' } = {
   rsvp: 'no-resend',
 };
 
-/** failures the window expects (offline, no calendar): not logged */
-const QUIET = new Set<keyof Calls>(['calEvents', 'meeting', 'contacts', 'calRooms', 'calRoomsFree']);
+/** failures the window expects (offline, no calendar), and ai runs (ai.ts logs its own line): not logged */
+const QUIET = new Set<keyof Calls>(['calEvents', 'meeting', 'contacts', 'calRooms', 'calRoomsFree', 'ai']);
 
 function askToSignIn(a: Acct, e: unknown) {
   win?.webContents.send('dude:auth', {
@@ -606,6 +650,7 @@ function createWindow() {
 
 app.on('before-quit', () => {
   quitting = true;
+  stopRuns();
 });
 
 app.whenReady().then(() => {
