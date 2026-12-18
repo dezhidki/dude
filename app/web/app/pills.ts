@@ -1,7 +1,14 @@
 // The To, Cc and Bcc rows: a one-line writing box (editor.ts) whose text is the list as it goes out. Each entry the
 // caret isn't in shows as a pill; the one it is in shows as its text, to edit as it is. The commas between entries
 // are hidden, and the caret steps over them.
-import { history, historyKeymap, standardKeymap } from '@codemirror/commands';
+import {
+  cursorDocStart,
+  history,
+  historyKeymap,
+  selectDocEnd,
+  selectDocStart,
+  standardKeymap,
+} from '@codemirror/commands';
 import { EditorState, type Extension, Prec, type Range, StateEffect, StateField } from '@codemirror/state';
 import {
   type Command,
@@ -196,9 +203,15 @@ const done: Command = (v) => {
     e = list[i];
   return !e || isAddr(v.state.sliceDoc(e.from, e.to)) ? go(v, v.state.doc.length, true) : true; // never a new line
 };
+const toEnd: Command = (v) => go(v, v.state.doc.length, true);
+// Home and End (and Shift with them) go to the row's ends: its one line's, though it wraps, and not measured (past the
+// last pill, CodeMirror's line end stops before it)
 const KEYS = [
   { key: 'Enter', run: done },
-  { key: 'End', run: (v: EditorView) => go(v, v.state.doc.length, true) },
+  { key: 'End', run: toEnd, shift: selectDocEnd },
+  { mac: 'Cmd-ArrowRight', run: toEnd, shift: selectDocEnd },
+  { key: 'Home', run: cursorDocStart, shift: selectDocStart },
+  { mac: 'Cmd-ArrowLeft', run: cursorDocStart, shift: selectDocStart },
   {
     key: 'ArrowRight',
     run: (v: EditorView) => v.state.selection.main.head === v.state.doc.length && go(v, v.state.doc.length, true),

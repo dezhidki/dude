@@ -568,6 +568,11 @@ const STEPS: [string, string, string?, number?][] = [
     'pills click past comma',
     `__type(${T}, 'Maya Lindqvist <maya@x.edu>, b@y.fi, '); __focus('[data-c="subject"]'); ${CLICK_PAST} __typeAt(${T}, 'c@z.fi'); ${toIs(`'Maya Lindqvist <maya@x.edu>, b@y.fi, c@z.fi'`)}`,
   ],
+  // Home then Shift+End, or End then Shift+Home, selects the whole row: what's typed then takes every address's place
+  [
+    'pills select row',
+    `__type(${T}, 'a@b.fi, "Doe, Jane" <j@x.fi>, k@z.fi'); const sel = () => { const s = __ed(document.querySelector(${T})).view.state.selection.main; return s.from + '..' + s.to; }, all = '0..' + __val(${T}).length; __key('Home'); __key('End', { shiftKey: true }); const a = sel(); __key('End'); __key('Home', { shiftKey: true }); if (a !== all || sel() !== all) throw new Error('selected ' + a + ', ' + sel()); __typeAt(${T}, 'x@y.fi'); ${toIs(`'x@y.fi'`)}`,
+  ],
   // back in a row whose last address has no comma after it, typing starts a new address
   [
     'pills type again',
