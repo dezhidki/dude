@@ -4252,15 +4252,6 @@ const STEPS: [string, string, string?, number?][] = [
     '.row',
     0,
   ],
-  // what an older build left to say at the next start (a count, not the subjects) is said, and doesn't stop the start
-  ['unkept write', `localStorage.setItem('dude:unkept:' + __S.account.email, '1')`, undefined, 0],
-  ['unkept gone', 'location.reload()', undefined, 0],
-  [
-    'unkept back',
-    `return ${DEMO_IN}.then(() => __until(() => [...document.querySelectorAll('#toast > div')].map((d) => d.textContent).includes('storage full at quit: mail not kept. check Drafts.')))`,
-    '.row',
-    0,
-  ],
   // FB3: 0.5.15's one recent list goes to the first account that starts, once (this account's own list is put back after)
   [
     'recent old',

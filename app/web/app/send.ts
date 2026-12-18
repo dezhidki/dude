@@ -396,9 +396,7 @@ export async function keptBack() {
   const unkept = LS.get<{ why: 'quit' | 'out'; subjects: string[] } | null>(`unkept:${me}`, null);
   if (unkept) {
     LS.del(`unkept:${me}`);
-    const which = Array.isArray(unkept.subjects) // an older build kept a count
-      ? unkept.subjects.map((s) => (s.trim() ? `“${s.trim()}”` : 'a mail')).join(', ')
-      : 'mail';
+    const which = unkept.subjects.map((s) => (s.trim() ? `“${s.trim()}”` : 'a mail')).join(', ');
     toast(`storage full at ${unkept.why === 'out' ? 'sign-out' : 'quit'}: ${which} not kept. check Drafts.`, 8000);
   }
   const kept = LS.get<Kept<Composer>[]>(k, []),
