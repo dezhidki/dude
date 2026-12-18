@@ -36,7 +36,7 @@ Builds are unsigned. First run:
 - **Split inbox**: Important / Other (mailing lists go to Other). Add custom splits from a search query.
 - **Triage**: done, remind me (snooze), star, read/unread, trash, spam, move, label (Gmail), mute, block sender, unsubscribe, "Get Me To Zero" bulk done.
 - **Folders**: move (V) to a folder, or make a new one there. Go to any folder from the palette.
-- **Compose**: markdown (bold, italic, code, lists, links), signature, To/Cc suggestions from your mail, snippets, attachments up to 25 MB each, drafts saved to the server.
+- **Compose**: markdown (bold, italic, code, lists, links), signature, To/Cc suggestions from your mail, each address a pill (the caret opens one as its text), snippets, attachments up to 25 MB each, drafts saved to the server.
 - **Undo send and discard**: off, 3, 5, 10 or 20 s. Discard keeps the Drafts copy till then.
 - **Send later**: kept locally. App must be open when due. No attachments.
 - **Typed times** for remind, send later, events, jump to date: `8 am`, `2h`, `3 days`, `mon 9:30`, `aug 7`, `next week`, `this weekend`, `tomorrow 2 pm 30 min`, `dec 9 - 11`, `9.12.`, `dec 9 2027`, `all day`, `2-3pm`.
@@ -81,6 +81,7 @@ Search words: `/` opens search. empty box lists your recent searches, then the c
 | `Mod Enter` | send. In event or todo form: save |
 | `Mod Shift L` | send later |
 | `Mod Shift C` / `Mod Shift B` | change Cc / Bcc |
+| `Backspace` / `Mod Backspace` | in To, Cc, Bcc: open the last pill / remove the address under the caret |
 | `Mod Shift A` | attach (in composer) |
 | `Mod Shift D` | discard draft |
 | `Mod B` / `Mod I` / `Mod E` | bold / italic / code (composer) |

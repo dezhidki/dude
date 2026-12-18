@@ -210,7 +210,7 @@ export type PickerMode =
 export type SuggHint = Hint & { room?: Person };
 /** suggestions under the field being typed in */
 export interface Sugg {
-  el: HTMLInputElement | HTMLTextAreaElement;
+  el: HTMLElement; // an input, or an address row's box (pills.ts)
   start: number;
   end: number;
   items: (Person | SuggHint)[];

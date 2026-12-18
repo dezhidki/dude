@@ -776,14 +776,51 @@ textarea {
   color: var(--text-h);
   min-width: 24px;
 }
-.crow input {
+/* a To, Cc or Bcc row's box (pills.ts): each address a pill, the one with the caret its text */
+.cin {
   flex: 1;
   min-width: 0;
-  border: 0;
+}
+.cin .cm-editor.cm-focused {
   outline: none;
-  background: none;
+}
+.cin .cm-content {
+  padding: 3px 0;
   font: 15px / 24px var(--sans);
   color: var(--text);
+  caret-color: var(--text);
+}
+.cin .cm-line {
+  padding: 0;
+}
+.cin .cm-gap {
+  display: inline-block;
+  width: 6px;
+}
+.cm-pill {
+  display: inline-block;
+  margin: 1px 0;
+  padding: 0 7px;
+  border: 1px solid var(--line-2);
+  border-radius: var(--r-m);
+  background: var(--card);
+  font: 14px / 20px var(--sans);
+  color: var(--text);
+  cursor: text;
+  overflow-wrap: anywhere;
+}
+.cm-pill.bad {
+  border-color: var(--danger);
+  color: var(--danger);
+}
+/* a pill's address and the comma between pills, for a screen reader only */
+.cin .sr {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
 }
 .ccbtn {
   font: 700 13px / 16px var(--sans);
@@ -1884,7 +1921,7 @@ textarea {
 /* those fields' cue: the row's icon or name lights up, as the caret's field (the composer's: its field's, not a
    button's beside it; :focus-within, as Chromium leaves :focus off in a window without the system's focus) */
 .evrow:focus-within > span:first-child,
-.crow:has(> input:focus-within) > b {
+.crow:has(> .cin:focus-within) > b {
   color: var(--brand);
 }
 

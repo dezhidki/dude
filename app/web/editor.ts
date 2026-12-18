@@ -26,6 +26,7 @@ import {
   type ChangeSpec,
   EditorSelection,
   EditorState,
+  type Extension,
   type Range,
   RangeSetBuilder,
   type StateCommand,
@@ -51,12 +52,14 @@ interface EdOpts {
   attrs: Record<string, string>; // on the content element, e.g. { 'data-c': 'text', 'aria-label': 'Message' }
   placeholder?: string;
   onChange: (text: string) => void; // user edits only, never for setText/reset
+  extensions?: Extension; // in place of setup: another kind of box (pills.ts's address rows)
+  end?: boolean; // a fresh state's caret at its end, not its start
 }
 export interface Ed {
   view: EditorView;
   text(): string;
   setText(t: string): void; // an outside change: the minimal diff(), undoable, no onChange
-  reset(t: string): void; // a new EditorState: fresh undo history, caret at 0
+  reset(t: string): void; // a new EditorState: fresh undo history, caret at 0 (with end: at its end)
   focus(pos?: number): void; // focus, optionally put the caret at pos and scroll it into view
   caret(): number; // the main selection's head
   destroy(): void;
@@ -459,7 +462,12 @@ export function mountEditor(parent: HTMLElement, o: EdOpts): Ed {
       }
     }),
   ];
-  const fresh = (doc: string) => EditorState.create({ doc, extensions: [setup, own] });
+  const fresh = (doc: string) =>
+    EditorState.create({
+      doc,
+      selection: { anchor: o.end ? nl(doc).length : 0 },
+      extensions: [o.extensions ?? setup, own],
+    });
   const view = new EditorView({ state: fresh(o.doc), parent });
   const text = () => view.state.doc.toString();
   const ed: Ed = {

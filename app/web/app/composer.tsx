@@ -1,6 +1,8 @@
 // Writing: the writing box (editor), the reply under a conversation, the compose page, and the address
 // suggestions under a field.
 
+import type { Extension } from '@codemirror/state';
+import type { EditorView } from '@codemirror/view';
 import { createRenderEffect, For, onCleanup, Show, untrack } from 'solid-js';
 import { type Ed, mountEditor, nl } from '../editor.ts';
 import { tip } from './commands.ts';
@@ -8,7 +10,8 @@ import { scheduleDraftSave } from './compose.ts';
 import { change, type Composer as Draft, fileBits, on, S } from './core.ts';
 import { press } from './events.ts';
 import { ic } from './icons.tsx';
-import { niceName, takeSugg } from './people.ts';
+import { niceName, suggest, takeSugg } from './people.ts';
+import { pills } from './pills.ts';
 import { render } from './render.tsx';
 
 // A writing box (editor.ts) as a directive: ref={editor({ … })}. The view lives as long as its element, so a
@@ -20,7 +23,9 @@ export function editor(o: {
   placeholder?: () => string;
   text: () => string;
   key?: () => unknown;
-  set: (t: string) => void; // called inside change()
+  set: (t: string, ed: Ed) => void; // called inside change()
+  extensions?: Extension; // in place of the writing box's own: an address row's (pills.ts)
+  end?: boolean; // the caret starts at the end
 }) {
   let ed: Ed | undefined;
   createRenderEffect(
@@ -39,10 +44,44 @@ export function editor(o: {
       doc: untrack(o.text),
       attrs: o.attrs,
       placeholder: untrack(() => o.placeholder?.()),
-      onChange: (t) => change(() => o.set(t)),
+      onChange: (t) => change(() => o.set(t, ed as Ed)),
+      extensions: o.extensions,
+      end: o.end,
     });
   };
 }
+
+// the keys a row's open suggestions take before its box: ↑ ↓ pick, Enter and Tab take, Esc shuts (events.ts suggKey)
+const held = (e: KeyboardEvent, v: EditorView) =>
+  S.sugg?.el === v.contentDOM &&
+  !e.ctrlKey &&
+  !e.metaKey &&
+  (e.key === 'Tab' ? !e.shiftKey : /^(ArrowDown|ArrowUp|Enter|Escape)$/.test(e.key));
+
+// A To, Cc or Bcc row: the list as it goes out, each address a pill (pills.ts); people come up under it as it's typed
+const row = (f: 'to' | 'cc' | 'bcc', label: string) =>
+  editor({
+    attrs: {
+      'data-c': f,
+      role: 'combobox',
+      'aria-autocomplete': 'list',
+      'aria-controls': `sugg-${f}`,
+      'aria-expanded': 'false',
+      'aria-label': label,
+      spellcheck: 'false',
+    },
+    text: () => S.composer?.[f] ?? '',
+    key: () => S.composer,
+    set: (t, ed) => {
+      if (S.composer) {
+        S.composer[f] = t;
+        scheduleDraftSave();
+        suggest(ed.view.contentDOM);
+      }
+    },
+    extensions: pills(held),
+    end: true,
+  });
 
 // ---------- writing: the reply under a conversation, or the compose page ----------
 export function Composer() {
@@ -51,16 +90,7 @@ export function Composer() {
     <div class="composer">
       <div class="crow">
         <b>To</b>
-        <input
-          data-c="to"
-          role="combobox"
-          aria-autocomplete="list"
-          aria-controls="sugg-to"
-          aria-expanded="false"
-          value={c().to ?? ''}
-          autocomplete="off"
-          aria-label="To"
-        />
+        <div class="cin" ref={row('to', 'To')} />
         {c().cc || c().showCc ? null : (
           <button class="ccbtn" data-a="showcc" onClick={press('change-cc')} title={tip('change-cc')}>
             Cc
@@ -86,32 +116,14 @@ export function Composer() {
       {c().cc || c().showCc ? (
         <div class="crow">
           <b>Cc</b>
-          <input
-            data-c="cc"
-            role="combobox"
-            aria-autocomplete="list"
-            aria-controls="sugg-cc"
-            aria-expanded="false"
-            value={c().cc ?? ''}
-            autocomplete="off"
-            aria-label="Cc"
-          />
+          <div class="cin" ref={row('cc', 'Cc')} />
           <Sugg field="cc" />
         </div>
       ) : null}
       {(c().bcc || c().showBcc) && !c().rta ? (
         <div class="crow">
           <b>Bcc</b>
-          <input
-            data-c="bcc"
-            role="combobox"
-            aria-autocomplete="list"
-            aria-controls="sugg-bcc"
-            aria-expanded="false"
-            value={c().bcc || ''}
-            autocomplete="off"
-            aria-label="Bcc"
-          />
+          <div class="cin" ref={row('bcc', 'Bcc')} />
           <Sugg field="bcc" />
         </div>
       ) : null}
