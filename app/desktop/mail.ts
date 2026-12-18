@@ -5,8 +5,10 @@
 import { domainToASCII } from 'node:url';
 import type { AppendResponseObject, CopyResponseObject, FetchMessageObject, MailboxObject } from 'imapflow';
 import { type AddressObject, type Attachment, type ParsedMail, simpleParser } from 'mailparser';
+import addressparser from 'nodemailer/lib/addressparser/index.js';
 import MailComposer from 'nodemailer/lib/mail-composer/index.js';
-import type { Action, Folder, Invite, Msg, OutMsg, Thread } from '../web/api.ts';
+import type { Action, Folder, Invite, Msg, OutMsg, Person, Thread } from '../web/api.ts';
+import { splitList } from './addresses.ts';
 import { pickFolder, ROLES, toCriteria } from './criteria.ts';
 import { addr, connect, type Folders, ownFolders, withBox, withOwnBox } from './imap.ts';
 import { parseInvite } from './invite.ts';
@@ -55,6 +57,7 @@ async function parseMsg(m: FetchMessageObject, draft = false): Promise<Msg> {
   const lh = p.headers.get('list') as { unsubscribe?: Unsub; post?: { mail?: string } } | undefined; // List-* headers live only here
   const un = lh?.unsubscribe;
   const odd = oddFrom(p);
+  const lost = lostIn(p, draft);
   return {
     invite: inv,
     unsub: un
@@ -71,10 +74,10 @@ async function parseMsg(m: FetchMessageObject, draft = false): Promise<Msg> {
     from: addr(p.from?.value)[0] || { name: '', address: '' },
     oddFrom: odd,
     froms: odd ? fromsOf(p) : undefined,
-    to: addr((p.to as AddressObject | undefined)?.value),
-    cc: addr((p.cc as AddressObject | undefined)?.value),
+    to: withLost(addr((p.to as AddressObject | undefined)?.value), lost.to),
+    cc: withLost(addr((p.cc as AddressObject | undefined)?.value), lost.cc),
     replyTo: p.replyTo ? addr(p.replyTo.value) : undefined,
-    bcc: p.bcc ? addr((p.bcc as AddressObject).value) : undefined,
+    bcc: p.bcc || lost.bcc ? withLost(addr((p.bcc as AddressObject | undefined)?.value), lost.bcc) : undefined,
     messageId: p.messageId,
     emailId: m.emailId,
     inReplyTo: p.inReplyTo,
@@ -557,6 +560,49 @@ export async function search(acct: Acct, q: string): Promise<Thread[]> {
   return results.sort((a, b) => b.date - a.date);
 }
 
+// A draft's To, Cc and Bcc entries that nodemailer can't write (no address in them: nope, "Doe, Ja) go in this header,
+// each with its place in its row, so a reopen from Drafts has the row as typed. Only what holds no address: the header
+// may outlive the draft if another app sends it. URI-encoded, a space every 76 characters: a header line can fold there
+const LOST = 'x-dude-lost';
+const lostOf = (msg: OutMsg) => {
+  const lost = Object.fromEntries(
+    (['to', 'cc', 'bcc'] as const)
+      .map((f) => [
+        f,
+        splitList(msg[f]).flatMap((e, i) =>
+          addressparser(e).some((a) => a.address || a.group?.length) ? [] : [[i, e]],
+        ),
+      ])
+      .filter(([, l]) => l.length),
+  );
+  return Object.keys(lost).length
+    ? { [LOST]: encodeURIComponent(JSON.stringify(lost)).replace(/.{76}/g, '$& ') }
+    : undefined;
+};
+
+/** a draft's kept-aside entries by row, read in Drafts only: a mail from anyone can carry the header */
+function lostIn(p: ParsedMail, draft: boolean): Record<string, unknown> {
+  try {
+    return draft && p.headers.has(LOST)
+      ? Object(JSON.parse(decodeURIComponent(String(p.headers.get(LOST)).replace(/\s+/g, ''))))
+      : {};
+  } catch {
+    return {}; // not one dude wrote: the draft's headers alone
+  }
+}
+
+/** a draft's people with its kept-aside entries put back in their places (an entry as an address: addrList writes it
+ * back as it is) */
+function withLost(people: Person[], lost: unknown): Person[] {
+  const out = [...people];
+  for (const x of Array.isArray(lost) ? lost : []) {
+    if (Number.isInteger(x?.[0]) && typeof x?.[1] === 'string') {
+      out.splice(x[0], 0, { name: '', address: x[1] });
+    }
+  }
+  return out;
+}
+
 // Drafts live in the mailbox's own Drafts folder. Saving again replaces the previous copy.
 export async function saveDraft(acct: Acct, msg: OutMsg): Promise<{ uid: number | null }> {
   const e = await connect(acct);
@@ -564,7 +610,12 @@ export async function saveDraft(acct: Acct, msg: OutMsg): Promise<{ uid: number 
   if (!folder) {
     throw new Error('this mailbox has no Drafts folder');
   }
-  const node = new MailComposer({ ...fields(acct, msg), subject: msg.subject || '', text: msg.text || '' }).compile();
+  const node = new MailComposer({
+    ...fields(acct, msg),
+    subject: msg.subject || '',
+    text: msg.text || '',
+    headers: lostOf(msg),
+  }).compile();
   node.keepBcc = true; // a draft keeps its Bcc so a reopen restores it; send never does
   const raw = await node.build();
   const res = (await e.client.append(folder, raw, ['\\Draft', '\\Seen'])) as AppendResponseObject | undefined; // false: as nothing

@@ -453,6 +453,40 @@ assert.deepStrictEqual(gdm.to, [
   { name: '', address: 'c@z.fi' },
 ]);
 assert.deepStrictEqual(gdm.cc, [{ name: 'undisclosed-recipients', address: '' }]);
+// a saved draft keeps the entries nodemailer can't write (no address in them): read back from Drafts, each is in its
+// place as typed, so the box (addrList) shows the row as it was; a mail elsewhere with that header has it not read
+await mail.saveDraft(outlook, {
+  to: 'Bo Ek <b@x.fi>, nope, "Doe, Ja',
+  cc: 'c@z.fi, "田中, 太',
+  bcc: 'root; x@y.fi',
+  subject: 's',
+  text: 't',
+});
+assert.match(appended.at(-1) as string, /^To: Bo Ek <b@x\.fi>$/m);
+const ld = msg(54, 'Lost draft', maya, NOW);
+ld.source = Buffer.from(appended.at(-1) as string);
+boxes.Drafts.push(ld);
+const [ldm] = await mail.thread(outlook, { folder: 'Drafts', uids: [54] } as unknown as Thread, { peek: true });
+assert.deepStrictEqual(ldm.to, [
+  { name: 'Bo Ek', address: 'b@x.fi' },
+  { name: '', address: 'nope' },
+  { name: '', address: '"Doe, Ja' },
+]);
+assert.deepStrictEqual(ldm.cc, [
+  { name: '', address: 'c@z.fi' },
+  { name: '', address: '"田中, 太' },
+]);
+assert.deepStrictEqual(ldm.bcc, [
+  { name: '', address: 'root' },
+  { name: '', address: 'x@y.fi' },
+]);
+const lostHead = /^X-Dude-Lost:.*(?:\r\n .*)*/m.exec(appended.at(-1) as string)?.[0];
+assert.ok(lostHead);
+const li = msg(55, 'Lost inbox', maya, NOW);
+li.source = Buffer.from(`From: a@x.fi\r\nTo: b@y.fi\r\n${lostHead}\r\nSubject: Lost inbox\r\n\r\nhi`);
+boxes.INBOX.push(li);
+const liT = (await mail.search(outlook, 'Lost inbox')).find((t) => t.subject === 'Lost inbox') as Thread;
+assert.deepStrictEqual((await mail.thread(outlook, liT, { peek: true }))[0].to, [{ name: '', address: 'b@y.fi' }]);
 // a draft read back from Drafts keeps its markdown text/plain; the same message from INBOX is read from its HTML
 const mdSrc = (s: string) =>
   Buffer.from(
