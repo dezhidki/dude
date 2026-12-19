@@ -755,7 +755,7 @@ function EvForm() {
               aria-controls="sugg-show"
               aria-expanded="false"
               value={f().showAs ?? ''}
-              spellcheck={false}
+              spellcheck="false" // a string: {false} drops the attribute, and Chromium checks spelling then
             />
             <Sugg field="show" />
           </label>

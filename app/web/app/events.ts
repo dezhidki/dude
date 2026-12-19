@@ -18,7 +18,7 @@ import {
   toggleDone,
   undo,
 } from './actions.ts';
-import { aiBusy, commitModel, openModels, stopAi } from './ai.tsx';
+import { aiBusy, commitModel, EFFORT, openModels, stopAi } from './ai.tsx';
 import {
   answerEvent,
   calToday,
@@ -433,9 +433,15 @@ function settingsKey({ e, k, tgt }: Key): boolean {
   } else if (k === 'ArrowDown' && tgt.dataset?.a === 'aimodel') {
     e.preventDefault();
     openModels(tgt as HTMLInputElement); // its list shut (an open one takes ↓ in suggKey)
+  } else if (k === 'ArrowDown' && tgt.dataset?.a === 'aieffort') {
+    e.preventDefault();
+    EFFORT.focus?.(tgt as HTMLInputElement); // as the model's
   } else if (k === 'Enter' && !e.metaKey && !e.ctrlKey && tgt.dataset?.a === 'aimodel') {
     e.preventDefault();
     commitModel(tgt as HTMLInputElement); // no row picked (a picked one went in suggKey)
+  } else if (k === 'Enter' && !e.metaKey && !e.ctrlKey && tgt.dataset?.a === 'aieffort') {
+    e.preventDefault();
+    EFFORT.leave?.(tgt as HTMLInputElement); // no row: the picked one shows again, as the model's
   } else if (go) {
     e.preventDefault();
     go();

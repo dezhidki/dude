@@ -7,7 +7,7 @@ import { diff, edOf } from '../editor.ts';
 import { addrList, entries, isAddr } from '../reply.ts';
 import { completions } from '../search.ts';
 import { recentSearches, runSearch } from './actions.ts';
-import { MODEL } from './ai.tsx';
+import { EFFORT, MODEL } from './ai.tsx';
 import { showChoices } from './calendar.ts';
 import { meAddr } from './compose.ts';
 import { B, change, fold, isGmail, M, S } from './core.ts';
@@ -322,6 +322,9 @@ export function srcOf(el: HTMLElement): Src | undefined {
   }
   if (el.dataset.a === 'aimodel') {
     return MODEL;
+  }
+  if (el.dataset.a === 'aieffort') {
+    return EFFORT;
   }
   return !S.eventForm ? undefined : el.dataset.e === 'where' ? ROOMS : el.dataset.e === 'show' ? SHOW : undefined;
 }

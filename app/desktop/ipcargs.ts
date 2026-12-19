@@ -1,7 +1,7 @@
 // What each call from the window may take, checked in main before it runs: main trusted the window's TypeScript types
 // alone. Each argument is checked at its top (a string, a number, an object, one of some words); what a call reads
 // deeper into a request is checked where it is written (calshared.ts repeatOk).
-import type { Action, AiProvider, Answer, Mail, Notes, Store } from '../web/api.ts';
+import type { Action, AiEffort, AiProvider, Answer, Mail, Notes, Store } from '../web/api.ts';
 
 /** the calls main answers: the page's Mail contract, less its events, with setUnread sent as unread */
 export type Calls = Omit<Mail, 'onOpen' | 'onDo' | 'onAuth' | 'onMail' | 'setUnread'> & { unread: Mail['setUnread'] };
@@ -100,6 +100,20 @@ const ARGS: ArgChecks = {
   aiKey: [str],
   aiModels: [every<AiProvider>({ openrouter: 0, claude: 0 })],
 };
+
+/** the efforts each provider takes (claude --help lists these five); none: its own. OpenRouter never xhigh nor max:
+ * they think with some 95% of max_tokens, which leaves a plan's reply no room */
+export const EFFORTS: Record<AiProvider, readonly AiEffort[]> = {
+  claude: ['low', 'medium', 'high', 'xhigh', 'max'],
+  openrouter: ['low', 'medium', 'high'],
+};
+/** a provider this dude does not know (a stored one from a later dude, a hand edit) takes none */
+export const effortOk = (p: AiProvider, e: unknown): e is AiEffort => !!EFFORTS[p]?.includes(e as AiEffort);
+
+/** OpenRouter's max_tokens at each effort. It thinks with some 20, 50 or 80% of max_tokens (its reasoning tokens doc),
+ * and thinking counts toward it, so each leaves the reply its 8192. It routes only to providers that answer that long:
+ * settings warns of a model whose top provider answers shorter */
+export const OUT: Partial<Record<AiEffort, number>> = { low: 10240, medium: 16384, high: 40960 };
 
 /** args are of the shapes a call with these checks takes, none past them */
 const fits = (want: Check[], args: unknown[]) => args.length <= want.length && want.every((c, i) => c(args[i]));

@@ -1,7 +1,7 @@
 // ---------- settings ----------
 
 import { createEffect, createSignal, For } from 'solid-js';
-import type { AiProvider } from '../api.ts';
+import type { AiEffort, AiProvider } from '../api.ts';
 import { esc } from '../links.ts';
 import { html } from '../looks.ts';
 import { AiSection, readAi } from './ai.tsx';
@@ -31,6 +31,10 @@ export interface Prefs {
   aiProvider?: AiProvider;
   /** the model picked for each provider */
   aiModels?: Partial<Record<AiProvider, string>>;
+  /** the effort picked for each provider; none: its own */
+  aiEfforts?: Partial<Record<AiProvider, AiEffort>>;
+  /** the OpenRouter model picked, when its /models entry lists no reasoning: its runs send no effort */
+  aiNoThink?: string;
 }
 
 export const SET = (): Prefs => ({ signature: '', undoSeconds: 3, ...LS.get<Partial<Prefs>>('settings', {}) });
