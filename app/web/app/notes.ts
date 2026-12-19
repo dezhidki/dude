@@ -5,7 +5,7 @@
 // last saved: a save sends both, and main keeps another app's text beside it when the folder's is neither. A note
 // removed by another app is never written back unless typed in again, and text not saved is never dropped.
 
-import type { Notes, NotesDiff, NotesFolder } from '../api.ts';
+import type { NoteFail, Notes, NotesDiff, NotesFolder } from '../api.ts';
 import { DemoNotes } from '../demo.ts';
 import type { Ed } from '../editor.ts';
 import { errText } from '../errors.ts';
@@ -59,7 +59,7 @@ const SLOW_MS = 300;
 const MOVE_MS = 3000;
 
 /** the folder's words (main's failures, and why a note is read only), said */
-export const NOTE_SAYS: Record<string, string> = {
+export const NOTE_SAYS: Record<NoteFail | 'ENOSPC' | 'EACCES' | 'EPERM' | 'EROFS' | 'ENAMETOOLONG', string> = {
   BAD_PATH: 'bad name.',
   GONE: 'gone elsewhere.',
   TAKEN: 'name taken.',
@@ -77,9 +77,15 @@ export const NOTE_SAYS: Record<string, string> = {
 /** a failure's code from the folder: main's (BAD_PATH…), or the disk's (ENOSPC) */
 const noteCode = (e: unknown) => errText(e).replace(/^Error invoking remote method 'notes': (Error: )?/, '');
 /** a failure's word from the folder, said */
-export const noteErr = (e: unknown) => NOTE_SAYS[noteCode(e)] ?? noteCode(e);
+export const noteErr = (e: unknown) => NOTE_SAYS[noteCode(e) as keyof typeof NOTE_SAYS] ?? noteCode(e);
 /** the failures a save never gets past, however often tried */
-const FINAL = /^(READ_ONLY|NOT_UTF8|TOO_BIG|BAD_PATH|ENAMETOOLONG)$/;
+const FINAL: string[] = [
+  'READ_ONLY',
+  'NOT_UTF8',
+  'TOO_BIG',
+  'BAD_PATH',
+  'ENAMETOOLONG',
+] satisfies (keyof typeof NOTE_SAYS)[];
 
 /** the notes in the open folder, by path (none: no folder yet) */
 export const paths = () => Object.keys(S.notes?.files ?? {});
@@ -477,7 +483,7 @@ function pump() {
         toast(`save fail: ${noteErr(e)}`, 7000);
       }
       n.failed = noteErr(e);
-    } else if (n && FINAL.test(code)) {
+    } else if (n && FINAL.includes(code)) {
       // never saves here (read only, a bad name): its text kept beside at once; the open note shows the folder's again
       const w = nm.waiting.get(path);
       nm.waiting.delete(path);

@@ -6,7 +6,7 @@
 import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
-import type { NoteFile, NoteLock, NotesDiff, NotesFolder } from '../web/api.ts';
+import type { NoteFail, NoteFile, NotesDiff, NotesFolder } from '../web/api.ts';
 import { writeJson } from './files.ts';
 
 /** a note over this is listed, never opened or saved over */
@@ -25,7 +25,17 @@ const ownDisk = (abs: string) => fs.statSync(abs).dev !== fs.statSync(path.dirna
 const mem = new Map<string, { text: string | null; mtime: number; size: number; mode: number }>();
 let dirsNow: string[] = [];
 
-const fail = (code: 'BAD_PATH' | 'GONE' | 'TAKEN' | 'TOO_BIG' | 'NO_FOLDER' | NoteLock): never => {
+/** main's own failure words (the window says each itself, so main logs none of them) */
+export const WORDS: Record<NoteFail, true> = {
+  BAD_PATH: true,
+  GONE: true,
+  TAKEN: true,
+  TOO_BIG: true,
+  NO_FOLDER: true,
+  NOT_UTF8: true,
+  READ_ONLY: true,
+};
+const fail = (code: NoteFail): never => {
   throw new Error(code);
 };
 const lstat = (abs: string) => {

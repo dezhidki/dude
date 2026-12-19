@@ -602,9 +602,6 @@ const noteHandlers = {
     ...args: Parameters<NoteCalls[K]>
   ) => ReturnType<NoteCalls[K]> | Awaited<ReturnType<NoteCalls[K]>>;
 };
-/** a notes failure the window says itself (notes.ts): not logged */
-const NOTE_WORDS = /^(BAD_PATH|GONE|TAKEN|TOO_BIG|NO_FOLDER|NOT_UTF8|READ_ONLY)$/;
-
 ipcMain.handle('notes', async (e, name: string, ...args: unknown[]) => {
   if (e.sender !== win?.webContents) {
     throw new Error('refused');
@@ -617,7 +614,7 @@ ipcMain.handle('notes', async (e, name: string, ...args: unknown[]) => {
   } catch (err) {
     const word = notes.said(err),
       code = (err as NodeJS.ErrnoException).code;
-    if (!NOTE_WORDS.test(word)) {
+    if (!Object.hasOwn(notes.WORDS, word)) {
       logError(`notes ${name}`, code ?? err); // the disk's code alone: its message names the note
     }
     throw code ? new Error(code) : err;
