@@ -35,6 +35,7 @@ import {
   paths,
   settled,
   startEdit,
+  stopEdit,
 } from './notes.ts';
 import { closeSugg } from './people.ts';
 
@@ -185,12 +186,14 @@ async function makeNote(path: string) {
   });
 }
 
-/** C / F2: the title asked in place (in this folder, or the open note's) */
+/** C / F2: the title asked in place (in this folder, or the open note's). Editing ends first (from the palette): the
+ * keys after it read */
 export function askTitle(kind: 'new' | 'rename') {
   const n = S.notes;
   if (!n?.dir || (kind === 'rename' && (!n.open || inTrash(n.open)))) {
     return;
   }
+  stopEdit();
   n.ask = {
     kind,
     dir: kind === 'new' ? here() : dirOf(n.open as string),

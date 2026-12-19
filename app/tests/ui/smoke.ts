@@ -5712,6 +5712,13 @@ const STEPS: [string, string, string?, number?][] = [
     undefined,
     0,
   ],
+  // Rename Note from the palette while typing: editing ends (its text saved), so the keys after it read, as shown
+  [
+    'notes view palette rename ends edit',
+    `const c = () => document.querySelector('.nt-body .cm-content'), check = (w) => { if (__S.notes.edit || c().getAttribute('contenteditable') !== 'false') throw new Error(w + ': still editing'); }; __click('[data-note="people/Maya.md"]'); __key('Enter'); return __until(() => document.activeElement === c()).then(() => { __typeAt('.nt-body .cm-content', ' RNE'); return __cmd('Rename Note'); }).then(() => __until(() => document.activeElement?.dataset.n === 'ask')).then(() => { check('asked'); __key('Escape'); return __until(() => !__S.notes.ask); }).then(() => { check('Esc'); if (!__S.notes.files['people/Maya.md'].endsWith(' RNE')) throw new Error('not saved'); __key('Enter'); return __until(() => document.activeElement === c()); }).then(() => __cmd('Rename Note')).then(() => __until(() => document.activeElement?.dataset.n === 'ask')).then(() => { __type('[data-n="ask"]', 'Maya Two'); __key('Enter'); return __until(() => __S.notes.open === 'people/Maya Two.md'); }).then(() => { check('Enter'); __key('F2'); return __until(() => document.activeElement?.dataset.n === 'ask'); }).then(() => { __type('[data-n="ask"]', 'Maya'); __key('Enter'); return __until(() => __S.notes.open === 'people/Maya.md'); })`,
+    undefined,
+    0,
+  ],
   // the quit with a save on its way and newer text typed: saved from the text that save leaves (the last steps here)
   [
     'notes view quit flying',
