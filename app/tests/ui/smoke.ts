@@ -5011,7 +5011,7 @@ const STEPS: [string, string, string?, number?][] = [
   ],
   ['from name addr back', `document.activeElement?.blur(); __key('Escape')`, '.row', 300],
   // under the header line, from, to and cc as an invitation's rows: each name, its address on hover. The department's
-  // 90 fold to 2 lines and +N more., again at another width; Tab to it and Enter (not reply all) shows them all
+  // 90 fold to 2 lines and +N more., again at another width; a click on it shows them all
   [
     'people open',
     `document.activeElement?.blur(); __key('Escape'); __key('g'); __key('a'); return __until(() => __S.view === 'all' && !__S.loading && [...document.querySelectorAll('.row')].find((r) => r.textContent.includes('Grant report')), 3000).then((r) => r.click())`,
@@ -5038,19 +5038,10 @@ const STEPS: [string, string, string?, number?][] = [
     'people wide',
     `resize:1400; return __until(() => (() => { const a = document.querySelectorAll('.msg.open .people .inv-row')[1].querySelector('.inv-a'), b = a.querySelector('.more'), n = a.querySelectorAll('.who').length; return b && a.getBoundingClientRect().height > 30 && a.getBoundingClientRect().height <= 41 && b.textContent === '+' + (90 - n) + ' more.' && n > 1 && n; })() === __n1)`,
   ],
-  // +N more. focused from the keyboard (the window's own key events move no focus, so a Shift press and then focus()),
-  // then a typed Enter: all 90, and no reply all; no name splits across lines, and no line starts with its comma
-  ['people tab key', 'real:Shift', undefined, 50],
+  // a click on +N more.: all 90, and no reply all; no name splits across lines, and no line starts with its comma
   [
-    'people tab',
-    `const b = document.querySelector('.msg.open [data-more="to"]'); b.focus(); if (document.activeElement !== b || !b.matches(':focus-visible')) throw new Error('focus on ' + document.activeElement?.outerHTML.slice(0, 60))`,
-    undefined,
-    0,
-  ],
-  ['people enter key', 'real:Enter', undefined, 100],
-  [
-    'people enter',
-    `return __until(() => !document.querySelector('.msg.open [data-more]') && document.querySelectorAll('.msg.open .people .inv-row')[1].querySelector('.inv-a').querySelectorAll('.who').length === 90).then(() => { if (__S.composer) throw new Error('Enter wrote a reply'); const ws = [...document.querySelectorAll('.msg.open .people .inv-row')[1].querySelector('.inv-a').querySelectorAll('.who')], split = ws.filter((w) => w.getClientRects().length !== 1).map((w) => w.textContent), lone = ws.slice(1).filter((w, k) => { const r = document.createRange(); r.selectNode(w.previousSibling); return Math.abs(r.getClientRects()[0].top - ws[k].getBoundingClientRect().top) > 8; }).map((w) => w.textContent); if (split.length || lone.length) throw new Error('split: ' + split + '; comma alone before: ' + lone); if (!document.querySelectorAll('.msg.open .people .inv-row')[1].querySelector('.inv-a').textContent.includes('Aino Korhonen, Aino Nieminen') || !document.querySelectorAll('.msg.open .people .inv-row')[1].querySelector('.inv-a').textContent.includes(', You, ')) throw new Error('to: ' + document.querySelectorAll('.msg.open .people .inv-row')[1].querySelector('.inv-a').textContent.slice(0, 80)); })`,
+    'people more',
+    `document.querySelector('.msg.open [data-more="to"]').click(); return __until(() => !document.querySelector('.msg.open [data-more]') && document.querySelectorAll('.msg.open .people .inv-row')[1].querySelector('.inv-a').querySelectorAll('.who').length === 90).then(() => { if (__S.composer) throw new Error('the click wrote a reply'); const ws = [...document.querySelectorAll('.msg.open .people .inv-row')[1].querySelector('.inv-a').querySelectorAll('.who')], split = ws.filter((w) => w.getClientRects().length !== 1).map((w) => w.textContent), lone = ws.slice(1).filter((w, k) => { const r = document.createRange(); r.selectNode(w.previousSibling); return Math.abs(r.getClientRects()[0].top - ws[k].getBoundingClientRect().top) > 8; }).map((w) => w.textContent); if (split.length || lone.length) throw new Error('split: ' + split + '; comma alone before: ' + lone); if (!document.querySelectorAll('.msg.open .people .inv-row')[1].querySelector('.inv-a').textContent.includes('Aino Korhonen, Aino Nieminen') || !document.querySelectorAll('.msg.open .people .inv-row')[1].querySelector('.inv-a').textContent.includes(', You, ')) throw new Error('to: ' + document.querySelectorAll('.msg.open .people .inv-row')[1].querySelector('.inv-a').textContent.slice(0, 80)); })`,
   ],
   // the fold isn't kept: the mail opened again folds its to row
   [
@@ -5069,6 +5060,31 @@ const STEPS: [string, string, string?, number?][] = [
     `document.activeElement?.blur(); __key('Escape'); __key('g'); __key('t'); return __until(() => __S.view === 'sent' && !__S.loading && __S.threads.findIndex((t) => t.subject === 'Re: Poster layout' && t.snippet.startsWith('Here is the first poster draft.')) >= 0 && !!document.querySelector('.row'), 3000).then(() => { const i = __S.threads.findIndex((t) => t.subject === 'Re: Poster layout' && t.snippet.startsWith('Here is the first poster draft.')); document.querySelector('.row[data-i="' + i + '"]').click(); return __until(() => [...document.querySelectorAll('.msg.open .people .inv-row')].length === 3, 3000); }).then(() => { const rows = [...document.querySelectorAll('.msg.open .people .inv-row')], q = rows.map((r) => r.querySelector('.inv-q').textContent + ' ' + r.querySelector('.inv-a').textContent).join(' | '); if (q !== 'from Youyou@example.edu | to Omar Haddad | bcc Maya Lindqvist') throw new Error('rows: ' + q); if (document.querySelector('.msg.open .msg-h .nm').textContent !== 'Me') throw new Error('header: not Me'); })`,
   ],
   ['people back', `document.activeElement?.blur(); __key('Escape'); __key('g'); __key('i')`, '.row', 500],
+  // Enter after a click on rsvp yes and a key is still reply all: the button the mouse left focused (which a key
+  // makes :focus-visible) doesn't take it, so no second answer goes to the organizer
+  [
+    'rsvp enter open',
+    `[...document.querySelectorAll('.row')].find((r) => r.textContent.includes('Invitation: Research seminar')).click()`,
+    '.msg.open [data-rsvp$=":yes"]',
+    1000,
+  ],
+  [
+    'rsvp enter click',
+    `window.__rsv = __demo.rsvp; window.__rsn = 0; __demo.rsvp = async (...a) => { __rsn++; return __rsv.apply(__demo, a); }; const b = document.querySelector('.msg.open [data-rsvp$=":yes"]'); b.click(); b.focus(); return __until(() => __rsn === 1, 2000)`,
+  ],
+  ['rsvp enter key', 'real:F2', undefined, 50],
+  [
+    'rsvp enter focus',
+    `const b = document.activeElement; if (!b?.matches('[data-rsvp$=":yes"]:focus-visible')) throw new Error('focus on ' + b?.outerHTML.slice(0, 60))`,
+    undefined,
+    0,
+  ],
+  ['rsvp enter key 2', 'real:Enter', undefined, 100],
+  [
+    'rsvp enter',
+    `return __until(() => __S.composer || __rsn > 1, 2000).then(() => { if (__rsn !== 1) throw new Error('Enter sent rsvp ' + __rsn + ' times'); if (!__S.composer) throw new Error('no reply all'); }).finally(() => { __demo.rsvp = __rsv; })`,
+  ],
+  ['rsvp enter back', `document.activeElement?.blur(); __key('Escape'); __key('Escape')`, '.row', 500],
   // AK20: the picker offers no mail the event has already, under another id: a Message-ID in common
   [
     'mids list',
@@ -5428,7 +5444,7 @@ async function run() {
       js === 'location.reload()' ? new Promise<void>((r) => w.webContents.once('did-finish-load', () => r())) : null;
     try {
       if (js.startsWith('real:')) {
-        // keys as a person types them (real:Tab,Enter): a Tab moves the focus, an Enter on a button clicks it
+        // keys as a person types them (real:F2,Enter): the page's focus rules see them, as :focus-visible
         w.focusOnWebView(); // a page with no focus moves none
         for (const keyCode of js.slice(5).split(',')) {
           for (const type of (keyCode === 'Enter' ? ['keyDown', 'char', 'keyUp'] : ['keyDown', 'keyUp']) as (
