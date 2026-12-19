@@ -5762,6 +5762,13 @@ const STEPS: [string, string, string?, number?][] = [
     undefined,
     0,
   ],
+  // another app's text in the open note lets go of the link Tab picked: Enter then never follows another link
+  [
+    'notes view outside drops pick',
+    `__notes.outside.put('Pk.md', 'go [[Welcome]] or [[Later]].\\n'); return __until(() => document.querySelector('[data-note="Pk.md"]')).then((r) => { r.click(); return __until(() => __S.notes.open === 'Pk.md'); }).then(() => { __key('Tab'); __key('Tab'); return __until(() => document.querySelector('.nt-body .cm-wl-on')?.textContent === '[[Later]]'); }).then(() => { __notes.outside.put('Pk.md', 'go [[Later]].\\n'); return __until(() => __val('.nt-body .cm-content') === 'go [[Later]].\\n'); }).then(() => { if (__S.notes.pick !== -1 || document.querySelector('.nt-body .cm-wl-on')) throw new Error('pick ' + __S.notes.pick + ' kept: ' + document.querySelector('.nt-body .cm-wl-on')?.textContent); __click('[data-note="people/Maya.md"]'); })`,
+    undefined,
+    0,
+  ],
   // the quit with a save on its way and newer text typed: saved from the text that save leaves (the last steps here)
   [
     'notes view quit flying',

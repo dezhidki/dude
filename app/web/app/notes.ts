@@ -693,6 +693,7 @@ export function applyDiff(d: NotesDiff, outside: boolean) {
     nm.base = mine.text;
     nm.text = mine.text;
     nm.ed?.setText(mine.text);
+    n.pick = -1; // the link Tab picked may be another one in their text
   }
 }
 
