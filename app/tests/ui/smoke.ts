@@ -925,10 +925,11 @@ const STEPS: [string, string, string?, number?][] = [
     '.row',
     300,
   ],
-  // the sender's five newest mails from any folder (Priya: one in the inbox, six in Done), one search a sender
+  // the sender's five newest mails from any folder (Priya: one in the inbox, six in Done), one search a sender. Her
+  // inbox mail is never opened here: 'open fails' needs it not yet fetched
   [
     'sender mail',
-    `window.__asks = []; window.__srch = __B.search; __B.search = (q) => (__asks.push(q), __srch.call(__B, q)); [...document.querySelectorAll('.row')].find((r) => r.textContent.includes('Dataset access')).click(); return __until(() => __S.open?.subject === 'Dataset access' && ${PANE_SUBJ} === 'Bucket quota|GPU queue this week|Re: Dataset licence|Lab meeting notes|Annotation tool').catch(() => { throw new Error('pane: ' + ${PANE_SUBJ}); })`,
+    `window.__asks = []; window.__srch = __B.search; __B.search = (q) => (__asks.push(q), __srch.call(__B, q)); __key('g'); __key('e'); return __until(() => __S.view === 'done' && !__S.loading && [...document.querySelectorAll('.row')].find((r) => r.textContent.includes('Bucket quota'))).then((r) => { r.click(); return __until(() => __S.open?.subject === 'Bucket quota' && ${PANE_SUBJ} === 'Dataset access|GPU queue this week|Re: Dataset licence|Lab meeting notes|Annotation tool'); }).catch(() => { throw new Error('open ' + __S.open?.subject + ', pane: ' + ${PANE_SUBJ}); })`,
     undefined,
     0,
   ],
@@ -939,9 +940,9 @@ const STEPS: [string, string, string?, number?][] = [
   // each a button a screen reader names by its subject and date
   [
     'sender mail buttons',
-    `const b = document.querySelector('.contact [data-open]'); if (b.tagName !== 'BUTTON' || b.textContent !== 'Bucket quota ' + b.querySelector('.date').textContent) throw new Error(b.tagName + ' ' + b.textContent)`,
+    `const b = document.querySelector('.contact [data-open]'); if (b.tagName !== 'BUTTON' || b.textContent !== 'Dataset access ' + b.querySelector('.date').textContent) throw new Error(b.tagName + ' ' + b.textContent)`,
   ],
-  // a click opens it from Done; the keys stay the mail's, and the inbox one shows in its place, with no search again
+  // a click opens it; the keys stay the mail's, and the one left shows in its place, with no search again
   [
     'sender mail open',
     `window.__n = __asks.length; const it = [...document.querySelectorAll('.contact [data-open]')][2]; if (it.dispatchEvent(new MouseEvent('mousedown', { bubbles: true, cancelable: true }))) it.focus(); it.click(); return __until(() => __S.open?.subject === 'Re: Dataset licence' && __S.open.folder === 'done' && ${PANE_SUBJ} === 'Dataset access|Bucket quota|GPU queue this week|Lab meeting notes|Annotation tool').then(() => { if (document.activeElement?.closest('.pane')) throw new Error('focus in the pane'); if (__asks.length !== __n || __n > 1) throw new Error('asked ' + __asks); }).catch((e) => { throw new Error(e.message + ' / open ' + __S.open?.subject + ', pane: ' + ${PANE_SUBJ}); })`,
