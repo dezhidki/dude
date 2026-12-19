@@ -4,7 +4,7 @@
 // key live in main (desktop/ai.ts): the key goes there once and never comes back. ask() is the one way to a run.
 
 import { createEffect, createMemo, createStore } from 'solid-js';
-import { EFFORTS, effortOk } from '../../desktop/ipcargs.ts';
+import { EFFORTS, effortOk, OUT } from '../../desktop/ipcargs.ts';
 import type { AiEffort, AiKeyCheck, AiModel, AiProvider, AiReply, AiRequest, AiSetup, AiUsage } from '../api.ts';
 import { errText } from '../errors.ts';
 import { tip } from './commands.ts';
@@ -41,15 +41,30 @@ const setModel = (id: string) => {
   const p = provider();
   if (p) {
     setSetting('aiModels', { ...SET().aiModels, [p]: id });
+    keepThinks(aiState.models);
   }
 };
 
-/** the effort picked for the provider, if it takes it (OpenRouter never xhigh or max); none: its own, nothing sent */
-const effort = (): AiEffort | undefined => {
+/** kept with the settings: the picked OpenRouter model's /models entry lists no reasoning, so its runs send no effort,
+ * even before the list loads. A model the list lacks keeps what was kept */
+function keepThinks(list: AiModel[]) {
+  const m = provider() === 'openrouter' ? list.find((x) => x.id === chosen()) : undefined,
+    v = m && !m.thinks ? m.id : undefined;
+  if (m && SET().aiNoThink !== v) {
+    setSetting('aiNoThink', v);
+  }
+}
+
+/** the effort picked for the provider, if it takes it (OpenRouter never xhigh or max); none: its own */
+const picked = (): AiEffort | undefined => {
   const p = provider(),
     e = p && SET().aiEfforts?.[p];
   return p && effortOk(p, e) ? e : undefined;
 };
+/** an OpenRouter effort picked for a model that can't think: kept, never sent */
+const noThink = () => provider() === 'openrouter' && !!picked() && SET().aiNoThink === chosen();
+/** the effort a run sends; none: nothing sent */
+const effort = () => (noThink() ? undefined : picked());
 
 /** what main says of ai here, and the provider's models: when settings opens */
 export async function readAi() {
@@ -92,6 +107,7 @@ async function readModels() {
           }
         }),
       ); // flushed: the list below reads it
+      change(() => keepThinks(r?.models ?? []));
       if (r?.listError) {
         toast(`no model list: ${r.listError}`);
       }
@@ -275,7 +291,7 @@ export const MODEL: Src = {
 
 // The effort picker, the same dropdown with a few fixed rows: every row while the field shows the picked one, else those
 // starting with the text (h, x, ma), so letters and Enter or Tab pick one. 'default' sends none
-const effortShown = () => effort() ?? 'default';
+const effortShown = () => picked() ?? 'default';
 function effortSuggest(el: HTMLInputElement) {
   const p = provider(),
     q = el.value.trim().toLowerCase(),
@@ -307,11 +323,17 @@ export const EFFORT: Src = {
   tab: 'move-on',
 };
 
-/** an OpenRouter effort on a model its /models entry says takes none: runs fail (require_parameters) */
-const noThink = () => {
-  const m = aiState.models.find((x) => x.id === chosen());
-  return provider() === 'openrouter' && !!effort() && !!m && !m.thinks;
-};
+/** what is wrong with the effort here, from /models: the model can't think (none sent), or its top provider answers
+ * shorter than the effort's max_tokens (ipcargs.ts OUT), so OpenRouter finds no provider; '' with nothing */
+function effortBad(): string {
+  const m = aiState.models.find((x) => x.id === chosen()),
+    e = effort();
+  return noThink()
+    ? 'model no think. effort not sent.'
+    : provider() === 'openrouter' && e && m?.maxOut && m.maxOut < (OUT[e] ?? 0)
+      ? `model too short for ${e}. pick lower.`
+      : '';
+}
 
 const KEPT = {
   keyring: 'key kept in keyring.',
@@ -425,7 +447,7 @@ function EffortField(props: { value: string }) {
         aria-controls="sugg-aieffort"
         aria-expanded="false"
         aria-label="Effort"
-        aria-describedby="ai-effort-hint"
+        aria-describedby="ai-effort-hint ai-effort-bad"
         title="Pick Effort (Enter)"
         autocomplete="off"
         spellcheck="false"
@@ -526,7 +548,11 @@ export function AiSection() {
                 effort: how hard model thinks. more costs more.
               </p>
               <EffortField value={eff()} />
-              {noThink() ? <p class="hint bad">model no think. effort fails its runs. pick default.</p> : null}
+              {effortBad() ? (
+                <p class="hint bad" id="ai-effort-bad" role="status">
+                  {effortBad()}
+                </p>
+              ) : null}
               {p() === 'claude' || model() ? (
                 <div class="setrow">
                   <span class="hint">{aiState.busy ? 'ai thinking. Esc stops.' : ''}</span>

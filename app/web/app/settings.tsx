@@ -33,6 +33,8 @@ export interface Prefs {
   aiModels?: Partial<Record<AiProvider, string>>;
   /** the effort picked for each provider; none: its own */
   aiEfforts?: Partial<Record<AiProvider, AiEffort>>;
+  /** the OpenRouter model picked, when its /models entry lists no reasoning: its runs send no effort */
+  aiNoThink?: string;
 }
 
 export const SET = (): Prefs => ({ signature: '', undoSeconds: 3, ...LS.get<Partial<Prefs>>('settings', {}) });
