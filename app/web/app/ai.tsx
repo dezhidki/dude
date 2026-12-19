@@ -189,7 +189,7 @@ export async function testAi() {
 // none), else those with the text in their id or name, the first picked. OpenRouter takes only a listed model; Claude
 // Code its own default (''), a listed one, or any other name it knows.
 /** dollars: cents, or two digits that show below 10 cents */
-const usd = (n: number) => `$${n > 0 && n < 0.1 ? +n.toPrecision(2) : n.toFixed(2)}`;
+const usd = (n: number) => `$${n >= 1e-6 && n < 0.1 ? +n.toPrecision(2) : n.toFixed(2)}`; // float dust is $0.00, not 1e-11
 const price = (m: AiModel) => (m.price ? `${usd(m.price.input)} in, ${usd(m.price.output)} out` : '');
 const DEFAULT: AiModel = { id: '', name: 'default (claude code picks)' };
 const rows = () => (provider() === 'claude' ? [DEFAULT, ...aiState.models] : aiState.models);
@@ -200,6 +200,9 @@ const typedId = (el: HTMLInputElement) => {
   const v = el.value.trim();
   return provider() === 'claude' && v === DEFAULT.name ? '' : v;
 };
+
+/** a model name main takes (ai.ts: no space, no leading -, up to 120 long) */
+const NAME = /^(?!-)\S{1,120}$/;
 
 /** typed: from typing, which filters even by a name Claude Code took as typed */
 function modelSuggest(el: HTMLInputElement, typed = false) {
@@ -228,7 +231,7 @@ export function openModels(el: HTMLInputElement) {
  * shows the stored model again */
 export function commitModel(el: HTMLInputElement) {
   const v = typedId(el);
-  if (v && provider() === 'claude' && !/\s/.test(v)) {
+  if (provider() === 'claude' && NAME.test(v)) {
     setModel(v);
   }
   el.value = shown();
@@ -244,7 +247,7 @@ export const MODEL: Src = {
     const v = typedId(el);
     const open = modelSuggest(el, true);
     setAi((s) => {
-      s.typed = !open && provider() === 'claude' && v && !/\s/.test(v) ? v : ''; // no row: Enter keeps it
+      s.typed = !open && v && (provider() === 'openrouter' || NAME.test(v)) ? v : ''; // no row: Enter keeps it, or says so
     });
   },
   took: (el) => {
@@ -337,7 +340,13 @@ function ModelField(props: { value: string }) {
         spellcheck={false}
         placeholder="pick model. type to search."
         value={props.value}
-        onClick={on((e: MouseEvent) => openModels(e.currentTarget as HTMLInputElement))}
+        onClick={on((e: MouseEvent) => {
+          const el = e.currentTarget as HTMLInputElement;
+          if (el.value === shown()) {
+            el.select(); // the stored model shows: typing replaces it
+          }
+          openModels(el);
+        })}
       />
       <span class="aimodel-v" aria-hidden="true">
         <ic.down />
@@ -416,7 +425,9 @@ export function AiSection() {
           {step2() ? (
             <>
               <ModelField value={value()} />
-              {aiState.typed ? <p class="hint">Enter keeps a model not listed.</p> : null}
+              {aiState.typed ? (
+                <p class="hint">{provider() === 'claude' ? 'Enter keeps a model not listed.' : 'not listed. pick a row.'}</p>
+              ) : null}
               {money() ? <p class="hint">{money()}</p> : null}
               {p() === 'claude' || model() ? (
                 <div class="setrow">
