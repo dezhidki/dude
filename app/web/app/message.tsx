@@ -247,7 +247,9 @@ function OpenMsg(props: { i: number; focus: boolean }) {
         <div class="inv-row">
           <span class="inv-q">from</span>
           <span class="inv-a">
-            <span class="who">{nameOf(m().from)}</span>
+            <span class="who" title={whole(m().from)}>
+              {nameOf(m().from)}
+            </span>
             {/* the real address beside the name, whole: a name can say anything. Not twice: a name that is it */}
             {addrBeside(m().from) ? <span class="addr">{m().from?.address}</span> : null}
           </span>
@@ -351,6 +353,9 @@ function OpenMsg(props: { i: number; focus: boolean }) {
   );
 }
 
+/** a name cut short in a row, whole on hover, with its address */
+const whole = (p: Person | null | undefined) => (addrBeside(p) ? `${nameOf(p)} <${p?.address}>` : p?.address);
+
 /** a To, Cc or Bcc row under a mail's header: each name, its address on hover. Past 2 lines it folds, ending in
  * `+N more.`, which shows them all; the fold is the message's while it's open, not kept */
 function People(props: { q: string; ppl: Person[] | undefined }) {
@@ -403,7 +408,7 @@ function People(props: { q: string; ppl: Person[] | undefined }) {
               {(p, k) => (
                 <>
                   {k() ? ', ' : ''}
-                  <span class="who" title={p.address}>
+                  <span class="who" title={whole(p)}>
                     {nameOf(p)}
                   </span>
                 </>

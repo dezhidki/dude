@@ -646,10 +646,15 @@ textarea {
 .people .ppl {
   flex: 1;
 }
-/* a name never splits across lines; one longer than the row wraps in itself */
-.people .ppl .who {
+/* a name keeps to one line, cut short (all of it on hover), so no name can push the address or the fold out of
+   sight, however long or padded */
+.people .who {
   display: inline-block;
   max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  vertical-align: bottom;
 }
 /* a text button: a 24px target in a 20px line, its focus ring clear of the name before it */
 .people .more {
