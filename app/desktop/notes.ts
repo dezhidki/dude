@@ -89,7 +89,8 @@ function inside(rel: unknown, kind: 'note' | 'dir' | 'trash'): string {
 const lf = (text: string) => text.replace(/\r\n?/g, '\n');
 
 /** text from the window (\n line ends) with the line ends of the file it replaces: each line the file had keeps its
- * own, a new line takes the file's most common (\r\n from Windows, \n, an old Mac's \r) */
+ * own, a new line takes the file's most common (\r\n from Windows, \n, an old Mac's \r). Never one that reads back
+ * otherwise */
 function ends(text: string, cur: string | undefined): string {
   if (!cur?.includes('\r')) {
     return text;
@@ -104,8 +105,10 @@ function ends(text: string, cur: string | undefined): string {
     count.set(p[i], (count.get(p[i]) ?? 0) + 1);
   }
   const most = [...count].sort((a, b) => b[1] - a[1])[0][0],
-    lines = text.split('\n');
-  return lines.map((l, i) => (i < lines.length - 1 ? l + (had.get(l) ?? most) : l)).join('');
+    lines = text.split('\n'),
+    out = lines.map((l, i) => (i < lines.length - 1 ? l + (had.get(l) ?? most) : l)).join('');
+  // a \r line before a \n one reads back as one line end: then every line takes the most common
+  return lf(out) === text ? out : text.replace(/\n/g, most);
 }
 
 // a BOM stays in the text, so it is written back as it was

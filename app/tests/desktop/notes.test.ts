@@ -273,6 +273,11 @@ notes.write('mix.md', 'one\ntwo\nthree\nfour\n', 'one\ntwo\nthree\n');
 assert.strictEqual(fs.readFileSync(path.join(crlf, 'mix.md'), 'utf8'), 'one\r\ntwo\nthree\r\nfour\r\n');
 notes.write('mac.md', 'a\nb\nc', 'a\nb\n');
 assert.strictEqual(fs.readFileSync(path.join(crlf, 'mac.md'), 'utf8'), 'a\rb\rc');
+// an old Mac's \r line before a \n one never merges two line ends: the text saved reads back as the window has it
+fs.writeFileSync(path.join(crlf, 'cr-lf.md'), 'x\ry\n\nz');
+notes.rescan();
+notes.write('cr-lf.md', 'x\n\nz', 'x\ny\n\nz');
+assert.strictEqual(fs.readFileSync(path.join(crlf, 'cr-lf.md'), 'utf8').replace(/\r\n?/g, '\n'), 'x\n\nz');
 fs.writeFileSync(path.join(crlf, 'huge.md'), Buffer.alloc(6 * 1048576, 'x'));
 notes.rescan();
 assert.deepStrictEqual(notes.trash('huge.md'), { files: [{ path: '.trash/huge.md', text: null }], gone: ['huge.md'] });
