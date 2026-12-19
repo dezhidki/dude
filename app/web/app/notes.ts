@@ -78,11 +78,12 @@ export const NOTE_SAYS: Record<string, string> = {
   EROFS: 'disk read only.',
   ENAMETOOLONG: 'name too long.',
 };
+/** a failure's code from the folder: main's (BAD_PATH…), or the disk's (ENOSPC) */
+const noteCode = (e: unknown) => errText(e).replace(/^Error invoking remote method 'notes': (Error: )?/, '');
 /** a failure's word from the folder, said */
-export const noteErr = (e: unknown) => {
-  const t = errText(e).replace(/^Error invoking remote method 'notes': (Error: )?/, '');
-  return NOTE_SAYS[t] ?? t;
-};
+export const noteErr = (e: unknown) => NOTE_SAYS[noteCode(e)] ?? noteCode(e);
+/** the failures a save never gets past, however often tried */
+const FINAL = /^(READ_ONLY|NOT_UTF8|TOO_BIG|BAD_PATH|ENAMETOOLONG)$/;
 
 /** the notes in the open folder, by path (none: no folder yet) */
 export const paths = () => Object.keys(S.notes?.files ?? {});
@@ -434,8 +435,29 @@ function pump() {
     }
   };
   const failed = (e: unknown) => {
-    const n = S.notes;
-    if (noteErr(e) !== 'gone elsewhere.') {
+    const n = S.notes,
+      code = noteCode(e),
+      open = n?.open === path && !n.gone;
+    if (code === 'TOO_BIG' && open) {
+      // it saves once cut down: the next typing tries again, and leaving or the quit keeps it beside
+      nm.waiting.delete(path);
+      toast(`save fail: ${noteErr(e)}`, 7000);
+    } else if (n && FINAL.test(code)) {
+      // never saves here (read only, a bad name): its text kept beside at once; the open note shows the folder's again
+      const w = nm.waiting.get(path);
+      nm.waiting.delete(path);
+      if (code === 'READ_ONLY' || code === 'NOT_UTF8') {
+        n.locked[path] = code;
+      }
+      keepBeside(path, open ? nm.text : (w?.text ?? text));
+      if (open) {
+        n.dirty = false;
+        stopEdit();
+        nm.text = nm.base ?? '';
+        nm.ed?.setText(nm.text);
+      }
+      toast(`save fail: ${noteErr(e).replace(/\.$/, '')}. text kept beside.`, 7000);
+    } else if (code !== 'GONE') {
       // held, never dropped: the saves go again in a moment (a newer text of it waiting already has this one's base)
       if (!nm.waiting.has(path)) {
         nm.waiting.set(path, { text, base });
@@ -577,6 +599,9 @@ export function applyDiff(d: NotesDiff, outside: boolean) {
   }
   if (d.dirs) {
     n.dirs = d.dirs;
+  }
+  if (n.open && n.locked[n.open]) {
+    n.edit = false; // made read only while typed in: its text not saved (a save at once, below) goes beside
   }
   if (!outside || !n.open) {
     return;

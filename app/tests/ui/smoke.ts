@@ -5314,6 +5314,14 @@ const STEPS: [string, string, string?, number?][] = [
     undefined,
     0,
   ],
+  // the open note made read only by another app while typed in: editing ends, and its text not saved is kept beside at
+  // once, never retried
+  [
+    'notes view lock while edit',
+    `const toasts = () => [...document.querySelectorAll('#toast > div')].map((t) => t.textContent); __notes.outside.put('Lock2.md', 'mine.\\n'); return __until(() => document.querySelector('[data-note="Lock2.md"]')).then((r) => { r.click(); __key('Enter'); return __until(() => document.activeElement === document.querySelector('.nt-body .cm-content')); }).then(() => { __typeAt('.nt-body .cm-content', 'LOCK2'); __notes.outside.put('Lock2.md', 'mine.\\n', 'READ_ONLY'); return __until(() => !__S.notes.edit && Object.entries(__S.notes.files).some(([p, t]) => p.startsWith('Lock2 (kept)') && t?.endsWith('LOCK2')), 2000).catch(() => { throw new Error('edit ' + __S.notes.edit + ', toasts ' + toasts()); }); }).then(() => { if (toasts().includes('save fail: read only. trying again.')) throw new Error('retried: ' + toasts()); if (document.querySelector('.nt-said')?.textContent !== 'read only.') throw new Error('said ' + document.querySelector('.nt-said')?.textContent); __click('[data-note="people/Maya.md"]'); })`,
+    undefined,
+    0,
+  ],
   // the quit with a save on its way and newer text typed: saved from the text that save leaves (the last steps here)
   [
     'notes view quit flying',
