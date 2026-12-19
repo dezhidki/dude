@@ -14,8 +14,8 @@ import { leaveMail } from './calendar.ts';
 import { change, DESKTOP, LS, M, type NotesState, S, toast } from './core.ts';
 import { closeSugg } from './people.ts';
 
-/** the folder's calls: main's, or the demo's */
-export const N: Notes = window.notes ?? DemoNotes;
+/** the folder's calls: main's, or the demo's in memory (notesFor: the desktop's demo too, never the user's folder) */
+export let N: Notes = window.notes ?? DemoNotes;
 
 /** what the notes screen keeps beside the store: the open note's text and base, its editor, and the saves */
 export const nm = {
@@ -299,6 +299,12 @@ export function goNotes() {
 /** another folder: the open note's text not saved goes first, synchronously, so none lands in the new one. The
  * folder has that text now: a save from it next (the dialog closed with none) starts from it */
 function switchTo(call: () => Promise<NotesFolder | null>) {
+  leaveFolder();
+  void take(call());
+}
+
+/** the folder left: its text not saved saved now, and no answer from it heard after */
+function leaveFolder() {
   const n = S.notes;
   for (const [path, text] of notesAtQuit()) {
     if (n) {
@@ -315,7 +321,18 @@ function switchTo(call: () => Promise<NotesFolder | null>) {
     n.gone = false;
     n.failed = null;
   }
-  void take(call());
+}
+
+/** the demo started or left (the desktop's): the notes are the demo's in memory, or main's again. The folder before is
+ * left as a switch leaves it, and the next 4 reads the other */
+export function notesFor(demo: boolean) {
+  const to = demo ? DemoNotes : (window.notes ?? DemoNotes);
+  if (to !== N) {
+    leaveFolder();
+    N = to;
+    S.notes = undefined;
+    nm.ready = null;
+  }
 }
 /** ~/Notes, made if missing (the first 4's offer) */
 export const useHomeNotes = () => switchTo(() => N.useHome());
@@ -748,8 +765,10 @@ export function notesAtQuit(): Map<string, string> {
   }
   return saved;
 }
-// another app's changes, as main sees them
-N.onChange((d) => change(() => applyDiff(d, true)));
+// another app's changes, as main sees them (the demo's: the smoke's); heard only from the notes in use
+for (const x of new Set([N, DemoNotes])) {
+  x.onChange((d) => x === N && change(() => applyDiff(d, true)));
+}
 
 if (!DESKTOP) {
   Object.assign(window, { __notes: N }); // the smoke plays another app with it (demo.ts DemoNotes.outside)

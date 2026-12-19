@@ -73,7 +73,7 @@ import { lockKey } from './keys.tsx';
 import { closeLayer, openCmd, openFile, palettePick, paletteRows, runCmd } from './layer.tsx';
 import { closeMenu, menuItems, openMenu, runMenu } from './menu.tsx';
 import { NOTES_KEYS, noteChord, notesKey } from './notekeys.ts';
-import { goNotes } from './notes.ts';
+import { goNotes, notesFor } from './notes.ts';
 import { openPalette } from './palette.ts';
 import { PANE, paneItems } from './pane.tsx';
 import { closeSugg, PEOPLE, srcOf, takeSugg } from './people.ts';
@@ -110,6 +110,7 @@ async function signIn(provider: Exclude<Provider, 'demo'>) {
     change(() => {
       S.account = acc;
       S.screen = 'list';
+      notesFor(false); // main's notes again, after a demo (Leave Demo goes to the sign-in)
       void load('inbox');
       void keptBack();
       stampRefs();
@@ -159,6 +160,7 @@ const ACTIONS = {
     change(() => {
       S.account = acc;
       S.screen = 'list';
+      notesFor(true); // the desktop's demo too: never the user's notes folder
       void load('inbox');
       void keptBack();
     });
