@@ -72,24 +72,8 @@ import { goto, openFolderPick } from './folders.ts';
 import { lockKey } from './keys.tsx';
 import { closeLayer, openCmd, openFile, palettePick, paletteRows, runCmd } from './layer.tsx';
 import { closeMenu, menuItems, openMenu, runMenu } from './menu.tsx';
-import {
-  askTitle,
-  foldHere,
-  followAtCaret,
-  followPick,
-  history,
-  jumpNote,
-  openHit,
-  scrollNote,
-  searchNotes,
-  stepHit,
-  stepLink,
-  stepNote,
-  takeTitle,
-  tickLine,
-  trashNote,
-} from './noteacts.ts';
-import { goNotes, startEdit, stopEdit } from './notes.ts';
+import { NOTES_KEYS, noteChord, notesKey } from './notekeys.ts';
+import { goNotes } from './notes.ts';
 import { openPalette } from './palette.ts';
 import { PANE, paneItems } from './pane.tsx';
 import { closeSugg, PEOPLE, srcOf, takeSugg } from './people.ts';
@@ -300,7 +284,7 @@ function onInput(e: Event) {
 }
 document.addEventListener('input', (e) => change(() => onInput(e)));
 
-const typing = (el: HTMLElement | null) =>
+export const typing = (el: HTMLElement | null) =>
   el && (el.tagName === 'INPUT' || el.tagName === 'TEXTAREA' || el.isContentEditable);
 /** the rail's keys, for the screens whose own keys take every other: 1 2 3 go to the mail, the week, the board */
 const railKey = (k: string) =>
@@ -320,7 +304,7 @@ function stepFocus(from: HTMLElement, dir: 1 | -1) {
 }
 
 /** a key press as each mode's handler reads it */
-interface Key {
+export interface Key {
   e: KeyboardEvent;
   k: string;
   mod: boolean;
@@ -328,7 +312,7 @@ interface Key {
 }
 /** a key's action in a mode's table; one that returns false didn't take it: the key is the browser's (a focused
  * button's own Enter) */
-type KeyFn = (x: Key) => unknown;
+export type KeyFn = (x: Key) => unknown;
 
 // suggestions under a field: ↓ ↑ pick, Tab and Enter take, Esc closes; any other key is the field's
 function suggKey({ e, k, mod, tgt }: Key): boolean {
@@ -497,143 +481,6 @@ function layerKey({ e, k }: Key): boolean {
       runCmd(items[at]);
     }
   }
-  return true;
-}
-
-/** a button the keyboard reached let go (a note's row stays: J and K take it along), so Enter is the note's again */
-const letGo = (tgt: HTMLElement) => {
-  if (tgt.tagName === 'BUTTON' && !tgt.dataset.note) {
-    tgt.blur();
-  }
-};
-
-/** the notes screen's keys, reading (notes.ts, noteacts.ts) */
-const NOTES_KEYS: Record<string, KeyFn> = {
-  j: ({ tgt }) => {
-    letGo(tgt);
-    stepNote(1);
-  },
-  k: ({ tgt }) => {
-    letGo(tgt);
-    stepNote(-1);
-  },
-  ArrowDown: () => scrollNote(1),
-  ArrowUp: () => scrollNote(-1),
-  ArrowLeft: () => foldHere(true),
-  ArrowRight: () => foldHere(false),
-  // a link picked with Tab is followed (over a button focused); the open note's row edits, another's opens (its own
-  // Enter, as a folder's folds); any other button is pressed once and let go, so the next Enter edits (never a trash of
-  // the note opening next)
-  Enter: ({ tgt }) => {
-    if ((S.notes?.pick ?? -1) >= 0) {
-      return followPick();
-    }
-    if (tgt.tagName !== 'BUTTON' || tgt.dataset.note === S.notes?.open) {
-      return startEdit();
-    }
-    if (tgt.dataset.note || tgt.dataset.dir) {
-      return false;
-    }
-    tgt.click();
-    tgt.blur();
-  },
-  // the note's links, then the browser's Tab (the buttons, the list's notes); from a button it's the browser's
-  Tab: ({ e, tgt }) => tgt.tagName !== 'BUTTON' && stepLink(e.shiftKey ? -1 : 1),
-  Escape: ({ tgt }) => {
-    tgt.blur(); // a button or row the keyboard reached let go
-    if (S.notes) {
-      S.notes.pick = -1; // never out of the notes: Esc after editing is pressed twice often
-    }
-  },
-  c: () => askTitle('new'),
-  '/': searchNotes,
-  v: () => {
-    if (S.notes?.open) {
-      openCmd('notefolder');
-    }
-  },
-  F2: () => askTitle('rename'),
-  '#': () => void trashNote(),
-  z: () => void undo(),
-  1: goMail,
-  2: goCal,
-  3: goBoard,
-  '?': () => void command('keyboard-shortcuts').run(),
-};
-
-/** the search's field over the notes: ↓ ↑ (Tab) pick a hit, Enter opens it, Esc goes back to the list */
-const NOTES_FIND: Record<string, KeyFn> = {
-  ArrowDown: () => stepHit(1),
-  ArrowUp: () => stepHit(-1),
-  Tab: ({ e }) => stepHit(e.shiftKey ? -1 : 1),
-  Enter: () => openHit(),
-  Escape: ({ tgt }) => {
-    tgt.blur();
-    if (S.notes) {
-      S.notes.find = null;
-    }
-  },
-};
-
-/** the title asked in place: Enter takes it, Esc lets it go */
-const NOTES_ASK: Record<string, KeyFn> = {
-  Enter: takeTitle,
-  Escape: () => {
-    if (S.notes) {
-      S.notes.ask = null;
-    }
-  },
-};
-
-// the notes screen: its keys while reading; while editing, Esc, Mod Enter, Alt Enter and the writing box's own. Above
-// the todo form's, which would take Esc from the note's box (a contenteditable, not an input)
-function notesKey(x: Key): boolean {
-  const { e, k, mod, tgt } = x;
-  if (S.screen !== 'notes' || tgt.closest?.('.pane')) {
-    return false;
-  }
-  if (tgt.closest?.('.nt-body')) {
-    if (k === 'Escape') {
-      stopEdit();
-    } else if (k === 'Enter' && mod) {
-      tickLine();
-    } else if (k === 'Enter' && e.altKey) {
-      followAtCaret();
-    } else if (k !== 'Tab' || e.defaultPrevented) {
-      return true; // the box's (Tab on a line that isn't a list's: nothing, the caret stays)
-    }
-    e.preventDefault();
-    return true;
-  }
-  const field = tgt.dataset?.n === 'find' ? NOTES_FIND : tgt.dataset?.n === 'ask' ? NOTES_ASK : null;
-  if (field || typing(tgt)) {
-    const fn = !mod && !e.altKey ? field?.[k] : undefined;
-    if (fn) {
-      e.preventDefault();
-      fn(x);
-      return true;
-    }
-    return false; // typed into it
-  }
-  if (e.altKey && (k === 'ArrowLeft' || k === 'ArrowRight')) {
-    e.preventDefault();
-    history(k === 'ArrowLeft' ? -1 : 1);
-    return true;
-  }
-  const fn = mod || e.altKey ? undefined : NOTES_KEYS[k];
-  if (fn && fn(x) !== false) {
-    e.preventDefault();
-  }
-  return true;
-}
-
-// Mod O, from any screen: a note by name
-function noteChord({ e, k, mod }: Key): boolean {
-  if (!(mod && !e.shiftKey && !e.altKey && k.toLowerCase() === 'o') || S.eventForm || S.todoForm) {
-    return false; // an open event or todo would go with the screen
-  }
-  e.preventDefault();
-  void jumpNote();
   return true;
 }
 
