@@ -5343,6 +5343,13 @@ const STEPS: [string, string, string?, number?][] = [
     undefined,
     0,
   ],
+  // a note whose file starts with a BOM before its own `# Title` shows the title once too
+  [
+    'notes view bom heading',
+    `const shown = () => { const h = document.querySelector('.nt-h h1'); return h && getComputedStyle(h).position !== 'absolute'; }; __notes.outside.put('Bom.md', '\\uFEFF# Bom\\nx\\n'); return __until(() => document.querySelector('[data-note="Bom.md"]')).then((r) => { r.click(); return __until(() => __S.notes.open === 'Bom.md' && document.querySelector('.nt-h h1')?.textContent === 'Bom' && !shown()).catch(() => { throw new Error('title shown twice'); }); }).then(() => __click('[data-note="people/Maya.md"]'))`,
+    undefined,
+    0,
+  ],
   // the quit with a save on its way and newer text typed: saved from the text that save leaves (the last steps here)
   [
     'notes view quit flying',

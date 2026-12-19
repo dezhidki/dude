@@ -212,10 +212,11 @@ function said(): string {
   return n.dirty || n.files[n.open] === null ? '' : 'saved.';
 }
 
-/** the note at p starts with its own title as a heading (`# Title`): the header's title would say it twice */
+/** the note at p starts with its own title as a heading (`# Title`, a BOM before it or not): the header's title would
+ * say it twice */
 function headed(p: string | null): boolean {
   const t = p ? S.notes?.files[p] : null,
-    m = t ? /^# +(.+?)[ #]*$/.exec(t.split('\n', 1)[0]) : null;
+    m = t ? /^\uFEFF?# +(.+?)[ #]*$/.exec(t.split('\n', 1)[0]) : null;
   return !!p && m?.[1].toLowerCase() === titleOf(p).toLowerCase();
 }
 
