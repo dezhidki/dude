@@ -1041,10 +1041,10 @@ const STEPS: [string, string, string?, number?][] = [
     undefined,
     0,
   ],
-  // J held through mail from three senders asks once, for the one it rests on
+  // J held through mail from three senders asks once, for the one it rests on (Priya again: she was left on the way)
   [
     'sender rest',
-    `document.activeElement?.blur(); __key('Escape'); __key('g'); __key('i'); return __until(() => __S.view === 'inbox' && !__S.loading).then(() => { __key('g'); __key('e'); return __until(() => __S.view === 'done' && !__S.loading && __S.sel === 0 && __S.threads.some((t) => t.subject === 'Annotation tool')); }).then(() => new Promise((r) => setTimeout(r, 400))).then(() => { window.__asks = []; window.__srch = __demo.search; __B.search = (q) => (__asks.push(q), __srch.call(__B, q)); for (let i = 0; i < 4; i++) __key('j'); return new Promise((r) => setTimeout(r, 400)); }).then(() => { __B.search = __srch; if (__asks.length > 1 || (__asks.length && !__asks[0].includes(__S.threads[__S.sel]?.from.address))) throw new Error('asked ' + __asks + ', on ' + __S.threads[__S.sel]?.from.address); __key('g'); __key('i'); })`,
+    `document.activeElement?.blur(); __key('Escape'); __key('g'); __key('i'); return __until(() => __S.view === 'inbox' && !__S.loading).then(() => { __key('g'); __key('e'); return __until(() => __S.view === 'done' && !__S.loading && __S.sel === 0 && __S.threads.some((t) => t.subject === 'Annotation tool')); }).then(() => new Promise((r) => setTimeout(r, 400))).then(() => { window.__asks = []; window.__srch = __demo.search; __B.search = (q) => (__asks.push(q), __srch.call(__B, q)); for (let i = 0; i < 4; i++) __key('j'); return new Promise((r) => setTimeout(r, 400)); }).then(() => { __B.search = __srch; const a = __S.threads[__S.sel]?.from.address; if (__asks.join() !== 'from:' + a) throw new Error('asked ' + __asks + ', on ' + a); __key('g'); __key('i'); })`,
     '.row',
     400,
   ],
