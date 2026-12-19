@@ -936,6 +936,11 @@ const STEPS: [string, string, string?, number?][] = [
     'sender mail dates',
     `const d = [...document.querySelectorAll('.contact [data-open] .date')].map((x) => x.textContent); if (d.length !== 5 || d.some((x) => !/^\\d{1,2} [A-Z][a-z]{2}( \\d{4})?$/.test(x))) throw new Error('dates: ' + d)`,
   ],
+  // each a button a screen reader names by its subject and date
+  [
+    'sender mail buttons',
+    `const b = document.querySelector('.contact [data-open]'); if (b.tagName !== 'BUTTON' || b.textContent !== 'Bucket quota ' + b.querySelector('.date').textContent) throw new Error(b.tagName + ' ' + b.textContent)`,
+  ],
   // a click opens it from Done; the keys stay the mail's, and the inbox one shows in its place, with no search again
   [
     'sender mail open',
@@ -972,7 +977,7 @@ const STEPS: [string, string, string?, number?][] = [
   // free mail (gmail.com) and your own domain (example.edu): no domain line, and no palette row for it
   [
     'sender free mail',
-    `__B.search = __srch; document.activeElement?.blur(); __key('Escape'); __key('g'); __key('e'); return __until(() => __S.view === 'done' && !__S.loading && [...document.querySelectorAll('.row')].find((r) => r.textContent.includes('Board games'))).then((r) => { r.click(); return __until(() => __S.open?.from.address === 'sam.rivera@gmail.com' && document.querySelector('.contact [data-q="from"]')); }).then(() => { if (document.querySelector('.contact [data-q="domain"]')) throw new Error('gmail.com line'); __key('k', { ctrlKey: true }); __type('.cmd input', 'Mail From Sender'); return new Promise((r) => setTimeout(r, 50)); }).then(() => { const t = [...document.querySelectorAll('.cmd li .t')].map((x) => x.textContent); __key('Escape'); if (!t.includes('Mail From Sender') || t.includes('Mail From Sender Domain')) throw new Error('rows: ' + t); __key('Escape'); return __until(() => __S.screen === 'list' && [...document.querySelectorAll('.row')].find((r) => r.textContent.includes('Exercise set 4'))); }).then((r) => { r.click(); return __until(() => __S.open?.from.address === 'lena.virtanen@example.edu' && document.querySelector('.contact [data-q="from"]')); }).then(() => { if (document.querySelector('.contact [data-q="domain"]')) throw new Error('own domain line'); __key('Escape'); __key('g'); __key('i'); })`,
+    `__B.search = __srch; document.activeElement?.blur(); __key('Escape'); __key('g'); __key('e'); return __until(() => __S.view === 'done' && !__S.loading && [...document.querySelectorAll('.row')].find((r) => r.textContent.includes('Board games'))).then((r) => { r.click(); return __until(() => __S.open?.from.address === 'sam.rivera@gmail.com' && document.querySelector('.contact .none')?.textContent === 'no other mail from them.' && document.querySelector('.contact [data-q="from"]')); }).then(() => { if (document.querySelector('.contact [data-q="domain"]')) throw new Error('gmail.com line'); __key('k', { ctrlKey: true }); __type('.cmd input', 'Mail From Sender'); return new Promise((r) => setTimeout(r, 50)); }).then(() => { const t = [...document.querySelectorAll('.cmd li .t')].map((x) => x.textContent); __key('Escape'); if (!t.includes('Mail From Sender') || t.includes('Mail From Sender Domain')) throw new Error('rows: ' + t); __key('Escape'); return __until(() => __S.screen === 'list' && [...document.querySelectorAll('.row')].find((r) => r.textContent.includes('Exercise set 4'))); }).then((r) => { r.click(); return __until(() => __S.open?.from.address === 'lena.virtanen@example.edu' && document.querySelector('.contact [data-q="from"]')); }).then(() => { if (document.querySelector('.contact [data-q="domain"]')) throw new Error('own domain line'); __key('Escape'); __key('g'); __key('i'); })`,
     '.row',
     400,
   ],

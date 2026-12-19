@@ -138,18 +138,18 @@ function Contact() {
               <For each={rows()}>
                 {(x) => (
                   // a click opens it and leaves the keys with the mail (focus would keep them in the pane)
-                  <div
+                  <button
                     class="it"
                     data-open={x.id}
                     tabindex="-1"
                     onMouseDown={(e) => e.preventDefault()}
                     onClick={on(() => openThread(x))}
                   >
-                    <span class="subj">{x.subject || '(no subject)'}</span>
-                    <span class="date">{listDate(x.date)}</span>
-                  </div>
+                    <span class="subj">{x.subject || '(no subject)'}</span> <span class="date">{listDate(x.date)}</span>
+                  </button>
                 )}
               </For>
+              {found().has(key()) && !rows().length ? <div class="none">no other mail from them.</div> : null}
               {addr() ? (
                 <button
                   class="find"
