@@ -5,7 +5,7 @@ import type { Action } from '../api.ts';
 import { errText } from '../errors.ts';
 import { leaveCompose, meAddr, stashReply } from './compose.ts';
 import { B, type Conv, change, LS, M, type Mail1, minus, plus, root, S, toast, told, type Undo } from './core.ts';
-import { allSplits, current, load, readIndex, unRemind, visible } from './data.ts';
+import { allSplits, current, load, mailChanged, readIndex, unRemind, visible } from './data.ts';
 import { goto } from './folders.ts';
 import { searchSuggest } from './people.ts';
 import { closeThread, step, tidyDrafts, withLocalDraft } from './thread.ts';
@@ -140,6 +140,7 @@ export async function act(action: Action, list = targets(), quiet = false, folde
   try {
     const res = await Promise.all(list.map((t) => B.act(t, action, folder)));
     answered(res.map((r, i) => (r?.id ? r : list[i])));
+    change(mailChanged);
   } catch (e) {
     answered(null);
     M.undo = M.undo.filter((x) => x !== u);

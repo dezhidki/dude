@@ -1012,6 +1012,27 @@ const STEPS: [string, string, string?, number?][] = [
     '.row',
     400,
   ],
+  // an index still filling answers in part: the folder's own mail from them shows beside it, and never "no other mail"
+  [
+    'sender partial',
+    `window.__srch = __B.search; __B.search = (q) => (q.startsWith('from:') ? Promise.resolve({ threads: [], partial: true }) : __srch.call(__B, q)); __key('g'); __key('e'); return __until(() => __S.view === 'done' && !__S.loading && [...document.querySelectorAll('.row')].find((r) => r.textContent.includes('Bucket quota'))).then((r) => { r.click(); return __until(() => __S.open?.subject === 'Bucket quota' && ${PANE_SUBJ} === 'GPU queue this week|Re: Dataset licence|Lab meeting notes|Annotation tool|Welcome to the lab'); }).then(() => new Promise((r) => setTimeout(r, 300))).then(() => { __B.search = __srch; if (document.querySelector('.contact .none') || ${PANE_SUBJ} !== 'GPU queue this week|Re: Dataset licence|Lab meeting notes|Annotation tool|Welcome to the lab') throw new Error('pane: ' + document.querySelector('.contact')?.textContent); }).catch((e) => { __B.search = __srch; throw new Error(e.message + ' / pane: ' + ${PANE_SUBJ}); })`,
+    undefined,
+    0,
+  ],
+  // mail thrown away leaves the pane: it is asked again once the move is done (then put back in Done, as it was)
+  [
+    'sender moved',
+    `document.activeElement?.blur(); __key('Escape'); return __until(() => [...document.querySelectorAll('.row')].find((r) => r.textContent.includes('Annotation tool'))).then((r) => { r.click(); return __until(() => __S.open?.subject === 'Annotation tool' && __S.msgs.length); }).then(() => { window.__ann = __S.open.id; __press('trash'); return __until(() => __S.screen === 'list' && !__S.threads.some((t) => t.id === __ann)); }).then(() => { [...document.querySelectorAll('.row')].find((r) => r.textContent.includes('Bucket quota')).click(); return __until(() => __S.open?.subject === 'Bucket quota' && ${PANE_SUBJ} === 'Dataset access|GPU queue this week|Re: Dataset licence|Lab meeting notes|Welcome to the lab'); }).catch(() => { throw new Error('pane: ' + ${PANE_SUBJ}); }).finally(() => __B.act({ id: __ann }, 'done'))`,
+    undefined,
+    0,
+  ],
+  // J held through mail from three senders asks once, for the one it rests on
+  [
+    'sender rest',
+    `document.activeElement?.blur(); __key('Escape'); __key('g'); __key('i'); return __until(() => __S.view === 'inbox' && !__S.loading).then(() => { __key('g'); __key('e'); return __until(() => __S.view === 'done' && !__S.loading && __S.sel === 0 && __S.threads.some((t) => t.subject === 'Annotation tool')); }).then(() => new Promise((r) => setTimeout(r, 400))).then(() => { window.__asks = []; window.__srch = __B.search; __B.search = (q) => (__asks.push(q), __srch.call(__B, q)); for (let i = 0; i < 4; i++) __key('j'); return new Promise((r) => setTimeout(r, 400)); }).then(() => { __B.search = __srch; if (__asks.length > 1 || (__asks.length && !__asks[0].includes(__S.threads[__S.sel]?.from.address))) throw new Error('asked ' + __asks + ', on ' + __S.threads[__S.sel]?.from.address); __key('g'); __key('i'); })`,
+    '.row',
+    400,
+  ],
   ['contact pane done', `__key('0')`, '.cal-pane', 400],
   ['week', `__key('2')`, '.wk', 400],
   ['tips week', `__tips()`],

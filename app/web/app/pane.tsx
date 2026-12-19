@@ -6,8 +6,8 @@ import { searchFor } from './actions.ts';
 import { TodoPane } from './board.tsx';
 import { tip } from './commands.ts';
 import { meAddr } from './compose.ts';
-import { B, keyOf, listDate, nameOf, on, root, S } from './core.ts';
-import { current, readIndex } from './data.ts';
+import { B, change, keyOf, listDate, nameOf, on, root, S } from './core.ts';
+import { current, mailEra, readIndex } from './data.ts';
 import { press } from './events.ts';
 import { ic } from './icons.tsx';
 import { invOf } from './invites.ts';
@@ -97,38 +97,49 @@ function Contact() {
   const addr = createMemo(() => (t()?.from.address || '').toLowerCase());
   const plain = () => plainAddr(addr()); // anything else gets no search: it could read as other search words
   const domain = () => searchDomain(addr());
-  // The sender's newest mail in any folder: one search per sender while the pane is up, never one per redraw. Only
-  // the local index is asked (the demo is all local): the server's search would queue the mail you open behind it.
-  // Until it answers, or without the index, the folder's own mail from them.
+  // The sender's newest mail in any folder, asked of the local index alone (the demo is all local): the server's
+  // search would queue the mail you open behind it. Asked once the pane rests on a sender (J held through mail asks
+  // for none it passes by), again each time it comes back to them and each time the mail changes (a list loaded, a
+  // move done), so mail moved or thrown away never stays. The folder's own mail from them always joins in: all of it
+  // without the index, the part not in it yet while it fills. "none" waits for the index's whole answer.
   const canAsk = () => !B.indexStatus || !!S.index?.on;
-  const [found, setFound] = createSignal(new Map<string, Thread[]>());
-  const asked = new Set<string>();
-  const key = () => `${meAddr()}|${addr()}`;
+  const want = createMemo(() => (plain() ? `${meAddr()}|${addr()}` : ''));
+  const [found, setFound] = createSignal<{ k: string; threads: Thread[]; whole: boolean }>();
   onSettled(() => {
     if (B.indexStatus && S.index === undefined) {
       void readIndex();
     }
   });
   createEffect(
-    () => (canAsk() && plain() ? key() : ''),
-    (k) => {
-      if (!k || asked.has(k)) {
+    () => ({ k: want(), a: addr(), era: mailEra() }),
+    ({ k, a }) => {
+      if (!k) {
         return;
       }
-      asked.add(k);
-      void B.search(`from:${k.split('|')[1]}`)
-        .then((r) => setFound((m) => new Map(m).set(k, r.threads.slice(0, 6))))
-        .catch(() => {});
+      const rest = setTimeout(() => {
+        if (canAsk()) {
+          B.search(`from:${a}`)
+            .then((r) => change(() => setFound({ k, threads: r.threads, whole: !r.partial })))
+            .catch(() => {});
+        }
+      }, 150);
+      return () => clearTimeout(rest);
     },
   );
+  const answered = () => (found()?.k === want() ? found() : undefined);
   const rows = () => {
     if (!plain()) {
       return [];
     }
-    const o = t();
-    return (found().get(key()) ?? S.threads)
-      .filter((x) => (x.from.address || '').toLowerCase() === addr() && !(o && keyOf(x) === keyOf(o)))
-      .slice(0, 5);
+    const o = t(),
+      theirs = (answered()?.threads ?? [])
+        .concat(S.threads)
+        .filter((x) => (x.from.address || '').toLowerCase() === addr()),
+      byKey = new Map(theirs.map((x) => [keyOf(x), x])); // the folder's row over the index's: it is the newer copy
+    if (o) {
+      byKey.delete(keyOf(o));
+    }
+    return [...byKey.values()].sort((x, y) => y.date - x.date).slice(0, 5);
   };
   return (
     <aside class="pane contact-pane">
@@ -155,7 +166,7 @@ function Contact() {
                   </button>
                 )}
               </For>
-              {found().has(key()) && !rows().length ? <div class="none">no other mail from them.</div> : null}
+              {answered()?.whole && !rows().length ? <div class="none">no other mail from them.</div> : null}
               {plain() ? (
                 <button
                   class="find"

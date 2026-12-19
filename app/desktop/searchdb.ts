@@ -335,6 +335,8 @@ export class SearchDb {
       }
       if (!k) {
         words(neg, v, '', ['subject', ...names, 'short:recips', 'short:files']);
+      } else if (k === 'from' && /^[^@\s]+@[^@\s]+\.\w+$/.test(v)) {
+        add(neg, 'lower(from_addr) = ?', v.toLowerCase()); // a whole address: that sender, not john.smith@ for smith@
       } else if (k === 'from') {
         words(neg, v, 'sender', names);
       } else if (k === 'to' || k === 'cc' || k === 'bcc') {

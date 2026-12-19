@@ -1,11 +1,18 @@
 // ---------- data ----------
 
+import { createSignal } from 'solid-js';
 import type { Msg, Thread } from '../api.ts';
 import { errText } from '../errors.ts';
 import { matchQuery } from '../search.ts';
 import { meAddr, whenLabel } from './compose.ts';
 import { B, type Conv, change, keyOf, LS, M, now, S, type Split, toast } from './core.ts';
 import { scheduled } from './send.ts';
+
+// one more each time the mail may have changed under the screen (a list loaded, a move done): the side pane asks again
+const [mailEra, setMailEra] = createSignal(0);
+
+export { mailEra };
+export const mailChanged = () => setMailEra((n) => n + 1);
 
 export const snoozes = () => LS.get<Record<string, number>>('snooze', {});
 /** reminders at `until` for these conversations; null: their reminders go */
@@ -248,6 +255,7 @@ export async function load(view = S.view, keepSel = false) {
     } else {
       S.threads = view === 'inbox' ? autoClear(list) : list;
       S.loadError = false;
+      mailChanged();
     }
     if (S.view !== view) {
       return; // you moved on while it loaded
