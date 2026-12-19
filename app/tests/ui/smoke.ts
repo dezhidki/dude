@@ -2058,6 +2058,42 @@ const STEPS: [string, string, string?, number?][] = [
     `if (getComputedStyle(document.querySelector('.pane.board-side')).display === 'none') throw new Error('0 did not open the pane')`,
   ],
   ['board 1400 zero off', `__key('0')`, '.pane.board-side:not(.asked)', 300],
+  // the palette's Show or Hide Calendar (key 0) does what 0 does here: the board's pane, not the mail's day pane (FF3)
+  [
+    'board palette zero',
+    `window.__pane = [__S.pane, localStorage.getItem('dude:pane')]; __press('toggle-calendar')`,
+    '.pane.board-side.asked',
+    300,
+  ],
+  [
+    'board palette zero same',
+    `if (getComputedStyle(document.querySelector('.pane.board-side')).display === 'none' || __S.pane !== __pane[0] || localStorage.getItem('dude:pane') !== __pane[1]) throw new Error('pane ' + __S.pane + ', saved ' + localStorage.getItem('dude:pane'))`,
+  ],
+  ['board palette zero off', `__press('toggle-calendar')`, '.pane.board-side:not(.asked)', 300],
+  // 0 opens it in a narrow window too: beside the columns, which scroll; on a phone over them (FF2). The week's pane
+  // still steps aside there: only the board asked (FF6)
+  ['board 1100', 'resize:1100', '.tb-col', 400],
+  ['board 1100 zero', `__key('0')`, '.pane.board-side.asked', 300],
+  [
+    'board 1100 pane',
+    `const p = document.querySelector('.pane.board-side'), g = document.querySelector('.tb-cols'); if (getComputedStyle(p).display === 'none' || g.getBoundingClientRect().right > p.getBoundingClientRect().left + 1) throw new Error('0 did not open the pane beside the columns')`,
+  ],
+  ['board 1100 week', `__key('2')`, '.wk', 400],
+  [
+    'board 1100 week pane',
+    `const p = document.querySelector('.pane.cal-side'); if (p.matches('.asked') || getComputedStyle(p).display !== 'none') throw new Error('the week took the board pane')`,
+  ],
+  ['board 700', `__key('3')`, '.pane.board-side.asked', 400],
+  ['board 700 size', 'resize:700', '.tb-col', 400],
+  [
+    'board 700 pane',
+    `const p = getComputedStyle(document.querySelector('.pane.board-side')); if (p.display === 'none' || p.position !== 'fixed') throw new Error('pane ' + p.display + ' ' + p.position)`,
+  ],
+  ['board 700 zero off', `__key('0')`, '.pane.board-side:not(.asked)', 300],
+  [
+    'board 700 gone',
+    `if (getComputedStyle(document.querySelector('.pane.board-side')).display !== 'none') throw new Error('0 did not close the pane')`,
+  ],
   ['board 1600 whole', 'resize:1600', '.tb-col', 400],
   ['board 1600 whole check', '__boardFits(false)'],
   ['board 1800 whole', 'resize:1800', '.tb-col', 400],

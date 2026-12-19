@@ -92,7 +92,7 @@ Search words: `/` opens search. empty box lists your recent searches, then the c
 | `S` | open file: save to Downloads |
 | `Mod ,` | settings |
 | `G` then `I` `O` `S` `D` `T` `E` `H` `A` `!` `#` | Important, Other, Starred, Drafts, Sent, Done, Reminders, All Mail, Spam, Trash |
-| `0` | day calendar beside mail. On board: side pane. A narrow window hides it until `0`. |
+| `0` | day calendar beside mail. on board: its month. a narrow window hides it until `0`. |
 | `2` / `1` | week view / back to mail |
 | `B` | create event |
 | `-` / `+` | previous / next day (`=` works too). Week view and board: previous / next week, week view also `←` `→` |

@@ -1412,7 +1412,7 @@ textarea {
 }
 @media (max-width: 1200px) {
   .pane.contact-pane,
-  .pane.cal-side:not(.with-form) {
+  .pane.cal-side:not(.with-form, .asked) {
     display: none;
   }
   /* the day pane and the event form shrink before the list or the week they sit beside does; at 320px its head still

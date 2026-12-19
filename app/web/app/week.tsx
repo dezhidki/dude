@@ -396,7 +396,12 @@ export function CalSide() {
           <EvBtns />
         </aside>
       ) : (
-        <aside class={['pane cal-pane cal-side', { 'board-side': S.screen === 'board', asked: S.boardSide }]}>
+        <aside
+          class={[
+            'pane cal-pane cal-side',
+            { 'board-side': S.screen === 'board', asked: S.screen === 'board' && S.boardSide },
+          ]}
+        >
           <div class="mm">
             <div class="mm-h">
               <b>{m0().toLocaleDateString([], { month: 'long', year: 'numeric' })}</b>

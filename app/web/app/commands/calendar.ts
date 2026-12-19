@@ -329,6 +329,10 @@ export const CALENDAR = table([
     k: ['0'],
     a: ['calendar', 'agenda', 'open day', 'day view'],
     run: () => {
+      if (S.screen === 'board') {
+        S.boardSide = !S.boardSide; // the board's own pane, not the mail's day pane
+        return;
+      }
       S.pane = S.pane === 'calendar' ? 'contact' : 'calendar';
       LS.cache('pane', S.pane);
     },
