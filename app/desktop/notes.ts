@@ -82,6 +82,26 @@ function inside(rel: unknown, kind: 'note' | 'dir' | 'trash'): string {
 /** a note's text as the window holds it: each line end \n, as its box (CodeMirror) has them, so places in it match */
 const lf = (text: string) => text.replace(/\r\n?/g, '\n');
 
+/** text from the window (\n line ends) with the line ends of the file it replaces: each line the file had keeps its
+ * own, a new line takes the file's most common (\r\n from Windows, \n, an old Mac's \r) */
+function ends(text: string, cur: string | undefined): string {
+  if (!cur?.includes('\r')) {
+    return text;
+  }
+  const p = cur.split(/(\r\n|\r|\n)/),
+    had = new Map<string, string>(),
+    count = new Map<string, number>();
+  for (let i = 1; i < p.length; i += 2) {
+    if (!had.has(p[i - 1])) {
+      had.set(p[i - 1], p[i]);
+    }
+    count.set(p[i], (count.get(p[i]) ?? 0) + 1);
+  }
+  const most = [...count].sort((a, b) => b[1] - a[1])[0][0],
+    lines = text.split('\n');
+  return lines.map((l, i) => (i < lines.length - 1 ? l + (had.get(l) ?? most) : l)).join('');
+}
+
 // a BOM stays in the text, so it is written back as it was
 const UTF8 = new TextDecoder('utf-8', { fatal: true, ignoreBOM: true });
 
@@ -237,7 +257,7 @@ export function write(rel: string, text: string, base: string | null): NotesDiff
   if (cur !== undefined && lf(cur) !== base && lf(cur) !== text) {
     files.push(...create(`${rel.slice(0, -3)} (other copy).md`, cur).files);
   }
-  const tmp = temp(abs, cur?.includes('\r\n') ? text.replace(/\n/g, '\r\n') : text);
+  const tmp = temp(abs, ends(text, cur));
   try {
     fs.renameSync(tmp, abs);
   } catch (e) {

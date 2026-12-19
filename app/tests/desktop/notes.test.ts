@@ -263,6 +263,15 @@ assert.deepStrictEqual(notes.write('u.md', 'mine\n', 'theirs\n').files, [
   { path: 'u.md', text: 'mine\n' },
 ]);
 assert.strictEqual(fs.readFileSync(path.join(crlf, 'u (other copy).md'), 'utf8'), 'theirs again\r\n');
+// mixed line ends (two apps' edits): each line the file had keeps its own, a new one takes the most common; an old
+// Mac's \r stays
+fs.writeFileSync(path.join(crlf, 'mix.md'), 'one\r\ntwo\nthree\r\n');
+fs.writeFileSync(path.join(crlf, 'mac.md'), 'a\rb\r');
+notes.rescan();
+notes.write('mix.md', 'one\ntwo\nthree\nfour\n', 'one\ntwo\nthree\n');
+assert.strictEqual(fs.readFileSync(path.join(crlf, 'mix.md'), 'utf8'), 'one\r\ntwo\nthree\r\nfour\r\n');
+notes.write('mac.md', 'a\nb\nc', 'a\nb\n');
+assert.strictEqual(fs.readFileSync(path.join(crlf, 'mac.md'), 'utf8'), 'a\rb\rc');
 fs.writeFileSync(path.join(crlf, 'huge.md'), Buffer.alloc(6 * 1048576, 'x'));
 notes.rescan();
 assert.deepStrictEqual(notes.trash('huge.md'), { files: [{ path: '.trash/huge.md', text: null }], gone: ['huge.md'] });
