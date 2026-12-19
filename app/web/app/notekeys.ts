@@ -70,6 +70,7 @@ export const NOTES_KEYS: Record<string, KeyFn> = {
     tgt.blur(); // a button or row the keyboard reached let go
     if (S.notes) {
       S.notes.pick = -1; // never out of the notes: Esc after editing is pressed twice often
+      S.notes.find = null; // a search whose field was left: back to the list
     }
   },
   c: () => askTitle('new'),

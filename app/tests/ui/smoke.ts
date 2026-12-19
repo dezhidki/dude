@@ -5733,6 +5733,13 @@ const STEPS: [string, string, string?, number?][] = [
     undefined,
     0,
   ],
+  // the search's field left (a click elsewhere): / takes it again, and Esc closes the search
+  [
+    'notes view search left',
+    `const inFind = () => document.activeElement?.dataset.n === 'find'; __key('/'); return __until(inFind).then(() => { __type('[data-n="find"]', 'maya'); document.activeElement.blur(); __key('/'); return __until(inFind, 1000).catch(() => { throw new Error('/ left the field: ' + document.activeElement?.tagName); }); }).then(() => { if (__val('[data-n="find"]') !== 'maya') throw new Error('words lost'); document.activeElement.blur(); __key('Escape'); return __until(() => !__S.notes.find && !!document.querySelector('.nt-row'), 1000).catch(() => { throw new Error('Esc left the search open'); }); })`,
+    undefined,
+    0,
+  ],
   // the quit with a save on its way and newer text typed: saved from the text that save leaves (the last steps here)
   [
     'notes view quit flying',

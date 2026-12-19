@@ -451,11 +451,12 @@ export const hits = (): Hit[] =>
       )
     : [];
 
-/** /: the search over all notes, in place of the list */
+/** /: the search over all notes, in place of the list; one open already (its field left) takes the focus again */
 export function searchNotes() {
   const n = S.notes;
   if (n?.dir) {
     n.find = { q: n.find?.q ?? '', i: 0 };
+    document.querySelector<HTMLElement>('.nt-q')?.focus(); // a new one's field takes it as it shows
   }
 }
 export function stepHit(d: 1 | -1) {
