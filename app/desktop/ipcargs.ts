@@ -102,12 +102,18 @@ const ARGS: ArgChecks = {
 };
 
 /** the efforts each provider takes (claude --help lists these five); none: its own. OpenRouter never xhigh nor max:
- * they think with some 95% of max_tokens (ai.ts THINK), which leaves a plan's reply no room */
+ * they think with some 95% of max_tokens, which leaves a plan's reply no room */
 export const EFFORTS: Record<AiProvider, readonly AiEffort[]> = {
   claude: ['low', 'medium', 'high', 'xhigh', 'max'],
   openrouter: ['low', 'medium', 'high'],
 };
-export const effortOk = (p: AiProvider, e: unknown): e is AiEffort => EFFORTS[p].includes(e as AiEffort);
+/** a provider this dude does not know (a stored one from a later dude, a hand edit) takes none */
+export const effortOk = (p: AiProvider, e: unknown): e is AiEffort => !!EFFORTS[p]?.includes(e as AiEffort);
+
+/** OpenRouter's max_tokens at each effort. It thinks with some 20, 50 or 80% of max_tokens (its reasoning tokens doc),
+ * and thinking counts toward it, so each leaves the reply its 8192. It routes only to providers that answer that long:
+ * settings warns of a model whose top provider answers shorter */
+export const OUT: Partial<Record<AiEffort, number>> = { low: 10240, medium: 16384, high: 40960 };
 
 /** args are of the shapes a call with these checks takes, none past them */
 const fits = (want: Check[], args: unknown[]) => args.length <= want.length && want.every((c, i) => c(args[i]));

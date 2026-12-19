@@ -5,21 +5,12 @@ import { spawn } from 'node:child_process';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import type {
-  AiEffort,
-  AiKeyCheck,
-  AiModel,
-  AiModelList,
-  AiProvider,
-  AiReply,
-  AiRequest,
-  AiTurn,
-  AiUsage,
-} from '../web/api.ts';
-import { effortOk } from './ipcargs.ts';
+import type { AiKeyCheck, AiModel, AiModelList, AiProvider, AiReply, AiRequest, AiTurn, AiUsage } from '../web/api.ts';
+import { effortOk, OUT } from './ipcargs.ts';
 
 const OPENROUTER = 'https://openrouter.ai/api/v1';
 const NO_GOOD = 'openrouter: key no good.';
+const NO_MONEY = 'openrouter: no credits left.';
 
 /** what a provider gives back; ask() adds the time */
 type Answer = { json: unknown; usage: Omit<AiUsage, 'ms'> };
@@ -117,7 +108,7 @@ async function call<T>(at: string, key: string, base: string, init: RequestInit 
       code === 401
         ? NO_GOOD
         : code === 402
-          ? 'openrouter: no credits left.'
+          ? NO_MONEY
           : /data policy/i.test(m)
             ? 'openrouter: no private provider for this model. pick another.'
             : `openrouter: ${said(m)}`,
@@ -131,18 +122,12 @@ interface Completion {
   usage?: { prompt_tokens?: number; completion_tokens?: number; cost?: number };
 }
 
-// the share of max_tokens OpenRouter gives thinking at each effort (its reasoning tokens doc). Thinking counts toward
-// max_tokens, so max_tokens grows to leave the reply its 8192 at any effort. ponytail: OpenRouter routes only to
-// providers that answer that long, so a model whose providers all stop short fails at high (40960); cap it per model
-// (/models top_provider.max_completion_tokens) if that bites
-const THINK: Partial<Record<AiEffort, number>> = { low: 0.2, medium: 0.5, high: 0.8 };
-
 /** what goes to OpenRouter besides the run: the effort, when it takes one, and max_tokens with room for it */
 function thinking(req: AiRequest) {
   const effort = effortOk('openrouter', req.effort) ? req.effort : null;
   return {
     // a plan is far smaller than 8192; one cut short fails as not json
-    max_tokens: Math.round(8192 / (1 - (effort ? (THINK[effort] ?? 0) : 0))),
+    max_tokens: (effort && OUT[effort]) || 8192,
     // the thinking's words never come back: billed all the same, never read
     ...(effort ? { reasoning: { effort, exclude: true } } : {}),
   };
@@ -169,7 +154,7 @@ async function openRouter(req: AiRequest, key: string, signal: AbortSignal, base
         response_format: { type: 'json_schema', json_schema: { name: 'reply', strict: true, schema: req.schema } },
         ...think,
         // no provider that keeps or trains on what it's sent; only those that take the reply's schema, and the effort
-        // when sent (a model with no provider that thinks is refused: settings says so, from /models' reasoning)
+        // when sent (settings sends none to a model whose /models entry lists no reasoning)
         provider: { data_collection: 'deny', require_parameters: true },
         usage: { include: true },
       }),
@@ -189,6 +174,7 @@ interface ModelList {
     name?: string;
     pricing?: { prompt?: string; completion?: string };
     supported_parameters?: string[];
+    top_provider?: { max_completion_tokens?: number | null };
   }[];
 }
 
@@ -243,12 +229,14 @@ export async function models(provider: AiProvider, key: string, base = OPENROUTE
       .filter((m) => m.supported_parameters?.includes('structured_outputs'))
       .map((m) => {
         const input = perM(m.pricing?.prompt),
-          output = perM(m.pricing?.completion);
+          output = perM(m.pricing?.completion),
+          maxOut = num(m.top_provider?.max_completion_tokens);
         return {
           id: m.id,
           name: m.name ?? m.id,
           ...(input !== null && output !== null ? { price: { input, output } } : {}),
           ...(m.supported_parameters?.includes('reasoning') ? { thinks: true as const } : {}),
+          ...(maxOut ? { maxOut } : {}),
         };
       }),
     key: check,
@@ -436,7 +424,13 @@ export async function ask(
     o.log(`${who}: ${kB(sent)} sent, ${kB(Buffer.byteLength(JSON.stringify(r.json)))} back, ${secs()}`);
     return { json: r.json, usage: { ...r.usage, ms: Date.now() - t0 } };
   } catch (e) {
-    const err = (e as Error).name === 'AbortError' ? new Error('ai stopped.') : (e as Error);
+    const m = (e as Error).message,
+      err =
+        (e as Error).name === 'AbortError'
+          ? new Error('ai stopped.')
+          : req.provider === 'openrouter' && req.effort && m !== NO_GOOD && m !== NO_MONEY
+            ? new Error(`${m} effort was ${req.effort}. try lower.`) // an ai: command shows no settings hint
+            : (e as Error);
     o.log(`${who}: failed after ${secs()}, ${kB(sent)} sent: ${err.message}`);
     throw err;
   }

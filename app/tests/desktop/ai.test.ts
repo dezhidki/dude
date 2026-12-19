@@ -44,6 +44,8 @@ const ANSWERS: Record<string, [number, unknown]> = {
   prose: [200, { choices: [{ message: { content: 'Sure! here it is' } }] }],
   huge: [200, { choices: [{ message: { content: 'x'.repeat(2 ** 21) } }] }], // a reply past max_tokens: 2 MiB
   huger: [200, { choices: [{ message: { content: 'x'.repeat(6 * 2 ** 20) } }] }], // past high's: 6 MiB
+  // no provider answers as long as max_tokens asks (high's 40960): OpenRouter's 404
+  short: [404, { error: { message: 'No endpoints found that can handle the requested parameters.' } }],
 };
 // /key by the key asked about: any key that works may ask (a 401: not one OpenRouter knows)
 const KEYS: Record<string, [number, unknown]> = {
@@ -78,11 +80,13 @@ const server = http.createServer((q, r) => {
             name: 'A: Json',
             pricing: { prompt: '0.00000015', completion: '0.0000006' },
             supported_parameters: ['response_format', 'structured_outputs'],
+            top_provider: { max_completion_tokens: null },
           },
           {
             id: 'c/think',
             name: 'C: Think',
             supported_parameters: ['structured_outputs', 'reasoning'],
+            top_provider: { max_completion_tokens: 32000 },
           },
           {
             id: 'b/plain',
@@ -179,8 +183,30 @@ for (const [effort, max] of [
   assert.strictEqual(seen.length, before); // nothing goes out
 }
 // AS4 at high: a reply past its max_tokens is not read (5 MiB there, 1 MiB with no effort above)
-await assert.rejects(ask(req({ model: 'huger', effort: 'high' }), opts()), { message: 'openrouter: reply too big.' });
-await assert.rejects(ask(req({ model: 'huge', effort: 'high' }), opts()), { message: 'ai reply not json.' }); // read
+await assert.rejects(ask(req({ model: 'huger', effort: 'high' }), opts()), {
+  message: 'openrouter: reply too big. effort was high. try lower.',
+});
+await assert.rejects(ask(req({ model: 'huge', effort: 'high' }), opts()), {
+  message: 'ai reply not json. effort was high. try lower.', // read
+});
+// EF1: a run that fails with an effort on names it (an ai: command shows no settings hint); with none, as it was. A
+// stop, or a key OpenRouter refuses, is not the effort's
+await assert.rejects(ask(req({ model: 'short', effort: 'high' }), opts()), {
+  message: 'openrouter: No endpoints found that can handle the requested parameters. effort was high. try lower.',
+});
+assert.match(lines.at(-1) ?? '', /^ai openrouter short high: failed .* effort was high\. try lower\.$/);
+await assert.rejects(ask(req({ model: 'short' }), opts()), {
+  message: 'openrouter: No endpoints found that can handle the requested parameters.',
+});
+await assert.rejects(ask(req({ model: 'nokey', effort: 'low' }), opts()), { message: 'openrouter: key no good.' });
+await assert.rejects(ask(req({ model: 'poor', effort: 'low' }), opts()), { message: 'openrouter: no credits left.' });
+{
+  const c = new AbortController();
+  setTimeout(() => c.abort(), 50);
+  await assert.rejects(ask(req({ model: 'slow', effort: 'low' }), { ...opts(), signal: c.signal }), {
+    message: 'ai stopped.',
+  });
+}
 
 // each refusal in dude's words; the log line says it failed, with dude's text only
 for (const [model, said] of [
@@ -241,7 +267,8 @@ for (const effort of ['', 'HIGH', '--tools=Bash', 'high --x', 3, null]) {
   assert.deepStrictEqual(await models('openrouter', 'sk-test', base), {
     models: [
       { id: 'a/json', name: 'A: Json', price: { input: 0.15, output: 0.6 } },
-      { id: 'c/think', name: 'C: Think', thinks: true }, // its /models entry lists reasoning: settings says effort works
+      // its /models entry lists reasoning, and its top provider answers 32000 at most: settings says high is too long
+      { id: 'c/think', name: 'C: Think', thinks: true, maxOut: 32000 },
     ],
     key: { ok: true, keyLeft: null, used: 2.5, left: 7.5 },
   });

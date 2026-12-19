@@ -359,6 +359,8 @@ export interface AiModel {
   price?: { input: number; output: number };
   /** OpenRouter: it takes reasoning.effort */
   thinks?: true;
+  /** OpenRouter: the most tokens its top provider answers */
+  maxOut?: number;
 }
 
 /** what OpenRouter says of the key set, in dollars (null: not said): it works, with what this key may still spend

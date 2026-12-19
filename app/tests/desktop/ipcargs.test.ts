@@ -137,4 +137,6 @@ for (const e of ['low', 'medium', 'high', 'xhigh', 'max']) {
 for (const e of [undefined, '', 'default', 'minimal', 'HIGH', '--x', 2]) {
   assert.ok(!effortOk('claude', e) && !effortOk('openrouter', e), String(e));
 }
+// EF5: a provider this dude does not know (a later dude's, a hand edit) takes none, and does not throw
+assert.strictEqual(effortOk('ollama' as never, 'high'), false);
 console.log('ipcargs ok');
