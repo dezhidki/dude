@@ -130,7 +130,8 @@ const NOTES = `[...document.querySelectorAll('.row')].find((r) => r.textContent.
 const STUBBED = (stub: string) => `__until(() => __S.msgs.at(-1)?.from?.address === '${stub}')`;
 const REAL_AGAIN = (stub: string) =>
   `__until(() => document.querySelector('.row')).then(() => { ${NOTES}.click(); return __until(() => __S.msgs.length && !__S.msgs.some((m) => m.from?.address === '${stub}')); }).then(() => { __key('Escape'); return __until(() => !!document.querySelector('.row')); })`;
-// [what, js run in the page, a selector that must then be there, ms to wait first (or until the selector shows, if it wasn't there before)]
+// [what, js run in the page, a selector that must then be there, ms to wait at most: until the selector shows if it
+// wasn't there before, else until the page is quiet (__quiet)]
 const STEPS: [string, string, string?, number?][] = [
   ['sign-in screen', '0', '[data-a="start"]'],
   ['go', `__click('[data-a="start"]')`, '[data-a="demo"]'],
@@ -6165,6 +6166,101 @@ const STEPS: [string, string, string?, number?][] = [
 ];
 
 const HELPERS = `
+// what the page still has coming, which __quiet waits on: the timers set and not yet run or cleared (id: when due), the
+// backend's answers and the looks worker's not yet come, and whether the DOM changed since the last look
+window.__q = { timers: new Map(), calls: 0, jobs: 0, changed: false, late: null };
+{
+  const set = setTimeout, clear = clearTimeout, clearIv = clearInterval, q = __q;
+  q.set = set.bind(window); // __quiet's own wait, not counted
+  window.setTimeout = (f, ms = 0, ...a) => {
+    const id = set(() => {
+      q.timers.delete(id);
+      if (q.late) q.late.timers++;
+      f(...a);
+    }, ms);
+    q.timers.set(id, performance.now() + Math.max(0, Number(ms) || 0));
+    return id;
+  };
+  window.clearTimeout = (id) => (q.timers.delete(id), clear(id));
+  window.clearInterval = (id) => (q.timers.delete(id), clearIv(id));
+  // each backend call, its answer awaited on the side: the promise the app gets is the backend's own
+  for (const k of Object.keys(__B)) {
+    const f = Object.getOwnPropertyDescriptor(__B, k)?.value;
+    if (typeof f !== 'function') continue;
+    __B[k] = function (...a) {
+      const r = f.apply(this, a);
+      if (typeof r?.then === 'function') {
+        q.calls++;
+        if (q.late) q.late.what.push('call ' + k);
+        const done = () => q.calls--;
+        r.then(done, done);
+      }
+      return r;
+    };
+  }
+  // a worker answers each message once (looks-worker.ts), unless it is ended first
+  const post = Worker.prototype.postMessage, end = Worker.prototype.terminate, asked = new WeakMap();
+  Worker.prototype.postMessage = function (...a) {
+    if (!asked.has(this)) {
+      this.addEventListener('message', () => asked.get(this) > 0 && (asked.set(this, asked.get(this) - 1), q.jobs--));
+    }
+    asked.set(this, (asked.get(this) || 0) + 1);
+    q.jobs++;
+    return post.apply(this, a);
+  };
+  Worker.prototype.terminate = function () {
+    q.jobs -= asked.get(this) || 0;
+    asked.set(this, 0);
+    return end.call(this);
+  };
+  new MutationObserver((l) => {
+    q.changed = true;
+    if (q.late) {
+      q.late.dom += l.length;
+      for (const m of l.slice(0, Math.max(0, 3 - q.late.what.length))) {
+        const e = m.target.nodeType === 1 ? m.target : m.target.parentElement;
+        q.late.what.push(m.type + ' ' + e?.tagName + '.' + String(e?.className).slice(0, 40) + ' ' + (m.attributeName || ''));
+      }
+    }
+  }).observe(document, { subtree: true, childList: true, attributes: true, characterData: true });
+}
+// what is still coming, if anything: a timer due by end, a backend or worker answer, a running animation or transition
+// (one that ends changes classes and the store), a picture or a mail's frame still loading (it grows the frame)
+window.__busy = (end) => {
+  if (__q.calls > 0) return 'calls';
+  if (__q.jobs > 0) return 'jobs';
+  if ([...__q.timers.values()].some((due) => due <= end)) return 'timers';
+  if (document.getAnimations().some((a) => a.playState === 'running' && a.effect?.getComputedTiming().endTime !== Infinity)) return 'animations';
+  // a frame of another origin (a sandboxed one) has no document to look at
+  const docs = [document, ...[...document.querySelectorAll('iframe')].map((f) => f.contentDocument).filter(Boolean)];
+  if (docs.some((d) => d.readyState !== 'complete' || [...d.images].some((i) => !i.complete))) return 'loading';
+  return '';
+};
+// a step's wait: until nothing is coming before the step's own wait runs out, the window is as wide as asked, and the
+// DOM stayed as it was for two frames in a row; or until that wait runs out. 'audit' then waits the rest out and
+// counts what came after all
+window.__quiet = (ms, audit, width) =>
+  new Promise((ok) => {
+    const t0 = performance.now(), end = t0 + ms;
+    let calm = 0,
+      last = '';
+    __q.changed = false;
+    const look = () => {
+      const now = performance.now(), busy = __busy(end) || (__q.changed && 'dom') || (width && innerWidth !== width && 'width');
+      if (now >= end) return ok({ why: 'ceiling', at: now - t0, busy: busy || last });
+      __q.changed = false;
+      calm = busy ? 0 : calm + 1;
+      last = busy || last;
+      if (calm < 2) return requestAnimationFrame(look);
+      if (!audit) return ok({ why: 'quiet', at: now - t0, busy: last });
+      __q.late = { dom: 0, timers: 0, what: [] };
+      __q.set(() => {
+        ok({ why: 'quiet', at: now - t0, busy: last, late: __q.late });
+        __q.late = null;
+      }, end - now);
+    };
+    requestAnimationFrame(look);
+  });
 // the board's columns all show whole (no scroll), and the side pane is shown or hidden as asked (IM2, UR1)
 window.__boardFits = (pane) => {
   const g = document.querySelector('.tb-cols'), r = g.getBoundingClientRect(), cols = [...g.querySelectorAll('.tb-col')];
@@ -6363,13 +6459,17 @@ if (!bundle.some((f) => fs.readFileSync(path.join(dist, 'assets', f), 'utf8').in
   process.exit(1);
 }
 let step = 'load';
-// the whole run takes about 338 s (1402 steps at the notes' merge: the notes' 97 take 29 s, mostly their own save,
-// retry and move timers; main's 1305 take 309 s), and this is 1.25 times that, so a CI runner a little slower than the
-// dev machine still passes. A retried open alone waits 5 s
-setTimeout(() => {
-  console.error(`smoke: stuck at "${step}"`);
-  app.exit(1);
-}, 423e3);
+// the whole run takes about 268 s (1475 steps: 167 s is the steps' own js, 120 s of it in 52 steps that wait on the app's
+// own timers, as undo waits, save retries and moves), and this is 1.25 times that, so a CI runner a little slower than
+// the dev machine still passes. A retried open alone waits 5 s. The old sleeps (SMOKE_SLEEP), and the audit that waits
+// them out (SMOKE_AUDIT), take about 366 s: 1.25 times that
+setTimeout(
+  () => {
+    console.error(`smoke: stuck at "${step}"`);
+    app.exit(1);
+  },
+  process.env.SMOKE_SLEEP || process.env.SMOKE_AUDIT ? 458e3 : 335e3,
+);
 
 process.env.ELECTRON_DISABLE_SECURITY_WARNINGS = 'true'; // about running unpackaged, not about the app
 
@@ -6399,8 +6499,12 @@ async function run() {
   await w.loadFile(path.join(dist, 'index.html'));
   await w.webContents.executeJavaScript(`${HELPERS}; 0`); // 0: a value that can come back
   const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
+  const times: unknown[] = [];
+  const QUIET = !process.env.SMOKE_SLEEP,
+    AUDIT = !!process.env.SMOKE_AUDIT;
   for (const [name, js, expect, wait = 250] of STEPS) {
     step = name;
+    const t0 = Date.now();
     if (js.startsWith('resize:')) {
       w.setContentSize(Number.parseInt(js.slice(7), 10), 900); // a window of this width, for the steps after
     }
@@ -6432,17 +6536,39 @@ async function run() {
     } catch (e) {
       problems.push(`${name}: ${(e as Error).message}`);
     }
+    const t1 = Date.now();
     const end = Date.now() + wait;
+    let why = poll ? 'poll' : 'sleep',
+      busy: unknown,
+      late: unknown;
     if (poll) {
       while (Date.now() < end && !(await there())) {
         await sleep(20);
       }
+    } else if (QUIET && wait > 0 && !js.startsWith('real:') && reload === null) {
+      // keys sent as input and a reload aren't the page's to know about: they keep their sleep
+      const width = /^resize:(\d+)/.exec(js)?.[1] ?? 0;
+      ({ why, busy, late } = await w.webContents.executeJavaScript(`__quiet(${wait}, ${AUDIT}, ${width})`));
     } else {
       await sleep(wait);
     }
     if (expect && !(await there())) {
       problems.push(`${name}: no ${expect} on screen`);
     }
+    times.push({
+      name,
+      exec: t1 - t0,
+      wait: Date.now() - t1,
+      mode: why,
+      busy,
+      late,
+      expect: !!expect,
+      ms: wait,
+      explicit: STEPS[times.length][3] !== undefined,
+    });
+  }
+  if (process.env.SMOKE_TIMES) {
+    fs.writeFileSync(process.env.SMOKE_TIMES, JSON.stringify(times));
   }
   console.log(
     problems.length
