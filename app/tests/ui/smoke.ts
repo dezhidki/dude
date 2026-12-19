@@ -4996,20 +4996,79 @@ const STEPS: [string, string, string?, number?][] = [
     '[data-todo-id="acct-alias"]',
     300,
   ],
-  // AM1: the open mail's header shows the sender's real address beside the name, whole however long the name, so no
+  // AM1: the open mail's from row shows the sender's real address beside the name, whole however long the name, so no
   // name passes for another address; a right-to-left name can't turn the address round. Its stub gives each mail
   // another Message-ID: a conversation opened before shows the stub's, not its copy
   [
     'from addr',
-    `document.activeElement?.blur(); __key('Escape'); window.__th = __B.thread; __B.thread = async (t, o) => (await __th.call(__B, t, o)).map((m) => ({ ...m, messageId: m.messageId + '-am1', from: { name: 'PayPal <service@paypal\\ua4f8com> ' + 'x'.repeat(300), address: 'evil@attacker.example' } })); __key('1'); return __until(() => __S.screen !== 'board', 3000).then(() => { if (__S.screen === 'thread') __key('Escape'); return __until(() => __S.screen === 'list' && !!document.querySelector('.row'), 3000); }).then(() => { const at = (i) => (i < __S.threads.length ? __th.call(__B, __S.threads[i], { peek: true }).then(() => i, () => at(i + 1)) : Promise.reject(new Error('no thread opens'))); return at(0); }).then((i) => { document.querySelector('.row[data-i="' + i + '"]').click(); return __until(() => document.querySelector('.msg.open .msg-h .addr')?.textContent === 'evil@attacker.example', 3000).catch(() => { throw new Error('header: ' + document.querySelector('.msg.open .msg-h')?.textContent.slice(0, 80) + ' (' + __S.screen + ', row ' + i + ')'); }); }).then(() => { const h = document.querySelector('.msg.open .msg-h'), a = h.querySelector('.addr'), n = h.querySelector('.who'); if (!a || a.textContent !== 'evil@attacker.example' || a.scrollWidth > a.clientWidth || a.getBoundingClientRect().right > h.getBoundingClientRect().right) throw new Error('header: ' + h.textContent.slice(0, 80)); if (getComputedStyle(n).unicodeBidi !== 'isolate' || getComputedStyle(a).unicodeBidi !== 'isolate') throw new Error('name not isolated'); }).finally(() => { __B.thread = __th; })`,
+    `document.activeElement?.blur(); __key('Escape'); window.__th = __B.thread; __B.thread = async (t, o) => (await __th.call(__B, t, o)).map((m) => ({ ...m, messageId: m.messageId + '-am1', from: { name: 'PayPal <service@paypal\\ua4f8com> ' + 'x'.repeat(300), address: 'evil@attacker.example' } })); __key('1'); return __until(() => __S.screen !== 'board', 3000).then(() => { if (__S.screen === 'thread') __key('Escape'); return __until(() => __S.screen === 'list' && !!document.querySelector('.row'), 3000); }).then(() => { const at = (i) => (i < __S.threads.length ? __th.call(__B, __S.threads[i], { peek: true }).then(() => i, () => at(i + 1)) : Promise.reject(new Error('no thread opens'))); return at(0); }).then((i) => { document.querySelector('.row[data-i="' + i + '"]').click(); return __until(() => document.querySelector('.msg.open .people .addr')?.textContent === 'evil@attacker.example', 3000).catch(() => { throw new Error('header: ' + document.querySelector('.msg.open .msg-h')?.textContent.slice(0, 80) + ' (' + __S.screen + ', row ' + i + ')'); }); }).then(() => { const h = document.querySelector('.msg.open .people .inv-row'), a = h.querySelector('.addr'), n = h.querySelector('.who'), r = h.getBoundingClientRect(); if (h.querySelector('.inv-q').textContent !== 'from' || !n.textContent.startsWith('PayPal <service@paypal') || !a || a.textContent !== 'evil@attacker.example' || a.getClientRects().length !== 1 || a.getBoundingClientRect().right > r.right || a.getBoundingClientRect().left < r.left) throw new Error('from row: ' + h.textContent.slice(0, 80)); if (document.querySelector('.msg.open .msg-h .addr')) throw new Error('address in the header line'); if (getComputedStyle(n).unicodeBidi !== 'isolate' || getComputedStyle(a).unicodeBidi !== 'isolate') throw new Error('name not isolated'); }).finally(() => { __B.thread = __th; })`,
   ],
   ['from addr back', `document.activeElement?.blur(); __key('Escape')`, '.row', 300],
   // AO16: a name that is the address, quoted or in other case, shows once
   [
     'from name addr',
-    `window.__th = __B.thread; __B.thread = async (t, o) => (await __th.call(__B, t, o)).map((m) => ({ ...m, messageId: m.messageId + '-ao16', from: { name: '"NoReply@X.com"', address: 'noreply@x.com' } })); const at = (i) => (i < __S.threads.length ? __th.call(__B, __S.threads[i], { peek: true }).then(() => i, () => at(i + 1)) : Promise.reject(new Error('no thread opens'))); return at(0).then((i) => { document.querySelector('.row[data-i="' + i + '"]').click(); return __until(() => __S.msgs.some((m) => m.messageId?.endsWith('-ao16')) && !!document.querySelector('.msg.open .msg-h .who'), 3000); }).then(() => { const h = document.querySelector('.msg.open .msg-h'); if (h.querySelector('.addr')) throw new Error('header: ' + h.textContent.slice(0, 80)); }).finally(() => { __B.thread = __th; })`,
+    `window.__th = __B.thread; __B.thread = async (t, o) => (await __th.call(__B, t, o)).map((m) => ({ ...m, messageId: m.messageId + '-ao16', from: { name: '"NoReply@X.com"', address: 'noreply@x.com' } })); const at = (i) => (i < __S.threads.length ? __th.call(__B, __S.threads[i], { peek: true }).then(() => i, () => at(i + 1)) : Promise.reject(new Error('no thread opens'))); return at(0).then((i) => { document.querySelector('.row[data-i="' + i + '"]').click(); return __until(() => __S.msgs.some((m) => m.messageId?.endsWith('-ao16')) && !!document.querySelector('.msg.open .people .who'), 3000); }).then(() => { const h = document.querySelector('.msg.open .people'); if (h.querySelector('.addr') || h.querySelector('.who').textContent !== '"NoReply@X.com"') throw new Error('from row: ' + h.textContent.slice(0, 80)); }).finally(() => { __B.thread = __th; })`,
   ],
   ['from name addr back', `document.activeElement?.blur(); __key('Escape')`, '.row', 300],
+  // under the header line, from, to and cc as an invitation's rows: each name, its address on hover. The department's
+  // 90 fold to 2 lines and +N more., again at another width; Tab to it and Enter (not reply all) shows them all
+  [
+    'people open',
+    `document.activeElement?.blur(); __key('Escape'); __key('g'); __key('a'); return __until(() => __S.view === 'all' && !__S.loading && [...document.querySelectorAll('.row')].find((r) => r.textContent.includes('Grant report')), 3000).then((r) => r.click())`,
+    '.msg.open .people [data-more="to"]',
+    1000,
+  ],
+  [
+    'people rows',
+    `const rows = [...document.querySelectorAll('.msg.open .people .inv-row')], q = rows.map((r) => r.querySelector('.inv-q').textContent).join(' '), f = rows[0], h = document.querySelector('.msg.open .msg-h'), cc = rows[2]; if (q !== 'from to cc') throw new Error('rows: ' + q); if (f.querySelector('.who').textContent !== 'Tom Becker' || f.querySelector('.addr')?.textContent !== 'tbecker@example.edu') throw new Error('from: ' + f.textContent); if (h.querySelector('.nm').textContent !== 'Tom Becker' || h.querySelector('.addr') || h.textContent.includes(' to ')) throw new Error('header: ' + h.textContent); const ccs = [...cc.querySelectorAll('.who')].map((w) => w.textContent + '|' + w.title).join(', '); if (cc.querySelector('.inv-a').textContent !== 'Maya Lindqvist, Priya Nair, Ana Costa' || ccs !== 'Maya Lindqvist|maya.lindqvist@example.edu, Priya Nair|priya@labmail.example, Ana Costa|ana.costa@example.com' || cc.querySelector('.more')) throw new Error('cc: ' + ccs); if (document.querySelectorAll('.msg.open .people .inv-row')[1].querySelector('.inv-a').querySelector('.who').title !== 'aino.korhonen@example.edu') throw new Error('no address on hover')`,
+    undefined,
+    0,
+  ],
+  [
+    'people fold',
+    `window.__n1 = (() => { const a = document.querySelectorAll('.msg.open .people .inv-row')[1].querySelector('.inv-a'), b = a.querySelector('.more'), n = a.querySelectorAll('.who').length; return b && a.getBoundingClientRect().height > 30 && a.getBoundingClientRect().height <= 41 && b.textContent === '+' + (90 - n) + ' more.' && n > 1 && n; })(); if (!__n1) throw new Error('to: ' + document.querySelectorAll('.msg.open .people .inv-row')[1].querySelector('.inv-a').textContent.slice(0, 120) + ' ' + document.querySelectorAll('.msg.open .people .inv-row')[1].querySelector('.inv-a').getBoundingClientRect().height + ' px')`,
+    undefined,
+    0,
+  ],
+  [
+    'people narrow',
+    `resize:600; return __until(() => { const n = (() => { const a = document.querySelectorAll('.msg.open .people .inv-row')[1].querySelector('.inv-a'), b = a.querySelector('.more'), n = a.querySelectorAll('.who').length; return b && a.getBoundingClientRect().height > 30 && a.getBoundingClientRect().height <= 41 && b.textContent === '+' + (90 - n) + ' more.' && n > 1 && n; })(); return n && n < __n1; }).catch(() => { throw new Error('to: ' + document.querySelectorAll('.msg.open .people .inv-row')[1].querySelector('.inv-a').textContent.slice(0, 120) + ' ' + document.querySelectorAll('.msg.open .people .inv-row')[1].querySelector('.inv-a').getBoundingClientRect().height + ' px'); })`,
+  ],
+  [
+    'people wide',
+    `resize:1400; return __until(() => (() => { const a = document.querySelectorAll('.msg.open .people .inv-row')[1].querySelector('.inv-a'), b = a.querySelector('.more'), n = a.querySelectorAll('.who').length; return b && a.getBoundingClientRect().height > 30 && a.getBoundingClientRect().height <= 41 && b.textContent === '+' + (90 - n) + ' more.' && n > 1 && n; })() === __n1)`,
+  ],
+  // +N more. focused from the keyboard (the window's own key events move no focus, so a Shift press and then focus()),
+  // then a typed Enter: all 90, and no reply all
+  ['people tab key', 'real:Shift', undefined, 50],
+  [
+    'people tab',
+    `const b = document.querySelector('.msg.open [data-more="to"]'); b.focus(); if (document.activeElement !== b || !b.matches(':focus-visible')) throw new Error('focus on ' + document.activeElement?.outerHTML.slice(0, 60))`,
+    undefined,
+    0,
+  ],
+  ['people enter key', 'real:Enter', undefined, 100],
+  [
+    'people enter',
+    `return __until(() => !document.querySelector('.msg.open [data-more]') && document.querySelectorAll('.msg.open .people .inv-row')[1].querySelector('.inv-a').querySelectorAll('.who').length === 90).then(() => { if (__S.composer) throw new Error('Enter wrote a reply'); if (!document.querySelectorAll('.msg.open .people .inv-row')[1].querySelector('.inv-a').textContent.includes('Aino Korhonen, Aino Nieminen') || !document.querySelectorAll('.msg.open .people .inv-row')[1].querySelector('.inv-a').textContent.includes(', You, ')) throw new Error('to: ' + document.querySelectorAll('.msg.open .people .inv-row')[1].querySelector('.inv-a').textContent.slice(0, 80)); })`,
+  ],
+  // the fold isn't kept: the mail opened again folds its to row
+  [
+    'people again',
+    `document.activeElement?.blur(); __key('Escape'); return __until(() => [...document.querySelectorAll('.row')].find((r) => r.textContent.includes('Grant report'))).then((r) => r.click())`,
+    '.msg.open [data-more="to"]',
+    1000,
+  ],
+  // no cc row with no Cc; a Bcc shows only on a mail you sent
+  [
+    'people no cc',
+    `document.activeElement?.blur(); __key('Escape'); window.__th = __B.thread; __B.thread = async (t, o) => (await __th.call(__B, t, o)).map((m) => ({ ...m, messageId: m.messageId + '-bcc', from: { name: 'Jun Park', address: 'jun.park@example.org' }, to: [{ name: 'You', address: 'you@example.edu' }], cc: [], bcc: [{ name: 'Spy', address: 'spy@x.fi' }] })); const at = (i) => (i < __S.threads.length ? __th.call(__B, __S.threads[i], { peek: true }).then(() => i, () => at(i + 1)) : Promise.reject(new Error('no thread opens'))); return __until(() => __S.screen === 'list').then(() => at(0)).then((i) => { document.querySelector('.row[data-i="' + i + '"]').click(); return __until(() => __S.msgs.some((m) => m.messageId?.endsWith('-bcc')) && !!document.querySelector('.msg.open .people'), 3000); }).then(() => { const q = [...document.querySelectorAll('.msg.open .people .inv-row')].map((r) => r.querySelector('.inv-q').textContent).join(' '); if (q !== 'from to') throw new Error('rows: ' + q); }).finally(() => { __B.thread = __th; })`,
+  ],
+  [
+    'people bcc',
+    `document.activeElement?.blur(); __key('Escape'); __key('g'); __key('t'); return __until(() => __S.view === 'sent' && !__S.loading && __S.threads.findIndex((t) => t.subject === 'Re: Poster layout' && t.snippet.startsWith('Here is the first poster draft.')) >= 0 && !!document.querySelector('.row'), 3000).then(() => { const i = __S.threads.findIndex((t) => t.subject === 'Re: Poster layout' && t.snippet.startsWith('Here is the first poster draft.')); document.querySelector('.row[data-i="' + i + '"]').click(); return __until(() => [...document.querySelectorAll('.msg.open .people .inv-row')].length === 3, 3000); }).then(() => { const rows = [...document.querySelectorAll('.msg.open .people .inv-row')], q = rows.map((r) => r.querySelector('.inv-q').textContent + ' ' + r.querySelector('.inv-a').textContent).join(' | '); if (q !== 'from Youyou@example.edu | to Omar Haddad | bcc Maya Lindqvist') throw new Error('rows: ' + q); if (document.querySelector('.msg.open .msg-h .nm').textContent !== 'Me') throw new Error('header: not Me'); })`,
+  ],
+  ['people back', `document.activeElement?.blur(); __key('Escape'); __key('g'); __key('i')`, '.row', 500],
   // AK20: the picker offers no mail the event has already, under another id: a Message-ID in common
   [
     'mids list',
@@ -5368,7 +5427,21 @@ async function run() {
     const reload =
       js === 'location.reload()' ? new Promise<void>((r) => w.webContents.once('did-finish-load', () => r())) : null;
     try {
-      await w.webContents.executeJavaScript(`(() => { ${js}; })()`);
+      if (js.startsWith('real:')) {
+        // keys as a person types them (real:Tab,Enter): a Tab moves the focus, an Enter on a button clicks it
+        w.focusOnWebView(); // a page with no focus moves none
+        for (const keyCode of js.slice(5).split(',')) {
+          for (const type of (keyCode === 'Enter' ? ['keyDown', 'char', 'keyUp'] : ['keyDown', 'keyUp']) as (
+            | 'keyDown'
+            | 'char'
+            | 'keyUp'
+          )[]) {
+            w.webContents.sendInputEvent({ type, keyCode });
+          }
+        }
+      } else {
+        await w.webContents.executeJavaScript(`(() => { ${js}; })()`);
+      }
       if (reload !== null) {
         await reload;
         await w.webContents.executeJavaScript(`${HELPERS}; 0`); // a new page: the helpers again

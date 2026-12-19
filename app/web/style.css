@@ -623,30 +623,40 @@ textarea {
   font: 700 15px / 20px var(--sans);
   color: var(--text-h);
 }
-.msg-h .nm {
-  display: flex;
-  align-items: baseline;
-  gap: 6px;
+/* under the header: from, to, cc and bcc, as an invitation's rows. A list past 2 lines ends in `+N more.` */
+.people {
+  display: grid;
+  gap: 2px;
+  margin-top: 6px;
+  font: 13px / 20px var(--sans);
 }
-/* the name and the to list give way first; the address stays whole, and none can reorder another */
-.msg-h .who,
-.msg-h .tolist,
-.msg-h .addr {
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
+/* no name can reorder another, nor the address beside it, which shows whole */
+.people .who,
+.people .addr {
   unicode-bidi: isolate;
 }
-.msg-h .who,
-.msg-h .tolist {
-  flex: 0 1000 auto;
-}
-.msg-h .addr {
-  flex: none;
-  max-width: 100%; /* past the whole width only: a longer address is cut where it shows it is */
+.people .addr {
+  display: inline-block; /* whole on one line, unless longer than the row */
+  max-width: 100%;
+  margin-left: 6px;
   direction: ltr;
-  font-weight: 400;
   color: var(--text-2);
+}
+.people .more {
+  display: inline-block;
+  min-height: 24px; /* a 24px target in a 20px line */
+  margin: -2px 0;
+  padding: 2px 0;
+  border: 0;
+  background: none;
+  color: var(--text-2);
+  font: inherit;
+  font-weight: 700;
+  cursor: pointer;
+}
+.people .more:hover {
+  color: var(--text);
+  text-decoration: underline;
 }
 .msg-h .macts {
   display: flex;
@@ -840,7 +850,7 @@ textarea {
   margin-right: 4px;
   font-weight: 700;
 }
-/* the real address beside a name that looks like one, muted, as the read view's header shows it (.msg-h .addr) */
+/* the real address beside a name that looks like one, muted, as the read view's from row shows it (.people .addr) */
 .cm-pill .addr {
   direction: ltr;
   unicode-bidi: isolate;

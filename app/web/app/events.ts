@@ -751,7 +751,11 @@ const MAIL_KEYS: Record<string, KeyFn> = {
   n: () => (inThread() ? moveFocus(1) : step(1)),
   ArrowUp: () => (inThread() ? moveFocus(-1) : step(-1)),
   p: () => (inThread() ? moveFocus(-1) : step(-1)),
-  Enter: () => {
+  // a button reached with Tab takes its own Enter (`+N more.`, show images); one the mouse left focused doesn't
+  Enter: ({ tgt }) => {
+    if (tgt.tagName === 'BUTTON' && tgt.matches(':focus-visible')) {
+      return false;
+    }
     if (!inThread()) {
       void openThread(current());
     } else if (S.msgs[S.focus]?.draft) {
@@ -761,6 +765,7 @@ const MAIL_KEYS: Record<string, KeyFn> = {
     } else {
       startCompose('replyall');
     }
+    return undefined;
   },
   Escape: () => {
     if (inThread()) {
