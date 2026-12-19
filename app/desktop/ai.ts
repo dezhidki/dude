@@ -93,8 +93,12 @@ async function call<T>(at: string, key: string, base: string, init: RequestInit 
     j = JSON.parse(text);
   } catch {}
   if (!r.ok || j.error) {
+    // its words never carry the key, nor what looks like an OpenRouter key: they reach the window and the log
     const code = r.ok ? Number(j.error?.code) : r.status,
-      m = String(j.error?.message ?? `http ${r.status}`);
+      m = String(j.error?.message ?? `http ${r.status}`)
+        .split(key || '\0')
+        .join('…')
+        .replace(/sk-or-\S+/g, '…');
     throw new Error(
       code === 401
         ? NO_GOOD

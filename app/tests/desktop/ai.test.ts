@@ -40,6 +40,7 @@ const ANSWERS: Record<string, [number, unknown]> = {
   poor: [402, { error: { message: 'Insufficient credits' } }],
   private: [404, { error: { message: 'No endpoints found matching your data policy (Free model publication)' } }],
   odd: [500, { error: { message: 'Upstream fell over' } }],
+  echo: [400, { error: { message: 'Bad key sk-test, as sk-or-v1-abc...xyz' } }], // a refusal that quotes the key
   prose: [200, { choices: [{ message: { content: 'Sure! here it is' } }] }],
   huge: [200, { choices: [{ message: { content: 'x'.repeat(2 ** 21) } }] }], // a reply past max_tokens: 2 MiB
 };
@@ -134,6 +135,7 @@ for (const [model, said] of [
   ['poor', 'openrouter: no credits left.'],
   ['private', 'openrouter: no private provider for this model. pick another.'],
   ['odd', 'openrouter: Upstream fell over.'],
+  ['echo', 'openrouter: Bad key …, as ….'], // AI4: never the key, nor what looks like one
   ['prose', 'ai reply not json.'],
   ['huge', 'openrouter: reply too big.'], // AS4: read up to 1 MiB, no more
 ]) {
@@ -141,6 +143,7 @@ for (const [model, said] of [
   assert.ok(lines.at(-1)?.startsWith(`ai openrouter ${model}: failed`), lines.at(-1));
   assert.ok(!lines.at(-1)?.includes('Sure!'), lines.at(-1));
 }
+assert.ok(!lines.some((l) => l.includes('sk-')), 'a log line holds the key');
 
 // no key, no model: nothing goes out
 {
