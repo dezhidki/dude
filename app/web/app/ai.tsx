@@ -192,10 +192,17 @@ const usd = (n: number) => `$${n > 0 && n < 0.1 ? +n.toPrecision(2) : n.toFixed(
 const price = (m: AiModel) => (m.price ? `${usd(m.price.input)} in, ${usd(m.price.output)} out` : '');
 const DEFAULT: AiModel = { id: '', name: 'default (claude code picks)' };
 const rows = () => (provider() === 'claude' ? [DEFAULT, ...aiState.models] : aiState.models);
+/** what the field shows: the picked model, or Claude Code's default by its name */
+const shown = () => chosen() || (provider() === 'claude' ? DEFAULT.name : '');
+/** the model the field's text names: Claude Code's default by its name is '' */
+const typedId = (el: HTMLInputElement) => {
+  const v = el.value.trim();
+  return provider() === 'claude' && v === DEFAULT.name ? '' : v;
+};
 
 /** typed: from typing, which filters even by a name Claude Code took as typed */
 function modelSuggest(el: HTMLInputElement, typed = false) {
-  const q = el.value.trim().toLowerCase(),
+  const q = typedId(el).toLowerCase(),
     all = rows(),
     at = all.findIndex((m) => m.id.toLowerCase() === q),
     whole = !q || at >= 0 || (!typed && q === chosen().toLowerCase()),
@@ -203,7 +210,7 @@ function modelSuggest(el: HTMLInputElement, typed = false) {
   if (!list.length || document.activeElement !== el) {
     return closeSugg();
   }
-  const items = list.map((m) => ({ label: m.name, hint: m.price ? `${price(m)} per 1M` : '', insert: m.id }));
+  const items = list.map((m) => ({ label: m.name, hint: m.price ? `${price(m)} per 1M` : '', insert: m.id || m.name }));
   S.sugg = { el, start: 0, end: el.value.length, items, i: whole ? at : 0 };
 }
 
@@ -216,10 +223,10 @@ export function openModels(el: HTMLInputElement) {
 
 export const MODEL: Src = {
   refresh: (el) => {
-    const v = el.value.trim(),
+    const v = typedId(el),
       listed = rows().some((m) => m.id === v);
-    if (listed || provider() === 'claude') {
-      setModel(v);
+    if (listed || (provider() === 'claude' && !/\s/.test(v))) {
+      setModel(v); // Claude Code: a name it may know, never one with a space (typed after the default's name)
     }
     if (listed) {
       closeSugg(); // taken, or typed in full: the list stays shut
@@ -229,7 +236,7 @@ export const MODEL: Src = {
   },
   focus: (el) => modelSuggest(el),
   leave: (el) => {
-    el.value = chosen(); // left half-typed: the picked one shows again
+    el.value = shown(); // left half-typed: the picked one shows again
   },
   tab: 'move-on',
 };
@@ -323,6 +330,7 @@ function ModelField(props: { value: string }) {
 export function AiSection() {
   const p = createMemo(provider),
     model = createMemo(chosen),
+    value = createMemo(shown),
     // the model, once there is a way to run it: Claude Code once found, OpenRouter once its key is not refused
     step2 = createMemo(() => (p() === 'claude' && !!aiState.setup?.claude) || (p() === 'openrouter' && keyWorks()));
   return (
@@ -387,7 +395,7 @@ export function AiSection() {
           )}
           {step2() ? (
             <>
-              <ModelField value={model()} />
+              <ModelField value={value()} />
               {money() ? <p class="hint">{money()}</p> : null}
               {p() === 'claude' || model() ? (
                 <div class="setrow">
