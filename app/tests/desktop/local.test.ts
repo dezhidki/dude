@@ -78,6 +78,12 @@ g.cached = { inbox: 'INBOX', done: 'Archive' };
 assert.equal((await local.search(acct, 'pelican', server)).threads.length, 1);
 g.offline = false;
 
+// a hit in Drafts says so (it opens to be written, from any list); one elsewhere does not
+g.cached = { inbox: 'INBOX', drafts: 'Archive' };
+assert.equal((await local.search(acct, 'nothing', server)).threads[0]?.draft, true);
+assert.equal((await local.search(acct, 'pelican', server)).threads[0]?.draft, undefined);
+g.cached = { inbox: 'INBOX', done: 'Archive' };
+
 // an unknown word goes to the server: its answer is whole
 assert.equal((await local.search(acct, 'category:social', server)).partial, false);
 assert.equal(asked, 2);

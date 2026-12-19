@@ -81,7 +81,10 @@ export async function search(
     const i = order.findIndex((k) => k !== 'x' && r[k] === f);
     return i < 0 ? 1 : i;
   };
-  return { threads: groupAcross(rows, rank).slice(0, 300), partial: !open.get(acct.email)?.ix.progress().done };
+  const threads = groupAcross(rows, rank)
+    .slice(0, 300)
+    .map((t) => (t.folder === r.drafts ? { ...t, draft: true } : t));
+  return { threads, partial: !open.get(acct.email)?.ix.progress().done };
 }
 
 export function poke(email: string, folder: string): void {

@@ -28,8 +28,8 @@ export async function openThread(t0: Conv | undefined, plain = false) {
     if (t.sched && !plain) {
       return openScheduled(t);
     }
-    if (S.view === 'drafts' && !plain) {
-      return openServerDraft(t);
+    if (t.draft && !plain) {
+      return openServerDraft(t); // a mail in Drafts, whatever list it's in; never another folder's mail in the Drafts view
     }
     S.open = t;
     t = S.open as Conv; // the store's own: what S.open is compared with later
