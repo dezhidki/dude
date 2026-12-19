@@ -256,6 +256,8 @@ interface State {
   /** the board's focused column (a day key, null for someday) and the todo picked in it */
   boardDay?: string | null;
   todoSel?: string | null;
+  /** 0 on the board asked for its side pane, which steps aside below 1782px until then */
+  boardSide?: boolean;
   /** the label the board shows only (null: all) */
   boardFilter?: string | null;
   /** the board's quick add, open under a day (null: someday), and its text */

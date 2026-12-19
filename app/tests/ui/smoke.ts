@@ -2048,11 +2048,21 @@ const STEPS: [string, string, string?, number?][] = [
   ['week todo close', `document.activeElement.blur(); __key('Escape')`],
   // the board keeps the calendar's side pane (month, account) when nothing is open
   ['board side', `__key('3')`, '.pane.board-side .mm-g', 400],
-  // and beside it, in the default 1400px window, seven columns show whole: no last one cut off (IM2)
+  // the pane steps aside below 1782px (8 columns of 168px, the pane and the rail), so every column shows whole; 0 opens it
+  // on demand, and the columns scroll beside it
+  ['board 1400', 'resize:1400', '.tb-col', 400],
+  ['board 1400 whole', '__boardFits(false)'],
+  ['board 1400 zero', `__key('0')`, '.pane.board-side.asked', 300],
   [
-    'board seven',
-    `const g = document.querySelector('.tb-cols'), was = g.scrollLeft; g.scrollLeft = 0; const r = g.getBoundingClientRect(), cols = [...g.querySelectorAll('.tb-col')], whole = cols.filter((c) => c.getBoundingClientRect().right <= r.right + 1).length; g.scrollLeft = was; if (getComputedStyle(document.querySelector('.pane.board-side')).display === 'none' || whole < Math.min(7, cols.length)) throw new Error(whole + ' of ' + cols.length + ' columns whole in ' + r.width + 'px')`,
+    'board 1400 pane',
+    `if (getComputedStyle(document.querySelector('.pane.board-side')).display === 'none') throw new Error('0 did not open the pane')`,
   ],
+  ['board 1400 zero off', `__key('0')`, '.pane.board-side:not(.asked)', 300],
+  ['board 1600 whole', 'resize:1600', '.tb-col', 400],
+  ['board 1600 whole check', '__boardFits(false)'],
+  ['board 1800 whole', 'resize:1800', '.tb-col', 400],
+  ['board 1800 whole check', '__boardFits(true)'],
+  ['board back 1400', 'resize:1400', '.tb-col', 400],
   // weekends / declined / week start live in settings now, shared by the week and the board
   ['week options gone', `__key('2')`, '.wk', 400],
   [
@@ -2071,6 +2081,12 @@ const STEPS: [string, string, string?, number?][] = [
     'board starts monday',
     `if (!/^Mon/.test(document.querySelector('.tb-col:first-child .tb-dh').textContent.trim())) throw new Error('board week does not start on monday')`,
   ],
+  // weekends on, eight columns: the pane shows from 1782px (1344 + 398 + 40) and every column still fits; a pixel less, it steps aside
+  ['board 1782', 'resize:1782', '.tb-col', 400],
+  ['board 1782 whole', '__boardFits(true)'],
+  ['board 1781', 'resize:1781', '.tb-col', 400],
+  ['board 1781 whole', '__boardFits(false)'],
+  ['board 1782 back', 'resize:1400', '.tb-col', 400],
   // a mail can't reach local files: no file: image, no link that moves its frame to a file
   ['frame list', `__key('1'); __key('g'); __key('o')`, '.row', 400],
   [
@@ -5051,6 +5067,13 @@ const STEPS: [string, string, string?, number?][] = [
 ];
 
 const HELPERS = `
+// the board's columns all show whole (no scroll), and the side pane is shown or hidden as asked (IM2, UR1)
+window.__boardFits = (pane) => {
+  const g = document.querySelector('.tb-cols'), r = g.getBoundingClientRect(), cols = [...g.querySelectorAll('.tb-col')];
+  const out = cols.filter((c) => c.getBoundingClientRect().right > r.right + 1 || c.getBoundingClientRect().left < r.left - 1);
+  const shown = getComputedStyle(document.querySelector('.pane.board-side')).display !== 'none';
+  if (out.length || g.scrollWidth > g.clientWidth + 1 || shown !== pane) throw new Error(innerWidth + 'px: ' + out.length + ' of ' + cols.length + ' columns cut, scroll ' + g.scrollWidth + '/' + g.clientWidth + ', pane ' + shown);
+};
 window.__key = (key, o = {}) =>
   (document.activeElement || document.body).dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true, ...o }));
 // Enter as the browser does it: on a button, its click, unless the keydown was taken
@@ -5279,6 +5302,9 @@ async function run() {
   const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
   for (const [name, js, expect, wait = 250] of STEPS) {
     step = name;
+    if (js.startsWith('resize:')) {
+      w.setContentSize(Number.parseInt(js.slice(7), 10), 900); // a window of this width, for the steps after
+    }
     const there = () => w.webContents.executeJavaScript(`!!document.querySelector(${JSON.stringify(expect)})`);
     // a selector the step brings up ends the wait when it shows; one already on screen proves nothing
     const poll = expect && !(await there());

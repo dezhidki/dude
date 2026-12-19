@@ -613,6 +613,9 @@ export const BOARD_KEYS: Record<string, (e: KeyboardEvent) => unknown> = {
     S.boardAdd = null; // a quick add left open
   },
   '?': () => void command('keyboard-shortcuts').run(),
+  0: () => {
+    S.boardSide = !S.boardSide;
+  },
   1: goMail,
   2: goCal,
 };
