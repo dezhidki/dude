@@ -135,7 +135,7 @@ const STUBBED = (stub: string) => `__until(() => __S.msgs.at(-1)?.from?.address 
 const REAL_AGAIN = (stub: string) =>
   `__until(() => document.querySelector('.row')).then(() => { ${NOTES}.click(); return __until(() => __S.msgs.length && !__S.msgs.some((m) => m.from?.address === '${stub}')); }).then(() => { __key('Escape'); return __until(() => !!document.querySelector('.row')); })`;
 // [what, js run in the page, a selector that must then be there, ms to wait at most: until the selector shows if it
-// wasn't there before, else until the page is quiet (__quiet)]
+// wasn't there before, else until the page is quiet (__quiet); js after sleep: sleeps the whole wait]
 const STEPS: [string, string, string?, number?][] = [
   ['sign-in screen', '0', '[data-a="start"]'],
   ['go', `__click('[data-a="start"]')`, '[data-a="demo"]'],
@@ -2360,9 +2360,10 @@ const STEPS: [string, string, string?, number?][] = [
     'frame file image',
     `const d = document.querySelector('.msg.open iframe').contentDocument, i = d.createElement('img'); i.id = 'local'; i.src = document.querySelector('link[rel=icon]').href; d.body.append(i)`,
   ],
+  // sleep: quiet doesn't see the frame navigate, and 'frame no file' must look once a navigation would be done
   [
     'frame file link',
-    `const d = document.querySelector('.msg.open iframe').contentDocument; if (d.getElementById('local').naturalWidth) throw new Error('a mail showed a local file'); const a = d.createElement('a'); a.href = location.href; a.target = '_self'; d.body.append(a); a.click()`,
+    `sleep:const d = document.querySelector('.msg.open iframe').contentDocument; if (d.getElementById('local').naturalWidth) throw new Error('a mail showed a local file'); const a = d.createElement('a'); a.href = location.href; a.target = '_self'; d.body.append(a); a.click()`,
     undefined,
     500,
   ],
@@ -6236,12 +6237,16 @@ const STEPS: [string, string, string?, number?][] = [
 ];
 
 const HELPERS = `
-// what the page still has coming, which __quiet waits on: the timers set and not yet run or cleared (id: when due), the
-// backend's answers and the looks worker's not yet come, and whether the DOM changed since the last look
+// what the page still has coming, which __quiet waits on: the timers set and not yet run or cleared (id: when due; an
+// interval's next tick), the backend's answers and the looks worker's not yet come, and whether the DOM changed since
+// the last look. Quiet sees nothing else: not a timer set before these helpers (the app's boot timers, on each reload
+// too), __notes, FileReader, the clipboard, a frame's navigation, nor rAF chains of two hops or more with no DOM change
+// between. A step that starts one of those and checks what it did in the next step sleeps its whole wait (sleep:)
 window.__q = { timers: new Map(), calls: 0, jobs: 0, changed: false, late: null };
 {
-  const set = setTimeout, clear = clearTimeout, clearIv = clearInterval, q = __q;
-  q.set = set.bind(window); // __quiet's own wait, not counted
+  const set = setTimeout, clear = clearTimeout, every = setInterval, clearIv = clearInterval, q = __q;
+  q.set = set.bind(window); // __quiet's own waits, not counted
+  q.clear = clear.bind(window);
   window.setTimeout = (f, ms = 0, ...a) => {
     const id = set(() => {
       q.timers.delete(id);
@@ -6249,6 +6254,16 @@ window.__q = { timers: new Map(), calls: 0, jobs: 0, changed: false, late: null 
       f(...a);
     }, ms);
     q.timers.set(id, performance.now() + Math.max(0, Number(ms) || 0));
+    return id;
+  };
+  window.setInterval = (f, ms = 0, ...a) => {
+    const due = () => performance.now() + Math.max(0, Number(ms) || 0);
+    const id = every(() => {
+      q.timers.set(id, due()); // before f: f may clear it
+      if (q.late) q.late.timers++;
+      f(...a);
+    }, ms);
+    q.timers.set(id, due());
     return id;
   };
   window.clearTimeout = (id) => (q.timers.delete(id), clear(id));
@@ -6283,7 +6298,8 @@ window.__q = { timers: new Map(), calls: 0, jobs: 0, changed: false, late: null 
     asked.set(this, 0);
     return end.call(this);
   };
-  new MutationObserver((l) => {
+  // on only while __quiet waits: the steps' own js (some time themselves) runs without it
+  q.dom = new MutationObserver((l) => {
     q.changed = true;
     if (q.late) {
       q.late.dom += l.length;
@@ -6292,7 +6308,7 @@ window.__q = { timers: new Map(), calls: 0, jobs: 0, changed: false, late: null 
         q.late.what.push(m.type + ' ' + e?.tagName + '.' + String(e?.className).slice(0, 40) + ' ' + (m.attributeName || ''));
       }
     }
-  }).observe(document, { subtree: true, childList: true, attributes: true, characterData: true });
+  });
 }
 // what is still coming, if anything: a timer due by end, a backend or worker answer, a running animation or transition
 // (one that ends changes classes and the store), a picture or a mail's frame still loading (it grows the frame)
@@ -6304,6 +6320,8 @@ window.__busy = (end) => {
   // a frame of another origin (a sandboxed one) has no document to look at
   const docs = [document, ...[...document.querySelectorAll('iframe')].map((f) => f.contentDocument).filter(Boolean)];
   if (docs.some((d) => d.readyState !== 'complete' || [...d.images].some((i) => !i.complete))) return 'loading';
+  // a new mail frame shows a done about:blank until its srcdoc page comes
+  if ([...document.querySelectorAll('iframe[srcdoc]')].some((f) => f.contentDocument?.URL === 'about:blank')) return 'loading';
   return '';
 };
 // a step's wait: until nothing is coming before the step's own wait runs out, the window is as wide as asked, and the
@@ -6313,20 +6331,33 @@ window.__quiet = (ms, audit, width) =>
   new Promise((ok) => {
     const t0 = performance.now(), end = t0 + ms;
     let calm = 0,
-      last = '';
+      last = '',
+      done = false;
+    const finish = (r) => {
+      done = true;
+      __q.clear(stop);
+      __q.dom.disconnect();
+      ok(r);
+    };
+    // with no frames (a hidden page) look never runs: the ceiling still ends the wait
+    const stop = __q.set(() => done || finish({ why: 'ceiling', at: performance.now() - t0, busy: last || 'no frames' }), ms + 50);
     __q.changed = false;
+    __q.dom.observe(document, { subtree: true, childList: true, attributes: true, characterData: true });
     const look = () => {
+      if (done) return;
       const now = performance.now(), busy = __busy(end) || (__q.changed && 'dom') || (width && innerWidth !== width && 'width');
-      if (now >= end) return ok({ why: 'ceiling', at: now - t0, busy: busy || last });
+      if (now >= end) return finish({ why: 'ceiling', at: now - t0, busy: busy || last });
       __q.changed = false;
       calm = busy ? 0 : calm + 1;
       last = busy || last;
       if (calm < 2) return requestAnimationFrame(look);
-      if (!audit) return ok({ why: 'quiet', at: now - t0, busy: last });
-      __q.late = { dom: 0, timers: 0, what: [] };
+      if (!audit) return finish({ why: 'quiet', at: now - t0, busy: last });
+      done = true;
+      __q.clear(stop);
+      const late = (__q.late = { dom: 0, timers: 0, what: [] });
       __q.set(() => {
-        ok({ why: 'quiet', at: now - t0, busy: last, late: __q.late });
         __q.late = null;
+        finish({ why: 'quiet', at: now - t0, busy: last, late });
       }, end - now);
     };
     requestAnimationFrame(look);
@@ -6529,13 +6560,24 @@ if (!bundle.some((f) => fs.readFileSync(path.join(dist, 'assets', f), 'utf8').in
   process.exit(1);
 }
 let step = 'load';
+// per step: its js and wait times, how it waited ('poll', 'quiet', 'ceiling', 'sleep') and what last kept it busy
+const times: Record<string, unknown>[] = [];
 // the whole run takes about 268 s (1475 steps: 167 s is the steps' own js, 120 s of it in 52 steps that wait on the app's
 // own timers, as undo waits, save retries and moves), and this is 1.25 times that, so a CI runner a little slower than
 // the dev machine still passes. A retried open alone waits 5 s. The old sleeps (SMOKE_SLEEP), and the audit that waits
 // them out (SMOKE_AUDIT), take about 366 s: 1.25 times that
+// A leak (an answer that never comes, a picture that never loads) holds every later wait to its ceiling, so the run
+// drifts past this at a step that isn't the cause: the count of waits that ran to their ceiling and what kept them busy
+// tell it
 setTimeout(
   () => {
-    console.error(`smoke: stuck at "${step}"`);
+    const capped = times.filter((t) => t.mode === 'ceiling');
+    console.error(
+      `smoke: stuck at "${step}" (${capped.length} of ${times.length} waits ran to their ceiling, the last busy with: ${capped
+        .slice(-5)
+        .map((t) => t.busy)
+        .join(', ')})`,
+    );
     app.exit(1);
   },
   process.env.SMOKE_SLEEP || process.env.SMOKE_AUDIT ? 458e3 : 335e3,
@@ -6569,11 +6611,14 @@ async function run() {
   await w.loadFile(path.join(dist, 'index.html'));
   await w.webContents.executeJavaScript(`${HELPERS}; 0`); // 0: a value that can come back
   const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
-  const times: unknown[] = [];
+  // SMOKE_SLEEP and SMOKE_AUDIT: any value turns them on, 0 too
   const QUIET = !process.env.SMOKE_SLEEP,
     AUDIT = !!process.env.SMOKE_AUDIT;
-  for (const [name, js, expect, wait = 250] of STEPS) {
+  for (const [name, line, expect, wait = 250] of STEPS) {
     step = name;
+    // sleep:<js> sleeps its whole wait: what the js starts is not a thing quiet sees (see HELPERS)
+    const sleepy = line.startsWith('sleep:'),
+      js = sleepy ? line.slice(6) : line;
     const t0 = Date.now();
     if (js.startsWith('resize:')) {
       w.setContentSize(Number.parseInt(js.slice(7), 10), 900); // a window of this width, for the steps after
@@ -6615,7 +6660,7 @@ async function run() {
       while (Date.now() < end && !(await there())) {
         await sleep(20);
       }
-    } else if (QUIET && wait > 0 && !js.startsWith('real:') && reload === null) {
+    } else if (QUIET && wait > 0 && !sleepy && !js.startsWith('real:') && reload === null) {
       // keys sent as input and a reload aren't the page's to know about: they keep their sleep
       const width = /^resize:(\d+)/.exec(js)?.[1] ?? 0;
       ({ why, busy, late } = await w.webContents.executeJavaScript(`__quiet(${wait}, ${AUDIT}, ${width})`));
