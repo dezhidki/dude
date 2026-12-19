@@ -45,6 +45,14 @@ const people = {
   cal: P('Department Calendar', 'calendar@example.edu'),
   shop: P('Parcel Tracking', 'track@parcels.example'),
 };
+// the whole department, as a reply to all of it has it: 89 colleagues and you
+const staff = ['Aino', 'Mikko', 'Sofia', 'Juhani', 'Elina', 'Ahmed', 'Laura', 'Pekka', 'Hanna', 'Ville']
+  .flatMap((f) =>
+    ['Korhonen', 'Nieminen', 'Mäkinen', 'Hämäläinen', 'Laine', 'Heikkinen', 'Koskinen', 'Järvinen', 'Lehtonen'].map(
+      (l) => P(`${f} ${l}`, `${f}.${l}@example.edu`.toLowerCase().replace(/ä/g, 'a')),
+    ),
+  )
+  .slice(0, 89);
 
 let seq = 0;
 
@@ -53,6 +61,7 @@ interface DemoMsg {
   from: Person;
   to: Person[];
   cc?: Person[];
+  bcc?: Person[];
   date: number;
   text: string;
   html?: string | null;
@@ -69,6 +78,10 @@ interface MkOpts {
   html?: string;
   invite?: Invite;
   msgs?: DemoMsg[];
+  /** the last mail's To, Cc and Bcc: To is you, the rest empty, when not given */
+  to?: Person[];
+  cc?: Person[];
+  bcc?: Person[];
 }
 
 type DemoThread = Thread & { messages: DemoMsg[] };
@@ -90,8 +103,9 @@ const mk = (folder: string, from: Person, subject: string, body: string, ago: nu
   messages: (o.msgs || []).concat([
     {
       from,
-      to: [me],
-      cc: [],
+      to: o.to || [me],
+      cc: o.cc || [],
+      bcc: o.bcc,
       date: now - ago,
       text: body,
       html: o.html || null,
@@ -225,7 +239,7 @@ const threads = [
     'Re: Grant report deadline',
     'Thanks for the reminder. I will send my part by Monday morning.',
     3.1 * D,
-    { count: 2 },
+    { count: 2, to: [...staff.slice(0, 40), me, ...staff.slice(40)], cc: [people.maya, people.priya, people.ana] },
   ),
   mk(
     'inbox',
@@ -265,7 +279,10 @@ const threads = [
     8 * D,
   ),
   mk('done', people.lena, 'Exercise set 4 solutions', 'Solutions are uploaded.', 9 * D),
-  mk('sent', me, 'Re: Poster layout', 'Here is the first poster draft.', 26 * H),
+  mk('sent', me, 'Re: Poster layout', 'Here is the first poster draft.', 26 * H, {
+    to: [people.omar],
+    bcc: [people.maya],
+  }),
 ];
 
 threads.forEach((t) => {

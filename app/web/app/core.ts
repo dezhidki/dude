@@ -276,6 +276,8 @@ interface State {
   focus: number;
   expanded: Set<number>;
   quotes: Set<number>;
+  /** mails of the open conversation whose to, cc, bcc and who rows show everyone (Show All People) */
+  allPeople: Set<number>;
   /** mails of the open conversation whose remote images you showed once (by messageId, else id) */
   images: Set<string>;
   newer?: { thread: Conv; msgs: Mail1[]; count: number } | null;
@@ -449,6 +451,7 @@ const [store, setStore] = createStore<State>({
   msgs: [],
   focus: 0,
   quotes: new Set<number>(),
+  allPeople: new Set<number>(),
   images: new Set<string>(),
   expanded: new Set<number>(),
   composer: null,

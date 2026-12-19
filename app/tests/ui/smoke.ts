@@ -4996,20 +4996,138 @@ const STEPS: [string, string, string?, number?][] = [
     '[data-todo-id="acct-alias"]',
     300,
   ],
-  // AM1: the open mail's header shows the sender's real address beside the name, whole however long the name, so no
+  // AM1: the open mail's from row shows the sender's real address beside the name, whole however long the name, so no
   // name passes for another address; a right-to-left name can't turn the address round. Its stub gives each mail
   // another Message-ID: a conversation opened before shows the stub's, not its copy
   [
     'from addr',
-    `document.activeElement?.blur(); __key('Escape'); window.__th = __B.thread; __B.thread = async (t, o) => (await __th.call(__B, t, o)).map((m) => ({ ...m, messageId: m.messageId + '-am1', from: { name: 'PayPal <service@paypal\\ua4f8com> ' + 'x'.repeat(300), address: 'evil@attacker.example' } })); __key('1'); return __until(() => __S.screen !== 'board', 3000).then(() => { if (__S.screen === 'thread') __key('Escape'); return __until(() => __S.screen === 'list' && !!document.querySelector('.row'), 3000); }).then(() => { const at = (i) => (i < __S.threads.length ? __th.call(__B, __S.threads[i], { peek: true }).then(() => i, () => at(i + 1)) : Promise.reject(new Error('no thread opens'))); return at(0); }).then((i) => { document.querySelector('.row[data-i="' + i + '"]').click(); return __until(() => document.querySelector('.msg.open .msg-h .addr')?.textContent === 'evil@attacker.example', 3000).catch(() => { throw new Error('header: ' + document.querySelector('.msg.open .msg-h')?.textContent.slice(0, 80) + ' (' + __S.screen + ', row ' + i + ')'); }); }).then(() => { const h = document.querySelector('.msg.open .msg-h'), a = h.querySelector('.addr'), n = h.querySelector('.who'); if (!a || a.textContent !== 'evil@attacker.example' || a.scrollWidth > a.clientWidth || a.getBoundingClientRect().right > h.getBoundingClientRect().right) throw new Error('header: ' + h.textContent.slice(0, 80)); if (getComputedStyle(n).unicodeBidi !== 'isolate' || getComputedStyle(a).unicodeBidi !== 'isolate') throw new Error('name not isolated'); }).finally(() => { __B.thread = __th; })`,
+    `document.activeElement?.blur(); __key('Escape'); window.__th = __B.thread; __B.thread = async (t, o) => (await __th.call(__B, t, o)).map((m) => ({ ...m, messageId: m.messageId + '-am1', from: { name: 'PayPal <service@paypal\\ua4f8com> ' + 'x'.repeat(300), address: 'evil@attacker.example' } })); __key('1'); return __until(() => __S.screen !== 'board', 3000).then(() => { if (__S.screen === 'thread') __key('Escape'); return __until(() => __S.screen === 'list' && !!document.querySelector('.row'), 3000); }).then(() => { const at = (i) => (i < __S.threads.length ? __th.call(__B, __S.threads[i], { peek: true }).then(() => i, () => at(i + 1)) : Promise.reject(new Error('no thread opens'))); return at(0); }).then((i) => { document.querySelector('.row[data-i="' + i + '"]').click(); return __until(() => document.querySelector('.msg.open .people .addr')?.textContent === 'evil@attacker.example', 3000).catch(() => { throw new Error('header: ' + document.querySelector('.msg.open .msg-h')?.textContent.slice(0, 80) + ' (' + __S.screen + ', row ' + i + ')'); }); }).then(() => { const h = document.querySelector('.msg.open .people .inv-row'), a = h.querySelector('.addr'), n = h.querySelector('.who'), r = h.getBoundingClientRect(); if (h.querySelector('.inv-q').textContent !== 'from' || !n.textContent.startsWith('PayPal <service@paypal') || !a || a.textContent !== 'evil@attacker.example' || a.getClientRects().length !== 1 || a.getBoundingClientRect().right > r.right || a.getBoundingClientRect().left < r.left) throw new Error('from row: ' + h.textContent.slice(0, 80)); if (document.querySelector('.msg.open .msg-h .addr')) throw new Error('address in the header line'); if (getComputedStyle(n).unicodeBidi !== 'isolate' || getComputedStyle(a).unicodeBidi !== 'isolate') throw new Error('name not isolated'); }).finally(() => { __B.thread = __th; })`,
   ],
   ['from addr back', `document.activeElement?.blur(); __key('Escape')`, '.row', 300],
   // AO16: a name that is the address, quoted or in other case, shows once
   [
     'from name addr',
-    `window.__th = __B.thread; __B.thread = async (t, o) => (await __th.call(__B, t, o)).map((m) => ({ ...m, messageId: m.messageId + '-ao16', from: { name: '"NoReply@X.com"', address: 'noreply@x.com' } })); const at = (i) => (i < __S.threads.length ? __th.call(__B, __S.threads[i], { peek: true }).then(() => i, () => at(i + 1)) : Promise.reject(new Error('no thread opens'))); return at(0).then((i) => { document.querySelector('.row[data-i="' + i + '"]').click(); return __until(() => __S.msgs.some((m) => m.messageId?.endsWith('-ao16')) && !!document.querySelector('.msg.open .msg-h .who'), 3000); }).then(() => { const h = document.querySelector('.msg.open .msg-h'); if (h.querySelector('.addr')) throw new Error('header: ' + h.textContent.slice(0, 80)); }).finally(() => { __B.thread = __th; })`,
+    `window.__th = __B.thread; __B.thread = async (t, o) => (await __th.call(__B, t, o)).map((m) => ({ ...m, messageId: m.messageId + '-ao16', from: { name: '"NoReply@X.com"', address: 'noreply@x.com' } })); const at = (i) => (i < __S.threads.length ? __th.call(__B, __S.threads[i], { peek: true }).then(() => i, () => at(i + 1)) : Promise.reject(new Error('no thread opens'))); return at(0).then((i) => { document.querySelector('.row[data-i="' + i + '"]').click(); return __until(() => __S.msgs.some((m) => m.messageId?.endsWith('-ao16')) && !!document.querySelector('.msg.open .people .who'), 3000); }).then(() => { const h = document.querySelector('.msg.open .people'); if (h.querySelector('.addr') || h.querySelector('.who').textContent !== '"NoReply@X.com"') throw new Error('from row: ' + h.textContent.slice(0, 80)); }).finally(() => { __B.thread = __th; })`,
   ],
   ['from name addr back', `document.activeElement?.blur(); __key('Escape')`, '.row', 300],
+  // a name padded with blank-looking glyphs, or 2000 letters long, keeps to one line: the from row shows the real
+  // address on its 2nd line, whole, and the header line keeps its date, at 1400 and 600 px; a huge name in To still
+  // folds to 2 lines
+  [
+    'pad braille',
+    `window.__pad = (tag, name, to) => { window.__th = __B.thread; __B.thread = async (t, o) => (await __th.call(__B, t, o)).map((m) => ({ ...m, messageId: m.messageId + tag, from: { name, address: 'evil@attacker.example' }, to: to || m.to })); const at = (i) => (i < __S.threads.length ? __th.call(__B, __S.threads[i], { peek: true }).then(() => i, () => at(i + 1)) : Promise.reject(new Error('no thread opens'))); return at(0).then((i) => { document.querySelector('.row[data-i="' + i + '"]').click(); return __until(() => __S.msgs.some((m) => m.messageId?.endsWith(tag)) && !!document.querySelector('.msg.open .people .addr'), 3000); }).then(() => { const f = document.querySelector('.msg.open .people .inv-row'), r = f.getBoundingClientRect(), a = f.querySelector('.addr'), ar = a.getBoundingClientRect(), h = document.querySelector('.msg.open .msg-h'), dt = h.querySelector('.dt').getBoundingClientRect(), hr = h.getBoundingClientRect(); if (a.textContent !== 'evil@attacker.example' || a.getClientRects().length !== 1 || ar.top - r.top > 20 || ar.bottom > r.bottom || ar.left < r.left || ar.right > r.right || ar.bottom > innerHeight) throw new Error('address at ' + Math.round(ar.top - r.top) + ' px in a ' + Math.round(r.height) + ' px row'); if (f.querySelector('.who').title !== name + ' <evil@attacker.example>') throw new Error('no whole name on hover'); if (hr.height > 26 || dt.right > hr.right || h.querySelector('.nm').getClientRects().length !== 1) throw new Error('header line ' + Math.round(hr.height) + ' px'); const tall = [...document.querySelectorAll('.msg.open .people .inv-a')].filter((x) => x.getBoundingClientRect().height > 41); if (tall.length) throw new Error('row ' + Math.round(tall[0].getBoundingClientRect().height) + ' px'); }).finally(() => { __B.thread = __th; }); }; return __pad('-braille', 'service@paypal.com' + '\\u2800'.repeat(4000))`,
+  ],
+  ['pad braille back', `document.activeElement?.blur(); __key('Escape')`, '.row', 300],
+  ['pad hangul', `resize:600; return __pad('-hangul', 'service@paypal.com' + '\\u3164'.repeat(4000))`],
+  ['pad hangul back', `resize:1400; document.activeElement?.blur(); __key('Escape')`, '.row', 300],
+  [
+    'pad long',
+    `return __pad('-long', 'PayPal ' + 'word '.repeat(400), Array.from({ length: 21 }, (_, k) => ({ name: k ? 'Person ' + k : 'x'.repeat(2000), address: 'p' + k + '@x.fi' }))).then(() => { if (!document.querySelector('.msg.open [data-more="to"]')) throw new Error('to: no +N more.'); })`,
+  ],
+  ['pad long back', `document.activeElement?.blur(); __key('Escape')`, '.row', 300],
+  // a sender with no name shows its address as the name, whole, never cut: a long fake one can't hide its domain
+  [
+    'bare addr',
+    `window.__bare = 'service.paypal.com.secure-login.account-verification@attacker.example'; window.__th = __B.thread; __B.thread = async (t, o) => (await __th.call(__B, t, o)).map((m) => ({ ...m, messageId: m.messageId + '-bare', from: { name: '', address: __bare } })); window.__chk = () => { const f = document.querySelector('.msg.open .people .inv-row'), w = f.querySelector('.who'), r = f.getBoundingClientRect(); if (w.textContent !== __bare || w.title !== __bare || w.scrollWidth > w.clientWidth) throw new Error('cut: ' + w.scrollWidth + '/' + w.clientWidth); for (const q of w.getClientRects()) if (q.left < r.left - 1 || q.right > r.right + 1) throw new Error('off the row'); if (!document.elementFromPoint(w.getBoundingClientRect().right - 2, w.getBoundingClientRect().bottom - 2)) throw new Error('off screen'); }; const at = (i) => (i < __S.threads.length ? __th.call(__B, __S.threads[i], { peek: true }).then(() => i, () => at(i + 1)) : Promise.reject(new Error('no thread opens'))); return at(0).then((i) => { document.querySelector('.row[data-i="' + i + '"]').click(); return __until(() => __S.msgs.some((m) => m.messageId?.endsWith('-bare')) && !!document.querySelector('.msg.open .people .who'), 3000); }).then(() => __chk())`,
+  ],
+  ['bare addr 320', `resize:320; return new Promise((r) => setTimeout(r, 300)).then(() => __chk())`],
+  ['bare addr back', `resize:1400; __B.thread = __th; document.activeElement?.blur(); __key('Escape')`, '.row', 300],
+  // under the header line, from, to and cc as an invitation's rows: each name, its address on hover. The department's
+  // 90 fold to 2 lines and +N more., again at another width; a click on it shows them all
+  [
+    'people open',
+    `document.activeElement?.blur(); __key('Escape'); __key('g'); __key('a'); return __until(() => __S.view === 'all' && !__S.loading && [...document.querySelectorAll('.row')].find((r) => r.textContent.includes('Grant report')), 3000).then((r) => r.click())`,
+    '.msg.open .people [data-more="to"]',
+    1000,
+  ],
+  [
+    'people rows',
+    `const rows = [...document.querySelectorAll('.msg.open .people .inv-row')], q = rows.map((r) => r.querySelector('.inv-q').textContent).join(' '), f = rows[0], h = document.querySelector('.msg.open .msg-h'), cc = rows[2]; if (q !== 'from to cc') throw new Error('rows: ' + q); if (f.querySelector('.who').textContent !== 'Tom Becker' || f.querySelector('.addr')?.textContent !== 'tbecker@example.edu') throw new Error('from: ' + f.textContent); if (h.querySelector('.nm').textContent !== 'Tom Becker' || h.querySelector('.addr') || h.textContent.includes(' to ')) throw new Error('header: ' + h.textContent); const ccs = [...cc.querySelectorAll('.who')].map((w) => w.textContent + '|' + w.title).join(', '); if (cc.querySelector('.inv-a').textContent !== 'Maya Lindqvist, Priya Nair, Ana Costa' || ccs !== 'Maya Lindqvist|Maya Lindqvist <maya.lindqvist@example.edu>, Priya Nair|Priya Nair <priya@labmail.example>, Ana Costa|Ana Costa <ana.costa@example.com>' || cc.querySelector('.more')) throw new Error('cc: ' + ccs); if (document.querySelectorAll('.msg.open .people .inv-row')[1].querySelector('.inv-a').querySelector('.who').title !== 'Aino Korhonen <aino.korhonen@example.edu>') throw new Error('no name and address on hover')`,
+    undefined,
+    0,
+  ],
+  [
+    'people fold',
+    `window.__n1 = (() => { const a = document.querySelectorAll('.msg.open .people .inv-row')[1].querySelector('.inv-a'), b = a.querySelector('.more'), n = a.querySelectorAll('.who').length; return b && a.getBoundingClientRect().height > 30 && a.getBoundingClientRect().height <= 41 && b.textContent === '+' + (90 - n) + ' more.' && b.getAttribute('aria-label') === 'show ' + (90 - n) + ' more people' && n > 1 && n; })(); if (!__n1) throw new Error('to: ' + document.querySelectorAll('.msg.open .people .inv-row')[1].querySelector('.inv-a').textContent.slice(0, 120) + ' ' + document.querySelectorAll('.msg.open .people .inv-row')[1].querySelector('.inv-a').getBoundingClientRect().height + ' px')`,
+    undefined,
+    0,
+  ],
+  [
+    'people narrow',
+    `resize:600; return __until(() => { const n = (() => { const a = document.querySelectorAll('.msg.open .people .inv-row')[1].querySelector('.inv-a'), b = a.querySelector('.more'), n = a.querySelectorAll('.who').length; return b && a.getBoundingClientRect().height > 30 && a.getBoundingClientRect().height <= 41 && b.textContent === '+' + (90 - n) + ' more.' && n > 1 && n; })(); return n && n < __n1; }).catch(() => { throw new Error('to: ' + document.querySelectorAll('.msg.open .people .inv-row')[1].querySelector('.inv-a').textContent.slice(0, 120) + ' ' + document.querySelectorAll('.msg.open .people .inv-row')[1].querySelector('.inv-a').getBoundingClientRect().height + ' px'); })`,
+  ],
+  [
+    'people wide',
+    `resize:1400; return __until(() => (() => { const a = document.querySelectorAll('.msg.open .people .inv-row')[1].querySelector('.inv-a'), b = a.querySelector('.more'), n = a.querySelectorAll('.who').length; return b && a.getBoundingClientRect().height > 30 && a.getBoundingClientRect().height <= 41 && b.textContent === '+' + (90 - n) + ' more.' && n > 1 && n; })() === __n1)`,
+  ],
+  // a click on +N more.: all 90, and no reply all; no name splits across lines, and no line starts with its comma
+  [
+    'people more',
+    `window.__lone = () => { const a = document.querySelectorAll('.msg.open .people .inv-row')[1].querySelector('.inv-a'), out = [], t = document.createTreeWalker(a, NodeFilter.SHOW_TEXT); for (let n = t.nextNode(); n; n = t.nextNode()) { if (n.data[0] !== ',') continue; const w = [...a.querySelectorAll('.who')].filter((x) => x.compareDocumentPosition(n) & Node.DOCUMENT_POSITION_FOLLOWING).pop(), r = document.createRange(); r.setStart(n, 0); r.setEnd(n, 1); if (Math.abs(r.getClientRects()[0].top - w.getBoundingClientRect().top) > 8) out.push(w.textContent); } return out; }; document.querySelector('.msg.open [data-more="to"]').click(); return __until(() => !document.querySelector('.msg.open [data-more]') && document.querySelectorAll('.msg.open .people .inv-row')[1].querySelector('.inv-a').querySelectorAll('.who').length === 90).then(() => { if (__S.composer) throw new Error('the click wrote a reply'); const ws = [...document.querySelectorAll('.msg.open .people .inv-row')[1].querySelector('.inv-a').querySelectorAll('.who')], split = ws.filter((w) => w.getClientRects().length !== 1).map((w) => w.textContent), lone = __lone(); if (split.length || lone.length) throw new Error('split: ' + split + '; comma alone before: ' + lone); if (!document.querySelectorAll('.msg.open .people .inv-row')[1].querySelector('.inv-a').textContent.includes('Aino Korhonen, Aino Nieminen') || !document.querySelectorAll('.msg.open .people .inv-row')[1].querySelector('.inv-a').textContent.includes(', Me, ')) throw new Error('to: ' + document.querySelectorAll('.msg.open .people .inv-row')[1].querySelector('.inv-a').textContent.slice(0, 80)); })`,
+  ],
+  // no line starts with a comma, at the widths where a name just fits at the end of a line
+  [
+    'people comma 830',
+    `resize:830; return new Promise((r) => setTimeout(r, 300)).then(() => { const l = __lone(); if (l.length) throw new Error('comma starts a line after: ' + l); })`,
+  ],
+  [
+    'people comma 1225',
+    `resize:1225; return new Promise((r) => setTimeout(r, 300)).then(() => { const l = __lone(); if (l.length) throw new Error('comma starts a line after: ' + l); })`,
+  ],
+  ['people comma back', `resize:1400`, '.msg.open .people', 300],
+  // the fold isn't kept: the mail opened again folds its to row
+  [
+    'people again',
+    `document.activeElement?.blur(); __key('Escape'); return __until(() => [...document.querySelectorAll('.row')].find((r) => r.textContent.includes('Grant report'))).then((r) => r.click())`,
+    '.msg.open [data-more="to"]',
+    1000,
+  ],
+  // Show All People shows every row of the focused mail whole, and is offered only while one is folded
+  [
+    'people palette',
+    `return __cmd('Show All People').then(() => __until(() => !document.querySelector('.msg.open [data-more]') && document.querySelectorAll('.msg.open .people .inv-row')[1].querySelectorAll('.who').length === 90)).then(() => { __key('k', { ctrlKey: true }); return __until(() => document.querySelector('.cmd input')); }).then(() => { __type('.cmd input', 'show all'); return new Promise((r) => setTimeout(r, 100)); }).then(() => { const offered = [...document.querySelectorAll('.cmd li .t')].some((t) => t.textContent === 'Show All People'); __key('Escape'); if (offered) throw new Error('offered with nothing folded'); })`,
+  ],
+  // no cc row with no Cc; a Bcc shows only on a mail you sent
+  [
+    'people no cc',
+    `document.activeElement?.blur(); __key('Escape'); window.__th = __B.thread; __B.thread = async (t, o) => (await __th.call(__B, t, o)).map((m) => ({ ...m, messageId: m.messageId + '-bcc', from: { name: 'Jun Park', address: 'jun.park@example.org' }, to: [{ name: 'You', address: 'you@example.edu' }], cc: [], bcc: [{ name: 'Spy', address: 'spy@x.fi' }] })); const at = (i) => (i < __S.threads.length ? __th.call(__B, __S.threads[i], { peek: true }).then(() => i, () => at(i + 1)) : Promise.reject(new Error('no thread opens'))); return __until(() => __S.screen === 'list').then(() => at(0)).then((i) => { document.querySelector('.row[data-i="' + i + '"]').click(); return __until(() => __S.msgs.some((m) => m.messageId?.endsWith('-bcc')) && !!document.querySelector('.msg.open .people'), 3000); }).then(() => { const q = [...document.querySelectorAll('.msg.open .people .inv-row')].map((r) => r.querySelector('.inv-q').textContent).join(' '); if (q !== 'from to') throw new Error('rows: ' + q); }).finally(() => { __B.thread = __th; })`,
+  ],
+  [
+    'people bcc',
+    `document.activeElement?.blur(); __key('Escape'); __key('g'); __key('t'); return __until(() => __S.view === 'sent' && !__S.loading && __S.threads.findIndex((t) => t.subject === 'Re: Poster layout' && t.snippet.startsWith('Here is the first poster draft.')) >= 0 && !!document.querySelector('.row'), 3000).then(() => { const i = __S.threads.findIndex((t) => t.subject === 'Re: Poster layout' && t.snippet.startsWith('Here is the first poster draft.')); document.querySelector('.row[data-i="' + i + '"]').click(); return __until(() => [...document.querySelectorAll('.msg.open .people .inv-row')].length === 3, 3000); }).then(() => { const rows = [...document.querySelectorAll('.msg.open .people .inv-row')], q = rows.map((r) => r.querySelector('.inv-q').textContent + ' ' + r.querySelector('.inv-a').textContent).join(' | '); if (q !== 'from Me you@example.edu | to Omar Haddad | bcc Maya Lindqvist') throw new Error('rows: ' + q); if (document.querySelector('.msg.open .msg-h .nm').textContent !== 'Me') throw new Error('header: not Me'); })`,
+  ],
+  ['people back', `document.activeElement?.blur(); __key('Escape'); __key('g'); __key('i')`, '.row', 500],
+  // Enter after a click on rsvp yes and a key is still reply all: the button the mouse left focused (which a key
+  // makes :focus-visible) doesn't take it, so no second answer goes to the organizer
+  [
+    'rsvp enter open',
+    `[...document.querySelectorAll('.row')].find((r) => r.textContent.includes('Invitation: Research seminar')).click()`,
+    '.msg.open [data-rsvp$=":yes"]',
+    1000,
+  ],
+  [
+    'rsvp enter click',
+    `window.__rsv = __demo.rsvp; window.__rsn = 0; __demo.rsvp = async (...a) => { __rsn++; return __rsv.apply(__demo, a); }; const b = document.querySelector('.msg.open [data-rsvp$=":yes"]'); b.click(); b.focus(); return __until(() => __rsn === 1, 2000)`,
+  ],
+  ['rsvp enter key', 'real:F2', undefined, 50],
+  [
+    'rsvp enter focus',
+    `const b = document.activeElement; if (!b?.matches('[data-rsvp$=":yes"]:focus-visible')) throw new Error('focus on ' + b?.outerHTML.slice(0, 60))`,
+    undefined,
+    0,
+  ],
+  ['rsvp enter key 2', 'real:Enter', undefined, 100],
+  [
+    'rsvp enter',
+    `return __until(() => __S.composer || __rsn > 1, 2000).then(() => { if (__rsn !== 1) throw new Error('Enter sent rsvp ' + __rsn + ' times'); if (!__S.composer) throw new Error('no reply all'); }).finally(() => { __demo.rsvp = __rsv; })`,
+  ],
+  ['rsvp enter back', `document.activeElement?.blur(); __key('Escape'); __key('Escape')`, '.row', 500],
+  // an invitation's who row is a people row: whole names, Me, 2 lines and +N more., which a click opens
+  [
+    'invite who',
+    `window.__th = __B.thread; __B.thread = async (t, o) => (await __th.call(__B, t, o)).map((m) => (m.invite ? { ...m, uid: m.uid + 2e6, invite: { ...m.invite, attendees: [...m.invite.attendees, ...Array.from({ length: 60 }, (_, k) => ({ email: 'guest' + k + '@x.fi', name: 'Guest Number ' + k, status: '' }))] } } : m)); [...document.querySelectorAll('.row')].find((r) => r.textContent.includes('Invitation: Research seminar')).click(); return __until(() => __S.msgs.some((m) => m.invite?.attendees?.length === 63) && document.querySelector('.invite [data-more="who"]'), 3000).then(() => { const a = document.querySelector('.invite [data-more="who"]').parentElement, n = a.querySelectorAll('.who').length, h = a.getBoundingClientRect().height / Number.parseFloat(getComputedStyle(a).lineHeight), b = a.querySelector('.more'); if (a.previousElementSibling.textContent !== 'who' || !a.textContent.startsWith('Department Calendar, Maya Lindqvist, Lena Virtanen, Me, Guest Number 0') || h < 1.5 || h > 2.1 || b.textContent !== '+' + (64 - n) + ' more.' || [...a.querySelectorAll('.who')].some((w) => w.getClientRects().length !== 1)) throw new Error('who: ' + a.textContent.slice(0, 120) + ' ' + h + ' lines'); b.click(); return __until(() => a.querySelectorAll('.who').length === 64 && !a.querySelector('.more')); }).finally(() => { __B.thread = __th; })`,
+  ],
+  ['invite who back', `document.activeElement?.blur(); __key('Escape')`, '.row', 500],
   // AK20: the picker offers no mail the event has already, under another id: a Message-ID in common
   [
     'mids list',
@@ -6039,7 +6157,21 @@ async function run() {
     const reload =
       js === 'location.reload()' ? new Promise<void>((r) => w.webContents.once('did-finish-load', () => r())) : null;
     try {
-      await w.webContents.executeJavaScript(`(() => { ${js}; })()`);
+      if (js.startsWith('real:')) {
+        // keys as a person types them (real:F2,Enter): the page's focus rules see them, as :focus-visible
+        w.focusOnWebView(); // a page with no focus moves none
+        for (const keyCode of js.slice(5).split(',')) {
+          for (const type of (keyCode === 'Enter' ? ['keyDown', 'char', 'keyUp'] : ['keyDown', 'keyUp']) as (
+            | 'keyDown'
+            | 'char'
+            | 'keyUp'
+          )[]) {
+            w.webContents.sendInputEvent({ type, keyCode });
+          }
+        }
+      } else {
+        await w.webContents.executeJavaScript(`(() => { ${js}; })()`);
+      }
       if (reload !== null) {
         await reload;
         await w.webContents.executeJavaScript(`${HELPERS}; 0`); // a new page: the helpers again

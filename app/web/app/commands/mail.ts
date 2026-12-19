@@ -6,7 +6,21 @@ import { addrList } from '../../reply.ts';
 import { act, openSearch, pick, selectAll, switchSplit, targets, toggle, toggleDone } from '../actions.ts';
 import { goMail } from '../calendar.ts';
 import { composeNew, meAddr, openWhen, remind } from '../compose.ts';
-import { awayFromMail, FOLDERS, fullDate, isGmail, keyOf, LS, type MailFolder, MOD, now, S, toast } from '../core.ts';
+import {
+  awayFromMail,
+  FOLDERS,
+  fullDate,
+  isGmail,
+  keyOf,
+  LS,
+  type MailFolder,
+  MOD,
+  now,
+  plus,
+  root,
+  S,
+  toast,
+} from '../core.ts';
 import { current, load, snoozes, unRemind, visible } from '../data.ts';
 import { boxOf, fileTo, goto, openFolderPick } from '../folders.ts';
 import { openCmd, openFile } from '../layer.tsx';
@@ -405,6 +419,16 @@ export const MAIL = table([
     k: ['O'],
     when: () => S.screen === 'thread',
     run: () => toggleMsg(),
+  },
+  {
+    id: 'show-all-people',
+    t: 'Show All People',
+    a: ['recipients', 'cc', 'everyone', 'expand people'],
+    // offered while a row of the focused mail ends in +N more., which only its layout knows
+    when: () => S.screen === 'thread' && !!root.querySelector(`.msg[data-m="${S.focus}"] [data-more]`),
+    run: () => {
+      S.allPeople = plus(S.allPeople, S.focus);
+    },
   },
   {
     id: 'load-images',

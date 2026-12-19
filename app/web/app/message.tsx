@@ -2,7 +2,7 @@
 // mail's HTML in a sandboxed frame.
 
 import type { JSX } from '@solidjs/web';
-import { createMemo, For } from 'solid-js';
+import { createMemo, createSignal, For, flush } from 'solid-js';
 import type { Answer, Invite as Inv, Person } from '../api.ts';
 import { dayWord } from '../todos.ts';
 import { showTime } from './calendar.ts';
@@ -51,6 +51,8 @@ export const firstName = (p: Person | null | undefined) =>
 const saysOdd = (m: Mail1) =>
   m.froms?.length !== 1 || m.froms[0]?.toLowerCase() !== (m.from?.address || '').toLowerCase();
 const isMe = (p: Person | null | undefined) => !!p && (p.address || '').toLowerCase() === meAddr();
+/** a name in the header and its rows: you are Me */
+const nameShown = (p: Person | null | undefined) => (isMe(p) ? 'Me' : nameOf(p));
 
 // ---------- a conversation ----------
 // Data is always reached through S in the expression that shows it (S.msgs[i], not a kept
@@ -205,17 +207,12 @@ const answer = (i: () => number, mode: 'reply' | 'replyall' | 'forward') =>
 
 function OpenMsg(props: { i: number; focus: boolean }) {
   const m = () => S.msgs[props.i] || {};
-  const to = () => [...(m().to || []), ...(m().cc || [])].map((p) => p.name || p.address).join(', ');
   const parts = () => splitQuote(m().text);
-  const addrToo = () => !isMe(m().from) && addrBeside(m().from);
   return (
     <article class={['msg open', { focus: props.focus }]} data-m={props.i} onClick={on(() => clickMsg(props.i))}>
       <div class="msg-h" onDblClick={on(() => toggleMsg(props.i))}>
         <span class="nm" title={m().from?.address}>
-          <span class="who">{isMe(m().from) ? 'Me' : nameOf(m().from)}</span>
-          {/* the real address beside the name, whole: a name can say anything. Not twice: a name that is it */}
-          {addrToo() ? <span class="addr">{m().from?.address}</span> : null}
-          {to() ? <span class="tolist">{`to ${to()}`}</span> : null}
+          {nameShown(m().from)}
         </span>
         <span class="macts">
           <button
@@ -247,6 +244,29 @@ function OpenMsg(props: { i: number; focus: boolean }) {
           </button>
         </span>
         <span class="dt">{m().pending ? 'sending…' : listDate(m().date)}</span>
+      </div>
+      <div class="people">
+        <div class="inv-row">
+          <span class="inv-q">from</span>
+          <span class="inv-a">
+            <span
+              class={['who', { whole: !addrBeside(m().from) && !isMe(m().from) && !!m().from?.address }]}
+              title={whole(m().from)}
+            >
+              {nameShown(m().from)}
+            </span>
+            {/* the real address beside the name, whole: a name can say anything. Not twice: a name that is it */}
+            {addrBeside(m().from) || isMe(m().from) ? (
+              <>
+                {' '}
+                <span class="addr">{m().from?.address}</span>
+              </>
+            ) : null}
+          </span>
+        </div>
+        <People i={props.i} q="to" ppl={m().to} />
+        <People i={props.i} q="cc" ppl={m().cc} />
+        {isMe(m().from) ? <People i={props.i} q="bcc" ppl={m().bcc} /> : null}
       </div>
       {m().froms?.length ? (
         <div class="froms">
@@ -343,6 +363,92 @@ function OpenMsg(props: { i: number; focus: boolean }) {
   );
 }
 
+/** a name cut short in a row, whole on hover, with its address */
+const whole = (p: Person | null | undefined) =>
+  addrBeside(p) || isMe(p) ? `${nameShown(p)} <${p?.address}>` : p?.address || nameOf(p);
+
+/** a To, Cc, Bcc or who row of mail i: each name, whole on hover with its address. Past 2 lines it folds, ending in
+ * `+N more.`, which shows this row whole; Show All People shows all of the mail's. Not kept: opened again, it folds */
+function People(props: { i: number; q: string; ppl: Person[] | undefined }) {
+  const [mine, setMine] = createSignal(false);
+  const all = () => mine() || S.allPeople.has(props.i);
+  const [cut, setCut] = createSignal(Infinity); // how many show while it's folded
+  const shownList = () => (all() ? props.ppl : props.ppl?.slice(0, cut())) ?? [];
+  // the most names that fit in 2 lines with `+N more.` after them, tried on the page (names differ in width);
+  // again when the row's width changes, not its height, which the fit itself changes.
+  // ponytail: a list that changes while open keeps its count until the width changes; refit on its length if it matters
+  const fold = (el: HTMLElement) => {
+    let width = 0;
+    const fits = () => el.getBoundingClientRect().height <= 2 * Number.parseFloat(getComputedStyle(el).lineHeight) + 1;
+    const fit = () => {
+      setCut(Infinity);
+      flush();
+      if (all() || fits()) {
+        return;
+      }
+      let lo = 1;
+      let hi = (props.ppl?.length ?? 1) - 1;
+      while (lo < hi) {
+        const k = Math.ceil((lo + hi) / 2);
+        setCut(k);
+        flush();
+        if (fits()) {
+          lo = k;
+        } else {
+          hi = k - 1;
+        }
+      }
+      setCut(lo);
+    };
+    // not watched while it fits: a size changed in the observer's own call is logged as an error
+    const ro = new ResizeObserver(([e]) => {
+      if (el.isConnected && e.contentRect.width !== width) {
+        width = e.contentRect.width;
+        ro.unobserve(el);
+        fit();
+        requestAnimationFrame(() => ro.observe(el));
+      }
+    });
+    ro.observe(el);
+  };
+  return (
+    <>
+      {props.ppl?.length ? (
+        <div class="inv-row">
+          <span class="inv-q">{props.q}</span>
+          <span class="inv-a ppl" ref={fold}>
+            <For each={shownList()}>
+              {(p, k) => (
+                <>
+                  {k() ? ' ' : ''}
+                  {/* the comma stays on its name's line, so no line starts with it */}
+                  <span class="pp">
+                    <span class="who" title={whole(p)}>
+                      {nameShown(p)}
+                    </span>
+                    {k() < shownList().length - 1 ? ',' : ''}
+                  </span>
+                </>
+              )}
+            </For>
+            {!all() && cut() < props.ppl.length ? (
+              <button
+                class="more"
+                data-more={props.q}
+                aria-label={`show ${props.ppl.length - cut()} more people`}
+                onClick={(e) => {
+                  e.stopPropagation();
+                  setMine(true);
+                }}
+              >{`+${props.ppl.length - cut()} more.`}</button>
+            ) : null}
+          </span>
+        </div>
+      ) : null}
+    </>
+  );
+}
+
 function Invite(props: { i: number }) {
   const v = (): Inv => S.msgs[props.i]?.invite || {};
   const row = (q: string, a: JSX.Element) => (
@@ -351,13 +457,13 @@ function Invite(props: { i: number }) {
       <span class="inv-a">{a}</span>
     </div>
   );
-  const who = () => {
+  const who = (): Person[] => {
     const ppl = [v().organizer, ...(v().attendees || [])].filter(
       (p): p is { name: string; email: string } => !!p?.email,
     );
     return ppl
       .filter((p, k) => ppl.findIndex((q) => q.email.toLowerCase() === p.email.toLowerCase()) === k)
-      .map((p) => (p.email.toLowerCase() === meAddr() ? 'Me' : p.name || p.email));
+      .map((p) => ({ name: p.name, address: p.email }));
   };
   return (
     <>
@@ -418,9 +524,7 @@ function Invite(props: { i: number }) {
             </button>,
           )}
           {v().where ? row('where', v().where) : null}
-          {who().length
-            ? row('who', who().slice(0, 6).join(', ') + (who().length > 6 ? ` +${who().length - 6}` : ''))
-            : null}
+          <People i={props.i} q="who" ppl={who()} />
         </div>
       )}
     </>
