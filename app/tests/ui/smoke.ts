@@ -5165,6 +5165,11 @@ const STEPS: [string, string, string?, number?][] = [
     'ai key remove',
     `__click('[data-a="ai-key-remove"]'); return __until(() => !document.querySelector('[data-a="aimodel"]') && __aiCheck() === null && !document.querySelector('[data-a="ai-key-remove"]')).then(() => { if (document.querySelector('[data-a="ai-test"]')) throw new Error('try with no key'); if (__ai.filter((c) => c[0] === 'aiKey').at(-1)?.[1] !== '') throw new Error('not removed'); const ph = document.querySelector('[data-a="aikey"]').placeholder; if (ph !== 'openrouter key') throw new Error('placeholder ' + ph); })`,
   ],
+  // Claude Code not found: it says so, with no model and no try (they could only fail)
+  [
+    'ai claude missing',
+    `document.activeElement?.blur(); __aiSet = { ...__aiSet, claude: false }; const n = () => __ai.filter((c) => c[0] === 'aiSetup').length, was = n(); __key('Escape'); return __until(() => __S.screen !== 'settings').then(() => { __key(',', { ctrlKey: true }); return __until(() => n() > was && document.querySelector('[data-ai="claude"]')); }).then(() => { __click('[data-ai="claude"]'); return __until(() => __aiHints().includes('claude not found. install claude code first.')); }).then(() => { if (document.querySelector('[data-a="aimodel"], [data-a="ai-test"]')) throw new Error('model or try with no claude'); __aiSet = { ...__aiSet, claude: true }; __click('[data-ai="openrouter"]'); const was2 = n(); __key('Escape'); return __until(() => __S.screen !== 'settings').then(() => { __key(',', { ctrlKey: true }); return __until(() => n() > was2 && !!document.querySelector('[data-a="aikey"]')); }); })`,
+  ],
   // Claude Code: no key step; the same dropdown with its default first (picked while none is set), and try at once
   [
     'ai claude',

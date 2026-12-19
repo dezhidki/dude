@@ -323,8 +323,8 @@ function ModelField(props: { value: string }) {
 export function AiSection() {
   const p = createMemo(provider),
     model = createMemo(chosen),
-    // the model, once there is a way to run it: Claude Code at once, OpenRouter once its key is not refused
-    step2 = createMemo(() => p() === 'claude' || (p() === 'openrouter' && keyWorks()));
+    // the model, once there is a way to run it: Claude Code once found, OpenRouter once its key is not refused
+    step2 = createMemo(() => (p() === 'claude' && !!aiState.setup?.claude) || (p() === 'openrouter' && keyWorks()));
   return (
     <>
       {aiState.setup ? (
