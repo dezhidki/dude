@@ -247,7 +247,6 @@ function CalNote(props: { days: number[]; wide?: boolean }) {
   );
 }
 
-// the calendar's scroll is kept, so the hours you were at stay when it redraws (render.tsx sets it)
 // Pressing on an empty spot of a day makes an event there; dragging sets how long (15-minute steps).
 export function startDrag(e: MouseEvent, day: number) {
   if (e.button !== 0 || (e.target as Element).closest('.cal-ev')) {
@@ -295,6 +294,7 @@ export function startDrag(e: MouseEvent, day: number) {
   document.addEventListener('mouseup', up);
 }
 
+// the calendar's scroll is kept, so the hours you were at stay when it redraws (render.tsx sets it)
 const keepScroll = (e: Event & { currentTarget: HTMLElement }) => {
   M.calScroll = M.calKept = e.currentTarget.scrollTop;
 };

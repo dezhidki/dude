@@ -3705,7 +3705,7 @@ const STEPS: [string, string, string?, number?][] = [
     undefined,
     0,
   ],
-  // the bar sits under the app, not over it, and the app's top stays where it was: nothing under the pointer moves
+  // the bar sits under the app, not over it, and the app's top stays where it was: only what sits on its bottom edge rises
   // (IM15, UR3). Toasts rise above it
   [
     'login dead bar',

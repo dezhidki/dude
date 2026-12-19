@@ -1965,7 +1965,7 @@ textarea {
 
 /* ---------- "Sign in again" bar ---------- */
 .authbar {
-  order: 1; /* under the shell: when it comes mid-session, the app gets shorter from below and nothing under the pointer moves */
+  order: 1; /* under the shell: when it comes mid-session, the app gets shorter from below: its top stays put, only its bottom edge rises */
   align-self: center;
   flex-shrink: 0;
   display: flex;
