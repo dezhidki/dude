@@ -5,9 +5,10 @@ import { spawn } from 'node:child_process';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import type { AiModel, AiProvider, AiReply, AiRequest, AiTurn, AiUsage } from '../web/api.ts';
+import type { AiKeyCheck, AiModel, AiModelList, AiProvider, AiReply, AiRequest, AiTurn, AiUsage } from '../web/api.ts';
 
 const OPENROUTER = 'https://openrouter.ai/api/v1';
+const NO_GOOD = 'openrouter: key no good.';
 
 /** what a provider gives back; ask() adds the time */
 type Answer = { json: unknown; usage: Omit<AiUsage, 'ms'> };
@@ -89,14 +90,18 @@ async function call<T>(at: string, key: string, base: string, init: RequestInit 
   const text = await body(r, max);
   let j = {} as T & Failed;
   try {
-    j = JSON.parse(text);
+    j = JSON.parse(text) || {}; // a JSON null is no answer
   } catch {}
   if (!r.ok || j.error) {
+    // its words never carry the key, nor what looks like an OpenRouter key: they reach the window and the log
     const code = r.ok ? Number(j.error?.code) : r.status,
-      m = String(j.error?.message ?? `http ${r.status}`);
+      m = String(j.error?.message ?? `http ${r.status}`)
+        .split(key || '\0')
+        .join('…')
+        .replace(/sk-or-\S+/g, '…');
     throw new Error(
       code === 401
-        ? 'openrouter: key no good.'
+        ? NO_GOOD
         : code === 402
           ? 'openrouter: no credits left.'
           : /data policy/i.test(m)
@@ -160,21 +165,46 @@ const perM = (p?: string) => {
   return p !== undefined && Number.isFinite(n) && n >= 0 ? +(n * 1e6).toPrecision(6) : null;
 };
 
-/** the models the picker offers (only those that take a reply's schema) and the credits left (with a key) */
-export async function models(
-  provider: AiProvider,
-  key: string,
-  base = OPENROUTER,
-): Promise<{ models: AiModel[]; left: number | null }> {
-  if (provider === 'claude') {
-    return { models: CLAUDE_MODELS, left: null };
+/** a number OpenRouter gave, else null */
+const num = (v: unknown) => (typeof v === 'number' && Number.isFinite(v) ? v : null);
+
+/** what OpenRouter says of a key. /key takes any key: it works (200), it does not (401), or anything else (a 429, a
+ * 500, no answer) leaves it not checked. /credits, the account's money, takes only some keys: its refusal says nothing */
+async function keyCheck(key: string, base: string): Promise<AiKeyCheck> {
+  const credits = call<{ data?: { total_credits?: number; total_usage?: number } }>('/credits', key, base).catch(
+    () => null,
+  );
+  try {
+    const k = (await call<{ data?: { usage?: number; limit_remaining?: number | null } }>('/key', key, base)).data,
+      c = (await credits)?.data,
+      total = num(c?.total_credits),
+      spent = num(c?.total_usage),
+      keyLeft = num(k?.limit_remaining);
+    return {
+      ok: true,
+      keyLeft: keyLeft === null ? null : Math.max(0, keyLeft), // spent a little past it: $0, not below
+      used: num(k?.usage),
+      left: total === null || spent === null ? null : Math.max(0, total - spent),
+    };
+  } catch (e) {
+    const m = (e as Error).message;
+    return m === NO_GOOD ? { ok: false } : { ok: null, why: m.replace(/^openrouter: /, '') };
   }
-  const [list, credits] = await Promise.all([
-    call<ModelList>('/models', '', base),
-    key
-      ? call<{ data?: { total_credits: number; total_usage: number } }>('/credits', key, base).catch(() => null)
-      : null,
+}
+
+/** the models the picker offers (only those that take a reply's schema), and with a key what OpenRouter says of it.
+ * No list keeps what it said of the key, with why */
+export async function models(provider: AiProvider, key: string, base = OPENROUTER): Promise<AiModelList> {
+  if (provider === 'claude') {
+    return { models: CLAUDE_MODELS, key: null };
+  }
+  const [list, check] = await Promise.all([
+    call<ModelList>('/models', '', base).catch((e: Error) => e),
+    key ? keyCheck(key, base) : null,
   ]);
+  if (list instanceof Error) {
+    return { models: [], key: check, listError: list.message };
+  }
   return {
     models: (list.data ?? [])
       .filter((m) => m.supported_parameters?.includes('structured_outputs'))
@@ -187,7 +217,7 @@ export async function models(
           ...(input !== null && output !== null ? { price: { input, output } } : {}),
         };
       }),
-    left: credits?.data ? credits.data.total_credits - credits.data.total_usage : null,
+    key: check,
   };
 }
 

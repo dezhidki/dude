@@ -2006,6 +2006,49 @@ textarea {
   line-height: 22px;
   overflow-wrap: anywhere;
 }
+/* settings' ai model picker: a dropdown, its ▾ over the field's right end; the list scrolls */
+.aimodel {
+  position: relative;
+  max-width: 360px;
+  margin: 0 0 10px;
+}
+.aimodel .field {
+  padding-right: 32px;
+  cursor: pointer;
+}
+.aimodel-v {
+  position: absolute;
+  top: 0;
+  right: 12px;
+  height: 34px;
+  display: flex;
+  align-items: center;
+  color: var(--text-2);
+  pointer-events: none;
+}
+.aimodel .sugg {
+  right: auto;
+  width: min(520px, calc(100vw - 80px)); /* wider than the field: a long name and its price on one row */
+  max-width: none;
+  max-height: min(320px, 50vh);
+  overflow-y: auto;
+}
+.aimodel .sg b {
+  min-width: 0;
+}
+.aimodel .sg span {
+  flex: none; /* the price never cut: a long name is */
+  margin-left: auto;
+  font-variant-numeric: tabular-nums;
+}
+.settings .hint.bad {
+  color: var(--danger);
+}
+[data-a="ai-test"],
+[data-a="ai-key-remove"] {
+  min-height: 24px; /* the 24 px hit area, with no visual change */
+  margin: -4px 0;
+}
 @media (max-width: 768px) {
   .settings section {
     padding: 16px;

@@ -16,7 +16,7 @@ const USAGE = `usage:
       where claude is, the flags dude gives it, N runs (3) checked against the reply's schema, and one run's events
       (any about limits shown in full)
   node app/scripts/ai-check.mjs openrouter [--key-file FILE] [--model ID] [--runs N]
-      the models that take a schema, with prices; credits left; N runs (3) of a mid-price model (or ID) checked
+      the models that take a schema, with prices; what /key and /credits say of the key; N runs (3) of a mid-price model (or ID) checked
       against the schema. The key: FILE's first line, else OPENROUTER_API_KEY. Not on the command line: it stays in
       your shell history`;
 
@@ -148,7 +148,7 @@ if (mode === 'claude') {
 } else {
   const file = opt('key-file'),
     key = (file ? fs.readFileSync(file, 'utf8').split('\n')[0] : (process.env.OPENROUTER_API_KEY ?? '')).trim();
-  const { models: list, left } = await models('openrouter', key);
+  const { models: list, key: keyed } = await models('openrouter', key);
   const priced = list.filter((m) => m.price && m.price.input + m.price.output > 0),
     byPrice = [...priced].sort((a, b) => a.price.input + a.price.output - (b.price.input + b.price.output)),
     mid = byPrice[Math.floor(byPrice.length / 2)];
@@ -156,7 +156,28 @@ if (mode === 'claude') {
   for (const m of [byPrice[0], byPrice[Math.floor(byPrice.length / 4)], mid, byPrice.at(-1)].filter(Boolean)) {
     console.log(`  ${m.id} (${m.name}): $${m.price.input} / $${m.price.output}`);
   }
-  console.log(key ? `credits left: ${left === null ? 'not said (key no good?)' : `$${left.toFixed(4)}`}` : 'no key.');
+  // what /key and /credits answer for this key: the status and the numbers only (never /key's label, which shows part
+  // of the key), then what settings would say of it
+  for (const at of key ? ['/key', '/credits'] : []) {
+    const r = await fetch(`https://openrouter.ai/api/v1${at}`, { headers: { authorization: `Bearer ${key}` } }).catch(
+        () => null,
+      ),
+      data = r && (await r.json().catch(() => null))?.data,
+      nums = Object.entries(data ?? {}).filter(([, v]) => v === null || ['number', 'boolean'].includes(typeof v));
+    console.log(`${at}: ${r ? `http ${r.status}` : 'no answer'} ${nums.map(([k, v]) => `${k} ${v}`).join(', ')}`);
+  }
+  const $ = (n) => `$${n.toFixed(4)}`;
+  console.log(
+    !keyed
+      ? 'no key.'
+      : keyed.ok === null
+        ? `key not checked: ${keyed.why}`
+        : !keyed.ok
+          ? 'key no work.'
+          : `key works. left on this key: ${keyed.keyLeft === null ? 'no limit' : $(keyed.keyLeft)}, used: ${
+              keyed.used === null ? 'not said' : $(keyed.used)
+            }, credits left: ${keyed.left === null ? 'not said' : $(keyed.left)}`,
+  );
   const model = opt('model') ?? mid?.id;
   if (!key) {
     console.log('no runs without a key: --key-file FILE, or OPENROUTER_API_KEY.');

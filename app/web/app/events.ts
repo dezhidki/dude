@@ -18,7 +18,7 @@ import {
   toggleDone,
   undo,
 } from './actions.ts';
-import { aiBusy, stopAi } from './ai.tsx';
+import { aiBusy, commitModel, openModels, stopAi } from './ai.tsx';
 import {
   answerEvent,
   calToday,
@@ -346,6 +346,7 @@ function suggKey({ e, k, mod, tgt }: Key): boolean {
   if (k === 'Escape') {
     e.preventDefault();
     closeSugg();
+    src?.leave?.(sg.el as HTMLInputElement); // the field shows what it holds again
     return true;
   }
   return false;
@@ -429,6 +430,12 @@ function settingsKey({ e, k, tgt }: Key): boolean {
     } else {
       goMail();
     }
+  } else if (k === 'ArrowDown' && tgt.dataset?.a === 'aimodel') {
+    e.preventDefault();
+    openModels(tgt as HTMLInputElement); // its list shut (an open one takes ↓ in suggKey)
+  } else if (k === 'Enter' && !e.metaKey && !e.ctrlKey && tgt.dataset?.a === 'aimodel') {
+    e.preventDefault();
+    commitModel(tgt as HTMLInputElement); // no row picked (a picked one went in suggKey)
   } else if (go) {
     e.preventDefault();
     go();

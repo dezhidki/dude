@@ -265,6 +265,10 @@ export function takeSugg(i?: number, go = true) {
       S.eventForm.room = { name: p.room.name, address: p.room.address }; // before the input event: it keeps the room
     }
     el.value = v.slice(0, sg.start) + p.insert + v.slice(sg.end);
+    const took = srcOf(el)?.took;
+    if (took) {
+      return took(el);
+    }
     if (p.run && go) {
       return runSearch(el.value); // a recent search: taking it runs it, as its row on the page does
     }
@@ -290,6 +294,7 @@ export interface Src {
   refresh(el: HTMLInputElement): void;
   focus?(el: HTMLInputElement): void;
   leave?(el: HTMLInputElement): void;
+  took?(el: HTMLInputElement): void; // a row taken: instead of the input event
   tab: 'first' | 'picked' | 'move-on';
 }
 export const PEOPLE: Src = { refresh: suggest, tab: 'picked' };

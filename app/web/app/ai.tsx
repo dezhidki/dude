@@ -1,15 +1,16 @@
 // ---------- ai ----------
-// Settings' ai section: who answers (off, OpenRouter, Claude Code), the OpenRouter key, the model, what a run costs,
-// and a try button that runs the hidden ai: Test. Runs and the key live in main (desktop/ai.ts): the key goes there
-// once and never comes back. ask() is the one way to a run.
+// Settings' ai section: who answers (off, OpenRouter, Claude Code), the OpenRouter key (checked, and only one not
+// refused shows the rest), the model, what a run costs, and a try button that runs the hidden ai: Test. Runs and the
+// key live in main (desktop/ai.ts): the key goes there once and never comes back. ask() is the one way to a run.
 
-import { createMemo, createStore } from 'solid-js';
-import type { AiModel, AiProvider, AiReply, AiRequest, AiSetup, AiUsage } from '../api.ts';
+import { createEffect, createMemo, createStore } from 'solid-js';
+import type { AiKeyCheck, AiModel, AiProvider, AiReply, AiRequest, AiSetup, AiUsage } from '../api.ts';
 import { errText } from '../errors.ts';
 import { tip } from './commands.ts';
 import { Sugg } from './composer.tsx';
 import { B, change, on, S, toast } from './core.ts';
 import { press } from './events.ts';
+import { ic } from './icons.tsx';
 import { closeSugg, type Src } from './people.ts';
 import { SET, Seg, setSetting } from './settings.tsx';
 
@@ -17,11 +18,17 @@ const [aiState, setAi] = createStore({
   /** main's answer; null: no ai here (the demo) */
   setup: null as AiSetup | null,
   models: [] as AiModel[],
-  /** OpenRouter's credits left, in dollars */
-  left: null as number | null,
+  /** what OpenRouter last said of the key set (kept while it is checked again: nothing jumps); null: no key */
+  key: null as AiKeyCheck | null,
+  /** main is checking the key */
+  checking: false,
   busy: false,
+  typed: '', // Claude Code: a typed name no row holds, which Enter keeps
   last: null as AiUsage | null,
 });
+
+/** OpenRouter's key is set and not refused (it works, or was not checked): the model comes next */
+const keyWorks = () => !!aiState.setup?.key && !!aiState.key && aiState.key.ok !== false;
 
 const provider = () => SET().aiProvider;
 /** the model picked for the provider; '' with Claude Code: its own default */
@@ -49,27 +56,51 @@ export async function readAi() {
   }
 }
 
+/** the last readModels asked: an older answer that comes after it is dropped */
+let asked = 0;
+
+/** the provider's models and, with an OpenRouter key, what OpenRouter says of it (the key line shows checking, the
+ * rest stays as it was) */
 async function readModels() {
-  const p = provider();
+  const p = provider(),
+    n = ++asked;
+  change(() =>
+    setAi((s) => {
+      s.checking = p === 'openrouter' && !!s.setup?.key;
+    }),
+  );
   if (!p) {
     return;
   }
   try {
     const r = await B.aiModels?.(p);
-    if (r && provider() === p) {
+    if (n === asked) {
       change(() =>
         setAi((s) => {
-          s.models = r.models;
-          s.left = r.left;
+          s.models = r?.models ?? [];
+          s.checking = false;
+          if (p === 'openrouter') {
+            s.key = r?.key ?? null; // Claude Code's answer keeps it: back on OpenRouter it shows while checked again
+          }
         }),
       ); // flushed: the list below reads it
+      if (r?.listError) {
+        toast(`no model list: ${r.listError}`);
+      }
       const el = document.activeElement as HTMLInputElement | null;
       if (el?.dataset.a === 'aimodel') {
         change(() => modelSuggest(el)); // the field had the cursor before the list came
       }
     }
   } catch (e) {
-    toast(`no model list: ${errText(e)}`);
+    if (n === asked) {
+      change(() =>
+        setAi((s) => {
+          s.checking = false; // the key's last answer stays; the toast says why there is no list
+        }),
+      );
+      toast(`no model list: ${errText(e)}`);
+    }
   }
 }
 
@@ -77,7 +108,6 @@ function pickProvider(v: string) {
   setSetting('aiProvider', v === 'off' ? undefined : (v as AiProvider));
   setAi((s) => {
     s.models = [];
-    s.left = null;
     s.last = null; // the other provider's run
   });
   void readModels();
@@ -94,7 +124,7 @@ async function saveKey(el: HTMLInputElement | null, key: string) {
         s.setup = setup ?? s.setup;
       }),
     );
-    void readModels(); // the credits that key has
+    void readModels(); // the new key checked at once; none: its line goes
   } catch (e) {
     toast(`key not saved: ${errText(e)}`);
   }
@@ -155,41 +185,81 @@ export async function testAi() {
   }
 }
 
-// The model picker, as show as is: every model while the field shows the picked one (or none), else those with the
-// text in their id or name, the first picked. OpenRouter takes only a listed model; Claude Code any name it knows.
-const ROWS = 12;
+// The model picker, a dropdown on the show as list's machinery: every row while the field shows the picked one (or
+// none), else those with the text in their id or name, the first picked. OpenRouter takes only a listed model; Claude
+// Code its own default (''), a listed one, or any other name it knows.
 /** dollars: cents, or two digits that show below 10 cents */
-const usd = (n: number) => `$${n > 0 && n < 0.1 ? +n.toPrecision(2) : n.toFixed(2)}`;
+const usd = (n: number) => `$${n >= 1e-6 && n < 0.1 ? +n.toPrecision(2) : n.toFixed(2)}`; // float dust is $0.00, not 1e-11
 const price = (m: AiModel) => (m.price ? `${usd(m.price.input)} in, ${usd(m.price.output)} out` : '');
+const DEFAULT: AiModel = { id: '', name: 'default (claude code picks)' };
+const rows = () => (provider() === 'claude' ? [DEFAULT, ...aiState.models] : aiState.models);
+/** what the field shows: the picked model, or Claude Code's default by its name */
+const shown = () => chosen() || (provider() === 'claude' ? DEFAULT.name : '');
+/** the model the field's text names: Claude Code's default by its name is '' */
+const typedId = (el: HTMLInputElement) => {
+  const v = el.value.trim();
+  return provider() === 'claude' && v === DEFAULT.name ? '' : v;
+};
 
-function modelSuggest(el: HTMLInputElement) {
-  const q = el.value.trim().toLowerCase(),
-    all = aiState.models,
+/** a model name main takes (ai.ts: no space, no leading -, up to 120 long) */
+const NAME = /^(?!-)\S{1,120}$/;
+
+/** typed: from typing, which filters even by a name Claude Code took as typed */
+function modelSuggest(el: HTMLInputElement, typed = false) {
+  const q = typedId(el).toLowerCase(),
+    all = rows(),
     at = all.findIndex((m) => m.id.toLowerCase() === q),
-    list = !q || at >= 0 ? all : all.filter((m) => `${m.id} ${m.name}`.toLowerCase().includes(q));
+    whole = !q || at >= 0 || (!typed && q === chosen().toLowerCase()),
+    list = whole ? all : all.filter((m) => `${m.id} ${m.name}`.toLowerCase().includes(q));
   if (!list.length || document.activeElement !== el) {
-    return closeSugg();
+    closeSugg();
+    return false;
   }
-  const items = list.slice(0, ROWS).map((m) => ({ label: m.name, hint: price(m), insert: m.id }));
-  S.sugg = { el, start: 0, end: el.value.length, items, i: !q || at >= 0 ? (at < ROWS ? at : -1) : 0 };
+  const items = list.map((m) => ({ label: m.name, hint: m.price ? `${price(m)} per 1M` : '', insert: m.id || m.name }));
+  S.sugg = { el, start: 0, end: el.value.length, items, i: whole ? at : 0 };
+  return true; // the list shows (a read of S.sugg right after a write still holds the old)
 }
 
+/** a click or ↓ in the model field: its list, when shut (Esc, or a model taken) */
+export function openModels(el: HTMLInputElement) {
+  if (S.sugg?.el !== el) {
+    modelSuggest(el);
+  }
+}
+
+/** Enter in the field with no row picked: Claude Code keeps a name it may know (never one with a space); the field
+ * shows the stored model again */
+export function commitModel(el: HTMLInputElement) {
+  const v = typedId(el);
+  if (provider() === 'claude' && NAME.test(v)) {
+    setModel(v);
+  }
+  el.value = shown();
+  setAi((s) => {
+    s.typed = '';
+  });
+  closeSugg();
+}
+
+// typing only filters: the model is stored when a row is taken (took), or on Enter (commitModel)
 export const MODEL: Src = {
   refresh: (el) => {
-    const v = el.value.trim(),
-      listed = aiState.models.some((m) => m.id === v);
-    if (listed || provider() === 'claude') {
-      setModel(v);
-    }
-    if (listed) {
-      closeSugg(); // taken, or typed in full: the list stays shut
-    } else {
-      modelSuggest(el);
-    }
+    const v = typedId(el);
+    const open = modelSuggest(el, true);
+    setAi((s) => {
+      s.typed = !open && v && (provider() === 'openrouter' || NAME.test(v)) ? v : ''; // no row: Enter keeps it, or says so
+    });
   },
-  focus: modelSuggest,
+  took: (el) => {
+    setModel(typedId(el));
+    el.value = shown();
+  },
+  focus: (el) => modelSuggest(el),
   leave: (el) => {
-    el.value = chosen(); // left half-typed: the picked one shows again
+    el.value = shown(); // left half-typed: the picked one shows again
+    setAi((s) => {
+      s.typed = '';
+    });
   },
   tab: 'move-on',
 };
@@ -205,12 +275,37 @@ const keyHint = (st: AiSetup) =>
 
 const k = (n: number) => (n >= 1000 ? `${(n / 1000).toFixed(1)}k` : String(n));
 
-/** credits left, the picked model's price, the last run's tokens and cost */
+/** what OpenRouter said of the key: what this key may still spend (else what it spent), the account's credits left;
+ * '' with none set */
+function keyLine(): string {
+  const c = aiState.key;
+  if (!aiState.setup?.key) {
+    return '';
+  }
+  if (aiState.checking) {
+    return 'checking key.';
+  }
+  if (!c) {
+    return '';
+  }
+  if (c.ok === null) {
+    return `key not checked: ${c.why}`;
+  }
+  if (!c.ok) {
+    return 'key no work.';
+  }
+  const mine =
+    c.keyLeft !== null ? ` ${usd(c.keyLeft)} left on this key.` : c.used !== null ? ` used ${usd(c.used)}.` : '';
+  return `key works.${mine}${c.left !== null ? ` ${usd(c.left)} left.` : ''}`;
+}
+
+/** a stored OpenRouter model OpenRouter no longer lists (or no longer with a reply's schema), the picked model's
+ * price, the last run's tokens and cost */
 function money(): string {
   const m = aiState.models.find((x) => x.id === chosen()),
     u = aiState.last;
   return [
-    aiState.left !== null && provider() === 'openrouter' ? `${usd(aiState.left)} left.` : '',
+    provider() === 'openrouter' && aiState.models.length && chosen() && !m ? 'model gone. pick another.' : '',
     m?.price ? `this model: ${price(m)} per 1M tokens.` : '',
     u ? `last run: ${k(u.input)} in, ${k(u.output)} out${u.cost !== null ? `, ${usd(u.cost)}` : ''}.` : '',
   ]
@@ -218,29 +313,55 @@ function money(): string {
     .join(' ');
 }
 
-// one per provider, so each keeps its own words; the value is the picked model's (a memo: other settings leave it)
-const ModelField = (props: { placeholder: string; value: string }) => (
-  <div class="aimodel">
-    <input
-      class="field"
-      data-a="aimodel"
-      role="combobox"
-      aria-autocomplete="list"
-      aria-controls="sugg-aimodel"
-      aria-expanded="false"
-      aria-label="Model"
-      autocomplete="off"
-      spellcheck={false}
-      placeholder={props.placeholder}
-      value={props.value}
-    />
-    <Sugg field="aimodel" />
-  </div>
-);
+// a dropdown: its ▾, and the list on focus, a click or ↓; the value is the picked model's (a memo: other settings
+// leave it). The list keeps the picked row in view, in its own scroll and on the page; opened with none picked, the
+// whole list
+function ModelField(props: { value: string }) {
+  createEffect(
+    () => (S.sugg?.el.dataset.a === 'aimodel' ? S.sugg.i : null),
+    (i) => {
+      const box = document.getElementById('sugg-aimodel');
+      if (box && i !== null) {
+        (box.children[i] ?? box).scrollIntoView({ block: 'nearest' });
+      }
+    },
+  );
+  return (
+    <div class="aimodel">
+      <input
+        class="field"
+        data-a="aimodel"
+        role="combobox"
+        aria-autocomplete="list"
+        aria-controls="sugg-aimodel"
+        aria-expanded="false"
+        aria-label="Model"
+        autocomplete="off"
+        spellcheck={false}
+        placeholder="pick model. type to search."
+        value={props.value}
+        onClick={on((e: MouseEvent) => {
+          const el = e.currentTarget as HTMLInputElement;
+          if (el.value === shown()) {
+            el.select(); // the stored model shows: typing replaces it
+          }
+          openModels(el);
+        })}
+      />
+      <span class="aimodel-v" aria-hidden="true">
+        <ic.down />
+      </span>
+      <Sugg field="aimodel" />
+    </div>
+  );
+}
 
 export function AiSection() {
   const p = createMemo(provider),
-    model = createMemo(chosen);
+    model = createMemo(chosen),
+    value = createMemo(shown),
+    // the model, once there is a way to run it: Claude Code once found, OpenRouter once its key is not refused
+    step2 = createMemo(() => (p() === 'claude' && !!aiState.setup?.claude) || (p() === 'openrouter' && keyWorks()));
   return (
     <>
       {aiState.setup ? (
@@ -282,29 +403,42 @@ export function AiSection() {
                 ) : null}
               </div>
               <p class="hint">{aiState.setup ? keyHint(aiState.setup) : ''}</p>
-              <ModelField placeholder="model" value={model()} />
+              {keyLine() ? (
+                <p
+                  class={['hint', { bad: !aiState.checking && aiState.key?.ok === false }]}
+                  data-a="ai-key-check"
+                  role="status"
+                >
+                  {keyLine()}
+                </p>
+              ) : null}
             </>
           ) : p() === 'claude' ? (
-            <>
-              <p class="hint">
-                {aiState.setup?.claude
-                  ? 'runs claude code here. no tools, no mcp, no settings.'
-                  : 'claude not found. install claude code first.'}
-              </p>
-              <ModelField placeholder="default" value={model()} />
-            </>
+            <p class="hint">
+              {aiState.setup?.claude
+                ? 'runs claude code here. no tools, no mcp, no settings.'
+                : 'claude not found. install claude code first.'}
+            </p>
           ) : (
             <p class="hint">off. nothing leaves dude.</p>
           )}
-          {p() ? (
+          {step2() ? (
             <>
+              <ModelField value={value()} />
+              {aiState.typed ? (
+                <p class="hint">
+                  {provider() === 'claude' ? 'Enter keeps a model not listed.' : 'not listed. pick a row.'}
+                </p>
+              ) : null}
               {money() ? <p class="hint">{money()}</p> : null}
-              <div class="setrow">
-                <span class="hint">{aiState.busy ? 'ai thinking. Esc stops.' : ''}</span>
-                <button data-a="ai-test" onClick={press('ai-test')} title={tip('ai-test')}>
-                  {aiState.busy ? 'stop' : 'try'}
-                </button>
-              </div>
+              {p() === 'claude' || model() ? (
+                <div class="setrow">
+                  <span class="hint">{aiState.busy ? 'ai thinking. Esc stops.' : ''}</span>
+                  <button data-a="ai-test" onClick={press('ai-test')} title={tip('ai-test')}>
+                    {aiState.busy ? 'stop' : 'try'}
+                  </button>
+                </div>
+              ) : null}
             </>
           ) : null}
         </section>
