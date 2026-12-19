@@ -29,6 +29,9 @@ export function searchDomain(address: string | undefined) {
   return !plainAddr(a) || FREEMAIL.test(d) || d === meAddr().split('@')[1] ? '' : d;
 }
 
+/** the mail the side pane shows the sender of: the one open, else the one highlighted (not a picked one) */
+export const paneMail = () => (S.screen === 'thread' ? S.open : current());
+
 export function Pane() {
   return (
     <>
@@ -93,7 +96,7 @@ export function Pane() {
 }
 
 function Contact() {
-  const t = () => (S.screen === 'thread' ? S.open : current());
+  const t = paneMail;
   const addr = createMemo(() => (t()?.from.address || '').toLowerCase());
   const plain = () => plainAddr(addr()); // anything else gets no search: it could read as other search words
   const domain = () => searchDomain(addr());

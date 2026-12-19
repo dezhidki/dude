@@ -11,7 +11,7 @@ import { current, load, snoozes, unRemind, visible } from '../data.ts';
 import { boxOf, fileTo, goto, openFolderPick } from '../folders.ts';
 import { openCmd, openFile } from '../layer.tsx';
 import { openMenu } from '../menu.tsx';
-import { paneItems, searchDomain } from '../pane.tsx';
+import { paneItems, paneMail, searchDomain } from '../pane.tsx';
 import {
   alwaysFrom,
   alwaysImages,
@@ -146,6 +146,9 @@ function unsubscribe(andDone: boolean) {
   toast('unsubscribe mail ready. send it.');
 }
 
+/** the sender the side pane shows */
+const sender = () => (paneMail()?.from.address || '').toLowerCase();
+
 export const MAIL = table([
   takes({
     id: 'mark-done',
@@ -222,20 +225,20 @@ export const MAIL = table([
     apply: (v) => act('spam', [mailOf(v.target)]),
   }),
   { id: 'search', t: 'Search', k: ['/'], a: ['find'], run: () => openSearch() },
-  // the side pane's searches: all from them., and its domain line (none for free mail or your own)
+  // the side pane's searches, of the sender it shows: all from them., and its domain line (none for free mail or your own)
   {
     id: 'mail-from-sender',
     t: 'Mail From Sender',
     a: ['search sender', 'all from them'],
-    when: () => anyThread() && plainAddr(targets()[0]?.from.address.toLowerCase() ?? ''),
-    run: () => searchFor(`from:${targets()[0]?.from.address.toLowerCase()}`),
+    when: () => anyThread() && plainAddr(sender()),
+    run: () => searchFor(`from:${sender()}`),
   },
   {
     id: 'mail-from-sender-domain',
     t: 'Mail From Sender Domain',
     a: ['search domain'],
-    when: () => anyThread() && !!searchDomain(targets()[0]?.from.address),
-    run: () => searchFor(`domain:${searchDomain(targets()[0]?.from.address)}`),
+    when: () => anyThread() && !!searchDomain(sender()),
+    run: () => searchFor(`domain:${searchDomain(sender())}`),
   },
   {
     id: 'back-to-mail',

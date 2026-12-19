@@ -247,21 +247,25 @@ export function oldRecent() {
   }
 }
 
-export function runSearch(text: string) {
+/** typed: it goes in the recent searches */
+export function runSearch(text: string, typed = true) {
   const q = text.trim();
   if (!q) {
     return;
   }
-  LS.cache(`recent:${meAddr()}`, [q, ...recentSearches().filter((x) => x !== q)].slice(0, 8));
+  if (typed) {
+    LS.cache(`recent:${meAddr()}`, [q, ...recentSearches().filter((x) => x !== q)].slice(0, 8));
+  }
   S.search = { q };
   S.screen = 'list';
   void load('search');
 }
 
-/** a search from the side pane or its palette rows: the results, as typing it in search and Enter give */
+/** a search from the side pane or its palette rows: the results, as typing it in search and Enter give, but not one
+ * of your recent searches */
 export function searchFor(q: string) {
   openSearch();
-  runSearch(q);
+  runSearch(q, false);
 }
 
 export function closeSearch() {

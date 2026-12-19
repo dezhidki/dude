@@ -1041,6 +1041,21 @@ const STEPS: [string, string, string?, number?][] = [
     '.row',
     400,
   ],
+  // the pane's searches are not ones you typed: none goes in the recent searches
+  [
+    'sender recent',
+    `__click('.contact [data-q="from"]'); return __until(() => __S.view === 'search' && __S.search?.q.startsWith('from:') && !__S.loading).then(() => { const q = __S.search.q, recent = JSON.parse(localStorage.getItem('dude:recent:you@example.edu') || '[]'); __key('Escape'); if (recent.includes(q)) throw new Error('recent: ' + recent); })`,
+    '.row',
+    400,
+  ],
+  // with a mail picked (X goes on to the next), Mail From Sender searches the sender the pane shows: the highlighted
+  // mail's
+  [
+    'sender picked',
+    `__key('g'); __key('e'); return __until(() => __S.view === 'done' && !__S.loading && __S.threads[0]?.subject === 'Bucket quota').then(() => { __key('x'); if (__S.picked.size !== 1 || document.querySelector('.contact .em')?.textContent !== 'lena.virtanen@example.edu') throw new Error('pane: ' + document.querySelector('.contact .em')?.textContent); return __cmd('Mail From Sender'); }).then(() => __until(() => __S.view === 'search' && !!__S.search?.q)).then(() => { const q = __S.search.q; __key('Escape'); __key('g'); __key('i'); if (q !== 'from:lena.virtanen@example.edu') throw new Error('searched ' + q); })`,
+    '.row',
+    400,
+  ],
   ['contact pane done', `__key('0')`, '.cal-pane', 400],
   ['week', `__key('2')`, '.wk', 400],
   ['tips week', `__tips()`],
