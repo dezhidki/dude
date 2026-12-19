@@ -23,6 +23,7 @@ const [aiState, setAi] = createStore({
   /** main is checking the key */
   checking: false,
   busy: false,
+  typed: '', // Claude Code: a typed name no row holds, which Enter keeps
   last: null as AiUsage | null,
 });
 
@@ -208,10 +209,12 @@ function modelSuggest(el: HTMLInputElement, typed = false) {
     whole = !q || at >= 0 || (!typed && q === chosen().toLowerCase()),
     list = whole ? all : all.filter((m) => `${m.id} ${m.name}`.toLowerCase().includes(q));
   if (!list.length || document.activeElement !== el) {
-    return closeSugg();
+    closeSugg();
+    return false;
   }
   const items = list.map((m) => ({ label: m.name, hint: m.price ? `${price(m)} per 1M` : '', insert: m.id || m.name }));
   S.sugg = { el, start: 0, end: el.value.length, items, i: whole ? at : 0 };
+  return true; // the list shows (a read of S.sugg right after a write still holds the old)
 }
 
 /** a click or ↓ in the model field: its list, when shut (Esc, or a model taken) */
@@ -221,22 +224,39 @@ export function openModels(el: HTMLInputElement) {
   }
 }
 
+/** Enter in the field with no row picked: Claude Code keeps a name it may know (never one with a space); the field
+ * shows the stored model again */
+export function commitModel(el: HTMLInputElement) {
+  const v = typedId(el);
+  if (v && provider() === 'claude' && !/\s/.test(v)) {
+    setModel(v);
+  }
+  el.value = shown();
+  setAi((s) => {
+    s.typed = '';
+  });
+  closeSugg();
+}
+
+// typing only filters: the model is stored when a row is taken (took), or on Enter (commitModel)
 export const MODEL: Src = {
   refresh: (el) => {
-    const v = typedId(el),
-      listed = rows().some((m) => m.id === v);
-    if (listed || (provider() === 'claude' && !/\s/.test(v))) {
-      setModel(v); // Claude Code: a name it may know, never one with a space (typed after the default's name)
-    }
-    if (listed) {
-      closeSugg(); // taken, or typed in full: the list stays shut
-    } else {
-      modelSuggest(el, true);
-    }
+    const v = typedId(el);
+    const open = modelSuggest(el, true);
+    setAi((s) => {
+      s.typed = !open && provider() === 'claude' && v && !/\s/.test(v) ? v : ''; // no row: Enter keeps it
+    });
+  },
+  took: (el) => {
+    setModel(typedId(el));
+    el.value = shown();
   },
   focus: (el) => modelSuggest(el),
   leave: (el) => {
     el.value = shown(); // left half-typed: the picked one shows again
+    setAi((s) => {
+      s.typed = '';
+    });
   },
   tab: 'move-on',
 };
@@ -396,6 +416,7 @@ export function AiSection() {
           {step2() ? (
             <>
               <ModelField value={value()} />
+              {aiState.typed ? <p class="hint">Enter keeps a model not listed.</p> : null}
               {money() ? <p class="hint">{money()}</p> : null}
               {p() === 'claude' || model() ? (
                 <div class="setrow">
