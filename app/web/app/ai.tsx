@@ -269,11 +269,13 @@ function keyLine(): string {
   return `key works.${mine}${c.left !== null ? ` ${usd(c.left)} left.` : ''}`;
 }
 
-/** the picked model's price, the last run's tokens and cost */
+/** a stored OpenRouter model OpenRouter no longer lists (or no longer with a reply's schema), the picked model's
+ * price, the last run's tokens and cost */
 function money(): string {
   const m = aiState.models.find((x) => x.id === chosen()),
     u = aiState.last;
   return [
+    provider() === 'openrouter' && aiState.models.length && chosen() && !m ? 'model gone. pick another.' : '',
     m?.price ? `this model: ${price(m)} per 1M tokens.` : '',
     u ? `last run: ${k(u.input)} in, ${k(u.output)} out${u.cost !== null ? `, ${usd(u.cost)}` : ''}.` : '',
   ]
