@@ -38,6 +38,7 @@ import {
   settled,
   startEdit,
   stopEdit,
+  toastOther,
 } from './notes.ts';
 import { closeSugg } from './people.ts';
 
@@ -231,7 +232,7 @@ export function takeTitle() {
 async function relinkAll(was: string[], from: string, to: string, only?: string[]): Promise<string[]> {
   const files = S.notes?.files ?? {},
     now = paths(),
-    writes: Promise<NotesDiff>[] = [],
+    writes: Promise<[string, NotesDiff]>[] = [],
     changed: string[] = [];
   for (const p of only ?? now) {
     const t = files[p];
@@ -252,17 +253,15 @@ async function relinkAll(was: string[], from: string, to: string, only?: string[
     const fresh = relink(t, p, was, now, from, to);
     if (fresh !== t) {
       changed.push(p);
-      writes.push(N.write(p, fresh, t));
+      writes.push(N.write(p, fresh, t).then((d) => [p, d]));
     }
   }
   const done = await Promise.allSettled(writes);
   change(() => {
     for (const r of done) {
       if (r.status === 'fulfilled') {
-        applyDiff(r.value, false);
-        if (r.value.files.length > 1) {
-          toast(`${titleOf(r.value.files[1].path)} changed elsewhere too. other copy kept.`, 6000);
-        }
+        applyDiff(r.value[1], false);
+        toastOther(r.value[1], r.value[0]);
       }
     }
   });

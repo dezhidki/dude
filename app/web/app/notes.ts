@@ -113,7 +113,7 @@ export function linkedFrom(path: string): string[] {
       const t = n.files[p];
       return (
         p !== path &&
-        !p.startsWith('.trash/') &&
+        !inTrash(p) &&
         t != null &&
         linksOf(p, t).some((l) => l.target?.toLowerCase().split('/').at(-1) === name && resolve(l, p, all) === path)
       );
@@ -374,7 +374,7 @@ export function openNote(path: string | null, at?: number) {
  * too big, read only or in the trash only reads */
 export function startEdit() {
   const n = S.notes;
-  if (!n?.open || n.files[n.open] === null || n.locked[n.open] || n.open.startsWith('.trash/')) {
+  if (!n?.open || n.files[n.open] === null || n.locked[n.open] || inTrash(n.open)) {
     return;
   }
   n.edit = true;
@@ -443,6 +443,13 @@ export function saveNote() {
   pump();
 }
 
+/** a save of the note at path answered: another app's text, kept beside it, said */
+export function toastOther(d: NotesDiff, path: string) {
+  if (d.files.some((f) => f.path !== path)) {
+    toast(`${titleOf(path)} changed elsewhere too. other copy kept.`, 6000);
+  }
+}
+
 /** the next save sent, once the last is answered: each from the text the last one left in the folder */
 function pump() {
   const next = !nm.flying && !nm.retry && nm.waiting.entries().next().value;
@@ -464,9 +471,7 @@ function pump() {
       n.dirty = nm.text !== text;
     }
     applyDiff(d, false);
-    if (d.files.some((f) => f.path !== path)) {
-      toast(`${titleOf(path)} changed elsewhere too. other copy kept.`, 6000);
-    }
+    toastOther(d, path);
     if (n && (path === n.open || !n.dirty)) {
       n.failed = null; // another note's landing leaves the open note's own not saved. (too big)
     }

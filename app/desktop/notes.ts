@@ -187,10 +187,21 @@ function readNote(abs: string): Omit<NoteFile, 'path'> | undefined {
   }
 }
 
-/** what the folder holds now, read again */
-function remember(rel: string, abs: string, text: string | null) {
-  const st = fs.statSync(abs);
+/** a note's text as the folder holds it now, with the stats it had then */
+const keep = (rel: string, text: string | null, st: fs.Stats) =>
   mem.set(rel, { text: st.size > BIG ? null : text, mtime: st.mtimeMs, size: st.size, mode: st.mode });
+/** what the folder holds now, after a write */
+const remember = (rel: string, abs: string, text: string | null) => keep(rel, text, fs.statSync(abs));
+/** a note found by a look (its stats then), read and remembered; undefined: gone since */
+function readIn(rel: string, st: fs.Stats): Omit<NoteFile, 'path'> | undefined {
+  let f: Omit<NoteFile, 'path'> | undefined;
+  try {
+    f = readNote(path.join(root as string, rel));
+  } catch {} // gone since: the next look says so
+  if (f) {
+    keep(rel, f.text, st);
+  }
+  return f;
 }
 /** a note's text as the window gets it after a write: none past the cap, as a read */
 const handed = (text: string) => (Buffer.byteLength(text) > BIG ? null : lf(text));
@@ -402,15 +413,8 @@ export function rescan(): NotesDiff | null {
     if (was && was.mtime === st.mtimeMs && was.size === st.size && was.mode === st.mode) {
       continue;
     }
-    let f: Omit<NoteFile, 'path'> | undefined;
-    try {
-      f = readNote(path.join(root as string, rel));
-    } catch {} // gone since: the next look says so
-    if (!f) {
-      continue;
-    }
-    mem.set(rel, { text: f.text, mtime: st.mtimeMs, size: st.size, mode: st.mode });
-    if (!was || was.text !== f.text || was.mode !== st.mode) {
+    const f = readIn(rel, st);
+    if (f && (!was || was.text !== f.text || was.mode !== st.mode)) {
       files.push({ path: rel, ...f });
     }
   }
@@ -466,15 +470,10 @@ export function useDir(abs: string | null): NotesFolder {
   dirsNow = dirs;
   const files: NoteFile[] = [];
   for (const [rel, st] of notes) {
-    let f: Omit<NoteFile, 'path'> | undefined;
-    try {
-      f = readNote(path.join(root as string, rel));
-    } catch {} // gone since
-    if (!f) {
-      continue;
+    const f = readIn(rel, st);
+    if (f) {
+      files.push({ path: rel, ...f });
     }
-    mem.set(rel, { text: f.text, mtime: st.mtimeMs, size: st.size, mode: st.mode });
-    files.push({ path: rel, ...f });
   }
   return { dir: abs, files: files.sort(byPath), dirs };
 }

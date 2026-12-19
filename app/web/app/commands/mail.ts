@@ -6,7 +6,7 @@ import { addrList } from '../../reply.ts';
 import { act, openSearch, pick, selectAll, switchSplit, targets, toggle, toggleDone } from '../actions.ts';
 import { goMail } from '../calendar.ts';
 import { composeNew, meAddr, openWhen, remind } from '../compose.ts';
-import { FOLDERS, fullDate, isGmail, keyOf, LS, type MailFolder, MOD, now, S, toast } from '../core.ts';
+import { awayFromMail, FOLDERS, fullDate, isGmail, keyOf, LS, type MailFolder, MOD, now, S, toast } from '../core.ts';
 import { current, load, snoozes, unRemind, visible } from '../data.ts';
 import { boxOf, fileTo, goto, openFolderPick } from '../folders.ts';
 import { openCmd, openFile } from '../layer.tsx';
@@ -218,7 +218,7 @@ export const MAIL = table([
     t: 'Back to Mail',
     k: ['1'],
     a: ['inbox', 'mail', 'close calendar'],
-    when: () => S.screen === 'calendar' || S.screen === 'board' || S.screen === 'notes',
+    when: awayFromMail,
     run: () => goMail(),
   },
   {

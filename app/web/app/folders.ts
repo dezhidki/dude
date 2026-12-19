@@ -4,7 +4,7 @@
 import type { Action, Folder } from '../api.ts';
 import { errText } from '../errors.ts';
 import { act, targets } from './actions.ts';
-import { B, type Conv, change, fold, S, toast, told, VIEWS } from './core.ts';
+import { awayFromMail, B, type Conv, change, fold, S, toast, told, VIEWS } from './core.ts';
 import { load } from './data.ts';
 import { openCmd } from './layer.tsx';
 import { closeThread } from './thread.ts';
@@ -34,7 +34,7 @@ export const goto = (view: string, split?: string) => () => {
       S.msgs = [];
     }
   }
-  if (S.screen === 'calendar' || S.screen === 'board' || S.screen === 'notes') {
+  if (awayFromMail()) {
     S.screen = 'list';
     S.eventForm = null;
   }

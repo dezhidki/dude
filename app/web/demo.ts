@@ -664,6 +664,27 @@ const freeName = (p: string) => {
   }
   return r;
 };
+/** a new note at p, or the next free name */
+const made = (p: string, text: string): NotesDiff => {
+  const r = freeName(notePath(p));
+  shelf.files.set(r, text);
+  dirsOf(r);
+  return { files: [{ path: r, text }], gone: [] };
+};
+/** a save, as main's write: another app's text that is neither base nor this one kept beside it first */
+const put = (p: string, text: string, base: string | null): NotesDiff => {
+  const cur = shelf.files.get(notePath(p));
+  if (shelf.locks.has(p)) {
+    return NOTE_NO(shelf.locks.get(p) as string);
+  }
+  if (cur === undefined && base !== null) {
+    return NOTE_NO('GONE');
+  }
+  const other = cur != null && cur !== base && cur !== text ? made(`${p.slice(0, -3)} (other copy).md`, cur) : null;
+  shelf.files.set(p, text);
+  dirsOf(p);
+  return { files: [...(other?.files ?? []), { path: p, text }], gone: [] };
+};
 export const DemoNotes: Notes & {
   outside: {
     put(p: string, t: string | null, lock?: NoteLock): void;
@@ -688,26 +709,10 @@ export const DemoNotes: Notes & {
     return folderOf();
   },
   async write(p, text, base) {
-    const cur = shelf.files.get(notePath(p));
-    if (shelf.locks.has(p)) {
-      return NOTE_NO(shelf.locks.get(p) as string);
-    }
-    if (cur === undefined && base !== null) {
-      return NOTE_NO('GONE');
-    }
-    const other =
-      cur != null && cur !== base && cur !== text
-        ? await DemoNotes.create(`${p.slice(0, -3)} (other copy).md`, cur)
-        : null;
-    shelf.files.set(p, text);
-    dirsOf(p);
-    return { files: [...(other?.files ?? []), { path: p, text }], gone: [] };
+    return put(p, text, base);
   },
   async create(p, text) {
-    const r = freeName(notePath(p));
-    shelf.files.set(r, text);
-    dirsOf(r);
-    return { files: [{ path: r, text }], gone: [] };
+    return made(p, text);
   },
   async mkdir(p) {
     notePath(`${p}/x.md`);
@@ -741,17 +746,7 @@ export const DemoNotes: Notes & {
   },
   saveNow(p, text, base) {
     try {
-      const cur = shelf.files.get(notePath(p));
-      if (shelf.locks.has(p)) {
-        return shelf.locks.get(p) as string;
-      }
-      if (cur === undefined && base !== null) {
-        return 'GONE';
-      }
-      if (cur != null && cur !== base && cur !== text) {
-        shelf.files.set(freeName(`${p.slice(0, -3)} (other copy).md`), cur);
-      }
-      shelf.files.set(p, text);
+      put(p, text, base);
       return 'ok';
     } catch (e) {
       return (e as Error).message;

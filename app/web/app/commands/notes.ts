@@ -1,4 +1,5 @@
 // The notes screen's commands (notes.ts, noteacts.ts).
+import { inTrash } from '../../notelinks.ts';
 import { MOD, S } from '../core.ts';
 import { openCmd } from '../layer.tsx';
 import { askTitle, jumpNote, searchNotes, trashNote } from '../noteacts.ts';
@@ -8,7 +9,7 @@ import { table } from './command.ts';
 /** the notes listed (a folder picked) */
 const here = () => S.screen === 'notes' && !!S.notes?.dir;
 /** a note open, not in the trash */
-const live = () => here() && !!S.notes?.open && !S.notes.open.startsWith('.trash/') && !S.notes.gone;
+const live = () => here() && !!S.notes?.open && !inTrash(S.notes.open) && !S.notes.gone;
 
 export const NOTES = table([
   {
