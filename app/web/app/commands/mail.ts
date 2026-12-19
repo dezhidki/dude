@@ -409,6 +409,7 @@ export const MAIL = table([
   {
     id: 'show-all-people',
     t: 'Show All People',
+    a: ['recipients', 'cc', 'everyone', 'expand people'],
     // offered while a row of the focused mail ends in +N more., which only its layout knows
     when: () => S.screen === 'thread' && !!root.querySelector(`.msg[data-m="${S.focus}"] [data-more]`),
     run: () => {
