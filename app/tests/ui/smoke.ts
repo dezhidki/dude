@@ -5364,6 +5364,14 @@ const STEPS: [string, string, string?, number?][] = [
     undefined,
     0,
   ],
+  // the open note renamed by another app while its save is on its way, then the quit's save (a switch here): its text
+  // is saved once, at its new name, and no (kept) is made at the old one
+  [
+    'notes view quit after follow',
+    `const rw = __notes.write, rs = __notes.saveNow, rp = __notes.pick, calls = []; let done = false; __notes.outside.put('Ny7.md', 'ny7.\\n'); return __until(() => document.querySelector('[data-note="Ny7.md"]')).then((r) => { r.click(); __key('Enter'); return __until(() => document.activeElement === document.querySelector('.nt-body .cm-content')); }).then(() => { __notes.write = async (...a) => { await new Promise((ok) => setTimeout(ok, 1500)); try { return await rw(...a); } finally { done = true; } }; __notes.saveNow = (...a) => { calls.push(a[0]); return rs(...a); }; __notes.pick = async () => null; __typeAt('.nt-body .cm-content', 'NY7'); __key('Escape'); __notes.outside.move('Ny7.md', 'Ny7 Moved.md'); return __until(() => __S.notes.open === 'Ny7 Moved.md'); }).then(() => __cmd('Pick Notes Folder')).then(() => { if (calls.some((p) => p.startsWith('Ny7 (kept)')) || !calls.includes('Ny7 Moved.md')) throw new Error('quit saved ' + calls); return __until(() => done, 3000); }).then(() => { if (Object.keys(__S.notes.files).some((p) => p.startsWith('Ny7 (kept)'))) throw new Error('kept made'); }).finally(() => { __notes.write = rw; __notes.saveNow = rs; __notes.pick = rp; __click('[data-note="people/Maya.md"]'); })`,
+    undefined,
+    0,
+  ],
   // a save with the folder not there says so (not a pick); after a folder switch the next failure is said again
   [
     'notes view folder not there',

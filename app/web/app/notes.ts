@@ -735,7 +735,8 @@ export function notesAtQuit(): Map<string, string> {
   for (const [path, w] of nm.waiting) {
     save(path, w.text, f?.path === path ? f.text : w.base);
   }
-  if (f && !nm.waiting.has(f.path)) {
+  // one to a note another app renamed since: its text went with the note, saved at the new name above
+  if (f && f.path !== nm.followed && !nm.waiting.has(f.path)) {
     save(f.path, f.text, f.base); // its answer may come too late (a quit) or be dropped (a switch): saved again, landed or not
   }
   return saved;
