@@ -634,6 +634,12 @@ export function applyDiff(d: NotesDiff, outside: boolean) {
   }
   const open = n.open,
     busy = n.dirty || nm.flying?.path === open || nm.waiting.has(open);
+  if (n.gone && d.files.some((f) => f.path === open)) {
+    // back at its own path (its folder not readable a moment): itself again, its text not saved kept on it below
+    n.gone = false;
+    nm.goneText = null;
+    clearTimeout(nm.goneTimer);
+  }
   // gone from here, its text there: renamed or moved, and the open note follows (its text not saved goes there). Never
   // into the trash: a note trashed elsewhere is gone, as main writes nothing there
   const lost = d.gone.includes(open) ? (was ?? null) : n.gone ? nm.goneText : undefined;

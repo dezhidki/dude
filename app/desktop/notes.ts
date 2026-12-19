@@ -17,6 +17,9 @@ const TRASH = '.trash';
 
 /** the folder in use (its real path), null: none */
 let root: string | null = null;
+/** it was a mount point when taken in use (a share, a drive): its own disk, not the one under it */
+let mount = false;
+const ownDisk = (abs: string) => fs.statSync(abs).dev !== fs.statSync(path.dirname(abs)).dev;
 /** each note as last read or written: its text (null: too big), and its time, size and mode (a chmod moves only that),
  * so a look finds what changed */
 const mem = new Map<string, { text: string | null; mtime: number; size: number; mode: number }>();
@@ -38,10 +41,11 @@ const WIN_BAD =
   // biome-ignore lint/suspicious/noControlCharactersInRegex: Windows refuses control characters in names
   /[:*?"<>|\x00-\x1f]|[. ]$|^[^. ]{1,6}~\d{1,6}(\.[^. ]{1,3})?$|^(con|prn|aux|nul|com[0-9¹²³]|lpt[0-9¹²³])(\.|$)/i;
 
-/** the folder in use, while it is still itself: not swapped for a symlink elsewhere (a sync peer can) */
+/** the folder in use, while it is still itself: not swapped for a symlink elsewhere (a sync peer can), and not a
+ * share's empty mount point once it's unmounted */
 function real(): string | null {
   try {
-    return root && fs.realpathSync(root) === root ? root : null;
+    return root && fs.realpathSync(root) === root && (!mount || ownDisk(root)) ? root : null;
   } catch {
     return null; // not there now
   }
@@ -314,7 +318,7 @@ export function trash(rel: string): NotesDiff {
 /** a folder made, with those it is in */
 export function mkdir(rel: string): NotesDiff {
   fs.mkdirSync(inside(rel, 'dir'), { recursive: true });
-  dirsNow = walk().dirs;
+  dirsNow = walk()?.dirs ?? dirsNow;
   return { files: [], gone: [], dirs: dirsNow };
 }
 
@@ -322,16 +326,20 @@ export function mkdir(rel: string): NotesDiff {
 const TMP = /^\.(?:[0-9a-f]{12}|.+\.md\.[0-9a-f]{8})\.tmp$/;
 
 /** the folder's notes (their stats) and folders, as they are: no dot-folder but the trash, no symlink, only `.md`.
- * sweep: dude's temp files a crash left (a day old) go */
+ * null: the folder not there, or its own list not readable (no access, a flaky share). sweep: dude's temp files a crash
+ * left (a day old) go */
 function walk(sweep = false) {
   const notes = new Map<string, fs.Stats>(),
     dirs: string[] = [],
     dayAgo = Date.now() - 86400e3;
+  let unread = false;
   const go = (abs: string, rel: string) => {
     let list: fs.Dirent[] = [];
     try {
       list = fs.readdirSync(abs, { withFileTypes: true });
-    } catch {} // one it may not read: left out
+    } catch {
+      unread ||= !rel; // a folder in it it may not read: left out
+    }
     for (const d of list) {
       const r = rel ? `${rel}/${d.name}` : d.name;
       if (sweep && d.isFile() && TMP.test(d.name) && (lstat(path.join(abs, d.name))?.mtimeMs ?? dayAgo) < dayAgo) {
@@ -358,7 +366,7 @@ function walk(sweep = false) {
   if (top) {
     go(top, '');
   }
-  return { notes, dirs: dirs.sort() };
+  return top && !unread ? { notes, dirs: dirs.sort() } : null;
 }
 
 const byPath = (a: NoteFile, b: NoteFile) => (a.path < b.path ? -1 : 1);
@@ -366,10 +374,11 @@ const byPath = (a: NoteFile, b: NoteFile) => (a.path < b.path ? -1 : 1);
 /** what another app changed since the last look: a note whose time or size moved is read again, and is a change only
  * when its text did. null: nothing */
 export function rescan(): NotesDiff | null {
-  if (!real()) {
-    return null; // the folder not there now (unplugged): no note is gone, the saves wait for it
+  const w = walk();
+  if (!w) {
+    return null; // the folder not there now (unplugged), or not readable: no note is gone, the saves wait for it
   }
-  const { notes, dirs } = walk(),
+  const { notes, dirs } = w,
     files: NoteFile[] = [],
     gone = [...mem.keys()].filter((rel) => !notes.has(rel));
   for (const rel of gone) {
@@ -439,7 +448,8 @@ export function useDir(abs: string | null): NotesFolder {
   unwatch();
   mem.clear();
   root = abs && fs.realpathSync(abs);
-  const { notes, dirs } = walk(true);
+  mount = !!root && ownDisk(root);
+  const { notes, dirs } = walk(true) ?? { notes: new Map<string, fs.Stats>(), dirs: [] };
   dirsNow = dirs;
   const files: NoteFile[] = [];
   for (const [rel, st] of notes) {

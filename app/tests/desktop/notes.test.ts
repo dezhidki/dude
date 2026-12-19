@@ -6,6 +6,7 @@ import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import { mock } from 'node:test';
 import * as notes from '../../desktop/notes.ts';
 
 const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'dude-notes-'));
@@ -426,6 +427,29 @@ assert.deepStrictEqual(
     .sort(),
   ['.fedcba987654.tmp', '.notes-of-mine.tmp'],
 );
+
+// the folder there but its list not readable (no access, a flaky share): no note is gone, as when it's unplugged
+const shut = path.join(tmp, 'Shut');
+fs.mkdirSync(shut);
+fs.writeFileSync(path.join(shut, 'a.md'), 'a');
+notes.useDir(shut);
+fs.chmodSync(shut, 0o000);
+assert.strictEqual(notes.rescan(), null);
+fs.chmodSync(shut, 0o755);
+assert.strictEqual(notes.rescan(), null);
+// a share taken in use, then unmounted (its empty mount point left, on the disk under it): not there, so nothing is
+// gone and nothing is written into the mount point
+const mnt = fs.realpathSync(shut),
+  realStat = fs.statSync;
+const mounted = mock.method(fs, 'statSync', (p: fs.PathLike, o?: fs.StatSyncOptions) => {
+  const st = realStat(p, o) as fs.Stats;
+  return p === mnt ? { ...st, dev: st.dev + 1 } : st;
+});
+notes.useDir(shut);
+mounted.mock.restore();
+assert.strictEqual(notes.rescan(), null);
+throws(() => notes.create('b.md', 'b'), 'NO_FOLDER');
+assert.ok(!fs.existsSync(path.join(shut, 'b.md')));
 
 // no folder in use: every call says so
 notes.useDir(null);

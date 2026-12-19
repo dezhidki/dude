@@ -5343,6 +5343,13 @@ const STEPS: [string, string, string?, number?][] = [
     undefined,
     0,
   ],
+  // the open note gone, then back at its own path (a folder that couldn't be read for a moment): it's itself again
+  [
+    'notes view gone back',
+    `const t = __S.notes.files['people/Maya.md'], said = () => document.querySelector('.nt-said')?.textContent; __click('[data-note="people/Maya.md"]'); __notes.outside.drop('people/Maya.md'); return __until(() => __S.notes.gone).then(() => { __notes.outside.put('people/Maya.md', t); return __until(() => !__S.notes.gone && __S.notes.open === 'people/Maya.md' && said() === 'saved.', 2000).catch(() => { throw new Error('said ' + said()); }); })`,
+    undefined,
+    0,
+  ],
   // a save with the folder not there says so (not a pick); after a folder switch the next failure is said again
   [
     'notes view folder not there',
