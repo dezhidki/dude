@@ -93,8 +93,8 @@ function roots<T extends Item>(msgs: T[], idOf: (m: T) => string): (m: T) => str
 }
 
 // Conversations: Gmail's thread id when there is one, else messages joined through their reply
-// chains. Unrelated mails that only share a subject stay separate.
-export function group(msgs: Item[], folder: string): Thread[] {
+// chains. Unrelated mails that only share a subject stay separate. draft: the folder is Drafts.
+export function group(msgs: Item[], folder: string, draft = false): Thread[] {
   const root = roots(msgs, (m) => `uid:${m.uid}`);
   const map = new Map<string, Item & { folder: string; uids: number[]; mids: string[]; count: number }>();
   for (const m of msgs) {
@@ -121,7 +121,7 @@ export function group(msgs: Item[], folder: string): Thread[] {
     }
   }
   return [...map.values()]
-    .map(({ chain, ...t }) => ({ ...t, id: `${folder}:${t.uids.join(',')}` }))
+    .map(({ chain, ...t }) => ({ ...t, id: `${folder}:${t.uids.join(',')}`, ...(draft ? { draft } : {}) }))
     .sort((a, b) => b.date - a.date);
 }
 

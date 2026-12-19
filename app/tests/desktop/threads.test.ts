@@ -23,6 +23,9 @@ const msgs = [
 ];
 
 const g = group(msgs, 'INBOX');
+// a Drafts list's conversations say they're drafts; another folder's don't
+assert.ok(group(msgs, 'Drafts', true).every((t) => t.draft === true));
+assert.ok(g.every((t) => !('draft' in t)));
 const sizes = g.map((t) => t.count).sort();
 assert.deepStrictEqual(sizes, [1, 2, 3], JSON.stringify(g.map((t) => t.uids)));
 assert.ok(g.every((t) => !('chain' in t)));

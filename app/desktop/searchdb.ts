@@ -43,6 +43,7 @@ const wordKey = (s: string) =>
     .toLowerCase()
     .replace(/[^a-z0-9]+/g, ' ')
     .trim()}`;
+const fold = (s: unknown) => unaccent(s).toLowerCase();
 const join = (ls: string[]) => (ls.length ? `|${ls.join('|')}|` : '');
 const who = (p: { name: string; address: string }) => `${p.name} ${p.address}`.trim();
 
@@ -61,6 +62,7 @@ export class SearchDb {
       fs.mkdirSync(path.dirname(file), { recursive: true, mode: 0o700 });
     }
     this.db = new DatabaseSync(file);
+    this.db.function('fold', { deterministic: true }, fold);
     if (file !== ':memory:') {
       fs.chmodSync(file, 0o600);
       this.db.exec('PRAGMA journal_mode=WAL');
@@ -335,6 +337,15 @@ export class SearchDb {
       }
       if (!k) {
         words(neg, v, '', ['subject', ...names, 'short:recips', 'short:files']);
+      } else if (k === 'from' && /^[^@\s"<>,;(){}]+@[^@\s"<>,;(){}]+\.\p{L}{2,}$/u.test(v)) {
+        // a whole address: that sender, not john.smith@ for smith@. The phrase finds the few (an index); fold() keeps
+        // the one address, folded as the phrase is (case, accents)
+        add(
+          neg,
+          `id IN (SELECT rowid FROM short WHERE short MATCH ?) AND fold(from_addr) = ?`,
+          `sender : ${fts(v)}`,
+          fold(v),
+        );
       } else if (k === 'from') {
         words(neg, v, 'sender', names);
       } else if (k === 'to' || k === 'cc' || k === 'bcc') {

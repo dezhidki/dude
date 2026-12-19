@@ -1123,15 +1123,53 @@ textarea {
   margin-bottom: 8px;
 }
 .contact .it {
+  display: flex;
+  gap: 12px;
+  width: 100%;
+  padding: 0;
+  border: 0;
+  background: none;
+  font: inherit;
+  text-align: left;
   color: var(--text-2);
   line-height: 24px;
-  overflow: hidden;
-  text-overflow: ellipsis;
   white-space: nowrap;
   cursor: pointer;
 }
-.contact .it:hover {
+.contact .it .subj {
+  flex: 1;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.contact .it .date {
+  font: 12px / 24px var(--mono);
+  text-transform: lowercase;
+}
+.contact .none {
+  color: var(--text-3);
+  line-height: 24px;
+}
+.contact .it:hover,
+.contact .find:hover {
   color: var(--text);
+}
+/* the searches: text buttons, 24 px to hit */
+.contact .find {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 24px;
+  margin: 4px 0 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  font: 700 13px / 16px var(--sans);
+  color: var(--text-3);
+  cursor: pointer;
+}
+.contact .find.sec-h {
+  margin: 0;
+  color: var(--text-2);
 }
 .pane-foot {
   height: 62px;

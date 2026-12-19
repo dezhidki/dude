@@ -5,7 +5,7 @@ import type { Action } from '../api.ts';
 import { errText } from '../errors.ts';
 import { leaveCompose, meAddr, stashReply } from './compose.ts';
 import { B, type Conv, change, LS, M, type Mail1, minus, plus, root, S, toast, told, type Undo } from './core.ts';
-import { allSplits, current, load, readIndex, unRemind, visible } from './data.ts';
+import { allSplits, current, load, mailChanged, readIndex, unRemind, visible } from './data.ts';
 import { goto } from './folders.ts';
 import { searchSuggest } from './people.ts';
 import { closeThread, step, tidyDrafts, withLocalDraft } from './thread.ts';
@@ -140,6 +140,7 @@ export async function act(action: Action, list = targets(), quiet = false, folde
   try {
     const res = await Promise.all(list.map((t) => B.act(t, action, folder)));
     answered(res.map((r, i) => (r?.id ? r : list[i])));
+    change(mailChanged);
   } catch (e) {
     answered(null);
     M.undo = M.undo.filter((x) => x !== u);
@@ -252,15 +253,25 @@ export function oldRecent() {
   }
 }
 
-export function runSearch(text: string) {
+/** typed: it goes in the recent searches */
+export function runSearch(text: string, typed = true) {
   const q = text.trim();
   if (!q) {
     return;
   }
-  LS.cache(`recent:${meAddr()}`, [q, ...recentSearches().filter((x) => x !== q)].slice(0, 8));
+  if (typed) {
+    LS.cache(`recent:${meAddr()}`, [q, ...recentSearches().filter((x) => x !== q)].slice(0, 8));
+  }
   S.search = { q };
   S.screen = 'list';
   void load('search');
+}
+
+/** a search from the side pane or its palette rows: the results, as typing it in search and Enter give, but not one
+ * of your recent searches */
+export function searchFor(q: string) {
+  openSearch();
+  runSearch(q, false);
 }
 
 export function closeSearch() {

@@ -120,7 +120,7 @@ export function listCached(acct: Acct, view: string): Thread[] {
   if (!mc?.order) {
     return [];
   }
-  return group(mc.order.map((u) => mc.byUid.get(u)).filter(Boolean) as Item[], folder);
+  return group(mc.order.map((u) => mc.byUid.get(u)).filter(Boolean) as Item[], folder, folder === f.drafts);
 }
 
 export function dropCache(email: string): void {
@@ -268,6 +268,6 @@ export async function fetchList(acct: Acct, view: string, criteria?: SearchObjec
       }
       out.push(it);
     }
-    return group(out, folder);
+    return group(out, folder, folder === e.folders.drafts);
   });
 }

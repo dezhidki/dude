@@ -44,6 +44,7 @@ const people = {
   bank: P('Northbank', 'no-reply@northbank.example'),
   cal: P('Department Calendar', 'calendar@example.edu'),
   shop: P('Parcel Tracking', 'track@parcels.example'),
+  sam: P('Sam Rivera', 'sam.rivera@gmail.com'),
 };
 // the whole department, as a reply to all of it has it: 89 colleagues and you
 const staff = ['Aino', 'Mikko', 'Sofia', 'Juhani', 'Elina', 'Ahmed', 'Laura', 'Pekka', 'Hanna', 'Ville']
@@ -283,6 +284,18 @@ const threads = [
     to: [people.omar],
     bcc: [people.maya],
   }),
+  // Priya's older mail, done: the side pane lists her five newest from any folder
+  ...(
+    [
+      ['Bucket quota', 4],
+      ['GPU queue this week', 11],
+      ['Re: Dataset licence', 19],
+      ['Lab meeting notes', 33],
+      ['Annotation tool', 48],
+      ['Welcome to the lab', 70],
+    ] as const
+  ).map(([subject, days]) => mk('done', people.priya, subject, `${subject}. See you in the lab.`, days * D)),
+  mk('done', people.sam, 'Board games on Friday', 'Bring snacks.', 12 * D),
 ];
 
 threads.forEach((t) => {

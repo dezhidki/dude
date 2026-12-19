@@ -131,6 +131,40 @@ fd.put([row('INBOX', 2, 'New', 'new words')]);
 assert.deepStrictEqual(fd.uids('INBOX'), [2]);
 fd.close();
 fs.rmSync(dir, { recursive: true });
+// from: a whole address is that sender alone, not one whose address ends the same (john.smith@uni.fi); a part of one
+// still finds by words
+{
+  const q = new SearchDb(':memory:'),
+    smith = { name: 'Ann Smith', address: 'Smith@uni.fi' },
+    john = { name: 'John Smith', address: 'john.smith@uni.fi' };
+  q.put([
+    row('INBOX', 1, 'Hers', 'x', { from: smith }),
+    row('INBOX', 2, 'His', 'x', { from: john }),
+    row('INBOX', 3, 'His too', 'x', { from: john }),
+  ]);
+  const o = { gmail: false, roles: { inbox: 'INBOX' } },
+    subs = (s: string) =>
+      q
+        .query(s, o)
+        .rows.map((w) => w.subject)
+        .sort()
+        .join('|');
+  assert.strictEqual(subs('from:smith@uni.fi'), 'Hers');
+  assert.strictEqual(subs('-from:smith@uni.fi'), 'His|His too');
+  assert.strictEqual(subs('from:smith'), 'Hers|His|His too');
+  assert.strictEqual(subs('from:uni.fi'), 'Hers|His|His too');
+  // folded as the index folds (case, accents), and a domain cut short still finds by words
+  q.put([
+    row('INBOX', 4, 'Mum', 'x', { from: { name: 'Äiti', address: 'äiti@koti.fi' } }),
+    row('INBOX', 5, 'Mum too', 'x', { from: { name: 'Äiti', address: 'Äiti@koti.fi' } }),
+  ]);
+  assert.strictEqual(subs('from:aiti@koti.fi'), 'Mum|Mum too');
+  assert.strictEqual(subs('from:äiti@koti.fi'), 'Mum|Mum too');
+  assert.strictEqual(subs('from:SMITH@UNI.FI'), 'Hers');
+  assert.strictEqual(subs('from:smith@uni.f'), 'Hers|His|His too');
+  assert.strictEqual(subs('from:x.f'), '');
+  q.close();
+}
 // Search words -> query.
 {
   const me = { name: 'Me', address: 'me@home.net' },

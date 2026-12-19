@@ -28,8 +28,8 @@ export async function openThread(t0: Conv | undefined, plain = false) {
     if (t.sched && !plain) {
       return openScheduled(t);
     }
-    if (S.view === 'drafts' && !plain) {
-      return openServerDraft(t);
+    if (t.draft && !plain) {
+      return openServerDraft(t); // a mail in Drafts, whatever list it's in; never another folder's mail in the Drafts view
     }
     S.open = t;
     t = S.open as Conv; // the store's own: what S.open is compared with later
@@ -357,16 +357,22 @@ const REMOTE =
 // by where the server keeps it: the sender writes the Message-ID, and could copy one you showed
 const msgId = (m: Mail1) => `${m.folder}:${m.id}`;
 
+/** one plain address: one @, no space, quote, bracket, comma or semicolon. Servers read a@evil@x.com, "a@evil"@x.com
+ * or a list their own ways; with no space or quote, `from:<address>` is one search word, and with no ( or {, not
+ * Gmail's own */
+export const plainAddr = (a: string) => /^[^@\s"<>,;(){}]+@[^@\s"<>,;(){}]+$/.test(a);
+
 /** whom "always" can name for a mail: its sender and the sender's domain. Only a plain address in a plain From
- * counts: servers read a@evil@x.com, "a@evil"@x.com, a second From or a list their own ways, so none is from x.com. */
+ * counts (a second From is another server's reading too), so none is from x.com but mail from x.com. */
 export function imagesFrom(m: Mail1 | null | undefined): string[] {
   const a = (m?.from?.address || '').toLowerCase();
-  return !m?.oddFrom && /^[^@\s"<>,;]+@[^@\s"<>,;]+$/.test(a) ? [a, a.slice(a.indexOf('@') + 1)] : [];
+  return !m?.oddFrom && plainAddr(a) ? [a, a.slice(a.indexOf('@') + 1)] : [];
 }
 
-// free mail: a domain of millions of senders, so "always" names only the sender there (one kept before goes: dropWide)
-const FREEMAIL =
-  /^(?:g(?:oogle)?mail\.com|icloud\.com|me\.com|mac\.com|proton\.me|protonmail\.(?:com|ch)|pm\.me|msn\.com|windowslive\.com|ymail\.com|rocketmail\.com|(?:outlook|hotmail|live|yahoo|gmx)\.[a-z]{2,3}(?:\.[a-z]{2})?)$/;
+// free mail: a domain of millions of senders, so "always" names only the sender there (one kept before goes: dropWide),
+// and the side pane offers no search of it
+export const FREEMAIL =
+  /^(?:g(?:oogle)?mail\.com|icloud\.com|me\.com|mac\.com|proton\.me|protonmail\.(?:com|ch)|pm\.me|msn\.com|windowslive\.com|ymail\.com|rocketmail\.com|(?:outlook|hotmail|live|yahoo|gmx)\.[a-z]{2,3}(?:\.[a-z]{2})?|aol\.com|yandex\.(?:ru|com)|mail\.ru|web\.de|t-online\.de|fastmail\.com|hey\.com|zoho\.com|mail\.com|qq\.com|163\.com|luukku\.com|suomi24\.fi|elisanet\.fi)$/;
 /** what "always" offers for a mail: its sender, and its domain unless that's free mail */
 export const alwaysFrom = (m: Mail1 | null | undefined) => imagesFrom(m).filter((w, i) => !i || !FREEMAIL.test(w));
 

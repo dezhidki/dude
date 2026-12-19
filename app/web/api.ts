@@ -96,6 +96,8 @@ export interface Thread {
   messageId?: string;
   /** Gmail: in the inbox too (All Mail, Gmail's Done, holds inbox mail); elsewhere the folder says */
   inbox?: boolean;
+  /** in the Drafts folder: it opens to be written, not read (whatever list it shows in) */
+  draft?: boolean;
 }
 
 /** a calendar invitation inside an email (parsed .ics, or an Outlook meeting request by its id) */
