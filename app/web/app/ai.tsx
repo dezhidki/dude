@@ -1,7 +1,7 @@
 // ---------- ai ----------
 // Settings' ai section: who answers (off, OpenRouter, Claude Code), the OpenRouter key (checked, and only one that
-// works shows the rest), the model, what a run costs, and a try button that runs the hidden ai: Test. Runs and the key live in main (desktop/ai.ts): the key goes there
-// once and never comes back. ask() is the one way to a run.
+// works shows the rest), the model, what a run costs, and a try button that runs the hidden ai: Test. Runs and the key
+// live in main (desktop/ai.ts): the key goes there once and never comes back. ask() is the one way to a run.
 
 import { createEffect, createMemo, createStore } from 'solid-js';
 import type { AiKeyCheck, AiModel, AiProvider, AiReply, AiRequest, AiSetup, AiUsage } from '../api.ts';
