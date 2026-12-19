@@ -101,22 +101,21 @@ function Contact() {
   // search would queue the mail you open behind it. Asked once the pane rests on a sender (J held through mail asks
   // for none it passes by), again each time it comes back to them and each time the mail changes (a list loaded, a
   // move done), so mail moved or thrown away never stays. The folder's own mail from them always joins in: all of it
-  // without the index, the part not in it yet while it fills. "none" waits for the index's whole answer.
-  const canAsk = () => !B.indexStatus || !!S.index?.on;
+  // without the index, the part not in it yet while it fills. "none" waits for the index's whole answer. An index
+  // that holds no mail (it failed to open, or is just on) is not asked: the server would answer in its place.
+  const canAsk = () => !B.indexStatus || (!!S.index?.on && S.index.mails > 0);
   const want = createMemo(() => (plain() ? `${meAddr()}|${addr()}` : ''));
   const [found, setFound] = createSignal<{ k: string; threads: Thread[]; whole: boolean }>();
-  onSettled(() => {
-    if (B.indexStatus && S.index === undefined) {
-      void readIndex();
-    }
-  });
   createEffect(
     () => ({ k: want(), a: addr(), era: mailEra() }),
     ({ k, a }) => {
       if (!k) {
         return;
       }
-      const rest = setTimeout(() => {
+      const rest = setTimeout(async () => {
+        if (B.indexStatus) {
+          await readIndex(); // as it is now, and the account's own
+        }
         if (canAsk()) {
           B.search(`from:${a}`)
             .then((r) => change(() => setFound({ k, threads: r.threads, whole: !r.partial })))

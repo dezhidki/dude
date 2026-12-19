@@ -1033,6 +1033,14 @@ const STEPS: [string, string, string?, number?][] = [
     '.row',
     400,
   ],
+  // an index that is on but holds no mail (it failed to start, or is another account's) is not asked: the server's
+  // search would answer in its place
+  [
+    'sender index empty',
+    `window.__asks = []; window.__srch = __B.search; __B.search = (q) => (__asks.push(q), __srch.call(__B, q)); __B.indexStatus = async () => ({ on: true, mails: 0, bytes: 0, pct: 0, done: false }); __key('/'); return __until(() => __S.index?.on).then(() => { __key('Escape'); if (__S.screen === 'search') __key('Escape'); return __until(() => __S.screen === 'list' && document.querySelector('.contact [data-q]')); }).then(() => { __key('j'); __key('j'); return new Promise((r) => setTimeout(r, 400)); }).then(() => { __B.search = __srch; __B.indexStatus = async () => ({ on: false, mails: 0, bytes: 0, pct: 0, done: false }); __key('/'); return __until(() => __S.index && !__S.index.on); }).then(() => { __B.indexStatus = undefined; __key('Escape'); if (__S.screen === 'search') __key('Escape'); if (__asks.length) throw new Error('asked ' + __asks); })`,
+    '.row',
+    400,
+  ],
   ['contact pane done', `__key('0')`, '.cal-pane', 400],
   ['week', `__key('2')`, '.wk', 400],
   ['tips week', `__tips()`],
