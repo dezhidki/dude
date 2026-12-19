@@ -11,7 +11,7 @@ import type { Ed } from '../editor.ts';
 import { errText } from '../errors.ts';
 import { dirOf, inTrash, type Link, linksIn, resolve, titleOf } from '../notelinks.ts';
 import { leaveMail } from './calendar.ts';
-import { change, DESKTOP, LS, type NotesState, S, toast } from './core.ts';
+import { change, DESKTOP, LS, M, type NotesState, S, toast } from './core.ts';
 import { closeSugg } from './people.ts';
 
 /** the folder's calls: main's, or the demo's */
@@ -226,6 +226,7 @@ async function take(f: Promise<NotesFolder | null>) {
     const n = fresh(got),
       last = LS.get<string | null>('notes:last', null);
     S.notes = n;
+    M.undo = M.undo.filter((u) => !('note' in u)); // a rename's or a trash's Z holds the folder before's paths
     nm.links.clear();
     nm.carets.clear();
     openNote(last && last in n.files ? last : null);

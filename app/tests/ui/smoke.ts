@@ -5719,6 +5719,13 @@ const STEPS: [string, string, string?, number?][] = [
     undefined,
     0,
   ],
+  // Z after another folder is picked: never the old folder's rename, moved in the new one
+  [
+    'notes view z after switch',
+    `__notes.outside.put('Zs.md', 'zs.\\n'); return __until(() => document.querySelector('[data-note="Zs.md"]')).then((r) => { r.click(); __key('F2'); return __until(() => document.activeElement?.dataset.n === 'ask'); }).then(() => { __type('[data-n="ask"]', 'Zs Two'); __key('Enter'); return __until(() => __S.notes.open === 'Zs Two.md' && __toast() === 'renamed. Z undo'); }).then(() => __cmd('Pick Notes Folder')).then(() => __until(() => __S.notes.dir === '~/Notes' && document.querySelector('[data-note="Zs Two.md"]'))).then(() => { __key('z'); return __until(() => __toast() === 'nothing undo.', 1000).catch(() => { throw new Error('toast ' + __toast()); }); }).then(() => { if (!('Zs Two.md' in __S.notes.files) || 'Zs.md' in __S.notes.files) throw new Error('undone in the new folder'); __click('[data-note="people/Maya.md"]'); })`,
+    undefined,
+    0,
+  ],
   // the quit with a save on its way and newer text typed: saved from the text that save leaves (the last steps here)
   [
     'notes view quit flying',
