@@ -115,17 +115,21 @@ function Contact() {
       if (!k) {
         return;
       }
+      let gone = false; // the pane moved on: a late answer is not this one's
       const rest = setTimeout(async () => {
         if (B.indexStatus) {
           await readIndex(); // as it is now, and the account's own
         }
-        if (canAsk()) {
+        if (!gone && canAsk()) {
           B.search(`from:${a}`)
-            .then((r) => change(() => setFound({ k, threads: r.threads, whole: !r.partial })))
+            .then((r) => gone || change(() => setFound({ k, threads: r.threads, whole: !r.partial })))
             .catch(() => {});
         }
       }, 150);
-      return () => clearTimeout(rest);
+      return () => {
+        gone = true;
+        clearTimeout(rest);
+      };
     },
   );
   const answered = () => (found()?.k === want() ? found() : undefined);

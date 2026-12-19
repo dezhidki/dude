@@ -1020,6 +1020,13 @@ const STEPS: [string, string, string?, number?][] = [
     '.row',
     400,
   ],
+  // an answer for the sender the pane has left (it came late) never takes the place of the one it shows now
+  [
+    'sender late',
+    `window.__srch = __demo.search; const hit = (i, a) => ({ id: 'late:' + i, folder: 'INBOX', uids: [i], subject: 'Late ' + i, from: { name: a, address: a }, to: [], date: Date.now() - i * 6e4, unread: false, starred: false, list: false, count: 1, snippet: '.', size: 1 }); __B.search = (q) => q === 'zzlate' ? Promise.resolve({ threads: [hit(1, 'a@late.fi'), hit(2, 'b@now.fi')], partial: false }) : q === 'from:a@late.fi' ? new Promise((r) => setTimeout(() => r({ threads: [], partial: false }), 600)) : q.startsWith('from:') ? Promise.resolve({ threads: [], partial: false }) : __srch.call(__B, q); __key('/'); __type('.sq', 'zzlate'); __key('Enter'); return __until(() => __S.view === 'search' && !__S.loading && document.querySelector('.contact .em')?.textContent === 'a@late.fi').then(() => new Promise((r) => setTimeout(r, 250))).then(() => { document.activeElement?.blur(); __key('j'); return __until(() => document.querySelector('.contact .em')?.textContent === 'b@now.fi' && document.querySelector('.contact .none')); }).then(() => new Promise((r) => setTimeout(r, 700))).then(() => { const em = document.querySelector('.contact .em')?.textContent, none = document.querySelector('.contact .none'), txt = document.querySelector('.contact')?.textContent; __B.search = __srch; __key('Escape'); if (em !== 'b@now.fi' || !none) throw new Error('pane: ' + txt); }).catch((e) => { __B.search = __srch; throw e; })`,
+    '.row',
+    400,
+  ],
   // an index still filling answers in part: the folder's own mail from them shows beside it, and never "no other mail"
   [
     'sender partial',
