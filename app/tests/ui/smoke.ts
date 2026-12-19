@@ -5761,6 +5761,13 @@ const STEPS: [string, string, string?, number?][] = [
     undefined,
     0,
   ],
+  // the list's folder button opens the same New Folder page
+  [
+    'notes view new folder button',
+    `__click('[data-a="new-folder"]'); return __until(() => document.querySelector('.cmd input') && !document.querySelector('.cmd li') && document.querySelector('.cmd')?.textContent.includes('new folder')).then(() => { __key('Escape'); return __until(() => !document.querySelector('.cmd input')); })`,
+    undefined,
+    0,
+  ],
   // a note too big reads as too big, never edits
   [
     'notes view big',
