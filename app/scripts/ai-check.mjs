@@ -2,31 +2,35 @@
 // plan (a few small runs, well under a cent on OpenRouter). The tests never call either (tests/desktop/ai.test.ts runs
 // fakes). The OpenRouter key comes from a file or OPENROUTER_API_KEY, never the command line, and is never printed.
 //
-//   node app/scripts/ai-check.mjs claude [--model M] [--runs N]
-//   node app/scripts/ai-check.mjs openrouter [--key-file FILE] [--model ID] [--runs N]
+//   node app/scripts/ai-check.mjs claude [--model M] [--effort E] [--runs N]
+//   node app/scripts/ai-check.mjs openrouter [--key-file FILE] [--model ID] [--effort E] [--runs N]
 
 import { spawn } from 'node:child_process';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { ask, claudeArgs, claudeEnv, findClaude, models } from '../desktop/ai.ts';
+import { effortOk } from '../desktop/ipcargs.ts';
 
 const USAGE = `usage:
-  node app/scripts/ai-check.mjs claude [--model M] [--runs N]
+  node app/scripts/ai-check.mjs claude [--model M] [--effort E] [--runs N]
       where claude is, the flags dude gives it, N runs (3) checked against the reply's schema, and one run's events
       (any about limits shown in full)
-  node app/scripts/ai-check.mjs openrouter [--key-file FILE] [--model ID] [--runs N]
+  node app/scripts/ai-check.mjs openrouter [--key-file FILE] [--model ID] [--effort E] [--runs N]
       the models that take a schema, with prices; what /key and /credits say of the key; N runs (3) of a mid-price model (or ID) checked
       against the schema. The key: FILE's first line, else OPENROUTER_API_KEY. Not on the command line: it stays in
-      your shell history`;
+      your shell history
+  --effort E: how hard the model thinks, as settings sends it (claude: low medium high xhigh max; openrouter: low
+      medium high). None: the provider's own`;
 
 const [mode, ...rest] = process.argv.slice(2),
   opt = (name) => {
     const i = rest.indexOf(`--${name}`);
     return i >= 0 ? rest[i + 1] : undefined;
   },
-  runs = Number(opt('runs') ?? 3);
-if ((mode !== 'claude' && mode !== 'openrouter') || !(runs >= 1)) {
+  runs = Number(opt('runs') ?? 3),
+  effort = opt('effort');
+if ((mode !== 'claude' && mode !== 'openrouter') || !(runs >= 1) || (effort !== undefined && !effortOk(mode, effort))) {
   console.log(USAGE);
   process.exit(mode ? 1 : 0);
 }
@@ -59,7 +63,7 @@ async function check(provider, model, key) {
   for (let i = 1; i <= runs; i++) {
     try {
       const r = await ask(
-        { ...REQ, provider, model },
+        { ...REQ, provider, model, effort },
         { key, signal: AbortSignal.timeout(120e3), log: (l) => console.log(`  dude.log would say: ${l}`) },
       );
       const bad = wrong(r.json);
@@ -94,7 +98,7 @@ function events(bin, model) {
     cwd = path.join(dir, 'run');
   fs.writeFileSync(sys, REQ.system, { mode: 0o600 });
   fs.mkdirSync(cwd);
-  const args = claudeArgs({ ...REQ, provider: 'claude', model }, sys).map((a) =>
+  const args = claudeArgs({ ...REQ, provider: 'claude', model, effort }, sys).map((a) =>
     a === '--output-format=json' ? '--output-format=stream-json' : a,
   );
   return new Promise((done) => {
@@ -141,7 +145,7 @@ if (mode === 'claude') {
     process.exit(1);
   }
   console.log(`claude: ${bin}`);
-  console.log(`flags: ${claudeArgs({ ...REQ, provider: 'claude', model }, '<system file>').join(' ')}`);
+  console.log(`flags: ${claudeArgs({ ...REQ, provider: 'claude', model, effort }, '<system file>').join(' ')}`);
   console.log(`env passed: ${Object.keys(claudeEnv(process.env, bin)).join(' ')}`);
   await check('claude', model, '');
   await events(bin, model);

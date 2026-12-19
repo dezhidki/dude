@@ -7,7 +7,7 @@ import type { Repeat } from '../../web/api.ts';
 import { fakeModules } from './fake-modules.ts';
 
 fakeModules({ './oauth.ts': "export const freshToken = async () => 't';" }); // no Electron here
-const { callOk, noteCallOk } = await import('../../desktop/ipcargs.ts');
+const { callOk, effortOk, noteCallOk } = await import('../../desktop/ipcargs.ts');
 const { recurrenceXml } = await import('../../desktop/ews.ts');
 const { gRecurrence } = await import('../../desktop/gcal.ts');
 
@@ -128,4 +128,13 @@ export const short: ArgChecks['signOut'] = [];
 // @ts-expect-error signOut takes one, not two
 export const long: ArgChecks['signOut'] = [any, any];
 export const right: ArgChecks['signOut'] = [any];
+// an effort only from the provider's list: what settings sends and main takes. A level kept for Claude Code (xhigh,
+// max) is none on OpenRouter after a switch: the field shows default and the run sends none
+for (const e of ['low', 'medium', 'high', 'xhigh', 'max']) {
+  assert.ok(effortOk('claude', e), e);
+  assert.strictEqual(effortOk('openrouter', e), !['xhigh', 'max'].includes(e), e);
+}
+for (const e of [undefined, '', 'default', 'minimal', 'HIGH', '--x', 2]) {
+  assert.ok(!effortOk('claude', e) && !effortOk('openrouter', e), String(e));
+}
 console.log('ipcargs ok');

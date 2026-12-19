@@ -43,6 +43,7 @@ const ANSWERS: Record<string, [number, unknown]> = {
   echo: [400, { error: { message: 'Bad key sk-test, as sk-or-v1-abc...xyz' } }], // a refusal that quotes the key
   prose: [200, { choices: [{ message: { content: 'Sure! here it is' } }] }],
   huge: [200, { choices: [{ message: { content: 'x'.repeat(2 ** 21) } }] }], // a reply past max_tokens: 2 MiB
+  huger: [200, { choices: [{ message: { content: 'x'.repeat(6 * 2 ** 20) } }] }], // past high's: 6 MiB
 };
 // /key by the key asked about: any key that works may ask (a 401: not one OpenRouter knows)
 const KEYS: Record<string, [number, unknown]> = {
@@ -77,6 +78,11 @@ const server = http.createServer((q, r) => {
             name: 'A: Json',
             pricing: { prompt: '0.00000015', completion: '0.0000006' },
             supported_parameters: ['response_format', 'structured_outputs'],
+          },
+          {
+            id: 'c/think',
+            name: 'C: Think',
+            supported_parameters: ['structured_outputs', 'reasoning'],
           },
           {
             id: 'b/plain',
@@ -143,12 +149,38 @@ const opts = (key = 'sk-test') => ({
   assert.deepStrictEqual(rf.json_schema.schema, SCHEMA);
   assert.deepStrictEqual(s?.body?.provider, { data_collection: 'deny', require_parameters: true });
   assert.strictEqual(s?.body?.max_tokens, 8192); // AS4: a reply has a ceiling, on the user's credits
+  assert.ok(!('reasoning' in (s?.body ?? {})), 'no effort: no reasoning sent');
   const l = lines.at(-1) ?? '';
   assert.match(l, /^ai openrouter ok: /);
   for (const w of ['system words', 'turn words', 'hi']) {
     assert.ok(!l.includes(w), `log has "${w}": ${l}`);
   }
 }
+
+// an effort: reasoning.effort, its words never sent back, and max_tokens with room for the thinking (OpenRouter gives it
+// some 20, 50 or 80% of max_tokens) so the reply keeps its 8192. One OpenRouter never takes, or none: nothing
+for (const [effort, max] of [
+  ['low', 10240],
+  ['medium', 16384],
+  ['high', 40960],
+] as const) {
+  await ask(req({ effort }), opts());
+  const b = seen.at(-1)?.body;
+  assert.deepStrictEqual(b?.reasoning, { effort, exclude: true }, effort);
+  assert.strictEqual(b?.max_tokens, max, effort);
+  assert.deepStrictEqual(b?.provider, { data_collection: 'deny', require_parameters: true });
+  assert.match(lines.at(-1) ?? '', new RegExp(`^ai openrouter ok ${effort}: `));
+}
+{
+  const before = seen.length;
+  for (const effort of ['xhigh', 'max', '--x', 'HIGH'] as never[]) {
+    await assert.rejects(ask(req({ effort }), opts()), { message: 'bad ai request: effort.' }, effort);
+  }
+  assert.strictEqual(seen.length, before); // nothing goes out
+}
+// AS4 at high: a reply past its max_tokens is not read (5 MiB there, 1 MiB with no effort above)
+await assert.rejects(ask(req({ model: 'huger', effort: 'high' }), opts()), { message: 'openrouter: reply too big.' });
+await assert.rejects(ask(req({ model: 'huge', effort: 'high' }), opts()), { message: 'ai reply not json.' }); // read
 
 // each refusal in dude's words; the log line says it failed, with dude's text only
 for (const [model, said] of [
@@ -194,12 +226,23 @@ assert.strictEqual(requestError(req({ turns: [{ role: 'system' as never, text: '
 assert.strictEqual(requestError(req({ turns: [] })), 'turns');
 assert.strictEqual(requestError(req({ schema: [] as never })), 'schema');
 assert.strictEqual(requestError('x'), 'request');
+// an effort only from the provider's list: Claude Code takes all five, OpenRouter up to high
+for (const effort of ['low', 'medium', 'high', 'xhigh', 'max'] as const) {
+  assert.strictEqual(requestError(req({ provider: 'claude', model: '', effort })), null, effort);
+  assert.strictEqual(requestError(req({ effort })), effort === 'xhigh' || effort === 'max' ? 'effort' : null, effort);
+}
+for (const effort of ['', 'HIGH', '--tools=Bash', 'high --x', 3, null]) {
+  assert.strictEqual(requestError(req({ provider: 'claude', effort: effort as never })), 'effort', String(effort));
+}
 
 // the picker: only models with structured output, priced per 1M tokens; the key checked on /key, which any key may
 // ask, and the account's credits on /credits when OpenRouter tells them (a refusal there says nothing of the key)
 {
   assert.deepStrictEqual(await models('openrouter', 'sk-test', base), {
-    models: [{ id: 'a/json', name: 'A: Json', price: { input: 0.15, output: 0.6 } }],
+    models: [
+      { id: 'a/json', name: 'A: Json', price: { input: 0.15, output: 0.6 } },
+      { id: 'c/think', name: 'C: Think', thinks: true }, // its /models entry lists reasoning: settings says effort works
+    ],
     key: { ok: true, keyLeft: null, used: 2.5, left: 7.5 },
   });
   for (const [key, check] of [
@@ -335,6 +378,20 @@ assert.strictEqual(findClaude(env), path.join(fake, 'claude'));
 await ask(cr('', [{ role: 'user', text: '/cost' }]), copts());
 assert.strictEqual(got().input, 'User: /cost');
 assert.ok(!got().argv.some((a: string) => a.startsWith('--model')));
+
+// an effort: --effort=<level>, joined to its flag; each level claude --help lists. A stored value off the list never
+// reaches claude (requestError refuses it before), and claudeArgs alone gives no flag for it either
+for (const effort of ['low', 'medium', 'high', 'xhigh', 'max'] as const) {
+  await ask({ ...cr('opus'), effort }, copts());
+  assert.deepStrictEqual(got().argv.slice(-2), ['--model=opus', `--effort=${effort}`], effort);
+  assert.match(lines.at(-1) ?? '', new RegExp(`^ai claude opus ${effort}: `));
+}
+for (const effort of ['', 'HIGH', '--tools=Bash', '-p', 'high --x', 'minimal']) {
+  assert.deepStrictEqual(claudeArgs({ ...cr('opus'), effort: effort as never }, 'sys'), claudeArgs(cr('opus'), 'sys'));
+}
+await assert.rejects(ask({ ...cr('opus'), effort: '--tools=Bash' as never }, copts()), {
+  message: 'bad ai request: effort.',
+});
 
 assert.deepStrictEqual((await ask(cr('text'), copts())).json, { answer: 'yo' });
 await assert.rejects(ask(cr('refused'), copts()), { message: 'claude: Invalid API key · Please run /login.' });

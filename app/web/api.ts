@@ -317,6 +317,9 @@ export interface IndexStatus {
 /** who answers an ai run: OpenRouter with your key, or Claude Code on this computer */
 export type AiProvider = 'openrouter' | 'claude';
 
+/** how hard the model thinks (Claude Code's --effort, OpenRouter's reasoning.effort); none: the provider's own */
+export type AiEffort = 'low' | 'medium' | 'high' | 'xhigh' | 'max';
+
 /** one turn of a run: your words (or what dude adds to them), or the model's earlier reply */
 export interface AiTurn {
   role: 'user' | 'assistant';
@@ -328,6 +331,8 @@ export interface AiRequest {
   provider: AiProvider;
   /** '' with Claude Code: its own default */
   model: string;
+  /** only one the provider takes (ipcargs.ts EFFORTS); none: nothing sent */
+  effort?: AiEffort;
   system: string;
   turns: AiTurn[];
   /** the reply's JSON schema */
@@ -352,6 +357,8 @@ export interface AiModel {
   id: string;
   name: string;
   price?: { input: number; output: number };
+  /** OpenRouter: it takes reasoning.effort */
+  thinks?: true;
 }
 
 /** what OpenRouter says of the key set, in dollars (null: not said): it works, with what this key may still spend

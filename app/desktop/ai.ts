@@ -5,7 +5,18 @@ import { spawn } from 'node:child_process';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import type { AiKeyCheck, AiModel, AiModelList, AiProvider, AiReply, AiRequest, AiTurn, AiUsage } from '../web/api.ts';
+import type {
+  AiEffort,
+  AiKeyCheck,
+  AiModel,
+  AiModelList,
+  AiProvider,
+  AiReply,
+  AiRequest,
+  AiTurn,
+  AiUsage,
+} from '../web/api.ts';
+import { effortOk } from './ipcargs.ts';
 
 const OPENROUTER = 'https://openrouter.ai/api/v1';
 const NO_GOOD = 'openrouter: key no good.';
@@ -16,7 +27,7 @@ type Answer = { json: unknown; usage: Omit<AiUsage, 'ms'> };
 const obj = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v);
 
 /** the first field of the window's request that is wrong, or null. A model is never a flag (no leading -, no space),
- * and OpenRouter needs one */
+ * and OpenRouter needs one; an effort is one the provider takes */
 export function requestError(r: unknown): string | null {
   if (!obj(r)) {
     return 'request';
@@ -26,6 +37,9 @@ export function requestError(r: unknown): string | null {
   }
   if (typeof r.model !== 'string' || !/^(?!-)\S{0,120}$/.test(r.model) || (r.provider === 'openrouter' && !r.model)) {
     return 'model';
+  }
+  if (r.effort !== undefined && !effortOk(r.provider, r.effort)) {
+    return 'effort';
   }
   if (typeof r.system !== 'string') {
     return 'system';
@@ -117,10 +131,28 @@ interface Completion {
   usage?: { prompt_tokens?: number; completion_tokens?: number; cost?: number };
 }
 
+// the share of max_tokens OpenRouter gives thinking at each effort (its reasoning tokens doc). Thinking counts toward
+// max_tokens, so max_tokens grows to leave the reply its 8192 at any effort. ponytail: OpenRouter routes only to
+// providers that answer that long, so a model whose providers all stop short fails at high (40960); cap it per model
+// (/models top_provider.max_completion_tokens) if that bites
+const THINK: Partial<Record<AiEffort, number>> = { low: 0.2, medium: 0.5, high: 0.8 };
+
+/** what goes to OpenRouter besides the run: the effort, when it takes one, and max_tokens with room for it */
+function thinking(req: AiRequest) {
+  const effort = effortOk('openrouter', req.effort) ? req.effort : null;
+  return {
+    // a plan is far smaller than 8192; one cut short fails as not json
+    max_tokens: Math.round(8192 / (1 - (effort ? (THINK[effort] ?? 0) : 0))),
+    // the thinking's words never come back: billed all the same, never read
+    ...(effort ? { reasoning: { effort, exclude: true } } : {}),
+  };
+}
+
 async function openRouter(req: AiRequest, key: string, signal: AbortSignal, base: string): Promise<Answer> {
   if (!key) {
     throw new Error('need openrouter key. see settings.');
   }
+  const think = thinking(req);
   const j = await call<Completion>(
     '/chat/completions',
     key,
@@ -135,13 +167,14 @@ async function openRouter(req: AiRequest, key: string, signal: AbortSignal, base
           ...req.turns.map((t) => ({ role: t.role, content: t.text })),
         ],
         response_format: { type: 'json_schema', json_schema: { name: 'reply', strict: true, schema: req.schema } },
-        max_tokens: 8192, // a plan is far smaller; one cut short fails as not json
-        // no provider that keeps or trains on what it's sent; only those that take the reply's schema
+        ...think,
+        // no provider that keeps or trains on what it's sent; only those that take the reply's schema, and the effort
+        // when sent (a model with no provider that thinks is refused: settings says so, from /models' reasoning)
         provider: { data_collection: 'deny', require_parameters: true },
         usage: { include: true },
       }),
     },
-    2 ** 20, // 8192 tokens are some 32 kB: a reply 30 times that is not read
+    think.max_tokens * 128, // a token is some 4 bytes: a reply 30 times max_tokens is not read (1 MiB at 8192)
   );
   const u = j.usage;
   return {
@@ -215,6 +248,7 @@ export async function models(provider: AiProvider, key: string, base = OPENROUTE
           id: m.id,
           name: m.name ?? m.id,
           ...(input !== null && output !== null ? { price: { input, output } } : {}),
+          ...(m.supported_parameters?.includes('reasoning') ? { thinks: true as const } : {}),
         };
       }),
     key: check,
@@ -260,6 +294,7 @@ export function claudeArgs(req: AiRequest, systemFile: string): string[] {
     '--no-session-persistence',
     `--system-prompt-file=${systemFile}`,
     ...(req.model ? [`--model=${req.model}`] : []),
+    ...(effortOk('claude', req.effort) ? [`--effort=${req.effort}`] : []), // only a listed one: never a flag
   ];
 }
 
@@ -391,7 +426,7 @@ export async function ask(
   }
   const t0 = Date.now(),
     sent = Buffer.byteLength(JSON.stringify(req)),
-    who = `ai ${req.provider} ${req.model || 'default'}`,
+    who = `ai ${req.provider} ${req.model || 'default'}${req.effort ? ` ${req.effort}` : ''}`,
     secs = () => `${((Date.now() - t0) / 1000).toFixed(2)} s`;
   try {
     const r =
