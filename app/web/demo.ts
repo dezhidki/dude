@@ -393,6 +393,7 @@ export const DemoBackend: Backend = {
   async accounts() {
     (window as { __ed?: typeof edOf }).__ed = edOf; // smoke finds a writing box's editor with it
     (window as { __demo?: Backend }).__demo = DemoBackend; // smoke stands in a mail server's calls with it
+    (window as { __notes?: typeof DemoNotes }).__notes = DemoNotes; // smoke plays another app with it (outside)
     return [{ email: me.address, provider: 'demo', name: me.name }];
   },
   async signIn() {

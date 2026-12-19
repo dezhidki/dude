@@ -11,7 +11,7 @@ import type { Ed } from '../editor.ts';
 import { errText } from '../errors.ts';
 import { byName, byTitle, dirOf, inTrash, type Link, linksIn, resolve, titleOf } from '../notelinks.ts';
 import { leaveMail } from './calendar.ts';
-import { change, DESKTOP, LS, M, type NotesState, S, toast } from './core.ts';
+import { change, LS, M, type NotesState, S, toast } from './core.ts';
 import { closeSugg } from './people.ts';
 
 /** the folder's calls: main's, or the demo's in memory (notesFor: the desktop's demo too, never the user's folder) */
@@ -770,8 +770,4 @@ export function saveAllNow(): Map<string, string> {
 // another app's changes, as main sees them (the demo's: the smoke's); heard only from the notes in use
 for (const x of new Set([N, DemoNotes])) {
   x.onChange((d) => x === N && change(() => applyDiff(d, true)));
-}
-
-if (!DESKTOP) {
-  Object.assign(window, { __notes: N }); // the smoke plays another app with it (demo.ts DemoNotes.outside)
 }
