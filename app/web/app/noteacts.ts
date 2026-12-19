@@ -6,6 +6,7 @@ import type { EditorView } from '@codemirror/view';
 import type { NotesDiff } from '../api.ts';
 import { diff } from '../editor.ts';
 import {
+  byTitle,
   dirOf,
   findNotes,
   type Hit,
@@ -394,7 +395,7 @@ export function noteRowsFor(q: string): Row[] {
   const t = q.trim(),
     rows = paths()
       .filter((p) => !inTrash(p) && match(t, titleOf(p), p))
-      .sort((a, b) => titleOf(a).localeCompare(titleOf(b), undefined, { sensitivity: 'base', numeric: true }))
+      .sort(byTitle)
       .map((p): Row => ({ t: titleOf(p), lbl: dirOf(p), run: () => goTo(p) }));
   if (t && !paths().some((p) => !inTrash(p) && titleOf(p).toLowerCase() === t.toLowerCase())) {
     rows.push({
@@ -499,7 +500,7 @@ export function noteSuggest(v: EditorView, typed: boolean) {
     starts = (p: string) => Number(!fold(titleOf(p)).startsWith(fold(q)));
   const items = all
     .filter((p) => !inTrash(p) && p !== S.notes?.open && match(q, titleOf(p)))
-    .sort((a, b) => starts(a) - starts(b) || titleOf(a).localeCompare(titleOf(b)))
+    .sort((a, b) => starts(a) - starts(b) || byTitle(a, b))
     .slice(0, 8)
     .map((p) => ({ label: titleOf(p), hint: dirOf(p), insert: `${linkTo(p, all)}${closed ? '' : ']]'}` }));
   if (!items.length && !mine) {

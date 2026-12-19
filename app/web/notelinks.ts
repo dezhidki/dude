@@ -8,6 +8,10 @@ export const titleOf = (p: string) => p.slice(p.lastIndexOf('/') + 1, -3);
 export const dirOf = (p: string) => p.slice(0, Math.max(0, p.lastIndexOf('/')));
 /** a note in the trash: no link reaches it, no search finds it */
 export const inTrash = (p: string) => p.startsWith('.trash/');
+/** names in the order shown: any case, numbers as numbers (Note 2 before Note 10) */
+export const byName = (a: string, b: string) => a.localeCompare(b, undefined, { sensitivity: 'base', numeric: true });
+/** notes by title, as byName: the list, linked from, Mod O and the [[ suggestions all show this order */
+export const byTitle = (a: string, b: string) => byName(titleOf(a), titleOf(b));
 
 // biome-ignore lint/suspicious/noControlCharactersInRegex: control characters break file names too
 const BAD = /[/\\:*?"<>|#^[\]\x00-\x1f]/;

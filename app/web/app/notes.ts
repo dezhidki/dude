@@ -9,7 +9,7 @@ import type { NoteFail, Notes, NotesDiff, NotesFolder } from '../api.ts';
 import { DemoNotes } from '../demo.ts';
 import type { Ed } from '../editor.ts';
 import { errText } from '../errors.ts';
-import { dirOf, inTrash, type Link, linksIn, resolve, titleOf } from '../notelinks.ts';
+import { byName, byTitle, dirOf, inTrash, type Link, linksIn, resolve, titleOf } from '../notelinks.ts';
 import { leaveMail } from './calendar.ts';
 import { change, DESKTOP, LS, M, type NotesState, S, toast } from './core.ts';
 import { closeSugg } from './people.ts';
@@ -118,7 +118,7 @@ export function linkedFrom(path: string): string[] {
         linksOf(p, t).some((l) => l.target?.toLowerCase().split('/').at(-1) === name && resolve(l, p, all) === path)
       );
     })
-    .sort((a, b) => titleOf(a).localeCompare(titleOf(b)));
+    .sort(byTitle);
 }
 
 /** a row of the list: a folder (it folds) or a note, and how deep it sits */
@@ -126,7 +126,6 @@ export type NoteRow =
   | { dir: true; path: string; name: string; depth: number }
   | { dir: false; path: string; depth: number };
 
-const byName = (a: string, b: string) => a.localeCompare(b, undefined, { sensitivity: 'base', numeric: true });
 const nameOf = (p: string) => p.slice(p.lastIndexOf('/') + 1);
 const add = (m: Map<string, string[]>, k: string, v: string) => {
   const l = m.get(k);
@@ -169,7 +168,7 @@ export function noteRows(): NoteRow[] {
         walk(d, depth + 1);
       }
     }
-    for (const p of (notes.get(dir) ?? []).sort((a, b) => byName(titleOf(a), titleOf(b)))) {
+    for (const p of (notes.get(dir) ?? []).sort(byTitle)) {
       out.push({ dir: false, path: p, depth });
     }
   };
@@ -177,7 +176,7 @@ export function noteRows(): NoteRow[] {
   if (trash.length) {
     out.push({ dir: true, path: '.trash', name: 'trash', depth: 0 });
     if (!folded.has('.trash')) {
-      for (const p of trash.sort((a, b) => byName(titleOf(a), titleOf(b)))) {
+      for (const p of trash.sort(byTitle)) {
         out.push({ dir: false, path: p, depth: 1 });
       }
     }

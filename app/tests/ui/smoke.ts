@@ -5755,6 +5755,13 @@ const STEPS: [string, string, string?, number?][] = [
     undefined,
     0,
   ],
+  // titles in one order everywhere: the list, linked from, Mod O and the [[ suggestions (numbers as numbers, any case)
+  [
+    'notes view one order',
+    `const want = 'Ord 2,ord 3,Ord 10'; for (const p of ['Ord 10', 'ord 3', 'Ord 2']) __notes.outside.put('ord/' + p + '.md', 'to [[Ord Target]].\\n'); __notes.outside.put('Ord Target.md', 'x.\\n'); return __until(() => document.querySelector('[data-note="ord/Ord 10.md"]') && document.querySelector('[data-note="Ord Target.md"]')).then(() => { const list = [...document.querySelectorAll('.nt-row')].map((r) => r.textContent).filter((t) => /^ord \\d/i.test(t)).join(); if (list !== want) throw new Error('list ' + list); __click('[data-note="Ord Target.md"]'); return __until(() => document.querySelector('.nt-back')); }).then(() => { const from = [...document.querySelectorAll('.nt-back')].map((b) => b.textContent).join(); if (from !== want) throw new Error('linked from ' + from); __key('o', { ctrlKey: true }); return __until(() => document.querySelector('.cmd input')); }).then(() => { __type('.cmd input', 'ord '); return __until(() => document.querySelectorAll('.cmd li').length >= 3); }).then(() => { const rows = [...document.querySelectorAll('.cmd li .t')].map((t) => t.textContent).filter((t) => /^ord \\d/i.test(t)).join(); __key('Escape'); if (rows !== want) throw new Error('Mod O ' + rows); __key('Enter'); return __until(() => document.activeElement === document.querySelector('.nt-body .cm-content')); }).then(() => { __typeAt('.nt-body .cm-content', '[[Ord '); return __until(() => __S.sugg?.items.length >= 3); }).then(() => { const s = __S.sugg.items.map((i) => i.label).filter((t) => /^ord \\d/i.test(t)).join(); __key('Escape'); __key('Escape'); if (s !== want) throw new Error('[[ ' + s); }).finally(() => __click('[data-note="people/Maya.md"]'))`,
+    undefined,
+    0,
+  ],
   // the quit with a save on its way and newer text typed: saved from the text that save leaves (the last steps here)
   [
     'notes view quit flying',
