@@ -5350,6 +5350,13 @@ const STEPS: [string, string, string?, number?][] = [
     undefined,
     0,
   ],
+  // a note typed past the size a save takes: said till it saves, and it saves once cut down (no retry meanwhile)
+  [
+    'notes view too big said',
+    `const real = __notes.write, said = () => document.querySelector('.nt-said.warn')?.textContent; __notes.write = async (p, t, b) => { if (t.includes('BIG2')) throw new Error('TOO_BIG'); return real(p, t, b); }; __key('Enter'); return __until(() => document.activeElement === document.querySelector('.nt-body .cm-content')).then(() => { __typeAt('.nt-body .cm-content', ' BIG2'); __key('Escape'); return __until(() => said() === 'not saved. too big. open in another app.').catch(() => { throw new Error('said ' + document.querySelector('.nt-said')?.textContent); }); }).then(() => { __key('Enter'); return __until(() => document.activeElement === document.querySelector('.nt-body .cm-content')); }).then(() => { const v = __ed(document.querySelector('.nt-body .cm-content')).view, n = v.state.doc.length; v.dispatch({ changes: { from: n - 5, to: n }, userEvent: 'delete' }); __key('Escape'); return __until(() => !said() && !__S.notes.dirty && document.querySelector('.nt-said')?.textContent === 'saved.', 2000); }).finally(() => { __notes.write = real; })`,
+    undefined,
+    0,
+  ],
   // the quit with a save on its way and newer text typed: saved from the text that save leaves (the last steps here)
   [
     'notes view quit flying',

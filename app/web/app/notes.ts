@@ -452,10 +452,13 @@ function pump() {
     const n = S.notes,
       code = noteCode(e),
       open = n?.open === path && !n.gone;
-    if (code === 'TOO_BIG' && open) {
+    if (n && code === 'TOO_BIG' && open) {
       // it saves once cut down: the next typing tries again, and leaving or the quit keeps it beside
       nm.waiting.delete(path);
-      toast(`save fail: ${noteErr(e)}`, 7000);
+      if (!n.failed) {
+        toast(`save fail: ${noteErr(e)}`, 7000);
+      }
+      n.failed = noteErr(e);
     } else if (n && FINAL.test(code)) {
       // never saves here (read only, a bad name): its text kept beside at once; the open note shows the folder's again
       const w = nm.waiting.get(path);
@@ -467,6 +470,7 @@ function pump() {
       if (open) {
         n.dirty = false;
         stopEdit();
+        nm.base = n.files[path] ?? nm.base;
         nm.text = nm.base ?? '';
         nm.ed?.setText(nm.text);
       }
