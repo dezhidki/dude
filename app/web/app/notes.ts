@@ -34,8 +34,6 @@ export const nm = {
   flying: null as { path: string; text: string; base: string | null } | null,
   /** a save failed (a full disk, a folder not plugged in): the saves wait, and go again at this timer */
   retry: undefined as ReturnType<typeof setTimeout> | undefined,
-  /** the last save failed, and none has landed since: said once */
-  failing: false,
   /** one more at each folder switch: a save sent before one is answered for nothing */
   epoch: 0,
   /** the note the open one was before another app renamed or moved it, while a save to it is on its way (that save
@@ -204,6 +202,7 @@ function fresh(f: NotesFolder): NotesState {
     dirty: false,
     gone: false,
     saving: false,
+    failed: null,
     find: null,
     ask: null,
     pick: -1,
@@ -429,7 +428,9 @@ function pump() {
     if (d.files.some((f) => f.path !== path)) {
       toast(`${titleOf(path)} changed elsewhere too. other copy kept.`, 6000);
     }
-    nm.failing = false;
+    if (n) {
+      n.failed = null;
+    }
     if (nm.followed === path) {
       nm.followed = null; // it landed before the rename: nothing more of it to fail
     }
@@ -462,10 +463,12 @@ function pump() {
       if (!nm.waiting.has(path)) {
         nm.waiting.set(path, { text, base });
       }
-      if (!nm.failing) {
+      if (n && !n.failed) {
         toast(`save fail: ${noteErr(e).replace(/\.$/, '')}. trying again.`, 7000);
       }
-      nm.failing = true;
+      if (n) {
+        n.failed = noteErr(e);
+      }
       nm.retry = setTimeout(
         () =>
           change(() => {

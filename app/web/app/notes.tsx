@@ -203,6 +203,9 @@ function said(): string {
   if (n.locked[n.open]) {
     return NOTE_SAYS[n.locked[n.open]];
   }
+  if (n.failed && n.dirty) {
+    return `not saved. ${n.failed}`;
+  }
   if (n.saving) {
     return 'saving.';
   }
@@ -231,7 +234,10 @@ function OpenNote() {
           </Show>
           <Show when={!S.notes?.ask}>
             <span class="grow" />
-            <span class={['nt-said', { gone: !!S.notes?.gone }]} role="status">
+            <span
+              class={['nt-said', { warn: !!S.notes?.gone || (!!S.notes?.failed && !!S.notes?.dirty) }]}
+              role="status"
+            >
               {said()}
             </span>
             <Show when={open() !== null && !inTrash(open() as string) && !S.notes?.gone}>

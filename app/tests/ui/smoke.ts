@@ -4866,7 +4866,7 @@ const STEPS: [string, string, string?, number?][] = [
   // removed elsewhere: on screen still; its text not saved kept as (kept), and typing brings it back
   [
     'notes view outside drop',
-    `__typeAt('.nt-body .cm-content', ' gone?'); __notes.outside.drop('ideas/Plan Q1.md'); return __until(() => document.querySelector('.nt-said.gone')?.textContent === 'gone elsewhere. type to keep it.' && !('ideas/Plan Q1.md' in __S.notes.files)).then(() => { if (document.querySelector('[data-a="trash-note"]')) throw new Error('trash offered for a note gone'); }).then(() => __until(() => __S.notes.files['ideas/Plan Q1 (kept).md'] === 'from another app.\\nmine. moved? gone?', 4000)).then(() => { if ('ideas/Plan Q1.md' in __S.notes.files) throw new Error('written back'); __typeAt('.nt-body .cm-content', '!'); return __until(() => __S.notes.files['ideas/Plan Q1.md'] === 'from another app.\\nmine. moved? gone?!' && !__S.notes.gone, 1500); })`,
+    `__typeAt('.nt-body .cm-content', ' gone?'); __notes.outside.drop('ideas/Plan Q1.md'); return __until(() => document.querySelector('.nt-said.warn')?.textContent === 'gone elsewhere. type to keep it.' && !('ideas/Plan Q1.md' in __S.notes.files)).then(() => { if (document.querySelector('[data-a="trash-note"]')) throw new Error('trash offered for a note gone'); }).then(() => __until(() => __S.notes.files['ideas/Plan Q1 (kept).md'] === 'from another app.\\nmine. moved? gone?', 4000)).then(() => { if ('ideas/Plan Q1.md' in __S.notes.files) throw new Error('written back'); __typeAt('.nt-body .cm-content', '!'); return __until(() => __S.notes.files['ideas/Plan Q1.md'] === 'from another app.\\nmine. moved? gone?!' && !__S.notes.gone, 1500); })`,
     undefined,
     0,
   ],
@@ -5077,7 +5077,7 @@ const STEPS: [string, string, string?, number?][] = [
   // saved kept as (kept) when the note is left before 3 s
   [
     'notes view outside trash',
-    `document.activeElement?.blur(); __key('Enter'); return __until(() => document.activeElement === document.querySelector('.nt-body .cm-content')).then(() => { __typeAt('.nt-body .cm-content', ' TRASHED'); __notes.outside.move('work/Plan Q1.md', '.trash/Plan Q1.md'); return __until(() => document.querySelector('.nt-said.gone')?.textContent === 'gone elsewhere. type to keep it.' && __S.notes.open === 'work/Plan Q1.md'); }).then(() => { __key('Escape'); __key('j'); return __until(() => __S.notes.open !== 'work/Plan Q1.md' && __S.notes.files['work/Plan Q1 (kept).md']?.endsWith('kickoff\\n TRASHED'), 500); }).then(() => { if (__toast().startsWith('save fail')) throw new Error(__toast()); if ('work/Plan Q1.md' in __S.notes.files) throw new Error('written back'); })`,
+    `document.activeElement?.blur(); __key('Enter'); return __until(() => document.activeElement === document.querySelector('.nt-body .cm-content')).then(() => { __typeAt('.nt-body .cm-content', ' TRASHED'); __notes.outside.move('work/Plan Q1.md', '.trash/Plan Q1.md'); return __until(() => document.querySelector('.nt-said.warn')?.textContent === 'gone elsewhere. type to keep it.' && __S.notes.open === 'work/Plan Q1.md'); }).then(() => { __key('Escape'); __key('j'); return __until(() => __S.notes.open !== 'work/Plan Q1.md' && __S.notes.files['work/Plan Q1 (kept).md']?.endsWith('kickoff\\n TRASHED'), 500); }).then(() => { if (__toast().startsWith('save fail')) throw new Error(__toast()); if ('work/Plan Q1.md' in __S.notes.files) throw new Error('written back'); })`,
     undefined,
     0,
   ],
@@ -5319,6 +5319,13 @@ const STEPS: [string, string, string?, number?][] = [
   [
     'notes view lock while edit',
     `const toasts = () => [...document.querySelectorAll('#toast > div')].map((t) => t.textContent); __notes.outside.put('Lock2.md', 'mine.\\n'); return __until(() => document.querySelector('[data-note="Lock2.md"]')).then((r) => { r.click(); __key('Enter'); return __until(() => document.activeElement === document.querySelector('.nt-body .cm-content')); }).then(() => { __typeAt('.nt-body .cm-content', 'LOCK2'); __notes.outside.put('Lock2.md', 'mine.\\n', 'READ_ONLY'); return __until(() => !__S.notes.edit && Object.entries(__S.notes.files).some(([p, t]) => p.startsWith('Lock2 (kept)') && t?.endsWith('LOCK2')), 2000).catch(() => { throw new Error('edit ' + __S.notes.edit + ', toasts ' + toasts()); }); }).then(() => { if (toasts().includes('save fail: read only. trying again.')) throw new Error('retried: ' + toasts()); if (document.querySelector('.nt-said')?.textContent !== 'read only.') throw new Error('said ' + document.querySelector('.nt-said')?.textContent); __click('[data-note="people/Maya.md"]'); })`,
+    undefined,
+    0,
+  ],
+  // while the open note's saves fail, its header says so and why, till one lands
+  [
+    'notes view not saved',
+    `const real = __notes.write, said = () => document.querySelector('.nt-said.warn')?.textContent ?? document.querySelector('.nt-said')?.textContent; __notes.write = async () => { throw new Error('ENOSPC'); }; __key('Enter'); return __until(() => document.activeElement === document.querySelector('.nt-body .cm-content')).then(() => { __typeAt('.nt-body .cm-content', ' NS1'); __key('Escape'); return __until(() => said() === 'not saved. disk full.').catch(() => { throw new Error('said ' + said()); }); }).then(() => { __notes.write = real; return __until(() => said() === 'saved.' && !document.querySelector('.nt-said.warn') && __S.notes.files['people/Maya.md'].endsWith(' NS1'), 3000); }).finally(() => { __notes.write = real; })`,
     undefined,
     0,
   ],

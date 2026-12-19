@@ -3417,7 +3417,7 @@ textarea {
   color: var(--text-3);
   font: 400 12px / 16px var(--mono);
 }
-.nt-said.gone {
+.nt-said.warn {
   color: var(--danger);
 }
 .nt-body {

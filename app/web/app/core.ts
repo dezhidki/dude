@@ -245,6 +245,8 @@ export interface NotesState {
   gone: boolean;
   /** the open note's save has been on its way a while (SLOW_MS): said */
   saving: boolean;
+  /** the last save failed, and none has landed since: why (`disk full.`), said while the open note holds text not saved */
+  failed: string | null;
   /** the search over all notes, and the hit picked */
   find: { q: string; i: number } | null;
   /** the title asked in place: of a new note in dir, or of the open note (rename) */
