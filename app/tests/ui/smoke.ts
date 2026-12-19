@@ -5621,7 +5621,7 @@ const STEPS: [string, string, string?, number?][] = [
   // that text is saved by the switch, not dropped with the retry's answer
   [
     'notes view switch flying fail',
-    `const real = __notes.write, rp = __notes.pick; let calls = 0, done = 0; __notes.write = async () => { calls++; await new Promise((ok) => setTimeout(ok, 1500)); done++; throw new Error('ENOSPC'); }; __notes.pick = async () => null; __click('[data-note="people/Maya.md"]'); __key('Enter'); return __until(() => document.activeElement === document.querySelector('.nt-body .cm-content')).then(() => { __typeAt('.nt-body .cm-content', 'SWFLY'); __key('Escape'); __key('k'); return __until(() => calls === 2, 5000); }).then(() => __cmd('Pick Notes Folder')).then(() => __notes.open()).then((f) => { if (!f.files.find((x) => x.path === 'people/Maya.md').text.endsWith('SWFLY')) throw new Error('dropped'); return __until(() => done === calls, 2000); }).finally(() => { __notes.write = real; __notes.pick = rp; __click('[data-note="people/Maya.md"]'); })`,
+    `const real = __notes.write, rp = __notes.pick; let calls = 0, done = 0; __notes.write = async () => { calls++; await new Promise((ok) => setTimeout(ok, 800)); done++; throw new Error('ENOSPC'); }; __notes.pick = async () => null; __click('[data-note="people/Maya.md"]'); __key('Enter'); return __until(() => document.activeElement === document.querySelector('.nt-body .cm-content')).then(() => { __typeAt('.nt-body .cm-content', 'SWFLY'); __key('Escape'); __key('k'); return __until(() => calls === 2, 5000); }).then(() => __cmd('Pick Notes Folder')).then(() => __notes.open()).then((f) => { if (!f.files.find((x) => x.path === 'people/Maya.md').text.endsWith('SWFLY')) throw new Error('dropped'); return __until(() => done === calls, 2000); }).finally(() => { __notes.write = real; __notes.pick = rp; __click('[data-note="people/Maya.md"]'); })`,
     undefined,
     0,
   ],
@@ -5687,7 +5687,7 @@ const STEPS: [string, string, string?, number?][] = [
   // is saved once, at its new name, and no (kept) is made at the old one
   [
     'notes view quit after follow',
-    `const rw = __notes.write, rs = __notes.saveNow, rp = __notes.pick, calls = []; let done = false; __notes.outside.put('Ny7.md', 'ny7.\\n'); return __until(() => document.querySelector('[data-note="Ny7.md"]')).then((r) => { r.click(); __key('Enter'); return __until(() => document.activeElement === document.querySelector('.nt-body .cm-content')); }).then(() => { __notes.write = async (...a) => { await new Promise((ok) => setTimeout(ok, 1500)); try { return await rw(...a); } finally { done = true; } }; __notes.saveNow = (...a) => { calls.push(a[0]); return rs(...a); }; __notes.pick = async () => null; __typeAt('.nt-body .cm-content', 'NY7'); __key('Escape'); __notes.outside.move('Ny7.md', 'Ny7 Moved.md'); return __until(() => __S.notes.open === 'Ny7 Moved.md'); }).then(() => __cmd('Pick Notes Folder')).then(() => { if (calls.some((p) => p.startsWith('Ny7 (kept)')) || !calls.includes('Ny7 Moved.md')) throw new Error('quit saved ' + calls); return __until(() => done, 3000); }).then(() => { if (Object.keys(__S.notes.files).some((p) => p.startsWith('Ny7 (kept)'))) throw new Error('kept made'); }).finally(() => { __notes.write = rw; __notes.saveNow = rs; __notes.pick = rp; __click('[data-note="people/Maya.md"]'); })`,
+    `const rw = __notes.write, rs = __notes.saveNow, rp = __notes.pick, calls = []; let done = false; __notes.outside.put('Ny7.md', 'ny7.\\n'); return __until(() => document.querySelector('[data-note="Ny7.md"]')).then((r) => { r.click(); __key('Enter'); return __until(() => document.activeElement === document.querySelector('.nt-body .cm-content')); }).then(() => { __notes.write = async (...a) => { await new Promise((ok) => setTimeout(ok, 800)); try { return await rw(...a); } finally { done = true; } }; __notes.saveNow = (...a) => { calls.push(a[0]); return rs(...a); }; __notes.pick = async () => null; __typeAt('.nt-body .cm-content', 'NY7'); __key('Escape'); __notes.outside.move('Ny7.md', 'Ny7 Moved.md'); return __until(() => __S.notes.open === 'Ny7 Moved.md'); }).then(() => __cmd('Pick Notes Folder')).then(() => { if (calls.some((p) => p.startsWith('Ny7 (kept)')) || !calls.includes('Ny7 Moved.md')) throw new Error('quit saved ' + calls); return __until(() => done, 3000); }).then(() => { if (Object.keys(__S.notes.files).some((p) => p.startsWith('Ny7 (kept)'))) throw new Error('kept made'); }).finally(() => { __notes.write = rw; __notes.saveNow = rs; __notes.pick = rp; __click('[data-note="people/Maya.md"]'); })`,
     undefined,
     0,
   ],
@@ -5984,12 +5984,13 @@ if (!bundle.some((f) => fs.readFileSync(path.join(dist, 'assets', f), 'utf8').in
   process.exit(1);
 }
 let step = 'load';
-// the whole run takes about 296 s (1263 steps: 294 to 302 s at d496d19), and this is 1.25 times that, so a CI runner a
-// little slower than the dev machine still passes. A retried open alone waits 5 s
+// the whole run takes about 338 s (1402 steps at the notes' merge: the notes' 97 take 29 s, mostly their own save,
+// retry and move timers; main's 1305 take 309 s), and this is 1.25 times that, so a CI runner a little slower than the
+// dev machine still passes. A retried open alone waits 5 s
 setTimeout(() => {
   console.error(`smoke: stuck at "${step}"`);
   app.exit(1);
-}, 370e3);
+}, 423e3);
 
 process.env.ELECTRON_DISABLE_SECURITY_WARNINGS = 'true'; // about running unpackaged, not about the app
 
