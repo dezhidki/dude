@@ -529,15 +529,16 @@ const NOTES_KEYS: Record<string, KeyFn> = {
   // the note opening next)
   Enter: ({ tgt }) => {
     if ((S.notes?.pick ?? -1) >= 0) {
-      followPick();
-    } else if (tgt.tagName !== 'BUTTON' || tgt.dataset.note === S.notes?.open) {
-      startEdit();
-    } else if (tgt.dataset.note || tgt.dataset.dir) {
-      return false;
-    } else {
-      tgt.click();
-      tgt.blur();
+      return followPick();
     }
+    if (tgt.tagName !== 'BUTTON' || tgt.dataset.note === S.notes?.open) {
+      return startEdit();
+    }
+    if (tgt.dataset.note || tgt.dataset.dir) {
+      return false;
+    }
+    tgt.click();
+    tgt.blur();
   },
   // the note's links, then the browser's Tab (the buttons, the list's notes); from a button it's the browser's
   Tab: ({ e, tgt }) => tgt.tagName !== 'BUTTON' && stepLink(e.shiftKey ? -1 : 1),
