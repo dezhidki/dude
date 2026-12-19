@@ -364,11 +364,29 @@ notes.write(t240, 'mine', null);
 fs.writeFileSync(path.join(long, t240), 'theirs');
 assert.strictEqual(notes.write(t240, 'mine again', 'mine').files.length, 2);
 
-// the 5 MB cap counts bytes, as reads do: dude never writes a note it then won't open
+// the 5 MB cap counts bytes, as reads do: dude never saves over a note with text it then won't open
 const euros = '€'.repeat(2 * 1048576); // 6 MB as UTF-8
+fs.writeFileSync(path.join(long, 'euro.md'), 'small');
+notes.rescan();
+throws(() => notes.write('euro.md', euros, 'small'), 'TOO_BIG');
 throws(() => notes.write('euro.md', euros, null), 'TOO_BIG');
-throws(() => notes.create('euro.md', euros), 'TOO_BIG');
-assert.ok(!fs.existsSync(path.join(long, 'euro.md')));
+assert.strictEqual(fs.readFileSync(path.join(long, 'euro.md'), 'utf8'), 'small');
+// text over it that would be lost is written as a new file up to 64 MB ((kept), held text, the quit's keep): listed
+// too big, never opened
+assert.deepStrictEqual(notes.create('euro (kept).md', euros), {
+  files: [{ path: 'euro (kept).md', text: null }],
+  gone: [],
+});
+assert.strictEqual(notes.saveNow('euro 2 (kept).md', euros, null), 'ok');
+assert.strictEqual(fs.readFileSync(path.join(long, 'euro 2 (kept).md'), 'utf8'), euros);
+assert.strictEqual(notes.rescan(), null);
+throws(() => notes.create('huge.md', 'x'.repeat(64 * 1048576 + 1)), 'TOO_BIG');
+assert.strictEqual(notes.saveNow('huge.md', 'x'.repeat(64 * 1048576 + 1), null), 'TOO_BIG');
+assert.ok(!fs.existsSync(path.join(long, 'huge.md')));
+for (const f of ['euro.md', 'euro (kept).md', 'euro 2 (kept).md']) {
+  fs.rmSync(path.join(long, f));
+}
+notes.rescan();
 
 // a note marked read only (mode 444, as a user protects one): read only here too, never written over
 fs.writeFileSync(path.join(long, 'locked.md'), 'keep me');

@@ -9,8 +9,10 @@ import path from 'node:path';
 import type { NoteFile, NoteLock, NotesDiff, NotesFolder } from '../web/api.ts';
 import { writeJson } from './files.ts';
 
-/** a note over this is listed, never opened or written */
+/** a note over this is listed, never opened or saved over */
 const BIG = 5 * 1048576;
+/** text the window would lose (a (kept), held text, a note made) is written as a new file up to this */
+const KEEP_MAX = 64 * 1048576;
 const TRASH = '.trash';
 
 /** the folder in use (its real path), null: none */
@@ -171,8 +173,10 @@ function readNote(abs: string): Omit<NoteFile, 'path'> | undefined {
 /** what the folder holds now, read again */
 function remember(rel: string, abs: string, text: string | null) {
   const st = fs.statSync(abs);
-  mem.set(rel, { text, mtime: st.mtimeMs, size: st.size, mode: st.mode });
+  mem.set(rel, { text: st.size > BIG ? null : text, mtime: st.mtimeMs, size: st.size, mode: st.mode });
 }
+/** a note's text as the window gets it after a write: none past the cap, as a read */
+const handed = (text: string) => (Buffer.byteLength(text) > BIG ? null : lf(text));
 
 /** a temp file beside abs holding text, flushed to the disk: renamed or linked into place, so no app sees half a note */
 function temp(abs: string, text: string): string {
@@ -214,7 +218,7 @@ const numbered = (rel: string, n: number) => (n < 2 ? rel : `${rel.slice(0, -3)}
 /** text as a new note at rel, or the first free numbered name */
 export function create(rel: string, text: string): NotesDiff {
   const abs = inside(rel, 'note');
-  if (Buffer.byteLength(text) > BIG) {
+  if (Buffer.byteLength(text) > KEEP_MAX) {
     return fail('TOO_BIG');
   }
   const tmp = temp(abs, text);
@@ -234,7 +238,7 @@ export function create(rel: string, text: string): NotesDiff {
         throw e;
       }
       remember(r, to, lf(text));
-      return { files: [{ path: r, text: lf(text) }], gone: [] };
+      return { files: [{ path: r, text: handed(text) }], gone: [] };
     }
   } finally {
     fs.rmSync(tmp, { force: true });
@@ -247,7 +251,7 @@ export function create(rel: string, text: string): NotesDiff {
 export function write(rel: string, text: string, base: string | null): NotesDiff {
   const abs = inside(rel, 'note'),
     cur = disk(abs);
-  if (Buffer.byteLength(text) > BIG) {
+  if (Buffer.byteLength(text) > (base === null && cur === undefined ? KEEP_MAX : BIG)) {
     return fail('TOO_BIG');
   }
   if (cur === undefined && base !== null) {
@@ -265,7 +269,7 @@ export function write(rel: string, text: string, base: string | null): NotesDiff
     throw e;
   }
   remember(rel, abs, text);
-  files.push({ path: rel, text });
+  files.push({ path: rel, text: handed(text) });
   return { files, gone: [] };
 }
 
