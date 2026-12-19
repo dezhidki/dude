@@ -5691,6 +5691,14 @@ const STEPS: [string, string, string?, number?][] = [
     undefined,
     0,
   ],
+  // the open note moved by another app while its save is on its way, then that save fails and is tried again (a full
+  // disk): its text is saved once, at the new name, and no (kept) is made at the old one
+  [
+    'notes view moved then retry',
+    `const rw = __notes.write, mine = () => Object.keys(__S.notes.files).filter((p) => p.startsWith('Mvr')).join(); let n = 0; __notes.outside.put('Mvr.md', 'mvr.\\n'); return __until(() => document.querySelector('[data-note="Mvr.md"]')).then((r) => { r.click(); __key('Enter'); return __until(() => document.activeElement === document.querySelector('.nt-body .cm-content')); }).then(() => { __notes.write = async (...a) => { if (++n === 1) { await new Promise((ok) => setTimeout(ok, 300)); throw new Error('ENOSPC'); } return rw(...a); }; __typeAt('.nt-body .cm-content', 'MVR'); __key('Escape'); return __until(() => n === 1); }).then(() => { __notes.outside.move('Mvr.md', 'Mvr Moved.md'); return __until(() => __S.notes.open === 'Mvr Moved.md'); }).then(() => __until(() => n === 2 && __S.notes.files['Mvr Moved.md']?.endsWith('MVR') && !__S.notes.failed, 5000).catch(() => { throw new Error('writes ' + n + ', notes ' + mine()); })).then(() => __until(() => n > 2 || mine() !== 'Mvr Moved.md', 1000).then(() => { throw new Error('writes ' + n + ', notes ' + mine()); }, () => {})).finally(() => { __notes.write = rw; __click('[data-note="people/Maya.md"]'); })`,
+    undefined,
+    0,
+  ],
   // a save with the folder not there says so (not a pick); after a folder switch the next failure is said again
   [
     'notes view folder not there',

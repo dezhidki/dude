@@ -504,8 +504,9 @@ function pump() {
         nm.ed?.setText(nm.text);
       }
     } else if (code !== 'GONE') {
-      // held, never dropped: the saves go again in a moment (a newer text of it waiting already has this one's base)
-      if (!nm.waiting.has(path)) {
+      // held, never dropped: the saves go again in a moment (a newer text of it waiting already has this one's base;
+      // one moved by another app since went with its note, waiting at the new name)
+      if (!flight.moved && !nm.waiting.has(path)) {
         nm.waiting.set(path, { text, base });
       }
       if (n && !n.failed) {
