@@ -121,7 +121,7 @@ function Contact() {
           await readIndex(); // as it is now, and the account's own
         }
         if (!gone && canAsk()) {
-          B.search(`from:${a}`)
+          B.search(`from:${a}`, true)
             .then((r) => gone || change(() => setFound({ k, threads: r.threads, whole: !r.partial })))
             .catch(() => {});
         }

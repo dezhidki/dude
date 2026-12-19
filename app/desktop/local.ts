@@ -50,14 +50,14 @@ export async function stop(email: string, wipe = false): Promise<void> {
 }
 
 // The index's answer, or null when it is the server's: no index, a word only the server knows, a db error.
-async function ask(acct: Acct, q: string) {
+async function ask(acct: Acct, q: string, exact?: boolean) {
   const o = open.get(acct.email);
   if (!o) {
     return null;
   }
   const r = cachedRoles(acct) ?? (await roles(acct));
   try {
-    const { rows, unknown } = o.db.query(q, { gmail: acct.provider === 'google', roles: r });
+    const { rows, unknown } = o.db.query(q, { gmail: acct.provider === 'google', roles: r, exact });
     return unknown ? null : { rows, r };
   } catch {
     return null; // a closed, locked or broken file
@@ -65,13 +65,14 @@ async function ask(acct: Acct, q: string) {
 }
 
 /** the index's hits, or the server's where the index can't answer; partial: the index's, while it still fills (the
- * window asks the server for the rest: searchServer) */
+ * window asks the server for the rest: searchServer). exact: a `from:<address>` is that one address (the side pane's) */
 export async function search(
   acct: Acct,
   q: string,
   server: () => Promise<Thread[]>,
+  exact?: boolean,
 ): Promise<{ threads: Thread[]; partial: boolean }> {
-  const a = await ask(acct, q);
+  const a = await ask(acct, q, exact);
   if (!a) {
     return { threads: await server(), partial: false };
   }

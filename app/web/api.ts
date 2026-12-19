@@ -377,7 +377,7 @@ export interface Mail {
   list(view: string): Promise<Thread[]>;
   listCached(view: string): Promise<Thread[]>;
   /** partial: the local index's hits while it still fills; searchServer has the rest */
-  search(q: string): Promise<{ threads: Thread[]; partial: boolean }>;
+  search(q: string, exact?: boolean): Promise<{ threads: Thread[]; partial: boolean }>;
   /** the server's hits alone (desktop only) */
   searchServer(q: string): Promise<Thread[]>;
   indexStatus(): Promise<IndexStatus>;
