@@ -5041,7 +5041,7 @@ const STEPS: [string, string, string?, number?][] = [
   ],
   [
     'people fold',
-    `window.__n1 = (() => { const a = document.querySelectorAll('.msg.open .people .inv-row')[1].querySelector('.inv-a'), b = a.querySelector('.more'), n = a.querySelectorAll('.who').length; return b && a.getBoundingClientRect().height > 30 && a.getBoundingClientRect().height <= 41 && b.textContent === '+' + (90 - n) + ' more.' && n > 1 && n; })(); if (!__n1) throw new Error('to: ' + document.querySelectorAll('.msg.open .people .inv-row')[1].querySelector('.inv-a').textContent.slice(0, 120) + ' ' + document.querySelectorAll('.msg.open .people .inv-row')[1].querySelector('.inv-a').getBoundingClientRect().height + ' px')`,
+    `window.__n1 = (() => { const a = document.querySelectorAll('.msg.open .people .inv-row')[1].querySelector('.inv-a'), b = a.querySelector('.more'), n = a.querySelectorAll('.who').length; return b && a.getBoundingClientRect().height > 30 && a.getBoundingClientRect().height <= 41 && b.textContent === '+' + (90 - n) + ' more.' && b.getAttribute('aria-label') === 'show ' + (90 - n) + ' more people' && n > 1 && n; })(); if (!__n1) throw new Error('to: ' + document.querySelectorAll('.msg.open .people .inv-row')[1].querySelector('.inv-a').textContent.slice(0, 120) + ' ' + document.querySelectorAll('.msg.open .people .inv-row')[1].querySelector('.inv-a').getBoundingClientRect().height + ' px')`,
     undefined,
     0,
   ],

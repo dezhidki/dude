@@ -418,6 +418,7 @@ function People(props: { q: string; ppl: Person[] | undefined }) {
               <button
                 class="more"
                 data-more={props.q}
+                aria-label={`show ${props.ppl.length - cut()} more people`}
                 onClick={(e) => {
                   e.stopPropagation();
                   setAll(true);
