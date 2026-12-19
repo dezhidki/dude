@@ -5350,6 +5350,13 @@ const STEPS: [string, string, string?, number?][] = [
     undefined,
     0,
   ],
+  // another note's save landing leaves the open note's own not saved. sign: it still isn't saved
+  [
+    'notes view not saved kept',
+    `const real = __notes.write, said = () => document.querySelector('.nt-said.warn')?.textContent, edit = () => { __key('Enter'); return __until(() => document.activeElement === document.querySelector('.nt-body .cm-content')); }; let full = true, big = false; __notes.outside.put('Nsk A.md', 'a.\\n'); __notes.outside.put('Nsk B.md', 'b.\\n'); __notes.write = async (p, t, b) => { if (full || (p === 'Nsk A.md' && !big)) throw new Error('ENOSPC'); if (t.includes('NSK2')) { big = true; throw new Error('TOO_BIG'); } return real(p, t, b); }; return __until(() => document.querySelector('[data-note="Nsk B.md"]')).then(() => { __click('[data-note="Nsk A.md"]'); return edit(); }).then(() => { __typeAt('.nt-body .cm-content', 'NSK1'); __key('Escape'); return __until(() => said() === 'not saved. disk full.'); }).then(() => { __click('[data-note="Nsk B.md"]'); return edit(); }).then(() => { __typeAt('.nt-body .cm-content', 'NSK2'); full = false; return __until(() => __S.notes.files['Nsk A.md'].endsWith('NSK1'), 6000); }).then(() => { if (said() !== 'not saved. too big. open in another app.') throw new Error('said ' + document.querySelector('.nt-said')?.textContent); const v = __ed(document.querySelector('.nt-body .cm-content')).view, n = v.state.doc.length; v.dispatch({ changes: { from: n - 4, to: n }, userEvent: 'delete' }); __key('Escape'); return __until(() => !__S.notes.dirty && !said(), 3000); }).finally(() => { __notes.write = real; __click('[data-note="people/Maya.md"]'); })`,
+    undefined,
+    0,
+  ],
   // a save with the folder not there says so (not a pick); after a folder switch the next failure is said again
   [
     'notes view folder not there',

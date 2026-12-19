@@ -447,8 +447,8 @@ function pump() {
     if (d.files.some((f) => f.path !== path)) {
       toast(`${titleOf(path)} changed elsewhere too. other copy kept.`, 6000);
     }
-    if (n) {
-      n.failed = null;
+    if (n && (path === n.open || !n.dirty)) {
+      n.failed = null; // another note's landing leaves the open note's own not saved. (too big)
     }
     if (nm.followed === path) {
       nm.followed = null; // it landed before the rename: nothing more of it to fail
