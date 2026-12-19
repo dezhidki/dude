@@ -642,21 +642,33 @@ textarea {
   direction: ltr;
   color: var(--text-2);
 }
+/* the row's whole width, whatever it holds: its fit is measured against it */
+.people .ppl {
+  flex: 1;
+}
+/* a name never splits across lines; one longer than the row wraps in itself */
+.people .ppl .who {
+  display: inline-block;
+  max-width: 100%;
+}
+/* a text button: a 24px target in a 20px line, its focus ring clear of the name before it */
 .people .more {
   display: inline-block;
-  min-height: 24px; /* a 24px target in a 20px line */
-  margin: -2px 0;
-  padding: 2px 0;
+  min-height: 24px;
+  margin: -2px 0 -2px 4px;
+  padding: 2px 3px;
   border: 0;
   background: none;
-  color: var(--text-2);
+  color: var(--text-3);
   font: inherit;
   font-weight: 700;
   cursor: pointer;
 }
 .people .more:hover {
   color: var(--text);
-  text-decoration: underline;
+}
+.people .more:focus-visible {
+  outline-offset: 0;
 }
 .msg-h .macts {
   display: flex;

@@ -5039,7 +5039,7 @@ const STEPS: [string, string, string?, number?][] = [
     `resize:1400; return __until(() => (() => { const a = document.querySelectorAll('.msg.open .people .inv-row')[1].querySelector('.inv-a'), b = a.querySelector('.more'), n = a.querySelectorAll('.who').length; return b && a.getBoundingClientRect().height > 30 && a.getBoundingClientRect().height <= 41 && b.textContent === '+' + (90 - n) + ' more.' && n > 1 && n; })() === __n1)`,
   ],
   // +N more. focused from the keyboard (the window's own key events move no focus, so a Shift press and then focus()),
-  // then a typed Enter: all 90, and no reply all
+  // then a typed Enter: all 90, and no reply all; no name splits across lines, and no line starts with its comma
   ['people tab key', 'real:Shift', undefined, 50],
   [
     'people tab',
@@ -5050,7 +5050,7 @@ const STEPS: [string, string, string?, number?][] = [
   ['people enter key', 'real:Enter', undefined, 100],
   [
     'people enter',
-    `return __until(() => !document.querySelector('.msg.open [data-more]') && document.querySelectorAll('.msg.open .people .inv-row')[1].querySelector('.inv-a').querySelectorAll('.who').length === 90).then(() => { if (__S.composer) throw new Error('Enter wrote a reply'); if (!document.querySelectorAll('.msg.open .people .inv-row')[1].querySelector('.inv-a').textContent.includes('Aino Korhonen, Aino Nieminen') || !document.querySelectorAll('.msg.open .people .inv-row')[1].querySelector('.inv-a').textContent.includes(', You, ')) throw new Error('to: ' + document.querySelectorAll('.msg.open .people .inv-row')[1].querySelector('.inv-a').textContent.slice(0, 80)); })`,
+    `return __until(() => !document.querySelector('.msg.open [data-more]') && document.querySelectorAll('.msg.open .people .inv-row')[1].querySelector('.inv-a').querySelectorAll('.who').length === 90).then(() => { if (__S.composer) throw new Error('Enter wrote a reply'); const ws = [...document.querySelectorAll('.msg.open .people .inv-row')[1].querySelector('.inv-a').querySelectorAll('.who')], split = ws.filter((w) => w.getClientRects().length !== 1).map((w) => w.textContent), lone = ws.slice(1).filter((w, k) => { const r = document.createRange(); r.selectNode(w.previousSibling); return Math.abs(r.getClientRects()[0].top - ws[k].getBoundingClientRect().top) > 8; }).map((w) => w.textContent); if (split.length || lone.length) throw new Error('split: ' + split + '; comma alone before: ' + lone); if (!document.querySelectorAll('.msg.open .people .inv-row')[1].querySelector('.inv-a').textContent.includes('Aino Korhonen, Aino Nieminen') || !document.querySelectorAll('.msg.open .people .inv-row')[1].querySelector('.inv-a').textContent.includes(', You, ')) throw new Error('to: ' + document.querySelectorAll('.msg.open .people .inv-row')[1].querySelector('.inv-a').textContent.slice(0, 80)); })`,
   ],
   // the fold isn't kept: the mail opened again folds its to row
   [

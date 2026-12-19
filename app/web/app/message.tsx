@@ -398,7 +398,7 @@ function People(props: { q: string; ppl: Person[] | undefined }) {
       {props.ppl?.length ? (
         <div class="inv-row">
           <span class="inv-q">{props.q}</span>
-          <span class="inv-a" ref={fold}>
+          <span class="inv-a ppl" ref={fold}>
             <For each={all() ? props.ppl : props.ppl.slice(0, cut())}>
               {(p, k) => (
                 <>
@@ -410,17 +410,14 @@ function People(props: { q: string; ppl: Person[] | undefined }) {
               )}
             </For>
             {!all() && cut() < props.ppl.length ? (
-              <>
-                {' '}
-                <button
-                  class="more"
-                  data-more={props.q}
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    setAll(true);
-                  }}
-                >{`+${props.ppl.length - cut()} more.`}</button>
-              </>
+              <button
+                class="more"
+                data-more={props.q}
+                onClick={(e) => {
+                  e.stopPropagation();
+                  setAll(true);
+                }}
+              >{`+${props.ppl.length - cut()} more.`}</button>
             ) : null}
           </span>
         </div>
