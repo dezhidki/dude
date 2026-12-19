@@ -12,7 +12,16 @@ import { boxOf, fileTo, goto, openFolderPick } from '../folders.ts';
 import { openCmd, openFile } from '../layer.tsx';
 import { openMenu } from '../menu.tsx';
 import { paneItems, searchDomain } from '../pane.tsx';
-import { alwaysFrom, alwaysImages, expandAll, focusedMsg, imagesOff, showImages, toggleMsg } from '../thread.ts';
+import {
+  alwaysFrom,
+  alwaysImages,
+  expandAll,
+  focusedMsg,
+  imagesOff,
+  plainAddr,
+  showImages,
+  toggleMsg,
+} from '../thread.ts';
 import { type Command, table, takes } from './command.ts';
 import { future, mailOf, needOpen, OPEN } from './direct.ts';
 
@@ -218,7 +227,7 @@ export const MAIL = table([
     id: 'mail-from-sender',
     t: 'Mail From Sender',
     a: ['search sender', 'all from them'],
-    when: () => anyThread() && !!targets()[0]?.from.address,
+    when: () => anyThread() && plainAddr(targets()[0]?.from.address.toLowerCase() ?? ''),
     run: () => searchFor(`from:${targets()[0]?.from.address.toLowerCase()}`),
   },
   {

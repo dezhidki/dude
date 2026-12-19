@@ -356,11 +356,15 @@ const REMOTE =
 // by where the server keeps it: the sender writes the Message-ID, and could copy one you showed
 const msgId = (m: Mail1) => `${m.folder}:${m.id}`;
 
+/** one plain address: one @, no space, quote, bracket, comma or semicolon. Servers read a@evil@x.com, "a@evil"@x.com
+ * or a list their own ways; and with no space or quote, `from:<address>` is one search word */
+export const plainAddr = (a: string) => /^[^@\s"<>,;]+@[^@\s"<>,;]+$/.test(a);
+
 /** whom "always" can name for a mail: its sender and the sender's domain. Only a plain address in a plain From
- * counts: servers read a@evil@x.com, "a@evil"@x.com, a second From or a list their own ways, so none is from x.com. */
+ * counts (a second From is another server's reading too), so none is from x.com but mail from x.com. */
 export function imagesFrom(m: Mail1 | null | undefined): string[] {
   const a = (m?.from?.address || '').toLowerCase();
-  return !m?.oddFrom && /^[^@\s"<>,;]+@[^@\s"<>,;]+$/.test(a) ? [a, a.slice(a.indexOf('@') + 1)] : [];
+  return !m?.oddFrom && plainAddr(a) ? [a, a.slice(a.indexOf('@') + 1)] : [];
 }
 
 // free mail: a domain of millions of senders, so "always" names only the sender there (one kept before goes: dropWide),

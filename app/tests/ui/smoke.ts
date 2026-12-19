@@ -58,6 +58,13 @@ const FILE = (name: string) =>
   `[...document.querySelectorAll('.att')].find((a) => a.textContent.includes('${name}')).click()`;
 // the side pane's mail from the sender, by subject
 const PANE_SUBJ = `[...document.querySelectorAll('.contact [data-open] .subj')].map((s) => s.textContent).join('|')`;
+// the search zzodd gives one mail, from `a`, and the side pane beside it shows that sender a moment later (the pane's
+// searches go in __asks; __srch is the search before)
+const ONE_FROM = (a: string) =>
+  `window.__asks = []; window.__srch = __B.search; __B.search = (q) => (__asks.push(q), q === 'zzodd' ? Promise.resolve({ threads: [{ id: 'odd:1', folder: 'INBOX', uids: [1], subject: 'Odd sender', from: { name: 'Odd', address: '${a}' }, to: [], date: Date.now(), unread: false, starred: false, list: false, count: 1, snippet: 'odd.', size: 1 }], partial: false }) : __srch.call(__B, q)); __key('/'); __type('.sq', 'zzodd'); __key('Enter'); return __until(() => __S.view === 'search' && !__S.loading && document.querySelector('.contact .em')?.textContent === '${a}').then(() => new Promise((r) => setTimeout(r, 300)))`;
+// the palette's rows for `words`, then back where it was
+const CMD_ROWS = (words: string) =>
+  `__key('k', { ctrlKey: true }); __type('.cmd input', '${words}'); return new Promise((r) => setTimeout(r, 50)).then(() => { const t = [...document.querySelectorAll('.cmd li .t')].map((x) => x.textContent); __key('Escape'); return t; })`;
 const ROOM = `[...document.querySelectorAll('.row')].find((r) => r.textContent.includes('Room booking')).click()`;
 // All Mail drawn, Room booking in it (earlier steps take it out of the inbox; the rows of the folder before can stay a
 // moment after G A)
@@ -994,6 +1001,14 @@ const STEPS: [string, string, string?, number?][] = [
   [
     'sender drafts away',
     `window.__was0 = __S.screen; if (__was0 === 'thread') { document.activeElement?.blur(); __key('r'); } return __until(() => __S.composer).then(() => { ${AWAY_0}; return new Promise((r) => setTimeout(r, 100)); }).then(() => { __B.list = __wd.list; __B.deleteDraft = __wd.del; __B.thread = __wd.thread; __B.search = __wd.search; if (__dl.includes(981)) throw new Error('Drafts 981 thrown away: ' + __dl); if (__was0 !== 'thread') throw new Error('opened as ' + __was0); document.activeElement?.blur(); __key('Escape'); __key('g'); __key('i'); })`,
+    '.row',
+    400,
+  ],
+  // a sender that is not one plain address (a space here, as a server can give it) gets no search: no list, no buttons,
+  // no palette row, and nothing asked of the index
+  [
+    'sender odd',
+    `${ONE_FROM('x is:important@evil.fi')}.then(() => { const asked = __asks.filter((q) => q !== 'zzodd'); if (asked.length || document.querySelector('.contact [data-open], .contact [data-q], .contact .none')) throw new Error('asked ' + asked + ', pane: ' + document.querySelector('.contact').innerHTML.slice(0, 300)); ${CMD_ROWS('Mail From Sender')}; }).then((t) => { __B.search = __srch; __key('Escape'); if (t.some((x) => x.startsWith('Mail From Sender'))) throw new Error('palette: ' + t); })`,
     '.row',
     400,
   ],

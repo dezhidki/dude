@@ -13,7 +13,7 @@ import { ic } from './icons.tsx';
 import { invOf } from './invites.ts';
 import { TIPS } from './list.tsx';
 import { SettingsPane } from './settings.tsx';
-import { FREEMAIL, openThread } from './thread.ts';
+import { FREEMAIL, openThread, plainAddr } from './thread.ts';
 import { CalSide, DayPane } from './week.tsx';
 
 /** what → reaches in the side pane: the day's events (not an invitation's own block: its box answers it), or the
@@ -21,10 +21,12 @@ import { CalSide, DayPane } from './week.tsx';
 export const PANE = '.pane [data-ev]:not([data-ev="inv"]), .contact [data-open], .contact [data-q]';
 export const paneItems = () => [...root.querySelectorAll<HTMLElement>(PANE)];
 
-/** the sender's domain the pane offers to search: none for free mail, where millions send from, nor your own */
+/** the sender's domain the pane offers to search: none for an address that isn't plain, for free mail, where millions
+ * send from, nor for your own */
 export function searchDomain(address: string | undefined) {
-  const d = (address || '').toLowerCase().split('@')[1] || '';
-  return FREEMAIL.test(d) || d === meAddr().split('@')[1] ? '' : d;
+  const a = (address || '').toLowerCase(),
+    d = a.slice(a.indexOf('@') + 1);
+  return !plainAddr(a) || FREEMAIL.test(d) || d === meAddr().split('@')[1] ? '' : d;
 }
 
 export function Pane() {
@@ -93,6 +95,7 @@ export function Pane() {
 function Contact() {
   const t = () => (S.screen === 'thread' ? S.open : current());
   const addr = createMemo(() => (t()?.from.address || '').toLowerCase());
+  const plain = () => plainAddr(addr()); // anything else gets no search: it could read as other search words
   const domain = () => searchDomain(addr());
   // The sender's newest mail in any folder: one search per sender while the pane is up, never one per redraw. Only
   // the local index is asked (the demo is all local): the server's search would queue the mail you open behind it.
@@ -107,7 +110,7 @@ function Contact() {
     }
   });
   createEffect(
-    () => (canAsk() && addr() ? key() : ''),
+    () => (canAsk() && plain() ? key() : ''),
     (k) => {
       if (!k || asked.has(k)) {
         return;
@@ -119,6 +122,9 @@ function Contact() {
     },
   );
   const rows = () => {
+    if (!plain()) {
+      return [];
+    }
     const o = t();
     return (found().get(key()) ?? S.threads)
       .filter((x) => (x.from.address || '').toLowerCase() === addr() && !(o && keyOf(x) === keyOf(o)))
@@ -150,7 +156,7 @@ function Contact() {
                 )}
               </For>
               {found().has(key()) && !rows().length ? <div class="none">no other mail from them.</div> : null}
-              {addr() ? (
+              {plain() ? (
                 <button
                   class="find"
                   data-q="from"
