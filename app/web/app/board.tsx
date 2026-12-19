@@ -37,6 +37,7 @@ const Ring = (props: { on: boolean; title: string; onClick: () => void; tab?: bo
     class={['tb-ring', { on: props.on }]}
     tabindex={props.tab ? undefined : '-1'}
     title={props.title}
+    aria-label={props.title}
     aria-pressed={props.on ? 'true' : 'false'}
     onClick={on((e: MouseEvent) => {
       e.stopPropagation();
@@ -223,12 +224,12 @@ function Day(props: { k: string | null; today: string; todos: Todo[] }) {
         {adding() ? (
           <>
             <input class="tb-addin" data-todo="quick" placeholder="todo? hit Enter." aria-label="New todo" />
-            <div class="tb-hint">shift+enter: open it</div>
+            <div class="tb-hint">{`${chord(['Shift', 'Enter'])}: open it.`}</div>
           </>
         ) : (
           <button
             class="tb-add"
-            title="New Todo"
+            title={tip('create-todo')}
             onClick={on(() => {
               S.boardAdd = { day: props.k, text: '' };
               S.boardDay = props.k;
@@ -256,8 +257,8 @@ export function Board() {
   const title = () => {
     const a = new Date(weekStartOf(S.calDay)),
       b = new Date(addDays(a.getTime(), 6));
-    const md = (d: Date) => `${d.toLocaleDateString([], { month: 'short' })} ${d.getDate()}`;
-    return `${md(a)} – ${a.getMonth() === b.getMonth() ? b.getDate() : md(b)}`;
+    const dm = (d: Date) => `${d.getDate()} ${d.toLocaleDateString([], { month: 'short' })}`;
+    return `${a.getMonth() === b.getMonth() ? a.getDate() : dm(a)} – ${dm(b)}`; // 13 – 19 Dec, 29 Dec – 4 Jan
   };
   const used = () => labels().filter((l) => all().some((t) => t.labels.includes(l.id)));
   return (

@@ -5,7 +5,7 @@ import type { JSX } from '@solidjs/web';
 import { createMemo, For } from 'solid-js';
 import type { Answer, Invite as Inv, Person } from '../api.ts';
 import { dayWord } from '../todos.ts';
-import { answerInvite, meetingOf, rsvpOf, showTime } from './calendar.ts';
+import { showTime } from './calendar.ts';
 import { tip } from './commands.ts';
 import { meAddr, resumeDraft, startCompose } from './compose.ts';
 import { Composer } from './composer.tsx';
@@ -21,13 +21,14 @@ import {
   nameOf,
   now,
   on,
-  openFile,
   plus,
   S,
   spanText,
 } from './core.ts';
 import { press } from './events.ts';
 import { ic } from './icons.tsx';
+import { answerInvite, meetingOf, rsvpOf } from './invites.ts';
+import { openFile } from './layer.tsx';
 import { alwaysFrom, alwaysImages, imagesOff, imagesOn, showImages, toggleMsg } from './thread.ts';
 import { goBoard, openTodo, todosOf } from './todo.ts';
 
@@ -212,7 +213,7 @@ function OpenMsg(props: { i: number; focus: boolean }) {
       <div class="msg-h" onDblClick={on(() => toggleMsg(props.i))}>
         <span class="nm" title={m().from?.address}>
           <span class="who">{isMe(m().from) ? 'Me' : nameOf(m().from)}</span>
-          {/* the real address beside the name, whole: a name can say anything (AM1). Not twice: a name that is it */}
+          {/* the real address beside the name, whole: a name can say anything. Not twice: a name that is it */}
           {addrToo() ? <span class="addr">{m().from?.address}</span> : null}
           {to() ? <span class="tolist">{`to ${to()}`}</span> : null}
         </span>
@@ -437,7 +438,11 @@ const DESIGNED =
 function frame(f: HTMLIFrameElement) {
   const grow = () => {
     try {
-      f.style.height = `${(f.contentDocument as Document).body.scrollHeight}px`;
+      // a line wider than the frame scrolls sideways: room for that scrollbar under the mail, not over its last line
+      const d = f.contentDocument as Document,
+        de = d.documentElement,
+        bar = de.scrollWidth > de.clientWidth ? (f.contentWindow as Window).innerHeight - de.clientHeight : 0;
+      f.style.height = `${d.body.scrollHeight + bar}px`;
     } catch {}
   };
   let width = 0;
@@ -492,5 +497,5 @@ function srcdoc(m: Mail1, i: number) {
   // No frame either: a srcdoc frame is not fetched, so CSP lets it in, and its <link> is written &lt;link.
   return `<!doctype html><html><head><meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src data:${imagesOn(m) ? ' https:' : ''}; style-src 'unsafe-inline'"><meta charset="utf-8"><base target="_blank"><style>
         html{color-scheme:${dark && !paper ? 'dark' : 'light'}}html,body{background:${bg}!important;color:${fg}!important}body{margin:0;padding:${paper ? '16px' : '2px'};font:16px/24px -apple-system,"Segoe UI",sans-serif;overflow-wrap:anywhere}
-        img{max-width:100%;height:auto}table{max-width:100%}a{color:${paper || !dark ? '#1a5fa8' : '#7cc0ff'}}${themed}${fold}</style></head><body>${(m.html as string).replace(/<(link|iframe|frame|object|embed)\b/gi, '<x-$1')}</body></html>`;
+        img{max-width:100%;height:auto}table{max-width:100%}pre{white-space:pre-wrap}a{color:${paper || !dark ? '#1a5fa8' : '#7cc0ff'}}${themed}${fold}</style></head><body>${(m.html as string).replace(/<(link|iframe|frame|object|embed)\b/gi, '<x-$1')}</body></html>`;
 }

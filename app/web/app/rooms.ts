@@ -24,7 +24,7 @@ export function forgetRooms() {
 }
 
 /** rooms booked from here, newest first, per account: an empty where offers them */
-export const recentRooms = () => LS.get<Person[]>(`rooms:${meAddr()}`, []);
+const recentRooms = () => LS.get<Person[]>(`rooms:${meAddr()}`, []);
 
 export function rememberRoom(r: Person) {
   const a = r.address.toLowerCase();
@@ -32,7 +32,7 @@ export function rememberRoom(r: Person) {
 }
 
 /** An event's where: the organisation's rooms its text names (empty: the rooms booked before), free first, busy last. */
-export function roomSuggest(el: HTMLInputElement) {
+function roomSuggest(el: HTMLInputElement) {
   const f = S.eventForm,
     q = el.value.trim();
   if (f !== lastForm) {

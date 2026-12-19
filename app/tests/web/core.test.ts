@@ -10,8 +10,8 @@ Object.assign(globalThis, {
 fakeModules({
   '../demo.ts': 'export const DemoBackend = {};',
 });
-const { addrList, chord, firstOf, listDate, MOD } = await import('../../web/app/core.ts');
-const { isAddr, splitList, toPeople } = await import('../../web/reply.ts');
+const { chord, firstOf, groupOf, listDate, MOD } = await import('../../web/app/core.ts');
+const { addrList, isAddr, splitList, toPeople } = await import('../../web/reply.ts');
 
 // a sender's first name, as the board, the palette and {first_name} show it
 for (const [name, address, first] of [
@@ -26,6 +26,11 @@ for (const [name, address, first] of [
 
 const y = new Date().getFullYear();
 assert.strictEqual(listDate(new Date(y - 1, 10, 5, 12).getTime()), `5 Nov ${y - 1}`);
+
+// a list group's day is day first, as the rows' dates are, with no ordinal: 13 December, not December 13th
+const two = new Date();
+two.setDate(two.getDate() - 2);
+assert.strictEqual(groupOf(two.getTime()), `${two.getDate()} ${two.toLocaleDateString('en-US', { month: 'long' })}`);
 
 // Every row in the list asks for its date on each change (each j/k): a month name must not cost a new
 // formatter per call (about 35 µs; 150 rows were 17 ms per key).

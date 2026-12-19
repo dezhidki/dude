@@ -92,7 +92,7 @@ function point(text: string, base: Date): Point | null {
   };
   let m =
     take(/ (\d{1,2})(?:[:.]([0-5]\d))? ?(am|pm) /) ||
-    take(/ (\d{1,2}):(\d{2}) /) || // as before: "24:00" is still midnight
+    take(/ (\d{1,2}):(\d{2}) /) || // any h:mm: "24:00" is midnight, unlike "24.00" below
     take(/ ([01]?\d|2[0-3])\.([0-5]\d) /); // "14.30", only a real time: not "24.12" or "9.75"
   if (m) {
     p.hour = (+m[1] % (m[3] ? 12 : 24)) + (m[3] === 'pm' ? 12 : 0);

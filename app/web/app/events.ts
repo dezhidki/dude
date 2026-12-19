@@ -31,7 +31,6 @@ import {
   saveEvent,
   setShowAs,
   showChoices,
-  takesMail,
   weekMove,
 } from './calendar.ts';
 import { type CommandId, command } from './commands.ts';
@@ -42,6 +41,7 @@ import {
   focusNow,
   leaveCompose,
   meAddr,
+  newMail,
   openWhen,
   resumeDraft,
   scheduleDraftSave,
@@ -49,6 +49,7 @@ import {
   showCc,
   startCompose,
   toggleRta,
+  writeAgain,
 } from './compose.ts';
 import {
   B,
@@ -61,7 +62,6 @@ import {
   LS,
   M,
   MOD,
-  openFile,
   root,
   S,
   setBackend,
@@ -70,7 +70,7 @@ import {
 import { current, load, readIndex } from './data.ts';
 import { goto, openFolderPick } from './folders.ts';
 import { lockKey } from './keys.tsx';
-import { closeLayer, openCmd, palettePick, paletteRows, renderLayer, runCmd } from './layer.tsx';
+import { closeLayer, openCmd, openFile, palettePick, paletteRows, runCmd } from './layer.tsx';
 import { closeMenu, menuItems, openMenu, runMenu } from './menu.tsx';
 import {
   askTitle,
@@ -159,7 +159,7 @@ export const press = (name: CommandId | keyof typeof ACTIONS, row?: () => number
   });
 };
 
-export const ACTIONS = {
+const ACTIONS = {
   start: () => {
     S.more = true;
     onSettled(() => {
@@ -259,7 +259,7 @@ function onInput(e: Event) {
       }
       LS.set(`myname:${meAddr()}`, el.value.trim());
     } else {
-      setSetting(el.dataset.set as keyof Prefs, el.value as never); // ponytail: a typed field's text, as before
+      setSetting(el.dataset.set as keyof Prefs, el.value as never); // ponytail: a typed field's text as it is, unchecked; parse it here if a typed setting is ever a number
     }
   }
   if (el.dataset.c && S.composer) {
@@ -290,7 +290,6 @@ function onInput(e: Event) {
   } else if (el.dataset.a === 'cq' && S.overlay?.kind === 'cmd') {
     S.overlay.q = el.value;
     S.overlay.i = 0;
-    renderLayer();
   } else if (el.dataset.a === 'sq' && S.search) {
     S.search.q = el.value;
   } else if (el.dataset.a === 'email') {
@@ -490,11 +489,9 @@ function layerKey({ e, k }: Key): boolean {
     if (k === 'ArrowDown' || (k === 'Tab' && !e.shiftKey)) {
       e.preventDefault();
       o.i = (at + 1) % Math.max(1, items.length);
-      renderLayer();
     } else if (k === 'ArrowUp' || (k === 'Tab' && e.shiftKey)) {
       e.preventDefault();
       o.i = (at - 1 + items.length) % Math.max(1, items.length);
-      renderLayer();
     } else if (k === 'Enter') {
       e.preventDefault();
       runCmd(items[at]);
@@ -671,7 +668,7 @@ function eventFormKey({ e, k, mod, tgt }: Key): boolean {
     if (f.kind !== 'theirs') {
       void saveEvent();
     }
-  } else if (mod && e.shiftKey && k.toLowerCase() === 'm' && takesMail(f)) {
+  } else if (mod && e.shiftKey && k.toLowerCase() === 'm' && f) {
     e.preventDefault();
     openCmd('attach'); // a series' date's mail is not the series', nor a repeating new event's
   } else if (k === 'Escape') {
@@ -713,8 +710,28 @@ const COMPOSER_CHORDS: Record<string, () => void> = {
   d: discardComposer,
 };
 
+// Esc in a field leaves it, the mail open: the screen's keys work, as after a click outside. With no field focused,
+// Enter writes again and Esc does what it did in the field (the composer's hint says so)
 function composerKey({ e, k, mod, tgt }: Key): boolean {
   const c = S.composer;
+  if (c && tgt === document.body && (S.screen === 'thread' || S.screen === 'compose')) {
+    if (k === 'Enter' && !mod) {
+      e.preventDefault();
+      writeAgain();
+      return true;
+    }
+    if (k === 'Escape' && S.screen === 'thread' && !c.text.trim() && !c.asIs) {
+      e.preventDefault();
+      discardComposer(); // an empty reply goes; a copy opened from Drafts and left as it was stays there
+      return true;
+    }
+    if (['0', '-', '=', '+'].includes(k)) {
+      return false; // the day beside the mail opens and moves, on the compose page too
+    }
+    if (k === 'C' && !mod) {
+      return false; // Shift C: a blank new mail, this one kept, as everywhere (Ctrl Shift C stays the composer's cc)
+    }
+  }
   if (!c || !(typing(tgt) || S.screen === 'compose')) {
     return false;
   }
@@ -740,12 +757,11 @@ function composerKey({ e, k, mod, tgt }: Key): boolean {
     stepFocus(tgt, e.shiftKey ? -1 : 1);
   } else if (k === 'Escape') {
     e.preventDefault();
-    if (S.screen === 'compose') {
-      leaveCompose();
-    } else if (!c.text.trim() && !c.asIs) {
-      discardComposer(); // an empty reply being written goes; a copy opened from Drafts and left as it was stays there
+    if (typing(tgt)) {
+      M.left = tgt;
+      tgt.blur();
     } else {
-      tgt.blur?.();
+      leaveCompose(); // the compose page, no field focused
     }
   }
   return true;
@@ -838,6 +854,7 @@ const CALENDAR_KEYS: Record<string, KeyFn> = {
   3: goBoard,
   4: goNotes,
   c: () => startCompose('new'),
+  C: () => newMail(),
   '?': () => void command('keyboard-shortcuts').run(),
 };
 
@@ -935,6 +952,7 @@ const MAIL_KEYS: Record<string, KeyFn> = {
     }
   },
   c: () => startCompose('new'),
+  C: () => newMail(),
   d: () => todoFromMail(),
   '/': () => openSearch(),
   g: () => {

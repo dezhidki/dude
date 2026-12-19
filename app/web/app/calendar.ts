@@ -3,13 +3,12 @@
 // refreshed when older than 5 minutes; your local events show too.
 
 import { onSettled } from 'solid-js';
-import type { Answer, Backend, CalDetail, EventInput, Invite, Repeat, ShowAs } from '../api.ts';
+import type { Answer, CalDetail, EventInput, Repeat, ShowAs } from '../api.ts';
 import { calFail, errText, rsvpFail } from '../errors.ts';
-import { everyText, isEvery, occurrences, parseEvery, strayDate, whenText } from '../repeat.ts';
+import { everyText, isEvery, occurrences, parseEvery, type Series, strayDate, whenText } from '../repeat.ts';
 import { dropsRoom, sameRoom } from '../rooms.ts';
 import { type EventMails, type TodoMail, toSeries } from '../todos.ts';
 import { addDays, dayEnd, dayKey, dayStart, keyDay, parseWhen, snapDay } from '../when.ts';
-import { act } from './actions.ts';
 import { leaveCompose, meAddr, stashReply } from './compose.ts';
 import {
   awayFromMail,
@@ -18,6 +17,7 @@ import {
   type CalItem,
   type Conv,
   change,
+  clock,
   DAY,
   type EventForm,
   isGmail,
@@ -29,16 +29,15 @@ import {
   plus,
   root,
   S,
-  ticks,
   toast,
   told,
 } from './core.ts';
+import { forgetMeetings } from './invites.ts';
 import { rememberRoom } from './rooms.ts';
-import { SET } from './settings.tsx';
 import { leaveTodoMail } from './thread.ts';
 import { HPX, weekStartOf } from './week.tsx';
 
-async function calStatus() {
+export async function calStatus() {
   if (!S.cal.status) {
     let st: { connected: boolean; canConnect: boolean };
     try {
@@ -109,6 +108,7 @@ async function ensureCalRange(from: number, n: number, force?: boolean) {
         });
       });
       // mail kept on one date of a series, as before 2026-12-16, goes onto the series: once, as each date loads
+      // ponytail: delete after 0.5.17 has started once (toSeries)
       const had = LS.get<EventMails>('eventMails', {}),
         mails = toSeries(had, list);
       if (mails !== had) {
@@ -136,9 +136,13 @@ async function ensureCalRange(from: number, n: number, force?: boolean) {
 }
 
 export async function connectCalendar() {
+  const connect = B.calConnect;
+  if (!connect) {
+    return; // only the desktop shows the button
+  }
   toast('sign-in window…');
   try {
-    await (B.calConnect as NonNullable<Backend['calConnect']>)(); // only the desktop shows the button
+    await connect();
     change(() => {
       S.cal.status = { connected: true, canConnect: true };
       S.cal.days = new Map();
@@ -224,6 +228,32 @@ export function eventTimes(f: EventForm): Times {
 /** a rule with neither until nor a count */
 export const noEnd = (r?: Repeat) => !!r && r.until == null && r.count == null;
 
+/** why an event can't be saved, or '': it needs a name, and a room books no series with no end. The form's toast and
+ * a plan step's error */
+export const eventRefusal = (title: string, repeat?: Repeat, room?: boolean) =>
+  !title.trim()
+    ? 'event need name.'
+    : room && noEnd(repeat)
+      ? 'room no book a series with no end. give until or times.'
+      : '';
+
+/** why a rule can't be made a series, or '': Outlook and Google keep only until, so a count beside it would be lost,
+ * and a series is made only in the linked calendar. The form's line under when and a plan step's error */
+export const ruleRefusal = (r?: Repeat) =>
+  r?.until != null && r.count != null
+    ? 'until or times. not both.'
+    : S.cal.status?.connected === true
+      ? ''
+      : 'repeat need calendar connected.';
+
+/** a series' skip or move date that isn't one of its dates: refused before anything goes out, so no series, no invites */
+function refuseStray(s: Series) {
+  const t = strayDate(s);
+  if (t !== null) {
+    throw new Error(`series has no ${dayKey(t)}.`);
+  }
+}
+
 /** Outlook (Exchange) puts a month without the series' day on its last day; Google skips it (occurrences' lastDay) */
 export const lastDay = () => S.account?.provider === 'microsoft';
 
@@ -260,26 +290,16 @@ export function seriesRefusal(f: EventForm): string {
   if (!t.ok) {
     return 'every? “every tue 13.30 until feb 2”';
   }
-  if (t.repeat?.until != null && t.repeat.count != null) {
-    return 'until or times. not both.'; // Outlook and Google keep only until, so the count would be lost
-  }
-  return S.cal.status?.connected === true ? '' : 'repeat need calendar connected.';
+  return ruleRefusal(t.repeat);
 }
 
 /** makes a series in the linked calendar, then its skipped and moved dates */
 async function createSeries(ev: EventInput & { repeat: Repeat }): Promise<{ id: string; series?: string }> {
-  const stray = strayDate({ ...ev, allDay: !!ev.allDay });
-  if (stray != null) {
-    throw new Error(`series has no ${dayKey(stray)}.`); // before anything is made: no series, no invites
-  }
+  refuseStray({ ...ev, allDay: !!ev.allDay });
   return B.calCreate(ev);
 }
 
 const sent = (n: number) => (n ? ` ${n} invite${n > 1 ? 's' : ''} sent.` : '');
-
-/** an open event can take mail: one there (a series' date, or Edit Series, takes the series'), or a new one, held till
- * it is saved (a new series' then goes on every date) */
-export const takesMail = (f?: EventForm | null) => !!f;
 
 export function closeEvent() {
   S.eventForm = null;
@@ -307,9 +327,10 @@ export async function saveEvent() {
   if (!f) {
     return;
   }
-  const tm = eventTimes(f);
-  if (!f.title.trim()) {
-    toast('event need name.');
+  const tm = eventTimes(f),
+    unnamed = eventRefusal(f.title);
+  if (unnamed) {
+    toast(unnamed);
     root.querySelector<HTMLInputElement>('[data-e="title"]')?.focus();
     return;
   }
@@ -319,7 +340,7 @@ export async function saveEvent() {
     return;
   }
   if (!tm.ok) {
-    toast('time? like “fri 2 pm 1 h” or “dec 9 - 11”');
+    toast(`time? like “fri ${clock(14)} 1 h” or “dec 9 - 11”`);
     return;
   }
   const ev: EventInput & { id: string } = {
@@ -333,9 +354,10 @@ export async function saveEvent() {
     notes: f.notes,
     guests: guestsOf(f.guests),
   };
-  const roomChanged = !sameRoom(f.room, f.roomWas);
-  if (noEnd(tm.repeat) && f.room && (roomChanged || (f.roomWas && whenChanged(f)))) {
-    toast('room no book a series with no end. give until or times.'); // a new series or Edit Series: the form stays
+  const roomChanged = !sameRoom(f.room, f.roomWas),
+    roomNo = eventRefusal(f.title, tm.repeat, !!f.room && (roomChanged || (!!f.roomWas && whenChanged(f))));
+  if (roomNo) {
+    toast(roomNo); // a new series or Edit Series: the form stays
     return;
   }
   if (f.room) {
@@ -481,6 +503,9 @@ export async function changeEvent(
     toast('event changed.');
     return;
   }
+  if (whole && upd.repeat && upd.start !== undefined && upd.end !== undefined) {
+    refuseStray({ start: upd.start, end: upd.end, allDay: !!upd.allDay, repeat: upd.repeat }); // as a new series
+  }
   const key = whole ? (x.series as string) : x.id,
     { id: _id, attendees: _att, room: _room, repeat: _rep, ...shown } = upd, // what the week and the form show of it
     { start: _s, end: _e, allDay: _a, ...same } = shown, // what every date of a series shows the same
@@ -530,8 +555,8 @@ export function setShowAs(x: ShowAs) {
 /** someone else's meeting: you answer it, not change it */
 export const theirs = (x: CalItem) => !!(x.server && x.isMeeting && !x.isOrganizer);
 
-/** the form for an event as the loaded list has it: what openEvent opens, and a plan step's change or delete */
-export function formFor(x: CalItem): EventForm {
+/** the form for an event as the loaded list has it: what openEvent opens */
+function formFor(x: CalItem): EventForm {
   return {
     kind: theirs(x) ? 'theirs' : x.server ? 'server' : 'local',
     id: x.id,
@@ -690,10 +715,8 @@ export async function removeEvent(x: { id: string; server?: boolean; series?: st
   }
 }
 
-export const deleteEventSeries = () => deleteEvent(true);
-
 /** the calendar asked again: every day shown is dropped and loads anew */
-function reloadCal() {
+export function reloadCal() {
   calGen++;
   change(() => {
     S.cal.days = new Map();
@@ -702,7 +725,7 @@ function reloadCal() {
   void ensureCalDay(true);
 }
 
-const SAID: Record<Answer, string> = { yes: 'going.', maybe: 'maybe.', no: 'not going.' };
+export const SAID: Record<Answer, string> = { yes: 'going.', maybe: 'maybe.', no: 'not going.' };
 
 /** the open meeting of someone else's answered */
 export function answerEvent(ans: Answer) {
@@ -724,11 +747,7 @@ export function answerEvent(ans: Answer) {
 export async function rsvpEvent(x: { id: string; title: string }, ans: Answer) {
   toast('telling…');
   try {
-    await B.rsvp(
-      S.account && S.account.provider === 'google' ? { gid: x.id, title: x.title } : { ews: x.id, title: x.title },
-      ans,
-      S.account?.name || '',
-    );
+    await B.rsvp(isGmail() ? { gid: x.id, title: x.title } : { ews: x.id, title: x.title }, ans, S.account?.name || '');
     toast(`${SAID[ans]} organizer told.`);
     reloadCal();
   } catch (e) {
@@ -804,210 +823,11 @@ export function setCalOpt(k: keyof typeof CAL_OPTS, v: boolean) {
   S.mmMonth = null;
 }
 
-// Pressing on an empty spot of a day makes an event there; dragging sets how long (15-minute steps).
-export function startDrag(e: MouseEvent, day: number) {
-  if (e.button !== 0 || (e.target as Element).closest('.cal-ev')) {
-    return;
-  }
-  const col = e.currentTarget as HTMLElement;
-  e.preventDefault();
-  const at = (y: number) => {
-    const r = col.getBoundingClientRect(),
-      m = Math.max(0, Math.min(24 * 60, Math.floor(((y - r.top) / HPX) * 4) * 15)),
-      d = new Date(day);
-    d.setMinutes(m);
-    return d.getTime();
-  };
-  const a = at(e.clientY);
-  let b = a + 30 * 60e3,
-    moved = false;
-  // the block being drawn: week.jsx shows S.drag in its day
-  const draw = () =>
-    change(() => {
-      S.drag = { day, start: Math.min(a, b), end: Math.max(b, a + 15 * 60e3) };
-    });
-  draw();
-  const move = (ev: MouseEvent) => {
-    if (Math.abs(ev.clientY - e.clientY) > 4) {
-      moved = true;
-    }
-    if (moved) {
-      b = at(ev.clientY + HPX / 8);
-      if (b <= a) {
-        b = a + 15 * 60e3;
-      }
-      draw();
-    }
-  };
-  const up = () => {
-    document.removeEventListener('mousemove', move);
-    document.removeEventListener('mouseup', up);
-    change(() => {
-      S.drag = null;
-      eventDialog({ start: a, end: moved ? Math.max(b, a + 15 * 60e3) : a + 30 * 60e3 });
-    });
-  };
-  document.addEventListener('mousemove', move);
-  document.addEventListener('mouseup', up);
-}
-
-// ---------- invitations ----------
-const ANS: Record<string, Answer> = { ACCEPTED: 'yes', TENTATIVE: 'maybe', DECLINED: 'no' };
-
-export function invIdx() {
-  if (S.screen !== 'thread') {
-    return -1;
-  }
-  for (let i = S.msgs.length - 1; i >= 0; i--) {
-    const v = S.msgs[i]?.invite;
-    if (v && !v.cancelled && !v.pending) {
-      return i;
-    }
-  }
-  return -1;
-}
-
-export const invOf = () => {
-  const i = invIdx();
-  return i < 0 ? null : (S.msgs[i]?.invite ?? null);
-};
-
-export function rsvpOf(v: Invite): Answer | '' {
-  const said = LS.get<Record<string, Answer>>('rsvp', {})[(v.uid || v.ews) as string]; // as before: no id at all reads key "undefined"
-  if (said) {
-    return said;
-  }
-  const mine = (v.attendees || []).find((a) => String(a.email).toLowerCase() === meAddr());
-  return ANS[v.my ?? ''] || (mine ? ANS[mine.status] || '' : '');
-}
-
-const meetings = new Map<string, Invite | 'busy' | 'fail'>(); // Outlook item id -> invitation read from the calendar
-
 /** signed out: none of the account's calendar stays, nor a read of it still on its way (it never answers); inside change() */
 export function forgetCalendar() {
-  meetings.clear();
+  forgetMeetings();
   saving.clear();
   S.cal.days = new Map();
   S.cal.loading = new Set();
   S.cal.status = null;
-}
-
-export const meetingOf = (id: string | undefined) => {
-  ticks(); // filled in outside the store
-  return meetings.get(id as string);
-};
-
-async function fillMeeting(m: Mail1) {
-  const id = m.invite?.ews as string;
-  if (meetings.has(id)) {
-    const got = meetings.get(id);
-    if (got && typeof got === 'object') {
-      change(() => {
-        m.invite = got; // read already: no longer pending
-      });
-    }
-    return;
-  }
-  // the conversation may have been reloaded meanwhile: find its message by the invite's id
-  const redraw = () =>
-    change(() => {
-      for (const x of S.msgs) {
-        const got = meetings.get(id);
-        if (x.invite?.ews === id && got && typeof got === 'object') {
-          x.invite = got;
-        }
-      }
-    });
-  const st = await calStatus();
-  if (!st?.connected || !B.meeting) {
-    return redraw(); // shows "connect"
-  }
-  meetings.set(id, 'busy');
-  try {
-    const got = await B.meeting(id);
-    meetings.set(id, got || 'fail');
-  } catch {
-    meetings.set(id, 'fail');
-  }
-  redraw();
-}
-
-// An Outlook invite on screen (in an open message) is read from the calendar: asked after each change (settle).
-export function readInvites() {
-  if (S.screen !== 'thread') {
-    return;
-  }
-  const st = S.cal.status;
-  S.msgs.forEach((m, i) => {
-    if (m.draft || !S.expanded.has(i) || !m.invite?.pending) {
-      return;
-    }
-    if (!(st && !st.connected) && meetings.get(m.invite.ews as string) !== 'fail') {
-      void fillMeeting(m);
-    }
-  });
-}
-
-/** why an invitation can't be answered, or '' */
-export const inviteRefusal = (v: Invite) => (v.cancelled ? 'event cancelled. nothing to rsvp.' : '');
-
-export async function answerInvite(i: number, ans: Answer) {
-  // the button's message, or (if the conversation was reloaded meanwhile) the newest invitation in it
-  let m = S.msgs[i];
-  if (!m?.invite) {
-    i = invIdx();
-    m = S.msgs[i];
-  }
-  let v = m?.invite;
-  if (!v) {
-    told('no invite here.');
-  }
-  const no = inviteRefusal(v);
-  if (no) {
-    told(no);
-  }
-  if (v.pending) {
-    // an Outlook invite still being read: read it now
-    try {
-      const id = v.ews as string;
-      const got = await (B.meeting as NonNullable<Backend['meeting']>)(id);
-      if (got) {
-        meetings.set(id, got);
-        change(() => {
-          m.invite = got;
-        });
-        v = m.invite;
-      }
-    } catch (e) {
-      told(`invite no read: ${errText(e)}`, 8000);
-    }
-    if (!v || v.pending) {
-      told('invite no read. connect calendar first.', 8000);
-    }
-  }
-  const key = (v.uid || v.ews) as string;
-  const before = LS.get<Record<string, Answer>>('rsvp', {})[key];
-  const keep = (x: Answer | undefined) => {
-    const map = LS.get<Record<string, Answer>>('rsvp', {});
-    if (x) {
-      map[key] = x;
-    } else {
-      delete map[key];
-    }
-    LS.set('rsvp', map);
-  };
-  keep(ans); // the buttons follow what's kept
-
-  toast('telling…');
-  try {
-    const r = await B.rsvp(v, ans, S.account?.name || '');
-    toast(SAID[ans] + (r && r.via === 'calendar' ? ' calendar updated.' : ' organizer told.'));
-    if (SET().rsvpAndDone && S.open) {
-      void act('done', [S.open], true);
-    }
-    reloadCal();
-  } catch (e) {
-    keep(before);
-    told(rsvpFail(e), 8000);
-  }
 }

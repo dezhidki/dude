@@ -16,40 +16,36 @@ import {
   time,
   type ValueOf,
 } from '../../inputs.ts';
-import { occurrences, strayDate } from '../../repeat.ts';
+import { occurrences } from '../../repeat.ts';
 import { dayKey } from '../../when.ts';
 import {
   answerEvent,
-  answerInvite,
   calToday,
   changeEvent,
   connectCalendar,
   createEvent,
   dayMove,
   deleteEvent,
-  deleteEventSeries,
   ensureCalDay,
   eventDialog,
+  eventRefusal,
   findEvent,
   goCal,
   guestsOf,
-  invIdx,
-  inviteRefusal,
-  invOf,
   lastDay,
-  noEnd,
   openEvent,
   openSeries,
   removeEvent,
   rsvpEvent,
+  ruleRefusal,
   saveEvent,
   setCalOpt,
   showChoices,
-  takesMail,
   theirs,
   weekMove,
 } from '../calendar.ts';
 import { B, calOpt, change, LS, MOD, S, toast } from '../core.ts';
+import { answerInvite, invIdx, inviteRefusal, invOf } from '../invites.ts';
 import { openCmd } from '../layer.tsx';
 import { SET, setSetting } from '../settings.tsx';
 import { evOf, isEvDone, pickEvent, toggleEvDone, weekPick } from '../todo.ts';
@@ -97,9 +93,10 @@ function eventChanges(
   v: { title?: string; where?: string; notes?: string; guests?: string[]; showAs?: ShowAs },
   x: { title: string; where?: string; showAs?: ShowAs },
 ) {
-  const title = (v.title ?? x.title).trim();
-  if (!title) {
-    throw new Error('event need name.');
+  const title = (v.title ?? x.title).trim(),
+    no = eventRefusal(title);
+  if (no) {
+    throw new Error(no);
   }
   return {
     title,
@@ -115,10 +112,11 @@ function ruleOf(v: { repeat?: ValueOf<typeof REPEAT> }, s: Span): Repeat | undef
   if (v.repeat === undefined) {
     return undefined;
   }
-  if (S.cal.status?.connected !== true) {
-    throw new Error('repeat need calendar connected.');
+  const r = repeatOf(v.repeat, s),
+    no = ruleRefusal(r);
+  if (no) {
+    throw new Error(no);
   }
-  const r = repeatOf(v.repeat, s);
   if (!occurrences({ ...s, repeat: r }, 1, lastDay()).length) {
     throw new Error('repeat: no date fits.');
   }
@@ -163,7 +161,7 @@ export const CALENDAR = table([
     id: 'attach-mail-to-event',
     t: 'Attach Mail to Event',
     k: [MOD, 'Shift', 'M'],
-    when: () => takesMail(S.eventForm) && !S.todoForm,
+    when: () => !!S.eventForm && !S.todoForm, // an open event takes mail (a new one holds it till it is saved)
     run: () => openCmd('attach'),
   },
   {
@@ -280,12 +278,13 @@ export const CALENDAR = table([
       const upd = eventChanges(v, { ...s, title: s.title === '(no title)' ? '' : s.title }),
         span = v.repeat && spanOf(v, { start: s.start, end: s.end, allDay: s.allDay }),
         repeat = span && ruleOf(v, span);
-      if (noEnd(repeat) && d.attendees?.some((a) => a.room)) {
-        throw new Error('room no book a series with no end. give until or times.');
-      }
-      const stray = repeat && span ? strayDate({ ...span, repeat }) : null;
-      if (stray !== null) {
-        throw new Error(`series has no ${dayKey(stray)}.`); // before anything goes out, as a new series
+      const no = eventRefusal(
+        upd.title,
+        repeat,
+        d.attendees?.some((a) => a.room),
+      );
+      if (no) {
+        throw new Error(no);
       }
       // the guests' answers kept; with a rule, the time and rule go out, and the single-date changes are lost
       return change(() =>
@@ -300,7 +299,7 @@ export const CALENDAR = table([
     a: ['remove series', 'cancel series', 'recurring'],
     when: () => !!S.eventForm?.series && S.eventForm.kind !== 'theirs',
     inputs: schema({ target: ref('event', 'any date of the series') }, ['target']),
-    run: () => deleteEventSeries(),
+    run: () => deleteEvent(true),
     apply: (v) => removeEvent(seriesDate(v.target), true),
   }),
   // its key is a hint: Enter is the board's own (todo.ts)
@@ -330,6 +329,10 @@ export const CALENDAR = table([
     k: ['0'],
     a: ['calendar', 'agenda', 'open day', 'day view'],
     run: () => {
+      if (S.screen === 'board') {
+        S.boardSide = !S.boardSide; // the board's own pane, not the mail's day pane
+        return;
+      }
       S.pane = S.pane === 'calendar' ? 'contact' : 'calendar';
       LS.cache('pane', S.pane);
     },

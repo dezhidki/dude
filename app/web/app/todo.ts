@@ -142,7 +142,7 @@ export function quickAdd(day: string | null, title: string, open: boolean) {
 /** the day the form's "when" puts the todo on; an old todo keeps its day while "when" is as it was */
 export const formWhen = (f: TodoForm) => whenToDay(f.when, new Date(now()), f.orig);
 
-export function openForm(f: TodoForm) {
+function openForm(f: TodoForm) {
   if (S.eventForm) {
     closeEvent(); // one form in the pane at a time
   }
@@ -153,7 +153,7 @@ export function openForm(f: TodoForm) {
 }
 
 /** a todo as the pane's form shows it (a new one: no id); orig, its day, holds while "when" reads as that day */
-export function todoFormOf({
+function todoFormOf({
   done: _done,
   day,
   ...rest
@@ -206,14 +206,18 @@ export function closeTodo() {
   S.todoForm = null;
 }
 
+/** why a todo can't be saved, or '': the form's toast and a plan step's error */
+export const todoRefusal = (title: string) => (title.trim() ? '' : 'todo need name.');
+
 export function saveTodo() {
   const f = S.todoForm;
   if (!f) {
     return;
   }
   const w = formWhen(f);
-  if (!f.title.trim()) {
-    toast('todo need name.');
+  const unnamed = todoRefusal(f.title);
+  if (unnamed) {
+    toast(unnamed);
     root.querySelector<HTMLInputElement>('[data-todo="title"]')?.focus();
     return;
   }
@@ -266,7 +270,7 @@ export function putTodo(t: Todo): Todo {
 // ---------- todos and mail ----------
 
 /** D on a mail: a todo for today, named after it, with the mail on it */
-export function todoFromThread(t: Thread) {
+function todoFromThread(t: Thread) {
   newTodo(dayKey(now()), {
     title: todoTitle(t.subject),
     mails: [mailRef(snapshot(t), S.account?.email)],
@@ -344,7 +348,9 @@ function amend(m: TodoMail, to: Partial<TodoMail>) {
   LS.set('eventMails', Object.fromEntries(Object.keys(ev).map((k) => [k, (ev[k] as TodoMail[]).map(re)])));
 }
 
-/** todo and event mail kept before refs said whose (AK13) is this account's: once, at the first start signed in */
+/** todo and event mail kept before each kept mail said which account it is from is this account's: once, at the first
+ * start signed in */
+// ponytail: delete after 0.5.17 has started once
 export function stampRefs() {
   const a = S.account?.email;
   if (!a || LS.get('refsStamped', false)) {
@@ -608,6 +614,7 @@ export const BOARD_KEYS: Record<string, (e: KeyboardEvent) => unknown> = {
     S.boardAdd = null; // a quick add left open
   },
   '?': () => void command('keyboard-shortcuts').run(),
+  0: () => void command('toggle-calendar').run(),
   1: goMail,
   2: goCal,
   4: goNotes,

@@ -47,7 +47,7 @@ export const ORDER = `
   theme-carbon theme-light notifications-important notifications-all notifications-off
   refresh-calendar next-day previous-day keyboard-shortcuts sign-out leave-demo
   ${DYN}
-  edit-event send rsvp-event-yes rsvp-event-maybe rsvp-event-no load-images always-load-images-sender
+  new-mail edit-event send rsvp-event-yes rsvp-event-maybe rsvp-event-no load-images always-load-images-sender
   always-load-images-domain save-attachment change-text save-event edit-todo mark-event-done todo-from-event
   save-todo ai-test open-notes create-note open-note rename-note move-note trash-note search-notes create-folder
   pick-notes-folder`
@@ -90,6 +90,8 @@ export const KEYS = [
   { id: 'leave-quote', t: 'Leave Quoted Text', k: ['Shift', 'Tab'] },
   { id: 'next-field', t: 'Next Field', k: ['Ctrl', 'Tab'] }, // Ctrl on a Mac too: ⌘ Tab is the system's
   { id: 'previous-field', t: 'Previous Field', k: ['Ctrl', 'Shift', 'Tab'] },
+  { id: 'leave-field', t: 'Leave Field', k: ['Esc'] },
+  { id: 'back-to-writing', t: 'Back to Writing', k: ['Enter'] },
   { id: 'bold', t: 'Bold', k: [MOD, 'B'] },
   { id: 'italic', t: 'Italic', k: [MOD, 'I'] },
   { id: 'code', t: 'Code', k: [MOD, 'E'] },
@@ -132,7 +134,7 @@ export const KEYS = [
   { id: 'note-forward', t: 'Forward Through Links', k: ['Alt', '→'] },
   { id: 'tick-box', t: 'Tick or Untick', k: [MOD, 'Enter'] },
 ] as const satisfies readonly (Keyed & { id: string })[];
-export type KeyId = (typeof KEYS)[number]['id'];
+type KeyId = (typeof KEYS)[number]['id'];
 /** what the keys sheet and a tooltip show of a row */
 type Keyed = Pick<Row, 't' | 'k'>;
 
@@ -162,8 +164,9 @@ export const SHEET = (
     ],
     [
       'writing',
-      `reply-all reply forward compose send send-later discard-draft change-cc change-bcc replies-to-all attach-files
-      use-snippet quoted-text leave-quote next-field previous-field bold italic code indent outdent`,
+      `reply-all reply forward compose new-mail send send-later discard-draft change-cc change-bcc replies-to-all
+      attach-files use-snippet quoted-text leave-quote next-field previous-field leave-field back-to-writing bold italic
+      code indent outdent`,
     ],
     [
       'folders',

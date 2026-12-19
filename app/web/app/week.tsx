@@ -8,14 +8,12 @@ import { evCard, type TodoMail } from '../todos.ts';
 import { addDays, dayEnd, dayKey, dayStart } from '../when.ts';
 import {
   answerEvent,
+  eventDialog,
   events,
   eventTimes,
-  invOf,
   lastDay,
   openEvent,
   seriesRefusal,
-  startDrag,
-  takesMail,
   whenChanged,
 } from './calendar.ts';
 import { tip } from './commands.ts';
@@ -23,7 +21,9 @@ import { Sugg } from './composer.tsx';
 import {
   type CalItem,
   calOpt,
+  change,
   chord,
+  clock,
   DAY,
   type EventForm,
   firstOf,
@@ -38,6 +38,7 @@ import {
 } from './core.ts';
 import { press } from './events.ts';
 import { ic } from './icons.tsx';
+import { invOf } from './invites.ts';
 import { detachMail, eventMails, openEventMail } from './todo.ts';
 
 const ROOM_SAID: Record<string, string> = {
@@ -48,7 +49,7 @@ const ROOM_SAID: Record<string, string> = {
 
 export const HPX = 44; // one hour, in pixels
 
-const hourLabel = (h: number) => `${h % 12 || 12} ${h < 12 ? 'am' : 'pm'}`;
+const hourLabel = (h: number) => clock(h).replace(':00 ', ' '); // 14:00, or 2 pm
 
 const tzName = (t: number) =>
   new Intl.DateTimeFormat([], { timeZoneName: 'short' })
@@ -246,6 +247,53 @@ function CalNote(props: { days: number[]; wide?: boolean }) {
   );
 }
 
+// Pressing on an empty spot of a day makes an event there; dragging sets how long (15-minute steps).
+export function startDrag(e: MouseEvent, day: number) {
+  if (e.button !== 0 || (e.target as Element).closest('.cal-ev')) {
+    return;
+  }
+  const col = e.currentTarget as HTMLElement;
+  e.preventDefault();
+  const at = (y: number) => {
+    const r = col.getBoundingClientRect(),
+      m = Math.max(0, Math.min(24 * 60, Math.floor(((y - r.top) / HPX) * 4) * 15)),
+      d = new Date(day);
+    d.setMinutes(m);
+    return d.getTime();
+  };
+  const a = at(e.clientY);
+  let b = a + 30 * 60e3,
+    moved = false;
+  // the block being drawn: its day shows S.drag
+  const draw = () =>
+    change(() => {
+      S.drag = { day, start: Math.min(a, b), end: Math.max(b, a + 15 * 60e3) };
+    });
+  draw();
+  const move = (ev: MouseEvent) => {
+    if (Math.abs(ev.clientY - e.clientY) > 4) {
+      moved = true;
+    }
+    if (moved) {
+      b = at(ev.clientY + HPX / 8);
+      if (b <= a) {
+        b = a + 15 * 60e3;
+      }
+      draw();
+    }
+  };
+  const up = () => {
+    document.removeEventListener('mousemove', move);
+    document.removeEventListener('mouseup', up);
+    change(() => {
+      S.drag = null;
+      eventDialog({ start: a, end: moved ? Math.max(b, a + 15 * 60e3) : a + 30 * 60e3 });
+    });
+  };
+  document.addEventListener('mousemove', move);
+  document.addEventListener('mouseup', up);
+}
+
 // the calendar's scroll is kept, so the hours you were at stay when it redraws (render.tsx sets it)
 const keepScroll = (e: Event & { currentTarget: HTMLElement }) => {
   M.calScroll = M.calKept = e.currentTarget.scrollTop;
@@ -348,7 +396,12 @@ export function CalSide() {
           <EvBtns />
         </aside>
       ) : (
-        <aside class={['pane cal-pane cal-side', { 'board-side': S.screen === 'board' }]}>
+        <aside
+          class={[
+            'pane cal-pane cal-side',
+            { 'board-side': S.screen === 'board', asked: S.screen === 'board' && S.boardSide },
+          ]}
+        >
           <div class="mm">
             <div class="mm-h">
               <b>{m0().toLocaleDateString([], { month: 'long', year: 'numeric' })}</b>
@@ -431,16 +484,17 @@ export function DayPane() {
   return (
     <aside class={['pane cal-pane', { 'with-form': !!S.eventForm }]}>
       {S.eventForm ? <EvForm /> : null}
+      {/* the arrows before the date, as on the week and the board: they stay put as its length changes */}
       <div class="cal-h">
-        <span class="d">
-          {new Date(t()).toLocaleDateString([], { weekday: 'short', month: 'short', day: 'numeric' })}
-        </span>
         <button class="ibtn" data-a="day-prev" onClick={press('previous-day')} title={tip('previous-day')}>
           <ic.left />
         </button>
         <button class="ibtn" data-a="day-next" onClick={press('next-day')} title={tip('next-day')}>
           <ic.right />
         </button>
+        <span class="d">
+          {new Date(t()).toLocaleDateString([], { weekday: 'short', month: 'short', day: 'numeric' })}
+        </span>
         <span class="grow" />
         {t() !== dayStart(now()) ? (
           <button class="cal-btn" data-a="day-today" onClick={press('day-today')} title="Back to Today">
@@ -500,7 +554,7 @@ function evParsed(f: EventForm) {
 
 function timeLine(f: EventForm) {
   const ft = eventTimes(f);
-  return ft.ok ? spanText(ft) : 'time? “fri 2 pm 1 h” or “dec 9 - 11”';
+  return ft.ok ? spanText(ft) : `time? “fri ${clock(14)} 1 h” or “dec 9 - 11”`;
 }
 
 // a form's mail row (the todo's and the event's): the mails, ✕ on each, and the attach button. A mail's click opens
@@ -548,10 +602,11 @@ export function MailRow(props: {
   );
 }
 
-// the mail on an open event, kept in dude (a new event holds it until it is saved): see takesMail
+// the mail on an open event, kept in dude: one there (a series' date, or Edit Series, takes the series'), or a new one,
+// held till it is saved (a new series' then goes on every date)
 const EvMail = () => (
   <>
-    {takesMail(S.eventForm) ? (
+    {S.eventForm ? (
       <MailRow
         attach="attach-mail-to-event"
         mails={S.eventForm?.id ? eventMails(S.eventForm) : (S.eventForm?.mails ?? [])}
@@ -641,6 +696,7 @@ function EvForm() {
             </span>
             <input
               data-e="guests"
+              aria-label="Guests"
               role="combobox"
               aria-autocomplete="list"
               aria-controls="sugg-guests"
@@ -657,8 +713,9 @@ function EvForm() {
             </span>
             <input
               data-e="when"
+              aria-label="When"
               value={f().when ?? ''}
-              placeholder={f().start ? 'change time: fri 3 pm 1 h' : 'tomorrow 2 pm 30 min'}
+              placeholder={f().start ? `change time: fri ${clock(15)} 1 h` : `tomorrow ${clock(14)} 30 min`}
             />
           </label>
           <div class="evparsed">{evParsed(f() as EventForm)}</div>
@@ -668,6 +725,7 @@ function EvForm() {
             </span>
             <input
               data-e="where"
+              aria-label="Where"
               role="combobox"
               aria-autocomplete="list"
               aria-controls="sugg-where"
@@ -705,7 +763,7 @@ function EvForm() {
             <span>
               <ic.lines />
             </span>
-            <input data-e="notes" value={f().notes ?? ''} placeholder="notes" />
+            <input data-e="notes" value={f().notes ?? ''} placeholder="notes" aria-label="Notes" />
           </label>
         </div>
       )}

@@ -177,7 +177,8 @@ export function mailRef(t: Thread, acct?: string): TodoMail {
 export const sameAcct = (a: string | undefined, b: string | undefined) =>
   !a || !b || a.toLowerCase() === b.toLowerCase();
 
-/** mail kept before refs said whose (AK13) as this account's: dude has one at a time. The same list when none is */
+/** mail kept before each kept mail said which account it is from, as this account's: dude has one at a time. The same list when none is */
+// ponytail: delete after 0.5.17 has started once (stampRefs)
 export const withAcct = (l: TodoMail[], acct: string) =>
   l.some((m) => !m.acct) ? l.map((m) => (m.acct ? m : { ...m, acct })) : l;
 
@@ -201,6 +202,7 @@ export function withEventMail(all: EventMails, id: string, m: TodoMail): EventMa
 /** mail kept on one date of a series (as dude kept it before 2026-12-16) moved onto the series, each mail once: the
  * dates' own ids, and a Google date's of an older time (<series>_<start>, its id before a move; not <series>_R<time>,
  * a series split off it). The same object when none moved */
+// ponytail: delete after 0.5.17 has started once
 export function toSeries(all: EventMails, dates: { id: string; series?: string }[]): EventMails {
   let out = all;
   for (const { id, series: s } of dates.filter((d) => d.series)) {

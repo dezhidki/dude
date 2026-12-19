@@ -23,7 +23,7 @@ interface Token {
 }
 
 /** a signed-in mailbox (or its calendar): who, which service, and the tokens */
-export interface Login<P extends string = string> extends Token {
+interface Login<P extends string = string> extends Token {
   email: string;
   provider: P;
 }

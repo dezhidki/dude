@@ -2,26 +2,14 @@
 // The list's and an open conversation's commands.
 
 import { bool, type Props, ref, schema, str, time } from '../../inputs.ts';
+import { addrList } from '../../reply.ts';
 import { act, openSearch, pick, selectAll, switchSplit, targets, toggle, toggleDone } from '../actions.ts';
 import { goMail } from '../calendar.ts';
 import { composeNew, meAddr, openWhen, remind } from '../compose.ts';
-import {
-  addrList,
-  FOLDERS,
-  fullDate,
-  isGmail,
-  keyOf,
-  LS,
-  type MailFolder,
-  MOD,
-  now,
-  openFile,
-  S,
-  toast,
-} from '../core.ts';
+import { FOLDERS, fullDate, isGmail, keyOf, LS, type MailFolder, MOD, now, S, toast } from '../core.ts';
 import { current, load, snoozes, unRemind, visible } from '../data.ts';
 import { boxOf, fileTo, goto, openFolderPick } from '../folders.ts';
-import { openCmd } from '../layer.tsx';
+import { openCmd, openFile } from '../layer.tsx';
 import { openMenu } from '../menu.tsx';
 import { paneItems } from '../pane.tsx';
 import { alwaysFrom, alwaysImages, expandAll, focusedMsg, imagesOff, showImages, toggleMsg } from '../thread.ts';

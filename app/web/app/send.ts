@@ -4,10 +4,21 @@
 
 import { onSettled, snapshot } from 'solid-js';
 import type { OutMsg } from '../api.ts';
-import { fit, inDrafts, type Kept, keepBeside, keptSaid, type Outgoing, ownCopy, sortKept, unsure } from '../draft.ts';
+import {
+  fit,
+  inDrafts,
+  type Kept,
+  keepBeside,
+  keptHere,
+  keptSaid,
+  type Outgoing,
+  ownCopy,
+  sortKept,
+  unsure,
+} from '../draft.ts';
 import { errText, fullStop } from '../errors.ts';
 import { entries, isAddr, keptList, oneLine, toPeople } from '../reply.ts';
-import { act } from './actions.ts';
+import { act, oldRecent } from './actions.ts';
 import { forgetCalendar } from './calendar.ts';
 import {
   blankDraft,
@@ -18,6 +29,7 @@ import {
   filesLoading,
   focusComposer,
   keepUnsent,
+  keptToast,
   leaveCompose,
   meAddr,
   newMessageId,
@@ -366,12 +378,15 @@ export const scheduledDraft = (m: OutMsg): Composer => ({
 
 /** At an account's start: what keepForLater kept and what its outbox holds come back for C, with word of why. A send the
  * server took (marked so, or in Sent) stays gone and its copies leave Drafts; so does a kept mail whose copy left Drafts
- * meanwhile (sent from the phone, or deleted). Scheduled mails from before they were kept per account never said their
- * account: each is kept as a draft, not scheduled, and saved to no Drafts until C resumes it */
+ * meanwhile (sent from the phone, or deleted). With Drafts not read, one kept only for its Bcc comes back unsaved, and
+ * says so (keptHere). Scheduled mails from before they were kept per account never said their account: each is kept as
+ * a draft, not scheduled, and saved to no Drafts until C resumes it */
 export async function keptBack() {
   const me = meAddr(),
     k = `kept:${me}`,
     old = LS.get<Scheduled[]>('scheduled', []);
+  // ponytail: delete after 0.5.17 has started once: old scheduled mail, with noAccount and its readers (core.ts,
+  // draft.ts, compose.ts)
   if (old.length) {
     LS.set(k, [
       ...LS.get<Kept<Composer>[]>(k, []),
@@ -379,12 +394,12 @@ export async function keptBack() {
     ]);
     LS.del('scheduled');
   }
+  // ponytail: delete after 0.5.17 has started once
+  oldRecent(); // what else an account's start takes from before lists were kept per account
   const unkept = LS.get<{ why: 'quit' | 'out'; subjects: string[] } | null>(`unkept:${me}`, null);
   if (unkept) {
     LS.del(`unkept:${me}`);
-    const which = Array.isArray(unkept.subjects) // an older build kept a count
-      ? unkept.subjects.map((s) => (s.trim() ? `“${s.trim()}”` : 'a mail')).join(', ')
-      : 'mail';
+    const which = unkept.subjects.map((s) => (s.trim() ? `“${s.trim()}”` : 'a mail')).join(', ');
     toast(`storage full at ${unkept.why === 'out' ? 'sign-out' : 'quit'}: ${which} not kept. check Drafts.`, 8000);
   }
   const kept = LS.get<Kept<Composer>[]>(k, []),
@@ -424,7 +439,8 @@ export async function keptBack() {
     x.lost = [...(x.lost || []), ...coming.filter((f) => !f.saved).map((f) => f.name)];
     x.saved = [...(x.saved || []), ...coming.filter((f) => f.saved).map((f) => f.name)];
     const own = ownCopy(x.c, drafts, copies.get(x.c.draftKey || '')),
-      spare = keepBeside(x, own, drafts);
+      spare = keepBeside(x, own, drafts),
+      here = keptHere(x.c, drafts, spare);
     if (x.c.draftUid && own.uid !== x.c.draftUid && drafts?.has(x.c.draftUid)) {
       void B.deleteDraft?.(x.c.draftUid)?.catch(() => {}); // a save on its way at the quit landed, its delete of the copy before didn't
     }
@@ -441,14 +457,19 @@ export async function keptBack() {
     if (own.theirs) {
       x.both = true;
     }
+    if (here) {
+      x.here = true;
+    }
     if (!spare && x.saved) {
       x.lost = [...(x.lost || []), ...x.saved]; // the copy that has them is replaced, or isn't dude's
       x.saved = undefined;
     }
     M.drafts.push(x.c);
-    void saveDraftNow(x.c); // Drafts may hold older words of it, or none
+    if (!here) {
+      void saveDraftNow(x.c); // Drafts may hold older words of it, or none
+    }
   }
-  toast([keptSaid(back), 'C', ' resume.']);
+  toast(keptToast(keptSaid(back)));
 }
 
 /** signed out: what was kept is for that account alone (keepForLater kept it), so none of it reaches the next one; nor

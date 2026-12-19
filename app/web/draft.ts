@@ -27,9 +27,19 @@ type Held = {
 /** the draft key in a saved copy's Message-ID */
 export const draftKeyOf = (id?: string) => /^<dude\.draft\.(\w+)\./.exec(id || '')?.[1];
 
-/** a mail the server may lack the last words of: never saved to Drafts, its last save failed, or one is on its way; or
- * its Bcc holds an entry that isn't an address, which no copy in Drafts keeps (desktop/mail.ts lostOf) */
-export const unsure = (c: Held) => !c.draftUid || !!c.unsaved || !!c.saving || splitList(c.bcc).some((e) => !isAddr(e));
+/** the server may lack its last words: never saved to Drafts, its last save failed, or one is on its way */
+const lacks = (c: Held) => !c.draftUid || !!c.unsaved || !!c.saving;
+
+/** a mail the server may lack the last words of, or whose Bcc holds an entry that isn't an address, which no copy in
+ * Drafts keeps (desktop/mail.ts lostOf) */
+export const unsure = (c: Held) => lacks(c) || splitList(c.bcc).some((e) => !isAddr(e));
+
+/** At the start, Drafts not read (offline, or 200 mails or more there), a kept mail whose copy in Drafts has all of it
+ * but its Bcc: it may have been sent or deleted elsewhere since, so it comes back for C but no save puts it in Drafts
+ * again on its own. The next start that reads Drafts drops it if its copy is gone (sortKept). spare: keepBeside's, which
+ * goes on beside its copy and is saved */
+export const keptHere = (c: Held, drafts: Set<unknown> | null, spare: boolean) =>
+  !drafts && !spare && !lacks(c) && unsure(c);
 
 /** why a kept mail is kept, least pressing first (C gives the most pressing first), and what the next start says */
 const WHY = {
@@ -45,8 +55,8 @@ const rank = (x: { why?: keyof typeof WHY }) => (x.why ? Object.keys(WHY).indexO
  * from before they were kept per account (noAccount says so, whatever kept it), a send that failed after the sign-out, or
  * one on the wire when the app went. lost: files left out to fit. saved: those left out that its copy in Drafts has
  * (the last save that came back carried them); the start puts them in lost when it replaces that copy. both: another
- * app changed its copy in Drafts meanwhile, and that copy stays too */
-export type Kept<C> = { c: C; why?: keyof typeof WHY; lost?: string[]; saved?: string[]; both?: true };
+ * app changed its copy in Drafts meanwhile, and that copy stays too. here: back, not saved to Drafts (keptHere) */
+export type Kept<C> = { c: C; why?: keyof typeof WHY; lost?: string[]; saved?: string[]; both?: true; here?: true };
 /** a send on its way, in the account's outbox from Send on: id its Message-ID, ok once the server took it */
 export type Outgoing<C> = Kept<C> & { id: string; ok?: true };
 
@@ -125,6 +135,7 @@ export function keptSaid(back: Kept<unknown>[]) {
   const top = [...back].sort((a, b) => rank(b) - rank(a))[0]?.why,
     sched = back.filter((x) => x.why === 'sched').length,
     both = back.filter((x) => x.both).length,
+    here = back.filter((x) => x.here).length,
     many = back.length > (top === 'sched' ? sched : 1),
     lost = back.flatMap((x) => x.lost || []),
     withCopy = back.flatMap((x) => x.saved || []),
@@ -132,8 +143,11 @@ export function keptSaid(back: Kept<unknown>[]) {
       top === 'sched' && sched > 1 ? `${sched} old scheduled mails not sent. kept as drafts. ` : top ? WHY[top] : '',
     changed = both
       ? `${many ? (both > 1 ? `${both} ` : 'one ') : ''}changed elsewhere too. ${both > 1 ? 'all' : 'both'} copies kept. `
+      : '',
+    only = here
+      ? `${many ? (here === back.length ? 'all' : here > 1 ? here : 'one') : 'draft'} kept here only, not saved to Drafts: maybe sent or deleted elsewhere. `
       : '';
-  return `${why}${many ? `${back.length} kept. ` : top || both ? '' : 'draft kept. '}${changed}${lost.length ? `files not kept: ${lost.join(', ')}. add again. ` : ''}${withCopy.length ? `files not kept: ${withCopy.join(', ')}. copy in Drafts has them. ` : ''}`;
+  return `${why}${many ? `${back.length} kept. ` : top || both || here ? '' : 'draft kept. '}${changed}${only}${lost.length ? `files not kept: ${lost.join(', ')}. add again. ` : ''}${withCopy.length ? `files not kept: ${withCopy.join(', ')}. copy in Drafts has them. ` : ''}`;
 }
 
 /** Writes the list, and leaves room (room throws when there's too little) if given. When it doesn't fit

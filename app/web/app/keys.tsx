@@ -5,7 +5,7 @@
 import type { KeyStatus, Store } from '../api.ts';
 import { errText } from '../errors.ts';
 import { B, change, DESKTOP, type Lock, layer, on, S, toast } from './core.ts';
-import { closeLayer, renderLayer } from './layer.tsx';
+import { closeLayer } from './layer.tsx';
 import { opened } from './start.ts';
 
 /** how each way keeps it, and what it keeps it safe from, and what not */
@@ -30,8 +30,9 @@ export function openLock(o: Omit<Lock, 'kind'>) {
   change(() => {
     S.overlay = { kind: 'lock', ...o };
   });
-  renderLayer(true);
-  setTimeout(() => layer.querySelector<HTMLInputElement>('.lock input')?.focus());
+  setTimeout(() =>
+    (layer.querySelector<HTMLElement>('.lock input') ?? layer.querySelector<HTMLElement>('.lock'))?.focus(),
+  ); // a step with no field: the dialog itself
 }
 
 /** what the start says of how the sign-in is kept, past a passphrase it waits for: the ask, or what it did */
@@ -160,7 +161,7 @@ const Cmd = (props: { who: string; c: string }) => (
 
 export const LockDialog = (props: { o: Lock }) => (
   <div class="scrim dim">
-    <div class="dlg lock" role="dialog" aria-label="sign-in lock" style="width:560px">
+    <div class="dlg lock" role="dialog" aria-modal="true" aria-label="sign-in lock" tabindex="-1" style="width:560px">
       {props.o.step === 'ask' ? (
         <>
           <h2>{props.o.lost ? 'keyring not answer.' : 'no keyring.'}</h2>

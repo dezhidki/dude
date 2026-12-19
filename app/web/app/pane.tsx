@@ -2,12 +2,12 @@
 
 import { For, onSettled } from 'solid-js';
 import { TodoPane } from './board.tsx';
-import { invOf } from './calendar.ts';
 import { tip } from './commands.ts';
 import { nameOf, on, root, S } from './core.ts';
 import { current } from './data.ts';
 import { press } from './events.ts';
 import { ic } from './icons.tsx';
+import { invOf } from './invites.ts';
 import { TIPS } from './list.tsx';
 import { SettingsPane } from './settings.tsx';
 import { openThread } from './thread.ts';

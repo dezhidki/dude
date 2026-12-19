@@ -1,10 +1,11 @@
 // What shows over the screen: the command palette, the file viewer and the keys sheet (#layer), and toasts
 // (#toast).
 
-import { createMemo, For, onSettled, Show } from 'solid-js';
+import { createEffect, createMemo, For, Show } from 'solid-js';
+import { errText } from '../errors.ts';
 import type { Row as PaletteRow } from './commands/command.ts';
 import { keyRow, SHEET, tip } from './commands.ts';
-import { glyph, layer, M, type Overlay, on, type PickerMode, S, toasts } from './core.ts';
+import { B, change, glyph, layer, M, type Overlay, on, type PickerMode, S, toast, toasts } from './core.ts';
 import { press } from './events.ts';
 import { ic } from './icons.tsx';
 import { LockDialog } from './keys.tsx';
@@ -17,19 +18,7 @@ export const Keys = (props: { k?: readonly string[] }) => (
 // ---------- toasts (#toast) ----------
 export const Toasts = () => (
   <For each={toasts()}>
-    {(t) => (
-      <div>
-        {Array.isArray(t.msg) ? (
-          <>
-            {t.msg[0]}
-            <span class="key">{t.msg[1]}</span>
-            {t.msg[2]}
-          </>
-        ) : (
-          t.msg
-        )}
-      </div>
-    )}
+    {(t) => <div>{Array.isArray(t.msg) ? t.msg.map((x, i) => (i % 2 ? <span class="key">{x}</span> : x)) : t.msg}</div>}
   </For>
 );
 
@@ -37,7 +26,6 @@ export const Toasts = () => (
 // Close the layer; run a palette item (after closing it, so it can open another).
 export function closeLayer() {
   S.overlay = null;
-  renderLayer();
 }
 export function runCmd(c: PaletteRow | undefined) {
   closeLayer();
@@ -46,47 +34,56 @@ export function runCmd(c: PaletteRow | undefined) {
 // A command palette: the whole list, or one asking for something (mode: remind, move, split, …).
 export function openCmd(mode: PickerMode | '' = '') {
   S.overlay = { kind: 'cmd', mode, q: '', i: 0 };
-  renderLayer(true);
 }
-// renderLayer(fresh): show S.overlay. A new overlay (or fresh) gets a new dialog with the cursor in
-// its box; the same one again only updates its list.
-export function renderLayer(fresh?: boolean) {
-  const o = S.overlay;
-  if (o && !M.layerFrom) {
-    M.layerFrom = document.activeElement as HTMLElement | null;
-  } else if (!o && M.layerFrom) {
-    // closed: focus goes back where it was, or the next letter typed in a reply runs a mail key
-    if (M.layerFrom.isConnected) {
-      M.layerFrom.focus();
+
+// A mail's file: a PDF or a picture opens in the viewer here, the rest in its own app or saved.
+async function viewFile(folder: string, uid: number, name: string, index: number, messageId?: string) {
+  toast('opening…', 1200);
+  try {
+    const r = await B.attachmentData(folder, uid, name, index, messageId);
+    const bytes = Uint8Array.from(atob(r.data), (c) => c.charCodeAt(0));
+    const type = /\.pdf$/i.test(r.name) ? 'application/pdf' : r.type || 'application/octet-stream';
+    if (M.fileUrl) {
+      URL.revokeObjectURL(M.fileUrl);
     }
-    M.layerFrom = null;
+    const url = URL.createObjectURL(new Blob([bytes], { type }));
+    M.fileUrl = url;
+    change(() => {
+      S.overlay = { kind: 'file', url, name: r.name, pdf: type === 'application/pdf', folder, uid, index, messageId };
+    });
+  } catch (e) {
+    toast(`file no open: ${errText(e)}`);
   }
-  if (o && o.kind !== 'cmd') {
-    // the keys sheet and the file viewer have no box: a key pressed under them must not land in a reply. The sheet
-    // takes the focus, so ↓ ↑ and Page Down scroll it.
-    (document.activeElement as HTMLElement | null)?.blur();
-    if (o.kind === 'keys') {
-      onSettled(() => {
-        layer.querySelector<HTMLElement>('.keys')?.focus();
-      });
-    }
-  }
-  if (o?.kind !== 'file' && M.fileUrl) {
-    URL.revokeObjectURL(M.fileUrl);
-    M.fileUrl = null;
-  }
-  const had = !fresh && layer.querySelector('.cmd input');
-  if (o?.kind !== 'cmd') {
+}
+
+/** a file of a mail: messageId finds the mail if it moved since folder and uid were read */
+export async function openFile(
+  folder: string | undefined,
+  uid: number | undefined,
+  name: string,
+  index: number,
+  mode: 'open' | 'save',
+  messageId?: string,
+) {
+  if (!B.attachment) {
+    toast('demo. no real file.');
     return;
   }
-  if (had) {
-    onSettled(() => {
-      layer.querySelector('.cmd li.on')?.scrollIntoView({ block: 'nearest' });
-    });
-  } else {
-    onSettled(() => {
-      layer.querySelector<HTMLInputElement>('.cmd input')?.focus();
-    });
+  if (!folder || !uid) {
+    toast('this copy no open. once sent, open it from Sent.'); // dude's copy of your mail, maybe still sending: the server's may never come here (Gmail splits off a new subject)
+    return;
+  }
+  if (mode === 'open' && /\.(pdf|png|jpe?g|gif|webp|bmp)$/i.test(name)) {
+    return viewFile(folder, uid, name, index, messageId);
+  }
+  toast(mode === 'save' ? 'saving…' : 'opening…', 1500);
+  try {
+    const r = await B.attachment(folder, uid, name, index, mode, messageId);
+    if (mode === 'save') {
+      toast(`saved: ${r.name}`);
+    }
+  } catch (e) {
+    toast(/RUNS_CODE/.test(errText(e)) ? 'save only. file can run code.' : `file no open: ${errText(e)}`);
   }
 }
 
@@ -98,7 +95,7 @@ function Palette(props: { o: Extract<Overlay, { kind: 'cmd' }> }) {
 
   return (
     <div class="scrim" data-a="close" onClick={on((e) => e.target === e.currentTarget && closeLayer())}>
-      <div class="cmd" role="dialog" aria-label={head()[1]}>
+      <div class="cmd" role="dialog" aria-modal="true" aria-label={head()[1]}>
         <div class="cmd-h">
           {ic[head()[0]]()}
           {` ${head()[1]}`}
@@ -148,7 +145,7 @@ function Palette(props: { o: Extract<Overlay, { kind: 'cmd' }> }) {
 }
 
 const Viewer = (props: { o: Extract<Overlay, { kind: 'file' }> }) => (
-  <div class="viewer" role="dialog" aria-label={props.o.name}>
+  <div class="viewer" role="dialog" aria-modal="true" aria-label={props.o.name}>
     <div class="vbar">
       <span class="vname">{props.o.name}</span>
       <button data-a="file-save" onClick={press('file-save')} title={tip('save-file')}>
@@ -180,7 +177,7 @@ const sheet = () =>
 
 const KeysDialog = () => (
   <div class="scrim dim" data-a="close" onClick={on((e) => e.target === e.currentTarget && closeLayer())}>
-    <div class="dlg" role="dialog" aria-label="keys" style="width:720px">
+    <div class="dlg" role="dialog" aria-modal="true" aria-label="keys" style="width:720px">
       <h2>keys</h2>
       <div class="keys" tabindex="-1">
         <For each={sheet()}>
@@ -225,6 +222,45 @@ export const palettePick = () => Math.min(cmd()?.i ?? 0, rows().length - 1);
 
 export const Layer = () => {
   rows = createMemo(() => (S.overlay?.kind === 'cmd' ? paletteItems(S.overlay.q) : []));
+  // the layer as S.overlay changes, once drawn. Opened, what had focus is kept; closed, it gets it back unless the
+  // command run from it took the focus (or the next letter typed in a reply runs a mail key). The keys sheet and the
+  // file viewer have no box: a key pressed under them must not land in a reply, and the sheet takes the focus, so ↓ ↑
+  // and Page Down scroll it. A file's blob goes with it. A new palette gets the cursor in its box; the same one, typed
+  // in or moved through, keeps its picked row in view
+  let was: Overlay | null = null;
+  createEffect(
+    () => {
+      const o = S.overlay;
+      return { o, kind: o?.kind, at: o?.kind === 'cmd' ? `${o.q}\n${palettePick()}` : '' };
+    },
+    ({ o, kind }) => {
+      const fresh = o !== was,
+        focused = document.activeElement as HTMLElement | null;
+      was = o;
+      if (o && !M.layerFrom) {
+        M.layerFrom = focused;
+      } else if (!o && M.layerFrom) {
+        if (M.layerFrom.isConnected && (!focused || focused === document.body)) {
+          M.layerFrom.focus();
+        }
+        M.layerFrom = null;
+      }
+      if (kind !== 'file' && M.fileUrl) {
+        URL.revokeObjectURL(M.fileUrl);
+        M.fileUrl = null;
+      }
+      if (o && kind !== 'cmd') {
+        focused?.blur();
+        if (kind === 'keys') {
+          layer.querySelector<HTMLElement>('.keys')?.focus();
+        }
+      } else if (o && fresh) {
+        layer.querySelector<HTMLInputElement>('.cmd input')?.focus();
+      } else if (o) {
+        layer.querySelector('.cmd li.on')?.scrollIntoView({ block: 'nearest' });
+      }
+    },
+  );
   return (
     <Show when={S.overlay} keyed>
       {(o) => (

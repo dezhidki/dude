@@ -3,7 +3,7 @@
 // Pure: the screens import it from here, as the packaged app ships only desktop/*.ts.
 
 /** one search word: `-from:"Ann Lee"` is { neg: true, k: 'from', v: 'Ann Lee' }; a plain word has k '' */
-export interface Term {
+interface Term {
   neg: boolean;
   k: string;
   v: string;

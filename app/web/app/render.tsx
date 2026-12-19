@@ -4,13 +4,13 @@
 
 import { createEffect, createMemo, createSignal, Show } from 'solid-js';
 import { Board } from './board.tsx';
-import { ensureCalDay, formDay, invOf, readInvites, showTime } from './calendar.ts';
+import { ensureCalDay, formDay, showTime } from './calendar.ts';
 import { tip } from './commands.ts';
 import { ComposePage } from './composer.tsx';
-import { awayFromMail, change, DESKTOP, M, redraws, root, S, ticks } from './core.ts';
+import { awayFromMail, change, DESKTOP, M, root, S, ticks } from './core.ts';
 import { press } from './events.ts';
 import { ic } from './icons.tsx';
-import { renderLayer } from './layer.tsx';
+import { invOf, readInvites } from './invites.ts';
 import { List, SearchPage } from './list.tsx';
 import { Menu } from './menu.tsx';
 import { Thread } from './message.tsx';
@@ -18,9 +18,6 @@ import { NotesPage } from './notes.tsx';
 import { Pane } from './pane.tsx';
 import { Settings } from './settings.tsx';
 import { HPX, Week } from './week.tsx';
-
-// core sits below the screens: it redraws through these
-Object.assign(redraws, { renderLayer });
 
 // nothing is drawn till the start knows the first screen (the desktop app first asks for the account, then shows the
 // inbox, not the sign-in screen)
@@ -31,6 +28,16 @@ function Shell() {
   const key = createMemo(() => `${S.screen}|${S.screen === 'thread' ? S.open?.id : `${S.view}|${S.split}`}`);
   return (
     <>
+      {S.authNeeded ? (
+        <div class="authbar" role="alert">
+          <span>
+            sign-in for <b>{S.authNeeded?.email}</b> dead. mail stuck.
+          </span>
+          <button data-a="relogin" onClick={press('relogin')}>
+            sign in again
+          </button>
+        </div>
+      ) : null}
       <div class="shell">
         <nav class="rail" aria-label="Apps">
           <button
@@ -111,16 +118,6 @@ function Shell() {
         </Show>
         <Pane />
       </div>
-      {S.authNeeded ? (
-        <div class="authbar" role="alert">
-          <span>
-            sign-in for <b>{S.authNeeded?.email}</b> dead. mail stuck.
-          </span>
-          <button data-a="relogin" onClick={press('relogin')}>
-            sign in again
-          </button>
-        </div>
-      ) : null}
       <div class="tabbar">
         <button data-a="go-inbox" onClick={press('go-inbox')}>
           Inbox
@@ -229,7 +226,14 @@ const Signin = () => (
         <div class="signin-more">
           {DESKTOP ? (
             <>
-              <input type="email" placeholder="you@uni.fi" data-a="email" value={S.email || ''} autocomplete="email" />
+              <input
+                type="email"
+                placeholder="you@uni.fi"
+                aria-label="Email"
+                data-a="email"
+                value={S.email || ''}
+                autocomplete="email"
+              />
               <button data-a="signin-ms" onClick={press('signin-ms')}>
                 microsoft sign in
               </button>

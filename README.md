@@ -76,7 +76,8 @@ Search words: `/` opens search. empty box lists your recent searches, then the c
 | `Z` | undo (also undo send, discard) |
 | `O` / `Shift O` | expand message / all messages |
 | `Shift N` | show new messages in thread |
-| `C` / `R` / `F` | compose / reply / forward |
+| `C` / `R` / `F` | compose / reply / forward. `C` brings back a kept draft first |
+| `Shift C` | new mail. always blank, kept drafts stay kept |
 | `;` | insert snippet |
 | `Tab` / `Shift Tab` | in composer: into / out of quoted text (reply, forward) |
 | `Mod Enter` | send. In event or todo form: save |
@@ -88,10 +89,11 @@ Search words: `/` opens search. empty box lists your recent searches, then the c
 | `Mod B` / `Mod I` / `Mod E` | bold / italic / code (composer) |
 | `Tab` / `Shift Tab` | in a composer list or code block: indent / outdent |
 | `Ctrl Tab` / `Ctrl Shift Tab` | next / previous field (`Ctrl` on macOS too) |
+| `Esc` / `Enter` | in composer: leave field, mail stays open, other keys work / back to writing at caret. `Esc` again: close. empty reply goes, `Z` undo |
 | `S` | open file: save to Downloads |
 | `Mod ,` | settings |
 | `G` then `I` `O` `S` `D` `T` `E` `H` `A` `!` `#` | Important, Other, Starred, Drafts, Sent, Done, Reminders, All Mail, Spam, Trash |
-| `0` | day calendar beside mail |
+| `0` | day calendar beside mail. on board: its month. a narrow window hides it until `0`. |
 | `2` / `1` | week view / back to mail |
 | `B` | create event |
 | `-` / `+` | previous / next day (`=` works too). Week view and board: previous / next week, week view also `←` `→` |

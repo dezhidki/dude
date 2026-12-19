@@ -245,7 +245,7 @@ export function AiSection() {
     <>
       {aiState.setup ? (
         <section>
-          <h3>ai</h3>
+          <h2 id="set-ai">ai</h2>
           <Seg
             attr="ai"
             pick={pickProvider}

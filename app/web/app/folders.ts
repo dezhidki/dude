@@ -6,7 +6,7 @@ import { errText } from '../errors.ts';
 import { act, targets } from './actions.ts';
 import { B, type Conv, change, fold, S, toast, told, VIEWS } from './core.ts';
 import { load } from './data.ts';
-import { openCmd, renderLayer } from './layer.tsx';
+import { openCmd } from './layer.tsx';
 import { closeThread } from './thread.ts';
 
 /** the folders every account has, as Move offers them */
@@ -66,9 +66,6 @@ export function ensureFolders(): Promise<void> {
       const f = (await B.folders()) ?? [];
       change(() => {
         S.folders = f;
-        if (S.overlay?.kind === 'cmd') {
-          renderLayer();
-        }
       });
     } catch {
       // offline: S.folders stays null

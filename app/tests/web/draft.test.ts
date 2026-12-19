@@ -179,6 +179,22 @@ assert.strictEqual(
   keptSaid([{ c: {}, lost: ['big.txt'], saved: ['plan.pdf'] }]),
   'draft kept. files not kept: big.txt. add again. files not kept: plan.pdf. copy in Drafts has them. ',
 );
+// a mail kept only for its Bcc that comes back while Drafts wasn't read: said plainly, as it may have gone elsewhere
+assert.strictEqual(
+  keptSaid([{ c: {}, here: true }]),
+  'draft kept here only, not saved to Drafts: maybe sent or deleted elsewhere. ',
+);
+assert.strictEqual(
+  keptSaid([quit, { ...plain, here: true }]),
+  'not sent: you quit before it went. 2 kept. one kept here only, not saved to Drafts: maybe sent or deleted elsewhere. ',
+);
+assert.strictEqual(
+  keptSaid([
+    { ...plain, here: true },
+    { ...plain, here: true },
+  ]),
+  '2 kept. all kept here only, not saved to Drafts: maybe sent or deleted elsewhere. ',
+);
 console.log('kept said ok');
 
 // The start keeps a kept mail's copy in Drafts beside it, not under a save without its files left out here, only if
@@ -194,6 +210,20 @@ assert.strictEqual(keepBeside(onlyLost, { uid: 4, theirs: false }, new Set([4]))
 assert.strictEqual(keepBeside(onlyLost, { uid: 6, theirs: false }, new Set([4, 6])), true); // a save on its way made 6
 assert.strictEqual(keepBeside({ c: {}, lost: ['big.txt'] }, { theirs: false }, new Set()), false); // never saved
 console.log('keep beside ok');
+
+// At the start, Drafts not read (offline, or 200 mails or more there): a mail kept only for its Bcc, whose copy in Drafts
+// has the rest, comes back for C but no save puts it in Drafts again on its own: it may have been sent or deleted
+// elsewhere. One the server may lack the words of is saved, as before
+const { keptHere } = await import('../../web/draft.ts');
+const mom = { draftUid: 5, bcc: 'a@x.fi, Mom' };
+assert.strictEqual(keptHere(mom, null, false), true);
+assert.strictEqual(keptHere(mom, new Set([5]), false), false); // Drafts read: its copy is there (gone, it wasn't back)
+assert.strictEqual(keptHere({ ...mom, unsaved: true }, null, false), false); // its last save failed
+assert.strictEqual(keptHere({ ...mom, saving: true }, null, false), false); // a save on its way at the quit
+assert.strictEqual(keptHere({ bcc: 'Mom' }, null, false), false); // never saved
+assert.strictEqual(keptHere({ draftUid: 5 }, null, false), false); // open at the quit: its words since the last save
+assert.strictEqual(keptHere(mom, null, true), false); // its files didn't fit: it goes on beside its copy (keepBeside)
+console.log('kept here ok');
 
 // Too big for localStorage: only the mail with the most file data goes without its files, their names kept
 const { fit } = await import('../../web/draft.ts');

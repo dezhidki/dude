@@ -9,7 +9,7 @@ import { addDays, dayEnd, dayKey, dayStart } from './when.ts';
 export type Kind = 'mail' | 'message' | 'event' | 'todo';
 /** one input, taking a T. `ref` is dude's own keyword: the kind of thing the id names */
 /** _value is never set: it carries T for the compiler */
-export type Input<T = unknown> = { description: string; _value?: T } & (
+type Input<T = unknown> = { description: string; _value?: T } & (
   | { type: 'string'; enum?: readonly string[]; format?: 'date-time'; ref?: Kind }
   | { type: 'number' }
   | { type: 'boolean' }
@@ -267,9 +267,6 @@ export function repeatOf(v: ValueOf<typeof REPEAT>, s?: Span): Repeat {
   }
   if (monthDay !== undefined && nth !== undefined) {
     throw new Error('repeat.monthDay or repeat.nth. not both.');
-  }
-  if (until !== undefined && count !== undefined) {
-    throw new Error('until or times. not both.'); // the form's words
   }
   const moved = move?.map((m) => {
     const [date, to, more] = m.split('>');

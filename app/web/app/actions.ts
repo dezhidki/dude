@@ -186,7 +186,7 @@ export async function undo() {
   if (!threads) {
     return; // it failed: nothing to undo, and its toast said so
   }
-  await Promise.all(threads.map((t) => B.act(t, u.action as Action))); // ponytail: a copy has no inverse (undefined), as before
+  await Promise.all(threads.map((t) => B.act(t, u.action as Action))); // ponytail: a copy has no INVERSE: it acts with none, and the copy stays (undoing it needs the copy's own uid)
   toast('undone.');
   void load(S.view, true);
 }
@@ -239,6 +239,18 @@ export function openSearch() {
 
 /** the account's last searches, newest first */
 export const recentSearches = () => LS.get<string[]>(`recent:${meAddr()}`, []);
+
+/** 0.5.15 kept one recent list for every account: the first account that starts takes it, once */
+// ponytail: delete after 0.5.17 has started once
+export function oldRecent() {
+  const old = LS.get<string[] | null>('recent', null);
+  if (old) {
+    if (LS.get(`recent:${meAddr()}`, null) === null) {
+      LS.cache(`recent:${meAddr()}`, old);
+    }
+    LS.del('recent');
+  }
+}
 
 export function runSearch(text: string) {
   const q = text.trim();

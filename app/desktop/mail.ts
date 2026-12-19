@@ -7,7 +7,7 @@ import type { AppendResponseObject, CopyResponseObject, FetchMessageObject, Imap
 import { type AddressObject, type Attachment, type ParsedMail, simpleParser } from 'mailparser';
 import MailComposer from 'nodemailer/lib/mail-composer/index.js';
 import type { Action, Folder, Invite, Msg, OutMsg, Person, Thread } from '../web/api.ts';
-import { isAddr, splitList } from './addresses.ts';
+import { addrList, isAddr, splitList } from './addresses.ts';
 import { pickFolder, ROLES, toCriteria } from './criteria.ts';
 import { addr, connect, type Folders, ownFolders, withBox, withOwnBox } from './imap.ts';
 import { parseInvite } from './invite.ts';
@@ -596,13 +596,29 @@ function lostIn(p: ParsedMail, draft: boolean): Record<string, unknown> {
 }
 
 /** a draft's people with its kept-aside entries put back in their places (an entry as an address: addrList writes it
- * back as it is). One that is an address isn't dude's (lostOf never keeps one): a stranger's mail in Drafts can't add
- * someone this way */
+ * back as it is, and the row splits it again). Only an entry as lostOf writes one is read: one entry of a row, trimmed,
+ * not an address, so a stranger's mail in Drafts can't add someone (spy@evil.example, " spy@…", "nope, spy@…"). Nor
+ * more than 10,000 characters or 100 entries of them: that isn't dude's either, the row would rescan it at each key,
+ * and here each entry rescans it once. Nor an entry that pairs up once the row holds it ("x and y"@evil.example
+ * around a@x.fi make one address): the row then has other entries than its people, so that entry goes and the rest
+ * stay */
 function withLost(people: Person[], lost: unknown): Person[] {
   const out = [...people];
-  for (const x of Array.isArray(lost) ? lost : []) {
-    if (Number.isInteger(x?.[0]) && typeof x?.[1] === 'string' && !isAddr(x[1])) {
-      out.splice(x[0], 0, { name: '', address: x[1] });
+  let room = 10000,
+    gone = 0; // entries dropped before this one: its place moves up by as many
+  for (const x of Array.isArray(lost) ? lost.slice(0, 100) : []) {
+    const e = x?.[1],
+      one = typeof e === 'string' && e.length <= room ? splitList(e) : [];
+    if (Number.isInteger(x?.[0]) && one.length === 1 && one[0] === e && !isAddr(e)) {
+      const at = Math.min(Math.max(0, x[0] - gone), out.length); // where splice puts it, so the drop takes it back
+      out.splice(at, 0, { name: '', address: e });
+      room -= e.length;
+      const row = splitList(addrList(out)),
+        each = out.filter((p) => p.address).map((p) => addrList([p]));
+      if (row.length !== each.length || row.some((r, i) => r !== each[i])) {
+        out.splice(at, 1);
+        gone++;
+      }
     }
   }
   return out;

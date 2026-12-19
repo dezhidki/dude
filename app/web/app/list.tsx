@@ -6,10 +6,11 @@ import { recentSearches, runSearch } from './actions.ts';
 import { tip } from './commands.ts';
 import { meAddr } from './compose.ts';
 import { Sugg } from './composer.tsx';
-import { type Conv, fileBits, groupOf, keyOf, listDate, nameOf, on, openFile, S, VIEWS } from './core.ts';
+import { type Conv, fileBits, groupOf, keyOf, listDate, nameOf, on, S, VIEWS } from './core.ts';
 import { allSplits, counts, current, visible } from './data.ts';
 import { press } from './events.ts';
 import { ic } from './icons.tsx';
+import { openFile } from './layer.tsx';
 import { firstName } from './message.tsx';
 import { openThread } from './thread.ts';
 

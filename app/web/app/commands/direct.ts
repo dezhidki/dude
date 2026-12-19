@@ -4,11 +4,11 @@
 // (the context builder, short ids) takes these alone.
 
 import { bool, ref, schema, toTime } from '../../inputs.ts';
-import { isAddr, splitList, toPerson } from '../../reply.ts';
+import { addrList, isAddr, splitList, toPerson } from '../../reply.ts';
 import { normLabel, type Todo } from '../../todos.ts';
 import { findEvent, theirs } from '../calendar.ts';
-import { addrList, type CalItem, type Conv, now, S } from '../core.ts';
-import { todos } from '../todo.ts';
+import { type CalItem, type Conv, now, S } from '../core.ts';
+import { todoRefusal, todos } from '../todo.ts';
 
 /** a plan step's refusal: the reason the key's path would toast, thrown ('' goes on) */
 export function refuse(why: string) {
@@ -105,8 +105,9 @@ export function labelIds(names: string[]): string[] {
 
 /** a plan step's todo name, trimmed: none, saveTodo's refusal */
 export function named(title: string): string {
-  if (!title.trim()) {
-    throw new Error('todo need name.');
+  const no = todoRefusal(title);
+  if (no) {
+    throw new Error(no);
   }
   return title.trim();
 }

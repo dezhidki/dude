@@ -25,7 +25,6 @@ import type {
   Thread,
 } from '../api.ts';
 import { DemoBackend } from '../demo.ts';
-import { errText } from '../errors.ts';
 import { esc, links } from '../links.ts';
 import type { Hint } from '../search.ts';
 import type { Todo, TodoMail, TodoTask } from '../todos.ts';
@@ -221,7 +220,7 @@ export interface Sugg {
   i: number;
 }
 
-export interface CalState {
+interface CalState {
   status: { connected: boolean; canConnect: boolean } | null;
   /** a day (dayKey) -> its events, and when they were read (failed: its last load didn't, and it shows what it had) */
   days: Map<string, { at: number; list: CalItem[]; failed?: true }>;
@@ -257,7 +256,7 @@ export interface NotesState {
   folded: string[];
 }
 
-export interface State {
+interface State {
   screen: 'signin' | 'list' | 'thread' | 'compose' | 'search' | 'settings' | 'calendar' | 'board' | 'notes';
   notes?: NotesState | null;
   more: boolean;
@@ -291,6 +290,8 @@ export interface State {
   /** the board's focused column (a day key, null for someday) and the todo picked in it */
   boardDay?: string | null;
   todoSel?: string | null;
+  /** 0 on the board asked for its side pane, which steps aside below 1782px until then */
+  boardSide?: boolean;
   /** the label the board shows only (null: all) */
   boardFilter?: string | null;
   /** the board's quick add, open under a day (null: someday), and its text */
@@ -386,8 +387,6 @@ export const chord = (k: readonly string[]) =>
     .join('+')
     .replace(/([⌘⇧⌃])\+/g, '$1');
 
-/** render.tsx's redraws, handed over as it loads: core sits below every screen, so it imports none */
-export const redraws = { renderLayer: () => {} };
 export const root = document.getElementById('root') as HTMLElement;
 export const layer = document.getElementById('layer') as HTMLElement;
 
@@ -516,7 +515,7 @@ export function minus<K, V>(c: Map<K, V> | Set<K>, k: K) {
 }
 
 // What the app remembers that isn't on screen: a plain object, changed anywhere.
-export interface Mem {
+interface Mem {
   back: { screen: State['screen']; open?: Conv | null; view?: string; msgs?: Mail1[]; sel?: number } | null;
   calFrom: { screen: State['screen']; open?: Conv | null; msgs?: Mail1[] } | null;
   threadFrom: {
@@ -529,6 +528,7 @@ export interface Mem {
   paneBefore: string | null;
   fileUrl: string | null;
   layerFrom: HTMLElement | null;
+  left: HTMLElement | null;
   checking: boolean;
   invFor: string | null;
   g: boolean;
@@ -548,6 +548,7 @@ export const M: Mem = {
   paneBefore: null,
   fileUrl: null,
   layerFrom: null, // what had focus when the palette, keys or a file opened: closing gives it back
+  left: null, // the composer's field Esc left: Enter goes back to it
   checking: false,
   invFor: null,
   g: false, // G pressed: the next key picks a folder
@@ -600,13 +601,15 @@ export const VIEWS: Record<string, string> = Object.fromEntries([
 
 // ---------- helpers ----------
 export const fmtTime = (t: number) => new Date(t).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
+/** hour h as fmtTime writes it, lowercase, for hours and hints: 14:00 here, 2:00 pm where the clock has 12 hours */
+export const clock = (h: number) =>
+  fmtTime(new Date(2000, 0, 1, h).getTime())
+    .toLowerCase()
+    .replace(/\s/g, ' ');
 
 // Not Intl: a formatter made per call costs about 35 µs on every list row, and one made once keeps the
 // time zone dude started in (a mail near a month's end shows the wrong month after you travel).
 const MONTHS = 'January February March April May June July August September October November December'.split(' ');
-
-const ord = (n: number) =>
-  n + (n % 10 === 1 && n !== 11 ? 'st' : n % 10 === 2 && n !== 12 ? 'nd' : n % 10 === 3 && n !== 13 ? 'rd' : 'th');
 
 export function listDate(t: number) {
   if (t >= dayStart(now())) {
@@ -632,7 +635,7 @@ export function groupOf(t: number) {
   }
   const d = new Date(t);
   if (days === 2) {
-    return `${MONTHS[d.getMonth()]} ${ord(d.getDate())}`;
+    return `${d.getDate()} ${MONTHS[d.getMonth()]}`;
   }
   if (days < 7) {
     return 'Last 7 days';
@@ -672,22 +675,9 @@ export function spanText(x: { start: number; end: number; allDay?: boolean }) {
 /** a name or an address as shown: without the controls that reorder text (the mail engine takes them out of names) */
 export const shown = (s: string | undefined) => String(s || '').replace(/[\u202a-\u202e\u2066-\u2069]/g, '');
 export const nameOf = (p: Person | null | undefined) => (p && (shown(p.name) || shown(p.address))) || 'unknown';
-/** a name that isn't its address: the real address shows beside it, whole, as a name can say anything (AM1) */
+/** a name that isn't its address: the real address shows beside it, whole, as a name can say anything */
 export const addrBeside = (p: Person | null | undefined) =>
   !!p?.name && !!p.address && p.name.replace(/^["']+|["']+$/g, '').toLowerCase() !== p.address.toLowerCase();
-
-/** people as a To box holds them: a name that would split or misread is quoted, its " and \\ escaped, and a line
- * break in it (an encoded word can decode to one) is a space: the box is one line */
-export const addrList = (a: Person[] | null | undefined) =>
-  (a || [])
-    .filter((p) => p.address) // someone with none (a Bcc'd mail's undisclosed-recipients) can't be written to
-    .map(({ name, address }) => {
-      const n = (name || '').replace(/[\r\n]+/g, ' ');
-      return n
-        ? `${/[,;"<>@()[\]:\\]|^\s|\s$/.test(n) ? `"${n.replace(/["\\]/g, '\\$&')}"` : n} <${address}>`
-        : address;
-    })
-    .join(', ');
 
 export { fold } from '../search.ts';
 
@@ -723,9 +713,9 @@ export function needSignIn(info?: { email?: string; provider?: Provider }) {
   });
 }
 
-// A message at the bottom for a while: text, or [text, key, more] to show a key in it.
-/** a toast's text, or [text, key, more] to show a key in it */
-export type ToastMsg = string | [string, string, string?];
+// A message at the bottom for a while: text, or [text, key, more, key, …] to show keys in it.
+/** a toast's text, or [text, key, more, key, …] to show keys in it: every second one a key */
+export type ToastMsg = string | [string, ...string[]];
 const [toasts, setToasts] = createSignal<{ msg: ToastMsg }[]>([]);
 
 export { toasts };
@@ -735,8 +725,9 @@ export function toast(msg: ToastMsg, ms = 4000) {
     needSignIn();
     return;
   }
-  const t = { msg };
-  setToasts((l) => [...l, t]);
+  const t = { msg },
+    same = String(msg);
+  setToasts((l) => [...l.filter((x) => String(x.msg) !== same), t]); // the same text again: one toast, its time anew
   setTimeout(() => setToasts((l) => l.filter((x) => x !== t)), ms);
 }
 
@@ -768,55 +759,4 @@ export function fileBits(name0: unknown, type0: unknown) {
   const size = (b?: number) =>
     !b ? '' : b < 1024 ? `${b} b` : b < 1048576 ? `${Math.round(b / 1024)} kb` : `${(b / 1048576).toFixed(1)} mb`;
   return { base, ext, kind, size };
-}
-
-async function viewFile(folder: string, uid: number, name: string, index: number, messageId?: string) {
-  toast('opening…', 1200);
-  try {
-    const r = await B.attachmentData(folder, uid, name, index, messageId);
-    const bytes = Uint8Array.from(atob(r.data), (c) => c.charCodeAt(0));
-    const type = /\.pdf$/i.test(r.name) ? 'application/pdf' : r.type || 'application/octet-stream';
-    if (M.fileUrl) {
-      URL.revokeObjectURL(M.fileUrl);
-    }
-    const url = URL.createObjectURL(new Blob([bytes], { type }));
-    M.fileUrl = url;
-    change(() => {
-      S.overlay = { kind: 'file', url, name: r.name, pdf: type === 'application/pdf', folder, uid, index, messageId };
-      redraws.renderLayer();
-    });
-  } catch (e) {
-    toast(`file no open: ${errText(e)}`);
-  }
-}
-
-/** a file of a mail: messageId finds the mail if it moved since folder and uid were read */
-export async function openFile(
-  folder: string | undefined,
-  uid: number | undefined,
-  name: string,
-  index: number,
-  mode: 'open' | 'save',
-  messageId?: string,
-) {
-  if (!B.attachment) {
-    toast('demo. no real file.');
-    return;
-  }
-  if (!folder || !uid) {
-    toast('this copy no open. once sent, open it from Sent.'); // dude's copy of your mail, maybe still sending: the server's may never come here (Gmail splits off a new subject)
-    return;
-  }
-  if (mode === 'open' && /\.(pdf|png|jpe?g|gif|webp|bmp)$/i.test(name)) {
-    return viewFile(folder, uid, name, index, messageId);
-  }
-  toast(mode === 'save' ? 'saving…' : 'opening…', 1500);
-  try {
-    const r = await B.attachment(folder, uid, name, index, mode, messageId);
-    if (mode === 'save') {
-      toast(`saved: ${r.name}`);
-    }
-  } catch (e) {
-    toast(/RUNS_CODE/.test(errText(e)) ? 'save only. file can run code.' : `file no open: ${errText(e)}`);
-  }
 }

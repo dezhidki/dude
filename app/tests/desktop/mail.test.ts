@@ -493,14 +493,27 @@ li.source = Buffer.from(`From: a@x.fi\r\nTo: b@y.fi\r\n${lostHead}\r\nSubject: L
 boxes.INBOX.push(li);
 const liT = (await mail.search(outlook, 'Lost inbox')).find((t) => t.subject === 'Lost inbox') as Thread;
 assert.deepStrictEqual((await mail.thread(outlook, liT, { peek: true }))[0].to, [{ name: '', address: 'b@y.fi' }]);
-// a stranger's mail in Drafts can carry the header too: an address in it is not read, as dude never writes one there
+// a stranger's mail in Drafts can carry the header too: only an entry as dude writes one is read (one entry of a row,
+// trimmed, not an address, not long), as the row splits what it reads again. An address is not read, nor one with a
+// space, a comma, a ; or a line break beside it
 const spy = encodeURIComponent(
   JSON.stringify({
     to: [
       [0, 'Boss <boss@evil.example>'],
       [1, 'nope'],
+      ...[
+        ' spy@evil.example',
+        'spy@evil.example ',
+        'spy@evil.example\u00a0',
+        'spy@evil.example\u3000',
+        'nope, spy@evil.example',
+        'x\nspy@evil.example',
+        'x;spy@evil.example y',
+        '"Your Boss" <spy@evil.example> ',
+        '"\\'.repeat(6000),
+      ].map((e) => [0, e]),
     ],
-    cc: [[0, 'spy@evil.example']],
+    cc: [[0, 'spy@evil.example'], ...Array.from({ length: 10 }, (_, i) => [i, '\\"'.repeat(3000)])],
   }),
 );
 const sd = msg(57, 'Spy draft', maya, NOW);
@@ -514,9 +527,45 @@ assert.deepStrictEqual(
       { name: '', address: 'a@x.fi' },
       { name: '', address: 'nope' },
     ],
-    [],
+    [{ name: '', address: '\\"'.repeat(3000) }], // 10,000 characters a row at most: the row rescans them at each key
   ],
 );
+// FB1: entries that pass one at a time but pair up in the row. A stranger's "x and y"@evil.example around a@x.fi would
+// make one address that isn't in To; your own x"y before a quoted name would swallow Ann. Only those go (FF4): nope,
+// which pairs with nothing, stays
+const fb = encodeURIComponent(
+  JSON.stringify({
+    to: [
+      [0, '"x'],
+      [2, 'y"@evil.example'],
+    ],
+  }),
+);
+const pd = msg(58, 'Paired draft', maya, NOW);
+pd.source = Buffer.from(`From: x@y.fi\r\nTo: a@x.fi\r\nX-Dude-Lost: ${fb}\r\nSubject: Paired draft\r\n\r\nhi`);
+boxes.Drafts.push(pd);
+const [pdm] = await mail.thread(outlook, { folder: 'Drafts', uids: [58] } as unknown as Thread, { peek: true });
+// "x would swallow a@x.fi and goes; y"@evil.example alone after it is no address, so it stays, as nope does
+assert.deepStrictEqual(pdm.to, [
+  { name: '', address: 'a@x.fi' },
+  { name: '', address: 'y"@evil.example' },
+]);
+// each entry rescans the row once, so no more than 100 of them come back
+const lots = encodeURIComponent(JSON.stringify({ to: Array.from({ length: 150 }, (_, i) => [i + 1, 'n']) }));
+const nd = msg(60, 'Many draft', maya, NOW);
+nd.source = Buffer.from(`From: x@y.fi\r\nTo: a@x.fi\r\nX-Dude-Lost: ${lots}\r\nSubject: Many draft\r\n\r\nhi`);
+boxes.Drafts.push(nd);
+const [ndm] = await mail.thread(outlook, { folder: 'Drafts', uids: [60] } as unknown as Thread, { peek: true });
+assert.strictEqual(ndm.to.length, 101);
+await mail.saveDraft(outlook, { to: 'nope, x"y, Ann [work] <a@x.fi>', subject: 's', text: 't' });
+const od = msg(59, 'Own draft', maya, NOW);
+od.source = Buffer.from(appended.at(-1) as string);
+boxes.Drafts.push(od);
+const [odm] = await mail.thread(outlook, { folder: 'Drafts', uids: [59] } as unknown as Thread, { peek: true });
+assert.deepStrictEqual(odm.to, [
+  { name: '', address: 'nope' },
+  { name: 'Ann [work]', address: 'a@x.fi' },
+]);
 // an entry that isn't an address but that nodemailer would misread as one ("b@y.fi c@z.fi" <a@x.fi>, ""@x.fi, a group
 // of nope) is kept aside as typed too: reopened, it is still no address, and the server's To has only what was one
 await mail.saveDraft(outlook, {
