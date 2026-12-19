@@ -426,7 +426,9 @@ export function AiSection() {
             <>
               <ModelField value={value()} />
               {aiState.typed ? (
-                <p class="hint">{provider() === 'claude' ? 'Enter keeps a model not listed.' : 'not listed. pick a row.'}</p>
+                <p class="hint">
+                  {provider() === 'claude' ? 'Enter keeps a model not listed.' : 'not listed. pick a row.'}
+                </p>
               ) : null}
               {money() ? <p class="hint">{money()}</p> : null}
               {p() === 'claude' || model() ? (
