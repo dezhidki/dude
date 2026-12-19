@@ -5740,6 +5740,14 @@ const STEPS: [string, string, string?, number?][] = [
     undefined,
     0,
   ],
+  // the quit while a save of the note fails on its way, newer text typed: saved from the folder's text as it is, never
+  // an (other copy) of dude's own older text (the quit's save runs at a folder switch here)
+  [
+    'notes view quit flying fail',
+    `const rw = __notes.write, rp = __notes.pick; let done = false; __notes.outside.put('Qff.md', 'qff.\\n'); return __until(() => document.querySelector('[data-note="Qff.md"]')).then((r) => { r.click(); __key('Enter'); return __until(() => document.activeElement === document.querySelector('.nt-body .cm-content')); }).then(() => { __notes.write = async () => { await new Promise((ok) => setTimeout(ok, 600)); done = true; throw new Error('ENOSPC'); }; __notes.pick = async () => null; __typeAt('.nt-body .cm-content', 'QF1'); __key('Escape'); __key('Enter'); __typeAt('.nt-body .cm-content', 'QF2'); return __cmd('Pick Notes Folder'); }).then(() => __notes.open()).then((f) => { const t = f.files.find((x) => x.path === 'Qff.md')?.text, copies = f.files.filter((x) => x.path.startsWith('Qff (')).map((x) => x.path); if (t !== 'qff.\\nQF1QF2' || copies.length) throw new Error('saved ' + JSON.stringify(t) + ', copies ' + copies); return __until(() => done, 2000); }).finally(() => { __notes.write = rw; __notes.pick = rp; __click('[data-note="people/Maya.md"]'); })`,
+    undefined,
+    0,
+  ],
   // the quit with a save on its way and newer text typed: saved from the text that save leaves (the last steps here)
   [
     'notes view quit flying',

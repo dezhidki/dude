@@ -732,13 +732,19 @@ export function notesAtQuit(): Map<string, string> {
       saveWaiting(n.open);
     }
   }
+  // the save on its way may land or fail, its answer too late (a quit) or dropped (a switch): saved again first, so the
+  // folder holds its text either way and a newer text of the note goes on from it. One to a note another app renamed
+  // since: its text went with the note, saved at the new name below
   const f = nm.flying;
+  if (f && f.path !== nm.followed) {
+    if (nm.waiting.has(f.path)) {
+      N.saveNow(f.path, f.text, f.base); // the newer text below is kept beside if this fails
+    } else {
+      save(f.path, f.text, f.base);
+    }
+  }
   for (const [path, w] of nm.waiting) {
     save(path, w.text, f?.path === path ? f.text : w.base);
-  }
-  // one to a note another app renamed since: its text went with the note, saved at the new name above
-  if (f && f.path !== nm.followed && !nm.waiting.has(f.path)) {
-    save(f.path, f.text, f.base); // its answer may come too late (a quit) or be dropped (a switch): saved again, landed or not
   }
   return saved;
 }
