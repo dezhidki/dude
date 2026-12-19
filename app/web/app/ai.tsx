@@ -18,14 +18,16 @@ const [aiState, setAi] = createStore({
   /** main's answer; null: no ai here (the demo) */
   setup: null as AiSetup | null,
   models: [] as AiModel[],
-  /** what OpenRouter says of the key set; 'checking' while main asks, null: no key (or not OpenRouter) */
-  key: null as AiKeyCheck | 'checking' | null,
+  /** what OpenRouter last said of the key set (kept while it is checked again: nothing jumps); null: no key */
+  key: null as AiKeyCheck | null,
+  /** main is checking the key */
+  checking: false,
   busy: false,
   last: null as AiUsage | null,
 });
 
 /** OpenRouter's key is set and not refused (it works, or was not checked): the model comes next */
-const keyWorks = () => typeof aiState.key === 'object' && aiState.key !== null && aiState.key.ok !== false;
+const keyWorks = () => !!aiState.key && aiState.key.ok !== false;
 
 const provider = () => SET().aiProvider;
 /** the model picked for the provider; '' with Claude Code: its own default */
@@ -56,13 +58,14 @@ export async function readAi() {
 /** the last readModels asked: an older answer that comes after it is dropped */
 let asked = 0;
 
-/** the provider's models and, with an OpenRouter key, what OpenRouter says of it (the key line shows checking) */
+/** the provider's models and, with an OpenRouter key, what OpenRouter says of it (the key line shows checking, the
+ * rest stays as it was) */
 async function readModels() {
   const p = provider(),
     n = ++asked;
   change(() =>
     setAi((s) => {
-      s.key = p === 'openrouter' && s.setup?.key ? 'checking' : null;
+      s.checking = p === 'openrouter' && !!s.setup?.key;
     }),
   );
   if (!p) {
@@ -74,7 +77,10 @@ async function readModels() {
       change(() =>
         setAi((s) => {
           s.models = r?.models ?? [];
-          s.key = r?.key ?? null;
+          s.checking = false;
+          if (p === 'openrouter') {
+            s.key = r?.key ?? null; // Claude Code's answer keeps it: back on OpenRouter it shows while checked again
+          }
         }),
       ); // flushed: the list below reads it
       if (r?.listError) {
@@ -89,7 +95,7 @@ async function readModels() {
     if (n === asked) {
       change(() =>
         setAi((s) => {
-          s.key = null; // not checked: no list to pick from either
+          s.checking = false; // the key's last answer stays; the toast says why there is no list
         }),
       );
       toast(`no model list: ${errText(e)}`);
@@ -243,11 +249,14 @@ const k = (n: number) => (n >= 1000 ? `${(n / 1000).toFixed(1)}k` : String(n));
  * '' with none set */
 function keyLine(): string {
   const c = aiState.key;
-  if (!c || !aiState.setup?.key) {
+  if (!aiState.setup?.key) {
     return '';
   }
-  if (c === 'checking') {
+  if (aiState.checking) {
     return 'checking key.';
+  }
+  if (!c) {
+    return '';
   }
   if (c.ok === null) {
     return `key not checked: ${c.why}`;
@@ -357,7 +366,7 @@ export function AiSection() {
               <p class="hint">{aiState.setup ? keyHint(aiState.setup) : ''}</p>
               {keyLine() ? (
                 <p
-                  class={['hint', { bad: typeof aiState.key === 'object' && aiState.key?.ok === false }]}
+                  class={['hint', { bad: !aiState.checking && aiState.key?.ok === false }]}
                   data-a="ai-key-check"
                   role="status"
                 >
