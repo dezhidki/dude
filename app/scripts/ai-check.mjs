@@ -162,7 +162,7 @@ if (mode === 'claude') {
     const r = await fetch(`https://openrouter.ai/api/v1${at}`, { headers: { authorization: `Bearer ${key}` } }).catch(
         () => null,
       ),
-      data = r && (await r.json().catch(() => ({}))).data,
+      data = r && (await r.json().catch(() => null))?.data,
       nums = Object.entries(data ?? {}).filter(([, v]) => v === null || ['number', 'boolean'].includes(typeof v));
     console.log(`${at}: ${r ? `http ${r.status}` : 'no answer'} ${nums.map(([k, v]) => `${k} ${v}`).join(', ')}`);
   }
