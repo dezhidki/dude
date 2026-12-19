@@ -632,6 +632,7 @@ textarea {
 }
 /* no name can reorder another, nor the address beside it, which shows whole */
 .people .who,
+.ppl .who,
 .people .addr {
   unicode-bidi: isolate;
 }
@@ -643,12 +644,13 @@ textarea {
   color: var(--text-2);
 }
 /* the row's whole width, whatever it holds: its fit is measured against it */
-.people .ppl {
+.ppl {
   flex: 1;
 }
 /* a name keeps to one line, cut short (all of it on hover), so no name can push the address or the fold out of
    sight, however long or padded */
-.people .who {
+.people .who,
+.ppl .who {
   display: inline-block;
   max-width: 100%;
   overflow: hidden;
@@ -657,7 +659,7 @@ textarea {
   vertical-align: bottom;
 }
 /* a text button: a 24px target in a 20px line, its focus ring clear of the name before it */
-.people .more {
+.ppl .more {
   display: inline-block;
   min-height: 24px;
   margin: -2px 0 -2px 4px;
@@ -669,10 +671,10 @@ textarea {
   font-weight: 700;
   cursor: pointer;
 }
-.people .more:hover {
+.ppl .more:hover {
   color: var(--text);
 }
-.people .more:focus-visible {
+.ppl .more:focus-visible {
   outline-offset: 0;
 }
 .msg-h .macts {

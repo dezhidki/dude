@@ -5100,6 +5100,12 @@ const STEPS: [string, string, string?, number?][] = [
     `return __until(() => __S.composer || __rsn > 1, 2000).then(() => { if (__rsn !== 1) throw new Error('Enter sent rsvp ' + __rsn + ' times'); if (!__S.composer) throw new Error('no reply all'); }).finally(() => { __demo.rsvp = __rsv; })`,
   ],
   ['rsvp enter back', `document.activeElement?.blur(); __key('Escape'); __key('Escape')`, '.row', 500],
+  // an invitation's who row is a people row: whole names, Me, 2 lines and +N more., which a click opens
+  [
+    'invite who',
+    `window.__th = __B.thread; __B.thread = async (t, o) => (await __th.call(__B, t, o)).map((m) => (m.invite ? { ...m, uid: m.uid + 2e6, invite: { ...m.invite, attendees: [...m.invite.attendees, ...Array.from({ length: 60 }, (_, k) => ({ email: 'guest' + k + '@x.fi', name: 'Guest Number ' + k, status: '' }))] } } : m)); [...document.querySelectorAll('.row')].find((r) => r.textContent.includes('Invitation: Research seminar')).click(); return __until(() => __S.msgs.some((m) => m.invite?.attendees?.length === 63) && document.querySelector('.invite [data-more="who"]'), 3000).then(() => { const a = document.querySelector('.invite [data-more="who"]').parentElement, n = a.querySelectorAll('.who').length, h = a.getBoundingClientRect().height / Number.parseFloat(getComputedStyle(a).lineHeight), b = a.querySelector('.more'); if (a.previousElementSibling.textContent !== 'who' || !a.textContent.startsWith('Department Calendar, Maya Lindqvist, Lena Virtanen, Me, Guest Number 0') || h < 1.5 || h > 2.1 || b.textContent !== '+' + (64 - n) + ' more.' || [...a.querySelectorAll('.who')].some((w) => w.getClientRects().length !== 1)) throw new Error('who: ' + a.textContent.slice(0, 120) + ' ' + h + ' lines'); b.click(); return __until(() => a.querySelectorAll('.who').length === 64 && !a.querySelector('.more')); }).finally(() => { __B.thread = __th; })`,
+  ],
+  ['invite who back', `document.activeElement?.blur(); __key('Escape')`, '.row', 500],
   // AK20: the picker offers no mail the event has already, under another id: a Message-ID in common
   [
     'mids list',

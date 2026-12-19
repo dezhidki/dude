@@ -443,13 +443,13 @@ function Invite(props: { i: number }) {
       <span class="inv-a">{a}</span>
     </div>
   );
-  const who = () => {
+  const who = (): Person[] => {
     const ppl = [v().organizer, ...(v().attendees || [])].filter(
       (p): p is { name: string; email: string } => !!p?.email,
     );
     return ppl
       .filter((p, k) => ppl.findIndex((q) => q.email.toLowerCase() === p.email.toLowerCase()) === k)
-      .map((p) => (p.email.toLowerCase() === meAddr() ? 'Me' : p.name || p.email));
+      .map((p) => ({ name: p.name, address: p.email }));
   };
   return (
     <>
@@ -510,9 +510,7 @@ function Invite(props: { i: number }) {
             </button>,
           )}
           {v().where ? row('where', v().where) : null}
-          {who().length
-            ? row('who', who().slice(0, 6).join(', ') + (who().length > 6 ? ` +${who().length - 6}` : ''))
-            : null}
+          <People q="who" ppl={who()} />
         </div>
       )}
     </>
