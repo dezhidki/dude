@@ -253,12 +253,18 @@ const hold = (path: string, text: string) => storeHeld([...heldNow(), { path, te
  * unplugged when another was picked) waits for that one */
 async function keepHeld(dir: string) {
   const here = (h: Held) => (h.dir ?? dir) === dir;
+  let said = false;
   for (const h of heldNow().filter(here)) {
     let d: NotesDiff;
     try {
       d = await N.create(kept(h.path), h.text);
     } catch (e) {
-      return toast(`keep fail: ${noteErr(e)}`, 7000); // held still: the next start tries again
+      // held still (the next start tries again); the text held after it is kept now
+      if (!said) {
+        said = true;
+        toast(`keep fail: ${noteErr(e)}`, 7000);
+      }
+      continue;
     }
     const l = heldNow(),
       i = l.findIndex((x) => x.path === h.path && x.text === h.text && x.dir === h.dir);

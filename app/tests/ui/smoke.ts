@@ -5336,6 +5336,13 @@ const STEPS: [string, string, string?, number?][] = [
     undefined,
     0,
   ],
+  // held text that can't be kept (a name too long) stays held, and the text held after it is kept still; said once
+  [
+    'notes view held after one not kept',
+    `const rc = __notes.create, n = () => [...document.querySelectorAll('#toast > div')].filter((t) => t.textContent === 'keep fail: name too long.').length; __notes.create = async (p, t) => { if (t === 'BAD1') throw new Error('ENAMETOOLONG'); return rc(p, t); }; localStorage.setItem('dude:notes:unsaved', JSON.stringify([{ path: 'Bad.md', text: 'BAD1', dir: '~/Notes' }, { path: 'Bad2.md', text: 'BAD1', dir: '~/Notes' }, { path: 'Good.md', text: 'GOOD1', dir: '~/Notes' }])); return __cmd('Pick Notes Folder').then(() => __until(() => __S.notes?.files['Good (kept).md'] === 'GOOD1', 2000).catch(() => { throw new Error('blocked: ' + localStorage.getItem('dude:notes:unsaved')); })).then(() => { const h = JSON.parse(localStorage.getItem('dude:notes:unsaved')); if (h?.map((x) => x.path).join() !== 'Bad.md,Bad2.md') throw new Error('held ' + JSON.stringify(h)); if (n() !== 1) throw new Error('keep fail said ' + n()); localStorage.removeItem('dude:notes:unsaved'); }).finally(() => { __notes.create = rc; __click('[data-note="people/Maya.md"]'); })`,
+    undefined,
+    0,
+  ],
   // a save with the folder not there says so (not a pick); after a folder switch the next failure is said again
   [
     'notes view folder not there',
