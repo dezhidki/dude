@@ -298,6 +298,8 @@ for (const bad of [
   'GIT~1/x.md',
   'OBSIDI~1/x.md',
   'TRASH~1/x.md',
+  'Plan~1.md',
+  'work/NOTES~12.MD',
   'work./x.md',
   'work /x.md',
   'CON.md',
@@ -313,6 +315,10 @@ for (const bad of [
   throws(() => notes.write(bad, 'x', null), 'BAD_PATH');
 }
 assert.strictEqual(notes.write('Plan~ok.md', 'x', null).files[0].path, 'Plan~ok.md');
+// a ~ and a digit in a name that is no 8.3 alias (a space, a long part) is a note like any other
+for (const ok of ['Trip ~2 days.md', 'Budget ~1M.md', 'v1~2 notes.md', 'Planning~1.md']) {
+  assert.strictEqual(notes.write(ok, 'x', null).files[0].path, ok);
+}
 Object.defineProperty(process, 'platform', platform);
 assert.strictEqual(notes.write('a:b.md', 'x', null).files[0].path, 'a:b.md');
 assert.strictEqual(notes.write('Plan~1.md', 'x', null).files[0].path, 'Plan~1.md');

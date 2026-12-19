@@ -31,8 +31,10 @@ const lstat = (abs: string) => {
   }
 };
 
-// biome-ignore lint/suspicious/noControlCharactersInRegex: Windows refuses control characters in names
-const WIN_BAD = /[:*?"<>|\x00-\x1f]|[. ]$|~\d|^(con|prn|aux|nul|com[0-9¹²³]|lpt[0-9¹²³])(\.|$)/i;
+// an 8.3 alias is its shape whole (GIT~1, Plan~1.md): a ~ and a digit elsewhere (`Trip ~2 days.md`) are a name's own
+const WIN_BAD =
+  // biome-ignore lint/suspicious/noControlCharactersInRegex: Windows refuses control characters in names
+  /[:*?"<>|\x00-\x1f]|[. ]$|^[^. ]{1,6}~\d{1,6}(\.[^. ]{1,3})?$|^(con|prn|aux|nul|com[0-9¹²³]|lpt[0-9¹²³])(\.|$)/i;
 
 /** the folder in use, while it is still itself: not swapped for a symlink elsewhere (a sync peer can) */
 function real(): string | null {
