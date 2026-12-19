@@ -5672,6 +5672,32 @@ const STEPS: [string, string, string?, number?][] = [
     undefined,
     0,
   ],
+  // the title asked, focus gone from its field (a click on the page, Tab to the list): Esc still lets it go, and the
+  // notes stay reachable (a click on one opens it and the title asked goes)
+  [
+    'notes view ask esc click away',
+    `__key('c'); return __until(() => document.activeElement?.dataset.n === 'ask').then(() => { document.activeElement.blur(); __key('Escape'); return __until(() => !__S.notes.ask && !document.querySelector('.nt-ask')); })`,
+    undefined,
+    0,
+  ],
+  [
+    'notes view ask esc tab',
+    `__key('c'); return __until(() => document.activeElement?.dataset.n === 'ask').then(() => { document.querySelector('[data-note="work/Weekly.md"]').focus(); __key('Escape'); return __until(() => !__S.notes.ask && !document.querySelector('.nt-ask')); })`,
+    undefined,
+    0,
+  ],
+  [
+    'notes view ask click note',
+    `__key('c'); return __until(() => document.activeElement?.dataset.n === 'ask').then(() => { __click('[data-note="work/Weekly.md"]'); return __until(() => __S.notes.open === 'work/Weekly.md' && !__S.notes.ask && !document.querySelector('.nt-ask') && document.querySelector('.nt-h h1')?.textContent === 'Weekly'); })`,
+    undefined,
+    0,
+  ],
+  [
+    'notes view rename esc click away',
+    `__key('F2'); return __until(() => document.activeElement?.dataset.n === 'ask').then(() => { document.activeElement.blur(); __key('Escape'); return __until(() => !__S.notes.ask && !document.querySelector('.nt-ask') && __S.notes.open === 'work/Weekly.md'); })`,
+    undefined,
+    0,
+  ],
   // F2 renames: the links to it follow; Z puts back the name and the links
   [
     'notes view rename',
@@ -5739,6 +5765,13 @@ const STEPS: [string, string, string?, number?][] = [
   [
     'notes view new folder',
     `__key('k', { ctrlKey: true }); return __until(() => document.querySelector('.cmd input')).then(() => { __type('.cmd input', 'new folder'); return __until(() => document.querySelector('.cmd li .t')?.textContent === 'New Folder'); }).then(() => { __key('Enter'); return __until(() => document.querySelector('.cmd input') && !document.querySelector('.cmd li')); }).then(() => { __type('.cmd input', 'projects'); return __until(() => document.querySelector('.cmd li .t')?.textContent === 'New Folder: projects'); }).then(() => { __key('Enter'); return __until(() => document.querySelector('[data-dir="projects"]') && __toast() === 'folder made.'); })`,
+    undefined,
+    0,
+  ],
+  // the list's folder button opens the same New Folder page
+  [
+    'notes view new folder button',
+    `__click('[data-a="new-folder"]'); return __until(() => document.querySelector('.cmd input') && !document.querySelector('.cmd li') && document.querySelector('.cmd')?.textContent.includes('new folder')).then(() => { __key('Escape'); return __until(() => !document.querySelector('.cmd input')); })`,
     undefined,
     0,
   ],

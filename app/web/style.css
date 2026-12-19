@@ -3557,6 +3557,9 @@ textarea {
   color: var(--text);
   white-space: nowrap;
 }
+.nt-sh .ibtn {
+  flex-shrink: 0;
+}
 .nt-dir {
   color: var(--text-3);
   font: 400 11px / 16px var(--mono);

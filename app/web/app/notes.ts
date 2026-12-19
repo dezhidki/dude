@@ -351,6 +351,7 @@ export function openNote(path: string | null, at?: number) {
   if (!n || (path !== null && !(path in n.files))) {
     return;
   }
+  n.ask = null; // any note opened lets go the title asked (half a name is not worth keeping)
   if (n.open !== path) {
     notesAtLeave();
     n.open = path;

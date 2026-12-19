@@ -28,6 +28,12 @@ export const ic = {
       <path d="M1 14.3h13" />
     </svg>
   ),
+  folderPlus: () => (
+    <svg width="15" height="15" viewBox="0 0 15 15" fill="none" stroke="currentColor" stroke-width="1.3">
+      <path d="M1 3.2h4l1.3 1.5H12.5v7.6H1z" />
+      <path d="M10.5 7.2v3.6M8.7 9h3.6" />
+    </svg>
+  ),
   search: () => (
     <svg width="14" height="14" viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="1.4">
       <circle cx="6" cy="6" r="4.8" />

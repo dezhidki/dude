@@ -73,6 +73,16 @@ function NoteList() {
         >
           <ic.pen />
         </button>
+        <button
+          class="ibtn"
+          data-a="new-folder"
+          onMouseDown={noFocus}
+          onClick={press('create-folder')}
+          title={tip('create-folder')}
+          aria-label={tip('create-folder')}
+        >
+          <ic.folderPlus />
+        </button>
       </header>
       {S.notes?.find ? <Find /> : <Rows />}
     </aside>
