@@ -1056,6 +1056,19 @@ const STEPS: [string, string, string?, number?][] = [
     '.row',
     400,
   ],
+  // more free mail: no domain line
+  [
+    'sender free mail aol.com',
+    `${ONE_FROM('kim@aol.com')}.then(() => { const d = document.querySelector('.contact [data-q="domain"]'); __B.search = __srch; __key('Escape'); if (d) throw new Error('domain line: ' + d.textContent); })`,
+    '.row',
+    400,
+  ],
+  [
+    'sender free mail luukku.com',
+    `${ONE_FROM('kim@luukku.com')}.then(() => { const d = document.querySelector('.contact [data-q="domain"]'); __B.search = __srch; __key('Escape'); if (d) throw new Error('domain line: ' + d.textContent); })`,
+    '.row',
+    400,
+  ],
   ['contact pane done', `__key('0')`, '.cal-pane', 400],
   ['week', `__key('2')`, '.wk', 400],
   ['tips week', `__tips()`],
