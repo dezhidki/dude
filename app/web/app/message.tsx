@@ -249,11 +249,19 @@ function OpenMsg(props: { i: number; focus: boolean }) {
         <div class="inv-row">
           <span class="inv-q">from</span>
           <span class="inv-a">
-            <span class="who" title={whole(m().from)}>
+            <span
+              class={['who', { whole: !addrBeside(m().from) && !isMe(m().from) && !!m().from?.address }]}
+              title={whole(m().from)}
+            >
               {nameShown(m().from)}
             </span>
             {/* the real address beside the name, whole: a name can say anything. Not twice: a name that is it */}
-            {addrBeside(m().from) || isMe(m().from) ? <span class="addr">{m().from?.address}</span> : null}
+            {addrBeside(m().from) || isMe(m().from) ? (
+              <>
+                {' '}
+                <span class="addr">{m().from?.address}</span>
+              </>
+            ) : null}
           </span>
         </div>
         <People i={props.i} q="to" ppl={m().to} />
@@ -357,7 +365,7 @@ function OpenMsg(props: { i: number; focus: boolean }) {
 
 /** a name cut short in a row, whole on hover, with its address */
 const whole = (p: Person | null | undefined) =>
-  addrBeside(p) || isMe(p) ? `${nameShown(p)} <${p?.address}>` : p?.address;
+  addrBeside(p) || isMe(p) ? `${nameShown(p)} <${p?.address}>` : p?.address || nameOf(p);
 
 /** a To, Cc, Bcc or who row of mail i: each name, whole on hover with its address. Past 2 lines it folds, ending in
  * `+N more.`, which shows this row whole; Show All People shows all of the mail's. Not kept: opened again, it folds */
@@ -365,6 +373,7 @@ function People(props: { i: number; q: string; ppl: Person[] | undefined }) {
   const [mine, setMine] = createSignal(false);
   const all = () => mine() || S.allPeople.has(props.i);
   const [cut, setCut] = createSignal(Infinity); // how many show while it's folded
+  const shownList = () => (all() ? props.ppl : props.ppl?.slice(0, cut())) ?? [];
   // the most names that fit in 2 lines with `+N more.` after them, tried on the page (names differ in width);
   // again when the row's width changes, not its height, which the fit itself changes.
   // ponytail: a list that changes while open keeps its count until the width changes; refit on its length if it matters
@@ -408,12 +417,16 @@ function People(props: { i: number; q: string; ppl: Person[] | undefined }) {
         <div class="inv-row">
           <span class="inv-q">{props.q}</span>
           <span class="inv-a ppl" ref={fold}>
-            <For each={all() ? props.ppl : props.ppl.slice(0, cut())}>
+            <For each={shownList()}>
               {(p, k) => (
                 <>
-                  {k() ? ', ' : ''}
-                  <span class="who" title={whole(p)}>
-                    {nameShown(p)}
+                  {k() ? ' ' : ''}
+                  {/* the comma stays on its name's line, so no line starts with it */}
+                  <span class="pp">
+                    <span class="who" title={whole(p)}>
+                      {nameShown(p)}
+                    </span>
+                    {k() < shownList().length - 1 ? ',' : ''}
                   </span>
                 </>
               )}
