@@ -23,6 +23,7 @@ import { change, fold, M, S, toast } from './core.ts';
 import { openCmd } from './layer.tsx';
 import {
   applyDiff,
+  edited,
   foldDir,
   follow,
   goNotes,
@@ -237,11 +238,13 @@ async function relinkAll(was: string[], from: string, to: string, only?: string[
       continue;
     }
     if (p === S.notes?.open) {
-      // its text may not be saved yet: put right in the box, it saves as typing does
+      // its text may not be saved yet: put right in the box, it saves as typing does (its box gone a moment, a title
+      // asked over it: as typed, and the box shows it back)
       const fresh = relink(nm.text, p, was, now, from, to);
-      if (fresh !== nm.text && nm.ed) {
+      if (fresh !== nm.text) {
         changed.push(p);
-        nm.ed.view.dispatch({ changes: diff(nm.text, fresh) });
+        const ed = nm.ed;
+        ed ? ed.view.dispatch({ changes: diff(nm.text, fresh) }) : change(() => edited(fresh));
       }
       continue;
     }

@@ -5748,6 +5748,13 @@ const STEPS: [string, string, string?, number?][] = [
     undefined,
     0,
   ],
+  // Z of a rename puts the links back in the open note even when its box is gone a moment (C asks a title over it)
+  [
+    'notes view undo relinks open note',
+    `__notes.outside.put('Rl A.md', 'see [[Rl B]].\\n'); __notes.outside.put('Rl B.md', 'b.\\n'); return __until(() => document.querySelector('[data-note="Rl B.md"]')).then((r) => { r.click(); __key('F2'); return __until(() => document.activeElement?.dataset.n === 'ask'); }).then(() => { __type('[data-n="ask"]', 'Rl C'); __key('Enter'); return __until(() => __S.notes.open === 'Rl C.md' && __S.notes.files['Rl A.md'] === 'see [[Rl C]].\\n' && __toast().startsWith('renamed. 1 note relinked.')); }).then(() => { __click('[data-note="Rl A.md"]'); return __until(() => __S.notes.open === 'Rl A.md' && __val('.nt-body .cm-content') === 'see [[Rl C]].\\n'); }).then(() => { __key('z'); __key('c'); return __until(() => 'Rl B.md' in __S.notes.files && __toast() === 'undone.'); }).then(() => { __key('Escape'); return __until(() => __val('.nt-body .cm-content') === 'see [[Rl B]].\\n' && __S.notes.files['Rl A.md'] === 'see [[Rl B]].\\n', 2000).catch(() => { throw new Error('box ' + JSON.stringify(__val('.nt-body .cm-content')) + ', saved ' + JSON.stringify(__S.notes.files['Rl A.md'])); }); }).then(() => __click('[data-note="people/Maya.md"]'))`,
+    undefined,
+    0,
+  ],
   // the quit with a save on its way and newer text typed: saved from the text that save leaves (the last steps here)
   [
     'notes view quit flying',
