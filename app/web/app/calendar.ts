@@ -158,6 +158,9 @@ export async function connectCalendar() {
 export const events = () => LS.get<CalItem[]>('events', []);
 
 export function eventDialog(at: { start?: number; end?: number } = {}) {
+  if (S.screen === 'notes') {
+    goCal(); // the notes have no side pane for the form: it opens on the week
+  }
   const t = S.screen === 'thread' ? S.open : null;
   const guests = new Set<string>();
   if (t) {

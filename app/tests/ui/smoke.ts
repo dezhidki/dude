@@ -5726,6 +5726,13 @@ const STEPS: [string, string, string?, number?][] = [
     undefined,
     0,
   ],
+  // Create Event from the palette on the notes: the event form, on the week (the notes have no side pane for it)
+  [
+    'notes view create event',
+    `const was = __S.notes.open; return __cmd('Create Event').then(() => __until(() => __S.screen === 'calendar' && document.querySelector('[data-e="title"]'), 1000).catch(() => { throw new Error('screen ' + __S.screen + ', form ' + !!__S.eventForm + ', title field ' + !!document.querySelector('[data-e="title"]')); })).then(() => { __key('Escape'); return __until(() => !__S.eventForm); }).then(() => { __key('4'); return __until(() => __S.screen === 'notes' && __S.notes.open === was); })`,
+    undefined,
+    0,
+  ],
   // the quit with a save on its way and newer text typed: saved from the text that save leaves (the last steps here)
   [
     'notes view quit flying',
