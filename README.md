@@ -150,7 +150,7 @@ git tag v0.4.0 && git push --tags
 ## Privacy
 
 - No dude server. App talks only to Google or Microsoft: sign-in, IMAP, SMTP, calendar. And the AI you turn on, if any.
-- AI: off by default. Settings picks one: OpenRouter (only providers that say they don't collect your data), or Claude Code on this computer, on your Claude plan (no tools, no MCP, no settings). OpenRouter key: kept like the sign-in tokens, never shown again, never in the log. No keyring and start question not answered: key kept only until dude closes, never as plain text.
+- AI: off by default. Settings picks one: OpenRouter (only providers that say they don't collect your data), or Claude Code on this computer, on your Claude plan (no tools, no MCP, no settings). OpenRouter key: kept like the sign-in tokens, never shown again, never in the log. Key first: dude checks it at once on OpenRouter's credits call (credits left, or why not), and only a key that works opens the model list: type to search, each model with its price per 1M tokens. No keyring and start question not answered: key kept only until dude closes, never as plain text.
 - Tokens: encrypted with the OS keychain (Electron `safeStorage`), in a file only your user can read (mode `0600`). Linux on a desktop Chromium doesn't know (sway, i3, …): dude asks the Secret Service (gnome-keyring, KeePassXC) or KWallet itself, when one is on the session bus. No keyring at all? dude asks at start:
   - `K` get a keyring: install guide for Ubuntu, Debian, Fedora, Arch, and the sway step.
   - `P` passphrase each start: scrypt, then AES-256-GCM. Safe from a stolen disk, a backup, other users. Not from apps you run while dude is open, nor a weak passphrase. Forgot it: sign in again.

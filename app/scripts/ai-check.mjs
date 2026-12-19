@@ -148,7 +148,7 @@ if (mode === 'claude') {
 } else {
   const file = opt('key-file'),
     key = (file ? fs.readFileSync(file, 'utf8').split('\n')[0] : (process.env.OPENROUTER_API_KEY ?? '')).trim();
-  const { models: list, left } = await models('openrouter', key);
+  const { models: list, key: keyed } = await models('openrouter', key);
   const priced = list.filter((m) => m.price && m.price.input + m.price.output > 0),
     byPrice = [...priced].sort((a, b) => a.price.input + a.price.output - (b.price.input + b.price.output)),
     mid = byPrice[Math.floor(byPrice.length / 2)];
@@ -156,7 +156,13 @@ if (mode === 'claude') {
   for (const m of [byPrice[0], byPrice[Math.floor(byPrice.length / 4)], mid, byPrice.at(-1)].filter(Boolean)) {
     console.log(`  ${m.id} (${m.name}): $${m.price.input} / $${m.price.output}`);
   }
-  console.log(key ? `credits left: ${left === null ? 'not said (key no good?)' : `$${left.toFixed(4)}`}` : 'no key.');
+  console.log(
+    !keyed
+      ? 'no key.'
+      : !keyed.ok
+        ? `key no work: ${keyed.why}`
+        : `credits left: ${keyed.left === null ? 'not said' : `$${keyed.left.toFixed(4)}`}`,
+  );
   const model = opt('model') ?? mid?.id;
   if (!key) {
     console.log('no runs without a key: --key-file FILE, or OPENROUTER_API_KEY.');

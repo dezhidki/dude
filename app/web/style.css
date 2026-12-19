@@ -1957,6 +1957,30 @@ textarea {
   line-height: 22px;
   overflow-wrap: anywhere;
 }
+/* settings' ai model picker: a dropdown, its ▾ over the field's right end; the list scrolls */
+.aimodel {
+  position: relative;
+  max-width: 360px;
+  margin: 0 0 10px;
+}
+.aimodel .field {
+  padding-right: 32px;
+  cursor: pointer;
+}
+.aimodel-v {
+  position: absolute;
+  top: 0;
+  right: 12px;
+  height: 34px;
+  display: flex;
+  align-items: center;
+  color: var(--text-2);
+  pointer-events: none;
+}
+.aimodel .sugg {
+  max-height: 320px;
+  overflow-y: auto;
+}
 @media (max-width: 768px) {
   .settings section {
     padding: 16px;

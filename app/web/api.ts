@@ -352,6 +352,9 @@ export interface AiModel {
   price?: { input: number; output: number };
 }
 
+/** what OpenRouter says of the key set: it works, with the credits left in dollars (null: not said), or why not */
+export type AiKeyCheck = { ok: true; left: number | null } | { ok: false; why: string };
+
 export interface AiSetup {
   /** an OpenRouter key is set (the window never gets it back) */
   key: boolean;
@@ -448,8 +451,8 @@ export interface Mail {
   aiSetup(): Promise<AiSetup>;
   /** sets the OpenRouter key; '' removes it */
   aiKey(key: string): Promise<AiSetup>;
-  /** the picker's models, and OpenRouter's credits left in dollars (null: none known) */
-  aiModels(provider: AiProvider): Promise<{ models: AiModel[]; left: number | null }>;
+  /** the picker's models, and what OpenRouter says of the key set (null: no key, or Claude Code) */
+  aiModels(provider: AiProvider): Promise<{ models: AiModel[]; key: AiKeyCheck | null }>;
   onOpen(cb: (id: string) => void): void;
   onDo(cb: (what: string) => void): void;
   onAuth(cb: (info: AuthInfo) => void): void;

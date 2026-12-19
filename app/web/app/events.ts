@@ -18,7 +18,7 @@ import {
   toggleDone,
   undo,
 } from './actions.ts';
-import { aiBusy, stopAi } from './ai.tsx';
+import { aiBusy, openModels, stopAi } from './ai.tsx';
 import {
   answerEvent,
   calToday,
@@ -424,6 +424,9 @@ function settingsKey({ e, k, tgt }: Key): boolean {
     } else {
       goMail();
     }
+  } else if (k === 'ArrowDown' && tgt.dataset?.a === 'aimodel') {
+    e.preventDefault();
+    openModels(tgt as HTMLInputElement); // its list shut (an open one takes ↓ in suggKey)
   } else if (go) {
     e.preventDefault();
     go();

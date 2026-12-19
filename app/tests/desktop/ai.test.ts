@@ -171,14 +171,18 @@ assert.strictEqual(requestError(req({ turns: [] })), 'turns');
 assert.strictEqual(requestError(req({ schema: [] as never })), 'schema');
 assert.strictEqual(requestError('x'), 'request');
 
-// the picker: only models with structured output, priced per 1M tokens; credits left only with a key
+// the picker: only models with structured output, priced per 1M tokens; the key checked on /credits, only with one
 {
   assert.deepStrictEqual(await models('openrouter', 'sk-test', base), {
     models: [{ id: 'a/json', name: 'A: Json', price: { input: 0.15, output: 0.6 } }],
-    left: 7.5,
+    key: { ok: true, left: 7.5 },
+  });
+  assert.deepStrictEqual((await models('openrouter', 'sk-bad', base)).key, {
+    ok: false,
+    why: 'openrouter does not know it.',
   });
   const before = seen.filter((s) => s.url === '/credits').length;
-  assert.strictEqual((await models('openrouter', '', base)).left, null);
+  assert.strictEqual((await models('openrouter', '', base)).key, null);
   assert.strictEqual(seen.filter((s) => s.url === '/credits').length, before);
 }
 
@@ -324,7 +328,7 @@ await assert.rejects(ask(cr('broken'), copts()), { message: 'claude: exit 3.' })
 }
 assert.deepStrictEqual(await models('claude', ''), {
   models: ['sonnet', 'opus', 'haiku', 'fable'].map((id) => ({ id, name: id })),
-  left: null,
+  key: null,
 });
 fs.rmSync(fake, { recursive: true, force: true });
 fs.rmSync(home, { recursive: true, force: true });

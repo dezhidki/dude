@@ -5,9 +5,10 @@ import { spawn } from 'node:child_process';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import type { AiModel, AiProvider, AiReply, AiRequest, AiTurn, AiUsage } from '../web/api.ts';
+import type { AiKeyCheck, AiModel, AiProvider, AiReply, AiRequest, AiTurn, AiUsage } from '../web/api.ts';
 
 const OPENROUTER = 'https://openrouter.ai/api/v1';
+const NO_GOOD = 'openrouter: key no good.';
 
 /** what a provider gives back; ask() adds the time */
 type Answer = { json: unknown; usage: Omit<AiUsage, 'ms'> };
@@ -96,7 +97,7 @@ async function call<T>(at: string, key: string, base: string, init: RequestInit 
       m = String(j.error?.message ?? `http ${r.status}`);
     throw new Error(
       code === 401
-        ? 'openrouter: key no good.'
+        ? NO_GOOD
         : code === 402
           ? 'openrouter: no credits left.'
           : /data policy/i.test(m)
@@ -160,21 +161,27 @@ const perM = (p?: string) => {
   return p !== undefined && Number.isFinite(n) && n >= 0 ? +(n * 1e6).toPrecision(6) : null;
 };
 
-/** the models the picker offers (only those that take a reply's schema) and the credits left (with a key) */
+/** what /credits, the cheapest call that needs the key, says of it: it works, with the credits left, or why not */
+async function keyCheck(key: string, base: string): Promise<AiKeyCheck> {
+  try {
+    const c = await call<{ data?: { total_credits: number; total_usage: number } }>('/credits', key, base);
+    return { ok: true, left: c.data ? c.data.total_credits - c.data.total_usage : null };
+  } catch (e) {
+    const m = (e as Error).message;
+    return { ok: false, why: m === NO_GOOD ? 'openrouter does not know it.' : m.replace(/^openrouter: /, '') };
+  }
+}
+
+/** the models the picker offers (only those that take a reply's schema), and with a key what OpenRouter says of it */
 export async function models(
   provider: AiProvider,
   key: string,
   base = OPENROUTER,
-): Promise<{ models: AiModel[]; left: number | null }> {
+): Promise<{ models: AiModel[]; key: AiKeyCheck | null }> {
   if (provider === 'claude') {
-    return { models: CLAUDE_MODELS, left: null };
+    return { models: CLAUDE_MODELS, key: null };
   }
-  const [list, credits] = await Promise.all([
-    call<ModelList>('/models', '', base),
-    key
-      ? call<{ data?: { total_credits: number; total_usage: number } }>('/credits', key, base).catch(() => null)
-      : null,
-  ]);
+  const [list, check] = await Promise.all([call<ModelList>('/models', '', base), key ? keyCheck(key, base) : null]);
   return {
     models: (list.data ?? [])
       .filter((m) => m.supported_parameters?.includes('structured_outputs'))
@@ -187,7 +194,7 @@ export async function models(
           ...(input !== null && output !== null ? { price: { input, output } } : {}),
         };
       }),
-    left: credits?.data ? credits.data.total_credits - credits.data.total_usage : null,
+    key: check,
   };
 }
 
