@@ -16,6 +16,9 @@ import { closeSugg } from './people.ts';
 
 /** the folder's calls: main's, or the demo's in memory (notesFor: the desktop's demo too, never the user's folder) */
 export let N: Notes = window.notes ?? DemoNotes;
+/** a notes key in dude's store: the desktop's demo keeps its own, so its ~/Notes (shown with the same name as the
+ * user's) never takes, clears or changes what the user's folder keeps there */
+const key = (k: string) => (window.notes && N === DemoNotes ? `demo:${k}` : k);
 
 /** what the notes screen keeps beside the store: the open note's text and base, its editor, and the saves */
 export const nm = {
@@ -189,7 +192,7 @@ export function foldDir(dir: string, on = !S.notes?.folded.includes(dir)) {
     return;
   }
   n.folded = on ? [...n.folded, dir] : n.folded.filter((d) => d !== dir);
-  LS.cache('notes:folded', n.folded);
+  LS.cache(key('notes:folded'), n.folded);
 }
 
 function fresh(f: NotesFolder): NotesState {
@@ -207,7 +210,7 @@ function fresh(f: NotesFolder): NotesState {
     find: null,
     ask: null,
     pick: -1,
-    folded: LS.get('notes:folded', ['.trash']),
+    folded: LS.get(key('notes:folded'), ['.trash']),
   };
 }
 
@@ -225,7 +228,7 @@ async function take(f: Promise<NotesFolder | null>) {
   }
   change(() => {
     const n = fresh(got),
-      last = LS.get<string | null>('notes:last', null);
+      last = LS.get<string | null>(key('notes:last'), null);
     S.notes = n;
     M.undo = M.undo.filter((u) => !('note' in u)); // a rename's or a trash's Z holds the folder before's paths
     nm.links.clear();
@@ -243,10 +246,10 @@ async function take(f: Promise<NotesFolder | null>) {
 type Held = { path: string; text: string; dir?: string | null };
 
 /** the text held, as it is now (a hold may come while one is kept) */
-const heldNow = () => LS.get<Held[]>('notes:unsaved', []);
+const heldNow = () => LS.get<Held[]>(key('notes:unsaved'), []);
 const storeHeld = (l: Held[]) => {
   try {
-    l.length ? LS.set('notes:unsaved', l) : LS.del('notes:unsaved');
+    l.length ? LS.set(key('notes:unsaved'), l) : LS.del(key('notes:unsaved'));
   } catch {} // a full store: nothing more can hold it
 };
 
@@ -360,7 +363,7 @@ export function openNote(path: string | null, at?: number) {
     n.dirty = going !== undefined && going !== nm.base;
     n.saving = false; // the note left's save, if slow, is no news here
     nm.ed?.reset(nm.text);
-    LS.cache('notes:last', path);
+    LS.cache(key('notes:last'), path);
   }
   if (path && at !== undefined) {
     nm.carets.set(path, at);
@@ -717,7 +720,7 @@ export function follow(n: NotesState, from: string, to: string) {
   if (c !== undefined) {
     nm.carets.set(to, c);
   }
-  LS.cache('notes:last', to);
+  LS.cache(key('notes:last'), to);
   if (n.dirty) {
     saveNote();
   }
