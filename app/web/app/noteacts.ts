@@ -286,7 +286,7 @@ async function relocate(from: string, to: string, said: string) {
   change(() => {
     applyDiff(d, false);
     if (S.notes?.open === from) {
-      follow(to);
+      follow(S.notes, from, to);
     }
   });
   const changed = await relinkAll(was, from, to);
@@ -305,7 +305,7 @@ async function relocate(from: string, to: string, said: string) {
       change(() => {
         applyDiff(back, false);
         if (S.notes?.open === to) {
-          follow(at);
+          follow(S.notes, to, at);
         }
       });
       await relinkAll(now, to, at, changed);

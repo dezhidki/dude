@@ -13,7 +13,6 @@ import { press } from './events.ts';
 import { ic } from './icons.tsx';
 import { followLink, hits, noteSuggest, openHit, picks } from './noteacts.ts';
 import {
-  caretOf,
   edited,
   foldDir,
   linkedFrom,
@@ -408,7 +407,7 @@ function NoteEditor() {
       ed.view.dispatch({ effects: mode.reconfigure(can(edit)) });
       const p = untrack(() => S.notes?.open);
       if (edit && p) {
-        ed.focus(caretOf(p));
+        ed.focus(nm.carets.get(p) ?? nm.text.length); // where it last was; at the end in a note not edited yet
       } else if (document.activeElement === ed.view.contentDOM) {
         ed.view.contentDOM.blur();
       }

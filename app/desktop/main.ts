@@ -592,11 +592,11 @@ const noteHandlers = {
     return r.canceled || !r.filePaths[0] ? null : watched(notes.choose(r.filePaths[0]));
   },
   useHome: () => watched(notes.useHome()),
-  write: (p, t, b) => notes.write(p, t, b),
-  create: (p, t) => notes.create(p, t),
-  mkdir: (p) => notes.mkdir(p),
-  move: (a, b) => notes.move(a, b),
-  trash: (p) => notes.trash(p),
+  write: notes.write,
+  create: notes.create,
+  mkdir: notes.mkdir,
+  move: notes.move,
+  trash: notes.trash,
 } satisfies {
   [K in keyof NoteCalls]: (
     ...args: Parameters<NoteCalls[K]>

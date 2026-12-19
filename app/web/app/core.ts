@@ -258,7 +258,7 @@ export interface NotesState {
 
 interface State {
   screen: 'signin' | 'list' | 'thread' | 'compose' | 'search' | 'settings' | 'calendar' | 'board' | 'notes';
-  notes?: NotesState | null;
+  notes?: NotesState;
   more: boolean;
   email?: string;
   account: Account | null;

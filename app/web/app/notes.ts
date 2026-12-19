@@ -91,7 +91,7 @@ const FINAL: string[] = [
 export const paths = () => Object.keys(S.notes?.files ?? {});
 
 /** a note's links, read once per text */
-export function linksOf(path: string, text: string): Link[] {
+function linksOf(path: string, text: string): Link[] {
   let c = nm.links.get(path);
   if (c?.text !== text) {
     c = { text, links: linksIn(text) };
@@ -122,9 +122,7 @@ export function linkedFrom(path: string): string[] {
 }
 
 /** a row of the list: a folder (it folds) or a note, and how deep it sits */
-export type NoteRow =
-  | { dir: true; path: string; name: string; depth: number }
-  | { dir: false; path: string; depth: number };
+type NoteRow = { dir: true; path: string; name: string; depth: number } | { dir: false; path: string; depth: number };
 
 const nameOf = (p: string) => p.slice(p.lastIndexOf('/') + 1);
 const add = (m: Map<string, string[]>, k: string, v: string) => {
@@ -380,8 +378,6 @@ export function startEdit() {
   n.edit = true;
   n.pick = -1;
 }
-/** where Enter puts the caret in the open note */
-export const caretOf = (path: string) => nm.carets.get(path) ?? nm.text.length;
 
 /** Esc: reading again, saved at once */
 export function stopEdit() {
@@ -433,7 +429,7 @@ const saveWaiting = (path: string) =>
   nm.waiting.set(path, { text: nm.text, base: nm.waiting.get(path)?.base ?? nm.base });
 
 /** the open note's text saved, if it has any not saved */
-export function saveNote() {
+function saveNote() {
   const n = S.notes;
   clearTimeout(nm.timer);
   if (!n?.open || !n.dirty || n.gone) {
@@ -523,7 +519,7 @@ function pump() {
       );
     } else if (n?.open === path) {
       nm.waiting.delete(path);
-      goneOpen(nm.base);
+      goneOpen(n, path, nm.base);
     } else if (!flight.moved) {
       // a note left, removed by another app before its last save: that text kept beside where it was (one moved: its
       // text went with it)
@@ -571,12 +567,11 @@ function pump() {
 
 /** the open note removed by another app: it stays on screen, gone; a note with its text showing up in a few seconds
  * is it moved, and it follows. Text not saved by then goes into `Title (kept).md` */
-function goneOpen(was: string | null) {
-  const n = S.notes as NotesState;
+function goneOpen(n: NotesState, open: string, was: string | null) {
   n.gone = true;
   clearTimeout(nm.timer);
   nm.goneText = was;
-  nm.waiting.delete(n.open as string); // its save would fail: typing brings it back
+  nm.waiting.delete(open); // its save would fail: typing brings it back
   clearTimeout(nm.goneTimer);
   nm.goneTimer = setTimeout(() => change(keepGone), MOVE_MS);
 }
@@ -679,9 +674,9 @@ export function applyDiff(d: NotesDiff, outside: boolean) {
   if (lost !== undefined) {
     const to = d.files.find((f) => f.text === lost && f.text !== null && f.path !== open && !inTrash(f.path))?.path;
     if (to) {
-      follow(to);
+      follow(n, open, to);
     } else if (d.gone.includes(open)) {
-      goneOpen(lost);
+      goneOpen(n, open, lost);
     }
     return;
   }
@@ -703,9 +698,7 @@ export function applyDiff(d: NotesDiff, outside: boolean) {
 }
 
 /** the open note renamed or moved (here or elsewhere): it follows, caret and all */
-export function follow(to: string) {
-  const n = S.notes as NotesState,
-    from = n.open as string;
+export function follow(n: NotesState, from: string, to: string) {
   n.open = to;
   if (nm.flying?.path === from) {
     nm.flying.moved = true;
