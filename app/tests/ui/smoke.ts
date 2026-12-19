@@ -5065,6 +5065,11 @@ const STEPS: [string, string, string?, number?][] = [
     '.msg.open [data-more="to"]',
     1000,
   ],
+  // Show All People shows every row of the focused mail whole, and is offered only while one is folded
+  [
+    'people palette',
+    `return __cmd('Show All People').then(() => __until(() => !document.querySelector('.msg.open [data-more]') && document.querySelectorAll('.msg.open .people .inv-row')[1].querySelectorAll('.who').length === 90)).then(() => { __key('k', { ctrlKey: true }); return __until(() => document.querySelector('.cmd input')); }).then(() => { __type('.cmd input', 'show all'); return new Promise((r) => setTimeout(r, 100)); }).then(() => { const offered = [...document.querySelectorAll('.cmd li .t')].some((t) => t.textContent === 'Show All People'); __key('Escape'); if (offered) throw new Error('offered with nothing folded'); })`,
+  ],
   // no cc row with no Cc; a Bcc shows only on a mail you sent
   [
     'people no cc',

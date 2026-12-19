@@ -39,6 +39,7 @@ export async function openThread(t0: Conv | undefined, plain = false) {
     S.composer = null;
     S.expanded = new Set();
     S.quotes = new Set();
+    S.allPeople = new Set();
     S.images = new Set();
     S.focus = 0;
     early = M.tcache.get(t.id);

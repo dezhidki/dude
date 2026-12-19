@@ -256,9 +256,9 @@ function OpenMsg(props: { i: number; focus: boolean }) {
             {addrBeside(m().from) || isMe(m().from) ? <span class="addr">{m().from?.address}</span> : null}
           </span>
         </div>
-        <People q="to" ppl={m().to} />
-        <People q="cc" ppl={m().cc} />
-        {isMe(m().from) ? <People q="bcc" ppl={m().bcc} /> : null}
+        <People i={props.i} q="to" ppl={m().to} />
+        <People i={props.i} q="cc" ppl={m().cc} />
+        {isMe(m().from) ? <People i={props.i} q="bcc" ppl={m().bcc} /> : null}
       </div>
       {m().froms?.length ? (
         <div class="froms">
@@ -359,10 +359,11 @@ function OpenMsg(props: { i: number; focus: boolean }) {
 const whole = (p: Person | null | undefined) =>
   addrBeside(p) || isMe(p) ? `${nameShown(p)} <${p?.address}>` : p?.address;
 
-/** a To, Cc or Bcc row under a mail's header: each name, its address on hover. Past 2 lines it folds, ending in
- * `+N more.`, which shows them all; the fold is the message's while it's open, not kept */
-function People(props: { q: string; ppl: Person[] | undefined }) {
-  const [all, setAll] = createSignal(false);
+/** a To, Cc, Bcc or who row of mail i: each name, whole on hover with its address. Past 2 lines it folds, ending in
+ * `+N more.`, which shows this row whole; Show All People shows all of the mail's. Not kept: opened again, it folds */
+function People(props: { i: number; q: string; ppl: Person[] | undefined }) {
+  const [mine, setMine] = createSignal(false);
+  const all = () => mine() || S.allPeople.has(props.i);
   const [cut, setCut] = createSignal(Infinity); // how many show while it's folded
   // the most names that fit in 2 lines with `+N more.` after them, tried on the page (names differ in width);
   // again when the row's width changes, not its height, which the fit itself changes.
@@ -424,7 +425,7 @@ function People(props: { q: string; ppl: Person[] | undefined }) {
                 aria-label={`show ${props.ppl.length - cut()} more people`}
                 onClick={(e) => {
                   e.stopPropagation();
-                  setAll(true);
+                  setMine(true);
                 }}
               >{`+${props.ppl.length - cut()} more.`}</button>
             ) : null}
@@ -510,7 +511,7 @@ function Invite(props: { i: number }) {
             </button>,
           )}
           {v().where ? row('where', v().where) : null}
-          <People q="who" ppl={who()} />
+          <People i={props.i} q="who" ppl={who()} />
         </div>
       )}
     </>
