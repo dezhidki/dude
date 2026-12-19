@@ -254,7 +254,7 @@ const handlers = {
   pushStatus: () => ({ live: !!accounts[0] && mail.pushLive(accounts[0].email) }),
   // the AppImage's start adds --no-sandbox where the system won't let it make a user namespace (Ubuntu 23.10 and later)
   sandboxed: () => !app.commandLine.hasSwitch('no-sandbox'),
-  search: (q) => local.search(active(), q, () => mail.search(active(), q)),
+  search: (q, exact) => local.search(active(), q, () => mail.search(active(), q), exact),
   searchServer: (q) => mail.search(active(), q),
   indexStatus: () => local.status(active().email),
   indexRebuild: () => local.rebuild(active(), logLine),

@@ -43,7 +43,7 @@ const wordKey = (s: string) =>
     .toLowerCase()
     .replace(/[^a-z0-9]+/g, ' ')
     .trim()}`;
-const fold = (s: unknown) => unaccent(s).toLowerCase();
+const fold = (s: unknown) => unaccent(s).toLowerCase().replace(/ς/g, 'σ'); // the phrase's fold: final sigma is σ too
 const join = (ls: string[]) => (ls.length ? `|${ls.join('|')}|` : '');
 const who = (p: { name: string; address: string }) => `${p.name} ${p.address}`.trim();
 
@@ -288,7 +288,7 @@ export class SearchDb {
   // Search words -> one SELECT. User text reaches FTS5 only as a "quoted string" and SQL only as bound parameters.
   query(
     q: string,
-    o: { gmail: boolean; roles: Record<string, string | undefined>; limit?: number },
+    o: { gmail: boolean; roles: Record<string, string | undefined>; limit?: number; exact?: boolean },
   ): { rows: Row[]; unknown: boolean } {
     const where: string[] = [],
       args: SQLInputValue[] = [];
@@ -338,13 +338,16 @@ export class SearchDb {
       if (!k) {
         words(neg, v, '', ['subject', ...names, 'short:recips', 'short:files']);
       } else if (k === 'from' && /^[^@\s"<>,;(){}]+@[^@\s"<>,;(){}]+\.\p{L}{2,}$/u.test(v)) {
-        // a whole address: that sender, not john.smith@ for smith@. The phrase finds the few (an index); fold() keeps
-        // the one address, folded as the phrase is (case, accents)
+        // a whole address: that sender, not john.smith@ for smith@. The phrase finds the few (an index); fold() keeps the
+        // address, folded as the phrase is. Typed, it may be cut short (ann@gmail.co) or sit in a display name
+        // ('ann@x' via G); the side pane's `exact` is the one address.
         add(
           neg,
-          `id IN (SELECT rowid FROM short WHERE short MATCH ?) AND fold(from_addr) = ?`,
+          `id IN (SELECT rowid FROM short WHERE short MATCH ?) AND ${
+            o.exact ? 'fold(from_addr) = ?' : '(instr(fold(from_addr), ?) = 1 OR instr(fold(from_name), ?) > 0)'
+          }`,
           `sender : ${fts(v)}`,
-          fold(v),
+          ...(o.exact ? [fold(v)] : [fold(v), fold(v)]),
         );
       } else if (k === 'from') {
         words(neg, v, 'sender', names);

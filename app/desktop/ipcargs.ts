@@ -41,7 +41,7 @@ const ARGS: ArgChecks = {
   forgetKeys: [],
   list: [str],
   listCached: [str],
-  search: [str],
+  search: [str, opt(bool)],
   searchServer: [str],
   indexStatus: [],
   indexRebuild: [],

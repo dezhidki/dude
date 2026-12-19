@@ -163,6 +163,33 @@ fs.rmSync(dir, { recursive: true });
   assert.strictEqual(subs('from:SMITH@UNI.FI'), 'Hers');
   assert.strictEqual(subs('from:smith@uni.f'), 'Hers|His|His too');
   assert.strictEqual(subs('from:x.f'), '');
+  // a typed address cut short in its domain finds the senders it begins: main found them through the phrase
+  q.put([
+    row('INBOX', 6, 'Gm', 'x', { from: { name: 'Ann', address: 'ann@gmail.com' } }),
+    row('INBOX', 7, 'Uk', 'x', { from: { name: 'Ann', address: 'ann@company.co.uk' } }),
+    row('INBOX', 8, 'Au', 'x', { from: { name: 'Ann', address: 'ann@company.com.au' } }),
+    row('INBOX', 9, 'Grp', 'x', { from: { name: "'ann@x.fi' via G", address: 'group@googlegroups.com' } }),
+    row('INBOX', 10, 'Xcom', 'x', { from: { name: 'Ann', address: 'ann@x.com' } }),
+    row('INBOX', 11, 'Xco', 'x', { from: { name: 'Ann', address: 'ann@x.co' } }),
+  ]);
+  assert.strictEqual(subs('from:ann@gmail.co'), 'Gm');
+  assert.strictEqual(subs('from:ann@company.co'), 'Au|Uk');
+  q.put([row('INBOX', 12, 'Sig', 'x', { from: { name: 'S', address: 'ΣΑΣ@x.gr' } })]);
+  assert.strictEqual(subs('from:σασ@x.gr'), 'Sig'); // final sigma
+  assert.strictEqual(subs('from:smith@uni.fi'), 'Hers');
+  // an address only in the display name (Google Groups' "'ann@x.fi' via G")
+  assert.strictEqual(subs('from:ann@x.fi'), 'Grp');
+  // the side pane asks for exactly one address: ann@x.co is not ann@x.com
+  const ex = (s: string) =>
+    q
+      .query(s, { ...o, exact: true })
+      .rows.map((w) => w.subject)
+      .sort()
+      .join('|');
+  assert.strictEqual(ex('from:ann@x.co'), 'Xco');
+  assert.strictEqual(subs('from:ann@x.co'), 'Xco|Xcom');
+  assert.strictEqual(ex('from:ann@x.fi'), '');
+  assert.strictEqual(ex('from:smith@uni.fi'), 'Hers');
   q.close();
 }
 // Search words -> query.

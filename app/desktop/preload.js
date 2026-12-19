@@ -16,7 +16,7 @@ contextBridge.exposeInMainWorld(
     keepAs: (store, pass) => call('keepAs', store, pass),
     forgetKeys: () => call('forgetKeys'),
     list: (view) => call('list', view),
-    search: (q) => call('search', q),
+    search: (q, exact) => call('search', q, exact),
     searchServer: (q) => call('searchServer', q),
     indexStatus: () => call('indexStatus'),
     indexRebuild: () => call('indexRebuild'),
