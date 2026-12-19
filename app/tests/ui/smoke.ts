@@ -5298,6 +5298,14 @@ const STEPS: [string, string, string?, number?][] = [
     undefined,
     0,
   ],
+  // another folder picked (the dialog closed with none) while a left note's retry is on its way, nothing behind it:
+  // that text is saved by the switch, not dropped with the retry's answer
+  [
+    'notes view switch flying fail',
+    `const real = __notes.write, rp = __notes.pick; let calls = 0; __notes.write = async () => { calls++; await new Promise((ok) => setTimeout(ok, 1500)); throw new Error('ENOSPC'); }; __notes.pick = async () => null; __click('[data-note="people/Maya.md"]'); __key('Enter'); return __until(() => document.activeElement === document.querySelector('.nt-body .cm-content')).then(() => { __typeAt('.nt-body .cm-content', 'SWFLY'); __key('Escape'); __key('k'); return __until(() => calls === 2, 5000); }).then(() => __cmd('Pick Notes Folder')).then(() => __notes.open()).then((f) => { if (!f.files.find((x) => x.path === 'people/Maya.md').text.endsWith('SWFLY')) throw new Error('dropped'); }).finally(() => { __notes.write = real; __notes.pick = rp; __click('[data-note="people/Maya.md"]'); })`,
+    undefined,
+    0,
+  ],
   // the quit with a save on its way and newer text typed: saved from the text that save leaves (the last steps here)
   [
     'notes view quit flying',

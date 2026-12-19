@@ -31,7 +31,7 @@ export const nm = {
   /** saves to send, oldest first: each note's latest text, and the folder's text it was written from */
   waiting: new Map<string, { text: string; base: string | null }>(),
   /** the save on its way (one at a time) */
-  flying: null as { path: string; text: string } | null,
+  flying: null as { path: string; text: string; base: string | null } | null,
   /** a save failed (a full disk, a folder not plugged in): the saves wait, and go again at this timer */
   retry: undefined as ReturnType<typeof setTimeout> | undefined,
   /** the last save failed, and none has landed since: said once */
@@ -413,7 +413,7 @@ function pump() {
   }
   const [path, { text, base }] = next;
   nm.waiting.delete(path);
-  nm.flying = { path, text };
+  nm.flying = { path, text, base };
   const landed = (d: NotesDiff) => {
     const n = S.notes;
     const w = nm.waiting.get(path);
@@ -651,6 +651,13 @@ export function notesAtQuit(): Map<string, string> {
       hold(path, text);
     }
   };
+  const save = (path: string, text: string, base: string | null) => {
+    if (N.saveNow(path, text, base) === 'ok') {
+      saved.set(path, text);
+    } else {
+      keep(path, text);
+    }
+  };
   if (n?.open && n.dirty) {
     if (n.gone) {
       keep(n.open, nm.text);
@@ -658,12 +665,12 @@ export function notesAtQuit(): Map<string, string> {
       saveWaiting(n.open);
     }
   }
+  const f = nm.flying;
   for (const [path, w] of nm.waiting) {
-    if (N.saveNow(path, w.text, nm.flying?.path === path ? nm.flying.text : w.base) === 'ok') {
-      saved.set(path, w.text);
-    } else {
-      keep(path, w.text);
-    }
+    save(path, w.text, f?.path === path ? f.text : w.base);
+  }
+  if (f && !nm.waiting.has(f.path)) {
+    save(f.path, f.text, f.base); // its answer may come too late (a quit) or be dropped (a switch): saved again, landed or not
   }
   return saved;
 }
