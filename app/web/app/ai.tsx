@@ -27,7 +27,7 @@ const [aiState, setAi] = createStore({
 });
 
 /** OpenRouter's key is set and not refused (it works, or was not checked): the model comes next */
-const keyWorks = () => !!aiState.key && aiState.key.ok !== false;
+const keyWorks = () => !!aiState.setup?.key && !!aiState.key && aiState.key.ok !== false;
 
 const provider = () => SET().aiProvider;
 /** the model picked for the provider; '' with Claude Code: its own default */

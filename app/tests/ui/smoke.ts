@@ -5160,10 +5160,10 @@ const STEPS: [string, string, string?, number?][] = [
     'ai key offline',
     `__type('[data-a="aikey"]', 'sk-off'); __key('Enter'); return __until(() => __aiCheck() === 'key not checked: no answer. offline?' && __toast() === 'no model list: openrouter: no answer. offline?').then(() => { if (__val('[data-a="aimodel"]') !== 'x/mini' || !document.querySelector('[data-a="ai-test"]')) throw new Error('model or try gone: ' + __val('[data-a="aimodel"]')); })`,
   ],
-  // a remove clears the key's line, and the model and try go with it
+  // a remove clears the key's line, and the model and try go with it at once (not when the check after it answers)
   [
     'ai key remove',
-    `__click('[data-a="ai-key-remove"]'); return __until(() => !document.querySelector('[data-a="aimodel"]') && __aiCheck() === null && !document.querySelector('[data-a="ai-key-remove"]')).then(() => { if (document.querySelector('[data-a="ai-test"]')) throw new Error('try with no key'); if (__ai.filter((c) => c[0] === 'aiKey').at(-1)?.[1] !== '') throw new Error('not removed'); const ph = document.querySelector('[data-a="aikey"]').placeholder; if (ph !== 'openrouter key') throw new Error('placeholder ' + ph); })`,
+    `let go; window.__aiHold = new Promise((r) => { go = r; }); __click('[data-a="ai-key-remove"]'); return __until(() => !document.querySelector('[data-a="ai-key-remove"]')).then(() => { const shown = !!document.querySelector('[data-a="aimodel"]'); window.__aiHold = null; go(); if (shown) throw new Error('model shown with the key removed'); return __until(() => !document.querySelector('[data-a="aimodel"]') && __aiCheck() === null); }).then(() => { if (document.querySelector('[data-a="ai-test"]')) throw new Error('try with no key'); if (__ai.filter((c) => c[0] === 'aiKey').at(-1)?.[1] !== '') throw new Error('not removed'); const ph = document.querySelector('[data-a="aikey"]').placeholder; if (ph !== 'openrouter key') throw new Error('placeholder ' + ph); })`,
   ],
   // Claude Code not found: it says so, with no model and no try (they could only fail)
   [
