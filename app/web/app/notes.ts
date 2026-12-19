@@ -235,10 +235,17 @@ async function take(f: Promise<NotesFolder | null>) {
   }
 }
 
-/** a note's text the folder refused at a quit */
+/** a note's text the folder refused, (kept) too */
 type Held = { path: string; text: string };
 
-/** text the folder refused at the last quit (held in dude, notesAtQuit): kept now as `Title (kept).md` */
+/** text the folder refused, (kept) too: held in dude till the next start (keepHeld) */
+function hold(path: string, text: string) {
+  try {
+    LS.set('notes:unsaved', [...LS.get<Held[]>('notes:unsaved', []), { path, text }]);
+  } catch {} // a full store: nothing more can hold it
+}
+
+/** text the folder refused since the last start (held in dude): kept now as `Title (kept).md` */
 async function keepHeld() {
   const held = LS.get<Held[]>('notes:unsaved', []);
   while (held.length) {
@@ -454,10 +461,7 @@ function pump() {
       // a note left, removed by another app before its last save: that text kept beside where it was
       const w = nm.waiting.get(path);
       nm.waiting.delete(path);
-      void N.create(kept(path), w?.text ?? text).then(
-        (d) => change(() => applyDiff(d, false)),
-        (x) => toast(`keep fail: ${noteErr(x)}`, 7000),
-      );
+      keepBeside(path, w?.text ?? text);
     }
   };
   const epoch = nm.epoch,
@@ -516,12 +520,19 @@ function keepGone() {
   if (!n?.open || !n.gone || !n.dirty) {
     return;
   }
-  const path = n.open,
-    text = nm.text;
   n.dirty = false;
+  keepBeside(n.open, nm.text);
+}
+
+/** a note's text the folder won't take at path, kept beside it as `Title (kept).md`; refused that too, held in dude */
+function keepBeside(path: string, text: string) {
   void N.create(kept(path), text).then(
     (d) => change(() => applyDiff(d, false)),
-    (e) => toast(`keep fail: ${noteErr(e)}`, 7000),
+    (e) =>
+      change(() => {
+        hold(path, text);
+        toast(`keep fail: ${noteErr(e).replace(/\.$/, '')}. held till next start.`, 7000);
+      }),
   );
 }
 
@@ -635,10 +646,9 @@ export function notesAtQuit(): Map<string, string> {
   clearTimeout(nm.timer);
   clearTimeout(nm.retry);
   nm.retry = undefined;
-  const held: Held[] = [];
   const keep = (path: string, text: string) => {
     if (N.saveNow(kept(path), text, null) !== 'ok') {
-      held.push({ path, text });
+      hold(path, text);
     }
   };
   if (n?.open && n.dirty) {
@@ -654,11 +664,6 @@ export function notesAtQuit(): Map<string, string> {
     } else {
       keep(path, w.text);
     }
-  }
-  if (held.length) {
-    try {
-      LS.set('notes:unsaved', [...LS.get<Held[]>('notes:unsaved', []), ...held]);
-    } catch {} // a full store: nothing more can hold it
   }
   return saved;
 }

@@ -339,6 +339,9 @@ const byPath = (a: NoteFile, b: NoteFile) => (a.path < b.path ? -1 : 1);
 /** what another app changed since the last look: a note whose time or size moved is read again, and is a change only
  * when its text did. null: nothing */
 export function rescan(): NotesDiff | null {
+  if (!real()) {
+    return null; // the folder not there now (unplugged): no note is gone, the saves wait for it
+  }
   const { notes, dirs } = walk(),
     files: NoteFile[] = [],
     gone = [...mem.keys()].filter((rel) => !notes.has(rel));

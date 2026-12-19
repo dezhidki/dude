@@ -175,6 +175,11 @@ notes.write('a.md', 'mine', 'x');
 notes.create('made.md', 'm');
 notes.trash('n.md');
 assert.strictEqual(notes.rescan(), null);
+// the folder unplugged (a drive pulled, a share dropped, renamed away): no note is gone, the saves wait for it
+fs.renameSync(fresh, `${fresh}-away`);
+assert.strictEqual(notes.rescan(), null);
+fs.renameSync(`${fresh}-away`, fresh);
+assert.strictEqual(notes.rescan(), null);
 
 // the watch tells of another app's change on its own
 const told: unknown[] = [];
@@ -326,7 +331,7 @@ fs.mkdirSync(path.join(tmp, 'elsewhere'));
 fs.writeFileSync(path.join(tmp, 'elsewhere', 'outside.md'), 'not for dude');
 fs.symlinkSync(path.join(tmp, 'elsewhere'), fifo);
 throws(() => notes.create('planted.md', 'x'), 'NO_FOLDER');
-assert.deepStrictEqual(notes.rescan(), { files: [], gone: ['mine.md'] });
+assert.strictEqual(notes.rescan(), null);
 assert.deepStrictEqual(fs.readdirSync(path.join(tmp, 'elsewhere')), ['outside.md']);
 
 // a note with a long name (another app's, 248 bytes; the disk allows 255) saves: the temp file's name is short

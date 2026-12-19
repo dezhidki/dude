@@ -5290,6 +5290,14 @@ const STEPS: [string, string, string?, number?][] = [
     undefined,
     0,
   ],
+  // a note removed elsewhere while typed in, and its (kept) refused too (a full disk): the text is held in dude, never
+  // dropped, and kept at the next start
+  [
+    'notes view keep fail',
+    `const real = __notes.create, held = () => JSON.parse(localStorage.getItem('dude:notes:unsaved') ?? '[]'); __notes.outside.put('Keep.md', 'keep.\\n'); return __until(() => document.querySelector('[data-note="Keep.md"]')).then((r) => { r.click(); __key('Enter'); return __until(() => document.activeElement === document.querySelector('.nt-body .cm-content')); }).then(() => { __typeAt('.nt-body .cm-content', 'KEEPFAIL'); __notes.create = async () => { throw new Error('ENOSPC'); }; __notes.outside.drop('Keep.md'); return __until(() => __toast().startsWith('keep fail: disk full'), 5000); }).then(() => { __key('Escape'); __key('k'); if (!held().some((h) => h.path === 'Keep.md' && h.text.endsWith('KEEPFAIL'))) throw new Error('not held: ' + JSON.stringify(held())); localStorage.removeItem('dude:notes:unsaved'); }).finally(() => { __notes.create = real; __click('[data-note="people/Maya.md"]'); })`,
+    undefined,
+    0,
+  ],
   // the quit with a save on its way and newer text typed: saved from the text that save leaves (the last steps here)
   [
     'notes view quit flying',
