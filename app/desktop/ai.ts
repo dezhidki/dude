@@ -90,7 +90,7 @@ async function call<T>(at: string, key: string, base: string, init: RequestInit 
   const text = await body(r, max);
   let j = {} as T & Failed;
   try {
-    j = JSON.parse(text);
+    j = JSON.parse(text) || {}; // a JSON null is no answer
   } catch {}
   if (!r.ok || j.error) {
     // its words never carry the key, nor what looks like an OpenRouter key: they reach the window and the log

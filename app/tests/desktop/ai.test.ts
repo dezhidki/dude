@@ -52,6 +52,7 @@ const KEYS: Record<string, [number, unknown]> = {
   'sk-403': [403, { error: { code: 403, message: 'Forbidden' } }],
   'sk-429': [429, { error: { code: 429, message: 'Rate limit exceeded' } }],
   'sk-500': [500, {}],
+  'sk-null': [200, null], // a JSON null body
 };
 let modelsDown = false;
 const server = http.createServer((q, r) => {
@@ -208,6 +209,7 @@ assert.strictEqual(requestError('x'), 'request');
     ['sk-403', { ok: null, why: 'Forbidden.' }], // AI2: only a 401 says the key is bad
     ['sk-429', { ok: null, why: 'Rate limit exceeded.' }],
     ['sk-500', { ok: null, why: 'http 500.' }],
+    ['sk-null', { ok: true, keyLeft: null, used: null, left: null }], // AX5: a null body is no TypeError
   ] as const) {
     assert.deepStrictEqual((await models('openrouter', key, base)).key, check, key);
   }
