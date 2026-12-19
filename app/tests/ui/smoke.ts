@@ -5329,6 +5329,20 @@ const STEPS: [string, string, string?, number?][] = [
     undefined,
     0,
   ],
+  // text held for another folder (it was unplugged, another picked) waits for that one, and says so; its own is kept
+  [
+    'notes view held for its folder',
+    `localStorage.setItem('dude:notes:unsaved', JSON.stringify([{ path: 'Held.md', text: 'HELD1', dir: '~/Other' }, { path: 'Here.md', text: 'HERE1', dir: '~/Notes' }])); return __cmd('Pick Notes Folder').then(() => __until(() => __S.notes?.files['Here (kept).md'] === 'HERE1' && __toast() === 'text not saved last time waits for ~/Other.', 2000).catch(() => { throw new Error('toast ' + __toast() + ', kept ' + Object.keys(__S.notes.files).filter((p) => /kept/.test(p))); })).then(() => { if (Object.keys(__S.notes.files).some((p) => p.startsWith('Held'))) throw new Error('kept in the wrong folder'); const h = JSON.parse(localStorage.getItem('dude:notes:unsaved')); if (h?.length !== 1 || h[0].dir !== '~/Other') throw new Error('held ' + JSON.stringify(h)); localStorage.removeItem('dude:notes:unsaved'); __click('[data-note="people/Maya.md"]'); })`,
+    undefined,
+    0,
+  ],
+  // a save with the folder not there says so (not a pick); after a folder switch the next failure is said again
+  [
+    'notes view folder not there',
+    `const real = __notes.write, rp = __notes.pick, said = () => document.querySelector('.nt-said.warn')?.textContent, n = () => [...document.querySelectorAll('#toast > div')].filter((t) => t.textContent === 'save fail: folder not there. trying again.').length, edit = () => { __key('Enter'); return __until(() => document.activeElement === document.querySelector('.nt-body .cm-content')); }; __notes.write = async () => { throw new Error('NO_FOLDER'); }; return edit().then(() => { __typeAt('.nt-body .cm-content', ' NF1'); __key('Escape'); return __until(() => said() === 'not saved. folder not there.' && n() === 1).catch(() => { throw new Error('said ' + said() + ', toast ' + __toast()); }); }).then(() => { __notes.pick = async () => null; return __cmd('Pick Notes Folder'); }).then(edit).then(() => { __typeAt('.nt-body .cm-content', ' NF2'); __key('Escape'); return __until(() => n() === 2, 2000).catch(() => { throw new Error('not said after the switch'); }); }).then(() => { __notes.write = real; return __until(() => !__S.notes.dirty && __S.notes.files['people/Maya.md'].endsWith(' NF1 NF2'), 3000); }).finally(() => { __notes.write = real; __notes.pick = rp; })`,
+    undefined,
+    0,
+  ],
   // the quit with a save on its way and newer text typed: saved from the text that save leaves (the last steps here)
   [
     'notes view quit flying',

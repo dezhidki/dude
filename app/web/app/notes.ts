@@ -66,7 +66,7 @@ export const NOTE_SAYS: Record<string, string> = {
   GONE: 'gone elsewhere.',
   TAKEN: 'name taken.',
   TOO_BIG: 'too big. open in another app.',
-  NO_FOLDER: 'pick a folder for notes.',
+  NO_FOLDER: 'folder not there.',
   NOT_UTF8: 'not utf-8. read only.',
   READ_ONLY: 'read only.',
   // the disk's, by code (main sends the code alone)
@@ -231,38 +231,50 @@ async function take(f: Promise<NotesFolder | null>) {
     openNote(last && last in n.files ? last : null);
   });
   if (got.dir !== null) {
-    await keepHeld();
+    await keepHeld(got.dir);
   }
 }
 
-/** a note's text the folder refused, (kept) too */
-type Held = { path: string; text: string };
+/** a note's text the folder refused, (kept) too, and the folder it is for (none: held before dude kept it) */
+type Held = { path: string; text: string; dir?: string | null };
 
-/** text the folder refused, (kept) too: held in dude till the next start (keepHeld) */
-function hold(path: string, text: string) {
+/** the text held, as it is now (a hold may come while one is kept) */
+const heldNow = () => LS.get<Held[]>('notes:unsaved', []);
+const storeHeld = (l: Held[]) => {
   try {
-    LS.set('notes:unsaved', [...LS.get<Held[]>('notes:unsaved', []), { path, text }]);
+    l.length ? LS.set('notes:unsaved', l) : LS.del('notes:unsaved');
   } catch {} // a full store: nothing more can hold it
-}
+};
 
-/** text the folder refused since the last start (held in dude): kept now as `Title (kept).md` */
-async function keepHeld() {
-  const held = LS.get<Held[]>('notes:unsaved', []);
-  while (held.length) {
+/** text the folder refused, (kept) too: held in dude till its folder opens again (keepHeld) */
+const hold = (path: string, text: string) => storeHeld([...heldNow(), { path, text, dir: S.notes?.dir }]);
+
+/** text the folder at dir refused (held in dude): kept now as `Title (kept).md`. Text held for another folder (one
+ * unplugged when another was picked) waits for that one */
+async function keepHeld(dir: string) {
+  const here = (h: Held) => (h.dir ?? dir) === dir;
+  for (const h of heldNow().filter(here)) {
     let d: NotesDiff;
     try {
-      d = await N.create(kept(held[0].path), held[0].text);
+      d = await N.create(kept(h.path), h.text);
     } catch (e) {
-      LS.cache('notes:unsaved', held); // the rest held still: the next start tries again
-      return toast(`keep fail: ${noteErr(e)}`, 7000);
+      return toast(`keep fail: ${noteErr(e)}`, 7000); // held still: the next start tries again
     }
-    held.shift();
+    const l = heldNow(),
+      i = l.findIndex((x) => x.path === h.path && x.text === h.text && x.dir === h.dir);
+    if (i >= 0) {
+      l.splice(i, 1);
+      storeHeld(l);
+    }
     change(() => {
       applyDiff(d, false);
       toast(`text not saved last time kept in ${titleOf(d.files[0].path)}.`, 7000);
     });
   }
-  LS.del('notes:unsaved');
+  const away = heldNow().find((h) => !here(h));
+  if (away) {
+    toast(`text not saved last time waits for ${away.dir}.`, 7000);
+  }
 }
 
 /** 4: the notes, at the note open last */
@@ -294,6 +306,7 @@ function switchTo(call: () => Promise<NotesFolder | null>) {
   if (n) {
     n.dirty = false;
     n.gone = false;
+    n.failed = null;
   }
   void take(call());
 }
