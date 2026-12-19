@@ -503,19 +503,46 @@ function layerKey({ e, k }: Key): boolean {
   return true;
 }
 
+/** a button the keyboard reached let go (a note's row stays: J and K take it along), so Enter is the note's again */
+const letGo = (tgt: HTMLElement) => {
+  if (tgt.tagName === 'BUTTON' && !tgt.dataset.note) {
+    tgt.blur();
+  }
+};
+
 /** the notes screen's keys, reading (notes.ts, noteacts.ts) */
 const NOTES_KEYS: Record<string, KeyFn> = {
-  j: () => stepNote(1),
-  k: () => stepNote(-1),
+  j: ({ tgt }) => {
+    letGo(tgt);
+    stepNote(1);
+  },
+  k: ({ tgt }) => {
+    letGo(tgt);
+    stepNote(-1);
+  },
   ArrowDown: () => scrollNote(1),
   ArrowUp: () => scrollNote(-1),
   ArrowLeft: () => foldHere(true),
   ArrowRight: () => foldHere(false),
-  // a link picked with Tab is followed (over a button clicked before); else a focused button's own Enter stays its own
-  Enter: ({ tgt }) => ((S.notes?.pick ?? -1) >= 0 ? followPick() : tgt.tagName === 'BUTTON' ? false : startEdit()),
+  // a link picked with Tab is followed (over a button focused); the open note's row edits, another's opens (its own
+  // Enter, as a folder's folds); any other button is pressed once and let go, so the next Enter edits (never a trash of
+  // the note opening next)
+  Enter: ({ tgt }) => {
+    if ((S.notes?.pick ?? -1) >= 0) {
+      followPick();
+    } else if (tgt.tagName !== 'BUTTON' || tgt.dataset.note === S.notes?.open) {
+      startEdit();
+    } else if (tgt.dataset.note || tgt.dataset.dir) {
+      return false;
+    } else {
+      tgt.click();
+      tgt.blur();
+    }
+  },
   // the note's links, then the browser's Tab (the buttons, the list's notes); from a button it's the browser's
   Tab: ({ e, tgt }) => tgt.tagName !== 'BUTTON' && stepLink(e.shiftKey ? -1 : 1),
-  Escape: () => {
+  Escape: ({ tgt }) => {
+    tgt.blur(); // a button or row the keyboard reached let go
     if (S.notes) {
       S.notes.pick = -1; // never out of the notes: Esc after editing is pressed twice often
     }

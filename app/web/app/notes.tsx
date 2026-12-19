@@ -239,7 +239,10 @@ function OpenNote() {
                 class="ibtn"
                 data-a="trash-note"
                 onMouseDown={noFocus}
-                onClick={press('trash-note')}
+                onClick={(e) => {
+                  e.currentTarget.blur(); // pressed by Tab and Space, it stays no more: the next key never trashes the next note
+                  press('trash-note')(e);
+                }}
                 title={tip('trash-note')}
                 aria-label={tip('trash-note')}
               >
