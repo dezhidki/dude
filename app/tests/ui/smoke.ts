@@ -58,11 +58,11 @@ const FILE = (name: string) =>
   `[...document.querySelectorAll('.att')].find((a) => a.textContent.includes('${name}')).click()`;
 // the side pane's mail from the sender, by subject
 const PANE_SUBJ = `[...document.querySelectorAll('.contact [data-open] .subj')].map((s) => s.textContent).join('|')`;
-// the search zzodd gives one mail, from `a`, and the side pane beside it shows that sender a moment later (the pane's
-// searches go in __asks). A stand-in keeps the demo's own function to put back (__srch): B's is wrapped (core.ts guard),
-// and putting a wrapped one back wraps it twice, one more tick on every call
-const ONE_FROM = (a: string) =>
-  `window.__asks = []; window.__srch = __demo.search; __B.search = (q) => (__asks.push(q), q === 'zzodd' ? Promise.resolve({ threads: [{ id: 'odd:1', folder: 'INBOX', uids: [1], subject: 'Odd sender', from: { name: 'Odd', address: '${a}' }, to: [], date: Date.now(), unread: false, starred: false, list: false, count: 1, snippet: 'odd.', size: 1 }], partial: false }) : __srch.call(__B, q)); __key('/'); __type('.sq', 'zzodd'); __key('Enter'); return __until(() => __S.view === 'search' && !__S.loading && document.querySelector('.contact .em')?.textContent === '${a}').then(() => new Promise((r) => setTimeout(r, 300)))`;
+// the search zzodd gives n mails (Odd sender 1, 2, …, newest first), from `a`, and the side pane beside it shows that
+// sender a moment later (the pane's searches go in __asks). A stand-in keeps the demo's own function to put back
+// (__srch): B's is wrapped (core.ts guard), and putting a wrapped one back wraps it twice, one more tick on every call
+const ONE_FROM = (a: string, n = 1) =>
+  `window.__asks = []; window.__srch = __demo.search; __B.search = (q) => (__asks.push(q), q === 'zzodd' ? Promise.resolve({ threads: Array.from({ length: ${n} }, (_, i) => ({ id: 'odd:' + (i + 1), folder: 'INBOX', uids: [i + 1], subject: 'Odd sender ' + (i + 1), from: { name: 'Odd', address: '${a}' }, to: [], date: Date.now() - i * 6e4, unread: false, starred: false, list: false, count: 1, snippet: 'odd.', size: 1 })), partial: false }) : __srch.call(__B, q)); __key('/'); __type('.sq', 'zzodd'); __key('Enter'); return __until(() => __S.view === 'search' && !__S.loading && document.querySelector('.contact .em')?.textContent === '${a}').then(() => new Promise((r) => setTimeout(r, 300)))`;
 // the palette's rows for `words`, then back where it was
 const CMD_ROWS = (words: string) =>
   `__key('k', { ctrlKey: true }); __type('.cmd input', '${words}'); return new Promise((r) => setTimeout(r, 50)).then(() => { const t = [...document.querySelectorAll('.cmd li .t')].map((x) => x.textContent); __key('Escape'); return t; })`;
@@ -1013,6 +1013,13 @@ const STEPS: [string, string, string?, number?][] = [
     '.row',
     400,
   ]),
+  // nor does one with more mail in the list, but the list's own mail from them shows, as it asks for nothing
+  [
+    'sender odd rows',
+    `${ONE_FROM('x is:important@evil.fi', 2)}.then(() => { const asked = __asks.filter((q) => q !== 'zzodd'), p = ${PANE_SUBJ}, more = document.querySelector('.contact [data-q], .contact .none'); __B.search = __srch; __key('Escape'); if (asked.length || p !== 'Odd sender 2' || more) throw new Error('asked ' + asked + ', pane: ' + p); })`,
+    '.row',
+    400,
+  ],
   // an index still filling answers in part: the folder's own mail from them shows beside it, and never "no other mail"
   [
     'sender partial',

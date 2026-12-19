@@ -98,7 +98,7 @@ export function Pane() {
 function Contact() {
   const t = paneMail;
   const addr = createMemo(() => (t()?.from.address || '').toLowerCase());
-  const plain = () => plainAddr(addr()); // anything else gets no search: it could read as other search words
+  const plain = () => plainAddr(addr()); // anything else gets the folder's rows alone: a search could misread it
   const domain = () => searchDomain(addr());
   // The sender's newest mail in any folder, asked of the local index alone (the demo is all local): the server's
   // search would queue the mail you open behind it. Asked once the pane rests on a sender (J held through mail asks
@@ -130,9 +130,6 @@ function Contact() {
   );
   const answered = () => (found()?.k === want() ? found() : undefined);
   const rows = () => {
-    if (!plain()) {
-      return [];
-    }
     const o = t(),
       theirs = (answered()?.threads ?? [])
         .concat(S.threads)
