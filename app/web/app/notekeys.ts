@@ -71,6 +71,7 @@ export const NOTES_KEYS: Record<string, KeyFn> = {
     if (S.notes) {
       S.notes.pick = -1; // never out of the notes: Esc after editing is pressed twice often
       S.notes.find = null; // a search whose field was left: back to the list
+      S.notes.ask = null; // the title asked, its field left (a click, Tab): Esc still lets it go
     }
   },
   c: () => askTitle('new'),
