@@ -472,7 +472,7 @@ function pump() {
       if (code === 'READ_ONLY' || code === 'NOT_UTF8') {
         n.locked[path] = code;
       }
-      keepBeside(path, open ? nm.text : (w?.text ?? text));
+      keepBeside(path, open ? nm.text : (w?.text ?? text), noteErr(e).replace(/\.$/, ''));
       if (open) {
         n.dirty = false;
         stopEdit();
@@ -480,7 +480,6 @@ function pump() {
         nm.text = nm.base ?? '';
         nm.ed?.setText(nm.text);
       }
-      toast(`save fail: ${noteErr(e).replace(/\.$/, '')}. text kept beside.`, 7000);
     } else if (code !== 'GONE') {
       // held, never dropped: the saves go again in a moment (a newer text of it waiting already has this one's base)
       if (!nm.waiting.has(path)) {
@@ -572,14 +571,24 @@ function keepGone() {
   keepBeside(n.open, nm.text);
 }
 
-/** a note's text the folder won't take at path, kept beside it as `Title (kept).md`; refused that too, held in dude */
-function keepBeside(path: string, text: string) {
+/** a note's text the folder won't take at path, kept beside it as `Title (kept).md`; refused that too, held in dude.
+ * why: its save's failure, said with where the text went */
+function keepBeside(path: string, text: string, why?: string) {
   void N.create(kept(path), text).then(
-    (d) => change(() => applyDiff(d, false)),
+    (d) =>
+      change(() => {
+        applyDiff(d, false);
+        if (why) {
+          toast(`save fail: ${why}. text kept beside.`, 7000);
+        }
+      }),
     (e) =>
       change(() => {
         hold(path, text);
-        toast(`keep fail: ${noteErr(e).replace(/\.$/, '')}. held till next start.`, 7000);
+        toast(
+          `${why ? `save fail: ${why}` : `keep fail: ${noteErr(e).replace(/\.$/, '')}`}. held till next start.`,
+          7000,
+        );
       }),
   );
 }

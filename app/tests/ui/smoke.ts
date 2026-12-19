@@ -5357,6 +5357,13 @@ const STEPS: [string, string, string?, number?][] = [
     undefined,
     0,
   ],
+  // a save that never goes (a bad name) with its (kept) refused too says held, never kept beside
+  [
+    'notes view held not kept said',
+    `const rw = __notes.write, rc = __notes.create, toasts = () => [...document.querySelectorAll('#toast > div')].map((t) => t.textContent); __notes.outside.put('Six.md', 'six.\\n'); return __until(() => document.querySelector('[data-note="Six.md"]')).then((r) => { r.click(); __key('Enter'); return __until(() => document.activeElement === document.querySelector('.nt-body .cm-content')); }).then(() => { __notes.write = async () => { throw new Error('BAD_PATH'); }; __notes.create = async () => { throw new Error('ENOSPC'); }; __typeAt('.nt-body .cm-content', 'SIX'); __key('Escape'); return __until(() => (localStorage.getItem('dude:notes:unsaved') ?? '').includes('SIX'), 3000); }).then(() => __until(() => toasts().includes('save fail: bad name. held till next start.'), 1000).catch(() => { throw new Error('toasts ' + toasts()); })).then(() => { if (toasts().includes('save fail: bad name. text kept beside.')) throw new Error('said kept: ' + toasts()); localStorage.removeItem('dude:notes:unsaved'); }).finally(() => { __notes.write = rw; __notes.create = rc; __click('[data-note="people/Maya.md"]'); })`,
+    undefined,
+    0,
+  ],
   // a save with the folder not there says so (not a pick); after a folder switch the next failure is said again
   [
     'notes view folder not there',
