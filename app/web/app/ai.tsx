@@ -4,7 +4,8 @@
 // key live in main (desktop/ai.ts): the key goes there once and never comes back. ask() is the one way to a run.
 
 import { createEffect, createMemo, createStore } from 'solid-js';
-import type { AiKeyCheck, AiModel, AiProvider, AiReply, AiRequest, AiSetup, AiUsage } from '../api.ts';
+import { EFFORTS, effortOk } from '../../desktop/ipcargs.ts';
+import type { AiEffort, AiKeyCheck, AiModel, AiProvider, AiReply, AiRequest, AiSetup, AiUsage } from '../api.ts';
 import { errText } from '../errors.ts';
 import { tip } from './commands.ts';
 import { Sugg } from './composer.tsx';
@@ -41,6 +42,13 @@ const setModel = (id: string) => {
   if (p) {
     setSetting('aiModels', { ...SET().aiModels, [p]: id });
   }
+};
+
+/** the effort picked for the provider, if it takes it (OpenRouter never xhigh or max); none: its own, nothing sent */
+const effort = (): AiEffort | undefined => {
+  const p = provider(),
+    e = p && SET().aiEfforts?.[p];
+  return p && effortOk(p, e) ? e : undefined;
 };
 
 /** what main says of ai here, and the provider's models: when settings opens */
@@ -139,7 +147,8 @@ export async function ask(req: Omit<AiRequest, 'provider' | 'model'>): Promise<A
   if (p === 'openrouter' && !chosen()) {
     throw new Error('no model. pick one in settings.');
   }
-  const r = await B.ai({ ...req, provider: p, model: chosen() });
+  const e = effort(),
+    r = await B.ai({ ...req, provider: p, model: chosen(), ...(e ? { effort: e } : {}) });
   change(() =>
     setAi((s) => {
       s.last = r.usage;
@@ -264,6 +273,46 @@ export const MODEL: Src = {
   tab: 'move-on',
 };
 
+// The effort picker, the same dropdown with a few fixed rows: every row while the field shows the picked one, else those
+// starting with the text (h, x, ma), so letters and Enter or Tab pick one. 'default' sends none
+const effortShown = () => effort() ?? 'default';
+function effortSuggest(el: HTMLInputElement) {
+  const p = provider(),
+    q = el.value.trim().toLowerCase(),
+    all = p ? ['default', ...EFFORTS[p]] : [],
+    typed = q !== effortShown(),
+    list = typed ? all.filter((x) => x.startsWith(q)) : all;
+  if (!list.length || document.activeElement !== el) {
+    closeSugg();
+    return;
+  }
+  const items = list.map((x) => ({ label: x, hint: x === 'default' ? 'model picks.' : '', insert: x }));
+  S.sugg = { el, start: 0, end: el.value.length, items, i: typed ? 0 : list.indexOf(effortShown()) };
+}
+
+export const EFFORT: Src = {
+  refresh: effortSuggest,
+  focus: effortSuggest,
+  took: (el) => {
+    const p = provider(),
+      v = el.value;
+    if (p) {
+      setSetting('aiEfforts', { ...SET().aiEfforts, [p]: effortOk(p, v) ? v : undefined });
+    }
+    el.value = effortShown();
+  },
+  leave: (el) => {
+    el.value = effortShown(); // left half-typed: the picked one shows again
+  },
+  tab: 'move-on',
+};
+
+/** an OpenRouter effort on a model its /models entry says takes none: runs fail (require_parameters) */
+const noThink = () => {
+  const m = aiState.models.find((x) => x.id === chosen());
+  return provider() === 'openrouter' && !!effort() && !!m && !m.thinks;
+};
+
 const KEPT = {
   keyring: 'key kept in keyring.',
   passphrase: 'key kept under passphrase.',
@@ -337,7 +386,7 @@ function ModelField(props: { value: string }) {
         aria-expanded="false"
         aria-label="Model"
         autocomplete="off"
-        spellcheck={false}
+        spellcheck="false" // a string: {false} drops the attribute, and Chromium checks spelling then
         placeholder="pick model. type to search."
         value={props.value}
         onClick={on((e: MouseEvent) => {
@@ -356,10 +405,52 @@ function ModelField(props: { value: string }) {
   );
 }
 
+// the effort dropdown: its list, once open, wholly on the page (the field sits low in settings)
+function EffortField(props: { value: string }) {
+  createEffect(
+    () => S.sugg?.el.dataset.a === 'aieffort',
+    (open) => {
+      if (open) {
+        document.getElementById('sugg-aieffort')?.scrollIntoView({ block: 'nearest' });
+      }
+    },
+  );
+  return (
+    <div class="aimodel aieffort">
+      <input
+        class="field"
+        data-a="aieffort"
+        role="combobox"
+        aria-autocomplete="list"
+        aria-controls="sugg-aieffort"
+        aria-expanded="false"
+        aria-label="Effort"
+        aria-describedby="ai-effort-hint"
+        title="Pick Effort (Enter)"
+        autocomplete="off"
+        spellcheck="false"
+        value={props.value}
+        onClick={on((e: MouseEvent) => {
+          const el = e.currentTarget as HTMLInputElement;
+          el.select(); // typing replaces it
+          if (S.sugg?.el !== el) {
+            effortSuggest(el);
+          }
+        })}
+      />
+      <span class="aimodel-v" aria-hidden="true">
+        <ic.down />
+      </span>
+      <Sugg field="aieffort" />
+    </div>
+  );
+}
+
 export function AiSection() {
   const p = createMemo(provider),
     model = createMemo(chosen),
     value = createMemo(shown),
+    eff = createMemo(effortShown), // a memo, as the model's: other settings leave the field
     // the model, once there is a way to run it: Claude Code once found, OpenRouter once its key is not refused
     step2 = createMemo(() => (p() === 'claude' && !!aiState.setup?.claude) || (p() === 'openrouter' && keyWorks()));
   return (
@@ -431,6 +522,11 @@ export function AiSection() {
                 </p>
               ) : null}
               {money() ? <p class="hint">{money()}</p> : null}
+              <p class="hint" id="ai-effort-hint">
+                effort: how hard model thinks. more costs more.
+              </p>
+              <EffortField value={eff()} />
+              {noThink() ? <p class="hint bad">model no think. effort fails its runs. pick default.</p> : null}
               {p() === 'claude' || model() ? (
                 <div class="setrow">
                   <span class="hint">{aiState.busy ? 'ai thinking. Esc stops.' : ''}</span>

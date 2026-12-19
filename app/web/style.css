@@ -2079,6 +2079,13 @@ textarea {
   margin-left: auto;
   font-variant-numeric: tabular-nums;
 }
+.aieffort {
+  max-width: 220px;
+}
+.aieffort .sugg {
+  right: 0; /* as wide as its field: short rows */
+  width: auto;
+}
 .settings .hint.bad {
   color: var(--danger);
 }
