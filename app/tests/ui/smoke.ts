@@ -56,6 +56,8 @@ const SEND_1S = (then: string) =>
 // the open conversation's file chip by name, clicked
 const FILE = (name: string) =>
   `[...document.querySelectorAll('.att')].find((a) => a.textContent.includes('${name}')).click()`;
+// the side pane's mail from the sender, by subject
+const PANE_SUBJ = `[...document.querySelectorAll('.contact [data-open] .subj')].map((s) => s.textContent).join('|')`;
 const ROOM = `[...document.querySelectorAll('.row')].find((r) => r.textContent.includes('Room booking')).click()`;
 // All Mail drawn, Room booking in it (earlier steps take it out of the inbox; the rows of the folder before can stay a
 // moment after G A)
@@ -922,6 +924,57 @@ const STEPS: [string, string, string?, number?][] = [
     `if (__S.open?.id !== __o) throw new Error('opened ' + __S.open?.id); __key('j'); if (__S.open?.id === __o || document.activeElement.closest('.pane')) throw new Error('j stayed in the pane'); __key('Escape')`,
     '.row',
     300,
+  ],
+  // the sender's five newest mails from any folder (Priya: one in the inbox, six in Done), one search a sender
+  [
+    'sender mail',
+    `window.__asks = []; window.__srch = __B.search; __B.search = (q) => (__asks.push(q), __srch.call(__B, q)); [...document.querySelectorAll('.row')].find((r) => r.textContent.includes('Dataset access')).click(); return __until(() => __S.open?.subject === 'Dataset access' && ${PANE_SUBJ} === 'Bucket quota|GPU queue this week|Re: Dataset licence|Lab meeting notes|Annotation tool').catch(() => { throw new Error('pane: ' + ${PANE_SUBJ}); })`,
+    undefined,
+    0,
+  ],
+  [
+    'sender mail dates',
+    `const d = [...document.querySelectorAll('.contact [data-open] .date')].map((x) => x.textContent); if (d.length !== 5 || d.some((x) => !/^\\d{1,2} [A-Z][a-z]{2}( \\d{4})?$/.test(x))) throw new Error('dates: ' + d)`,
+  ],
+  // a click opens it from Done; the keys stay the mail's, and the inbox one shows in its place, with no search again
+  [
+    'sender mail open',
+    `window.__n = __asks.length; const it = [...document.querySelectorAll('.contact [data-open]')][2]; if (it.dispatchEvent(new MouseEvent('mousedown', { bubbles: true, cancelable: true }))) it.focus(); it.click(); return __until(() => __S.open?.subject === 'Re: Dataset licence' && __S.open.folder === 'done' && ${PANE_SUBJ} === 'Dataset access|Bucket quota|GPU queue this week|Lab meeting notes|Annotation tool').then(() => { if (document.activeElement?.closest('.pane')) throw new Error('focus in the pane'); if (__asks.length !== __n || __n > 1) throw new Error('asked ' + __asks); }).catch((e) => { throw new Error(e.message + ' / open ' + __S.open?.subject + ', pane: ' + ${PANE_SUBJ}); })`,
+    undefined,
+    0,
+  ],
+  // all from them. and the domain line: the search page, as typing it there gives
+  [
+    'sender all',
+    `__click('.contact [data-q="from"]'); return __until(() => __S.search?.q === 'from:priya@labmail.example' && __S.view === 'search' && !__S.loading && __S.threads.length === 7).catch(() => { throw new Error('search ' + __S.search?.q + ' ' + __S.view + ' ' + __S.threads.length); })`,
+    undefined,
+    0,
+  ],
+  [
+    'sender domain',
+    `__key('Escape'); const b = document.querySelector('.contact [data-q="domain"]'); if (b?.textContent.trim() !== 'labmail.example' || b.title !== 'Mail From Sender Domain') throw new Error('domain line: ' + b?.textContent + ' / ' + b?.title); b.click(); return __until(() => __S.search?.q === 'domain:labmail.example' && __S.view === 'search' && !__S.loading && __S.threads.length === 7).catch(() => { throw new Error('search ' + __S.search?.q + ' ' + __S.threads.length); })`,
+    undefined,
+    0,
+  ],
+  // by keys: → in, J down the mail to all from them., then the domain line, Enter
+  [
+    'sender keys',
+    `__key('Escape'); document.activeElement?.blur(); __key('ArrowRight'); for (let i = 0; i < 6; i++) __key('j'); if (document.activeElement?.dataset.q !== 'domain') throw new Error('on ' + document.activeElement?.outerHTML.slice(0, 80)); __key('Enter'); return __until(() => __S.search?.q === 'domain:labmail.example' && __S.view === 'search').then(() => { __key('Escape'); })`,
+    undefined,
+    0,
+  ],
+  [
+    'sender palette',
+    `return __cmd('Mail From Sender').then(() => __until(() => __S.search?.q === 'from:priya@labmail.example' && __S.view === 'search')).then(() => { __key('Escape'); return __cmd('Mail From Sender Domain'); }).then(() => __until(() => __S.search?.q === 'domain:labmail.example' && __S.view === 'search')).then(() => { __key('Escape'); })`,
+    undefined,
+    0,
+  ],
+  // free mail (gmail.com) and your own domain (example.edu): no domain line, and no palette row for it
+  [
+    'sender free mail',
+    `__B.search = __srch; document.activeElement?.blur(); __key('Escape'); __key('g'); __key('e'); return __until(() => __S.view === 'done' && !__S.loading && [...document.querySelectorAll('.row')].find((r) => r.textContent.includes('Board games'))).then((r) => { r.click(); return __until(() => __S.open?.from.address === 'sam.rivera@gmail.com' && document.querySelector('.contact [data-q="from"]')); }).then(() => { if (document.querySelector('.contact [data-q="domain"]')) throw new Error('gmail.com line'); __key('k', { ctrlKey: true }); __type('.cmd input', 'Mail From Sender'); return new Promise((r) => setTimeout(r, 50)); }).then(() => { const t = [...document.querySelectorAll('.cmd li .t')].map((x) => x.textContent); __key('Escape'); if (!t.includes('Mail From Sender') || t.includes('Mail From Sender Domain')) throw new Error('rows: ' + t); __key('Escape'); return __until(() => __S.screen === 'list' && [...document.querySelectorAll('.row')].find((r) => r.textContent.includes('Exercise set 4'))); }).then((r) => { r.click(); return __until(() => __S.open?.from.address === 'lena.virtanen@example.edu' && document.querySelector('.contact [data-q="from"]')); }).then(() => { if (document.querySelector('.contact [data-q="domain"]')) throw new Error('own domain line'); __key('Escape'); __key('g'); __key('i'); })`,
+    '.row',
+    400,
   ],
   ['contact pane done', `__key('0')`, '.cal-pane', 400],
   ['week', `__key('2')`, '.wk', 400],

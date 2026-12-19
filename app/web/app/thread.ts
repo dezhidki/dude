@@ -363,8 +363,9 @@ export function imagesFrom(m: Mail1 | null | undefined): string[] {
   return !m?.oddFrom && /^[^@\s"<>,;]+@[^@\s"<>,;]+$/.test(a) ? [a, a.slice(a.indexOf('@') + 1)] : [];
 }
 
-// free mail: a domain of millions of senders, so "always" names only the sender there (one kept before goes: dropWide)
-const FREEMAIL =
+// free mail: a domain of millions of senders, so "always" names only the sender there (one kept before goes: dropWide),
+// and the side pane offers no search of it
+export const FREEMAIL =
   /^(?:g(?:oogle)?mail\.com|icloud\.com|me\.com|mac\.com|proton\.me|protonmail\.(?:com|ch)|pm\.me|msn\.com|windowslive\.com|ymail\.com|rocketmail\.com|(?:outlook|hotmail|live|yahoo|gmx)\.[a-z]{2,3}(?:\.[a-z]{2})?)$/;
 /** what "always" offers for a mail: its sender, and its domain unless that's free mail */
 export const alwaysFrom = (m: Mail1 | null | undefined) => imagesFrom(m).filter((w, i) => !i || !FREEMAIL.test(w));

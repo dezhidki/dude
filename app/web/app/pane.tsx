@@ -1,22 +1,31 @@
 // ---------- the pane on the right: the todo open, the day, search tips, the person you're reading, … ----------
 
-import { For, onSettled } from 'solid-js';
+import { createEffect, createMemo, createSignal, For, onSettled } from 'solid-js';
+import type { Thread } from '../api.ts';
+import { searchFor } from './actions.ts';
 import { TodoPane } from './board.tsx';
 import { tip } from './commands.ts';
-import { nameOf, on, root, S } from './core.ts';
-import { current } from './data.ts';
+import { meAddr } from './compose.ts';
+import { B, keyOf, listDate, nameOf, on, root, S } from './core.ts';
+import { current, readIndex } from './data.ts';
 import { press } from './events.ts';
 import { ic } from './icons.tsx';
 import { invOf } from './invites.ts';
 import { TIPS } from './list.tsx';
 import { SettingsPane } from './settings.tsx';
-import { openThread } from './thread.ts';
+import { FREEMAIL, openThread } from './thread.ts';
 import { CalSide, DayPane } from './week.tsx';
 
 /** what → reaches in the side pane: the day's events (not an invitation's own block: its box answers it), or the
- * sender's other mail */
-export const PANE = '.pane [data-ev]:not([data-ev="inv"]), .contact [data-open]';
+ * sender's other mail and its searches */
+export const PANE = '.pane [data-ev]:not([data-ev="inv"]), .contact [data-open], .contact [data-q]';
 export const paneItems = () => [...root.querySelectorAll<HTMLElement>(PANE)];
+
+/** the sender's domain the pane offers to search: none for free mail, where millions send from, nor your own */
+export function searchDomain(address: string | undefined) {
+  const d = (address || '').toLowerCase().split('@')[1] || '';
+  return FREEMAIL.test(d) || d === meAddr().split('@')[1] ? '' : d;
+}
 
 export function Pane() {
   return (
@@ -83,8 +92,38 @@ export function Pane() {
 
 function Contact() {
   const t = () => (S.screen === 'thread' ? S.open : current());
-  const addr = () => (t()?.from.address || '').toLowerCase();
-  const domain = () => addr().split('@')[1] || '';
+  const addr = createMemo(() => (t()?.from.address || '').toLowerCase());
+  const domain = () => searchDomain(addr());
+  // The sender's newest mail in any folder: one search per sender while the pane is up, never one per redraw. Only
+  // the local index is asked (the demo is all local): the server's search would queue the mail you open behind it.
+  // Until it answers, or without the index, the folder's own mail from them.
+  const canAsk = () => !B.indexStatus || !!S.index?.on;
+  const [found, setFound] = createSignal(new Map<string, Thread[]>());
+  const asked = new Set<string>();
+  const key = () => `${meAddr()}|${addr()}`;
+  onSettled(() => {
+    if (B.indexStatus && S.index === undefined) {
+      void readIndex();
+    }
+  });
+  createEffect(
+    () => (canAsk() && addr() ? key() : ''),
+    (k) => {
+      if (!k || asked.has(k)) {
+        return;
+      }
+      asked.add(k);
+      void B.search(`from:${k.split('|')[1]}`)
+        .then((r) => setFound((m) => new Map(m).set(k, r.threads.slice(0, 6))))
+        .catch(() => {});
+    },
+  );
+  const rows = () => {
+    const o = t();
+    return (found().get(key()) ?? S.threads)
+      .filter((x) => (x.from.address || '').toLowerCase() === addr() && !(o && keyOf(x) === keyOf(o)))
+      .slice(0, 5);
+  };
   return (
     <aside class="pane contact-pane">
       {t() ? (
@@ -96,7 +135,7 @@ function Contact() {
               <div class="sec-h">
                 <ic.mail /> mail
               </div>
-              <For each={S.threads.filter((x) => (x.from.address || '').toLowerCase() === addr()).slice(0, 4)}>
+              <For each={rows()}>
                 {(x) => (
                   // a click opens it and leaves the keys with the mail (focus would keep them in the pane)
                   <div
@@ -106,17 +145,37 @@ function Contact() {
                     onMouseDown={(e) => e.preventDefault()}
                     onClick={on(() => openThread(x))}
                   >
-                    {x.subject || '(no subject)'}
+                    <span class="subj">{x.subject || '(no subject)'}</span>
+                    <span class="date">{listDate(x.date)}</span>
                   </div>
                 )}
               </For>
+              {addr() ? (
+                <button
+                  class="find"
+                  data-q="from"
+                  tabindex="-1"
+                  title={tip('mail-from-sender')}
+                  onMouseDown={(e) => e.preventDefault()}
+                  onClick={on(() => searchFor(`from:${addr()}`))}
+                >
+                  all from them.
+                </button>
+              ) : null}
             </div>
             {domain() ? (
               <div class="sec">
-                <div class="sec-h">
+                <button
+                  class="find sec-h"
+                  data-q="domain"
+                  tabindex="-1"
+                  title={tip('mail-from-sender-domain')}
+                  onMouseDown={(e) => e.preventDefault()}
+                  onClick={on(() => searchFor(`domain:${domain()}`))}
+                >
                   <ic.search />
                   {` ${domain()}`}
-                </div>
+                </button>
               </div>
             ) : null}
           </div>

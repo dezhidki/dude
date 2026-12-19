@@ -3,7 +3,7 @@
 
 import { bool, type Props, ref, schema, str, time } from '../../inputs.ts';
 import { addrList } from '../../reply.ts';
-import { act, openSearch, pick, selectAll, switchSplit, targets, toggle, toggleDone } from '../actions.ts';
+import { act, openSearch, pick, searchFor, selectAll, switchSplit, targets, toggle, toggleDone } from '../actions.ts';
 import { goMail } from '../calendar.ts';
 import { composeNew, meAddr, openWhen, remind } from '../compose.ts';
 import { FOLDERS, fullDate, isGmail, keyOf, LS, type MailFolder, MOD, now, S, toast } from '../core.ts';
@@ -11,7 +11,7 @@ import { current, load, snoozes, unRemind, visible } from '../data.ts';
 import { boxOf, fileTo, goto, openFolderPick } from '../folders.ts';
 import { openCmd, openFile } from '../layer.tsx';
 import { openMenu } from '../menu.tsx';
-import { paneItems } from '../pane.tsx';
+import { paneItems, searchDomain } from '../pane.tsx';
 import { alwaysFrom, alwaysImages, expandAll, focusedMsg, imagesOff, showImages, toggleMsg } from '../thread.ts';
 import { type Command, table, takes } from './command.ts';
 import { future, mailOf, needOpen, OPEN } from './direct.ts';
@@ -213,6 +213,21 @@ export const MAIL = table([
     apply: (v) => act('spam', [mailOf(v.target)]),
   }),
   { id: 'search', t: 'Search', k: ['/'], a: ['find'], run: () => openSearch() },
+  // the side pane's searches: all from them., and its domain line (none for free mail or your own)
+  {
+    id: 'mail-from-sender',
+    t: 'Mail From Sender',
+    a: ['search sender', 'all from them'],
+    when: () => anyThread() && !!targets()[0]?.from.address,
+    run: () => searchFor(`from:${targets()[0]?.from.address.toLowerCase()}`),
+  },
+  {
+    id: 'mail-from-sender-domain',
+    t: 'Mail From Sender Domain',
+    a: ['search domain'],
+    when: () => anyThread() && !!searchDomain(targets()[0]?.from.address),
+    run: () => searchFor(`domain:${searchDomain(targets()[0]?.from.address)}`),
+  },
   {
     id: 'back-to-mail',
     t: 'Back to Mail',

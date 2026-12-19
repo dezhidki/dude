@@ -257,6 +257,12 @@ export function runSearch(text: string) {
   void load('search');
 }
 
+/** a search from the side pane or its palette rows: the results, as typing it in search and Enter give */
+export function searchFor(q: string) {
+  openSearch();
+  runSearch(q);
+}
+
 export function closeSearch() {
   const b = M.back;
   M.back = null;

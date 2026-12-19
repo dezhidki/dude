@@ -47,7 +47,7 @@ export const ORDER = `
   ${DYN}
   new-mail edit-event send rsvp-event-yes rsvp-event-maybe rsvp-event-no load-images always-load-images-sender
   always-load-images-domain save-attachment change-text save-event edit-todo mark-event-done todo-from-event
-  save-todo ai-test`
+  save-todo ai-test mail-from-sender mail-from-sender-domain`
   .trim()
   .split(/\s+/);
 // each command once: one left out would never show in the palette

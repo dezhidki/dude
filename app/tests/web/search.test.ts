@@ -147,7 +147,7 @@ const demo = async (q: string) => (await DemoBackend.search(q)).threads.map((t) 
 assert.strictEqual(await demo('from:maya'), 'd1 d15');
 assert.strictEqual(await demo('poster'), 'd3 d17');
 assert.strictEqual(await demo('poster in:sent'), 'd17');
-assert.strictEqual(await demo('in:done'), 'd16');
+assert.strictEqual(await demo('in:done'), 'd18 d16 d19 d24 d20 d21 d22 d23'); // Lena's, Priya's six and Sam's, newest first
 assert.strictEqual(await demo('in:inbox has:attachment'), 'd3 d12');
 assert.strictEqual(await demo('domain:example.edu is:unread'), 'd1 d4');
 assert.strictEqual(await demo('larger:1m filename:jpg'), 'd12');
