@@ -4393,7 +4393,7 @@ const STEPS: [string, string, string?, number?][] = [
     undefined,
     300,
   ],
-  ['room gone', 'location.reload()', undefined, 0],
+  ['kept reload', 'location.reload()', undefined, 0],
   [
     'room back',
     `window.__fill = () => { let n = 0, k = ''; for (const size of [1 << 18, 1 << 12, 1 << 6]) { try { for (;;) { localStorage.setItem('smoke:fill' + n, 'x'.repeat(size)); k = 'smoke:fill' + n++; } } catch {} } let lo = localStorage.getItem(k).length, hi = lo + 256; while (lo < hi) { const m = (lo + hi + 1) >> 1; try { localStorage.setItem(k, 'x'.repeat(m)); lo = m; } catch { hi = m - 1; } } }; window.__unfill = () => { for (const k of Object.keys(localStorage)) if (k.startsWith('smoke:fill')) localStorage.removeItem(k); }; __unfill(); return ${DEMO_IN}.then(() => __until(() => / C resume\\. Shift C new\\.$/.test(__toast()))).then(() => { if (__toast() !== 'maybe not sent. check Sent. 2 kept. files not kept: big.txt. add again. C resume. Shift C new.') throw new Error('toast: ' + __toast()); document.activeElement?.blur(); __key('c'); const r = __val('[data-c="subject"]'); __key('D', { ctrlKey: true, shiftKey: true }); __key('c'); const t = __val('[data-c="text"]') || ''; __key('D', { ctrlKey: true, shiftKey: true }); if (r !== 'Mail R' || !t.startsWith('Mail S. yyy')) throw new Error('C gave: ' + r + ', then: ' + t.slice(0, 12)); })`,
