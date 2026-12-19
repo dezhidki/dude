@@ -51,6 +51,8 @@ export const firstName = (p: Person | null | undefined) =>
 const saysOdd = (m: Mail1) =>
   m.froms?.length !== 1 || m.froms[0]?.toLowerCase() !== (m.from?.address || '').toLowerCase();
 const isMe = (p: Person | null | undefined) => !!p && (p.address || '').toLowerCase() === meAddr();
+/** a name in the header and its rows: you are Me */
+const nameShown = (p: Person | null | undefined) => (isMe(p) ? 'Me' : nameOf(p));
 
 // ---------- a conversation ----------
 // Data is always reached through S in the expression that shows it (S.msgs[i], not a kept
@@ -210,7 +212,7 @@ function OpenMsg(props: { i: number; focus: boolean }) {
     <article class={['msg open', { focus: props.focus }]} data-m={props.i} onClick={on(() => clickMsg(props.i))}>
       <div class="msg-h" onDblClick={on(() => toggleMsg(props.i))}>
         <span class="nm" title={m().from?.address}>
-          {isMe(m().from) ? 'Me' : nameOf(m().from)}
+          {nameShown(m().from)}
         </span>
         <span class="macts">
           <button
@@ -248,10 +250,10 @@ function OpenMsg(props: { i: number; focus: boolean }) {
           <span class="inv-q">from</span>
           <span class="inv-a">
             <span class="who" title={whole(m().from)}>
-              {nameOf(m().from)}
+              {nameShown(m().from)}
             </span>
             {/* the real address beside the name, whole: a name can say anything. Not twice: a name that is it */}
-            {addrBeside(m().from) ? <span class="addr">{m().from?.address}</span> : null}
+            {addrBeside(m().from) || isMe(m().from) ? <span class="addr">{m().from?.address}</span> : null}
           </span>
         </div>
         <People q="to" ppl={m().to} />
@@ -354,7 +356,8 @@ function OpenMsg(props: { i: number; focus: boolean }) {
 }
 
 /** a name cut short in a row, whole on hover, with its address */
-const whole = (p: Person | null | undefined) => (addrBeside(p) ? `${nameOf(p)} <${p?.address}>` : p?.address);
+const whole = (p: Person | null | undefined) =>
+  addrBeside(p) || isMe(p) ? `${nameShown(p)} <${p?.address}>` : p?.address;
 
 /** a To, Cc or Bcc row under a mail's header: each name, its address on hover. Past 2 lines it folds, ending in
  * `+N more.`, which shows them all; the fold is the message's while it's open, not kept */
@@ -409,7 +412,7 @@ function People(props: { q: string; ppl: Person[] | undefined }) {
                 <>
                   {k() ? ', ' : ''}
                   <span class="who" title={whole(p)}>
-                    {nameOf(p)}
+                    {nameShown(p)}
                   </span>
                 </>
               )}
