@@ -44,6 +44,16 @@ const ANSWERS: Record<string, [number, unknown]> = {
   prose: [200, { choices: [{ message: { content: 'Sure! here it is' } }] }],
   huge: [200, { choices: [{ message: { content: 'x'.repeat(2 ** 21) } }] }], // a reply past max_tokens: 2 MiB
 };
+// /key by the key asked about: any key that works may ask (a 401: not one OpenRouter knows)
+const KEYS: Record<string, [number, unknown]> = {
+  'sk-test': [200, { data: { label: 'sk-or-v1-abc...xyz', usage: 2.5, limit: null, limit_remaining: null } }],
+  'sk-cap': [200, { data: { usage: 7, limit: 10, limit_remaining: 3 } }],
+  'sk-over': [200, { data: { usage: 10.04, limit: 10, limit_remaining: -0.04 } }],
+  'sk-403': [403, { error: { code: 403, message: 'Forbidden' } }],
+  'sk-429': [429, { error: { code: 429, message: 'Rate limit exceeded' } }],
+  'sk-500': [500, {}],
+};
+let modelsDown = false;
 const server = http.createServer((q, r) => {
   let raw = '';
   q.on('data', (d) => {
@@ -56,6 +66,9 @@ const server = http.createServer((q, r) => {
       r.writeHead(code, { 'content-type': 'application/json' }).end(JSON.stringify(out));
     };
     if (q.url === '/models') {
+      if (modelsDown) {
+        return send(503, { error: { code: 503, message: 'down' } });
+      }
       return send(200, {
         data: [
           {
@@ -73,10 +86,17 @@ const server = http.createServer((q, r) => {
         ],
       });
     }
+    const key = q.headers.authorization?.replace(/^Bearer /, '') ?? '';
+    if (q.url === '/key') {
+      return send(...(KEYS[key] ?? [401, { error: { code: 401, message: 'No auth credentials found' } }]));
+    }
     if (q.url === '/credits') {
-      return q.headers.authorization === 'Bearer sk-test'
+      // the account's money: only some keys may ask, others are refused
+      return key === 'sk-test'
         ? send(200, { data: { total_credits: 10, total_usage: 2.5 } })
-        : send(401, { error: { message: 'No auth credentials found' } });
+        : key === 'sk-over'
+          ? send(200, { data: { total_credits: 5, total_usage: 5.03 } })
+          : send(403, { error: { code: 403, message: 'Only management keys can perform this operation' } });
     }
     if (body?.model === 'slow') {
       return; // never answers
@@ -174,20 +194,42 @@ assert.strictEqual(requestError(req({ turns: [] })), 'turns');
 assert.strictEqual(requestError(req({ schema: [] as never })), 'schema');
 assert.strictEqual(requestError('x'), 'request');
 
-// the picker: only models with structured output, priced per 1M tokens; the key checked on /credits, only with one
+// the picker: only models with structured output, priced per 1M tokens; the key checked on /key, which any key may
+// ask, and the account's credits on /credits when OpenRouter tells them (a refusal there says nothing of the key)
 {
   assert.deepStrictEqual(await models('openrouter', 'sk-test', base), {
     models: [{ id: 'a/json', name: 'A: Json', price: { input: 0.15, output: 0.6 } }],
-    key: { ok: true, left: 7.5 },
+    key: { ok: true, keyLeft: null, used: 2.5, left: 7.5 },
   });
-  assert.deepStrictEqual((await models('openrouter', 'sk-bad', base)).key, {
-    ok: false,
-    why: 'openrouter does not know it.',
+  for (const [key, check] of [
+    ['sk-cap', { ok: true, keyLeft: 3, used: 7, left: null }], // AI1: /credits refused, the key still works
+    ['sk-over', { ok: true, keyLeft: 0, used: 10.04, left: 0 }], // AI8: spent past it, never below $0
+    ['sk-bad', { ok: false }],
+    ['sk-403', { ok: null, why: 'Forbidden.' }], // AI2: only a 401 says the key is bad
+    ['sk-429', { ok: null, why: 'Rate limit exceeded.' }],
+    ['sk-500', { ok: null, why: 'http 500.' }],
+  ] as const) {
+    assert.deepStrictEqual((await models('openrouter', key, base)).key, check, key);
+  }
+  // AI3: no model list keeps what /key said, and says why
+  modelsDown = true;
+  assert.deepStrictEqual(await models('openrouter', 'sk-test', base), {
+    models: [],
+    key: { ok: true, keyLeft: null, used: 2.5, left: 7.5 },
+    listError: 'openrouter: down.',
   });
-  const before = seen.filter((s) => s.url === '/credits').length;
+  modelsDown = false;
+  const asked = () => seen.filter((s) => s.url === '/key' || s.url === '/credits').length,
+    before = asked();
   assert.strictEqual((await models('openrouter', '', base)).key, null);
-  assert.strictEqual(seen.filter((s) => s.url === '/credits').length, before);
+  assert.strictEqual(asked(), before);
 }
+// no network: not checked, and no list
+assert.deepStrictEqual(await models('openrouter', 'sk-test', 'http://127.0.0.1:1'), {
+  models: [],
+  key: { ok: null, why: 'no answer. offline?' },
+  listError: 'openrouter: no answer. offline?',
+});
 
 server.close();
 

@@ -1,7 +1,7 @@
 // ---------- ai ----------
-// Settings' ai section: who answers (off, OpenRouter, Claude Code), the OpenRouter key (checked, and only one that
-// works shows the rest), the model, what a run costs, and a try button that runs the hidden ai: Test. Runs and the key
-// live in main (desktop/ai.ts): the key goes there once and never comes back. ask() is the one way to a run.
+// Settings' ai section: who answers (off, OpenRouter, Claude Code), the OpenRouter key (checked, and only one not
+// refused shows the rest), the model, what a run costs, and a try button that runs the hidden ai: Test. Runs and the
+// key live in main (desktop/ai.ts): the key goes there once and never comes back. ask() is the one way to a run.
 
 import { createEffect, createMemo, createStore } from 'solid-js';
 import type { AiKeyCheck, AiModel, AiProvider, AiReply, AiRequest, AiSetup, AiUsage } from '../api.ts';
@@ -24,8 +24,8 @@ const [aiState, setAi] = createStore({
   last: null as AiUsage | null,
 });
 
-/** OpenRouter's key is set and works: the model comes next */
-const keyWorks = () => typeof aiState.key === 'object' && !!aiState.key?.ok;
+/** OpenRouter's key is set and not refused (it works, or was not checked): the model comes next */
+const keyWorks = () => typeof aiState.key === 'object' && aiState.key !== null && aiState.key.ok !== false;
 
 const provider = () => SET().aiProvider;
 /** the model picked for the provider; '' with Claude Code: its own default */
@@ -77,6 +77,9 @@ async function readModels() {
           s.key = r?.key ?? null;
         }),
       ); // flushed: the list below reads it
+      if (r?.listError) {
+        toast(`no model list: ${r.listError}`);
+      }
       const el = document.activeElement as HTMLInputElement | null;
       if (el?.dataset.a === 'aimodel') {
         change(() => modelSuggest(el)); // the field had the cursor before the list came
@@ -236,7 +239,8 @@ const keyHint = (st: AiSetup) =>
 
 const k = (n: number) => (n >= 1000 ? `${(n / 1000).toFixed(1)}k` : String(n));
 
-/** what OpenRouter said of the key, with the credits left; '' with none set */
+/** what OpenRouter said of the key: what this key may still spend (else what it spent), the account's credits left;
+ * '' with none set */
 function keyLine(): string {
   const c = aiState.key;
   if (!c || !aiState.setup?.key) {
@@ -245,7 +249,15 @@ function keyLine(): string {
   if (c === 'checking') {
     return 'checking key.';
   }
-  return c.ok ? `key works.${c.left !== null ? ` ${usd(c.left)} left.` : ''}` : `key no work: ${c.why}`;
+  if (c.ok === null) {
+    return `key not checked: ${c.why}`;
+  }
+  if (!c.ok) {
+    return 'key no work.';
+  }
+  const mine =
+    c.keyLeft !== null ? ` ${usd(c.keyLeft)} left on this key.` : c.used !== null ? ` used ${usd(c.used)}.` : '';
+  return `key works.${mine}${c.left !== null ? ` ${usd(c.left)} left.` : ''}`;
 }
 
 /** the picked model's price, the last run's tokens and cost */
@@ -300,7 +312,7 @@ function ModelField(props: { value: string }) {
 export function AiSection() {
   const p = createMemo(provider),
     model = createMemo(chosen),
-    // the model, once there is a way to run it: Claude Code at once, OpenRouter once its key works
+    // the model, once there is a way to run it: Claude Code at once, OpenRouter once its key is not refused
     step2 = createMemo(() => p() === 'claude' || (p() === 'openrouter' && keyWorks()));
   return (
     <>

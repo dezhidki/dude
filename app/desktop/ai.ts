@@ -5,7 +5,7 @@ import { spawn } from 'node:child_process';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import type { AiKeyCheck, AiModel, AiProvider, AiReply, AiRequest, AiTurn, AiUsage } from '../web/api.ts';
+import type { AiKeyCheck, AiModel, AiModelList, AiProvider, AiReply, AiRequest, AiTurn, AiUsage } from '../web/api.ts';
 
 const OPENROUTER = 'https://openrouter.ai/api/v1';
 const NO_GOOD = 'openrouter: key no good.';
@@ -165,27 +165,46 @@ const perM = (p?: string) => {
   return p !== undefined && Number.isFinite(n) && n >= 0 ? +(n * 1e6).toPrecision(6) : null;
 };
 
-/** what /credits, the cheapest call that needs the key, says of it: it works, with the credits left, or why not */
+/** a number OpenRouter gave, else null */
+const num = (v: unknown) => (typeof v === 'number' && Number.isFinite(v) ? v : null);
+
+/** what OpenRouter says of a key. /key takes any key: it works (200), it does not (401), or anything else (a 429, a
+ * 500, no answer) leaves it not checked. /credits, the account's money, takes only some keys: its refusal says nothing */
 async function keyCheck(key: string, base: string): Promise<AiKeyCheck> {
+  const credits = call<{ data?: { total_credits?: number; total_usage?: number } }>('/credits', key, base).catch(
+    () => null,
+  );
   try {
-    const c = await call<{ data?: { total_credits: number; total_usage: number } }>('/credits', key, base);
-    return { ok: true, left: c.data ? c.data.total_credits - c.data.total_usage : null };
+    const k = (await call<{ data?: { usage?: number; limit_remaining?: number | null } }>('/key', key, base)).data,
+      c = (await credits)?.data,
+      total = num(c?.total_credits),
+      spent = num(c?.total_usage),
+      keyLeft = num(k?.limit_remaining);
+    return {
+      ok: true,
+      keyLeft: keyLeft === null ? null : Math.max(0, keyLeft), // spent a little past it: $0, not below
+      used: num(k?.usage),
+      left: total === null || spent === null ? null : Math.max(0, total - spent),
+    };
   } catch (e) {
     const m = (e as Error).message;
-    return { ok: false, why: m === NO_GOOD ? 'openrouter does not know it.' : m.replace(/^openrouter: /, '') };
+    return m === NO_GOOD ? { ok: false } : { ok: null, why: m.replace(/^openrouter: /, '') };
   }
 }
 
-/** the models the picker offers (only those that take a reply's schema), and with a key what OpenRouter says of it */
-export async function models(
-  provider: AiProvider,
-  key: string,
-  base = OPENROUTER,
-): Promise<{ models: AiModel[]; key: AiKeyCheck | null }> {
+/** the models the picker offers (only those that take a reply's schema), and with a key what OpenRouter says of it.
+ * No list keeps what it said of the key, with why */
+export async function models(provider: AiProvider, key: string, base = OPENROUTER): Promise<AiModelList> {
   if (provider === 'claude') {
     return { models: CLAUDE_MODELS, key: null };
   }
-  const [list, check] = await Promise.all([call<ModelList>('/models', '', base), key ? keyCheck(key, base) : null]);
+  const [list, check] = await Promise.all([
+    call<ModelList>('/models', '', base).catch((e: Error) => e),
+    key ? keyCheck(key, base) : null,
+  ]);
+  if (list instanceof Error) {
+    return { models: [], key: check, listError: list.message };
+  }
   return {
     models: (list.data ?? [])
       .filter((m) => m.supported_parameters?.includes('structured_outputs'))
