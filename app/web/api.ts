@@ -486,14 +486,14 @@ type Always =
 /** what the screens talk to: the desktop engine or the demo */
 export type Backend = Pick<Mail, Always> & Partial<Omit<Mail, Always>> & { demo?: boolean };
 
-/** a note as main reads it: its path in the notes folder (`work/Plan Q1.md`, `/` between folders; `.trash/` for the
- * trash) and its text (null: over 5 MB, never opened) */
 /** why a note opens read only: its file isn't UTF-8 (a save would lose its bytes), or is marked read only */
 export type NoteLock = 'NOT_UTF8' | 'READ_ONLY';
 /** main's word for a notes call it refused: a bad path, a note another app removed, a name taken, a note too big, the
  * folder not there, or a NoteLock */
 export type NoteFail = 'BAD_PATH' | 'GONE' | 'TAKEN' | 'TOO_BIG' | 'NO_FOLDER' | NoteLock;
 
+/** a note as main reads it: its path in the notes folder (`work/Plan Q1.md`, `/` between folders; `.trash/` for the
+ * trash) and its text (null: over 5 MB, never opened) */
 export interface NoteFile {
   path: string;
   text: string | null;

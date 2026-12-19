@@ -1,4 +1,4 @@
-// The notes screen (piece 1 of notes): the folder main reads and watches (desktop/notes.ts through window.notes, or
+// The notes screen: the folder main reads and watches (desktop/notes.ts through window.notes, or
 // the demo's in memory), the note open, its saves, and what another app changes in the folder.
 //
 // Only the open note holds text not saved yet. Its editor descends from `base`, the folder's text when it opened or
@@ -237,6 +237,8 @@ async function take(f: Promise<NotesFolder | null>) {
   }
 }
 
+// ponytail: delete after 0.5.17 has started once: `dir?` (make it required) and `?? dir` below, for text held by dev
+// builds of the notes before Held kept its folder
 /** a note's text the folder refused, (kept) too, and the folder it is for (none: held before dude kept it) */
 type Held = { path: string; text: string; dir?: string | null };
 

@@ -1,4 +1,4 @@
-// The notes folder (piece 1 of notes): main keeps its path (notes.json in the app's data folder, set only by main's own
+// The notes folder: main keeps its path (notes.json in the app's data folder, set only by main's own
 // folder dialog or as ~/Notes), reads it into memory, watches it and does every write. The window sends paths inside it
 // only (`work/Plan.md`), checked here: none leaves the folder, goes past a symlink or into a
 // dot-folder but the trash. A save swaps the file in whole, never over another app's change (that text is kept beside
@@ -346,7 +346,8 @@ export function mkdir(rel: string): NotesDiff {
   return { files: [], gone: [], dirs: dirsNow };
 }
 
-// a save's temp file (temp(); before, `.Title.md.<8 hex>.tmp`)
+// a save's temp file (temp()). ponytail: delete after 0.5.17 has started once: the second shape,
+// `.Title.md.<8 hex>.tmp`, which dev builds of the notes left
 const TMP = /^\.(?:[0-9a-f]{12}|.+\.md\.[0-9a-f]{8})\.tmp$/;
 
 /** the folder's notes (their stats) and folders, as they are: no dot-folder but the trash, no symlink, only `.md`.
