@@ -30,15 +30,13 @@ export const nm = {
   timer: undefined as ReturnType<typeof setTimeout> | undefined,
   /** saves to send, oldest first: each note's latest text, and the folder's text it was written from */
   waiting: new Map<string, { text: string; base: string | null }>(),
-  /** the save on its way (one at a time) */
-  flying: null as { path: string; text: string; base: string | null } | null,
+  /** the save on its way (one at a time); moved: its note renamed or moved by another app since, its text with it
+   * (the save fails) */
+  flying: null as { path: string; text: string; base: string | null; moved?: true } | null,
   /** a save failed (a full disk, a folder not plugged in): the saves wait, and go again at this timer */
   retry: undefined as ReturnType<typeof setTimeout> | undefined,
   /** one more at each folder switch: a save sent before one is answered for nothing */
   epoch: 0,
-  /** the note the open one was before another app renamed or moved it, while a save to it is on its way (that save
-   * fails: its text went with the note) */
-  followed: null as string | null,
   /** the open note removed by another app: its text then, matched for a few seconds against a note showing up
    * elsewhere (a rename or move) */
   goneText: null as string | null,
@@ -306,7 +304,7 @@ function switchTo(call: () => Promise<NotesFolder | null>) {
 /** the folder left: its text not saved saved now, and no answer from it heard after */
 function leaveFolder() {
   const n = S.notes;
-  for (const [path, text] of notesAtQuit()) {
+  for (const [path, text] of saveAllNow()) {
     if (n) {
       n.files[path] = text;
     }
@@ -318,7 +316,7 @@ function leaveFolder() {
   nm.epoch++; // a save answered from now on was saved again here: its answer is old
   if (n) {
     n.dirty = false;
-    n.gone = false;
+    ungone(n);
     n.failed = null;
   }
 }
@@ -416,10 +414,8 @@ export function edited(text: string) {
   n.dirty = true;
   if (n.gone) {
     // typed in after another app removed it: the user wants it, so it comes back
-    n.gone = false;
+    ungone(n);
     nm.base = null;
-    nm.goneText = null;
-    clearTimeout(nm.goneTimer);
   }
   clearTimeout(nm.timer);
   nm.timer = setTimeout(() => change(saveNote), SAVE_MS);
@@ -450,7 +446,8 @@ function pump() {
   }
   const [path, { text, base }] = next;
   nm.waiting.delete(path);
-  nm.flying = { path, text, base };
+  const flight: NonNullable<typeof nm.flying> = { path, text, base };
+  nm.flying = flight;
   const landed = (d: NotesDiff) => {
     const n = S.notes;
     const w = nm.waiting.get(path);
@@ -467,9 +464,6 @@ function pump() {
     }
     if (n && (path === n.open || !n.dirty)) {
       n.failed = null; // another note's landing leaves the open note's own not saved. (too big)
-    }
-    if (nm.followed === path) {
-      nm.followed = null; // it landed before the rename: nothing more of it to fail
     }
   };
   const failed = (e: unknown) => {
@@ -520,10 +514,9 @@ function pump() {
     } else if (n?.open === path) {
       nm.waiting.delete(path);
       goneOpen(nm.base);
-    } else if (nm.followed === path) {
-      nm.followed = null;
-    } else {
-      // a note left, removed by another app before its last save: that text kept beside where it was
+    } else if (!flight.moved) {
+      // a note left, removed by another app before its last save: that text kept beside where it was (one moved: its
+      // text went with it)
       const w = nm.waiting.get(path);
       nm.waiting.delete(path);
       keepBeside(path, w?.text ?? text);
@@ -578,6 +571,13 @@ function goneOpen(was: string | null) {
   nm.goneTimer = setTimeout(() => change(keepGone), MOVE_MS);
 }
 
+/** the open note not gone (any more): no note showing up elsewhere is it */
+function ungone(n: NotesState) {
+  n.gone = false;
+  nm.goneText = null;
+  clearTimeout(nm.goneTimer);
+}
+
 /** the gone note's text not saved, kept as `Title (kept).md` beside where it was */
 function keepGone() {
   const n = S.notes;
@@ -621,9 +621,8 @@ function notesAtLeave() {
     nm.carets.set(n.open, nm.ed.caret()); // only read: Enter there next still goes to the end
   }
   if (n.gone) {
-    clearTimeout(nm.goneTimer);
     keepGone();
-    n.gone = false;
+    ungone(n);
   } else {
     saveNote();
   }
@@ -662,10 +661,7 @@ export function applyDiff(d: NotesDiff, outside: boolean) {
   const open = n.open,
     busy = n.dirty || nm.flying?.path === open || nm.waiting.has(open);
   if (n.gone && d.files.some((f) => f.path === open)) {
-    // back at its own path (its folder not readable a moment): itself again, its text not saved kept on it below
-    n.gone = false;
-    nm.goneText = null;
-    clearTimeout(nm.goneTimer);
+    ungone(n); // back at its own path (its folder not readable a moment): itself again, its text not saved kept on it below
   }
   // gone from here, its text there: renamed or moved, and the open note follows (its text not saved goes there). Never
   // into the trash: a note trashed elsewhere is gone, as main writes nothing there
@@ -700,7 +696,9 @@ export function follow(to: string) {
   const n = S.notes as NotesState,
     from = n.open as string;
   n.open = to;
-  nm.followed = nm.flying?.path === from ? from : null;
+  if (nm.flying?.path === from) {
+    nm.flying.moved = true;
+  }
   nm.back = nm.back.map((p) => (p === from ? to : p));
   nm.fwd = nm.fwd.map((p) => (p === from ? to : p));
   const w = nm.waiting.get(from);
@@ -708,9 +706,7 @@ export function follow(to: string) {
     nm.waiting.delete(from);
     nm.waiting.set(to, w);
   }
-  n.gone = false;
-  nm.goneText = null;
-  clearTimeout(nm.goneTimer);
+  ungone(n);
   const c = nm.carets.get(from);
   if (c !== undefined) {
     nm.carets.set(to, c);
@@ -721,10 +717,10 @@ export function follow(to: string) {
   }
 }
 
-/** the quit (pagehide): text not saved goes now, synchronously; a save on its way reaches main first (in order). Text
- * the folder refuses goes beside its note as (kept); refused that too, it's held in dude till the next start. The
- * notes saved, with their text */
-export function notesAtQuit(): Map<string, string> {
+/** every text not saved goes now, synchronously, at the quit (pagehide) and as a folder is left; a save on its way
+ * reaches main first (in order). Text the folder refuses goes beside its note as (kept); refused that too, it's held in
+ * dude till the next start. The notes saved, with their text */
+export function saveAllNow(): Map<string, string> {
   const n = S.notes,
     saved = new Map<string, string>();
   clearTimeout(nm.timer);
@@ -753,7 +749,7 @@ export function notesAtQuit(): Map<string, string> {
   // folder holds its text either way and a newer text of the note goes on from it. One to a note another app renamed
   // since: its text went with the note, saved at the new name below
   const f = nm.flying;
-  if (f && f.path !== nm.followed) {
+  if (f && !f.moved) {
     if (nm.waiting.has(f.path)) {
       N.saveNow(f.path, f.text, f.base); // the newer text below is kept beside if this fails
     } else {
