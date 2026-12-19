@@ -113,8 +113,8 @@ Search words: `/` opens search. empty box lists your recent searches, then the c
 | `4` | notes |
 | `J` / `K` (notes) | next / previous note |
 | `↓` `↑` / `←` `→` (notes) | scroll the note / fold, unfold its folder |
-| `Enter` / `Esc` (notes) | edit / stop editing. it saves as you type |
-| `Tab` / `Shift Tab` (notes) | next / previous link, then the notes linked from, then the buttons and the list. `Enter` follows |
+| `Enter` / `Esc` (notes) | edit / stop editing |
+| `Tab` / `Shift Tab` (notes) | next / previous link, then the notes linked from. `Enter` follows |
 | `Alt Enter` / `Mod Enter` | in a note: follow the link at the caret / tick or untick the box on the line |
 | `Alt ←` / `Alt →` | back / forward through links followed |
 | `C` / `Mod O` / `/` (notes) | new note / open note by name (any screen) / search all notes |
@@ -161,7 +161,7 @@ git tag v0.4.0 && git push --tags
 ## Privacy
 
 - No dude server. App talks only to Google or Microsoft: sign-in, IMAP, SMTP, calendar. And the AI you turn on, if any.
-- AI: off by default. Settings picks one: OpenRouter (only providers that say they don't collect your data), or Claude Code on this computer, on your Claude plan (no tools, no MCP, no settings). OpenRouter key: kept like the sign-in tokens, never shown again, never in the log. Key first: dude checks it at once on OpenRouter's key call (what the key may still spend, or what it used, and the account's credits when OpenRouter tells them). Only a key OpenRouter refuses keeps the model list shut. A key not checked (OpenRouter busy, or no network) still opens it: type to search, each model with its price per 1M tokens. No keyring and start question not answered: key kept only until dude closes, never as plain text.
+- AI: off by default. Settings picks one: OpenRouter (only providers that say they don't collect your data), or Claude Code on this computer, on your Claude plan (no tools, no MCP, no settings). OpenRouter key: kept like the sign-in tokens, never shown again, never in the log. dude checks the key at once on OpenRouter's key call: what it may still spend, or what it used, and the account's credits. No keyring and start question not answered: key kept only until dude closes, never as plain text.
 - Tokens: encrypted with the OS keychain (Electron `safeStorage`), in a file only your user can read (mode `0600`). Linux on a desktop Chromium doesn't know (sway, i3, …): dude asks the Secret Service (gnome-keyring, KeePassXC) or KWallet itself, when one is on the session bus. No keyring at all? dude asks at start:
   - `K` get a keyring: install guide for Ubuntu, Debian, Fedora, Arch, and the sway step.
   - `P` passphrase each start: scrypt, then AES-256-GCM. Safe from a stolen disk, a backup, other users. Not from apps you run while dude is open, nor a weak passphrase. Forgot it: sign in again.

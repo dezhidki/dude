@@ -152,9 +152,8 @@ function Find() {
           }
         })}
       />
-      <p class="nt-quiet nt-find-say">Enter opens. Esc back.</p>
       <div class="nt-list" role="listbox" id="nt-hits" aria-label="Hits">
-        <For each={hits()} fallback={<p class="nt-quiet nt-none">{q().trim() ? 'nothing.' : 'Esc back to list.'}</p>}>
+        <For each={hits()} fallback={q().trim() ? <p class="nt-quiet nt-none">nothing.</p> : null}>
           {(h, i) => (
             // biome-ignore lint/a11y/useFocusableInteractive: focus stays in the field; ↑ ↓ move the choice
             <div
@@ -295,10 +294,7 @@ function Ask() {
         })}
       />
       <span id="nt-ask-say" class={['nt-ask-say', { err: !!a()?.err }]} role="status">
-        {a()?.err ||
-          (a()?.kind === 'new'
-            ? `new note in ${a()?.dir || S.notes?.dir}. Enter makes it. Esc no.`
-            : 'new name. links follow. Enter takes it. Esc no.')}
+        {a()?.err || (a()?.kind === 'new' ? (a()?.dir ? `in ${a()?.dir}.` : '') : 'links follow.')}
       </span>
     </div>
   );
