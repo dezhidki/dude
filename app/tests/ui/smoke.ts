@@ -2094,6 +2094,18 @@ const STEPS: [string, string, string?, number?][] = [
     'board 700 gone',
     `if (getComputedStyle(document.querySelector('.pane.board-side')).display !== 'none') throw new Error('0 did not close the pane')`,
   ],
+  // the head's icons stay clear of the pane at its narrowest, 769 px
+  ['board edge zero', `__key('0')`, '.pane.board-side.asked', 300],
+  // 27 Dec – 2 Jan: the widest title of the year
+  ['board edge week', `__press('next-week'); __press('next-week')`, '.tb-h h1', 300],
+  ['board edge 769', 'resize:769', '.tb-col', 400],
+  ['board edge 769 head', `const p = document.querySelector('.pane.board-side').getBoundingClientRect(); for (const b of document.querySelectorAll('.tb-h > button')) { const r = b.getBoundingClientRect(); if (r.width < 24 || r.right > p.left + 0.5) throw new Error((b.dataset.a || b.textContent) + ' is ' + r.width + ' wide and ends at ' + r.right + ', the pane starts at ' + p.left + ' (' + innerWidth + ' px)') }`],
+  ['board edge 780', 'resize:780', '.tb-col', 400],
+  ['board edge 780 head', `const p = document.querySelector('.pane.board-side').getBoundingClientRect(); for (const b of document.querySelectorAll('.tb-h > button')) { const r = b.getBoundingClientRect(); if (r.width < 24 || r.right > p.left + 0.5) throw new Error((b.dataset.a || b.textContent) + ' is ' + r.width + ' wide and ends at ' + r.right + ', the pane starts at ' + p.left + ' (' + innerWidth + ' px)') }`],
+  ['board edge 790', 'resize:790', '.tb-col', 400],
+  ['board edge 790 head', `const p = document.querySelector('.pane.board-side').getBoundingClientRect(); for (const b of document.querySelectorAll('.tb-h > button')) { const r = b.getBoundingClientRect(); if (r.width < 24 || r.right > p.left + 0.5) throw new Error((b.dataset.a || b.textContent) + ' is ' + r.width + ' wide and ends at ' + r.right + ', the pane starts at ' + p.left + ' (' + innerWidth + ' px)') }`],
+  ['board edge zero off', `__key('0')`, '.pane.board-side:not(.asked)', 300],
+  ['board edge today', `__press('today')`],
   ['board 1600 whole', 'resize:1600', '.tb-col', 400],
   ['board 1600 whole check', '__boardFits(false)'],
   ['board 1800 whole', 'resize:1800', '.tb-col', 400],

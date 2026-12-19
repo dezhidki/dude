@@ -2766,6 +2766,15 @@ textarea {
 .tb-h h1 {
   white-space: nowrap;
 }
+/* a head too narrow for its icons (the month open beside the columns, 769px) wraps them to a second line, not squeezes
+   them to slivers */
+.tb-h {
+  flex-wrap: wrap;
+  row-gap: 4px;
+}
+.tb-h > button {
+  flex: none;
+}
 .tb-cols {
   flex: 1;
   min-height: 0;
