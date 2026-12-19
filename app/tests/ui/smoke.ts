@@ -1005,14 +1005,14 @@ const STEPS: [string, string, string?, number?][] = [
     '.row',
     400,
   ],
-  // a sender that is not one plain address (a space here, as a server can give it) gets no search: no list, no buttons,
-  // no palette row, and nothing asked of the index
-  [
-    'sender odd',
-    `${ONE_FROM('x is:important@evil.fi')}.then(() => { const asked = __asks.filter((q) => q !== 'zzodd'); if (asked.length || document.querySelector('.contact [data-open], .contact [data-q], .contact .none')) throw new Error('asked ' + asked + ', pane: ' + document.querySelector('.contact').innerHTML.slice(0, 300)); ${CMD_ROWS('Mail From Sender')}; }).then((t) => { __B.search = __srch; __key('Escape'); if (t.some((x) => x.startsWith('Mail From Sender'))) throw new Error('palette: ' + t); })`,
+  // a sender that is not one plain address (a space, as a server can give it, or a bracket, which Gmail reads as its
+  // own search words) gets no search: no list, no buttons, no palette row, and nothing asked of the index
+  ...['x is:important@evil.fi', '(x)@evil.fi', '{x}@evil.fi'].map((a): [string, string, string, number] => [
+    `sender odd ${a}`,
+    `${ONE_FROM(a)}.then(() => { const asked = __asks.filter((q) => q !== 'zzodd'); if (asked.length || document.querySelector('.contact [data-open], .contact [data-q], .contact .none')) throw new Error('asked ' + asked + ', pane: ' + document.querySelector('.contact').innerHTML.slice(0, 300)); ${CMD_ROWS('Mail From Sender')}; }).then((t) => { __B.search = __srch; __key('Escape'); if (t.some((x) => x.startsWith('Mail From Sender'))) throw new Error('palette: ' + t); })`,
     '.row',
     400,
-  ],
+  ]),
   // an index still filling answers in part: the folder's own mail from them shows beside it, and never "no other mail"
   [
     'sender partial',

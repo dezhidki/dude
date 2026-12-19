@@ -357,8 +357,9 @@ const REMOTE =
 const msgId = (m: Mail1) => `${m.folder}:${m.id}`;
 
 /** one plain address: one @, no space, quote, bracket, comma or semicolon. Servers read a@evil@x.com, "a@evil"@x.com
- * or a list their own ways; and with no space or quote, `from:<address>` is one search word */
-export const plainAddr = (a: string) => /^[^@\s"<>,;]+@[^@\s"<>,;]+$/.test(a);
+ * or a list their own ways; with no space or quote, `from:<address>` is one search word, and with no ( or {, not
+ * Gmail's own */
+export const plainAddr = (a: string) => /^[^@\s"<>,;(){}]+@[^@\s"<>,;(){}]+$/.test(a);
 
 /** whom "always" can name for a mail: its sender and the sender's domain. Only a plain address in a plain From
  * counts (a second From is another server's reading too), so none is from x.com but mail from x.com. */
