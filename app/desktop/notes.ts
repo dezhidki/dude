@@ -15,8 +15,9 @@ const TRASH = '.trash';
 
 /** the folder in use (its real path), null: none */
 let root: string | null = null;
-/** each note as last read or written: its text (null: too big), and its time and size, so a look finds what changed */
-const mem = new Map<string, { text: string | null; mtime: number; size: number }>();
+/** each note as last read or written: its text (null: too big), and its time, size and mode (a chmod moves only that),
+ * so a look finds what changed */
+const mem = new Map<string, { text: string | null; mtime: number; size: number; mode: number }>();
 let dirsNow: string[] = [];
 
 const fail = (code: 'BAD_PATH' | 'GONE' | 'TAKEN' | 'TOO_BIG' | 'NO_FOLDER' | NoteLock): never => {
@@ -148,7 +149,7 @@ function readNote(abs: string): Omit<NoteFile, 'path'> | undefined {
 /** what the folder holds now, read again */
 function remember(rel: string, abs: string, text: string | null) {
   const st = fs.statSync(abs);
-  mem.set(rel, { text, mtime: st.mtimeMs, size: st.size });
+  mem.set(rel, { text, mtime: st.mtimeMs, size: st.size, mode: st.mode });
 }
 
 /** a temp file beside abs holding text, flushed to the disk: renamed or linked into place, so no app sees half a note */
@@ -350,7 +351,7 @@ export function rescan(): NotesDiff | null {
   }
   for (const [rel, st] of notes) {
     const was = mem.get(rel);
-    if (was && was.mtime === st.mtimeMs && was.size === st.size) {
+    if (was && was.mtime === st.mtimeMs && was.size === st.size && was.mode === st.mode) {
       continue;
     }
     let f: Omit<NoteFile, 'path'> | undefined;
@@ -360,8 +361,8 @@ export function rescan(): NotesDiff | null {
     if (!f) {
       continue;
     }
-    mem.set(rel, { text: f.text, mtime: st.mtimeMs, size: st.size });
-    if (!was || was.text !== f.text) {
+    mem.set(rel, { text: f.text, mtime: st.mtimeMs, size: st.size, mode: st.mode });
+    if (!was || was.text !== f.text || was.mode !== st.mode) {
       files.push({ path: rel, ...f });
     }
   }
@@ -423,7 +424,7 @@ export function useDir(abs: string | null): NotesFolder {
     if (!f) {
       continue;
     }
-    mem.set(rel, { text: f.text, mtime: st.mtimeMs, size: st.size });
+    mem.set(rel, { text: f.text, mtime: st.mtimeMs, size: st.size, mode: st.mode });
     files.push({ path: rel, ...f });
   }
   return { dir: abs, files: files.sort(byPath), dirs };

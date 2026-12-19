@@ -361,6 +361,11 @@ fs.chmodSync(path.join(long, 'locked.md'), 0o444);
 assert.deepStrictEqual(notes.rescan()?.files, [{ path: 'locked.md', text: 'keep me', lock: 'READ_ONLY' }]);
 throws(() => notes.write('locked.md', 'overwritten', 'keep me'), 'READ_ONLY');
 assert.strictEqual(fs.readFileSync(path.join(long, 'locked.md'), 'utf8'), 'keep me');
+// a mode change alone is seen (a chmod moves neither the time nor the size): the lock lifted, and put back
+fs.chmodSync(path.join(long, 'locked.md'), 0o644);
+assert.deepStrictEqual(notes.rescan()?.files, [{ path: 'locked.md', text: 'keep me' }]);
+fs.chmodSync(path.join(long, 'locked.md'), 0o444);
+assert.deepStrictEqual(notes.rescan()?.files, [{ path: 'locked.md', text: 'keep me', lock: 'READ_ONLY' }]);
 
 // a failure the disk gives is said by its code alone: a note's title (in its path) never goes into a toast or the log
 fs.chmodSync(long, 0o555);
