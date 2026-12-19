@@ -3,7 +3,7 @@
 
 import type { Extension } from '@codemirror/state';
 import type { EditorView } from '@codemirror/view';
-import { createEffect, createRenderEffect, For, onCleanup, Show, untrack } from 'solid-js';
+import { createRenderEffect, For, onCleanup, Show, untrack } from 'solid-js';
 import { type Ed, mountEditor, nl } from '../editor.ts';
 import { oneLine } from '../reply.ts';
 import { tip } from './commands.ts';
@@ -260,29 +260,8 @@ function SuggList(props: { field: string }) {
     el?.setAttribute('aria-expanded', 'false');
     el?.removeAttribute('aria-activedescendant');
   });
-  // a list taller than its box (the model picker's) scrolls to keep the picked row in view
-  let box: HTMLDivElement | undefined;
-  createEffect(
-    () => S.sugg?.i ?? -1,
-    (i) => {
-      const pick = box?.children[i] as HTMLElement | undefined;
-      if (box && pick) {
-        box.scrollTop = Math.min(
-          pick.offsetTop,
-          Math.max(box.scrollTop, pick.offsetTop + pick.offsetHeight - box.clientHeight),
-        );
-      }
-    },
-  );
   return (
-    <div
-      class="sugg"
-      role="listbox"
-      id={`sugg-${props.field}`}
-      ref={(d) => {
-        box = d;
-      }}
-    >
+    <div class="sugg" role="listbox" id={`sugg-${props.field}`}>
       <For each={S.sugg?.items}>
         {(p, i) => (
           // biome-ignore lint/a11y/useFocusableInteractive: focus stays in the field; ↑ ↓ move the choice

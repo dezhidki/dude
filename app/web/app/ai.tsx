@@ -3,7 +3,7 @@
 // works shows the rest), the model, what a run costs, and a try button that runs the hidden ai: Test. Runs and the key live in main (desktop/ai.ts): the key goes there
 // once and never comes back. ask() is the one way to a run.
 
-import { createMemo, createStore } from 'solid-js';
+import { createEffect, createMemo, createStore } from 'solid-js';
 import type { AiKeyCheck, AiModel, AiProvider, AiReply, AiRequest, AiSetup, AiUsage } from '../api.ts';
 import { errText } from '../errors.ts';
 import { tip } from './commands.ts';
@@ -261,29 +261,41 @@ function money(): string {
 }
 
 // a dropdown: its ▾, and the list on focus, a click or ↓; the value is the picked model's (a memo: other settings
-// leave it)
-const ModelField = (props: { value: string }) => (
-  <div class="aimodel">
-    <input
-      class="field"
-      data-a="aimodel"
-      role="combobox"
-      aria-autocomplete="list"
-      aria-controls="sugg-aimodel"
-      aria-expanded="false"
-      aria-label="Model"
-      autocomplete="off"
-      spellcheck={false}
-      placeholder="pick model. type to search."
-      value={props.value}
-      onClick={on((e: MouseEvent) => openModels(e.currentTarget as HTMLInputElement))}
-    />
-    <span class="aimodel-v" aria-hidden="true">
-      <ic.down />
-    </span>
-    <Sugg field="aimodel" />
-  </div>
-);
+// leave it). The list keeps the picked row in view, in its own scroll and on the page; opened with none picked, the
+// whole list
+function ModelField(props: { value: string }) {
+  createEffect(
+    () => (S.sugg?.el.dataset.a === 'aimodel' ? S.sugg.i : null),
+    (i) => {
+      const box = document.getElementById('sugg-aimodel');
+      if (box && i !== null) {
+        (box.children[i] ?? box).scrollIntoView({ block: 'nearest' });
+      }
+    },
+  );
+  return (
+    <div class="aimodel">
+      <input
+        class="field"
+        data-a="aimodel"
+        role="combobox"
+        aria-autocomplete="list"
+        aria-controls="sugg-aimodel"
+        aria-expanded="false"
+        aria-label="Model"
+        autocomplete="off"
+        spellcheck={false}
+        placeholder="pick model. type to search."
+        value={props.value}
+        onClick={on((e: MouseEvent) => openModels(e.currentTarget as HTMLInputElement))}
+      />
+      <span class="aimodel-v" aria-hidden="true">
+        <ic.down />
+      </span>
+      <Sugg field="aimodel" />
+    </div>
+  );
+}
 
 export function AiSection() {
   const p = createMemo(provider),
@@ -332,7 +344,11 @@ export function AiSection() {
               </div>
               <p class="hint">{aiState.setup ? keyHint(aiState.setup) : ''}</p>
               {keyLine() ? (
-                <p class="hint" data-a="ai-key-check" role="status">
+                <p
+                  class={['hint', { bad: typeof aiState.key === 'object' && aiState.key?.ok === false }]}
+                  data-a="ai-key-check"
+                  role="status"
+                >
                   {keyLine()}
                 </p>
               ) : null}
