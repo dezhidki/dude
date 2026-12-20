@@ -2,8 +2,9 @@
 // The command table: each screen's commands (commands/*.ts) in one list, found by id; the palette's order of them;
 // and runCommand, which runs one with inputs, as a plan step does.
 
-import { schemaError, type Values, valuesError } from '../inputs.ts';
-import { buildContext, offers } from './aicontext.ts';
+import type { GivenIds, Offer } from '../aiplan.ts';
+import { type Kind, schemaError, type Values, valuesError } from '../inputs.ts';
+import { buildContext } from './aicontext.ts';
 import { APP } from './commands/app.ts';
 import { CALENDAR } from './commands/calendar.ts';
 import type { Command, Row } from './commands/command.ts';
@@ -219,6 +220,21 @@ export function runCommand(id: string, v: Values = {}): unknown {
     throw new Error(err);
   }
   return change(() => c.apply?.(v));
+}
+
+/** the kind of thing a command acts on: its target's, or its mail's */
+const refKind = (c: (typeof COMMANDS)[number]) =>
+  ((c.inputs?.properties.target ?? c.inputs?.properties.mail) as { ref?: Kind } | undefined)?.ref;
+
+/** the commands offered: those that run here, make something new, or act on a kind of thing given out */
+export function offers(given: GivenIds): Offer[] {
+  const kinds = new Set([...given.values()].map((g) => g.kind));
+  return COMMANDS.flatMap((c) => {
+    const k = refKind(c);
+    return c.inputs && (!c.when || c.when() || c.creates || (k && kinds.has(k)))
+      ? [{ id: c.id, t: c.t, inputs: c.inputs }]
+      : [];
+  });
 }
 
 // the smoke test runs commands by id with these (tests/ui/smoke.ts): a plan step's (__run) and a key's (__press)

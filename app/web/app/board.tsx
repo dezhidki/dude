@@ -136,6 +136,7 @@ function EventCard(props: { ev: CalItem; day: string; done: boolean }) {
           sel: S.todoSel === evCard(props.day, props.ev.id) || S.eventForm?.id === props.ev.id,
         },
       ]}
+      data-ev-id={props.ev.id}
       title={`${props.ev.title}${props.ev.where ? ` · ${props.ev.where}` : ''}`}
       onClick={on(() => openEvent(props.ev.id))}
     >

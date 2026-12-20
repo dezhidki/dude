@@ -111,16 +111,19 @@ export function List() {
   );
 }
 
+/** who a row shows: its recipients in Sent, Drafts and your own mail, else its sender */
+export const rowWho = (t: Conv) =>
+  S.view === 'sent' ||
+  S.view === 'drafts' ||
+  ((t.from?.address || '').toLowerCase() === meAddr() && (t.to || []).length)
+    ? `to: ${(t.to || []).map((p: Person) => firstName(p)).join(', ')}`
+    : nameOf(t.from);
+
 function Row(props: { v: Conv[]; i: number }) {
   const t = () => props.v[props.i] || {};
   const group = () => groupOf(t().date);
   const atts = () => (t().atts || []).slice(0, 4);
-  const who = () =>
-    S.view === 'sent' ||
-    S.view === 'drafts' ||
-    ((t().from?.address || '').toLowerCase() === meAddr() && (t().to || []).length)
-      ? `to: ${(t().to || []).map((p: Person) => firstName(p)).join(', ')}`
-      : nameOf(t().from);
+  const who = () => rowWho(t());
   return (
     <>
       {group() && group() !== (props.i ? groupOf(props.v[props.i - 1].date) : null) ? (
