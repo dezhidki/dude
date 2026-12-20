@@ -211,11 +211,19 @@ export function risky(
   });
 }
 
-const cut = (s: string, n = 80) => (s.length > n ? `${s.slice(0, n)}…` : s);
+/** an input's value in words, all of it: the plan view is the only place to read what a step does */
+const valueText = (v: unknown): string =>
+  Array.isArray(v)
+    ? v.map(valueText).join(', ')
+    : isObj(v)
+      ? Object.entries(v)
+          .map(([k, x]) => `${k}: ${valueText(x)}`)
+          .join('; ')
+      : String(v);
 
-/** a series' rule in words: every 2 week tue, until 2027-02-02, 5 times */
+/** a series' rule in words: every 2 week tue, until 2027-02-02, 5 times, then any other key as it is */
 function repeatText(r: Values): string {
-  const { every, interval, days, until, count } = r as {
+  const { every, interval, days, until, count, ...rest } = r as {
     every: string;
     interval?: number;
     days?: string[];
@@ -226,13 +234,15 @@ function repeatText(r: Values): string {
     `every ${interval && interval !== 1 ? `${interval} ` : ''}${every}${days?.length ? ` ${days.join(', ')}` : ''}`,
     until && `until ${until}`,
     count !== undefined && `${count} times`,
+    ...Object.entries(rest).map(([k, x]) => `${k}: ${valueText(x)}`),
   ]
     .filter(Boolean)
     .join(', ');
 }
 
-/** a step in plain words: the command's title lower-cased, then its inputs; a ref shows its given label. before: the
- * text a change-text step replaces, so it shows what changed */
+/** a step in plain words: the command's title lower-cased, then its inputs, every one in full; a ref shows its given
+ * label. before: the text in the box the step's text lands on. A change-text step replaces it, so it shows what
+ * changed; a reply's text goes above it, so it shows that too */
 export function stepText(step: Step, offer: Offer, given: GivenIds, before?: string): string {
   const parts = [offer.t.toLowerCase()];
   for (const [k, p] of Object.entries(offer.inputs.properties)) {
@@ -245,15 +255,13 @@ export function stepText(step: Step, offer: Offer, given: GivenIds, before?: str
     } else if (p.type === 'string' && p.ref) {
       parts.push(given.get(String(v))?.label ?? String(v));
     } else if (k === 'text') {
-      parts.push(`"${cut(String(v))}"`);
+      parts.push(`"${v}"`, ...(before?.trim() ? [`above draft: "${before.trim()}"`] : []));
     } else if (p.type === 'boolean') {
       parts.push(v ? k : `not ${k}`);
     } else if (k === 'repeat') {
       parts.push(repeatText(v as Values));
     } else {
-      parts.push(
-        `${k}: ${Array.isArray(v) ? v.join(', ') : cut(typeof v === 'object' ? JSON.stringify(v) : String(v))}`,
-      );
+      parts.push(`${k}: ${valueText(v)}`);
     }
   }
   return parts.join(' · ') + (step.note ? ` — ${step.note}` : '');
@@ -275,7 +283,7 @@ export function wordDiff(a: string, b: string): string {
   x = x.slice(head, x.length - tail);
   y = y.slice(head, y.length - tail);
   if ((x.length + 1) * (y.length + 1) > 4_000_000) {
-    return `${Math.max(x.length, y.length)} words changed.`;
+    return `too long to list. changes within ${Math.max(x.length, y.length)} words.`; // only where they lie is known
   }
   // ponytail: O(n·m) word LCS; a mail of 3000 words is 9M cells, fine here. Myers if longer texts come.
   const w = y.length + 1,

@@ -10,6 +10,7 @@ import { ask } from './ai.tsx';
 import { buildContext, type Ctx } from './aicontext.ts';
 import { COMMANDS, offers, runCommand } from './commands.ts';
 import { type AiOverlay, change, chord, DESKTOP, MOD, on, S, toast, untoast } from './core.ts';
+import { sigBlock } from './settings.tsx';
 
 // the run's state that holds functions (readers, turns) lives here, not in the store; S.overlay only what shows
 let run: Run | null = null,
@@ -44,16 +45,20 @@ export function startAi(c: { title: string; prompt: string; ask?: string; also?:
     typed: '',
   };
   if (!c.ask) {
-    begin(c.prompt);
+    begin('');
   }
 }
 
-function begin(text: string) {
+/** line: what the user typed. send is offered only when it says send: the prompt alone does not stop a model */
+function begin(line: string) {
   const c = ctx as Ctx,
-    offs = offers(c.given, also);
+    offs = offers(
+      c.given,
+      also.filter((id) => id !== 'send' || /\bsend\b/i.test(line)),
+    );
   run = {
     system: systemPrompt(offs, c.text),
-    turns: [{ role: 'user', text }],
+    turns: [{ role: 'user', text: prompt + line }],
     offers: offs,
     given: c.given,
     reads: 0,
@@ -99,12 +104,27 @@ async function think() {
     const marks = risky(plan.steps, (id) => COMMANDS.find((x) => x.id === id)?.marked);
     o.answer = plan.answer;
     o.steps = plan.steps.map((s, i) => ({
-      text: stepText(s, r.offers.find((x) => x.id === s.command) as Offer, r.given, S.composer?.text), // checked: offered
+      text: stepText(s, r.offers.find((x) => x.id === s.command) as Offer, r.given, landsOn(s.command)), // checked: offered
       marked: !!marks[i],
     }));
     o.risky = marks.some(Boolean);
     o.phase = 'plan';
   });
+}
+
+/** the text in the box a step's text lands on: what Change Text replaces, or the reply a reply step's text goes above
+ * (compose.ts replyWith: the one open, else the one left on this mail). Shown, as it goes out with a send after */
+function landsOn(command: string): string | undefined {
+  if (command === 'change-text') {
+    return S.composer?.text;
+  }
+  if (command !== 'reply' && command !== 'reply-all') {
+    return undefined;
+  }
+  const c = S.composer?.mode === 'reply' || S.composer?.mode === 'replyall' ? S.composer : null,
+    row = S.msgs.find((m) => m.draft),
+    held = c ? c.text : row ? (row.local ?? row).text : '';
+  return held === sigBlock() ? '' : held;
 }
 
 /** Esc, a click beside it, or a plan done: the overlay goes (Layer stops a run still thinking) */
@@ -148,7 +168,7 @@ export function aiKey(e: KeyboardEvent, mod: boolean) {
     const text = o.typed.trim();
     if (o.phase === 'ask') {
       if (text) {
-        begin(prompt + text);
+        begin(text);
       }
     } else if (o.phase === 'none') {
       closeAi();
@@ -230,7 +250,7 @@ if (!DESKTOP) {
       change(() => {
         (COMMANDS.find((c) => c.id === id) as { run: () => unknown }).run();
         if (S.overlay?.kind === 'ai' && S.overlay.phase === 'ask') {
-          begin(prompt + line);
+          begin(line);
         }
       });
       const { system, turns, offers: offs, given } = run as Run,

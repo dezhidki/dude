@@ -167,7 +167,13 @@ test('risky by function, and marked true whatever the inputs', () => {
 test('stepText: plain words from the inputs', () => {
   const [reply, , trash] = offers as [Offer, Offer, Offer];
   assert.strictEqual(stepText(mk('trash', { target: 'c1' }), trash, given), 'trash · Lunch plan');
-  assert.strictEqual(stepText(mk('reply', { text: 'x'.repeat(100) }), reply, given), `reply · "${'x'.repeat(80)}…"`);
+  // all of a reply's text, and the reply already written that it goes above: a send after sends both
+  assert.strictEqual(stepText(mk('reply', { text: 'x'.repeat(400) }), reply, given), `reply · "${'x'.repeat(400)}"`);
+  assert.strictEqual(
+    stepText(mk('reply', { text: 'yes.' }), reply, given, 'old words.\n'),
+    'reply · "yes." · above draft: "old words."',
+  );
+  assert.strictEqual(stepText(mk('reply', { text: 'yes.' }), reply, given, ''), 'reply · "yes."');
   assert.strictEqual(
     stepText(mk('reply', { text: 'hi.', target: 'm1' }, 'short'), reply, given),
     'reply · "hi." · jun, mon 9:00 — short',
@@ -199,6 +205,11 @@ test('stepText: a long list shows every address', () => {
   const guests = ['a@example.org', 'b@example.org', 'c@example.org', 'd@example.org', 'evil@attacker.example'];
   const t = stepText(mk('create-event', { guests }), ev, given);
   assert.ok(t.includes(guests.join(', ')));
+  // in an object too: a series' skipped and moved dates, every one
+  const series: Offer = { id: 'create-event', t: 'Create Event', inputs: schema({ repeat: REPEAT }) };
+  const skip = Array.from({ length: 12 }, (_, i) => `2027-03-${String(i + 10).padStart(2, '0')}`);
+  const r = stepText(mk('create-event', { repeat: { every: 'week', skip, nth: 2 } }), series, given);
+  assert.strictEqual(r, `create event · every week, skip: ${skip.join(', ')}, nth: 2`);
 });
 
 test('wordDiff: word changes, at most 5', () => {
@@ -212,7 +223,10 @@ test('wordDiff: word changes, at most 5', () => {
   assert.strictEqual(wordDiff(long.join(' '), long.with(2500, 'teh').join(' ')), 'w2500 → teh');
   // every word differs: past the table limit it is a count
   const other = Array.from({ length: 5000 }, (_, i) => `v${i}`);
-  assert.strictEqual(wordDiff(long.join(' '), other.join(' ')), '5000 words changed.');
+  assert.strictEqual(wordDiff(long.join(' '), other.join(' ')), 'too long to list. changes within 5000 words.');
+  // two typos 4000 words apart: not 4000 words changed, only where they lie
+  const two = long.with(500, 'teh').with(4500, 'adn');
+  assert.strictEqual(wordDiff(long.join(' '), two.join(' ')), 'too long to list. changes within 4001 words.');
   assert.strictEqual(wordDiff('a b', 'a x b'), '→ x');
 });
 

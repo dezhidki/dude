@@ -240,6 +240,8 @@ export const Layer = () => {
     ({ o, kind, at }) => {
       const fresh = o !== was,
         focused = document.activeElement as HTMLElement | null;
+      // ai over ai is left: B.aiStop is global and would stop the new run. No key starts one over a thinking one now;
+      // if one comes, the old run's answer is still dropped (aiview.tsx token), though its request runs on
       if (fresh && thinking && kind !== 'ai') {
         stopAi(); // Esc, a click beside it, Ctrl+K, Ctrl+, or a lock: whatever took its place, the run stops
       }
