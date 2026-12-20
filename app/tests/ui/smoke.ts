@@ -139,8 +139,15 @@ const REAL_AGAIN = (stub: string) =>
 // [what, js run in the page, a selector that must then be there, ms to wait at most: until the selector shows if it
 // wasn't there before, else until the page is quiet (__quiet); js after sleep: sleeps the whole wait]
 type Step = [string, string, string?, number?];
-// a chapter's first step: the demo signed in, its inbox listed
-const START = (title: string): Step => [`${title} start`, `return ${DEMO_IN}`, '.row', 2000];
+// weeks start on Monday, as 'settings monday' leaves them for every chapter after the board's in one window
+const MONDAY = `localStorage.setItem('dude:cal:monday', 'true')`;
+// a chapter's first step: the demo signed in, its inbox listed; monday: with weeks that start on Monday
+const START = (title: string, monday = false): Step => [
+  `${title} start`,
+  `${monday ? `${MONDAY}; ` : ''}return ${DEMO_IN}`,
+  '.row',
+  2000,
+];
 // the chapters, each by its title and the name of its first step: each runs in a window of its own, side by
 // side, from that step up to the next chapter's. A chapter's first steps build what it needs (the demo, stubs, a
 // screen), so none leans on what another left behind
@@ -158,7 +165,7 @@ const CHAPTERS: [string, string][] = [
   ['resume', 'resume start'],
   ['people', 'people start'],
   ['ai and notes', 'ai start'],
-  ['notes keys', 'notes view again'],
+  ['notes keys', 'notes keys start'],
 ];
 // the longest chapter takes about this long, in seconds
 const CHAPTER_S = 40;
@@ -1119,9 +1126,10 @@ const STEPS: Step[] = [
     '.row',
     400,
   ],
+  ['contact pane done', `__key('0')`, '.cal-pane', 400],
   // ---------- chapter: week
   START('week'),
-  ['contact pane done', `__key('0')`, '.cal-pane', 400],
+  ['week pane', `__key('0')`, '.cal-pane', 400],
   ['week', `__key('2')`, '.wk', 400],
   ['tips week', `__tips()`],
   // one clock: the hours read as an event's time does, 13:00 where events read 13:00 (IM1)
@@ -2349,7 +2357,7 @@ const STEPS: Step[] = [
   ['board 1781 whole', '__boardFits(false)'],
   ['board 1782 back', 'resize:1400', '.tb-col', 400],
   // ---------- chapter: frame
-  START('frame'),
+  START('frame', true),
   // a mail can't reach local files: no file: image, no link that moves its frame to a file
   ['frame list', `__key('1'); __key('g'); __key('o')`, '.row', 400],
   [
@@ -2681,7 +2689,7 @@ const STEPS: Step[] = [
     `const r = [...document.querySelectorAll('.row')].find((x) => x.textContent.includes('Fwd: Photos')); if (!r) throw new Error('forward not in Sent'); if (!r.textContent.includes('only this part.')) throw new Error('edit not sent: ' + r.textContent.slice(0, 80))`,
   ],
   // ---------- chapter: commands
-  START('commands'),
+  START('commands', true),
   // what the chapters before leave for these steps: the invitation in a new folder Keepers, a reply sent in Re: Poster
   // layout (two mails in it, for 'cmd reply again'), Lunch with Jun renamed Lunch with Jun. (for 'cmd board lunch')
   [
@@ -3358,7 +3366,7 @@ const STEPS: Step[] = [
   ],
   ['huge forward discard', `__demo.thread = __thrH; __click('[data-a="discard"]')`, '.msg', 300],
   // ---------- chapter: done
-  START('done'),
+  START('done', true),
   // a todo on the board with an inbox mail, for 'done view board mail'
   ['done todo', `return __run('create-todo', { title: 'Board todo', mail: __S.threads[0].id })`, undefined, 0],
   // in Done: Mute keeps a mail done, a plan step's Mark Done does nothing, and E puts it back in the inbox
@@ -3414,7 +3422,7 @@ const STEPS: Step[] = [
     `const m = JSON.parse(localStorage.getItem('dude:todos')).find((t) => t.id === 'moved')?.mails[0]; if (__S.open?.folder !== 'Archive' || m?.id !== 'Archive:77') return Promise.reject(new Error('opened as ' + __S.screen + ' ' + __S.open?.id + ', the todo names ' + m?.id)); window.__acts = []; window.__act1 = __B.act; __B.act = (t, a) => (__acts.push(t.folder + ':' + t.uids + ' ' + a), Promise.resolve({ ...t, folder: 'INBOX', uids: [6], id: 'INBOX:6' })); __key('e'); return __until(() => __acts.length).then(() => { __B.act = __act1; __B.thread = __thr2; if (__acts.join() !== 'Archive:77 undone') throw new Error('acted: ' + __acts); })`,
   ],
   // ---------- chapter: drafts
-  START('drafts'),
+  START('drafts', true),
   // what the event form asks of the backend, exactly: a new event, then its time, its guests, its room changed
   [
     'ev calls week',
@@ -4057,7 +4065,7 @@ const STEPS: Step[] = [
     0,
   ],
   // ---------- chapter: quit
-  START('quit'),
+  START('quit', true),
   // Drafts in the page, and a todo for 'full undo' to delete
   ['quit drafts', DRAFTS, undefined, 0],
   ['quit todo', `return __run('create-todo', { title: 'Quit todo' })`, undefined, 0],
@@ -4599,7 +4607,7 @@ const STEPS: Step[] = [
     0,
   ],
   // ---------- chapter: copy
-  START('copy'),
+  START('copy', true),
   // a copy dude saved in Drafts with a file (before a restart, say) opens with it, shown as any file is.
   // No save goes over the copy while the file is still coming; the save after it, and the send, carry it
   [
@@ -4756,7 +4764,7 @@ const STEPS: Step[] = [
     0,
   ],
   // ---------- chapter: resume
-  START('resume'),
+  START('resume', true),
   // Drafts in the page
   ['resume drafts', DRAFTS, undefined, 0],
   // a reply resumed from Drafts has its quote back in the quote box, folded, so it goes out wrapped for mail apps to
@@ -4955,7 +4963,7 @@ const STEPS: Step[] = [
     `document.activeElement?.blur(); __key('z'); const back = __S.composer?.text; return __until(() => __S.composer || __acted === 2, 2000).then(() => { __B.act = __act0; if (!back?.startsWith('Plan O.')) throw new Error('Z undid the Done, not the throw-away: ' + back); document.querySelector('[data-c="text"]').focus(); ${AWAY_0}; document.activeElement?.blur(); __key('z'); return __until(() => __S.threads.some((t) => t.id === __doneId), 2000).catch(() => { throw new Error('the second Z left the Done'); }); })`,
   ],
   // ---------- chapter: people
-  START('people'),
+  START('people', true),
   // how the sign-in is kept (Linux, no keyring): settings says what each way keeps it safe from, and changes it
   [
     'keys settings',
@@ -5274,7 +5282,7 @@ const STEPS: Step[] = [
   // folds to 2 lines
   [
     'pad braille',
-    `window.__pad = (tag, name, to) => { window.__th = __B.thread; __B.thread = async (t, o) => (await __th.call(__B, t, o)).map((m) => ({ ...m, messageId: m.messageId + tag, from: { name, address: 'evil@attacker.example' }, to: to || m.to })); const at = (i) => (i < __S.threads.length ? __th.call(__B, __S.threads[i], { peek: true }).then(() => i, () => at(i + 1)) : Promise.reject(new Error('no thread opens'))); return at(0).then((i) => { document.querySelector('.row[data-i="' + i + '"]').click(); return __until(() => __S.msgs.some((m) => m.messageId?.endsWith(tag)) && !!document.querySelector('.msg.open .people .addr'), 3000); }).then(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)))).then(() => { const f = document.querySelector('.msg.open .people .inv-row'), r = f.getBoundingClientRect(), a = f.querySelector('.addr'), ar = a.getBoundingClientRect(), h = document.querySelector('.msg.open .msg-h'), dt = h.querySelector('.dt').getBoundingClientRect(), hr = h.getBoundingClientRect(); if (a.textContent !== 'evil@attacker.example' || a.getClientRects().length !== 1 || ar.top - r.top > 20 || ar.bottom > r.bottom || ar.left < r.left || ar.right > r.right || ar.bottom > innerHeight) throw new Error('address at ' + Math.round(ar.top - r.top) + ' px in a ' + Math.round(r.height) + ' px row, ' + a.getClientRects().length + ' boxes, ' + Math.round(ar.left - r.left) + ' px from its left, ' + Math.round(r.right - ar.right) + ' from its right, ' + Math.round(r.bottom - ar.bottom) + ' from its bottom, ' + Math.round(innerHeight - ar.bottom) + ' from the window bottom'); if (f.querySelector('.who').title !== name + ' <evil@attacker.example>') throw new Error('no whole name on hover'); if (hr.height > 26 || dt.right > hr.right || h.querySelector('.nm').getClientRects().length !== 1) throw new Error('header line ' + Math.round(hr.height) + ' px'); const tall = [...document.querySelectorAll('.msg.open .people .inv-a')].filter((x) => x.getBoundingClientRect().height > 41); if (tall.length) throw new Error('row ' + Math.round(tall[0].getBoundingClientRect().height) + ' px'); }).finally(() => { __B.thread = __th; }); }; return __pad('-braille', 'service@paypal.com' + '\\u2800'.repeat(4000))`,
+    `window.__pad = (tag, name, to) => { window.__th = __B.thread; __B.thread = async (t, o) => (await __th.call(__B, t, o)).map((m) => ({ ...m, messageId: m.messageId + tag, from: { name, address: 'evil@attacker.example' }, to: to || m.to })); const at = (i) => (i < __S.threads.length ? __th.call(__B, __S.threads[i], { peek: true }).then(() => i, () => at(i + 1)) : Promise.reject(new Error('no thread opens'))); return at(0).then((i) => { document.querySelector('.row[data-i="' + i + '"]').click(); return __until(() => __S.msgs.some((m) => m.messageId?.endsWith(tag)) && !!document.querySelector('.msg.open .people .addr'), 3000); }).then(() => new Promise((r) => { requestAnimationFrame(() => requestAnimationFrame(r)); setTimeout(r, 100); })).then(() => { const f = document.querySelector('.msg.open .people .inv-row'), r = f.getBoundingClientRect(), a = f.querySelector('.addr'), ar = a.getBoundingClientRect(), h = document.querySelector('.msg.open .msg-h'), dt = h.querySelector('.dt').getBoundingClientRect(), hr = h.getBoundingClientRect(); if (a.textContent !== 'evil@attacker.example' || a.getClientRects().length !== 1 || ar.top - r.top > 20 || ar.bottom > r.bottom || ar.left < r.left || ar.right > r.right || ar.bottom > innerHeight) throw new Error('address at ' + Math.round(ar.top - r.top) + ' px in a ' + Math.round(r.height) + ' px row, ' + a.getClientRects().length + ' boxes, ' + Math.round(ar.left - r.left) + ' px from its left, ' + Math.round(r.right - ar.right) + ' from its right, ' + Math.round(r.bottom - ar.bottom) + ' from its bottom, ' + Math.round(innerHeight - ar.bottom) + ' from the window bottom'); if (f.querySelector('.who').title !== name + ' <evil@attacker.example>') throw new Error('no whole name on hover'); if (hr.height > 26 || dt.right > hr.right || h.querySelector('.nm').getClientRects().length !== 1) throw new Error('header line ' + Math.round(hr.height) + ' px'); const tall = [...document.querySelectorAll('.msg.open .people .inv-a')].filter((x) => x.getBoundingClientRect().height > 41); if (tall.length) throw new Error('row ' + Math.round(tall[0].getBoundingClientRect().height) + ' px'); }).finally(() => { __B.thread = __th; }); }; return __pad('-braille', 'service@paypal.com' + '\\u2800'.repeat(4000))`,
   ],
   ['pad braille back', `document.activeElement?.blur(); __key('Escape')`, '.row', 300],
   ['pad hangul', `resize:600; return __pad('-hangul', 'service@paypal.com' + '\\u3164'.repeat(4000))`],
@@ -5447,7 +5455,10 @@ const STEPS: Step[] = [
     `__type('[data-c="text"]', 'see **this**'); const set = localStorage.getItem('dude:settings'); localStorage.setItem('dude:settings', JSON.stringify({ ...JSON.parse(set), undoSeconds: 0 })); const was = window.__lastSent; __run('send'); localStorage.setItem('dude:settings', set); return __until(() => window.__lastSent !== was, 3000).then(() => { const h = window.__lastSent.html; if (!h.includes('<b>this</b>') || !h.includes('<div class="gmail_quote"><div style="white-space:pre-wrap">On x wrote:')) throw new Error('html ' + JSON.stringify(h.slice(0, 300))); })`,
   ],
   // ---------- chapter: ai and notes
-  START('ai'),
+  START('ai', true),
+  // in one window, these steps ran with the system's focus, which people's 'rsvp enter key' gave it (till 'notes view
+  // reload'). An offscreen window keeps its focus when another takes it, so people's real: keys don't take it away
+  ['ai focus', 'real:', undefined, 0],
   // SEC-05: where the system blocks Chromium's sandbox (an AppImage on Ubuntu 23.10 and later), dude says so once, and
   // settings says so while it lasts. Last: the line stays in settings after
   [
@@ -5675,6 +5686,7 @@ const STEPS: Step[] = [
     0,
   ],
   // ---------- chapter: notes keys
+  ['notes keys start', MONDAY, undefined, 0],
   // ---------- notes keys (noteacts.ts): a fresh demo folder (the reload dropped the one above) ----------
   [
     'notes view again',
@@ -6729,8 +6741,14 @@ async function chapter(title: string, steps: Step[]) {
       // later, later still on a busy machine, and a step that polls for a selector already there wouldn't wait for it
       const width = Number.parseInt(js.slice(7), 10);
       w.setContentSize(width, 900);
-      while (await w.webContents.executeJavaScript(`innerWidth !== ${width}`)) {
+      const end = Date.now() + 2000;
+      let got = await w.webContents.executeJavaScript('innerWidth');
+      while (got !== width && Date.now() < end) {
         await sleep(10);
+        got = await w.webContents.executeJavaScript('innerWidth');
+      }
+      if (got !== width) {
+        said(`${name}: window stayed ${got} px, not ${width}`);
       }
     }
     const there = () => w.webContents.executeJavaScript(`!!document.querySelector(${JSON.stringify(expect)})`);
@@ -6740,9 +6758,10 @@ async function chapter(title: string, steps: Step[]) {
       js === 'location.reload()' ? new Promise<void>((r) => w.webContents.once('did-finish-load', () => r())) : null;
     try {
       if (js.startsWith('real:')) {
-        // keys as a person types them (real:F2,Enter): the page's focus rules see them, as :focus-visible
+        // keys as a person types them (real:F2,Enter): the page's focus rules see them, as :focus-visible. real: alone
+        // gives the window the system's focus, and with it native focus events, until a reload takes it away
         w.focusOnWebView(); // a page with no focus moves none
-        for (const keyCode of js.slice(5).split(',')) {
+        for (const keyCode of js.slice(5).split(',').filter(Boolean)) {
           for (const type of (keyCode === 'Enter' ? ['keyDown', 'char', 'keyUp'] : ['keyDown', 'keyUp']) as (
             | 'keyDown'
             | 'char'
@@ -6825,6 +6844,8 @@ async function run() {
   app.exit(problems.length ? 1 : 0);
 }
 
+// a lane closes its window before it opens the next: with one lane that is every window, and the app must not quit
+app.on('window-all-closed', () => {});
 app
   .whenReady()
   .then(run)
