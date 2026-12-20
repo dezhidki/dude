@@ -295,11 +295,11 @@ function repeatText(r: Values): string {
     .join(', ');
 }
 
-/** a step in plain words: the command's title lower-cased, then its inputs, every one in full; a ref shows its given
+/** a step in plain words: the command's title as the palette shows it, then its inputs, every one in full; a ref shows its given
  * label. before: the text in the box the step's text lands on, when known. A change-text step replaces it, so it
  * shows what changed; a reply's text goes above it, so it shows that too. told: who it mails (mailLine) */
 export function stepText(step: Step, offer: Offer, given: GivenIds, before?: string, told?: string | null): string {
-  const parts = [offer.t.toLowerCase()];
+  const parts = [offer.t];
   for (const [k, p] of Object.entries(offer.inputs.properties)) {
     const v = step.raw[k];
     if (v === undefined) {

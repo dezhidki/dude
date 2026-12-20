@@ -155,6 +155,9 @@ function titleOf(v: { title?: string }) {
 /** who an RSVP to an event mails: its organizer as the server told, else as the list has it ('': not known) */
 const organizerOf = (id: string) => told.get(id)?.organizer || findEvent(id)?.organizer || '';
 
+/** who an RSVP to a mail's invite mails: its organizer's email ('': the invite names none) */
+const inviteOrganizer = (id: string) => S.msgs.find((m) => m.id === id)?.invite?.organizer?.email || '';
+
 /** an RSVP mails its answer to the organizer */
 const ANSWER = { what: 'answer', always: true } as const;
 
@@ -514,7 +517,12 @@ export const CALENDAR = table([
       id: `rsvp-${x}`,
       mails: {
         ...ANSWER,
-        to: (v) => [S.msgs.find((m) => m.id === v.target)?.invite?.organizer?.email || 'the organizer'],
+        to: (v) => [inviteOrganizer(v.target)],
+        load: async (v) => {
+          if (!inviteOrganizer(v.target)) {
+            throw new Error('organizer no load. try again.');
+          }
+        },
       },
       get t() {
         return `RSVP: ${w}${SET().rsvpAndDone ? ' and Mark Done' : ''}`;

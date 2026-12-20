@@ -180,17 +180,17 @@ test('risky by function, and marked true whatever the inputs', () => {
 
 test('stepText: plain words from the inputs', () => {
   const [reply, , trash] = offers as [Offer, Offer, Offer];
-  assert.strictEqual(stepText(mk('trash', { target: 'c1' }), trash, given), 'trash · Lunch plan');
+  assert.strictEqual(stepText(mk('trash', { target: 'c1' }), trash, given), 'Trash · Lunch plan');
   // all of a reply's text, and the reply already written that it goes above: a send after sends both
-  assert.strictEqual(stepText(mk('reply', { text: 'x'.repeat(400) }), reply, given), `reply · "${'x'.repeat(400)}"`);
+  assert.strictEqual(stepText(mk('reply', { text: 'x'.repeat(400) }), reply, given), `Reply · "${'x'.repeat(400)}"`);
   assert.strictEqual(
     stepText(mk('reply', { text: 'yes.' }), reply, given, 'old words.\n'),
-    'reply · "yes." · above draft: "old words."',
+    'Reply · "yes." · above draft: "old words."',
   );
-  assert.strictEqual(stepText(mk('reply', { text: 'yes.' }), reply, given, ''), 'reply · "yes."');
+  assert.strictEqual(stepText(mk('reply', { text: 'yes.' }), reply, given, ''), 'Reply · "yes."');
   assert.strictEqual(
     stepText(mk('reply', { text: 'hi.', target: 'm1' }, 'short'), reply, given),
-    'reply · "hi." · jun, mon 9:00 — short',
+    'Reply · "hi." · jun, mon 9:00 — short',
   );
   const ev: Offer = {
     id: 'create-event',
@@ -205,17 +205,17 @@ test('stepText: plain words from the inputs', () => {
   };
   assert.strictEqual(
     stepText(mk('create-event', raw), ev, given),
-    'create event · title: Seminar · guests: jun, priya · not online · every 2 week tue, 5 times',
+    'Create Event · title: Seminar · guests: jun, priya · not online · every 2 week tue, 5 times',
   );
   const fix: Offer = { id: 'change-text', t: 'Change Text', inputs: schema({ text: str('the text') }) };
   assert.strictEqual(
     stepText(mk('change-text', { text: 'i receive the mail' }), fix, given, 'i recieve teh mail'),
-    'change text · recieve → receive, teh → the',
+    'Change Text · recieve → receive, teh → the',
   );
   // more than 5 changes, or no known text it replaces (a step before it writes the draft): all of the new text
   const six = 'A B C D E F';
-  assert.strictEqual(stepText(mk('change-text', { text: six }), fix, given, 'a b c d e f'), `change text · "${six}"`);
-  assert.strictEqual(stepText(mk('change-text', { text: 'i receive' }), fix, given), 'change text · "i receive"');
+  assert.strictEqual(stepText(mk('change-text', { text: six }), fix, given, 'a b c d e f'), `Change Text · "${six}"`);
+  assert.strictEqual(stepText(mk('change-text', { text: 'i receive' }), fix, given), 'Change Text · "i receive"');
 });
 
 test('stepText: a long list shows every address', () => {
@@ -227,7 +227,7 @@ test('stepText: a long list shows every address', () => {
   const series: Offer = { id: 'create-event', t: 'Create Event', inputs: schema({ repeat: REPEAT }) };
   const skip = Array.from({ length: 12 }, (_, i) => `2027-03-${String(i + 10).padStart(2, '0')}`);
   const r = stepText(mk('create-event', { repeat: { every: 'week', skip, nth: 2 } }), series, given);
-  assert.strictEqual(r, `create event · every week, skip: ${skip.join(', ')}, nth: 2`);
+  assert.strictEqual(r, `Create Event · every week, skip: ${skip.join(', ')}, nth: 2`);
 });
 
 test('wordDiff: word changes, at most 5', () => {
@@ -364,7 +364,7 @@ test('stepText: who it mails goes before the note', () => {
   const ev: Offer = { id: 'create-event', t: 'Create Event', inputs: schema({ title: str('the name') }) };
   assert.strictEqual(
     stepText(mk('create-event', { title: 'Poster' }, 'from mail'), ev, given, undefined, 'sends invites to a@x.fi.'),
-    'create event · title: Poster · sends invites to a@x.fi. — from mail',
+    'Create Event · title: Poster · sends invites to a@x.fi. — from mail',
   );
 });
 
