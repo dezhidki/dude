@@ -1,11 +1,12 @@
 // Run: node tests/desktop/notesync-pass.test.ts (the fake copyparty and temp folders; never a real server or home)
 // A sync pass: new notes both ways, edits, clashes kept as other copies, uploads to a temp name then MOVE, downloads
-// only over the text the pass saw, and a crash at any request converges.
+// only over the text the pass saw, deletes into the other side's .trash/, renames as moves, empty folders, the trash
+// guard, and a crash at any request converges.
 import assert from 'node:assert';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { list } from '../../desktop/dav.ts';
+import { list, mkcol } from '../../desktop/dav.ts';
 import * as history from '../../desktop/history.ts';
 import * as notes from '../../desktop/notes.ts';
 import { pass, setDataDir } from '../../desktop/notesync.ts';
@@ -44,7 +45,28 @@ async function world(o: { rights?: string } = {}) {
   const serverAll = () => Object.fromEntries([...fake.files].map(([k, v]) => [k, v.data.toString()]));
   const state = () => JSON.parse(fs.readFileSync(path.join(data, 'notes-sync.json'), 'utf8'));
   const since = (from: number) => fake.log.slice(from).map((l) => l.method);
-  return { fake, dir, data, cfg, mine, theirs, localAll, serverAll, state, since, run: () => pass(cfg) };
+  const trashed = () => {
+    const t = path.join(dir, '.trash');
+    return fs.existsSync(t)
+      ? Object.fromEntries(fs.readdirSync(t).map((f) => [f, fs.readFileSync(path.join(t, f), 'utf8')]))
+      : {};
+  };
+  const stateText = () => fs.readFileSync(path.join(data, 'notes-sync.json'), 'utf8');
+  return {
+    fake,
+    dir,
+    data,
+    cfg,
+    mine,
+    theirs,
+    localAll,
+    serverAll,
+    state,
+    stateText,
+    trashed,
+    since,
+    run: (trashOk = false) => pass(cfg, trashOk),
+  };
 }
 const sorted = (o: Record<string, string>) => Object.fromEntries(Object.entries(o).sort());
 
@@ -336,15 +358,249 @@ const tempName = (w: { state: () => { device: string } }, key: string) =>
   assert.deepStrictEqual(sorted(w.serverAll()), sorted(w.localAll()));
 }
 
+// a folder of synced notes, each with its own text
+const synced = async (names: string[]) => {
+  const w = await world();
+  for (const k of names) {
+    w.mine(k, `text of ${k}`);
+  }
+  await w.run();
+  return w;
+};
+const EIGHT = ['a.md', 'b.md', 'c.md', 'd.md', 'e.md', 'f.md', 'work/g.md', 'work/h.md'];
+const many = (count: number) => Array.from({ length: count }, (_, i) => `n${i}.md`);
+
+// a clash whose (other copy) name holds a file over 5 MB: the copy takes the next free name, the big file stays
+{
+  const w = await world();
+  w.mine('a.md', 'one');
+  await w.run();
+  w.mine('a (other copy).md', 'x'.repeat(6 << 20));
+  w.mine('a.md', 'mine', T + 5000);
+  w.theirs('a.md', 'server', T + 9000);
+  const out = await w.run();
+  assert.deepStrictEqual(out.copies, ['a.md']);
+  const local = w.localAll();
+  assert.strictEqual(local['a (other copy) 2.md'], 'server');
+  assert.strictEqual(local['a (other copy).md'].length, 6 << 20);
+  assert.strictEqual(w.serverAll()['a (other copy) 2.md'], 'server');
+  assert.strictEqual(w.serverAll()['a.md'], 'mine');
+}
+
+// a note trashed here goes to the server's .trash/ by MOVE, never DELETE; a name taken there gets ' 2'
+{
+  const w = await synced(EIGHT);
+  w.theirs('.trash/a.md', 'trashed before');
+  notes.trash('a.md');
+  await w.run();
+  const s = w.serverAll();
+  assert.strictEqual(s['a.md'], undefined);
+  assert.strictEqual(s['.trash/a 2.md'], 'text of a.md');
+  assert.strictEqual(s['.trash/a.md'], 'trashed before');
+  assert.ok(!w.fake.log.some((l) => l.method === 'DELETE'));
+  assert.deepStrictEqual(w.trashed(), { 'a.md': 'text of a.md' }); // still in the local trash
+  assert.strictEqual(w.state().notes['a.md'], undefined);
+}
+{
+  const w = await synced(EIGHT);
+  notes.trash('a.md');
+  await w.run();
+  assert.strictEqual(w.serverAll()['.trash/a.md'], 'text of a.md');
+}
+
+// a note deleted on the server goes to the local .trash/ with its text, and the window hears it
+{
+  const w = await synced(EIGHT);
+  w.fake.files.delete('b.md');
+  const out = await w.run();
+  assert.strictEqual(w.localAll()['b.md'], undefined);
+  assert.deepStrictEqual(w.trashed(), { 'b.md': 'text of b.md' });
+  assert.ok(out.diffs.some((d) => d.gone.includes('b.md') && d.files.some((f) => f.path === '.trash/b.md')));
+}
+
+// an edit beats a delete, both ways
+{
+  const w = await synced(EIGHT);
+  w.mine('a.md', 'a edited', T + 5000);
+  w.fake.files.delete('a.md');
+  w.theirs('b.md', 'b edited', T + 5000);
+  fs.rmSync(path.join(w.dir, 'b.md'));
+  await w.run();
+  assert.strictEqual(w.serverAll()['a.md'], 'a edited');
+  assert.strictEqual(w.localAll()['b.md'], 'b edited');
+  assert.deepStrictEqual(w.trashed(), {});
+  assert.ok(!Object.keys(w.serverAll()).some((p) => p.startsWith('.trash/')));
+}
+
+// a rename here is one MOVE on the server, no upload
+{
+  const w = await synced(EIGHT);
+  notes.move('a.md', 'work/a.md');
+  const at = w.fake.log.length;
+  await w.run();
+  const moves = w.fake.log.slice(at).filter((l) => l.method === 'MOVE');
+  assert.deepStrictEqual(
+    moves.map((l) => `${l.path} -> ${new URL(String(l.headers.destination)).pathname}`),
+    ['a.md -> /notes/work/a.md'],
+  );
+  assert.ok(!w.since(at).includes('PUT'));
+  assert.deepStrictEqual(sorted(w.serverAll()), sorted(w.localAll()));
+  const after = w.fake.log.length;
+  await w.run();
+  assert.ok(w.since(after).every((m) => m === 'PROPFIND'));
+}
+
+// a rename on the server is a notes.move here, and the note's versions follow it
+{
+  const w = await synced(EIGHT);
+  w.theirs('b.md', 'b two', T + 5000);
+  await w.run(); // the upload's version and the download's
+  assert.strictEqual(history.versions('b.md').length, 2);
+  w.fake.files.set('old/b.md', w.fake.files.get('b.md') as { data: Buffer; mtime: number });
+  w.fake.files.delete('b.md');
+  const at = w.fake.log.length;
+  const out = await w.run();
+  assert.ok(!w.since(at).includes('MOVE'));
+  assert.strictEqual(w.localAll()['old/b.md'], 'b two');
+  assert.strictEqual(w.localAll()['b.md'], undefined);
+  assert.deepStrictEqual(w.trashed(), {});
+  assert.ok(out.diffs.some((d) => d.gone.includes('b.md') && d.files.some((f) => f.path === 'old/b.md')));
+  assert.strictEqual(history.versions('old/b.md').length, 2);
+  assert.deepStrictEqual(history.versions('b.md'), []);
+  const after = w.fake.log.length;
+  await w.run();
+  assert.ok(w.since(after).every((m) => m === 'PROPFIND'));
+}
+
+// empty folders are made on the other side; one removed after a sync is never made again
+{
+  const w = await synced(EIGHT);
+  fs.mkdirSync(path.join(w.dir, 'ideas'));
+  await mkcol(w.cfg, 'later');
+  const at = w.fake.log.length;
+  const out = await w.run();
+  assert.ok(w.fake.log.slice(at).some((l) => l.method === 'MKCOL' && l.path === 'ideas'));
+  assert.ok(fs.statSync(path.join(w.dir, 'later')).isDirectory());
+  assert.ok(out.diffs.some((d) => d.dirs?.includes('later')));
+  fs.rmdirSync(path.join(w.dir, 'ideas'));
+  await w.run();
+  await w.run();
+  assert.ok(!fs.existsSync(path.join(w.dir, 'ideas')));
+  assert.ok((await list(w.cfg, 'ideas', 0)).some((e) => e.dir)); // sync never deletes a folder
+}
+
+// a listing that fails partway, a root that is not there, or no local folder: nothing trashed, the state unchanged
+{
+  const w = await synced(EIGHT);
+  w.fake.files.delete('b.md');
+  notes.trash('a.md');
+  const was = { local: w.localAll(), server: w.serverAll(), state: w.stateText(), trash: w.trashed() };
+  const same = () => {
+    assert.deepStrictEqual(w.localAll(), was.local);
+    assert.deepStrictEqual(w.serverAll(), was.server);
+    assert.deepStrictEqual(w.trashed(), was.trash);
+    assert.strictEqual(w.stateText(), was.state);
+  };
+  w.fake.before = (m, p) => (m === 'PROPFIND' && p === 'work' ? 500 : undefined);
+  await assert.rejects(w.run(true), { message: 'SERVER' });
+  same();
+  w.fake.before = (m, p) => (m === 'PROPFIND' && p === '' ? 404 : undefined);
+  await assert.rejects(w.run(true), { message: 'NOT_FOUND' });
+  same();
+  w.fake.before = undefined;
+  const away = `${w.dir}-away`;
+  fs.renameSync(w.dir, away);
+  const at = w.fake.log.length;
+  await assert.rejects(w.run(true), { message: 'NO_NOTES' });
+  assert.deepStrictEqual(w.since(at), []);
+  assert.deepStrictEqual(w.serverAll(), was.server);
+  assert.strictEqual(w.stateText(), was.state);
+  fs.renameSync(away, w.dir);
+}
+
+// the trash guard: a server emptied trashes nothing here until trashOk, then each note goes to the trash whole
+{
+  const w = await synced(['a.md', 'b.md', 'c.md']);
+  w.fake.files.clear();
+  const st = w.stateText();
+  await assert.rejects(w.run(), { message: 'WOULD_TRASH', count: 3 });
+  assert.deepStrictEqual(Object.keys(w.localAll()).sort(), ['a.md', 'b.md', 'c.md']);
+  assert.strictEqual(w.stateText(), st);
+  await w.run(true);
+  assert.deepStrictEqual(w.localAll(), {});
+  assert.deepStrictEqual(w.trashed(), { 'a.md': 'text of a.md', 'b.md': 'text of b.md', 'c.md': 'text of c.md' });
+}
+
+// the trash guard: a local folder emptied sends no MOVE until trashOk, then each goes to the server's .trash/
+{
+  const w = await synced(['a.md', 'b.md', 'c.md']);
+  for (const k of ['a.md', 'b.md', 'c.md']) {
+    fs.rmSync(path.join(w.dir, k));
+  }
+  const at = w.fake.log.length;
+  await assert.rejects(w.run(), { message: 'WOULD_TRASH', count: 3 });
+  assert.ok(!w.since(at).includes('MOVE'));
+  await w.run(true);
+  assert.deepStrictEqual(sorted(w.serverAll()), {
+    '.trash/a.md': 'text of a.md',
+    '.trash/b.md': 'text of b.md',
+    '.trash/c.md': 'text of c.md',
+  });
+}
+
+// the trash guard's limits: over 10, or over a quarter of the side's notes
+{
+  const serverDeletes = async (count: number) => {
+    const w = await synced(many(40));
+    for (const k of many(count)) {
+      w.fake.files.delete(k);
+    }
+    return w.run();
+  };
+  await serverDeletes(10);
+  await assert.rejects(serverDeletes(11), { message: 'WOULD_TRASH', count: 11 });
+  const localTrashes = async (names: string[], count: number) => {
+    const w = await synced(names);
+    for (const k of names.slice(0, count)) {
+      notes.trash(k);
+    }
+    return w.run();
+  };
+  await localTrashes(EIGHT, 2);
+  await assert.rejects(localTrashes(EIGHT, 3), { message: 'WOULD_TRASH', count: 3 });
+  await assert.rejects(localTrashes(['a.md', 'b.md'], 1), { message: 'WOULD_TRASH', count: 1 });
+}
+
+// moves are not trashes: 12 renames here trip no guard and arrive as 12 MOVEs
+{
+  const w = await synced(many(16));
+  for (const k of many(12)) {
+    notes.move(k, `moved/${k}`);
+  }
+  const at = w.fake.log.length;
+  await w.run();
+  assert.strictEqual(w.since(at).filter((m) => m === 'MOVE').length, 12);
+  assert.ok(!w.since(at).includes('PUT'));
+  assert.deepStrictEqual(sorted(w.serverAll()), sorted(w.localAll()));
+}
+
 // a crash at every request of a pass converges in the next one
 {
-  const TEXTS = ['nl', 'nr', 'bs2', 'bdL', 'bdS', 'le2', 'se2'];
+  const TEXTS = ['nl', 'nr', 'bs2', 'bdL', 'bdS', 'le2', 'se2', 'lrv', 'srv'];
   const scene = async () => {
     const w = await world();
     for (const k of ['bs', 'bd', 'le', 'se']) {
       w.mine(`${k}.md`, 'v1');
     }
+    for (const k of ['lt', 'sd', 'lr', 'sr']) {
+      w.mine(`${k}.md`, `${k}v`);
+    }
     await w.run();
+    notes.trash('lt.md');
+    w.fake.files.delete('sd.md');
+    notes.move('lr.md', 'sub/lr.md');
+    w.fake.files.set('old/sr.md', w.fake.files.get('sr.md') as { data: Buffer; mtime: number });
+    w.fake.files.delete('sr.md');
     w.mine('nl.md', 'nl', T + 3000);
     w.theirs('nr.md', 'nr', T + 3000);
     w.mine('bs.md', 'bs2', T + 3000);
@@ -357,29 +613,36 @@ const tempName = (w: { state: () => { device: string } }, key: string) =>
   };
   const clean = await scene();
   const from = clean.fake.log.length;
-  await clean.run();
+  await clean.run(true);
   const N = clean.fake.log.length - from;
   assert.ok(N > 10);
   for (let k = 1; k <= N; k++) {
     const w = await scene();
     w.fake.cutAfter = k;
-    await w.run().catch(() => {});
+    await w.run(true).catch(() => {});
     w.fake.cutAfter = null;
-    await w.run();
+    await w.run(true);
     const at = w.fake.log.length;
-    await w.run();
+    await w.run(true);
     assert.ok(
       w.since(at).every((m) => m === 'PROPFIND'),
       `cut at ${k}: ${w.since(at)}`,
     );
     const local = sorted(w.localAll());
-    assert.deepStrictEqual(sorted(w.serverAll()), local, `cut at ${k}`);
+    const server = w.serverAll();
+    const serverTrash = Object.keys(server).filter((p) => p.startsWith('.trash/'));
+    const binned = [...Object.values(w.trashed()), ...serverTrash.map((p) => server[p])];
+    for (const p of serverTrash) {
+      delete server[p];
+    }
+    assert.deepStrictEqual(sorted(server), local, `cut at ${k}`);
+    assert.ok(binned.includes('ltv') && binned.includes('sdv'), `cut at ${k}: trashed ${binned}`); // never lost
     const texts = Object.values(local);
     assert.ok(
       TEXTS.every((t) => texts.includes(t)),
       `cut at ${k}`,
     );
-    const base = ['bs', 'bd', 'le', 'se', 'nl', 'nr'].map((s) => `${s}.md`);
+    const base = ['bs', 'bd', 'le', 'se', 'nl', 'nr', 'sub/lr', 'old/sr'].map((s) => `${s}.md`);
     assert.ok(
       Object.keys(local).every((p) => base.includes(p) || p === 'bd (other copy).md'), // one copy, never two
       `cut at ${k}: ${Object.keys(local)}`,
@@ -388,7 +651,7 @@ const tempName = (w: { state: () => { device: string } }, key: string) =>
 }
 
 // across every test: a PUT only ever onto a temp name, with X-OC-Mtime; never If-Match or If-None-Match; a DELETE
-// only ever of a temp (deletes come with the trash, Task 6)
+// only ever of a temp (a note goes to .trash/ by MOVE)
 for (const f of fakes) {
   for (const l of f.log) {
     if (l.method === 'DELETE') {

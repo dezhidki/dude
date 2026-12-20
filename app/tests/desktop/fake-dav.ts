@@ -14,7 +14,7 @@ export interface FakeDav {
   pass: string;
   cutAfter: number | null;
   cutPut: number | null;
-  before?: (method: string, path: string) => void;
+  before?: (method: string, path: string) => number | undefined; // a status: answered with it, nothing done
   authFails: number;
   // raw hrefs added to every listing, as a hostile or odd server would send them
   extraHrefs: string[];
@@ -57,7 +57,7 @@ export async function fakeDav(o: { rights?: string; pass?: string; prefix?: stri
       parts.push(c as Buffer);
     }
     const body = Buffer.concat(parts);
-    f.before?.(method, path ?? '');
+    const status = f.before?.(method, path ?? '');
     if (f.cutAfter !== null && --f.cutAfter <= 0) {
       f.cutAfter = null;
       q.socket.destroy();
@@ -66,6 +66,9 @@ export async function fakeDav(o: { rights?: string; pass?: string; prefix?: stri
     const end = (code: number, text = '', headers: Record<string, string> = {}) => {
       r.writeHead(code, headers).end(text);
     };
+    if (status) {
+      return end(status);
+    }
     const auth = Buffer.from((q.headers.authorization ?? '').replace(/^Basic /, ''), 'base64').toString();
     if (auth.slice(auth.indexOf(':') + 1) !== f.pass || !auth.includes(':')) {
       f.authFails++;
