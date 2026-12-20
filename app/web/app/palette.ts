@@ -49,9 +49,9 @@ function whenRows(q: string, then: (at: number) => unknown, shrug = true): Row[]
 
 /** the palette's pickers: what heads each (icon, title, placeholder) and its rows for the typed words */
 export const PICKERS: Record<PickerMode, { head: [keyof typeof ic, string, string]; items: (q: string) => Row[] }> = {
-  note: { head: ['note', 'open note', 'name. a new name makes it.'], items: noteRowsFor },
+  note: { head: ['note', 'open note', 'name?'], items: noteRowsFor },
   notefolder: { head: ['note', 'move note to', 'folder?'], items: folderRowsFor },
-  newfolder: { head: ['note', 'new folder', 'name. a / makes one in another.'], items: newFolderRows },
+  newfolder: { head: ['note', 'new folder', 'name? a / makes one in another.'], items: newFolderRows },
   split: {
     head: ['cmd', 'new split', 'words. like from:github.com. Backspace goes back.'],
     items: (q) => {
