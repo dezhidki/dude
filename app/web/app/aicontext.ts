@@ -1,0 +1,185 @@
+// What an ai: command sends: what the window shows, as text with short ids (c1 a mail, m1 a message, a1 a file,
+// e1 an event, t1 a todo), what a read may get for each id, and the commands the model is offered.
+// Only what is on screen: list rows and board columns are those that show in the window. Never other folders, weeks,
+// accounts or settings.
+
+import type { GivenIds, IdKind, Offer } from '../aiplan.ts';
+import type { Person } from '../api.ts';
+import { fileText } from '../filetext.ts';
+import type { Kind } from '../inputs.ts';
+import { DAYS, dayKey, keyDay } from '../when.ts';
+import { COMMANDS } from './commands.ts';
+import { B, type CalItem, fmtTime, nameOf, now, S, spanText } from './core.ts';
+import { visible } from './data.ts';
+import { boardFilter, shown, todos } from './todo.ts';
+import { dayEvents, weekDays } from './week.tsx';
+
+export interface Ctx {
+  view: string;
+  text: string;
+  given: GivenIds;
+  readers: Map<string, () => Promise<string>>;
+}
+
+const PREFIX: Record<IdKind, string> = { mail: 'c', message: 'm', attachment: 'a', event: 'e', todo: 't' };
+const NO_TEXT = 'no text in it.';
+
+const when = (t: number) => `${dayKey(t)} ${fmtTime(t)}`;
+const who = (p: Person) => (p.name && p.name !== p.address ? `${p.name} <${p.address}>` : p.address);
+const people = (ps: Person[] | undefined) => (ps || []).map(who).join(', ');
+const line = (...parts: (string | undefined)[]) => parts.filter(Boolean).join(' · ');
+/** these elements, those that show in the window: not scrolled out of it, nor out of a box that clips them */
+const onScreen = (sel: string) =>
+  [...document.querySelectorAll<HTMLElement>(sel)].filter((el) => {
+    const r = el.getBoundingClientRect();
+    let [top, left, bottom, right] = [0, 0, innerHeight, innerWidth];
+    for (let p = el.parentElement; p; p = p.parentElement) {
+      if (getComputedStyle(p).overflow !== 'visible') {
+        const q = p.getBoundingClientRect();
+        [top, left, bottom, right] = [
+          Math.max(top, q.top),
+          Math.max(left, q.left),
+          Math.min(bottom, q.bottom),
+          Math.min(right, q.right),
+        ];
+      }
+    }
+    return r.height > 0 && r.bottom > top && r.top < bottom && r.right > left && r.left < right;
+  });
+
+/** the screen as text, with the ids given out and what a read of each gets */
+export function buildContext(): Ctx {
+  const given: GivenIds = new Map(),
+    readers = new Map<string, () => Promise<string>>(),
+    seen = new Map<string, string>(),
+    out: string[] = [];
+  /** a short id for this thing, the same one each time it shows */
+  const give = (kind: IdKind, id: string, label: string, read?: () => Promise<string>) => {
+    const k = `${kind} ${id}`,
+      had = seen.get(k);
+    if (had) {
+      return had;
+    }
+    const short = `${PREFIX[kind]}${[...given.values()].filter((g) => g.kind === kind).length + 1}`;
+    seen.set(k, short);
+    given.set(short, { kind, id, label });
+    if (read) {
+      readers.set(short, read);
+    }
+    return short;
+  };
+  const event = (x: CalItem) => {
+    const read = async () => {
+      const d = x.server ? await B.calDetail(x.id).catch(() => null) : null,
+        notes = d ? d.notes : x.notes || '',
+        guests = d ? d.attendees.map((g) => (g.name ? `${g.name} <${g.email}>` : g.email)) : x.guests || [];
+      return `notes: ${notes || 'none.'}\nguests: ${guests.join(', ') || 'none.'}`;
+    };
+    const id = give('event', x.id, x.title, read);
+    out.push(`${id}  ${line(x.title, spanText(x), x.where, x.showAs, x.series ? 'series' : 'single')}`);
+  };
+  const thread = () => {
+    if (!S.open) {
+      return;
+    }
+    out.push(`${give('mail', S.open.id, S.open.subject)}  ${S.open.subject}`);
+    S.msgs.forEach((m, i) => {
+      if (m.draft) {
+        return;
+      }
+      const id = give('message', m.id, m.subject, async () => m.text);
+      out.push(
+        `${id}  ${line(who(m.from), `to ${people(m.to)}`, m.cc?.length ? `cc ${people(m.cc)}` : '', when(m.date))}`,
+      );
+      if (S.expanded.has(i)) {
+        out.push(m.text);
+      }
+      m.attachments.forEach((a, j) => {
+        const read = async () => {
+          try {
+            // the demo's mails have no folder nor uid
+            const r = await B.attachmentData(m.folder || '', m.uid || 0, a.filename, j, m.messageId);
+            return (await fileText(r.name, r.type, r.data)) ?? NO_TEXT;
+          } catch {
+            return NO_TEXT;
+          }
+        };
+        out.push(`  ${give('attachment', `${m.id}/${j}`, a.filename, read)}  ${line(a.filename, size(a.size))}`);
+      });
+    });
+    if (document.querySelector('.cal-pane')) {
+      // the day pane beside it
+      out.push(`day beside it, ${dayKey(S.calDay)}:`);
+      dayEvents(S.calDay).forEach(event);
+    }
+  };
+
+  let view = 'nothing';
+  const draft = S.composer && (S.screen === 'thread' || S.screen === 'compose') ? S.composer : null;
+  if (draft) {
+    view = S.screen === 'thread' ? 'your draft, this thread' : 'your draft';
+    out.push(
+      `draft: ${line(`to ${draft.to}`, draft.cc && `cc ${draft.cc}`, draft.bcc && `bcc ${draft.bcc}`, `subject ${draft.subject}`)}`,
+      draft.text,
+    );
+  }
+  if (S.screen === 'list' || S.screen === 'search') {
+    const rows = visible(),
+      shownRows = onScreen('.row[data-i]').flatMap((el) => rows[Number(el.dataset.i)] ?? []);
+    view = `${shownRows.length} rows`;
+    for (const t of shownRows) {
+      out.push(`${give('mail', t.id, t.subject)}  ${line(nameOf(t.from), t.subject, when(t.date), t.snippet)}`);
+    }
+  } else if (S.screen === 'thread') {
+    view = draft ? view : 'this thread';
+    thread();
+  } else if (S.screen === 'calendar') {
+    view = 'this week';
+    for (const d of weekDays()) {
+      out.push(`${day(d)}:`);
+      dayEvents(d).forEach(event);
+    }
+  } else if (S.screen === 'board') {
+    view = 'the board';
+    const f = boardFilter();
+    for (const col of onScreen('.tb-col[data-day]')) {
+      const k = col.dataset.day === 'someday' ? null : (col.dataset.day as string);
+      out.push(`${k === null ? 'someday' : day(keyDay(k))}:`);
+      for (const t of todos().filter((x) => x.day === k && shown(x, f))) {
+        const read = async () =>
+          `notes: ${t.notes || 'none.'}\ntasks:${t.tasks.map((x) => `\n[${x.done ? 'x' : ' '}] ${x.t}`).join('') || ' none.'}`;
+        const done = t.tasks.filter((x) => x.done).length;
+        out.push(
+          `${give('todo', t.id, t.title, read)}  ${line(t.title, k ?? 'someday', t.labels.join(', '), t.tasks.length ? `tasks ${done}/${t.tasks.length}` : '', t.done ? 'done' : '')}`,
+        );
+      }
+      if (k !== null) {
+        dayEvents(keyDay(k)).forEach(event);
+      }
+    }
+  }
+  const n = now(),
+    head = [
+      `now: ${dayKey(n)} ${DAYS[new Date(n).getDay()]} ${new Date(n).toTimeString().slice(0, 5)}, zone ${Intl.DateTimeFormat().resolvedOptions().timeZone}`,
+      `me: ${line(S.account?.name, S.account?.email)}`,
+    ];
+  return { view, text: [...head, ...out].join('\n'), given, readers };
+}
+
+const day = (t: number) => `${dayKey(t)} ${DAYS[new Date(t).getDay()]}`;
+const size = (b: number) => (b >= 1e6 ? `${(b / 1e6).toFixed(1)} MB` : `${Math.ceil(b / 1e3)} kB`);
+
+/** the kind of thing a command acts on: its target's, or its mail's */
+const refKind = (c: (typeof COMMANDS)[number]) =>
+  ((c.inputs?.properties.target ?? c.inputs?.properties.mail) as { ref?: Kind } | undefined)?.ref;
+
+/** the commands offered: those that run here, make something new, or act on a kind of thing given out */
+export function offers(given: GivenIds): Offer[] {
+  const kinds = new Set([...given.values()].map((g) => g.kind));
+  return COMMANDS.flatMap((c) => {
+    const k = refKind(c);
+    return c.inputs && (!c.when || c.when() || c.creates || (k && kinds.has(k)))
+      ? [{ id: c.id, t: c.t, inputs: c.inputs }]
+      : [];
+  });
+}

@@ -6240,6 +6240,34 @@ const STEPS: [string, string, string?, number?][] = [
     undefined,
     0,
   ],
+  // ai: what an ai: command sends is what the window shows (spec "What the LLM sees"): the list's rows in the window
+  // (not one scrolled out of the list's box, above or below), the open thread with its files, the shown week, the
+  // board's columns. A read gets a collapsed message's text and a file's text
+  [
+    'ai context list',
+    `document.activeElement?.blur(); __key('Escape'); __key('1'); return __until(() => __S.screen === 'list' && document.querySelectorAll('.row').length, 2000).then(() => { const l = document.querySelector('.list'), rows = [...document.querySelectorAll('.row')], subj = (r) => r.querySelector('.subj').textContent; const meets = (r) => { const b = l.getBoundingClientRect(), x = r.getBoundingClientRect(); return x.bottom > Math.max(0, b.top) && x.top < Math.min(innerHeight, b.bottom); }; const check = (out) => { const c = __aiContext(), on = rows.filter(meets); if (c.view !== on.length + ' rows' || c.ids.length !== on.length || !c.ids.every((i) => /^c\\d+$/.test(i))) throw new Error('view ' + c.view + ', ids ' + c.ids + ', rows on screen ' + on.length); const gone = rows.find((r) => out(r.getBoundingClientRect()) && !on.some((o) => subj(o) === subj(r))); if (!gone) throw new Error('no row out of the window, ' + rows.length + ' rows'); if (c.text.includes(subj(gone))) throw new Error('sent a row out of the window: ' + subj(gone)); return c; }; l.style.maxHeight = '200px'; l.scrollTop = 0; const c = check((x) => x.top >= l.getBoundingClientRect().bottom); for (const id of ['compose', 'create-event']) if (!c.offers.includes(id)) throw new Error('not offered ' + id); if (c.offers.includes('change-text')) throw new Error('offered change-text'); if (!/^now: \\d{4}-\\d\\d-\\d\\d [a-z]{3} \\d\\d:\\d\\d, zone \\S+\\nme: /.test(c.text)) throw new Error('head ' + c.text.slice(0, 120)); l.scrollTop = l.scrollHeight; check((x) => x.bottom <= l.getBoundingClientRect().top); l.scrollTop = 0; l.style.maxHeight = ''; })`,
+    undefined,
+    0,
+  ],
+  [
+    'ai context thread',
+    `[...document.querySelectorAll('.row')].find((r) => r.textContent.includes('Poster layout')).click(); return __until(() => __S.screen === 'thread' && __S.msgs.length >= 3 && document.querySelector('.msg'), 2000).then(() => { const c = __aiContext(); if (c.view !== 'this thread' || !c.ids.includes('c1') || !c.ids.some((i) => /^m\\d+$/.test(i)) || !c.ids.includes('a1') || !c.text.includes('poster-final.pdf')) throw new Error(c.view + ': ' + c.ids); const shown = __S.msgs.filter((m, i) => __S.expanded.has(i)).map((m) => m.text).join('\\n'), i = __S.msgs.findIndex((m, i) => !m.draft && !__S.expanded.has(i) && !shown.includes(m.text)); if (i < 0) throw new Error('no collapsed message'); if (c.text.includes(__S.msgs[i].text)) throw new Error('sent a collapsed message'); for (const id of ['reply', 'trash', 'create-todo']) if (!c.offers.includes(id)) throw new Error('not offered ' + id); const m = 'm' + (__S.msgs.slice(0, i + 1).filter((x) => !x.draft).length), was = __B.attachmentData; __B.attachmentData = async () => ({ name: 'poster.txt', type: 'text/plain', data: btoa('poster words') }); return Promise.all([c.read(m), c.read('a1')]).finally(() => { __B.attachmentData = was; }).then(([t, a]) => { if (t !== __S.msgs[i].text || a !== 'poster words') throw new Error('read ' + JSON.stringify([t, a])); return c.read('a1'); }).then((a) => { if (a !== 'no text in it.') throw new Error('demo pdf read ' + a); }); })`,
+    undefined,
+    0,
+  ],
+  // today + 7 is in the next week whatever day the week starts on and whatever day today is
+  [
+    'ai context calendar',
+    `return Promise.resolve(__run('create-event', { title: 'Ai next week', start: __day(7) })).then(() => { __key('2'); return __until(() => __S.screen === 'calendar' && document.querySelector('.wk'), 2000); }).then(() => { __press('today'); __press('next-week'); return __until(() => [...__S.cal.days.values()].some((d) => (d.list || []).some((x) => x.title === 'Ai next week')), 2000).catch(() => { throw new Error('next week not loaded'); }); }).then(() => { __press('today'); return __until(() => !document.querySelector('.wk [data-ev]') || ![...document.querySelectorAll('.wk [data-ev]')].some((e) => e.textContent.includes('Ai next week'))); }).then(() => { const c = __aiContext(), drawn = [...new Set([...document.querySelectorAll('.wk [data-ev]')].map((e) => e.dataset.ev))]; if (c.view !== 'this week' || !c.ids.length || !c.ids.every((i) => /^e\\d+$/.test(i)) || c.ids.length !== drawn.length) throw new Error(c.view + ': ' + c.ids + ', drawn ' + drawn.length); const t = [...document.querySelectorAll('.wk [data-ev]')].map((e) => e.querySelector('b')?.textContent ?? e.title).find((x) => !c.text.includes(x)); if (t !== undefined) throw new Error('not sent: ' + t); if (c.text.includes('Ai next week')) throw new Error('sent next week'); })`,
+    undefined,
+    0,
+  ],
+  [
+    'ai context board',
+    `return Promise.resolve(__run('create-todo', { title: 'Ai board todo', notes: 'ai todo notes' })).then(() => { __key('3'); __press('today'); return __until(() => __S.screen === 'board'); }).then(() => { document.querySelector('.tb-filter.on')?.click(); return __until(() => [...document.querySelectorAll('.tb-card .t')].some((t) => t.textContent === 'Ai board todo'), 2000); }).then(() => { const c = __aiContext(), t = c.ids.find((i) => /^t\\d+$/.test(i)); if (c.view !== 'the board' || !t) throw new Error(c.view + ': ' + c.ids); const missing = [...document.querySelectorAll('.tb-col')].filter((col) => { const r = col.getBoundingClientRect(); return r.right > 0 && r.left < innerWidth; }).flatMap((col) => [...col.querySelectorAll('.tb-card:not(.draft) .t')].map((x) => x.textContent)).filter((x) => !c.text.includes(x)); if (missing.length || !c.text.includes('Ai board todo')) throw new Error('not sent: ' + missing); if (c.text.includes('ai todo notes')) throw new Error('sent notes up front'); const k = 't' + (c.text.split('\\n').filter((l) => /^t\\d+  /.test(l)).findIndex((l) => l.includes('Ai board todo')) + 1); return c.read(k).then((r) => { if (!r.includes('ai todo notes')) throw new Error('read ' + r); }); })`,
+    undefined,
+    0,
+  ],
 ];
 
 const HELPERS = `

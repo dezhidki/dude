@@ -3,6 +3,7 @@
 // and runCommand, which runs one with inputs, as a plan step does.
 
 import { schemaError, type Values, valuesError } from '../inputs.ts';
+import { buildContext, offers } from './aicontext.ts';
 import { APP } from './commands/app.ts';
 import { CALENDAR } from './commands/calendar.ts';
 import type { Command, Row } from './commands/command.ts';
@@ -238,6 +239,16 @@ if (!DESKTOP) {
         target: (c.inputs?.properties.target as { ref?: string } | undefined)?.ref ?? null,
         descs: Object.values(c.inputs?.properties ?? {}).map((p) => (p as { description?: string }).description ?? ''),
       })),
+    __aiContext: () => {
+      const c = buildContext();
+      return {
+        view: c.view,
+        text: c.text,
+        ids: [...c.given.keys()],
+        offers: offers(c.given).map((o) => o.id),
+        read: (id: string) => c.readers.get(id)?.() ?? null,
+      };
+    },
     __keys: () => [...COMMANDS, ...KEYS].flatMap((r) => (r.k ? [{ t: r.t, k: chord(r.k) }] : [])),
   });
 }

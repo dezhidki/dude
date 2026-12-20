@@ -175,6 +175,7 @@ function Day(props: { k: string | null; today: string; todos: Todo[] }) {
   const [over, setOver] = createSignal(false); // a card is being dragged over this day
   return (
     <section
+      data-day={props.k ?? 'someday'}
       class={[
         'tb-col',
         {
