@@ -34,15 +34,15 @@ const raw = () => {
 
 // ponytail: the whole log read per call; an index if it ever grows past a few thousand lines
 /**
- * the log's lines, oldest first; a line cut short by a crash, or not of this shape, skipped. With strict, a bad line
- * before the last throws: a crash only damages the last line, so one earlier is real damage, and a caller that deletes
- * by what the lines name (prune) must not read its blob as unused.
+ * the log's lines, oldest first; a line cut short by a crash, or not of this shape, skipped. With strict, a bad or
+ * blank line before the last throws: a crash only damages the last line, so one earlier is real damage, and a caller
+ * that deletes by what the lines name (prune) must not read its blob as unused.
  */
 function lines(text = raw(), strict = false): Line[] {
   const out: Line[] = [];
   const all = text.split('\n');
   all.forEach((s, i) => {
-    if (!s) {
+    if (!s && !strict) {
       return;
     }
     try {

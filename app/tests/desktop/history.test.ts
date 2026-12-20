@@ -166,6 +166,10 @@ fs.writeFileSync(path.join(e10, 'log.jsonl'), `${good[0]}\n${good[1]}\n{"t":30`)
 history.prune(3000);
 assert.equal(blobs(e10), 2);
 assert.equal(history.versions('a.md').length, 2);
+// a blank line before the last is damage too
+fs.writeFileSync(path.join(e10, 'log.jsonl'), `${good[0]}\n\n${good[1]}\n`);
+assert.throws(() => history.prune(3000), /damaged at line 2/);
+assert.equal(blobs(e10), 2);
 
 fs.rmSync(tmp, { recursive: true, force: true });
 console.log('history ok');

@@ -70,7 +70,6 @@ const sorted = (o: Record<string, string>) => Object.fromEntries(Object.entries(
   assert.ok(out.diffs.some((d) => d.files.some((f) => f.path === 'diff (other copy).md')));
   await w.run();
   assert.deepStrictEqual(sorted(w.serverAll()), sorted(w.localAll()));
-  assert.ok(!w.fake.log.some((l) => l.method === 'DELETE' && !/\.dude-[0-9a-f]{24}\.tmp$/.test(l.path)));
 
   // edit flows
   w.mine('a.md', 'a2', T + 10000);
@@ -213,6 +212,99 @@ const tempName = (w: { state: () => { device: string } }, key: string) =>
   assert.strictEqual(w.state().folder, fs.realpathSync(w.dir));
 }
 
+// the folder switched during the listing, the other folder holding a note of the same name: its text never reaches
+// the server, nothing is recorded, and back in the first folder its edit uploads
+{
+  const w = await world();
+  w.mine('x.md', 'A1');
+  await w.run();
+  w.mine('x.md', 'A2', T + 5000);
+  const other = path.join(tmp, 'other2');
+  fs.mkdirSync(other);
+  fs.writeFileSync(path.join(other, 'x.md'), 'B private');
+  const rec = w.state().notes['x.md'];
+  w.fake.before = (m) => {
+    if (m === 'PROPFIND') {
+      notes.useDir(other);
+      w.fake.before = undefined;
+    }
+  };
+  await assert.rejects(w.run(), { message: 'FOLDER_CHANGED' });
+  assert.deepStrictEqual(w.serverAll(), { 'x.md': 'A1' });
+  assert.deepStrictEqual(w.state().notes['x.md'], rec);
+  notes.useDir(w.dir);
+  assert.strictEqual((await w.run()).up, 1);
+  assert.deepStrictEqual(w.serverAll(), { 'x.md': 'A2' });
+}
+
+// a note over 5 MB on either side is left alone on both, said in skipped: never uploaded, downloaded or trashed
+{
+  const huge = (c: string) => c.repeat(6 << 20);
+  for (const side of ['server', 'local'] as const) {
+    const w = await world();
+    w.mine('x.md', 'small');
+    await w.run();
+    if (side === 'server') {
+      w.theirs('x.md', huge('s'), T + 9000);
+      w.mine('x.md', 'small edit', T + 5000);
+    } else {
+      w.mine('x.md', huge('l'), T + 5000);
+      w.theirs('x.md', 'small edit', T + 9000);
+    }
+    const at = w.fake.log.length;
+    for (let i = 0; i < 2; i++) {
+      const out = await w.run();
+      assert.deepStrictEqual(out.skipped, [{ path: 'x.md', why: 'TOO_BIG' }], side);
+    }
+    assert.ok(
+      w.since(at).every((m) => m === 'PROPFIND'),
+      `${side}: ${w.since(at)}`,
+    );
+    assert.strictEqual(w.serverAll()['x.md'].length, side === 'server' ? 6 << 20 : 10);
+    assert.strictEqual(w.localAll()['x.md'].length, side === 'local' ? 6 << 20 : 10);
+  }
+}
+
+// a note that grows past 5 MB after the listing, on either side, is skipped for this pass; the others still sync
+{
+  const w = await world();
+  w.mine('a.md', 'a');
+  w.mine('b.md', 'b');
+  await w.run();
+  w.mine('a.md', 'a2', T + 5000);
+  w.theirs('b.md', 'b2', T + 5000);
+  w.mine('c.md', 'c');
+  w.fake.before = (m, p) => {
+    if (m === 'PROPFIND' && p === '') {
+      w.mine('a.md', 'l'.repeat(6 << 20), T + 5000); // after the local listing, before the read
+    }
+    if (m === 'GET' && p === 'b.md') {
+      w.theirs('b.md', 's'.repeat(6 << 20), T + 5000);
+      w.fake.before = undefined;
+    }
+  };
+  const out = await w.run();
+  assert.deepStrictEqual(out.skipped.map((s) => `${s.path} ${s.why}`).sort(), ['a.md TOO_BIG', 'b.md TOO_BIG']);
+  assert.strictEqual(w.serverAll()['c.md'], 'c');
+  assert.strictEqual(w.localAll()['b.md'], 'b');
+  assert.strictEqual(w.serverAll()['a.md'], 'a');
+}
+
+// a damaged row in the state file is dropped, as if never recorded: the next pass compares
+{
+  const w = await world();
+  w.mine('a.md', 'a');
+  w.mine('b.md', 'b');
+  await w.run();
+  const s = w.state();
+  delete s.notes['a.md'].local;
+  s.notes['b.md'] = 'junk';
+  fs.writeFileSync(path.join(w.data, 'notes-sync.json'), JSON.stringify(s));
+  const out = await w.run();
+  assert.deepStrictEqual(out.copies, []);
+  assert.deepStrictEqual(Object.keys(w.state().notes).sort(), ['a.md', 'b.md']);
+}
+
 // names the disk refuses, and a second name with the same NFC form, are skipped and never recorded
 {
   const w = await world();
@@ -221,7 +313,7 @@ const tempName = (w: { state: () => { device: string } }, key: string) =>
   w.theirs('é.md', 'nfd');
   w.theirs('notes.txt', 'not a note');
   const out = await w.run();
-  assert.deepStrictEqual(out.skipped.sort(), ['a\\b.md', 'é.md'].sort());
+  assert.deepStrictEqual(out.skipped.map((s) => `${s.path} ${s.why}`).sort(), ['a\\b.md BAD_PATH', 'é.md TWIN'].sort());
   assert.deepStrictEqual(w.localAll(), { 'é.md': 'nfc' });
   assert.ok(![...fs.readdirSync(tmp), ...fs.readdirSync(w.dir)].some((f) => f.includes('\\'))); // nowhere, inside or out
   assert.strictEqual(w.state().notes['a\\b.md'], undefined);
@@ -295,9 +387,13 @@ const tempName = (w: { state: () => { device: string } }, key: string) =>
   }
 }
 
-// across every test: a PUT only ever onto a temp name, with X-OC-Mtime; never If-Match or If-None-Match
+// across every test: a PUT only ever onto a temp name, with X-OC-Mtime; never If-Match or If-None-Match; a DELETE
+// only ever of a temp (deletes come with the trash, Task 6)
 for (const f of fakes) {
   for (const l of f.log) {
+    if (l.method === 'DELETE') {
+      assert.match(l.path, /(^|\/)\.dude-[0-9a-f]{24}\.tmp$/);
+    }
     if (l.method === 'PUT') {
       assert.match(l.path, /(^|\/)\.dude-[0-9a-f]{24}\.tmp$/);
       assert.ok(l.headers['x-oc-mtime']);

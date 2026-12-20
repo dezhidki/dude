@@ -8,7 +8,7 @@ import type { DavCfg } from './dav.ts';
 import * as dav from './dav.ts';
 import { writeJson } from './files.ts';
 import * as history from './history.ts';
-import * as notes from './notes.ts';
+import * as inUse from './notes.ts';
 
 export type Seen = { mtime: number; size: number };
 export type Synced = { local: Seen; remote: Seen; hash: string }; // hash: sha256 of the bytes both sides had
@@ -62,11 +62,13 @@ export function pairMoves(side: Move['side'], gone: Hashed[], fresh: Hashed[]): 
 
 // ---------- a pass ----------
 
+// BAD_PATH: a name refused here; TWIN: a second name with the same NFC form; TOO_BIG: over 5 MB on either side
+export type Skip = 'BAD_PATH' | 'TWIN' | 'TOO_BIG';
 export type PassOut = {
   up: number;
   down: number;
   copies: string[]; // the notes that clashed
-  skipped: string[]; // names refused here, or a second name with the same NFC form, or over 5 MB
+  skipped: { path: string; why: Skip }[]; // left alone on both sides this pass
   diffs: NotesDiff[]; // the local changes, for the window (the watcher never sees sync's writes)
   historyFails: number; // versions not kept: the sync went on
 };
@@ -89,9 +91,38 @@ function load(folder: string, url: string): State {
     s = JSON.parse(fs.readFileSync(stateFile(), 'utf8'));
   } catch {}
   const device = /^[0-9a-f]{8}$/.test(String(s.device)) ? (s.device as string) : randomBytes(4).toString('hex');
-  return s.folder === folder && s.url === url && s.notes && typeof s.notes === 'object'
-    ? { folder, url, device, notes: s.notes, dirs: Array.isArray(s.dirs) ? s.dirs : [] }
-    : { folder, url, device, notes: {}, dirs: [] };
+  if (s.folder !== folder || s.url !== url || !s.notes || typeof s.notes !== 'object') {
+    return { folder, url, device, notes: {}, dirs: [] };
+  }
+  // a damaged row (a hand edit) is dropped, as if never recorded
+  const seen = (x: Seen | undefined) => typeof x?.mtime === 'number' && typeof x.size === 'number';
+  const rows = Object.entries(s.notes).filter(
+    ([, r]) => seen(r?.local) && seen(r?.remote) && typeof r.hash === 'string',
+  );
+  return { folder, url, device, notes: Object.fromEntries(rows), dirs: Array.isArray(s.dirs) ? s.dirs : [] };
+}
+
+/** notes.ts bound to folder: each call first checks it is still the folder in use, else FOLDER_CHANGED. A pass reaches
+ * the disk only through this, so it never reads or writes another folder's notes after a switch */
+function boundTo(folder: string) {
+  const at =
+    <A extends unknown[], R>(f: (...a: A) => R) =>
+    (...a: A): R => {
+      if (inUse.folderNow() !== folder) {
+        throw new Error('FOLDER_CHANGED');
+      }
+      return f(...a);
+    };
+  return {
+    sha: inUse.sha,
+    syncList: at(inUse.syncList),
+    noteOk: at(inUse.noteOk),
+    bytesOf: at(inUse.bytesOf),
+    create: at(inUse.create),
+    put: at(inUse.put),
+    stat: at((rel: string) => fs.statSync(path.join(folder, rel))),
+    keep: at(history.keep),
+  };
 }
 
 /** every note on the server, one PROPFIND per folder; any failure throws, so a part listing never looks like deletes */
@@ -128,10 +159,11 @@ type Side = { path: string; seen: Seen };
 /** one pass both ways. Throws a DavFail word, NO_NOTES or FOLDER_CHANGED, and then saves nothing more */
 export async function pass(cfg: DavCfg): Promise<PassOut> {
   const out: PassOut = { up: 0, down: 0, copies: [], skipped: [], diffs: [], historyFails: 0 };
-  const folder = notes.folderNow();
+  const folder = inUse.folderNow();
   if (!folder) {
     throw new Error('NO_NOTES');
   }
+  const notes = boundTo(folder);
   const state = load(folder, cfg.url);
   const listed = notes.syncList();
   if (!listed) {
@@ -142,10 +174,14 @@ export async function pass(cfg: DavCfg): Promise<PassOut> {
   // both sides keyed by NFC, each keeping its own name
   const local = new Map<string, Side>();
   const remote = new Map<string, Side>();
+  const big = new Set<string>(); // keys over 5 MB on either side: left out on both
   const add = (m: Map<string, Side>, p: string, seen: Seen) => {
     const k = p.normalize('NFC');
-    if (m.has(k) || seen.size > BIG) {
-      out.skipped.push(p);
+    if (m.has(k)) {
+      out.skipped.push({ path: p, why: 'TWIN' });
+    } else if (seen.size > BIG) {
+      out.skipped.push({ path: p, why: 'TOO_BIG' });
+      big.add(k);
     } else {
       m.set(k, { path: p, seen });
     }
@@ -157,20 +193,31 @@ export async function pass(cfg: DavCfg): Promise<PassOut> {
     if (notes.noteOk(e.path)) {
       add(remote, e.path, { mtime: e.mtime, size: e.size });
     } else {
-      out.skipped.push(e.path); // never written elsewhere, never recorded
+      out.skipped.push({ path: e.path, why: 'BAD_PATH' }); // never written elsewhere, never recorded
     }
+  }
+  /** a note too big to sync is left out on both sides, so it never looks gone on one */
+  const leaveOut = (k: string) => {
+    local.delete(k);
+    remote.delete(k);
+  };
+  for (const k of big) {
+    leaveOut(k);
   }
 
   const keep = (p: string, data: Buffer) => {
     try {
-      history.keep(p, data);
-    } catch {
+      notes.keep(p, data);
+    } catch (e) {
+      if ((e as Error).message === 'FOLDER_CHANGED') {
+        throw e;
+      }
       out.historyFails++; // a version not kept never stops the sync
     }
   };
-  const writable = () => {
-    if (notes.folderNow() !== folder) {
-      throw new Error('FOLDER_CHANGED');
+  const tooBig = (e: unknown) => {
+    if ((e as Error).message !== 'TOO_BIG') {
+      throw e;
     }
   };
 
@@ -179,7 +226,15 @@ export async function pass(cfg: DavCfg): Promise<PassOut> {
   for (const [k, l] of local) {
     const rec = state.notes[k];
     if (rec && !same(rec.local, l.seen)) {
-      const b = notes.bytesOf(l.path);
+      let b: Buffer | undefined;
+      try {
+        b = notes.bytesOf(l.path);
+      } catch (e) {
+        tooBig(e); // grown past 5 MB since the listing
+        out.skipped.push({ path: l.path, why: 'TOO_BIG' });
+        leaveOut(k);
+        continue;
+      }
       if (b && notes.sha(b) === rec.hash) {
         rec.local = l.seen;
       } else if (b) {
@@ -232,7 +287,6 @@ export async function pass(cfg: DavCfg): Promise<PassOut> {
   /** the server's text kept beside the local note, then both uploaded: the local text over the server's name, the copy
    * as a new note. One left (a check failed) waits for the next pass: the -1 record makes it an upload */
   const clash = async (k: string, l: Side, r: Side, data: Buffer) => {
-    writable();
     let copy = `${l.path.slice(0, -3)} (other copy).md`;
     const had = notes.bytesOf(copy);
     // a pass cut after the copy was made finds it there: not made twice
@@ -247,7 +301,7 @@ export async function pass(cfg: DavCfg): Promise<PassOut> {
     out.up += (await upload(k, l, r)) ? 1 : 0;
     const ck = copy.normalize('NFC');
     if (!local.has(ck) && !remote.has(ck)) {
-      const st = fs.statSync(path.join(folder, copy));
+      const st = notes.stat(copy);
       out.up += (await upload(ck, { path: copy, seen: { mtime: st.mtimeMs, size: st.size } }, undefined)) ? 1 : 0;
     }
   };
@@ -260,7 +314,6 @@ export async function pass(cfg: DavCfg): Promise<PassOut> {
       return; // changed since the listing: the next pass decides
     }
     const got = await dav.get(cfg, r.path);
-    writable();
     const lp = l?.path ?? r.path;
     if (old) {
       keep(lp, old); // before it is written over
@@ -283,7 +336,7 @@ export async function pass(cfg: DavCfg): Promise<PassOut> {
     }
     keep(lp, got.data);
     out.diffs.push(d);
-    const st = fs.statSync(path.join(folder, lp));
+    const st = notes.stat(lp);
     state.notes[k] = { local: { mtime: st.mtimeMs, size: st.size }, remote: r.seen, hash: notes.sha(got.data) };
     out.down++;
   };
@@ -308,14 +361,19 @@ export async function pass(cfg: DavCfg): Promise<PassOut> {
     const r = remote.get(k);
     const act = decide(state.notes[k], l?.seen, r?.seen);
     // deletes and moves come with the trash (Task 6): trashRemote, trashLocal and forget wait till then
-    if (act === 'upload' && l) {
-      out.up += (await upload(k, l, r)) ? 1 : 0;
-    } else if (act === 'download' && r) {
-      await download(k, l, r);
-    } else if (act === 'compare' && l && r) {
-      await compare(k, l, r);
-    } else {
-      continue;
+    try {
+      if (act === 'upload' && l) {
+        out.up += (await upload(k, l, r)) ? 1 : 0;
+      } else if (act === 'download' && r) {
+        await download(k, l, r);
+      } else if (act === 'compare' && l && r) {
+        await compare(k, l, r);
+      } else {
+        continue;
+      }
+    } catch (e) {
+      tooBig(e); // grown past 5 MB since the listing, on either side: this pass leaves it
+      out.skipped.push({ path: (l ?? r)?.path ?? k, why: 'TOO_BIG' });
     }
     if (++acts % SAVE_EVERY === 0) {
       writeJson(stateFile(), state);
