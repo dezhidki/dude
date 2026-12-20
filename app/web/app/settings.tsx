@@ -9,7 +9,7 @@ import { setCalOpt } from './calendar.ts';
 import { tip } from './commands.ts';
 import { leaveCompose } from './compose.ts';
 import { editor } from './composer.tsx';
-import { B, calOpt, carbon, change, LS, M, on, S, setTheme, toast } from './core.ts';
+import { B, calOpt, carbon, change, LS, M, on, root, S, setTheme, toast } from './core.ts';
 import { customSplits, readIndex, removeSplit } from './data.ts';
 import { press } from './events.ts';
 import { ic } from './icons.tsx';
@@ -410,12 +410,16 @@ function SyncSection() {
       pass.value = '';
     }
   };
+  const cur = () => (S.sync?.on || want() ? 'on' : 'off');
   return (
     <>
       <h2 id="set-sync">sync</h2>
       <Seg
         attr="sync"
         pick={(v) => {
+          if (v === cur()) {
+            return; // already so: no check of the server again
+          }
           setWant(v === 'on');
           if (v === 'off') {
             syncOff(false);
@@ -427,7 +431,7 @@ function SyncSection() {
           ['off', 'off'],
           ['on', 'on'],
         ]}
-        cur={S.sync?.on || want() ? 'on' : 'off'}
+        cur={cur()}
       />
       {S.sync && (S.sync.on || want()) ? (
         <div class="syncform">
@@ -471,7 +475,11 @@ function SyncSection() {
           </p>
           {!S.sync.on || S.sync.state === 'stopped' ? <p class="hint">Enter: connect.</p> : null}
           {syncLine(S.sync) ? (
-            <p class={['hint', 'syncsaid', { bad: syncBad(S.sync) }]} data-a="sync-status" role="status">
+            <p
+              class={['hint', 'syncsaid', { bad: syncBad(S.sync) }]}
+              data-a="sync-status"
+              role={syncBad(S.sync) ? 'status' : undefined} // a pass each minute: only a stop or pause is said
+            >
               {syncLine(S.sync)}
             </p>
           ) : null}
@@ -480,23 +488,25 @@ function SyncSection() {
               {`not synced: ${S.sync.skipped.slice(0, 5).join(', ')}${S.sync.skipped.length > 5 ? ` and ${S.sync.skipped.length - 5} more` : ''}. bad name, twin or over 5 MB.`}
             </p>
           ) : null}
+        </div>
+      ) : null}
+      {S.sync?.url ? (
+        <div class="setrow syncbtns">
           {S.sync.on ? (
-            <div class="setrow syncbtns">
-              <button data-a="sync-now" onClick={press('sync-notes')} title={tip('sync-notes')}>
-                sync now
-              </button>
-              <button
-                data-a="sync-remove"
-                onClick={on(() => {
-                  setWant(false);
-                  syncOff(true);
-                  toast('server and password removed. no note touched.');
-                })}
-              >
-                remove
-              </button>
-            </div>
+            <button data-a="sync-now" onClick={press('sync-notes')} title={tip('sync-notes')}>
+              sync now
+            </button>
           ) : null}
+          <button
+            data-a="sync-remove"
+            onClick={on(() => {
+              setWant(false);
+              root.querySelector<HTMLElement>('[data-sync="off"]')?.focus(); // this button goes once main answers
+              syncOff(true);
+            })}
+          >
+            remove
+          </button>
         </div>
       ) : null}
     </>

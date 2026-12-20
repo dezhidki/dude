@@ -153,8 +153,8 @@ history.setDir(path.join(app.getPath('userData'), 'notes-history'));
 // Tokens are kept by the system keychain when one answers, else under a passphrase or as plain text, as picked
 // (keys.ts). On Linux with no keyring Electron reports none (its basic_text store has a key built into Chromium).
 let vault!: Vault;
-/** the OpenRouter key: kept with the accounts in the sign-in file (keys.ts pack); never sent to the window or logged */
-/** null: untouched since start (a locked vault's file may hold one); '': cleared by the user (keys.ts mergeKept) */
+/** the OpenRouter key: kept with the accounts in the sign-in file (keys.ts pack); never sent to the window or logged.
+ * null: untouched since start (a locked vault's file may hold one); '': cleared by the user (keys.ts mergeKept) */
 let aiKey: string | null = null;
 /** the notes server's password, kept as the key is. notesync.ts has the one in use */
 let davPass: string | null = null;

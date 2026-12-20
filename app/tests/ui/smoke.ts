@@ -6700,16 +6700,29 @@ const STEPS: Step[] = [
     `if (document.querySelector('[data-a="sync-url"]')) throw new Error('fields while off'); __click('[data-sync="on"]'); return __until(() => ['sync-url', 'sync-user', 'sync-pass'].every((a) => document.querySelector('[data-a="' + a + '"]'))).then(() => { if (__sy.length) throw new Error('called ' + JSON.stringify(__sy)); if (document.querySelector('[data-a="sync-now"]')) throw new Error('sync now before a connect'); __named(); })`,
   ],
   [
+    'notes sync need server',
+    `__click('[data-sync="on"]'); document.querySelector('[data-a="sync-user"]').focus(); __key('Enter'); return __until(() => __toast() === 'need server folder.').then(() => { if (document.activeElement !== document.querySelector('[data-a="sync-url"]')) throw new Error('focus on ' + document.activeElement?.outerHTML.slice(0, 60)); if (__sy.length) throw new Error('called ' + JSON.stringify(__sy)); if (document.querySelector('[data-sync="on"]').getAttribute('aria-pressed') !== 'true') throw new Error('on not kept'); })`,
+  ],
+  [
     'notes sync connect',
     `__type('[data-a="sync-url"]', 'https://nas.example/notes/'); __type('[data-a="sync-user"]', 'me'); __type('[data-a="sync-pass"]', 'pw'); __key('Enter'); return __until(() => __sy.length === 1 && document.querySelector('[data-a="sync-now"]')).then(() => { const p = document.querySelector('[data-a="sync-pass"]'); if (JSON.stringify(__sy[0]) !== JSON.stringify(['syncSet', 'https://nas.example/notes/', 'me', 'pw'])) throw new Error('sent ' + JSON.stringify(__sy[0])); if (p.value) throw new Error('password kept in the field'); if (p.placeholder !== 'password set. paste new one to change.') throw new Error('placeholder ' + p.placeholder); for (const a of ['sync-now', 'sync-remove']) { const r = document.querySelector('[data-a="' + a + '"]').getBoundingClientRect(); if (r.width < 24 || r.height < 24) throw new Error('small ' + a + ' ' + r.width + '×' + r.height); } })`,
   ],
   [
+    'notes sync on again',
+    `__click('[data-sync="on"]'); return new Promise((ok) => setTimeout(ok, 200)).then(() => { if (__sy.length !== 1) throw new Error('called ' + JSON.stringify(__sy)); })`,
+  ],
+  // Ctrl+K opens the palette from Settings, from a field too; Esc closes it and Settings stays
+  [
+    'notes sync palette',
+    `document.querySelector('[data-a="sync-user"]').focus(); __key('k', { ctrlKey: true }); return __until(() => document.querySelector('.cmd input') && __S.overlay?.kind === 'cmd').then(() => { __key('Escape'); return __until(() => !__S.overlay); }).then(() => { if (__S.screen !== 'settings') throw new Error('left settings'); document.activeElement?.blur(); __key('k', { ctrlKey: true }); return __until(() => __S.overlay?.kind === 'cmd'); }).then(() => { __key('Escape'); return __until(() => !__S.overlay && __S.screen === 'settings'); })`,
+  ],
+  [
     'notes sync line',
-    `const t = new Date().setHours(14, 2, 0, 0), at = new Date(t).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }).toLowerCase(); __syCb({ status: { ...__syS, state: 'idle', last: t }, first: { up: 2, down: 3, copies: 0 } }); return __until(() => __syLine()?.textContent === 'synced ' + at + '.' && __toast() === 'synced. 2 up. 3 down.').then(() => { if (__syLine().classList.contains('bad')) throw new Error('bad'); })`,
+    `const t = new Date().setHours(14, 2, 0, 0), at = new Date(t).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }).toLowerCase(); __syCb({ status: { ...__syS, state: 'idle', last: t }, first: { up: 2, down: 3, copies: 0 } }); return __until(() => __syLine()?.textContent === 'synced ' + at + '.' && __toast() === 'synced. 2 up. 3 down.').then(() => { if (__syLine().classList.contains('bad')) throw new Error('bad'); if (__syLine().hasAttribute('role')) throw new Error('a routine line spoken'); })`,
   ],
   [
     'notes sync stopped',
-    `const n = () => __toasted.filter((x) => x === 'wrong password. sync stopped.').length; __syCb({ status: { ...__syS, state: 'stopped', said: 'WRONG_PASSWORD' } }); return __until(() => __syLine()?.textContent === 'wrong password. sync stopped.' && __syLine().classList.contains('bad') && n() === 1).then(() => { __syCb({ status: { ...__syS } }); return new Promise((ok) => setTimeout(ok, 200)); }).then(() => { if (n() !== 1) throw new Error(n() + ' toasts'); })`,
+    `const n = () => __toasted.filter((x) => x === 'wrong password. sync stopped.').length; __syCb({ status: { ...__syS, state: 'stopped', said: 'WRONG_PASSWORD' } }); return __until(() => __syLine()?.textContent === 'wrong password. sync stopped.' && __syLine().classList.contains('bad') && __syLine().getAttribute('role') === 'status' && n() === 1).then(() => { __syCb({ status: { ...__syS } }); return new Promise((ok) => setTimeout(ok, 200)); }).then(() => { if (n() !== 1) throw new Error(n() + ' toasts'); })`,
   ],
   [
     'notes sync now',
@@ -6732,9 +6745,19 @@ const STEPS: Step[] = [
     'notes sync long names',
     `const long = 'a-very-long-folder-name-with-no-space-at-all-'.repeat(6); __syCb({ status: { ...__syS, state: 'waiting', said: 'NOTES_PARTIAL', unread: long, skipped: [long + '/x.md', 'a:b.md'] } }); return __until(() => __syLine()?.textContent === 'folder not readable: ' + long + '. sync waits.').then(() => { const col = document.querySelector('.settings').getBoundingClientRect(); for (const el of [__syLine(), document.querySelector('[data-a="sync-skipped"]')]) if (el.getBoundingClientRect().right > col.right + 1) throw new Error('runs out: ' + el.textContent.slice(0, 40)); if (document.querySelector('[data-a="sync-skipped"]').textContent !== 'not synced: ' + long + '/x.md, a:b.md. bad name, twin or over 5 MB.') throw new Error('skipped line'); })`,
   ],
+  // off keeps the server: remove shows, sync now does not; on again checks the kept server with the kept password
+  [
+    'notes sync off',
+    `__click('[data-sync="off"]'); return __until(() => JSON.stringify(__sy.at(-1)) === JSON.stringify(['syncOff', false]) && !document.querySelector('[data-a="sync-url"]')).then(() => { if (!document.querySelector('[data-a="sync-remove"]') || document.querySelector('[data-a="sync-now"]')) throw new Error('buttons while off'); const n = __sy.length; __click('[data-sync="off"]'); return new Promise((ok) => setTimeout(ok, 200)).then(() => { if (__sy.length !== n) throw new Error('off again called ' + JSON.stringify(__sy.at(-1))); __click('[data-sync="on"]'); return __until(() => JSON.stringify(__sy.at(-1)) === JSON.stringify(['syncSet', 'https://nas.example/notes/', 'me', '']) && !!document.querySelector('[data-a="sync-now"]')); }); })`,
+  ],
+  // removed is said only once main has removed it; focus goes to off, not to the page
+  [
+    'notes sync remove fails',
+    `const w = 'server and password removed. no note touched.'; window.__syOff = __notes.syncOff; __notes.syncOff = async () => { throw new Error('disk full'); }; __click('[data-a="sync-remove"]'); return __until(() => __toast() === 'sync fail: disk full').then(() => { __notes.syncOff = __syOff; if (__toasted.includes(w)) throw new Error('removed said'); if (document.activeElement !== document.querySelector('[data-sync="off"]')) throw new Error('focus on ' + document.activeElement?.outerHTML.slice(0, 60)); if (!document.querySelector('[data-a="sync-url"]')) throw new Error('form gone'); })`,
+  ],
   [
     'notes sync remove',
-    `__click('[data-a="sync-remove"]'); return __until(() => JSON.stringify(__sy.at(-1)) === JSON.stringify(['syncOff', true]) && !document.querySelector('[data-a="sync-url"]') && document.querySelector('[data-sync="off"]').getAttribute('aria-pressed') === 'true')`,
+    `document.querySelector('[data-a="sync-remove"]').focus(); __click('[data-a="sync-remove"]'); return __until(() => JSON.stringify(__sy.at(-1)) === JSON.stringify(['syncOff', true]) && !document.querySelector('[data-a="sync-url"]') && !document.querySelector('[data-a="sync-remove"]') && document.querySelector('[data-sync="off"]').getAttribute('aria-pressed') === 'true' && __toast() === 'server and password removed. no note touched.').then(() => { if (document.activeElement !== document.querySelector('[data-sync="off"]')) throw new Error('focus on ' + document.activeElement?.outerHTML.slice(0, 60)); })`,
   ],
   [
     'notes sync named',

@@ -1,0 +1,45 @@
+// The notes sync status in one line, as Settings shows it and a stop or pause is toasted (sync.ts syncLine).
+import assert from 'node:assert';
+import type { SyncStatus } from '../../web/api.ts';
+import { fakeModules } from '../desktop/fake-modules.ts';
+
+fakeModules({
+  './core.ts':
+    "export const S = {}, change = (f) => f(), toast = () => {}, fmtTime = (t) => new Date(t).toISOString().slice(11, 16) + ' PM';",
+  './notes.ts': 'export const N = {};',
+});
+const { syncLine } = await import('../../web/app/sync.ts');
+
+const base: SyncStatus = {
+  on: true,
+  url: 'https://nas.example/notes/',
+  user: 'me',
+  pass: true,
+  kept: 'keyring',
+  state: 'idle',
+  said: null,
+  last: null,
+  skipped: [],
+  trash: 0,
+  unread: null,
+};
+const line = (s: Partial<SyncStatus>) => syncLine({ ...base, ...s });
+
+assert.strictEqual(line({}), ''); // never synced, nothing said
+assert.strictEqual(line({ last: Date.UTC(2026, 0, 1, 14, 2) }), 'synced 14:02 pm.');
+assert.strictEqual(line({ state: 'syncing' }), 'syncing.');
+assert.strictEqual(
+  line({ state: 'paused', said: 'WOULD_TRASH', trash: 14 }),
+  'sync paused: would trash 14 notes. run Sync Notes to go on.',
+);
+assert.strictEqual(line({ state: 'stopped', said: 'WRONG_PASSWORD' }), 'wrong password. sync stopped.');
+assert.strictEqual(line({ state: 'stopped', said: 'NEED_PASSWORD' }), 'need password.');
+assert.strictEqual(line({ state: 'stopped' }), 'sync stopped.');
+assert.strictEqual(line({ state: 'waiting' }), 'sync fail. try again soon.');
+assert.strictEqual(
+  line({ state: 'waiting', said: 'NOTES_PARTIAL', unread: 'work' }),
+  'folder not readable: work. sync waits.',
+);
+assert.strictEqual(line({ state: 'waiting', said: 'NOTES_PARTIAL' }), 'notes folder not readable. sync waits.');
+// a word from main wins over the state's own line
+assert.strictEqual(line({ state: 'syncing', said: 'OFFLINE', last: 1 }), 'offline. try again soon.');

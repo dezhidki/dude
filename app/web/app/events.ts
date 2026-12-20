@@ -112,8 +112,8 @@ async function signIn(provider: Exclude<Provider, 'demo'>) {
     change(() => {
       S.account = acc;
       S.screen = 'list';
-      notesFor(false);
-      void readSync(); // main's notes again, after a demo (Leave Demo goes to the sign-in)
+      notesFor(false); // main's notes again, after a demo (Leave Demo goes to the sign-in)
+      void readSync();
       void load('inbox');
       void keptBack();
       stampRefs();
@@ -880,8 +880,8 @@ const HANDLERS = [
   settingsChord,
   menuKey,
   fieldTabKey,
-  settingsKey,
   paletteChord,
+  settingsKey,
   layerKey,
   noteChord,
   notesKey,

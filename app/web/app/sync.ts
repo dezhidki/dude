@@ -105,13 +105,17 @@ export async function readSync() {
   }
 }
 
-/** an answer from main kept; a failure toasted. loud: a stop or pause said even when it is not new */
-const then = (p: Promise<SyncStatus> | undefined, loud = false) =>
+/** an answer from main kept; a failure toasted. loud: a stop or pause said even when it is not new; done: toasted
+ * once main has answered */
+const then = (p: Promise<SyncStatus> | undefined, loud = false, done = '') =>
   void p?.then(
     (s) => {
       take(s);
       if (loud && syncBad(s)) {
         tell(syncLine(s));
+      }
+      if (done) {
+        toast(done);
       }
     },
     (e: unknown) => toast(`sync fail: ${errText(e)}`),
@@ -123,5 +127,6 @@ export const syncNow = () =>
   then(S.sync?.state === 'stopped' ? N.syncSet?.(S.sync.url, S.sync.user, '') : N.syncNow?.(), true);
 /** the server checked, kept and synced; pass '': the one kept (main sends it only to the kept server) */
 export const syncSet = (url: string, user: string, pass: string) => then(N.syncSet?.(url, user, pass));
-/** sync off; forget: the server and its password dropped too */
-export const syncOff = (forget: boolean) => then(N.syncOff?.(forget));
+/** sync off; forget: the server and its password dropped too, and said so once main has */
+export const syncOff = (forget: boolean) =>
+  then(N.syncOff?.(forget), false, forget ? 'server and password removed. no note touched.' : '');
