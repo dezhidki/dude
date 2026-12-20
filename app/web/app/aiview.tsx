@@ -16,18 +16,21 @@ let run: Run | null = null,
   ctx: Ctx | null = null,
   plan: Plan | null = null,
   prompt = '',
+  also: string[] = [],
   /** a new run, a revision or a close: an answer asked before it is dropped */
   token = 0;
 
 const ai = () => (S.overlay?.kind === 'ai' ? S.overlay : null);
 
-/** opens an ai: command's overlay; with ask (its field's placeholder), it asks the user first */
-export function startAi(c: { title: string; prompt: string; ask?: string }) {
+/** opens an ai: command's overlay; with ask (its field's placeholder), it asks the user first. also: commands offered
+ * though not where the window is now (send, after the plan's own reply step) */
+export function startAi(c: { title: string; prompt: string; ask?: string; also?: string[] }) {
   token++;
   ctx = buildContext(); // the window as it is now, before the overlay covers it
   run = null;
   plan = null;
   prompt = c.prompt;
+  also = c.also ?? [];
   S.overlay = {
     kind: 'ai',
     title: c.title,
@@ -47,7 +50,7 @@ export function startAi(c: { title: string; prompt: string; ask?: string }) {
 
 function begin(text: string) {
   const c = ctx as Ctx,
-    offs = offers(c.given);
+    offs = offers(c.given, also);
   run = {
     system: systemPrompt(offs, c.text),
     turns: [{ role: 'user', text }],

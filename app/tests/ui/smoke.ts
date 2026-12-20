@@ -6290,6 +6290,44 @@ const STEPS: [string, string, string?, number?][] = [
     undefined,
     0,
   ],
+  // the ready ai: commands: each shows only where it makes sense, and asks the provider with its own short prompt
+  [
+    'ai where',
+    `window.__aiRows = () => { __key('k', { ctrlKey: true }); return __until(() => document.querySelector('.cmd input')).then(() => { __type('.cmd input', 'ai:'); return __until(() => __S.overlay?.q === 'ai:'); }).then(() => { const t = [...document.querySelectorAll('.cmd li .t')].map((x) => x.textContent).filter((x) => x.startsWith('ai: ')).sort().join(); __key('Escape'); return t; }); }; return __until(() => __S.screen === 'list' && !__S.overlay && document.querySelector('.row'), 2000).then(() => __aiRows()).then((t) => { if (t !== 'ai: Ask') throw new Error('inbox: ' + t); [...document.querySelectorAll('.row')].find((r) => r.textContent.includes('Poster layout')).click(); return __until(() => __S.screen === 'thread' && !!document.querySelector('.msg'), 2000); }).then(() => __aiRows()).then((t) => { if (t !== 'ai: Ask,ai: Draft Reply,ai: Event From Mail,ai: Summarize,ai: Todo From Mail') throw new Error('thread: ' + t); return __run('reply', { text: 'teh plan' }); }).then(() => __until(() => document.querySelector('[data-c="text"]'))).then(() => __aiRows()).then((t) => { if (!t.includes('ai: Fix Typos')) throw new Error('writing: ' + t); })`,
+    undefined,
+    0,
+  ],
+  [
+    'ai fix typos',
+    `__ai.length = 0; __aiReplies.push(__aiPlan([['change-text', { text: 'the plan' }]])); return __cmd('ai: Fix Typos').then(() => __until(() => document.querySelectorAll('.ai li').length === 1)).then(() => { const s = document.querySelector('.ai li .s').textContent; if (!s.includes('teh → the')) throw new Error('step ' + s); if (!/typos/i.test(__ai[0].turns[0].text)) throw new Error('asked ' + __ai[0].turns[0].text); __key('Enter'); return __until(() => !document.querySelector('.ai') && __val('[data-c="text"]').startsWith('the plan')); })`,
+    undefined,
+    0,
+  ],
+  [
+    'ai event from mail',
+    `__ai.length = 0; __aiReplies.push({ read: ['a1'], answer: '', steps: [] }, __aiPlan([['create-event', { title: 'Poster', start: __day(2) + 'T10:00' }]])); return __cmd('ai: Event From Mail').then(() => __until(() => document.querySelectorAll('.ai li').length === 1)).then(() => { const t = __ai[1]?.turns.at(-1).text; if (!t?.includes('[a1]\\nno text in it.')) throw new Error('read ' + t); if (!/event/i.test(__ai[0].turns[0].text)) throw new Error('asked ' + __ai[0].turns[0].text); __key('Enter'); return __until(() => __toast() === 'event in calendar.', 2000); })`,
+    undefined,
+    0,
+  ],
+  [
+    'ai todo from mail',
+    `__ai.length = 0; __aiReplies.push(__aiPlan([['create-todo', { title: 'Ai print poster', day: __day(1), mail: 'c1' }]])); return __cmd('ai: Todo From Mail').then(() => __until(() => document.querySelectorAll('.ai li').length === 1)).then(() => { if (!/todo/i.test(__ai[0].turns[0].text)) throw new Error('asked ' + __ai[0].turns[0].text); __key('Enter'); return __until(() => (JSON.parse(localStorage.getItem('dude:todos') || '[]')).some((t) => t.title === 'Ai print poster'), 2000); }).then(() => { const t = JSON.parse(localStorage.getItem('dude:todos')).find((t) => t.title === 'Ai print poster'); if (t.day !== __day(1) || t.mails.length !== 1 || !t.mails[0].subject.includes('Poster layout')) throw new Error('todo ' + JSON.stringify(t).slice(0, 300)); })`,
+    undefined,
+    0,
+  ],
+  [
+    'ai summarize',
+    `__ai.length = 0; __aiReplies.push({ read: [], answer: 'they want the poster.', steps: [] }); return __cmd('ai: Summarize').then(() => __until(() => __aiText('ai-a') === 'they want the poster.')).then(() => { if (document.querySelector('.ai li')) throw new Error('a step'); if (!__ai[0].turns.at(-1).text.startsWith('Summarize')) throw new Error('asked ' + __ai[0].turns.at(-1).text); __key('Escape'); return __until(() => !document.querySelector('.ai')); })`,
+    undefined,
+    0,
+  ],
+  // no composer open: a reply step makes one, and send is offered for the step after it
+  [
+    'ai draft reply',
+    `return Promise.resolve(__run('discard-draft')).then(() => __until(() => !__S.composer)).then(() => { __ai.length = 0; __aiReplies.push(__aiPlan([['reply', { text: 'yes, tuesday works.' }], ['send', {}]])); return __cmd('ai: Draft Reply'); }).then(() => __until(() => document.activeElement?.matches('.ai input[placeholder="reply says what?"][aria-label="reply says what?"]'))).then(() => { __type('.ai input', 'yes, tuesday. send it'); __key('Enter'); return __until(() => document.querySelectorAll('.ai li').length === 2); }).then(() => { if (!__aiText('ai-foot').startsWith('Ctrl+Enter accepts') || document.querySelector('.ai li.marked .s')?.textContent !== 'send') throw new Error('foot ' + __aiText('ai-foot')); if (!__ai[0].turns[0].text.endsWith('yes, tuesday. send it')) throw new Error('asked ' + __ai[0].turns[0].text); __key('Escape'); return __until(() => !document.querySelector('.ai')); }).then(() => { if (__S.composer) throw new Error('composer opened'); __ai.length = 0; document.activeElement?.blur(); __key('Escape'); __key('1'); return __until(() => __S.screen === 'list' && __S.view === 'inbox' && !__S.loading && !!document.querySelector('.row'), 2000); })`,
+    undefined,
+    0,
+  ],
   [
     'ai ask answer',
     `__aiReplies.push({ read: [], answer: 'not much.', steps: [] }); return __cmd('ai: Ask').then(() => __until(() => document.activeElement?.matches('.ai input[placeholder="ask what?"]'))).then(() => { const d = document.querySelector('.ai'); if (d.getAttribute('role') !== 'dialog' || d.getAttribute('aria-label') !== 'ai: Ask' || __aiText('ai-foot') !== 'Enter asks · Esc closes') throw new Error('ask: ' + d.outerHTML); __type('.ai input', 'what is up?'); __key('Enter'); return __until(() => __aiText('ai-a') === 'not much.'); }).then(() => { const r = __ai[0]; if (!r.turns[0].text.endsWith('what is up?') || !r.system.includes('c1')) throw new Error('asked ' + JSON.stringify(r).slice(0, 300)); if (__aiText('ai-foot') !== 'Enter or Esc closes' || document.querySelector('.ai li')) throw new Error('foot ' + __aiText('ai-foot')); __key('Enter'); return __until(() => !document.querySelector('.ai')); })`,

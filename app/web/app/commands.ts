@@ -54,7 +54,8 @@ export const ORDER = `
   new-mail edit-event send rsvp-event-yes rsvp-event-maybe rsvp-event-no load-images always-load-images-sender
   always-load-images-domain save-attachment change-text save-event edit-todo mark-event-done todo-from-event
   save-todo ai-test open-notes create-note open-note rename-note move-note trash-note search-notes create-folder
-  pick-notes-folder show-all-people mail-from-sender mail-from-sender-domain ai-ask`
+  pick-notes-folder show-all-people mail-from-sender mail-from-sender-domain ai-ask ai-fix-typos ai-event-from-mail
+  ai-todo-from-mail ai-summarize ai-draft-reply`
   .trim()
   .split(/\s+/);
 // each command once: one left out would never show in the palette
@@ -228,12 +229,13 @@ export function runCommand(id: string, v: Values = {}): unknown {
 const refKind = (c: (typeof COMMANDS)[number]) =>
   ((c.inputs?.properties.target ?? c.inputs?.properties.mail) as { ref?: Kind } | undefined)?.ref;
 
-/** the commands offered: those that run here, make something new, or act on a kind of thing given out */
-export function offers(given: GivenIds): Offer[] {
+/** the commands offered: those that run here, make something new, act on a kind of thing given out, or that the ai:
+ * command adds (also) */
+export function offers(given: GivenIds, also: readonly string[] = []): Offer[] {
   const kinds = new Set([...given.values()].map((g) => g.kind));
   return COMMANDS.flatMap((c) => {
     const k = refKind(c);
-    return c.inputs && (!c.when || c.when() || c.creates || (k && kinds.has(k)))
+    return c.inputs && (!c.when || c.when() || c.creates || (k && kinds.has(k)) || also.includes(c.id))
       ? [{ id: c.id, t: c.t, inputs: c.inputs }]
       : [];
   });
