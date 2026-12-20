@@ -542,6 +542,50 @@ export interface NotesFolder {
   dirs: string[];
 }
 
+/** why notes sync stopped or waits. NOTES_PARTIAL: a folder in the notes folder not readable (SyncStatus.unread) */
+export type SyncSay =
+  | 'WRONG_PASSWORD'
+  | 'NEED_PASSWORD'
+  | 'NO_FOLDER'
+  | 'CERT'
+  | 'NEED_WRITE'
+  | 'NEED_MOVE'
+  | 'NEED_DELETE'
+  | 'HTTPS_ONLY'
+  | 'OFFLINE'
+  | 'NO_NOTES'
+  | 'NOTES_PARTIAL'
+  | 'WOULD_TRASH';
+
+/** notes sync with the server (desktop/notesync.ts). stopped: nothing runs until a connect; paused: a pass would trash
+ * many notes, only Sync Notes goes on */
+export interface SyncStatus {
+  on: boolean;
+  url: string;
+  user: string;
+  /** a password in use (the window never gets it) */
+  pass: boolean;
+  /** how the password is kept: as the sign-in is, or null: only until dude closes */
+  kept: Store | null;
+  state: 'off' | 'idle' | 'syncing' | 'waiting' | 'stopped' | 'paused';
+  said: SyncSay | null;
+  /** the last good pass's time */
+  last: number | null;
+  /** notes the last pass left alone (a bad name, a twin, over 5 MB) */
+  skipped: string[];
+  /** the notes a paused pass would trash, else 0 */
+  trash: number;
+  /** with NOTES_PARTIAL: the folder not readable, in the notes folder ('' the notes folder itself) */
+  unread: string | null;
+}
+
+/** a status push; first: the first good pass for this folder and server; copies: the notes a pass kept both texts of */
+export interface SyncEvent {
+  status: SyncStatus;
+  first?: { up: number; down: number; copies: number };
+  copies?: string[];
+}
+
 /** the notes folder, from main (desktop/notes.ts through preload.js) or the demo's store. Paths are inside the folder;
  * a failure's message is its word: a NoteFail, or the disk's code (ENOSPC) */
 export interface Notes {

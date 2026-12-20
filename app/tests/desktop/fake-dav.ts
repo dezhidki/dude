@@ -24,7 +24,9 @@ export interface FakeDav {
 
 const ROOT = '/notes/';
 
-export async function fakeDav(o: { rights?: string; pass?: string; prefix?: string } = {}): Promise<FakeDav> {
+export async function fakeDav(
+  o: { rights?: string; pass?: string; prefix?: string; port?: number } = {},
+): Promise<FakeDav> {
   const p = o.prefix ?? 'D:';
   const dirs = new Set<string>(); // folders made by MKCOL; the rest are implied by the files in them
   const isDir = (d: string) => d === '' || dirs.has(d) || [...f.files.keys()].some((k) => k.startsWith(`${d}/`));
@@ -207,7 +209,7 @@ export async function fakeDav(o: { rights?: string; pass?: string; prefix?: stri
     }
     end(405);
   });
-  await new Promise<void>((ok) => srv.listen(0, '127.0.0.1', ok));
+  await new Promise<void>((ok) => srv.listen(o.port ?? 0, '127.0.0.1', ok));
   const f: FakeDav = {
     url: `http://127.0.0.1:${(srv.address() as AddressInfo).port}${ROOT}`,
     files: new Map(),

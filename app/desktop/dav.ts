@@ -66,16 +66,17 @@ function at(cfg: DavCfg, path: string): string {
   return cfg.url + parts.map(encodeURIComponent).join('/');
 }
 
-// One request: status words thrown, the body read up to `cap` (past it the stream is cancelled). `keep` are the
-// non-2xx statuses the caller reads itself.
+// One request: status words thrown, each with the request's method, the body read up to `cap` (past it the stream is
+// cancelled). `keep` are the non-2xx statuses the caller reads itself.
 async function req(
   cfg: DavCfg,
   method: string,
   url: string,
   o: { headers?: Record<string, string>; body?: Buffer; cap?: number; keep?: number[] } = {},
 ) {
+  const no = (w: DavFail) => Object.assign(fail(w), { method });
   if (!plainOk(cfg.url)) {
-    throw fail('HTTPS_ONLY');
+    throw no('HTTPS_ONLY');
   }
   const cap = o.cap ?? 1 << 20;
   const parts: Uint8Array[] = [];
@@ -97,20 +98,20 @@ async function req(
       parts.push(c);
     }
   } catch (e) {
-    throw fail(failWord(e));
+    throw no(failWord(e));
   }
   if (n > cap) {
-    throw fail('TOO_BIG');
+    throw no('TOO_BIG');
   }
   const word = ({ 401: 'AUTH', 403: 'FORBIDDEN', 404: 'NOT_FOUND' } as Record<number, DavFail>)[r.status];
   if (word) {
-    throw fail(word);
+    throw no(word);
   }
   if (r.status >= 500) {
-    throw fail('SERVER');
+    throw no('SERVER');
   }
   if (r.status >= 300 && !o.keep?.includes(r.status)) {
-    throw fail('BAD_ANSWER');
+    throw no('BAD_ANSWER');
   }
   return { status: r.status, headers: r.headers, data: Buffer.concat(parts) };
 }

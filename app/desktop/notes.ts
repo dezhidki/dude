@@ -361,14 +361,15 @@ export const sha = (b: Buffer) => crypto.createHash('sha256').update(b).digest('
 export const folderNow = () => real();
 
 /** the notes (time in ms, size) and folders as sync sees them: the list's, without the trash. null: the folder not
- * there or not readable. NOTES_PARTIAL: a folder in it not readable, so its notes would look deleted */
+ * there or not readable. NOTES_PARTIAL (its folder: the one not readable, '' the notes folder itself): a folder in it
+ * not readable, so its notes would look deleted */
 export function syncList(): { notes: Map<string, { mtime: number; size: number }>; dirs: string[] } | null {
   const w = walk();
   if (!w) {
     return null;
   }
-  if (w.partial) {
-    throw new Error('NOTES_PARTIAL');
+  if (w.partial !== undefined) {
+    throw Object.assign(new Error('NOTES_PARTIAL'), { folder: w.partial });
   }
   const out = new Map<string, { mtime: number; size: number }>();
   for (const [rel, st] of w.notes) {
@@ -448,21 +449,21 @@ export function put(rel: string, data: Buffer, was: string | null, mtime: number
 const TMP = /^\.(?:[0-9a-f]{12}|.+\.md\.[0-9a-f]{8})\.tmp$/;
 
 /** the folder's notes (their stats) and folders, as they are: no dot-folder but the trash, no symlink, only `.md`.
- * null: the folder not there, or its own list not readable (no access, a flaky share). partial: a folder in it not
- * readable, left out. sweep: dude's temp files a crash left (a day old) go */
+ * null: the folder not there, or its own list not readable (no access, a flaky share). partial: the first folder in it
+ * not read whole ('' the folder itself), its notes left out. sweep: dude's temp files a crash left (a day old) go */
 function walk(sweep = false) {
   const notes = new Map<string, fs.Stats>(),
     dirs: string[] = [],
     dayAgo = Date.now() - 86400e3;
   let unread = false,
-    partial = false;
+    partial: string | undefined;
   const go = (abs: string, rel: string) => {
     let list: fs.Dirent[] = [];
     try {
       list = fs.readdirSync(abs, { withFileTypes: true });
     } catch {
       unread ||= !rel;
-      partial = true; // a folder in it it may not read: left out of the list; sync stops on it
+      partial ??= rel; // a folder in it it may not read: left out of the list; sync stops on it
     }
     for (const d of list) {
       const r = rel ? `${rel}/${d.name}` : d.name;
@@ -482,6 +483,8 @@ function walk(sweep = false) {
         const st = lstat(p);
         if (st) {
           notes.set(r, st);
+        } else {
+          partial ??= rel; // listed but no stat (read but no search right): not gone. A note gone since costs a pass
         }
       }
     }

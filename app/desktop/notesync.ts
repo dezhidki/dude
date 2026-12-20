@@ -1,9 +1,10 @@
 // Notes sync with a WebDAV server (copyparty), docs/superpowers/specs/2026-12-20-notes-sync-design.md: decide() and
-// pairMoves() are pure; pass() lists both sides, acts on each note and keeps the state file.
+// pairMoves() are pure; pass() lists both sides, acts on each note and keeps the state file; connect(), the timer and
+// the status run the passes, one at a time.
 import { randomBytes } from 'node:crypto';
 import fs from 'node:fs';
 import path, { posix } from 'node:path';
-import type { NotesDiff } from '../web/api.ts';
+import type { NotesDiff, Store, SyncEvent, SyncSay, SyncStatus } from '../web/api.ts';
 import type { DavCfg } from './dav.ts';
 import * as dav from './dav.ts';
 import { writeJson } from './files.ts';
@@ -17,7 +18,7 @@ export type State = { folder: string; url: string; device: string; notes: Record
 export type Act = 'none' | 'upload' | 'download' | 'compare' | 'trashRemote' | 'trashLocal' | 'forget';
 export type Move = { side: 'local' | 'remote'; from: string; to: string }; // side: where the move happened
 
-const changed = (was: Seen, now: Seen) => was.mtime !== now.mtime || was.size !== now.size;
+const changed = (was: Seen, is: Seen) => was.mtime !== is.mtime || was.size !== is.size;
 
 /** The spec's table: what was recorded at the last sync, and what each side looks like now. */
 export function decide(s: Synced | undefined, local: Seen | undefined, remote: Seen | undefined): Act {
@@ -84,12 +85,17 @@ export function setDataDir(dir: string) {
 }
 const stateFile = () => path.join(dataDir, 'notes-sync.json');
 
+const saved = (): Partial<State> => {
+  try {
+    return JSON.parse(fs.readFileSync(stateFile(), 'utf8'));
+  } catch {
+    return {};
+  }
+};
+
 /** the state for this folder and server; another pair starts fresh, keeping the device id (temp names stay put) */
 function load(folder: string, url: string): State {
-  let s: Partial<State> = {};
-  try {
-    s = JSON.parse(fs.readFileSync(stateFile(), 'utf8'));
-  } catch {}
+  const s = saved();
   const device = /^[0-9a-f]{8}$/.test(String(s.device)) ? (s.device as string) : randomBytes(4).toString('hex');
   if (s.folder !== folder || s.url !== url || !s.notes || typeof s.notes !== 'object') {
     return { folder, url, device, notes: {}, dirs: [] };
@@ -386,11 +392,11 @@ async function passInto(out: PassOut, cfg: DavCfg, trashOk: boolean): Promise<Pa
    * note's versions, kept under the old name (was) and the new (to: the local name, the same on both sides) */
   const recordMove = (m: Move, was: string, to: string, seen: { local: Seen; remote: Seen }) => {
     const k = nfc(to);
-    const [made, now] = m.side === 'local' ? [remote, seen.remote] : [local, seen.local];
+    const [made, there] = m.side === 'local' ? [remote, seen.remote] : [local, seen.local];
     state.notes[k] = { ...seen, hash: state.notes[m.from].hash };
     delete state.notes[m.from];
     made.delete(m.from);
-    made.set(k, { path: to, seen: now });
+    made.set(k, { path: to, seen: there });
     hist(() => notes.moved(was, to));
   };
   /** recorded notes missing from m whose copy in other is still the recorded one (was: its Seen in the record) */
@@ -546,8 +552,8 @@ async function passInto(out: PassOut, cfg: DavCfg, trashOk: boolean): Promise<Pa
           delete state.notes[k];
         }
       } else if (act === 'trashLocal' && l) {
-        const now = notes.bytesOf(l.path);
-        if (!now || notes.sha(now) !== state.notes[k].hash) {
+        const cur = notes.bytesOf(l.path);
+        if (!cur || notes.sha(cur) !== state.notes[k].hash) {
           continue; // gone or edited since the listing: the next pass forgets or uploads it
         }
         try {
@@ -579,4 +585,319 @@ async function passInto(out: PassOut, cfg: DavCfg, trashOk: boolean): Promise<Pa
   }
   writeJson(stateFile(), state);
   return out;
+}
+
+// ---------- running: connect, the timer, the status ----------
+
+/** notes-server.json in dude's data folder. The password is never in it: it lives in the sign-in vault */
+export type Server = { url: string; user: string; on: boolean };
+type Hooks = {
+  send: (e: SyncEvent) => void;
+  changed: (d: NotesDiff) => void;
+  savePass: (pass: string) => void; // '': drop it from the vault
+  kept: () => Store | null;
+  log: (line: string) => void;
+};
+type Fail = Error & { method?: string; diffs?: NotesDiff[]; count?: number; folder?: string; code?: string };
+
+const blank = (): SyncStatus => ({
+  on: false,
+  url: '',
+  user: '',
+  pass: false,
+  kept: null,
+  state: 'off',
+  said: null,
+  last: null,
+  skipped: [],
+  trash: 0,
+  unread: null,
+});
+let hooks: Hooks = { send() {}, changed() {}, savePass() {}, kept: () => null, log() {} };
+let st = blank();
+let passNow = '';
+let live: DavCfg | null = null; // the server passes run on; null: none run
+let gen = 0; // bumped by configure, connect and off: a pass started before them changes no status
+let running: Promise<void> | null = null;
+let again = false; // a trigger came: one more pass
+let trashNext = false; // that pass may trash many (Sync Notes while paused)
+let tick: ReturnType<typeof setInterval> | undefined;
+let later: ReturnType<typeof setTimeout> | undefined;
+
+const serverFile = () => path.join(dataDir, 'notes-server.json');
+function server(): Server | null {
+  try {
+    const s = JSON.parse(fs.readFileSync(serverFile(), 'utf8'));
+    return typeof s.url === 'string' && typeof s.user === 'string' && typeof s.on === 'boolean'
+      ? { url: s.url, user: s.user, on: s.on }
+      : null;
+  } catch {
+    return null;
+  }
+}
+
+export function setup(o: Hooks) {
+  hooks = o;
+}
+
+export const status = (): SyncStatus => ({ ...st, kept: hooks.kept(), pass: !!passNow });
+export const password = () => passNow;
+
+/** st changed by patch; sent when it changed, or with extra */
+function set(patch: Partial<SyncStatus>, extra?: Omit<SyncEvent, 'status'>) {
+  const was = JSON.stringify(st);
+  st = { ...st, ...patch };
+  if (extra || JSON.stringify(st) !== was) {
+    hooks.send({ status: status(), ...extra });
+  }
+}
+
+/** a failure's word, never a path: the log and the status show only this */
+const wordOf = (e: Fail) => (/^[A-Z_]+$/.test(e.message) ? e.message : (e.code ?? e.name));
+
+/** what a pass's or the check's failure says, and whether sync stops (a refused password is never sent again) */
+function verdict(e: Fail): { state: 'stopped' | 'waiting'; said: SyncSay | null } {
+  const w = wordOf(e);
+  const stop = (said: SyncSay) => ({ state: 'stopped' as const, said });
+  const wait = (said: SyncSay | null) => ({ state: 'waiting' as const, said });
+  if (w === 'FORBIDDEN') {
+    const need = ({ PUT: 'NEED_WRITE', MKCOL: 'NEED_WRITE', MOVE: 'NEED_MOVE', DELETE: 'NEED_DELETE' } as const)[
+      e.method as 'PUT'
+    ];
+    return need ? stop(need) : wait('NO_FOLDER');
+  }
+  const stops: Record<string, SyncSay> = { AUTH: 'WRONG_PASSWORD', CERT: 'CERT', HTTPS_ONLY: 'HTTPS_ONLY' };
+  const waits: Record<string, SyncSay> = {
+    OFFLINE: 'OFFLINE',
+    SERVER: 'OFFLINE',
+    NOT_FOUND: 'NO_FOLDER',
+    NO_NOTES: 'NO_NOTES',
+    NOTES_PARTIAL: 'NOTES_PARTIAL',
+  };
+  return stops[w] ? stop(stops[w]) : wait(waits[w] ?? null);
+}
+
+function stopTimers() {
+  clearInterval(tick);
+  clearTimeout(later);
+}
+function every() {
+  stopTimers();
+  tick = setInterval(() => void kick(), 60e3);
+  tick.unref();
+}
+function after(ms: number) {
+  clearTimeout(later);
+  later = setTimeout(() => void kick(), ms);
+  later.unref();
+}
+
+/** a pass now, or one more after the one running. Stopped runs none; paused only with trashOk */
+function kick(trashOk = false): Promise<void> {
+  if (live && st.state !== 'stopped' && (st.state !== 'paused' || trashOk)) {
+    again = true;
+    trashNext ||= trashOk;
+    running ??= loop();
+  }
+  return running ?? Promise.resolve();
+}
+
+async function loop() {
+  try {
+    while (again && live && st.state !== 'stopped' && (st.state !== 'paused' || trashNext)) {
+      const trashOk = trashNext;
+      again = trashNext = false;
+      try {
+        await one(live, trashOk);
+      } catch (e) {
+        hooks.log(`notes sync ${wordOf(e as Fail)}`); // a hook failed: the next trigger runs again
+      }
+    }
+  } finally {
+    again = trashNext = false;
+    running = null;
+  }
+}
+
+async function one(c: DavCfg, trashOk: boolean) {
+  const g = gen;
+  const folder = inUse.folderNow();
+  const s = saved();
+  const first = s.folder !== folder || s.url !== c.url;
+  set({ state: 'syncing' });
+  let out: PassOut | undefined;
+  let err: Fail | undefined;
+  try {
+    out = await pass(c, trashOk);
+  } catch (e) {
+    err = e as Fail;
+  }
+  // the local changes reach the window either way; a pass cut by a folder switch made them in the old folder
+  for (const d of out?.diffs ?? (err?.message === 'FOLDER_CHANGED' ? [] : (err?.diffs ?? []))) {
+    hooks.changed(d);
+  }
+  try {
+    history.prune();
+  } catch {} // a damaged history log: kept as it is, versions still kept
+  if (g !== gen) {
+    return; // off or a new connect since: their status stands
+  }
+  if (out) {
+    set(
+      { state: 'idle', said: null, last: Date.now(), skipped: out.skipped.map((x) => x.path), trash: 0, unread: null },
+      {
+        ...(first && { first: { up: out.up, down: out.down, copies: out.copies.length } }),
+        ...(out.copies.length > 0 && { copies: out.copies }),
+      },
+    );
+    return;
+  }
+  const f = err as Fail;
+  if (f.message === 'FOLDER_CHANGED') {
+    again = true; // fresh, on the folder now in use
+    return;
+  }
+  if (f.message === 'WOULD_TRASH') {
+    set({ state: 'paused', said: 'WOULD_TRASH', trash: f.count ?? 0, unread: null });
+    return;
+  }
+  const v = verdict(f);
+  if (v.state === 'stopped' || !v.said) {
+    hooks.log(`notes sync ${f.method ?? '-'} ${wordOf(f)}`); // the method and the word: no note, no server path
+  }
+  set({ ...v, trash: 0, unread: f.message === 'NOTES_PARTIAL' ? (f.folder ?? '') : null });
+}
+
+/** at start and after an unlock, with the vault's password ('' none): notes-server.json read, the first pass in 3 s */
+export function configure(pw: string) {
+  passNow = pw;
+  gen++;
+  live = null;
+  stopTimers();
+  const s = server();
+  st = { ...blank(), on: !!s?.on, url: s?.url ?? '', user: s?.user ?? '' };
+  if (s?.on) {
+    // the file is dude's own, but a hand edit must not send the password in the clear either
+    const no: SyncSay | null = !dav.plainOk(s.url) ? 'HTTPS_ONLY' : !pw ? 'NEED_PASSWORD' : null;
+    if (no) {
+      st = { ...st, state: 'stopped', said: no };
+    } else {
+      st = { ...st, state: 'idle' };
+      live = { url: s.url, user: s.user, pass: pw };
+      every();
+      after(3e3);
+    }
+  }
+  hooks.send({ status: status() });
+}
+
+/** the server checked before the first pass: the folder there, then each right sync needs (w, d, m). null: all good */
+async function check(c: DavCfg): Promise<SyncSay | null> {
+  try {
+    if (!(await dav.list(c, '', 0)).some((e) => e.dir)) {
+      return 'NO_FOLDER';
+    }
+  } catch (e) {
+    return verdict(e as Fail).said ?? 'NO_FOLDER'; // a 403 on PROPFIND: no such folder
+  }
+  const { device } = load('', '');
+  const probe = `.dude-${device}${'0'.repeat(16)}.tmp`;
+  const said = async (): Promise<SyncSay | null> => {
+    const t = Date.now();
+    await dav.putTemp(c, '', probe, Buffer.from('dude'), t);
+    // over a file only with d: without it copyparty keeps the first and saves this one as a stray copy
+    const second = Buffer.from('dude, again');
+    await dav.putTemp(c, '', probe, second, t);
+    if ((await dav.list(c, probe, 0))[0]?.size !== second.length) {
+      return 'NEED_DELETE';
+    }
+    const moved = `.dude-${device}${'f'.repeat(16)}.tmp`;
+    await dav.move(c, probe, moved, true);
+    await dav.dropTemp(c, moved);
+    return null;
+  };
+  try {
+    return await said();
+  } catch (e) {
+    const v = verdict(e as Fail).said ?? 'OFFLINE';
+    if (v === 'NEED_MOVE') {
+      await dav.dropTemp(c, probe).catch(() => {}); // d is there: no probe left behind
+    }
+    return v;
+  }
+}
+
+/** the server checked, then kept (on) and synced. pass '': the one in use. Any failure leaves sync stopped, saying it */
+export async function connect(url: string, user: string, given: string): Promise<SyncStatus> {
+  const u = url.endsWith('/') ? url : `${url}/`;
+  const pw = given || passNow;
+  gen++;
+  live = null;
+  stopTimers();
+  await running; // a pass on the old server ends first
+  const stop = (said: SyncSay) => {
+    set({ state: 'stopped', said, url: u, user, trash: 0, unread: null });
+    return status();
+  };
+  if (!pw) {
+    return stop('NEED_PASSWORD');
+  }
+  if (!dav.plainOk(u)) {
+    return stop('HTTPS_ONLY');
+  }
+  const c = { url: u, user, pass: pw };
+  const bad = await check(c);
+  if (bad) {
+    hooks.log(`notes sync connect ${bad}`);
+    return stop(bad);
+  }
+  writeJson(serverFile(), { url: u, user, on: true } satisfies Server);
+  if (pw !== passNow) {
+    hooks.savePass(pw);
+    passNow = pw;
+  }
+  live = c;
+  st = { ...blank(), on: true, url: u, user, state: 'idle' };
+  every();
+  void kick();
+  return status();
+}
+
+/** a pass now (Sync Notes). Paused by the trash guard: this one pass may trash */
+export async function now(): Promise<SyncStatus> {
+  await kick(st.state === 'paused');
+  return status();
+}
+
+/** 5 s after the last local edit */
+export function soon() {
+  if (live) {
+    after(5e3);
+  }
+}
+
+/** woken, or the network back */
+export function wake() {
+  void kick();
+}
+
+/** sync off: forget false keeps the server (on: false); true removes it and drops the password. No note is touched */
+export function off(forget: boolean): SyncStatus {
+  gen++;
+  live = null;
+  stopTimers();
+  const s = server();
+  if (forget) {
+    fs.rmSync(serverFile(), { force: true });
+    hooks.savePass('');
+    passNow = '';
+    st = blank();
+  } else {
+    if (s) {
+      writeJson(serverFile(), { ...s, on: false } satisfies Server);
+    }
+    st = { ...blank(), url: s?.url ?? st.url, user: s?.user ?? st.user };
+  }
+  hooks.send({ status: status() });
+  return status();
 }
