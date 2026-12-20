@@ -1,8 +1,10 @@
 // UI smoke test: the screens in a real (hidden) window, built with Solid's development checks, driven
 // through a short demo session. It fails on a screen that doesn't show up, an uncaught error, or any
 // console warning or error (Solid reports ignored store writes and other slips as warnings).
-// Run: npm run smoke (CI runs it under xvfb on Linux).
+// Run: npm run smoke (CI runs it under xvfb on Linux). The steps run in chapters, each in its own window, side by side
+// (CHAPTERS).
 import fs from 'node:fs';
+import os from 'node:os';
 import path from 'node:path';
 import { app, BrowserWindow } from 'electron';
 
@@ -136,7 +138,31 @@ const REAL_AGAIN = (stub: string) =>
   `__until(() => document.querySelector('.row')).then(() => { ${NOTES}.click(); return __until(() => __S.msgs.length && !__S.msgs.some((m) => m.from?.address === '${stub}')); }).then(() => { __key('Escape'); return __until(() => !!document.querySelector('.row')); })`;
 // [what, js run in the page, a selector that must then be there, ms to wait at most: until the selector shows if it
 // wasn't there before, else until the page is quiet (__quiet); js after sleep: sleeps the whole wait]
-const STEPS: [string, string, string?, number?][] = [
+type Step = [string, string, string?, number?];
+// a chapter's first step: the demo signed in, its inbox listed
+const START = (title: string): Step => [`${title} start`, `return ${DEMO_IN}`, '.row', 2000];
+// the chapters, each by its title and the name of its first step: each runs in a window of its own, side by
+// side, from that step up to the next chapter's. A chapter's first steps build what it needs (the demo, stubs, a
+// screen), so none leans on what another left behind
+const CHAPTERS: [string, string][] = [
+  ['editor', 'sign-in screen'],
+  ['esc', 'esc start'],
+  ['week', 'week start'],
+  ['board', 'board start'],
+  ['frame', 'frame start'],
+  ['commands', 'commands start'],
+  ['done', 'done start'],
+  ['drafts', 'drafts start'],
+  ['quit', 'quit start'],
+  ['copy', 'copy start'],
+  ['resume', 'resume start'],
+  ['people', 'people start'],
+  ['ai and notes', 'ai start'],
+  ['notes keys', 'notes view again'],
+];
+// the longest chapter takes about this long, in seconds
+const CHAPTER_S = 40;
+const STEPS: Step[] = [
   ['sign-in screen', '0', '[data-a="start"]'],
   ['go', `__click('[data-a="start"]')`, '[data-a="demo"]'],
   ['sign-in named', `__named()`],
@@ -303,6 +329,10 @@ const STEPS: [string, string, string?, number?][] = [
   ],
   ['editor snippet discard', `__key('D', { ctrlKey: true, shiftKey: true })`, undefined, 300],
   ['back to list', `__key('Escape')`, '.row', 300],
+  // ---------- chapter: esc
+  START('esc'),
+  // the second mail picked, as the editor chapter leaves it
+  ['esc next', `__key('j')`, '.row.sel'],
   // Esc in a field leaves it, the mail open, even an empty reply: the screen's keys work (0 shows the day beside, = moves
   // it), and a hint says Enter writes again, at the caret. Esc that closes a list in the field closes only that
   ['esc open', `__key('Enter')`, '.msg', 500],
@@ -1089,6 +1119,8 @@ const STEPS: [string, string, string?, number?][] = [
     '.row',
     400,
   ],
+  // ---------- chapter: week
+  START('week'),
   ['contact pane done', `__key('0')`, '.cal-pane', 400],
   ['week', `__key('2')`, '.wk', 400],
   ['tips week', `__tips()`],
@@ -1826,6 +1858,8 @@ const STEPS: [string, string, string?, number?][] = [
     300,
   ],
   ['mail again', `__key('1')`, '.row', 300],
+  // ---------- chapter: board
+  START('board'),
   // a mail that fails to open (a dropped connection) tries again by itself while it's open
   [
     'open fails',
@@ -2098,7 +2132,7 @@ const STEPS: [string, string, string?, number?][] = [
   ],
   [
     'done event time contrast',
-    `const r = __contrast(document.querySelector('.tb-ev.done:not(.local, .pending, .inv) .tm')); window.__tick?.click(); __press('theme-carbon'); if (r < 4.5) throw new Error('time ' + r.toFixed(2) + ':1')`,
+    `return __settled().then(() => { const r = __contrast(document.querySelector('.tb-ev.done:not(.local, .pending, .inv) .tm')); window.__tick?.click(); __press('theme-carbon'); if (r < 4.5) throw new Error('time ' + r.toFixed(2) + ':1'); })`,
   ],
   ['todo mail from drafts', `__click('.tb-card:not([data-todo-id="stale"]) .ml')`, '.msg', 600],
   ['todo mail back', `__key('Escape')`, '.tb', 300],
@@ -2313,6 +2347,8 @@ const STEPS: [string, string, string?, number?][] = [
   ['board 1781', 'resize:1781', '.tb-col', 400],
   ['board 1781 whole', '__boardFits(false)'],
   ['board 1782 back', 'resize:1400', '.tb-col', 400],
+  // ---------- chapter: frame
+  START('frame'),
   // a mail can't reach local files: no file: image, no link that moves its frame to a file
   ['frame list', `__key('1'); __key('g'); __key('o')`, '.row', 400],
   [
@@ -2642,6 +2678,33 @@ const STEPS: [string, string, string?, number?][] = [
   [
     'forward sent body',
     `const r = [...document.querySelectorAll('.row')].find((x) => x.textContent.includes('Fwd: Photos')); if (!r) throw new Error('forward not in Sent'); if (!r.textContent.includes('only this part.')) throw new Error('edit not sent: ' + r.textContent.slice(0, 80))`,
+  ],
+  // ---------- chapter: commands
+  START('commands'),
+  // what the chapters before leave for these steps: the invitation in a new folder Keepers, a reply sent in Re: Poster
+  // layout (two mails in it, for 'cmd reply again'), Lunch with Jun renamed Lunch with Jun. (for 'cmd board lunch')
+  [
+    'commands pick',
+    `__key('j'); while (document.querySelector('.row.sel .cnt')) __key('j'); if (!document.querySelector('.row.sel').textContent.includes('Invitation: Research seminar')) throw new Error('picked ' + document.querySelector('.row.sel').textContent.slice(0, 60))`,
+    '.row.sel',
+  ],
+  [
+    'commands keepers made',
+    `__key('v'); __type('.cmd input', 'Keepers'); return __until(() => document.querySelector('.cmd li')?.textContent.includes('New Folder: Keepers')).then(() => __key('Enter'))`,
+    undefined,
+    300,
+  ],
+  [
+    'commands poster reply',
+    `[...document.querySelectorAll('.row')].find((r) => r.textContent.includes('Re: Poster layout')).click(); return __until(() => !!document.querySelector('.msg')).then(() => { __key('r'); return __until(() => !!document.querySelector('[data-c="text"]')); }).then(() => { __type('[data-c="text"]', 'Thursday works.'); ${SEND_NOW}; }).then(() => { document.activeElement?.blur(); __key('Escape'); })`,
+    '.row',
+    300,
+  ],
+  [
+    'commands lunch renamed',
+    `__key('2'); return __until(() => [...document.querySelectorAll('.cal-ev')].some((c) => c.textContent.includes('Lunch with Jun'))).then(() => { [...document.querySelectorAll('.cal-ev')].find((c) => c.textContent.includes('Lunch with Jun')).click(); return __until(() => __val('[data-e="notes"]') === 'Bring the receipts.'); }).then(() => { __type('[data-e="title"]', 'Lunch with Jun.'); __key('Enter', { ctrlKey: true }); return __until(() => [...document.querySelectorAll('.cal-ev')].some((c) => c.textContent.includes('Lunch with Jun.'))); }).then(() => __key('1'))`,
+    '.row',
+    400,
   ],
   // every command has a stable id; inputs are well formed and each says what it is, unlike its others (item 7); a
   // command that creates takes inputs and no target. Edit Series' repeat keeps the rule when left out
@@ -3287,6 +3350,10 @@ const STEPS: [string, string, string?, number?][] = [
     `const shown = performance.now() - __t0, ed = __ed(document.querySelector('[data-c="quote"]')); if (ed.text().length < 131072) throw new Error('quote holds ' + ed.text().length); const t = performance.now(); ed.view.dispatch({ changes: { from: ed.text().length, insert: '.' }, userEvent: 'input.type' }); const key = performance.now() - t; if (shown + key > 1000) throw new Error('quote box after ' + Math.round(shown) + ' ms, a key ' + Math.round(key) + ' ms'); let last = performance.now(), worst = 0; const iv = setInterval(() => { worst = Math.max(worst, performance.now() - last); last = performance.now(); }, 20); return new Promise((r) => setTimeout(r, 1000)).then(() => { clearInterval(iv); if (worst > 500) throw new Error('window froze ' + Math.round(worst) + ' ms after'); })`,
   ],
   ['huge forward discard', `__demo.thread = __thrH; __click('[data-a="discard"]')`, '.msg', 300],
+  // ---------- chapter: done
+  START('done'),
+  // a todo on the board with an inbox mail, for 'done view board mail'
+  ['done todo', `return __run('create-todo', { title: 'Board todo', mail: __S.threads[0].id })`, undefined, 0],
   // in Done: Mute keeps a mail done, a plan step's Mark Done does nothing, and E puts it back in the inbox
   ['done view', `document.activeElement?.blur(); __key('Escape'); __key('g'); __key('e')`, '.row', 400],
   ['done view mute', `window.__n = document.querySelectorAll('.row').length; return __cmd('Mute')`, undefined, 400],
@@ -3339,6 +3406,8 @@ const STEPS: [string, string, string?, number?][] = [
     'done view moved e',
     `const m = JSON.parse(localStorage.getItem('dude:todos')).find((t) => t.id === 'moved')?.mails[0]; if (__S.open?.folder !== 'Archive' || m?.id !== 'Archive:77') return Promise.reject(new Error('opened as ' + __S.screen + ' ' + __S.open?.id + ', the todo names ' + m?.id)); window.__acts = []; window.__act1 = __B.act; __B.act = (t, a) => (__acts.push(t.folder + ':' + t.uids + ' ' + a), Promise.resolve({ ...t, folder: 'INBOX', uids: [6], id: 'INBOX:6' })); __key('e'); return __until(() => __acts.length).then(() => { __B.act = __act1; __B.thread = __thr2; if (__acts.join() !== 'Archive:77 undone') throw new Error('acted: ' + __acts); })`,
   ],
+  // ---------- chapter: drafts
+  START('drafts'),
   // what the event form asks of the backend, exactly: a new event, then its time, its guests, its room changed
   [
     'ev calls week',
@@ -3980,6 +4049,11 @@ const STEPS: [string, string, string?, number?][] = [
     undefined,
     0,
   ],
+  // ---------- chapter: quit
+  START('quit'),
+  // Drafts in the page, and a todo for 'full undo' to delete
+  ['quit drafts', DRAFTS, undefined, 0],
+  ['quit todo', `return __run('create-todo', { title: 'Quit todo' })`, undefined, 0],
   // quit while two sends wait out their undo: neither goes. At the next start the one never saved comes back for C, with
   // word of why; the one whose copy left Drafts meanwhile (sent from the phone) doesn't, then or after another restart.
   // Its save's answer is in before it's sent: a few microtasks after the copy lands
@@ -4517,6 +4591,8 @@ const STEPS: [string, string, string?, number?][] = [
     '.row',
     0,
   ],
+  // ---------- chapter: copy
+  START('copy'),
   // a copy dude saved in Drafts with a file (before a restart, say) opens with it, shown as any file is.
   // No save goes over the copy while the file is still coming; the save after it, and the send, carry it
   [
@@ -4672,6 +4748,10 @@ const STEPS: [string, string, string?, number?][] = [
     '.row',
     0,
   ],
+  // ---------- chapter: resume
+  START('resume'),
+  // Drafts in the page
+  ['resume drafts', DRAFTS, undefined, 0],
   // a reply resumed from Drafts has its quote back in the quote box, folded, so it goes out wrapped for mail apps to
   // fold: split at dude's own head line only
   [
@@ -4867,6 +4947,8 @@ const STEPS: [string, string, string?, number?][] = [
     'z order back',
     `document.activeElement?.blur(); __key('z'); const back = __S.composer?.text; return __until(() => __S.composer || __acted === 2, 2000).then(() => { __B.act = __act0; if (!back?.startsWith('Plan O.')) throw new Error('Z undid the Done, not the throw-away: ' + back); document.querySelector('[data-c="text"]').focus(); ${AWAY_0}; document.activeElement?.blur(); __key('z'); return __until(() => __S.threads.some((t) => t.id === __doneId), 2000).catch(() => { throw new Error('the second Z left the Done'); }); })`,
   ],
+  // ---------- chapter: people
+  START('people'),
   // how the sign-in is kept (Linux, no keyring): settings says what each way keeps it safe from, and changes it
   [
     'keys settings',
@@ -5185,7 +5267,7 @@ const STEPS: [string, string, string?, number?][] = [
   // folds to 2 lines
   [
     'pad braille',
-    `window.__pad = (tag, name, to) => { window.__th = __B.thread; __B.thread = async (t, o) => (await __th.call(__B, t, o)).map((m) => ({ ...m, messageId: m.messageId + tag, from: { name, address: 'evil@attacker.example' }, to: to || m.to })); const at = (i) => (i < __S.threads.length ? __th.call(__B, __S.threads[i], { peek: true }).then(() => i, () => at(i + 1)) : Promise.reject(new Error('no thread opens'))); return at(0).then((i) => { document.querySelector('.row[data-i="' + i + '"]').click(); return __until(() => __S.msgs.some((m) => m.messageId?.endsWith(tag)) && !!document.querySelector('.msg.open .people .addr'), 3000); }).then(() => { const f = document.querySelector('.msg.open .people .inv-row'), r = f.getBoundingClientRect(), a = f.querySelector('.addr'), ar = a.getBoundingClientRect(), h = document.querySelector('.msg.open .msg-h'), dt = h.querySelector('.dt').getBoundingClientRect(), hr = h.getBoundingClientRect(); if (a.textContent !== 'evil@attacker.example' || a.getClientRects().length !== 1 || ar.top - r.top > 20 || ar.bottom > r.bottom || ar.left < r.left || ar.right > r.right || ar.bottom > innerHeight) throw new Error('address at ' + Math.round(ar.top - r.top) + ' px in a ' + Math.round(r.height) + ' px row'); if (f.querySelector('.who').title !== name + ' <evil@attacker.example>') throw new Error('no whole name on hover'); if (hr.height > 26 || dt.right > hr.right || h.querySelector('.nm').getClientRects().length !== 1) throw new Error('header line ' + Math.round(hr.height) + ' px'); const tall = [...document.querySelectorAll('.msg.open .people .inv-a')].filter((x) => x.getBoundingClientRect().height > 41); if (tall.length) throw new Error('row ' + Math.round(tall[0].getBoundingClientRect().height) + ' px'); }).finally(() => { __B.thread = __th; }); }; return __pad('-braille', 'service@paypal.com' + '\\u2800'.repeat(4000))`,
+    `window.__pad = (tag, name, to) => { window.__th = __B.thread; __B.thread = async (t, o) => (await __th.call(__B, t, o)).map((m) => ({ ...m, messageId: m.messageId + tag, from: { name, address: 'evil@attacker.example' }, to: to || m.to })); const at = (i) => (i < __S.threads.length ? __th.call(__B, __S.threads[i], { peek: true }).then(() => i, () => at(i + 1)) : Promise.reject(new Error('no thread opens'))); return at(0).then((i) => { document.querySelector('.row[data-i="' + i + '"]').click(); return __until(() => __S.msgs.some((m) => m.messageId?.endsWith(tag)) && !!document.querySelector('.msg.open .people .addr'), 3000); }).then(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)))).then(() => { const f = document.querySelector('.msg.open .people .inv-row'), r = f.getBoundingClientRect(), a = f.querySelector('.addr'), ar = a.getBoundingClientRect(), h = document.querySelector('.msg.open .msg-h'), dt = h.querySelector('.dt').getBoundingClientRect(), hr = h.getBoundingClientRect(); if (a.textContent !== 'evil@attacker.example' || a.getClientRects().length !== 1 || ar.top - r.top > 20 || ar.bottom > r.bottom || ar.left < r.left || ar.right > r.right || ar.bottom > innerHeight) throw new Error('address at ' + Math.round(ar.top - r.top) + ' px in a ' + Math.round(r.height) + ' px row, ' + a.getClientRects().length + ' boxes, ' + Math.round(ar.left - r.left) + ' px from its left, ' + Math.round(r.right - ar.right) + ' from its right, ' + Math.round(r.bottom - ar.bottom) + ' from its bottom, ' + Math.round(innerHeight - ar.bottom) + ' from the window bottom'); if (f.querySelector('.who').title !== name + ' <evil@attacker.example>') throw new Error('no whole name on hover'); if (hr.height > 26 || dt.right > hr.right || h.querySelector('.nm').getClientRects().length !== 1) throw new Error('header line ' + Math.round(hr.height) + ' px'); const tall = [...document.querySelectorAll('.msg.open .people .inv-a')].filter((x) => x.getBoundingClientRect().height > 41); if (tall.length) throw new Error('row ' + Math.round(tall[0].getBoundingClientRect().height) + ' px'); }).finally(() => { __B.thread = __th; }); }; return __pad('-braille', 'service@paypal.com' + '\\u2800'.repeat(4000))`,
   ],
   ['pad braille back', `document.activeElement?.blur(); __key('Escape')`, '.row', 300],
   ['pad hangul', `resize:600; return __pad('-hangul', 'service@paypal.com' + '\\u3164'.repeat(4000))`],
@@ -5340,7 +5422,7 @@ const STEPS: [string, string, string?, number?][] = [
   // coloured, not as its text
   [
     'quote miss',
-    `const P = Worker.prototype.postMessage, D = __demo, wait = (ms) => new Promise((r) => setTimeout(r, ms)); let missed = 0; const html = []; Worker.prototype.postMessage = function (m) { if ((m?.ask?.html?.length || 0) > 5000 && !missed++) return; return P.call(this, m); }; D.saveDraft = async (m) => (html.push(m.html), { uid: null }); __type('[data-c="quote"]', 'On x wrote:\\n> ' + 'Plain words here. '.repeat(400)); __type('[data-c="text"]', 'a'); return wait(2500).then(() => { __type('[data-c="text"]', 'ab'); return wait(2500); }).then(() => { const h = html.at(-1) || ''; if (!missed || html.length < 2 || !h.includes('gmail_quote') || h.includes('white-space:pre-wrap')) throw new Error(missed + ' missed, ' + html.length + ' saves, last ' + JSON.stringify(h.slice(-200))); }).finally(() => { Worker.prototype.postMessage = P; delete D.saveDraft; })`,
+    `const P = Worker.prototype.postMessage, D = __demo, wait = (ms) => new Promise((r) => setTimeout(r, ms)); let missed = 0; const html = []; Worker.prototype.postMessage = function (m) { if ((m?.ask?.html?.length || 0) > 5000 && !missed++) return; return P.call(this, m); }; D.saveDraft = async (m) => (html.push(m.html), { uid: null }); __type('[data-c="quote"]', 'On x wrote:\\n> ' + 'Plain words here. '.repeat(400)); __type('[data-c="text"]', 'a'); return wait(2500).then(() => { __type('[data-c="text"]', 'ab'); return __until(() => html.length >= 2, 5000).catch(() => {}); }).then(() => { const h = html.at(-1) || ''; if (!missed || html.length < 2 || !h.includes('gmail_quote') || h.includes('white-space:pre-wrap')) throw new Error(missed + ' missed, ' + html.length + ' saves, last ' + JSON.stringify(h.slice(-200))); }).finally(() => { Worker.prototype.postMessage = P; delete D.saveDraft; })`,
   ],
   // the quote box's own looks give up first (a send right away would wait behind them, the text's too)
   [
@@ -5357,6 +5439,8 @@ const STEPS: [string, string, string?, number?][] = [
     'slow quote send',
     `__type('[data-c="text"]', 'see **this**'); const set = localStorage.getItem('dude:settings'); localStorage.setItem('dude:settings', JSON.stringify({ ...JSON.parse(set), undoSeconds: 0 })); const was = window.__lastSent; __run('send'); localStorage.setItem('dude:settings', set); return __until(() => window.__lastSent !== was, 3000).then(() => { const h = window.__lastSent.html; if (!h.includes('<b>this</b>') || !h.includes('<div class="gmail_quote"><div style="white-space:pre-wrap">On x wrote:')) throw new Error('html ' + JSON.stringify(h.slice(0, 300))); })`,
   ],
+  // ---------- chapter: ai and notes
+  START('ai'),
   // SEC-05: where the system blocks Chromium's sandbox (an AppImage on Ubuntu 23.10 and later), dude says so once, and
   // settings says so while it lasts. Last: the line stays in settings after
   [
@@ -5583,6 +5667,7 @@ const STEPS: [string, string, string?, number?][] = [
     undefined,
     0,
   ],
+  // ---------- chapter: notes keys
   // ---------- notes keys (noteacts.ts): a fresh demo folder (the reload dropped the one above) ----------
   [
     'notes view again',
@@ -6480,6 +6565,8 @@ window.__contrast = (el) => {
   const [hi, lo] = [lum(t), lum(g)].sort((a, b) => b - a);
   return (hi + 0.05) / (lo + 0.05);
 };
+// the finite animations running now, ended: a card still fading in measures fainter than it is
+window.__settled = () => Promise.all(document.getAnimations().filter((a) => a.effect?.getComputedTiming().endTime !== Infinity).map((a) => a.finished.catch(() => {})));
 window.__toast = () => [...document.querySelectorAll('#toast > div')].at(-1)?.textContent ?? '';
 // a step's wait: resolves with f()'s first true value, checked every 20 ms (a throw counts as not yet); fails after ms,
 // 1 s so a failing step says so soon. A wait on a timer of its own (an undo, a slow stub) gives its own ms
@@ -6549,7 +6636,6 @@ window.__evId = (title) => [...__S.cal.days.values()].flatMap((d) => d.list || [
 // a kept todo by its id
 window.__todo = (id) => JSON.parse(localStorage.getItem('dude:todos')).find((t) => t.id === id);`;
 
-const problems: string[] = [];
 // what a mail's frame refuses by design ('frame …' and 'images …' steps): the browser logs each refusal as an error
 const REFUSED = /^(?:Loading the image|Framing) '(?:file:|https?:\/\/weeklybyte\.example\/)/;
 
@@ -6559,44 +6645,49 @@ if (!bundle.some((f) => fs.readFileSync(path.join(dist, 'assets', f), 'utf8').in
   console.error(`smoke: ${dist} is not a development build (node build.mjs <dir> --dev)`);
   process.exit(1);
 }
-let step = 'load';
-// per step: its js and wait times, how it waited ('poll', 'quiet', 'ceiling', 'sleep') and what last kept it busy
+const problems: string[] = [];
+// per step: its chapter, its js and wait times, how it waited ('poll', 'quiet', 'ceiling', 'sleep') and what last kept
+// it busy
 const times: Record<string, unknown>[] = [];
-// the whole run takes about 268 s (1475 steps: 167 s is the steps' own js, 120 s of it in 52 steps that wait on the app's
-// own timers, as undo waits, save retries and moves), and this is 1.25 times that, so a CI runner a little slower than
-// the dev machine still passes. A retried open alone waits 5 s. The old sleeps (SMOKE_SLEEP), and the audit that waits
-// them out (SMOKE_AUDIT), take about 366 s: 1.25 times that
-// A leak (an answer that never comes, a picture that never loads) holds every later wait to its ceiling, so the run
-// drifts past this at a step that isn't the cause: the count of waits that ran to their ceiling and what kept them busy
-// tell it
-setTimeout(
-  () => {
-    const capped = times.filter((t) => t.mode === 'ceiling');
+// A chapter that doesn't end in this long is stuck: the longest takes about CHAPTER_S s, and this is 1.5 times that, so
+// a CI runner a little slower than the dev machine, or one that runs fewer windows at once, still passes. A retried
+// open alone waits 5 s. The old sleeps (SMOKE_SLEEP), and the audit that waits them out (SMOKE_AUDIT), take 1.4 times
+// as long. A leak (an answer that never comes, a picture that never loads) holds every later wait to its ceiling, so
+// the chapter drifts past this at a step that isn't the cause: the count of waits that ran to their ceiling and what
+// kept them busy tell it
+const STUCK = (process.env.SMOKE_SLEEP || process.env.SMOKE_AUDIT ? 1.4 : 1) * 1.5 * CHAPTER_S * 1e3;
+
+process.env.ELECTRON_DISABLE_SECURITY_WARNINGS = 'true'; // about running unpackaged, not about the app
+
+const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
+// SMOKE_SLEEP and SMOKE_AUDIT: any value turns them on, 0 too
+const QUIET = !process.env.SMOKE_SLEEP,
+  AUDIT = !!process.env.SMOKE_AUDIT;
+
+// one chapter's steps, in a window of its own
+async function chapter(title: string, steps: Step[]) {
+  let step = 'load';
+  const said = (what: string) => problems.push(`${title} › ${what}`);
+  const stuck = setTimeout(() => {
+    const capped = times.filter((t) => t.chapter === title && t.mode === 'ceiling');
     console.error(
-      `smoke: stuck at "${step}" (${capped.length} of ${times.length} waits ran to their ceiling, the last busy with: ${capped
+      `smoke: ${title} stuck at "${step}" (${capped.length} of its waits ran to their ceiling, the last busy with: ${capped
         .slice(-5)
         .map((t) => t.busy)
         .join(', ')})`,
     );
     app.exit(1);
-  },
-  process.env.SMOKE_SLEEP || process.env.SMOKE_AUDIT ? 458e3 : 335e3,
-);
-
-process.env.ELECTRON_DISABLE_SECURITY_WARNINGS = 'true'; // about running unpackaged, not about the app
-
-// not awaited at the top: Electron holds back "ready" until the main script's top-level awaits are done
-async function run() {
-  // a partition without "persist:" lives in memory: nothing is kept from the last run
+  }, STUCK);
+  // a partition without "persist:" lives in memory: nothing is kept from the last run, nor shared with another chapter
   const w = new BrowserWindow({
     show: false,
     width: 1400,
     height: 900,
-    webPreferences: { offscreen: true, partition: `smoke-${Date.now()}` },
+    webPreferences: { offscreen: true, partition: `smoke-${Date.now()}-${title}` },
   });
   w.webContents.on('console-message', (e) => {
     if ((e.level === 'warning' || e.level === 'error') && !REFUSED.test(e.message)) {
-      problems.push(`${step}: console ${e.level}: ${e.message.slice(0, 400)}`);
+      said(`${step}: console ${e.level}: ${e.message.slice(0, 400)}`);
     }
   });
   // the demo's one remote image (an https URL the demo makes up) comes from here, not the network
@@ -6607,21 +6698,24 @@ async function run() {
         headers: { 'content-type': 'image/svg+xml' },
       }),
   );
-  w.webContents.on('render-process-gone', (_, d) => problems.push(`${step}: page gone (${d.reason})`));
+  w.webContents.on('render-process-gone', (_, d) => said(`${step}: page gone (${d.reason})`));
   await w.loadFile(path.join(dist, 'index.html'));
   await w.webContents.executeJavaScript(`${HELPERS}; 0`); // 0: a value that can come back
-  const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
-  // SMOKE_SLEEP and SMOKE_AUDIT: any value turns them on, 0 too
-  const QUIET = !process.env.SMOKE_SLEEP,
-    AUDIT = !!process.env.SMOKE_AUDIT;
-  for (const [name, line, expect, wait = 250] of STEPS) {
+  for (const s of steps) {
+    const [name, line, expect, wait = 250] = s;
     step = name;
     // sleep:<js> sleeps its whole wait: what the js starts is not a thing quiet sees (see HELPERS)
     const sleepy = line.startsWith('sleep:'),
       js = sleepy ? line.slice(6) : line;
     const t0 = Date.now();
     if (js.startsWith('resize:')) {
-      w.setContentSize(Number.parseInt(js.slice(7), 10), 900); // a window of this width, for the steps after
+      // a window of this width, for the steps after, before the step's js runs: the page gets the new size a moment
+      // later, later still on a busy machine, and a step that polls for a selector already there wouldn't wait for it
+      const width = Number.parseInt(js.slice(7), 10);
+      w.setContentSize(width, 900);
+      while (await w.webContents.executeJavaScript(`innerWidth !== ${width}`)) {
+        await sleep(10);
+      }
     }
     const there = () => w.webContents.executeJavaScript(`!!document.querySelector(${JSON.stringify(expect)})`);
     // a selector the step brings up ends the wait when it shows; one already on screen proves nothing
@@ -6649,7 +6743,7 @@ async function run() {
         await w.webContents.executeJavaScript(`${HELPERS}; 0`); // a new page: the helpers again
       }
     } catch (e) {
-      problems.push(`${name}: ${(e as Error).message}`);
+      said(`${name}: ${(e as Error).message}`);
     }
     const t1 = Date.now();
     const end = Date.now() + wait;
@@ -6668,9 +6762,10 @@ async function run() {
       await sleep(wait);
     }
     if (expect && !(await there())) {
-      problems.push(`${name}: no ${expect} on screen`);
+      said(`${name}: no ${expect} on screen`);
     }
     times.push({
+      chapter: title,
       name,
       exec: t1 - t0,
       wait: Date.now() - t1,
@@ -6679,16 +6774,37 @@ async function run() {
       late,
       expect: !!expect,
       ms: wait,
-      explicit: STEPS[times.length][3] !== undefined,
+      explicit: s[3] !== undefined,
     });
   }
+  clearTimeout(stuck);
+  w.destroy();
+}
+
+// not awaited at the top: Electron holds back "ready" until the main script's top-level awaits are done
+async function run() {
+  const starts = CHAPTERS.map(([, first]) => STEPS.findIndex((s) => s[0] === first));
+  const bad = CHAPTERS.filter(([, first], i) => starts[i] < 0 || STEPS.filter((s) => s[0] === first).length > 1);
+  if (starts[0] !== 0 || bad.length || starts.some((s, i) => i > 0 && s <= starts[i - 1])) {
+    throw new Error(`chapters must start at step 0, in order, each at a step name used once: ${bad.map((c) => c[1])}`);
+  }
+  const queue = CHAPTERS.map(([title], i) => [title, STEPS.slice(starts[i], starts[i + 1])] as const);
+  // as many windows at once as the machine has cores
+  const lanes = Math.min(queue.length, os.availableParallelism());
+  await Promise.all(
+    Array.from({ length: lanes }, async () => {
+      for (let c = queue.shift(); c; c = queue.shift()) {
+        await chapter(...c);
+      }
+    }),
+  );
   if (process.env.SMOKE_TIMES) {
     fs.writeFileSync(process.env.SMOKE_TIMES, JSON.stringify(times));
   }
   console.log(
     problems.length
       ? `smoke: ${problems.length} problem(s)\n${problems.join('\n')}`
-      : `smoke ok (${STEPS.length} steps)`,
+      : `smoke ok (${STEPS.length} steps in ${CHAPTERS.length} chapters)`,
   );
   app.exit(problems.length ? 1 : 0);
 }
