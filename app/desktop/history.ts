@@ -1,6 +1,6 @@
 // Note versions sync replaces, kept by hash in <userData>/notes-history: a blob per distinct text (<sha>), and
-// log.jsonl, a line per version kept (time, path, hash, size). A blob is in place before a line names it, and a line
-// goes before its blob, so a crash never leaves a line without its text.
+// log.jsonl, a line per version kept (time, path, hash, size). A blob is in place before a line names it, and prune
+// drops a line before its blob, so a crash never leaves a line without its text.
 import fs from 'node:fs';
 import path from 'node:path';
 import type { NoteVersion } from '../web/api.ts';
@@ -23,8 +23,12 @@ export function setDir(d: string) {
 const raw = () => {
   try {
     return fs.readFileSync(log(), 'utf8');
-  } catch {
-    return '';
+  } catch (e) {
+    // only a log not made yet is empty; any other error must not read as no history, or prune would wipe it
+    if ((e as NodeJS.ErrnoException).code === 'ENOENT') {
+      return '';
+    }
+    throw e;
   }
 };
 
@@ -49,7 +53,10 @@ const save = (ls: Line[]) => writeFile(log(), ls.map((l) => `${JSON.stringify(l)
 export function keep(p: string, data: Buffer, now = Date.now()) {
   const text = raw();
   const hash = sha(data);
-  if (lines(text).findLast((l) => l.path === p)?.hash === hash) {
+  const newest = lines(text)
+    .filter((l) => l.path === p)
+    .reduce<Line | undefined>((a, l) => (a && a.t > l.t ? a : l), undefined);
+  if (newest?.hash === hash) {
     return;
   }
   const file = path.join(dir, hash);
@@ -86,10 +93,24 @@ export function prune(now = Date.now(), cap = 200 * 1048576) {
   const ls = lines()
     .filter((l) => now - l.t <= DAYS)
     .sort((a, b) => a.t - b.t);
-  const total = () => [...new Map(ls.map((l) => [l.hash, l.size])).values()].reduce((a, b) => a + b, 0);
-  while (ls.length && total() > cap) {
-    ls.shift();
+  // the blobs' total, kept as lines drop: a blob counts once while any line names it
+  const refs = new Map<string, number>();
+  let total = 0;
+  for (const l of ls) {
+    if (!refs.get(l.hash)) {
+      total += l.size;
+    }
+    refs.set(l.hash, (refs.get(l.hash) ?? 0) + 1);
   }
+  let cut = 0;
+  for (; cut < ls.length && total > cap; cut++) {
+    const l = ls[cut];
+    refs.set(l.hash, (refs.get(l.hash) ?? 1) - 1);
+    if (!refs.get(l.hash)) {
+      total -= l.size;
+    }
+  }
+  ls.splice(0, cut);
   save(ls);
   const named = new Set(ls.map((l) => l.hash));
   for (const f of fs.readdirSync(dir)) {
@@ -109,12 +130,14 @@ export function moved(from: string, to: string) {
   save(ls.map((l) => (l.path === from ? { ...l, path: to } : l)));
 }
 
-/** the name a restored version is saved as, beside the note: `work/Plan (14 Dec 14.02).md`, in local time */
+/**
+ * the name a restored version is saved as, beside the note: `work/Plan (14 Dec 14.02).md`, in local time. A path not
+ * ending in .md gets the stamp at its end, so the name is never p itself. Two restores of one minute share a name:
+ * the caller must create the file exclusively (`wx`), or pick a free name, never overwrite.
+ */
 export function versionName(p: string, t: number) {
   const d = new Date(t);
   const pad = (n: number) => String(n).padStart(2, '0');
-  return p.replace(
-    /\.md$/i,
-    ` (${d.getDate()} ${MONTHS[d.getMonth()]} ${pad(d.getHours())}.${pad(d.getMinutes())}).md`,
-  );
+  const stamp = ` (${d.getDate()} ${MONTHS[d.getMonth()]} ${pad(d.getHours())}.${pad(d.getMinutes())})`;
+  return p.replace(/(\.md)?$/i, (ext) => stamp + ext);
 }

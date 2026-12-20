@@ -97,5 +97,56 @@ assert.equal(
 );
 assert.equal(history.versionName('Plan.md', new Date(2026, 0, 5, 9, 30).getTime()), 'Plan (5 Jan 09.30).md');
 
+assert.equal(history.versionName('Plan', new Date(2026, 0, 5, 9, 30).getTime()), 'Plan (5 Jan 09.30)');
+
+// prune on a fresh dir does nothing and does not throw
+history.setDir(path.join(tmp, 'e4'));
+history.prune();
+assert.deepStrictEqual(history.versions('a.md'), []);
+
+// prune removes a *.tmp a crash left, and keeps the blobs a line names
+const e5 = path.join(tmp, 'e5');
+history.setDir(e5);
+history.keep('a.md', b1, 1000);
+fs.writeFileSync(path.join(e5, `${sha(b2)}.tmp`), 'half');
+history.prune(2000);
+assert.deepStrictEqual(fs.readdirSync(e5).sort(), [sha(b1), 'log.jsonl'].sort());
+
+// moved onto a path that has lines: both histories are there
+history.setDir(path.join(tmp, 'e6'));
+history.keep('a.md', b1, 1000);
+history.keep('b.md', b2, 2000);
+history.moved('a.md', 'b.md');
+assert.deepStrictEqual(
+  history.versions('b.md').map((v) => v.t),
+  [2000, 1000],
+);
+assert.deepStrictEqual(history.versions('a.md'), []);
+
+// the dedupe compares with the newest by t, not the last line: the clock stepped back
+history.setDir(path.join(tmp, 'e7'));
+history.keep('a.md', b2, 5000);
+history.keep('a.md', b1, 1000);
+history.keep('a.md', b2, 2000); // b2 is not the last line, but it is the newest by t
+assert.equal(history.versions('a.md').length, 2);
+
+// the cap counts a blob once while lines name it, and drops the oldest lines first
+history.setDir(path.join(tmp, 'e8'));
+history.keep('a.md', b1, 1000); // 3 bytes
+history.keep('b.md', b1, 2000); // same blob
+history.keep('a.md', b3, 3000); // 5 bytes
+history.prune(4000, 5); // 8 bytes over 5: drop 1000 (blob still named), then 2000 (blob goes)
+assert.deepStrictEqual(history.versions('a.md'), [{ t: 3000, hash: sha(b3), size: 5 }]);
+assert.deepStrictEqual(history.versions('b.md'), []);
+
+// a log that cannot be read is an error, not no history: prune throws and the blobs stay
+const e9 = path.join(tmp, 'e9');
+history.setDir(e9);
+history.keep('a.md', b1, 1000);
+fs.rmSync(path.join(e9, 'log.jsonl'));
+fs.mkdirSync(path.join(e9, 'log.jsonl')); // reading a directory is EISDIR
+assert.throws(() => history.prune(2000), { code: 'EISDIR' });
+assert.equal(blobs(e9), 1);
+
 fs.rmSync(tmp, { recursive: true, force: true });
 console.log('history ok');
