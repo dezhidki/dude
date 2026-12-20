@@ -89,6 +89,19 @@ assert.deepStrictEqual(
   history.versions('a.md').map((v) => v.t),
   [3000, 1000],
 );
+// the cut line went with that keep: prune reads no damage and keeps both
+assert.ok(!fs.readFileSync(path.join(d5, 'log.jsonl'), 'utf8').includes('"ha\n'));
+history.prune(4000);
+assert.equal(history.versions('a.md').length, 2);
+
+// prune with nothing to cut leaves the log as it is: not written again
+{
+  const log = path.join(d5, 'log.jsonl');
+  const was = fs.statSync(log);
+  history.prune(4000);
+  const now = fs.statSync(log);
+  assert.deepStrictEqual([now.ino, now.mtimeMs], [was.ino, was.mtimeMs]);
+}
 
 // a restored version's name, in local time
 assert.equal(
@@ -103,6 +116,14 @@ assert.equal(history.versionName('Plan', new Date(2026, 0, 5, 9, 30).getTime()),
   const long = history.versionName(`work/${'ä'.repeat(118)}.md`, new Date(2026, 0, 5, 9, 30).getTime());
   assert.equal(long, `work/${'ä'.repeat(111)} (5 Jan 09.30).md`);
   assert.ok(Buffer.byteLength(long.slice(5)) <= 240);
+}
+// the cut keeps whole graphemes: no accent left without its letter
+{
+  const e = 'e\u0301'; // e and a combining acute: 3 bytes
+  const long = history.versionName(`${e.repeat(80)}.md`, new Date(2026, 0, 5, 9, 30).getTime());
+  const stem = long.slice(0, long.indexOf(' ('));
+  assert.ok(stem.length < 160 && stem === e.repeat(stem.length / 2), long);
+  assert.ok(Buffer.byteLength(long) <= 240);
 }
 
 // prune on a fresh dir does nothing and does not throw

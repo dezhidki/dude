@@ -457,13 +457,19 @@ function walk(sweep = false) {
     dayAgo = Date.now() - 86400e3;
   let unread = false,
     partial: string | undefined;
+  // a part not read: sync stops on it. Never one in the trash, which is never synced
+  const part = (rel: string) => {
+    if (rel !== TRASH && !rel.startsWith(`${TRASH}/`)) {
+      partial ??= rel;
+    }
+  };
   const go = (abs: string, rel: string) => {
     let list: fs.Dirent[] = [];
     try {
       list = fs.readdirSync(abs, { withFileTypes: true });
     } catch {
       unread ||= !rel;
-      partial ??= rel; // a folder in it it may not read: left out of the list; sync stops on it
+      part(rel); // a folder in it it may not read: left out of the list
     }
     for (const d of list) {
       const r = rel ? `${rel}/${d.name}` : d.name;
@@ -484,7 +490,7 @@ function walk(sweep = false) {
           notes.set(r, fs.lstatSync(p));
         } catch (e) {
           if ((e as NodeJS.ErrnoException).code !== 'ENOENT') {
-            partial ??= rel; // listed but no stat (read but no search right): not gone. ENOENT: gone since the list
+            part(rel); // listed but no stat (read but no search right): not gone. ENOENT: gone since the list
           }
         }
       }
@@ -497,7 +503,8 @@ function walk(sweep = false) {
   return top && !unread ? { notes, dirs: dirs.sort(), partial } : null;
 }
 
-const byPath = (a: NoteFile, b: NoteFile) => (a.path < b.path ? -1 : 1);
+/** by path, for a sort (sync's move pairing too) */
+export const byPath = (a: { path: string }, b: { path: string }) => (a.path < b.path ? -1 : a.path > b.path ? 1 : 0);
 
 /** what another app changed since the last look: a note whose time or size moved is read again, and is a change only
  * when its text did. null: nothing */

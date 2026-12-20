@@ -11,6 +11,7 @@ type Line = NoteVersion & { path: string };
 
 const DAYS = 90 * 86400e3;
 const HASH = /^[0-9a-f]{64}$/;
+// web/app/core.ts's MONTHS cut to three letters, as Note History's labels show them: change both together
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 
 let dir = '';
@@ -75,10 +76,11 @@ export function keep(p: string, data: Buffer, now = Date.now()) {
   if (!fs.existsSync(file)) {
     writeFile(file, data);
   }
-  // a line cut short by a crash ends with no \n: the new line starts on its own
-  const sep = text && !text.endsWith('\n') ? '\n' : '';
+  if (text && !text.endsWith('\n')) {
+    save(lines(text)); // a line cut short by a crash goes: left before the new one, prune would read it as damage
+  }
   const line: Line = { t: now, path: p, hash, size: data.length };
-  fs.appendFileSync(log(), `${sep}${JSON.stringify(line)}\n`, { mode: 0o600, flush: true });
+  fs.appendFileSync(log(), `${JSON.stringify(line)}\n`, { mode: 0o600, flush: true });
 }
 
 /** path's versions, newest first */
@@ -100,11 +102,11 @@ export function blob(p: string, hash: string): Buffer | undefined {
   }
 }
 
-/** drop versions over 90 days old, then the oldest while the blobs total over cap; then blobs no line names */
+/** drop versions over 90 days old, then the oldest while the blobs total over cap; then blobs no line names. The log
+ * is written only when a line went */
 export function prune(now = Date.now(), cap = 200 * 1048576) {
-  const ls = lines(raw(), true)
-    .filter((l) => now - l.t <= DAYS)
-    .sort((a, b) => a.t - b.t);
+  const all = lines(raw(), true);
+  const ls = all.filter((l) => now - l.t <= DAYS).sort((a, b) => a.t - b.t);
   // the blobs' total, kept as lines drop: a blob counts once while any line names it
   const refs = new Map<string, number>();
   let total = 0;
@@ -123,9 +125,11 @@ export function prune(now = Date.now(), cap = 200 * 1048576) {
     }
   }
   ls.splice(0, cut);
-  save(ls);
+  if (ls.length < all.length) {
+    save(ls);
+  }
   const named = new Set(ls.map((l) => l.hash));
-  for (const f of fs.readdirSync(dir)) {
+  for (const f of fs.existsSync(dir) ? fs.readdirSync(dir) : []) {
     // a blob no line names, or a temp file a crash left
     if ((HASH.test(f) && !named.has(f)) || f.endsWith('.tmp')) {
       fs.rmSync(path.join(dir, f), { force: true });
@@ -154,7 +158,8 @@ export function versionName(p: string, t: number) {
   const stamp = ` (${d.getDate()} ${MONTHS[d.getMonth()]} ${pad(d.getHours())}.${pad(d.getMinutes())})`;
   const ext = /\.md$/i.test(p) ? p.slice(-3) : '',
     at = p.lastIndexOf('/') + 1,
-    stem = [...p.slice(at, p.length - ext.length)];
+    // whole graphemes: a cut never leaves an accent or half an emoji
+    stem = [...new Intl.Segmenter().segment(p.slice(at, p.length - ext.length))].map((g) => g.segment);
   while (stem.length && Buffer.byteLength(stem.join('').trimEnd() + stamp + ext) > 240) {
     stem.pop();
   }

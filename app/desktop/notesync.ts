@@ -13,7 +13,15 @@ import * as inUse from './notes.ts';
 
 export type Seen = { mtime: number; size: number };
 export type Synced = { local: Seen; remote: Seen; hash: string }; // hash: sha256 of the bytes both sides had
-export type State = { folder: string; url: string; device: string; notes: Record<string, Synced>; dirs: string[] };
+// first: this pair's first pass has not ended yet (one cut keeps it, so the pass that ends says so)
+export type State = {
+  folder: string;
+  url: string;
+  device: string;
+  notes: Record<string, Synced>;
+  dirs: string[];
+  first?: true;
+};
 // compare: same bytes, record; else a clash.
 export type Act = 'none' | 'upload' | 'download' | 'compare' | 'trashRemote' | 'trashLocal' | 'forget';
 export type Move = { side: 'local' | 'remote'; from: string; to: string }; // side: where the move happened
@@ -40,9 +48,8 @@ type Hashed = { path: string; hash: string };
 
 /** Pairs each gone path with a fresh one of the same hash: same basename first, then path order. Each path pairs once. */
 export function pairMoves(side: Move['side'], gone: Hashed[], fresh: Hashed[]): Move[] {
-  const byPath = (a: Hashed, b: Hashed) => (a.path < b.path ? -1 : a.path > b.path ? 1 : 0);
-  const left = [...gone].sort(byPath);
-  const free = [...fresh].sort(byPath);
+  const left = [...gone].sort(inUse.byPath);
+  const free = [...fresh].sort(inUse.byPath);
   const moves: Move[] = [];
   for (const sameName of [true, false]) {
     for (let i = 0; i < left.length; i++) {
@@ -63,19 +70,25 @@ export function pairMoves(side: Move['side'], gone: Hashed[], fresh: Hashed[]): 
 
 // ---------- a pass ----------
 
-// BAD_PATH: a name refused here; TWIN: a second name with the same NFC form; TOO_BIG: over 5 MB on either side
-export type Skip = 'BAD_PATH' | 'TWIN' | 'TOO_BIG';
+// BAD_PATH: a name refused here; TWIN: a second name with the same NFC form, or (on a disk that ignores case) with
+// only its case changed; TOO_BIG: over 5 MB on either side; FAILED: the server refused it this pass (a 5xx, an odd answer)
+export type Skip = 'BAD_PATH' | 'TWIN' | 'TOO_BIG' | 'FAILED';
 export type PassOut = {
   up: number;
   down: number;
   copies: string[]; // the notes that clashed
   skipped: { path: string; why: Skip }[]; // left alone on both sides this pass
-  diffs: NotesDiff[]; // the local changes, for the window (the watcher never sees sync's writes)
+  diffs: NotesDiff[]; // the local changes not yet flushed, for the window (the watcher never sees sync's writes)
   historyFails: number; // versions not kept: the sync went on
+  first: boolean; // the first pass of this folder and server to end
 };
 
 const BIG = 5 << 20;
 const SAVE_EVERY = 50;
+const DEPTH = 32; // folder levels synced: a symlink loop on the server ends here
+const tooDeep = (p: string) => p.split('/').length > DEPTH;
+// a server failure on one note: it is skipped this pass, the others go on
+const ONE_NOTE = ['SERVER', 'BAD_ANSWER', 'EXISTS', 'NOT_FOUND'];
 const sec = (ms: number) => Math.floor(ms / 1000) * 1000;
 const same = (a: Seen | undefined, b: Seen | undefined) => a?.mtime === b?.mtime && a?.size === b?.size;
 
@@ -93,9 +106,8 @@ const saved = (): Partial<State> => {
   }
 };
 
-/** this install's id in temp names, kept in the state file from its first use */
-function deviceId(): string {
-  const s = saved();
+/** this install's id in temp names, kept in the state file (s) from its first use */
+function deviceId(s = saved()): string {
   if (/^[0-9a-f]{8}$/.test(String(s.device))) {
     return s.device as string;
   }
@@ -107,16 +119,17 @@ function deviceId(): string {
 /** the state for this folder and server; another pair starts fresh, keeping the device id (temp names stay put) */
 function load(folder: string, url: string): State {
   const s = saved();
-  const device = deviceId();
+  const device = deviceId(s);
   if (s.folder !== folder || s.url !== url || !s.notes || typeof s.notes !== 'object') {
-    return { folder, url, device, notes: {}, dirs: [] };
+    return { folder, url, device, notes: {}, dirs: [], first: true };
   }
   // a damaged row (a hand edit) is dropped, as if never recorded
   const seen = (x: Seen | undefined) => typeof x?.mtime === 'number' && typeof x.size === 'number';
   const rows = Object.entries(s.notes).filter(
     ([, r]) => seen(r?.local) && seen(r?.remote) && typeof r.hash === 'string',
   );
-  return { folder, url, device, notes: Object.fromEntries(rows), dirs: Array.isArray(s.dirs) ? s.dirs : [] };
+  const dirs = Array.isArray(s.dirs) ? s.dirs : [];
+  return { folder, url, device, notes: Object.fromEntries(rows), dirs, ...(s.first === true && { first: true }) };
 }
 
 /** notes.ts bound to folder: each call first checks it is still the folder in use, else FOLDER_CHANGED. A pass reaches
@@ -146,8 +159,8 @@ function boundTo(folder: string) {
   };
 }
 
-/** every note and folder on the server (dav.list leaves out dot-named ones, as walk() does), one PROPFIND per folder;
- * any failure throws, so a part listing never looks like deletes */
+/** every note and folder on the server (dav.list leaves out dot-named ones, as walk() does), one PROPFIND per folder,
+ * DEPTH levels down; any failure throws, so a part listing never looks like deletes */
 async function remoteNotes(cfg: DavCfg): Promise<{ notes: dav.Entry[]; dirs: string[] }> {
   const out: dav.Entry[] = [];
   const todo = [''];
@@ -155,7 +168,9 @@ async function remoteNotes(cfg: DavCfg): Promise<{ notes: dav.Entry[]; dirs: str
   for (let d = todo.shift(); d !== undefined; d = todo.shift()) {
     for (const e of await dav.list(cfg, d, 1)) {
       if (e.dir) {
-        todo.push(e.path);
+        if (!tooDeep(`${e.path}/x`)) {
+          todo.push(e.path);
+        }
         dirs.push(e.path);
       } else if (e.path.endsWith('.md')) {
         out.push(e);
@@ -185,22 +200,29 @@ const TRASH_MAX = 10;
 /** one pass both ways. Throws a DavFail word, NO_NOTES, NOTES_PARTIAL, FOLDER_CHANGED, or WOULD_TRASH (with count)
  * when it would trash more than upTo notes and over 10, or 3 or more and over a quarter of a side; then it saves
  * nothing more. What it threw carries diffs: the local changes made before it, for the window */
-export async function pass(cfg: DavCfg, upTo = 0): Promise<PassOut> {
-  const out: PassOut = { up: 0, down: 0, copies: [], skipped: [], diffs: [], historyFails: 0 };
+/** flush: given the local changes so far every SAVE_EVERY acts, so the window is not stale through a long pass */
+export async function pass(cfg: DavCfg, upTo = 0, flush?: (d: NotesDiff[]) => void): Promise<PassOut> {
+  const out: PassOut = { up: 0, down: 0, copies: [], skipped: [], diffs: [], historyFails: 0, first: false };
   try {
-    return await passInto(out, cfg, upTo);
+    return await passInto(out, cfg, upTo, flush);
   } catch (e) {
     throw Object.assign(e as Error, { diffs: out.diffs });
   }
 }
 
-async function passInto(out: PassOut, cfg: DavCfg, upTo: number): Promise<PassOut> {
+async function passInto(
+  out: PassOut,
+  cfg: DavCfg,
+  upTo: number,
+  flush: ((d: NotesDiff[]) => void) | undefined,
+): Promise<PassOut> {
   const folder = inUse.folderNow();
   if (!folder) {
     throw new Error('NO_NOTES');
   }
   const notes = boundTo(folder);
   const state = load(folder, cfg.url);
+  out.first = !!state.first;
   const listed = notes.syncList();
   if (!listed) {
     throw new Error('NO_NOTES');
@@ -211,13 +233,17 @@ async function passInto(out: PassOut, cfg: DavCfg, upTo: number): Promise<PassOu
   // both sides keyed by NFC, each keeping its own name
   const local = new Map<string, Side>();
   const remote = new Map<string, Side>();
-  const big = new Set<string>(); // keys over 5 MB on either side: left out on both
+  const big = new Set<string>(); // keys over 5 MB on either side, or too deep: left out on both
   const add = (m: Map<string, Side>, p: string, seen: Seen) => {
     const k = nfc(p);
     if (m.has(k)) {
       out.skipped.push({ path: p, why: 'TWIN' });
+    } else if (tooDeep(p)) {
+      big.add(k); // the server's are never listed: its record stays
     } else if (seen.size > BIG) {
-      out.skipped.push({ path: p, why: 'TOO_BIG' });
+      if (!big.has(k)) {
+        out.skipped.push({ path: p, why: 'TOO_BIG' }); // once, though big on both sides
+      }
       big.add(k);
     } else {
       m.set(k, { path: p, seen });
@@ -376,6 +402,10 @@ async function passInto(out: PassOut, cfg: DavCfg, upTo: number): Promise<PassOu
       return;
     }
     if (!d) {
+      // a disk that ignores case has the twin's file under this name: never written, said every pass
+      if (!l && [...remote.keys()].some((o) => o !== k && o.toLowerCase() === k.toLowerCase())) {
+        out.skipped.push({ path: r.path, why: 'TWIN' });
+      }
       return;
     }
     keep(lp, got.data);
@@ -502,7 +532,7 @@ async function passInto(out: PassOut, cfg: DavCfg, upTo: number): Promise<PassOu
 
   // folders: one on a side only is made on the other, once; one known (state.dirs) and gone from a side is not made
   // again. Sync never deletes a folder
-  const dirsHere = new Map(listed.dirs.filter((d) => !d.startsWith('.trash/')).map((d) => [nfc(d), d]));
+  const dirsHere = new Map(listed.dirs.filter((d) => !d.startsWith('.trash/') && !tooDeep(d)).map((d) => [nfc(d), d]));
   const dirsThere = new Map(remoteList.dirs.map((d) => [nfc(d), d]));
   const known = new Set(state.dirs);
   for (const d of [...new Set([...dirsHere.keys(), ...dirsThere.keys()])].sort()) {
@@ -568,8 +598,10 @@ async function passInto(out: PassOut, cfg: DavCfg, upTo: number): Promise<PassOu
           continue; // gone or edited since the listing: the next pass forgets or uploads it
         }
         try {
-          out.diffs.push(notes.trash(l.path));
+          const d = notes.trash(l.path);
+          out.diffs.push(d);
           delete state.notes[k];
+          hist(() => notes.moved(l.path, d.files[0].path)); // its versions go with it, as with dude's own trash
         } catch (e) {
           if ((e as Error).message !== 'GONE') {
             throw e;
@@ -587,13 +619,21 @@ async function passInto(out: PassOut, cfg: DavCfg, upTo: number): Promise<PassOu
         continue;
       }
     } catch (e) {
-      tooBig(e); // grown past 5 MB since the listing, on either side: this pass leaves it
-      out.skipped.push({ path: (l ?? r)?.path ?? k, why: 'TOO_BIG' });
+      // grown past 5 MB since the listing, on either side, or refused by the server: this pass leaves it
+      const w = (e as Error).message;
+      if (w !== 'TOO_BIG' && !ONE_NOTE.includes(w)) {
+        throw e;
+      }
+      out.skipped.push({ path: (l ?? r)?.path ?? k, why: w === 'TOO_BIG' ? 'TOO_BIG' : 'FAILED' });
     }
     if (++acts % SAVE_EVERY === 0) {
       writeJson(stateFile(), state);
+      if (flush && inUse.folderNow() === folder) {
+        flush(out.diffs.splice(0));
+      }
     }
   }
+  delete state.first;
   writeJson(stateFile(), state);
   return out;
 }
@@ -601,7 +641,8 @@ async function passInto(out: PassOut, cfg: DavCfg, upTo: number): Promise<PassOu
 // ---------- running: connect, the timer, the status ----------
 
 /** notes-server.json in dude's data folder. The password is never in it: it lives in the sign-in vault. refused: the
- * server refused that password; it is never sent again, across restarts, until connect */
+ * password kept is not to go there: the server refused it, or it was not yet saved for this server. It is never sent
+ * again, across restarts, until a connect with one typed */
 export type Server = { url: string; user: string; on: boolean; refused?: true };
 type Hooks = {
   send: (e: SyncEvent) => void;
@@ -628,6 +669,9 @@ const blank = (): SyncStatus => ({
 let hooks: Hooks = { send() {}, changed() {}, savePass() {}, kept: () => null, log() {} };
 let st = blank();
 let passNow = '';
+let askWho = false; // the next pass first asks who the login is: once per server and password put live
+let prunedAt = 0; // history.prune: at the first pass, then once a day
+let historyFailing = false; // versions not kept on the last pass: logged once when it starts
 let live: DavCfg | null = null; // the server passes run on; null: none run
 let gen = 0; // bumped by configure, connect and off: a pass or check started before them changes nothing
 let stopper = new AbortController(); // aborted with each gen: its passes and checks send no more requests
@@ -655,7 +699,6 @@ export function setup(o: Hooks) {
 }
 
 export const status = (): SyncStatus => ({ ...st, kept: hooks.kept(), pass: !!passNow });
-export const password = () => passNow;
 
 /** st changed by patch; sent when it changed, or with extra */
 function set(patch: Partial<SyncStatus>, extra?: Omit<SyncEvent, 'status'>) {
@@ -691,6 +734,14 @@ function verdict(e: Fail): { state: 'stopped' | 'waiting'; said: SyncSay | null 
   return stops[w] ? stop(stops[w]) : wait(waits[w] ?? null);
 }
 
+/** whether copyparty took the login for anonymous (*): a wrong password, on a volume * may read. null: not known */
+const anon = (c: DavCfg) =>
+  dav.who(c).then(
+    (a) => a === '*',
+    (x: Error) => (x.message === 'AUTH' ? true : null),
+  );
+const refusedNow = () => Object.assign(new Error('AUTH'), { method: 'GET' });
+
 /** a missing right confirmed as the login's own: copyparty serves a wrong password as anonymous (*), who on a volume
  * * may read lists fine and is then refused a right. One request, only where a NEED_* would be said */
 async function sure(c: DavCfg, e: Fail): Promise<Fail> {
@@ -698,8 +749,7 @@ async function sure(c: DavCfg, e: Fail): Promise<Fail> {
   if (said !== 'NEED_WRITE' && said !== 'NEED_MOVE' && said !== 'NEED_DELETE') {
     return e;
   }
-  const acct = await dav.who(c).catch((x: Error) => (x.message === 'AUTH' ? '*' : ''));
-  return acct === '*' ? Object.assign(new Error('AUTH'), { method: 'GET' }) : e;
+  return (await anon(c)) ? refusedNow() : e;
 }
 
 function stopTimers() {
@@ -763,24 +813,45 @@ async function loop() {
 
 async function one(c: DavCfg, upTo: number) {
   const g = gen;
-  const folder = inUse.folderNow();
-  const s = saved();
-  const first = s.folder !== folder || s.url !== c.url;
   set({ state: 'syncing' });
   let out: PassOut | undefined;
   let err: Fail | undefined;
+  const toWindow = (ds: NotesDiff[]) => {
+    for (const d of ds) {
+      hooks.changed(d);
+    }
+  };
   try {
-    out = await pass(c, upTo);
+    // a wrong password lists fine as anonymous where * may read, and with nothing to upload nothing else says so
+    if (askWho) {
+      const a = await anon(c);
+      if (a) {
+        throw refusedNow();
+      }
+      if (a === false && g === gen) {
+        askWho = false; // a login's name; null (who failed) asks again next pass
+      }
+    }
+    out = await pass(c, upTo, toWindow);
   } catch (e) {
     err = e as Fail;
   }
   // the local changes reach the window either way; a pass cut by a folder switch made them in the old folder
-  for (const d of out?.diffs ?? (err?.message === 'FOLDER_CHANGED' ? [] : (err?.diffs ?? []))) {
-    hooks.changed(d);
+  toWindow(out?.diffs ?? (err?.message === 'FOLDER_CHANGED' ? [] : (err?.diffs ?? [])));
+  if (out && !!out.historyFails !== historyFailing) {
+    historyFailing = !historyFailing;
+    if (historyFailing) {
+      hooks.log('notes sync history FAILS'); // versions not kept (a full disk): the sync goes on
+    }
   }
-  try {
-    history.prune();
-  } catch {} // a damaged history log: kept as it is, versions still kept
+  if (Date.now() - prunedAt >= 86400e3) {
+    prunedAt = Date.now();
+    try {
+      history.prune();
+    } catch (e) {
+      hooks.log(`notes sync history ${(e as Fail).code ?? 'DAMAGED'}`); // kept as it is, versions still kept
+    }
+  }
   if (err) {
     err = await sure(c, err);
   }
@@ -792,7 +863,7 @@ async function one(c: DavCfg, upTo: number) {
     set(
       { state: 'idle', said: null, last: Date.now(), skipped: out.skipped.map((x) => x.path), trash: 0, unread: null },
       {
-        ...(first && { first: { up: out.up, down: out.down, copies: out.copies.length } }),
+        ...(out.first && { first: { up: out.up, down: out.down, copies: out.copies.length } }),
         ...(out.copies.length > 0 && { copies: out.copies }),
       },
     );
@@ -838,6 +909,7 @@ export function configure(pw: string) {
     } else {
       st = { ...st, state: 'idle' };
       live = { url: s.url, user: s.user, pass: pw, signal: stopper.signal };
+      askWho = true;
       every();
       after(3e3);
     }
@@ -906,6 +978,10 @@ export async function connect(url: string, user: string, given: string): Promise
     set({ state: 'stopped', said, url: u, user, trash: 0, unread: null });
     return status();
   };
+  const parsed = URL.canParse(u) ? new URL(u) : null;
+  if (parsed && (parsed.username || parsed.password || parsed.search || parsed.hash)) {
+    return stop('NO_FOLDER'); // a login, a ?query or a #part in it: no folder of dude's
+  }
   if (!pw) {
     return stop('NEED_PASSWORD');
   }
@@ -919,20 +995,26 @@ export async function connect(url: string, user: string, given: string): Promise
   }
   if (bad) {
     hooks.log(`notes sync connect ${bad}`);
+    if (bad === 'WRONG_PASSWORD' && !given && k) {
+      writeJson(serverFile(), { ...k, refused: true } satisfies Server); // the kept one: never sent again
+    }
     return stop(bad);
   }
   if (pw !== passNow) {
+    // the new server first, off and not to get the vault's password: a crash or a failed save before the password
+    // is saved never sends the old server's password to the new one
+    writeJson(serverFile(), { url: u, user, on: false, refused: true } satisfies Server);
     try {
-      hooks.savePass(pw); // before the file says on: a failed save leaves no server kept on without its password
+      hooks.savePass(pw);
     } catch (e) {
-      // the window shows the error; the file still names the old server, so the status does too
-      set({ state: 'stopped', said: null, url: k?.url ?? '', user: k?.user ?? '', trash: 0, unread: null });
+      set({ on: false, state: 'stopped', said: null, url: u, user, trash: 0, unread: null }); // the window shows it
       throw e;
     }
     passNow = pw;
   }
   writeJson(serverFile(), { url: u, user, on: true } satisfies Server);
   live = c;
+  askWho = true;
   st = { ...blank(), on: true, url: u, user, state: 'idle' };
   every();
   void kick();

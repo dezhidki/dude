@@ -177,33 +177,39 @@ for (const [rights, said] of [
   assert.deepStrictEqual(w.saved, ['pw']);
 }
 
-// the password save fails: connect throws, sync stopped, the server not kept on
+// the password save fails: connect throws, sync stopped; the server kept off, never to get the vault's password
 {
   const w = await world();
+  let file = '';
   w.hooks.savePass = () => {
+    file = fs.readFileSync(w.serverFile, 'utf8'); // as a crash here would leave it
     throw new Error('EACCES');
   };
   await assert.rejects(sync.connect(w.fake.url, 'me', 'pw'), /EACCES/);
-  assert.strictEqual(sync.status().state, 'stopped');
-  assert.ok(!fs.existsSync(w.serverFile));
-  assert.strictEqual(sync.status().url, ''); // no old server kept: none named
+  const off = { url: w.fake.url, user: 'me', on: false, refused: true };
+  assert.deepStrictEqual(JSON.parse(file), off);
+  assert.deepStrictEqual(JSON.parse(fs.readFileSync(w.serverFile, 'utf8')), off);
+  assert.deepStrictEqual([sync.status().state, sync.status().on, sync.status().url], ['stopped', false, w.fake.url]);
   tick(600e3);
   await settle();
   assert.strictEqual(sync.status().state, 'stopped');
 }
 
-// the save fails while another server is kept: the status names the kept one, as the file does
+// the save fails while another server is kept: the old server's password, still in the vault, never goes to the new
+// one, after a restart either
 {
   const w = await world();
   await w.connect();
-  const old = sync.status();
   w.hooks.savePass = () => {
     throw new Error('EACCES');
   };
   w.fake.pass = 'other';
   await assert.rejects(sync.connect(w.fake.url, 'you', 'other'), /EACCES/);
-  assert.deepStrictEqual([sync.status().url, sync.status().user], [old.url, old.user]);
-  assert.strictEqual(JSON.parse(fs.readFileSync(w.serverFile, 'utf8')).user, 'me');
+  assert.deepStrictEqual([sync.status().url, sync.status().user, sync.status().on], [w.fake.url, 'you', false]);
+  sync.configure('pw'); // a restart: the vault still has the old password
+  const at = w.fake.log.length;
+  assert.strictEqual((await w.connect('')).said, 'NEED_PASSWORD');
+  assert.strictEqual(w.fake.log.length, at);
 }
 
 // a refused password is never sent again: stopped, said once
@@ -314,7 +320,7 @@ for (const [rights, said] of [
   assert.strictEqual(w.fake.log.length, at);
 }
 
-// a restart with the password kept till quit: stopped, asking only for the password, nothing sent; connect syncs again
+// a restart with the password kept only until dude closes: stopped, asking only for the password, nothing sent; connect syncs again
 {
   const w = await world();
   await w.connect();
@@ -337,7 +343,6 @@ for (const [rights, said] of [
   fresh.soon();
   tick(10e3);
   assert.strictEqual(w.fake.log.length, at);
-  assert.strictEqual(fresh.password(), '');
   await fresh.connect(w.fake.url, 'me', 'pw');
   await settle(fresh);
   assert.strictEqual(fresh.status().state, 'idle');
@@ -659,10 +664,125 @@ for (const [rights, act, said] of [
   assert.ok([...w.fake.files.keys()].every((k) => k.startsWith(`.dude-${device}0`)));
 }
 
+// a wrong password on a volume * may read, with nothing to upload: the first pass asks who the login is, finds *,
+// and the password is refused and never sent again
+{
+  const w = await world();
+  w.mine('a.md', 'a');
+  await w.connect();
+  w.fake.pass = 'new';
+  w.fake.anon = 'r';
+  sync.configure('pw'); // a restart
+  tick(3e3);
+  await settle();
+  assert.deepStrictEqual([sync.status().state, sync.status().said], ['stopped', 'WRONG_PASSWORD']);
+  assert.strictEqual(JSON.parse(fs.readFileSync(w.serverFile, 'utf8')).refused, true);
+  assert.strictEqual(w.fake.authFails, 1); // the ?ls alone
+  tick(600e3);
+  sync.wake();
+  await settle();
+  assert.strictEqual(w.fake.authFails, 1);
+}
+
+// who is asked exactly once for a good login: one ?ls on the first pass, none after
+{
+  const w = await world();
+  await w.connect();
+  for (let i = 0; i < 3; i++) {
+    tick(60e3);
+    await settle();
+  }
+  const ls = w.fake.log.filter((l) => l.method === 'GET' && l.path === '');
+  assert.strictEqual(ls.length, 1);
+  assert.ok(w.roots().length >= 4);
+}
+
+// who fails (a 5xx): the missing right is said as it is, not taken for a wrong password; the pass asks again next time
+{
+  const w = await world({ rights: 'rwd' });
+  w.fake.before = (method, p) => (method === 'GET' && p === '' ? 500 : undefined);
+  assert.strictEqual((await w.connect()).said, 'NEED_MOVE');
+  assert.strictEqual(w.fake.log.filter((l) => l.method === 'GET' && l.path === '').length, 1);
+  w.fake.rights = 'rwmd';
+  w.mine('a.md', 'a');
+  await w.connect();
+  assert.strictEqual(sync.status().state, 'idle'); // a who that fails never stops a pass
+  w.fake.before = undefined;
+  tick(60e3);
+  await settle();
+  tick(60e3);
+  await settle();
+  assert.strictEqual(w.fake.log.filter((l) => l.method === 'GET' && l.path === '').length, 3);
+}
+
+// Sync Notes on a stopped sync (connect with the kept password) refused: marked refused, never sent again
+{
+  const w = await world();
+  await w.connect();
+  w.fake.pass = 'new';
+  assert.strictEqual((await w.connect('')).said, 'WRONG_PASSWORD');
+  assert.strictEqual(JSON.parse(fs.readFileSync(w.serverFile, 'utf8')).refused, true);
+  const fails = w.fake.authFails;
+  assert.strictEqual((await w.connect('')).said, 'NEED_PASSWORD');
+  sync.configure('pw');
+  tick(600e3);
+  await settle();
+  assert.strictEqual(w.fake.authFails, fails);
+}
+
+// a URL with a login, a ?query or a #part: refused, no request
+{
+  const w = await world();
+  const at = fetches;
+  const base = w.fake.url.slice(0, -1);
+  for (const url of [base.replace('//', '//me:pw@'), `${base}?x=1`, `${base}#a`]) {
+    const s = await sync.connect(url, 'me', 'pw');
+    assert.deepStrictEqual([s.state, s.said], ['stopped', 'NO_FOLDER'], url);
+  }
+  assert.strictEqual(fetches, at);
+}
+
+// versions not kept (the history folder not writable): logged once, not every pass
+{
+  const w = await world();
+  await w.connect();
+  fs.writeFileSync(path.join(w.data, 'h'), 'a file, not a folder');
+  const at = logs.length;
+  for (const x of ['a', 'b', 'c']) {
+    w.mine(`${x}.md`, x);
+    sync.wake();
+    await settle();
+  }
+  assert.strictEqual(sync.status().state, 'idle');
+  assert.deepStrictEqual(logs.slice(at), ['notes sync history FAILS']);
+}
+
+// a first sync cut after a part was saved still says it was the first, on the pass that ends
+{
+  const w = await world();
+  for (let i = 0; i < 60; i++) {
+    w.mine(`n${i}.md`, `${i}`);
+  }
+  let puts = 0;
+  w.fake.before = (method) => {
+    if (method === 'PUT' && ++puts === 55) {
+      w.fake.cutAfter = 1; // the line drops: offline, the pass ends past its save at 50
+    }
+    return undefined;
+  };
+  await w.connect();
+  assert.ok(!w.sent.some((e) => e.first));
+  w.fake.before = undefined;
+  sync.wake();
+  await settle();
+  assert.strictEqual(sync.status().state, 'idle');
+  assert.ok(w.sent.some((e) => e.first));
+}
+
 // dude.log: only the method and the word, never a note's name or the server's path
 assert.ok(logs.length > 0);
 for (const l of logs) {
-  assert.match(l, /^notes sync ([A-Z_-]+|connect) [A-Z_]+$/);
+  assert.match(l, /^notes sync ([A-Z_-]+|connect|history) [A-Z_]+$/);
 }
 
 sync.off(false);

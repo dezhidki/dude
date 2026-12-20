@@ -505,6 +505,18 @@ for (const [code, partial] of [
   }
   m.mock.restore();
 }
+// a folder in the trash not readable: the trash is never synced, so sync goes on
+{
+  const oldTrash = path.join(syncDir, '.trash', 'old');
+  fs.mkdirSync(oldTrash, { recursive: true });
+  fs.chmodSync(oldTrash, 0o000);
+  try {
+    assert.deepStrictEqual([...(notes.syncList()?.notes.keys() ?? [])].sort(), ['a.md', 'work/b.md']);
+  } finally {
+    fs.chmodSync(oldTrash, 0o755);
+    fs.rmSync(path.join(syncDir, '.trash'), { recursive: true });
+  }
+}
 assert.deepStrictEqual(listed?.notes.get('a.md'), {
   mtime: fs.statSync(path.join(syncDir, 'a.md')).mtimeMs,
   size: 4,

@@ -287,6 +287,75 @@ const tempName = (w: { state: () => { device: string } }, key: string) =>
   }
 }
 
+// over 5 MB on both sides: said once
+{
+  const w = await world();
+  w.mine('x.md', 'l'.repeat(6 << 20));
+  w.theirs('x.md', 's'.repeat(6 << 20));
+  assert.deepStrictEqual((await w.run()).skipped, [{ path: 'x.md', why: 'TOO_BIG' }]);
+}
+
+// a note the server deleted goes to the local trash with its versions
+{
+  const w = await world();
+  w.mine('a.md', 'one');
+  await w.run();
+  w.mine('a.md', 'two', T + 5000);
+  await w.run();
+  w.fake.files.delete('a.md');
+  await w.run();
+  assert.deepStrictEqual(w.trashed(), { 'a.md': 'two' });
+  assert.strictEqual(history.versions('a.md').length, 0);
+  assert.strictEqual(history.versions('.trash/a.md').length, 2);
+}
+
+// the server refuses one note (a 5xx on its MOVE): that note is skipped this pass, the rest sync; next pass it goes
+{
+  const w = await world();
+  for (const x of ['a', 'b', 'c']) {
+    w.mine(`${x}.md`, x);
+  }
+  w.fake.before = (m) => (m === 'MOVE' && w.fake.log.filter((l) => l.method === 'MOVE').length === 1 ? 500 : undefined);
+  const out = await w.run();
+  assert.deepStrictEqual(out.skipped, [{ path: 'a.md', why: 'FAILED' }]);
+  assert.deepStrictEqual(
+    Object.keys(w.serverAll())
+      .filter((k) => k.endsWith('.md'))
+      .sort(),
+    ['b.md', 'c.md'],
+  );
+  w.fake.before = undefined;
+  assert.deepStrictEqual((await w.run()).skipped, []);
+  assert.ok(w.serverAll()['a.md']);
+}
+
+// a symlink loop on the server (each folder holding itself): listed 32 levels down, then left
+{
+  const w = await world();
+  const deep = Array(40).fill('loop').join('/');
+  w.theirs(`${deep}/x.md`, 'x');
+  w.theirs('top.md', 't');
+  await w.run();
+  const folders = w.fake.log.filter((l) => l.method === 'PROPFIND' && l.headers.depth === '1');
+  assert.strictEqual(folders.length, 32);
+  assert.deepStrictEqual(Object.keys(w.localAll()), ['top.md']);
+}
+
+// case-only twins on the server, on a disk that ignores case: the second is said as a twin, never written
+{
+  const w = await world();
+  w.theirs('a.md', 'lower');
+  w.theirs('A.md', 'upper');
+  w.fake.before = (m, p) => {
+    if (m === 'GET' && p === 'A.md') {
+      fs.copyFileSync(path.join(w.dir, 'a.md'), path.join(w.dir, 'A.md')); // the same file, as such a disk shows it
+    }
+    return undefined;
+  };
+  const out = await w.run();
+  assert.deepStrictEqual(out.skipped, [{ path: 'A.md', why: 'TWIN' }]);
+}
+
 // a note that grows past 5 MB after the listing, on either side, is skipped for this pass; the others still sync
 {
   const w = await world();
