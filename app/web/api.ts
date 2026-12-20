@@ -516,6 +516,9 @@ export type NoteLock = 'NOT_UTF8' | 'READ_ONLY';
  * folder not there, or a NoteLock */
 export type NoteFail = 'BAD_PATH' | 'GONE' | 'TAKEN' | 'TOO_BIG' | 'NO_FOLDER' | NoteLock;
 
+/** a kept version of a note: when it was kept, its text's sha256 and its size in bytes */
+export type NoteVersion = { t: number; hash: string; size: number };
+
 /** a note as main reads it: its path in the notes folder (`work/Plan Q1.md`, `/` between folders; `.trash/` for the
  * trash) and its text (null: over 5 MB, never opened) */
 export interface NoteFile {

@@ -1,0 +1,101 @@
+// Run: node tests/desktop/history.test.ts (a temp folder; never the home folder)
+// A note's versions kept by hash: a repeat not kept, a rename carries them over, 90 days or the cap prunes them.
+import assert from 'node:assert';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import * as history from '../../desktop/history.ts';
+import { sha } from '../../desktop/notes.ts';
+
+const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'dude-history-'));
+const blobs = (dir: string) => fs.readdirSync(dir).filter((f) => /^[0-9a-f]{64}$/.test(f)).length;
+const b1 = Buffer.from('one'),
+  b2 = Buffer.from('two'),
+  b3 = Buffer.from('three');
+const DAY = 86400e3;
+
+// a repeat of the newest is not kept; a blob per distinct text
+const d1 = path.join(tmp, 'h1');
+history.setDir(d1);
+history.keep('a.md', b1, 1000);
+history.keep('a.md', b1, 2000);
+history.keep('a.md', b2, 3000);
+assert.deepStrictEqual(history.versions('a.md'), [
+  { t: 3000, hash: sha(b2), size: 3 },
+  { t: 1000, hash: sha(b1), size: 3 },
+]);
+assert.equal(blobs(d1), 2);
+assert.deepStrictEqual(history.blob('a.md', sha(b1)), b1);
+assert.equal(history.blob('b.md', sha(b1)), undefined);
+assert.equal(history.blob('a.md', 'x'.repeat(64)), undefined);
+
+// 90 days: the line at 1000 and its blob go, the one at 3000 is younger and stays
+history.prune(2000 + 90 * DAY); // 90 days and 1 s after 1000, 1 s short of 90 days after 3000
+assert.deepStrictEqual(history.versions('a.md'), [{ t: 3000, hash: sha(b2), size: 3 }]);
+assert.equal(blobs(d1), 1);
+assert.equal(history.blob('a.md', sha(b1)), undefined);
+
+// a rename keeps the history
+history.setDir(path.join(tmp, 'h2'));
+history.keep('work/Plan.md', b1, 1000);
+history.keep('work/Plan.md', b2, 2000);
+history.moved('work/Plan.md', 'ideas/Plan 2.md');
+assert.deepStrictEqual(
+  history.versions('ideas/Plan 2.md').map((v) => v.t),
+  [2000, 1000],
+);
+assert.deepStrictEqual(history.versions('work/Plan.md'), []);
+assert.deepStrictEqual(history.blob('ideas/Plan 2.md', sha(b1)), b1);
+history.keep('ideas/Plan 2.md', b3, 3000);
+assert.deepStrictEqual(
+  history.versions('ideas/Plan 2.md').map((v) => v.t),
+  [3000, 2000, 1000],
+);
+history.moved('none.md', 'other.md'); // no lines: nothing happens
+assert.deepStrictEqual(history.versions('other.md'), []);
+
+// the same text under two paths is one blob, and pruning one path's line keeps the blob the other names
+const d3 = path.join(tmp, 'h3');
+history.setDir(d3);
+history.keep('x.md', b1, 1000);
+history.keep('y.md', b1, 50 * DAY);
+assert.equal(blobs(d3), 1);
+history.prune(91 * DAY);
+assert.deepStrictEqual(history.versions('x.md'), []);
+assert.deepStrictEqual(history.blob('y.md', sha(b1)), b1);
+
+// the size cap: three 6-byte blobs over 10 bytes keep only the newest
+history.setDir(path.join(tmp, 'h4'));
+history.keep('a.md', Buffer.from('aaaaaa'), 1000);
+history.keep('a.md', Buffer.from('bbbbbb'), 2000);
+history.keep('a.md', Buffer.from('cccccc'), 3000);
+history.prune(4000, 10);
+assert.deepStrictEqual(
+  history.versions('a.md').map((v) => v.t),
+  [3000],
+);
+
+// a line cut short by a crash mid-append is skipped, and the next append starts on a line of its own
+const d5 = path.join(tmp, 'h5');
+history.setDir(d5);
+history.keep('a.md', b1, 1000);
+fs.appendFileSync(path.join(d5, 'log.jsonl'), '{"t":2000,"path":"a.md","ha');
+assert.deepStrictEqual(
+  history.versions('a.md').map((v) => v.t),
+  [1000],
+);
+history.keep('a.md', b2, 3000);
+assert.deepStrictEqual(
+  history.versions('a.md').map((v) => v.t),
+  [3000, 1000],
+);
+
+// a restored version's name, in local time
+assert.equal(
+  history.versionName('work/Plan.md', new Date(2026, 11, 14, 14, 2).getTime()),
+  'work/Plan (14 Dec 14.02).md',
+);
+assert.equal(history.versionName('Plan.md', new Date(2026, 0, 5, 9, 30).getTime()), 'Plan (5 Jan 09.30).md');
+
+fs.rmSync(tmp, { recursive: true, force: true });
+console.log('history ok');
