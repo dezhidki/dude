@@ -107,6 +107,14 @@ async function req(
   if (n > cap) {
     throw no('TOO_BIG');
   }
+  const data = Buffer.concat(parts);
+  if (o.keep?.includes(r.status)) {
+    return { status: r.status, headers: r.headers, data };
+  }
+  // copyparty sends a refused MOVE as 401; a wrong password's MOVE says read-access, never move-access
+  if (r.status === 401 && data.toString('utf8').includes('move-access')) {
+    throw no('FORBIDDEN');
+  }
   const word = ({ 401: 'AUTH', 403: 'FORBIDDEN', 404: 'NOT_FOUND' } as Record<number, DavFail>)[r.status];
   if (word) {
     throw no(word);
@@ -114,10 +122,10 @@ async function req(
   if (r.status >= 500) {
     throw no('SERVER');
   }
-  if (r.status >= 300 && !o.keep?.includes(r.status)) {
+  if (r.status >= 300) {
     throw no('BAD_ANSWER');
   }
-  return { status: r.status, headers: r.headers, data: Buffer.concat(parts) };
+  return { status: r.status, headers: r.headers, data };
 }
 
 const unxml = (s: string) =>
@@ -223,10 +231,19 @@ export async function move(cfg: DavCfg, from: string, to: string, overwrite: boo
 }
 
 export async function mkcol(cfg: DavCfg, dir: string): Promise<void> {
-  const r = await req(cfg, 'MKCOL', at(cfg, dir), { keep: [405] });
-  // copyparty answers 405 for a folder already there and for a file with that name: only a folder is success
-  if (r.status === 405 && !(await list(cfg, dir, 0)).some((e) => e.dir)) {
-    throw fail('EXISTS');
+  const no = (w: DavFail) => Object.assign(fail(w), { method: 'MKCOL' });
+  const r = await req(cfg, 'MKCOL', at(cfg, dir), { keep: [401, 405, 500] });
+  if (r.status === 401) {
+    // copyparty sends the same 401 page for a missing w as for a wrong password: a wrong one fails this listing too
+    await list(cfg, '', 0);
+    throw no('FORBIDDEN');
+  }
+  // copyparty answers 405 for a folder already there and 500 for a file with that name: only a folder is success
+  if (r.status === 405 || r.status === 500) {
+    const there = await list(cfg, dir, 0).catch((e: Error) => (e.message === 'NOT_FOUND' ? [] : Promise.reject(e)));
+    if (!there.some((e) => e.dir)) {
+      throw no(there.length > 0 ? 'EXISTS' : 'SERVER');
+    }
   }
 }
 

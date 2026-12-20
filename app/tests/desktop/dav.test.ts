@@ -94,9 +94,12 @@ await rejects(move(cfg, 'x.md', 'y.md', false), 'EXISTS');
 assert.deepStrictEqual([fake.files.get('x.md'), fake.files.get('y.md')], [file('xx', T), file('yy', T - 5000)]);
 await move(cfg, 'x.md', '.trash/sub/y.md', false);
 assert.deepStrictEqual(fake.files.get('.trash/sub/y.md'), file('xx', T));
+// copyparty refuses a MOVE without m with a 401: FORBIDDEN, not AUTH; a wrong password is still AUTH
 fake.rights = 'rwd';
-await rejects(move(cfg, 'y.md', 'z.md', true), 'FORBIDDEN');
+await assert.rejects(move(cfg, 'y.md', 'z.md', true), { message: 'FORBIDDEN', method: 'MOVE' });
+await rejects(move({ ...cfg, pass: 'nope' }, 'y.md', 'z.md', true), 'AUTH');
 fake.rights = 'rwmd';
+fake.authFails = 0;
 
 // a wrong password: AUTH after exactly one request (copyparty bans after 9)
 {
@@ -145,11 +148,21 @@ for (const len of ['', ' \n ']) {
   raw.close();
 }
 
-// mkcol: 405 on a folder is fine; 405 on a file with that name is EXISTS
+// mkcol: 405 on a folder is fine; 500 on a file with that name is EXISTS; a 500 with nothing there is SERVER
 fake.files.set('f.md', file('f'));
 await mkcol(cfg, 'newdir');
 await mkcol(cfg, 'newdir');
 await rejects(mkcol(cfg, 'f.md'), 'EXISTS');
+fake.before = (m) => (m === 'MKCOL' ? 500 : undefined);
+await rejects(mkcol(cfg, 'nothere'), 'SERVER');
+fake.before = undefined;
+// without w copyparty sends the wrong-password page: FORBIDDEN when the password reads the folder, else AUTH
+fake.rights = 'r';
+await assert.rejects(mkcol(cfg, 'nodir'), { message: 'FORBIDDEN', method: 'MKCOL' });
+fake.authFails = 0;
+await rejects(mkcol({ ...cfg, pass: 'nope' }, 'nodir'), 'AUTH');
+assert.strictEqual(fake.authFails, 2); // the MKCOL and the listing; a pass lists first, so it never gets here
+fake.rights = 'rwmd';
 
 // a dropped connection is OFFLINE
 fake.cutAfter = 1;
@@ -204,11 +217,30 @@ assert.strictEqual(failWord(new Error('x')), 'OFFLINE');
   assert.strictEqual((await raw('PUT', 'a.md', 'new')).status, 201);
   assert.strictEqual(fake.files.get('a.md')?.data.toString(), 'whole');
   fake.cutPut = null;
-  // the PUT reply names no Location
-  assert.strictEqual((await raw('PUT', 'loc.md', 'l')).headers.get('location'), null);
+  // the PUT reply names where the bytes landed, the stray name included
+  assert.strictEqual((await raw('PUT', 'loc.md', 'l')).headers.get('location'), `${fake.url}loc.md`);
+  assert.match(
+    (await raw('PUT', 'loc.md', 'l2')).headers.get('location') ?? '',
+    /\/notes\/loc\.md-\d+\.\d{6}-[\w-]{8}\.md$/,
+  );
+  // X-OC-Mtime's fraction is truncated, not rounded
+  await raw('PUT', 'frac.md', 'f', { 'x-oc-mtime': '1797748152.9996' });
+  assert.strictEqual(fake.files.get('frac.md')?.mtime, 1797748152999);
+  // a MOVE without m is a 401 naming move-access; a folder MOVE onto a folder merges, even with Overwrite: F
+  fake.rights = 'rwd';
+  const nom = await raw('MOVE', 'loc.md', undefined, { destination: `${fake.url}m.md` });
+  assert.deepStrictEqual([nom.status, (await nom.text()).includes('move-access')], [401, true]);
+  fake.rights = 'rwmd';
+  fake.files.set('d1/x.md', file('x'));
+  fake.files.set('d2/y.md', file('y'));
+  assert.strictEqual(
+    (await raw('MOVE', 'd1', undefined, { destination: `${fake.url}d2`, overwrite: 'F' })).status,
+    201,
+  );
+  assert.deepStrictEqual([fake.files.has('d2/x.md'), fake.files.has('d2/y.md')], [true, true]);
   fake.files.set('a.md', file('over', 5000));
   // DELETE is for good
-  assert.strictEqual((await raw('DELETE', 'a.md')).status, 204);
+  assert.strictEqual((await raw('DELETE', 'a.md')).status, 200);
   assert.strictEqual(fake.files.has('a.md'), false);
   assert.strictEqual((await raw('DELETE', 'a.md')).status, 404);
   // Depth: infinity refused; no ETag anywhere
@@ -217,9 +249,14 @@ assert.strictEqual(failWord(new Error('x')), 'OFFLINE');
   const g = await raw('GET', 'b.md');
   assert.strictEqual(g.headers.get('etag'), null);
   assert.strictEqual(g.headers.get('x-lastmod3'), String(T));
-  // MKCOL: 201, then 405
+  // MKCOL: 201, then 405; over a file 500; without w the 401 a wrong password gets
   assert.strictEqual((await raw('MKCOL', 'new')).status, 201);
   assert.strictEqual((await raw('MKCOL', 'new')).status, 405);
+  assert.strictEqual((await raw('MKCOL', 'b.md')).status, 500);
+  fake.rights = 'r';
+  const now = await raw('MKCOL', 'new2');
+  assert.deepStrictEqual([now.status, await now.text()], [401, '<pre>authenticate']);
+  fake.rights = 'rwmd';
 }
 
 await fake.close();

@@ -401,6 +401,25 @@ for (const mode of [0o000, 0o444]) {
   assert.ok(fs.statSync(path.join(w.dir, 'empty')).isDirectory());
 }
 
+// a right taken away after connect: copyparty refuses the MOVE (a trash) or the MKCOL with a 401, but the pass names
+// the missing right and the password is not marked refused
+for (const [rights, act, said] of [
+  ['rwd', (w: Awaited<ReturnType<typeof world>>) => fs.rmSync(path.join(w.dir, 'a.md')), 'NEED_MOVE'],
+  ['rmd', (w: Awaited<ReturnType<typeof world>>) => fs.mkdirSync(path.join(w.dir, 'new')), 'NEED_WRITE'],
+] as const) {
+  const w = await world();
+  w.mine('a.md', 'a');
+  await w.connect();
+  assert.ok(w.fake.files.has('a.md'));
+  w.fake.rights = rights;
+  act(w);
+  sync.wake();
+  await settle();
+  assert.deepStrictEqual([sync.status().state, sync.status().said], ['stopped', said], rights);
+  assert.strictEqual(JSON.parse(fs.readFileSync(w.serverFile, 'utf8')).refused, undefined, rights);
+  assert.strictEqual(w.fake.authFails, 0, rights);
+}
+
 // a refused password stays refused after a restart or an unlock: kept in notes-server.json (never the password),
 // never sent again; only connect with a password clears it
 {

@@ -1,6 +1,7 @@
 // An in-process copyparty v1.20.29 WebDAV volume at /notes/, as the notes sync spec's table describes it: no ETag,
 // If-Match ignored, a PUT over a file without the right headers saved as a stray copy, a cut PUT leaving half a file,
-// DELETE for good. Tests set the knobs (rights, cutAfter, cutPut, before, extraHrefs) between calls.
+// DELETE for good, a refused MOVE or MKCOL sent as 401. Checked against a real one (MKCOL over a file is its 500
+// traceback page). Tests set the knobs (rights, cutAfter, cutPut, before, extraHrefs) between calls.
 import { randomBytes } from 'node:crypto';
 import http from 'node:http';
 import type { AddressInfo } from 'node:net';
@@ -72,10 +73,12 @@ export async function fakeDav(
     if (status) {
       return end(status);
     }
+    // copyparty's 401 page: a wrong password, and a MKCOL without w, get this same page
+    const deny = (text = '<pre>authenticate') => end(401, text, { 'www-authenticate': 'Basic realm="a"' });
     const auth = Buffer.from((q.headers.authorization ?? '').replace(/^Basic /, ''), 'base64').toString();
     if (auth.slice(auth.indexOf(':') + 1) !== f.pass || !auth.includes(':')) {
       f.authFails++;
-      return end(401, 'bad pw');
+      return deny();
     }
     if (path === null) {
       return end(404);
@@ -133,7 +136,7 @@ export async function fakeDav(
         return end(403);
       }
       const set = q.headers['x-oc-mtime'];
-      const mtime = set ? Math.round(Number(set) * 1000) : Date.now();
+      const mtime = set ? Math.floor(Number(set) * 1000) : Date.now(); // copyparty truncates the fraction
       const over = can('d') && (set || q.headers.replace); // the only PUT over a file that unlinks it first
       if (file && over && f.cutPut !== null) {
         // copyparty unlinks before it writes: a dropped upload leaves only what arrived
@@ -152,11 +155,13 @@ export async function fakeDav(
         to = `${path}-${Math.floor(t / 1000)}.${String((t % 1000) * 1000).padStart(6, '0')}-${randomBytes(6).toString('base64url')}${ext}`;
       }
       f.files.set(to, { data: body, mtime });
-      return end(201);
+      // where the bytes landed, the stray name included
+      const location = `http://${q.headers.host}${href(to, false)}`;
+      return end(201, '', set ? { location, 'x-oc-mtime': 'accepted' } : { location });
     }
     if (method === 'MOVE') {
       if (!can('m')) {
-        return end(403);
+        return deny(`<pre>you don't have move-access in '${ROOT}${path}' or below '${ROOT.slice(0, -1)}'`); // its 403 sent as 401
       }
       const to = pathOf(String(q.headers.destination ?? ''));
       if (to === null || to === '') {
@@ -165,7 +170,8 @@ export async function fakeDav(
       if (!file && !isDir(path)) {
         return end(404);
       }
-      if ((f.files.has(to) || isDir(to)) && q.headers.overwrite === 'F') {
+      // only a file refuses: a folder onto a folder merges
+      if (file && (f.files.has(to) || isDir(to)) && q.headers.overwrite === 'F') {
         return end(400, 'target file exists');
       }
       for (const [k, v] of [...f.files]) {
@@ -195,13 +201,16 @@ export async function fakeDav(
       for (const k of [...dirs].filter(under(path))) {
         dirs.delete(k);
       }
-      return end(204);
+      return end(200, 'deleted 1 files (and 0/0 folders)');
     }
     if (method === 'MKCOL') {
       if (!can('w')) {
-        return end(403);
+        return deny();
       }
-      if (file || isDir(path)) {
+      if (file) {
+        return end(500, '<pre>FileExistsError'); // a file of that name: a traceback page
+      }
+      if (isDir(path)) {
         return end(405);
       }
       dirs.add(path);
