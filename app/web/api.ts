@@ -547,6 +547,7 @@ export type SyncSay =
   | 'WRONG_PASSWORD'
   | 'NEED_PASSWORD'
   | 'NO_FOLDER'
+  | 'BAD_URL'
   | 'CERT'
   | 'NEED_WRITE'
   | 'NEED_MOVE'

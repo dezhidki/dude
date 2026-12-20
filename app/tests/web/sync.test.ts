@@ -35,6 +35,7 @@ assert.strictEqual(
 );
 assert.strictEqual(line({ state: 'stopped', said: 'WRONG_PASSWORD' }), 'wrong password. sync stopped.');
 assert.strictEqual(line({ state: 'stopped', said: 'NEED_PASSWORD' }), 'need password.');
+assert.strictEqual(line({ state: 'stopped', said: 'BAD_URL' }), 'server folder: no login, ? or # in it.');
 assert.strictEqual(line({ state: 'stopped' }), 'sync stopped.');
 assert.strictEqual(line({ state: 'waiting' }), 'sync fail. try again soon.');
 assert.strictEqual(

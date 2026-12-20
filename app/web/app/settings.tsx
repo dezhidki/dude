@@ -485,7 +485,7 @@ function SyncSection() {
           ) : null}
           {S.sync.skipped.length ? (
             <p class="hint syncsaid" data-a="sync-skipped">
-              {`not synced: ${S.sync.skipped.slice(0, 5).join(', ')}${S.sync.skipped.length > 5 ? ` and ${S.sync.skipped.length - 5} more` : ''}. bad name, twin or over 5 MB.`}
+              {`not synced: ${S.sync.skipped.slice(0, 5).join(', ')}${S.sync.skipped.length > 5 ? ` and ${S.sync.skipped.length - 5} more` : ''}. bad name, twin, over 5 MB or server said no.`}
             </p>
           ) : null}
         </div>

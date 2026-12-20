@@ -980,7 +980,7 @@ export async function connect(url: string, user: string, given: string): Promise
   };
   const parsed = URL.canParse(u) ? new URL(u) : null;
   if (parsed && (parsed.username || parsed.password || parsed.search || parsed.hash)) {
-    return stop('NO_FOLDER'); // a login, a ?query or a #part in it: no folder of dude's
+    return stop('BAD_URL'); // a login, a ?query or a #part in it: not a folder URL
   }
   if (!pw) {
     return stop('NEED_PASSWORD');

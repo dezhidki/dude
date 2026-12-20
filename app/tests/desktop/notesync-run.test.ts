@@ -737,7 +737,7 @@ for (const [rights, act, said] of [
   const base = w.fake.url.slice(0, -1);
   for (const url of [base.replace('//', '//me:pw@'), `${base}?x=1`, `${base}#a`]) {
     const s = await sync.connect(url, 'me', 'pw');
-    assert.deepStrictEqual([s.state, s.said], ['stopped', 'NO_FOLDER'], url);
+    assert.deepStrictEqual([s.state, s.said], ['stopped', 'BAD_URL'], url);
   }
   assert.strictEqual(fetches, at);
 }

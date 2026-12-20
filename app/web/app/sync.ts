@@ -13,6 +13,7 @@ export const SYNC_SAYS: Record<Exclude<SyncSay, 'WOULD_TRASH'>, string> = {
   WRONG_PASSWORD: 'wrong password. sync stopped.',
   NEED_PASSWORD: 'need password.',
   NO_FOLDER: 'no such folder.',
+  BAD_URL: 'server folder: no login, ? or # in it.',
   CERT: 'server cert not trusted.',
   NEED_WRITE: 'need write right (w) on server.',
   NEED_MOVE: 'need move right (m) on server.',
