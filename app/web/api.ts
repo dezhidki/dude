@@ -608,6 +608,20 @@ export interface Notes {
   saveNow(path: string, text: string, base: string | null): string;
   /** another app's changes, as they come */
   onChange(cb: (d: NotesDiff) => void): void;
+  // sync with the server (desktop/notesync.ts) and the versions it kept: main only, none in the demo
+  syncStatus?(): Promise<SyncStatus>;
+  /** the server checked, kept and synced; pass '': the one in use */
+  syncSet?(url: string, user: string, pass: string): Promise<SyncStatus>;
+  /** a pass now (Sync Notes) */
+  syncNow?(): Promise<SyncStatus>;
+  /** sync off; forget: the server and its password dropped too */
+  syncOff?(forget: boolean): Promise<SyncStatus>;
+  /** a note's kept versions, newest first */
+  noteHistory?(path: string): Promise<NoteVersion[]>;
+  /** a kept version saved as a new note beside it (history.versionName) */
+  restoreVersion?(path: string, hash: string): Promise<NotesDiff>;
+  /** sync's status, as it changes */
+  onSync?(cb: (e: SyncEvent) => void): void;
 }
 
 declare global {

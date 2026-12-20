@@ -10,6 +10,7 @@ import {
   MessageChannelMain,
   Notification,
   nativeImage,
+  net,
   powerMonitor,
   safeStorage,
   session,
@@ -22,6 +23,7 @@ import { calendarSaidNo, isAuthError, tryAgain } from './auth-errors.ts';
 import './ca.ts';
 import * as calendar from './calendar.ts';
 import { download } from './files.ts';
+import * as history from './history.ts';
 import { type Calls, callOk, type NoteCalls, noteCallOk } from './ipcargs.ts';
 import { busNames, keyringFor, pack, unpack, Vault } from './keys.ts';
 import * as local from './local.ts';
@@ -29,6 +31,7 @@ import { looksProcess } from './looks.ts';
 import * as mail from './mail.ts';
 import { menuFor } from './menu.ts';
 import * as notes from './notes.ts';
+import * as notesync from './notesync.ts';
 import type { Acct } from './oauth.ts';
 import * as oauth from './oauth.ts';
 
@@ -144,12 +147,16 @@ mail.setCacheDir(path.join(app.getPath('userData'), 'mailcache'));
 calendar.setRoomsDir(path.join(app.getPath('userData'), 'mailcache'));
 local.setDir(path.join(app.getPath('userData'), 'search'));
 notes.setHome(app.getPath('userData'), app.getPath('home'));
+notesync.setDataDir(app.getPath('userData'));
+history.setDir(path.join(app.getPath('userData'), 'notes-history'));
 
 // Tokens are kept by the system keychain when one answers, else under a passphrase or as plain text, as picked
 // (keys.ts). On Linux with no keyring Electron reports none (its basic_text store has a key built into Chromium).
 let vault!: Vault;
 /** the OpenRouter key: kept with the accounts in the sign-in file (keys.ts pack); never sent to the window or logged */
 let aiKey = '';
+/** the notes server's password, kept as the key is. notesync.ts has the one in use */
+let davPass = '';
 
 function loadAccounts(): Acct[] {
   vault = new Vault(store(), {
@@ -165,12 +172,14 @@ function loadAccounts(): Acct[] {
   } catch {}
   const kept = unpack<Acct>(text);
   aiKey = kept.aiKey;
+  davPass = kept.davPass;
   return kept.list;
 }
 
 /** the accounts as they are kept: a sign-in, sign-out or calendar connect that can't be saved fails, and says so. The
- * key goes in only the way the user picked (vault.keepsKey) */
-const saveAccounts = (list: Acct[]) => vault.save(pack(list, vault.keepsKey ? aiKey : ''));
+ * key and the password go in only the way the user picked (vault.keepsKey) */
+const saveAccounts = (list: Acct[]) =>
+  vault.save(pack(list, vault.keepsKey ? { aiKey, davPass } : { aiKey: '', davPass: '' }));
 
 /** a token renewed by a mail or calendar call that worked: a save that fails goes to the log, as the call isn't failed
  * for it, nor sent again */
@@ -221,18 +230,19 @@ const handlers = {
   listCached: (view) => mail.listCached(active(), view),
   keyStatus: () => vault.status(),
   unlock: async (pass) => {
-    ({ list: accounts, aiKey } = unpack<Acct>(await vault.unlock(pass)));
+    ({ list: accounts, aiKey, davPass } = unpack<Acct>(await vault.unlock(pass)));
     if (accounts[0]) {
       local.start(accounts[0], logLine);
     }
+    startSync();
     return accounts.map(shown);
   },
   keepAs: async (how, pass) => {
-    await vault.choose(how, pack(accounts, aiKey), pass);
+    await vault.choose(how, pack(accounts, { aiKey, davPass }), pass);
     return vault.status();
   },
   forgetKeys: () => {
-    vault.forget();
+    vault.forget(); // sync belongs to no account: it runs on, its password kept only until dude closes
     accounts = [];
     aiKey = '';
   },
@@ -532,6 +542,7 @@ app.whenReady().then(() =>
       mail.watch(a, mailChanged);
       setTimeout(mailChanged, 3000);
     }
+    notesync.wake();
   }),
 );
 
@@ -580,23 +591,104 @@ ipcMain.handle('mail', async (e, name: string, ...args: unknown[]) => {
 // The notes folder (notes.ts): its own calls, apart from the mail's. Notes belong to no account: no sign-in, no retry.
 // Main keeps the folder's path: only its dialog or ~/Notes sets it, so the window never names a folder. Another app's
 // changes go to the window as they come
+// Sync (notesync.ts) runs on the folder in use, so main opens it itself when the window hasn't: from the tray too.
+// Each edit, dude's or another app's, starts a pass soon; sync's own changes don't
 const notesChanged = (d: NotesDiff) => win?.webContents.send('dude:notes', d);
 const watched = <T>(f: T) => {
-  notes.watch(notesChanged);
+  notes.watch((d) => {
+    notesChanged(d);
+    notesync.soon();
+  });
   return f;
 };
+const switched = <T>(f: T) => {
+  notesync.wake();
+  return watched(f);
+};
+const edited =
+  <A extends unknown[]>(f: (...a: A) => NotesDiff) =>
+  (...a: A) => {
+    const d = f(...a);
+    notesync.soon();
+    return d;
+  };
+/** a note's versions follow dude's own rename, move or trash. A damaged history log doesn't fail the move made */
+function keepHistory(from: string, to: string) {
+  try {
+    history.moved(from, to);
+  } catch (e) {
+    logError('notes history', (e as NodeJS.ErrnoException).code ?? (e as Error).name);
+  }
+}
+notesync.setup({
+  send: (e) => win?.webContents.send('dude:sync', e),
+  changed: notesChanged,
+  savePass: (pass) => {
+    const was = davPass;
+    davPass = pass;
+    try {
+      saveAccounts(accounts);
+    } catch (e) {
+      davPass = was; // not saved: the password kept stays the old one
+      throw e;
+    }
+  },
+  kept: () => (vault.keepsKey ? vault.status().store : null),
+  log: logLine,
+});
+/** at start and after an unlock: the server kept, with the vault's password ('' none: Settings asks for it alone) */
+function startSync() {
+  notesync.configure(davPass);
+  if (notesync.status().on && !notes.folderNow()) {
+    try {
+      watched(notes.open());
+    } catch (e) {
+      logError('notes open', (e as NodeJS.ErrnoException).code ?? e);
+    }
+  }
+}
+// the network back: a pass now, not at the next minute
+let online = true;
+setInterval(() => {
+  if (net.isOnline() && !online) {
+    notesync.wake();
+  }
+  online = net.isOnline();
+}, 5e3).unref();
 const noteHandlers = {
   open: () => watched(notes.open()),
   pick: async () => {
     const r = await dialog.showOpenDialog(win, { properties: ['openDirectory', 'createDirectory'] });
-    return r.canceled || !r.filePaths[0] ? null : watched(notes.choose(r.filePaths[0]));
+    return r.canceled || !r.filePaths[0] ? null : switched(notes.choose(r.filePaths[0]));
   },
-  useHome: () => watched(notes.useHome()),
-  write: notes.write,
-  create: notes.create,
-  mkdir: notes.mkdir,
-  move: notes.move,
-  trash: notes.trash,
+  useHome: () => switched(notes.useHome()),
+  write: edited(notes.write),
+  create: edited(notes.create),
+  mkdir: edited(notes.mkdir),
+  move: edited((from: string, to: string) => {
+    const d = notes.move(from, to);
+    keepHistory(from, to);
+    return d;
+  }),
+  trash: edited((rel: string) => {
+    const d = notes.trash(rel);
+    keepHistory(rel, d.files[0].path);
+    return d;
+  }),
+  syncStatus: () => notesync.status(),
+  syncSet: notesync.connect,
+  syncNow: notesync.now,
+  syncOff: notesync.off,
+  noteHistory: history.versions,
+  // only a version the log has, saved beside the note under a free name
+  restoreVersion: (p, hash) => {
+    const v = history.versions(p).find((x) => x.hash === hash),
+      b = v && history.blob(p, hash);
+    if (!v || !b) {
+      throw new Error('GONE');
+    }
+    return edited(notes.create)(history.versionName(p, v.t), b);
+  },
 } satisfies {
   [K in keyof NoteCalls]: (
     ...args: Parameters<NoteCalls[K]>
@@ -718,6 +810,7 @@ app.whenReady().then(() => {
   if (accounts[0]) {
     local.start(accounts[0], logLine);
   }
+  startSync();
   createWindow();
   try {
     createTray();
