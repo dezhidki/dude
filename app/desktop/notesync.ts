@@ -87,8 +87,12 @@ const BIG = 5 << 20;
 const SAVE_EVERY = 50;
 const DEPTH = 32; // folder levels synced: a symlink loop on the server ends here
 const tooDeep = (p: string) => p.split('/').length > DEPTH;
-// a server failure on one note: it is skipped this pass, the others go on
+// a server failure on one note: it is skipped this pass, the others go on. FAILS_IN_ROW of them in a row (a full disk
+// that still lists) end the pass as SERVER_FAILS
 const ONE_NOTE = ['SERVER', 'BAD_ANSWER', 'EXISTS', 'NOT_FOUND'];
+const FAILS_IN_ROW = 3;
+// the server refused a name (a rename's MOVE, a folder's MKCOL): that one is skipped this pass, nothing recorded
+const REFUSED = ['SERVER', 'BAD_ANSWER'];
 const sec = (ms: number) => Math.floor(ms / 1000) * 1000;
 const same = (a: Seen | undefined, b: Seen | undefined) => a?.mtime === b?.mtime && a?.size === b?.size;
 
@@ -197,7 +201,8 @@ type Side = { path: string; seen: Seen };
 
 const TRASH_MAX = 10;
 
-/** one pass both ways. Throws a DavFail word, NO_NOTES, NOTES_PARTIAL, FOLDER_CHANGED, or WOULD_TRASH (with count)
+/** one pass both ways. Throws a DavFail word, NO_NOTES, NOTES_PARTIAL, FOLDER_CHANGED, SERVER_FAILS (3 notes in a row
+ * refused), or WOULD_TRASH (with count)
  * when it would trash more than upTo notes and over 10, or 3 or more and over a quarter of a side; then it saves
  * nothing more. What it threw carries diffs: the local changes made before it, for the window */
 /** flush: given the local changes so far every SAVE_EVERY acts, so the window is not stale through a long pass */
@@ -233,7 +238,7 @@ async function passInto(
   // both sides keyed by NFC, each keeping its own name
   const local = new Map<string, Side>();
   const remote = new Map<string, Side>();
-  const big = new Set<string>(); // keys over 5 MB on either side, or too deep: left out on both
+  const big = new Set<string>(); // keys over 5 MB on either side, too deep, or refused a name: left out on both
   const add = (m: Map<string, Side>, p: string, seen: Seen) => {
     const k = nfc(p);
     if (m.has(k)) {
@@ -473,7 +478,13 @@ async function passInto(
     try {
       await dav.move(cfg, r.path, l.path, false);
     } catch (e) {
-      if ((e as Error).message !== 'EXISTS') {
+      const w = (e as Error).message;
+      if (REFUSED.includes(w)) {
+        // the new name refused: both names left as they are, the record too, tried again next pass
+        out.skipped.push({ path: l.path, why: 'FAILED' });
+        leaveOut(m.from);
+        leaveOut(m.to);
+      } else if (w !== 'EXISTS') {
         throw e;
       }
       continue;
@@ -535,16 +546,29 @@ async function passInto(
   const dirsHere = new Map(listed.dirs.filter((d) => !d.startsWith('.trash/') && !tooDeep(d)).map((d) => [nfc(d), d]));
   const dirsThere = new Map(remoteList.dirs.map((d) => [nfc(d), d]));
   const known = new Set(state.dirs);
+  const refused: string[] = []; // folders the server refused to make: what is in them is left out this pass
   for (const d of [...new Set([...dirsHere.keys(), ...dirsThere.keys()])].sort()) {
     const here = dirsHere.get(d);
     const there = dirsThere.get(d);
+    if (refused.some((f) => d.startsWith(`${f}/`))) {
+      continue;
+    }
     if (here && there) {
       known.add(d);
     } else if (!known.has(d) && here) {
       try {
         await dav.mkcol(cfg, here);
       } catch (e) {
-        if ((e as Error).message !== 'EXISTS') {
+        const w = (e as Error).message;
+        if (REFUSED.includes(w)) {
+          out.skipped.push({ path: here, why: 'FAILED' }); // not known: tried again next pass
+          refused.push(d);
+          for (const k of [...local.keys(), ...remote.keys()].filter((x) => x.startsWith(`${d}/`))) {
+            leaveOut(k);
+          }
+          continue;
+        }
+        if (w !== 'EXISTS') {
           throw e;
         }
       }
@@ -584,6 +608,7 @@ async function passInto(
   };
 
   let acts = 0;
+  let failsInRow = 0;
   for (const [k, act] of plan) {
     const l = local.get(k);
     const r = remote.get(k);
@@ -618,6 +643,7 @@ async function passInto(
       } else {
         continue;
       }
+      failsInRow = 0;
     } catch (e) {
       // grown past 5 MB since the listing, on either side, or refused by the server: this pass leaves it
       const w = (e as Error).message;
@@ -625,6 +651,10 @@ async function passInto(
         throw e;
       }
       out.skipped.push({ path: (l ?? r)?.path ?? k, why: w === 'TOO_BIG' ? 'TOO_BIG' : 'FAILED' });
+      if (w !== 'TOO_BIG' && ++failsInRow >= FAILS_IN_ROW) {
+        writeJson(stateFile(), state); // only what went through: a failed note's record never moves
+        throw Object.assign(new Error('SERVER_FAILS'), { method: (e as { method?: string }).method });
+      }
     }
     if (++acts % SAVE_EVERY === 0) {
       writeJson(stateFile(), state);
@@ -635,6 +665,9 @@ async function passInto(
   }
   delete state.first;
   writeJson(stateFile(), state);
+  if (inUse.folderNow() !== folder) {
+    throw new Error('FOLDER_CHANGED'); // switched after the last write here: its changes are not the window's folder's
+  }
   return out;
 }
 

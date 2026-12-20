@@ -3,7 +3,7 @@
 
 import type { Notes, NoteVersion, SyncEvent, SyncSay, SyncStatus } from '../api.ts';
 import { errText } from '../errors.ts';
-import { titleOf } from '../notelinks.ts';
+import { inTrash, titleOf } from '../notelinks.ts';
 import type { Row } from './commands/command.ts';
 import { change, fmtTime, fold, MONTHS, S, toast } from './core.ts';
 import { openCmd } from './layer.tsx';
@@ -191,14 +191,20 @@ export function historyRows(q: string): Row[] {
       ];
 }
 
-/** a kept version saved as a new note beside the note (main picks a free name), never over it; the note stays open */
-const restore = (path: string, hash: string) =>
-  S.notes?.open !== path
-    ? toast('note renamed. open Note History again.')
-    : N.restoreVersion?.(path, hash).then(
-        (d) => {
-          change(() => applyDiff(d, false));
-          toast('version back beside note.');
-        },
-        (e: unknown) => toast(`restore fail: ${noteErr(e)}`),
-      );
+/** a kept version saved as a new note beside the note (main picks a free name), never over it; the note stays open.
+ * The note closed, removed or renamed under the picker: said, and nothing restored */
+const restore = (path: string, hash: string) => {
+  const n = S.notes;
+  if (n?.open !== path || n.gone) {
+    const gone = !n?.open || n.gone || inTrash(n.open);
+    toast(gone ? 'note gone. nothing restored.' : 'note renamed. open Note History again.');
+    return;
+  }
+  N.restoreVersion?.(path, hash).then(
+    (d) => {
+      change(() => applyDiff(d, false));
+      toast('version back beside note.');
+    },
+    (e: unknown) => toast(`restore fail: ${noteErr(e)}`),
+  );
+};

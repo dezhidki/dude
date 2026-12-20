@@ -779,6 +779,57 @@ for (const [rights, act, said] of [
   assert.ok(w.sent.some((e) => e.first));
 }
 
+// a full disk: the pass ends after 3 refused writes, waiting with no word (the line: sync fail), logged once
+{
+  const w = await world();
+  w.mine('a.md', 'a');
+  await w.connect();
+  for (const x of ['f', 'g', 'h', 'i']) {
+    w.mine(`${x}.md`, x);
+  }
+  w.fake.before = (m) => (m === 'PUT' ? 507 : undefined);
+  const from = logs.length;
+  sync.wake();
+  await settle();
+  assert.deepStrictEqual([sync.status().state, sync.status().said], ['waiting', null]);
+  assert.deepStrictEqual(logs.slice(from), ['notes sync PUT SERVER_FAILS']);
+  w.fake.before = undefined;
+}
+
+// a crash between connect's steps leaves the new server off and refused: a restart says nothing is wrong, and `on`
+// asks for the password, never says it was wrong
+{
+  const w = await world();
+  fs.writeFileSync(w.serverFile, JSON.stringify({ url: w.fake.url, user: 'me', on: false, refused: true }));
+  sync.configure('old');
+  assert.deepStrictEqual([sync.status().state, sync.status().said], ['off', null]);
+  const s = await w.connect('');
+  assert.deepStrictEqual([s.state, s.said], ['stopped', 'NEED_PASSWORD']);
+  assert.strictEqual(w.fake.log.length, 0);
+}
+
+// history prune: at most once a day. A version 91 days old stays through a pass within the day, and goes a day later
+{
+  const realNow = Date.now;
+  let skew = 0;
+  Date.now = () => realNow() + skew;
+  const w = await world();
+  w.mine('a.md', 'a');
+  await w.connect(); // prunes now, or did within the day
+  history.keep('a.md', Buffer.from('old'), realNow() - 91 * 86400e3);
+  const old = () => history.versions('a.md').some((v) => history.blob('a.md', v.hash)?.toString() === 'old');
+  assert.ok(old());
+  tick(60e3);
+  await settle();
+  assert.ok(w.roots().length >= 2); // a second pass ran
+  assert.ok(old());
+  skew = 86400e3 + 1;
+  tick(60e3);
+  await settle();
+  assert.ok(!old());
+  Date.now = realNow;
+}
+
 // dude.log: only the method and the word, never a note's name or the server's path
 assert.ok(logs.length > 0);
 for (const l of logs) {

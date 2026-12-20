@@ -329,6 +329,118 @@ const tempName = (w: { state: () => { device: string } }, key: string) =>
   assert.ok(w.serverAll()['a.md']);
 }
 
+// a server that lists but refuses every write (a full disk): the pass ends after 3 refused in a row, as SERVER_FAILS,
+// with no record for any of them; a success between refusals starts the count again
+{
+  const w = await world();
+  for (const x of ['a', 'b', 'c', 'd', 'e']) {
+    w.mine(`${x}.md`, x);
+  }
+  w.fake.before = (m) => (m === 'PUT' ? 507 : undefined);
+  await assert.rejects(w.run(), /^Error: SERVER_FAILS$/);
+  assert.strictEqual(w.fake.log.filter((l) => l.method === 'PUT').length, 3);
+  assert.deepStrictEqual(w.state().notes, {});
+  // a, b refused, c goes, d, e refused: 4 skipped, never 3 in a row
+  let puts = 0;
+  w.fake.before = (m) => (m === 'PUT' && ++puts !== 3 ? 507 : undefined);
+  const out = await w.run();
+  assert.deepStrictEqual(
+    out.skipped.map((x) => x.path),
+    ['a.md', 'b.md', 'd.md', 'e.md'],
+  );
+  assert.deepStrictEqual(Object.keys(w.state().notes), ['c.md']);
+  w.fake.before = undefined;
+  assert.deepStrictEqual((await w.run()).skipped, []);
+  assert.deepStrictEqual(Object.keys(w.serverAll()).sort(), ['a.md', 'b.md', 'c.md', 'd.md', 'e.md']);
+}
+
+// a local rename the server refuses (its MOVE a 500, a name it won't take): that note is skipped, both names left as
+// they are, the record too; nothing trashed. Next pass the rename goes
+{
+  const w = await world();
+  w.mine('a.md', 'a');
+  w.mine('z.md', 'z');
+  await w.run();
+  const was = w.state().notes['a.md'];
+  fs.renameSync(path.join(w.dir, 'a.md'), path.join(w.dir, 'b.md'));
+  w.mine('y.md', 'y');
+  w.fake.before = (m, p) => (m === 'MOVE' && p === 'a.md' ? 500 : undefined);
+  const out = await w.run();
+  assert.deepStrictEqual(out.skipped, [{ path: 'b.md', why: 'FAILED' }]);
+  assert.deepStrictEqual(sorted(w.serverAll()), { 'a.md': 'a', 'y.md': 'y', 'z.md': 'z' });
+  assert.deepStrictEqual(w.state().notes['a.md'], was);
+  assert.ok(!w.state().notes['b.md']);
+  assert.deepStrictEqual(w.trashed(), {});
+  w.fake.before = undefined;
+  assert.deepStrictEqual((await w.run()).skipped, []);
+  assert.deepStrictEqual(sorted(w.serverAll()), { 'b.md': 'a', 'y.md': 'y', 'z.md': 'z' });
+  assert.deepStrictEqual(sorted(w.localAll()), { 'b.md': 'a', 'y.md': 'y', 'z.md': 'z' });
+}
+
+// a local folder the server refuses to make (MKCOL a 500): the folder is skipped, the notes in it and below left out,
+// never 3 refused in a row; the rest syncs. Not recorded: next pass it is made
+{
+  const w = await world();
+  w.mine('bad/x.md', 'x');
+  w.mine('bad/y.md', 'y');
+  w.mine('bad/z.md', 'z');
+  w.mine('bad/sub/w.md', 'w');
+  w.mine('top.md', 't');
+  w.fake.before = (m, p) => (m === 'MKCOL' && p === 'bad' ? 500 : undefined);
+  const out = await w.run();
+  assert.deepStrictEqual(out.skipped, [{ path: 'bad', why: 'FAILED' }]);
+  assert.deepStrictEqual(w.serverAll(), { 'top.md': 't' });
+  assert.ok(!w.fake.log.some((l) => l.method === 'MKCOL' && l.path === 'bad/sub'));
+  assert.deepStrictEqual(Object.keys(w.state().notes), ['top.md']);
+  assert.deepStrictEqual(w.state().dirs, []);
+  w.fake.before = undefined;
+  assert.deepStrictEqual((await w.run()).skipped, []);
+  assert.deepStrictEqual(sorted(w.serverAll()), sorted(w.localAll()));
+  assert.deepStrictEqual(w.state().dirs, ['bad', 'bad/sub']);
+}
+
+// a long pass gives the window its local changes every 50 acts, not only at its end
+{
+  const w = await world();
+  for (let i = 0; i < 120; i++) {
+    w.theirs(`n${String(i).padStart(3, '0')}.md`, `${i}`);
+  }
+  const flushed: number[] = [];
+  const out = await pass(w.cfg, 0, (d) => flushed.push(d.length));
+  assert.deepStrictEqual(flushed, [50, 50]);
+  assert.strictEqual(out.diffs.length, 20);
+}
+
+// the folder switched after the pass's last write there: no flush and no diffs for the old folder; the pass ends as
+// FOLDER_CHANGED. Here the 50th act is a server trash (no local write), and the switch comes during its MOVE
+{
+  const w = await world();
+  w.mine('z.md', 'z');
+  await w.run();
+  fs.rmSync(path.join(w.dir, 'z.md'));
+  for (let i = 0; i < 49; i++) {
+    w.theirs(`n${String(i).padStart(2, '0')}.md`, `${i}`);
+  }
+  const z = w.fake.files.get('z.md');
+  w.fake.files.delete('z.md');
+  w.fake.files.set('z.md', z as NonNullable<typeof z>); // listed last: the 50th act
+  const other = path.join(w.dir, '..', `${path.basename(w.dir)}-other`);
+  fs.mkdirSync(other);
+  w.fake.before = (m, p) => {
+    if (m === 'MOVE' && p === 'z.md') {
+      notes.useDir(other);
+    }
+    return undefined;
+  };
+  const flushed: number[] = [];
+  await assert.rejects(
+    pass(w.cfg, 0, (d) => flushed.push(d.length)),
+    (e: Error & { diffs?: unknown[] }) => e.message === 'FOLDER_CHANGED' && e.diffs?.length === 49,
+  );
+  assert.deepStrictEqual(flushed, []);
+  assert.ok(w.serverAll()['.trash/z.md']);
+}
+
 // a symlink loop on the server (each folder holding itself): listed 32 levels down, then left
 {
   const w = await world();

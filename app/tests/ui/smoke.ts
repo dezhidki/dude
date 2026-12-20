@@ -6788,6 +6788,11 @@ const STEPS: Step[] = [
     'notes history renamed',
     `return __cmd('Note History').then(() => __until(() => __hrows().startsWith('14 Dec 14.02'))).then(() => { const r = __sy.length; __notes.outside.move('work/Plan Q1.md', 'work/Plan Q1b.md'); return __until(() => __S.notes.open === 'work/Plan Q1b.md').then(() => { __key('Enter'); return __until(() => __toast() === 'note renamed. open Note History again.'); }).then(() => { if (__sy.length !== r) throw new Error('main asked'); __notes.outside.move('work/Plan Q1b.md', 'work/Plan Q1.md'); return __until(() => __S.notes.open === 'work/Plan Q1.md'); }); })`,
   ],
+  // the open note removed while the picker is up: Enter says it is gone, asks main for nothing; then it comes back
+  [
+    'notes history gone',
+    `const t = __S.notes.files['work/Plan Q1.md']; return __cmd('Note History').then(() => __until(() => __hrows().startsWith('14 Dec 14.02'))).then(() => { const r = __sy.length; __notes.outside.drop('work/Plan Q1.md'); return __until(() => __S.notes.gone && !('work/Plan Q1.md' in __S.notes.files)).then(() => { __key('Enter'); return __until(() => __toast() === 'note gone. nothing restored.'); }).then(() => { if (__sy.length !== r) throw new Error('main asked'); __notes.outside.put('work/Plan Q1.md', t); return __until(() => !__S.notes.gone && __S.notes.open === 'work/Plan Q1.md' && __S.notes.files['work/Plan Q1.md'] === t); }); })`,
+  ],
   [
     'notes history none',
     `__notes.noteHistory = async () => []; return __cmd('Note History').then(() => __until(() => __hrows() === 'no versions yet.')).then(() => { const n = Object.keys(__S.notes.files).length, r = __sy.length; __key('Enter'); return __until(() => !__S.overlay).then(() => new Promise((ok) => setTimeout(ok, 200))).then(() => { if (Object.keys(__S.notes.files).length !== n || __sy.length !== r) throw new Error('changed'); if (__S.notes.open !== 'work/Plan Q1.md') throw new Error('open ' + __S.notes.open); }); })`,
