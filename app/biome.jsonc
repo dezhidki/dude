@@ -48,7 +48,9 @@
         // rows, messages and calendar blocks take clicks as mouse shortcuts; the keyboard has its own
         // keys for them (events.js)
         "noStaticElementInteractions": "off",
-        "useKeyWithClickEvents": "off"
+        "useKeyWithClickEvents": "off",
+        // ShowField (week.tsx) is the show as <input>, in a component of its own
+        "noLabelWithoutControl": { "level": "error", "options": { "inputComponents": ["ShowField"] } }
       }
     }
   },

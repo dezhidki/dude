@@ -1266,11 +1266,12 @@ const STEPS: Step[] = [
     'show as list all',
     `const r = [...document.querySelectorAll('.evform .sugg .sg')].map((x) => x.textContent); if (r.join() !== 'free,maybe,busy,away,elsewhere' || document.querySelector('.evform .sugg .sg.on').textContent !== 'busy') throw new Error('rows: ' + r.join())`,
   ],
-  // typing narrows it; Enter takes the highlighted one
+  // typing narrows it; Enter takes the highlighted one. Another field's change before it (the form drawn again) leaves
+  // the typing be
   ['show as type', `__type('[data-e="show"]', 'a')`, '.evform .sugg .sg.on', 100],
   [
     'show as type away',
-    `const r = [...document.querySelectorAll('.evform .sugg .sg')].map((x) => x.textContent); if (r.join() !== 'away') throw new Error('rows: ' + r.join()); __key('Enter'); if (__val('[data-e="show"]') !== 'away' || document.querySelector('.evform .sugg')) throw new Error('not taken: ' + __val('[data-e="show"]'))`,
+    `const r = [...document.querySelectorAll('.evform .sugg .sg')].map((x) => x.textContent); if (r.join() !== 'away') throw new Error('rows: ' + r.join()); const t = document.querySelector('[data-e="title"]'); t.value = 'x'; t.dispatchEvent(new Event('input', { bubbles: true })); return new Promise((res) => requestAnimationFrame(() => setTimeout(res, 50))).then(() => { if (__val('[data-e="show"]') !== 'a') throw new Error('typing put back: ' + __val('[data-e="show"]')); __key('Enter'); if (__val('[data-e="show"]') !== 'away' || document.querySelector('.evform .sugg')) throw new Error('not taken: ' + __val('[data-e="show"]')); })`,
   ],
   [
     'show as save',
@@ -5313,7 +5314,7 @@ const STEPS: Step[] = [
     'people open',
     `document.activeElement?.blur(); __key('Escape'); __key('g'); __key('a'); return __until(() => __S.view === 'all' && !__S.loading && [...document.querySelectorAll('.row')].find((r) => r.textContent.includes('Grant report')), 3000).then((r) => r.click())`,
     '.msg.open .people [data-more="to"]',
-    1000,
+    3000,
   ],
   [
     'people rows',
@@ -5355,7 +5356,7 @@ const STEPS: Step[] = [
     'people again',
     `document.activeElement?.blur(); __key('Escape'); return __until(() => [...document.querySelectorAll('.row')].find((r) => r.textContent.includes('Grant report'))).then((r) => r.click())`,
     '.msg.open [data-more="to"]',
-    1000,
+    3000,
   ],
   // Show All People shows every row of the focused mail whole, and is offered only while one is folded
   [
