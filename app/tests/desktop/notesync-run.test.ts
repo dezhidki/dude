@@ -794,7 +794,12 @@ for (const [rights, act, said] of [
   assert.deepStrictEqual([sync.status().state, sync.status().said], ['waiting', null]);
   assert.deepStrictEqual(logs.slice(from), ['notes sync PUT SERVER_FAILS']);
   assert.strictEqual(sync.status().skipped.length, 3); // Settings names the refused notes
+  // the next pass fails on the network: the old list may be wrong now, so Settings shows none
   w.fake.before = undefined;
+  await w.fake.close();
+  sync.wake();
+  await settle();
+  assert.deepStrictEqual([sync.status().said, sync.status().skipped], ['OFFLINE', []]);
 }
 
 // a crash between connect's steps leaves the new server off and refused: a restart says nothing is wrong, and `on`

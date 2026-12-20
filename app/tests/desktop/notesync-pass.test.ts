@@ -405,6 +405,24 @@ const tempName = (w: { state: () => { device: string } }, key: string) =>
   assert.deepStrictEqual(w.state().failed, []);
 }
 
+// a note refused, then put back as the server has it: nothing left to act on, so it leaves the failed order
+{
+  const w = await world();
+  w.mine('a.md', 'one');
+  await w.run();
+  w.mine('a.md', 'two', T + 5000);
+  w.fake.before = (m) => (m === 'PUT' ? 507 : undefined);
+  assert.deepStrictEqual(
+    (await w.run()).skipped.map((x) => x.path),
+    ['a.md'],
+  );
+  assert.deepStrictEqual(w.state().failed, ['a.md']);
+  w.fake.before = undefined;
+  w.mine('a.md', 'one');
+  assert.deepStrictEqual((await w.run()).skipped, []);
+  assert.deepStrictEqual(w.state().failed, []);
+}
+
 // a local rename the server refuses (its MOVE a 500, a name it won't take): that note is skipped, both names left as
 // they are, the record too; nothing trashed. Next pass the rename goes
 {

@@ -659,6 +659,7 @@ async function passInto(
       } else if (act === 'compare' && l && r) {
         await compare(k, l, r);
       } else {
+        bad.delete(k); // nothing to act on any more: it need not wait for a retry
         continue;
       }
       failsInRow = 0;
@@ -941,7 +942,7 @@ async function one(c: DavCfg, upTo: number) {
     return;
   }
   if (f.message === 'WOULD_TRASH') {
-    set({ state: 'paused', said: 'WOULD_TRASH', trash: f.count ?? 0, unread: null });
+    set({ state: 'paused', said: 'WOULD_TRASH', skipped: [], trash: f.count ?? 0, unread: null });
     return;
   }
   const v = verdict(f);
@@ -954,7 +955,7 @@ async function one(c: DavCfg, upTo: number) {
   }
   set({
     ...v,
-    ...(f.skipped && { skipped: f.skipped }),
+    skipped: f.skipped ?? [], // a pass that failed knows no list: the last pass's may be wrong now
     trash: 0,
     unread: f.message === 'NOTES_PARTIAL' ? (f.folder ?? '') : null,
   });
