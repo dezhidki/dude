@@ -793,6 +793,7 @@ for (const [rights, act, said] of [
   await settle();
   assert.deepStrictEqual([sync.status().state, sync.status().said], ['waiting', null]);
   assert.deepStrictEqual(logs.slice(from), ['notes sync PUT SERVER_FAILS']);
+  assert.strictEqual(sync.status().skipped.length, 3); // Settings names the refused notes
   w.fake.before = undefined;
 }
 

@@ -337,7 +337,11 @@ const tempName = (w: { state: () => { device: string } }, key: string) =>
     w.mine(`${x}.md`, x);
   }
   w.fake.before = (m) => (m === 'PUT' ? 507 : undefined);
-  await assert.rejects(w.run(), /^Error: SERVER_FAILS$/);
+  await assert.rejects(w.run(), (e: Error & { skipped?: string[] }) => {
+    assert.strictEqual(e.message, 'SERVER_FAILS');
+    assert.deepStrictEqual(e.skipped, ['a.md', 'b.md', 'c.md']); // named, so Settings can say which
+    return true;
+  });
   assert.strictEqual(w.fake.log.filter((l) => l.method === 'PUT').length, 3);
   assert.deepStrictEqual(w.state().notes, {});
   // a, b, c failed last pass so they go last: d, e refused, a goes, b, c refused: 4 skipped, never 3 in a row
@@ -352,6 +356,37 @@ const tempName = (w: { state: () => { device: string } }, key: string) =>
   w.fake.before = undefined;
   assert.deepStrictEqual((await w.run()).skipped, []);
   assert.deepStrictEqual(Object.keys(w.serverAll()).sort(), ['a.md', 'b.md', 'c.md', 'd.md', 'e.md']);
+}
+
+// refused names rotate: 3 always-refused names sorting before b never keep b from the server for long
+{
+  const w = await world();
+  for (const x of ['a1', 'a2', 'a3', 'b']) {
+    w.mine(`${x}.md`, x);
+  }
+  let bOnce = true;
+  w.fake.before = (m) => {
+    const dst = String(w.fake.log.at(-1)?.headers.destination ?? '');
+    if (m === 'MOVE' && /\/a\d\.md$/.test(dst)) {
+      return 500;
+    }
+    if (m === 'MOVE' && /\/b\.md$/.test(dst) && bOnce) {
+      bOnce = false;
+      return 500;
+    }
+    return undefined;
+  };
+  const ends: string[] = [];
+  for (let i = 0; i < 4; i++) {
+    ends.push(
+      await w.run().then(
+        () => 'ok',
+        (e) => e.message,
+      ),
+    );
+  }
+  assert.ok(w.serverAll()['b.md'], ends.join());
+  assert.strictEqual(ends[0], 'SERVER_FAILS');
 }
 
 // 3 names the server always refuses sort first: the pass after, they go last, so the good notes behind them sync

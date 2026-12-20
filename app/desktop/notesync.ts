@@ -542,12 +542,14 @@ async function passInto(
 
   // the trash guard: a pass that would trash many notes (a server emptied, a folder unmounted) trashes none
   const bad = new Set(state.failed);
+  const order = new Map((state.failed ?? []).map((k, i) => [k, i])); // refused last time goes last, the longest ago first
   const plan = [...new Set([...local.keys(), ...remote.keys(), ...Object.keys(state.notes)])]
     .filter((k) => !big.has(k))
     .map((k) => [k, decide(state.notes[k], local.get(k)?.seen, remote.get(k)?.seen)] as const)
-    .sort(([a], [b]) => +bad.has(a) - +bad.has(b)); // stable: refused last time goes last
+    .sort(([a], [b]) => (order.get(a) ?? -1) - (order.get(b) ?? -1));
+  const inPlan = new Set(plan.map(([k]) => k));
   const save = () => {
-    state.failed = plan.map(([k]) => k).filter((k) => bad.has(k));
+    state.failed = [...bad].filter((k) => inPlan.has(k)); // in the order they failed: each refusal goes to the back
     writeJson(stateFile(), state);
   };
   const L = plan.filter(([, a]) => a === 'trashLocal').length;
@@ -669,11 +671,15 @@ async function passInto(
       }
       out.skipped.push({ path: (l ?? r)?.path ?? k, why: w === 'TOO_BIG' ? 'TOO_BIG' : 'FAILED' });
       if (w !== 'TOO_BIG') {
+        bad.delete(k);
         bad.add(k);
       }
       if (w !== 'TOO_BIG' && ++failsInRow >= FAILS_IN_ROW) {
         save(); // only what went through: a failed note's record never moves
-        throw Object.assign(new Error('SERVER_FAILS'), { method: (e as { method?: string }).method });
+        throw Object.assign(new Error('SERVER_FAILS'), {
+          method: (e as { method?: string }).method,
+          skipped: out.skipped.map((x) => x.path),
+        });
       }
     }
     if (++acts % SAVE_EVERY === 0) {
@@ -704,7 +710,14 @@ type Hooks = {
   kept: () => Store | null;
   log: (line: string) => void;
 };
-type Fail = Error & { method?: string; diffs?: NotesDiff[]; count?: number; folder?: string; code?: string };
+type Fail = Error & {
+  method?: string;
+  diffs?: NotesDiff[];
+  count?: number;
+  folder?: string;
+  code?: string;
+  skipped?: string[];
+};
 
 const blank = (): SyncStatus => ({
   on: false,
@@ -939,7 +952,12 @@ async function one(c: DavCfg, upTo: number) {
   if (v.said === 'WRONG_PASSWORD' && kept) {
     writeJson(serverFile(), { ...kept, refused: true } satisfies Server); // not sent again after a restart either
   }
-  set({ ...v, trash: 0, unread: f.message === 'NOTES_PARTIAL' ? (f.folder ?? '') : null });
+  set({
+    ...v,
+    ...(f.skipped && { skipped: f.skipped }),
+    trash: 0,
+    unread: f.message === 'NOTES_PARTIAL' ? (f.folder ?? '') : null,
+  });
 }
 
 /** at start and after an unlock, with the vault's password ('' none): notes-server.json read, the first pass in 3 s */
