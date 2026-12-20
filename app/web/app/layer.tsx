@@ -3,6 +3,7 @@
 
 import { createEffect, createMemo, For, Show } from 'solid-js';
 import { errText } from '../errors.ts';
+import { AiPlan } from './aiview.tsx';
 import type { Row as PaletteRow } from './commands/command.ts';
 import { keyRow, SHEET, tip } from './commands.ts';
 import { B, change, glyph, layer, M, type Overlay, on, type PickerMode, S, toast, toasts } from './core.ts';
@@ -231,7 +232,8 @@ export const Layer = () => {
   createEffect(
     () => {
       const o = S.overlay;
-      return { o, kind: o?.kind, at: o?.kind === 'cmd' ? `${o.q}\n${palettePick()}` : '' };
+      // an ai run's field comes and goes with its phase
+      return { o, kind: o?.kind, at: o?.kind === 'cmd' ? `${o.q}\n${palettePick()}` : o?.kind === 'ai' ? o.phase : '' };
     },
     ({ o, kind }) => {
       const fresh = o !== was,
@@ -249,7 +251,10 @@ export const Layer = () => {
         URL.revokeObjectURL(M.fileUrl);
         M.fileUrl = null;
       }
-      if (o && kind !== 'cmd') {
+      if (kind === 'ai') {
+        // its field, or with none (thinking, no plan) the dialog: keys go to it, not to the screen under it
+        (layer.querySelector<HTMLElement>('.ai input') ?? layer.querySelector<HTMLElement>('.ai'))?.focus();
+      } else if (o && kind !== 'cmd') {
         focused?.blur();
         if (kind === 'keys') {
           layer.querySelector<HTMLElement>('.keys')?.focus();
@@ -271,6 +276,8 @@ export const Layer = () => {
             <Viewer o={o} />
           ) : o.kind === 'keys' ? (
             <KeysDialog />
+          ) : o.kind === 'ai' ? (
+            <AiPlan o={o} />
           ) : o.kind === 'lock' ? (
             <LockDialog o={o} />
           ) : null}

@@ -6282,6 +6282,68 @@ const STEPS: [string, string, string?, number?][] = [
     undefined,
     0,
   ],
+  // the ai: commands: hidden with no provider; a plan shows, is accepted, revised or rejected, and runs step by step.
+  // __B.ai is a stub: each run takes the next of __aiReplies
+  [
+    'ai hidden off',
+    `return __until(() => __S.screen === 'list' && __S.view === 'inbox' && !__S.loading && document.querySelector('.row'), 2000).then(() => { window.__aiOn = (on) => { const s = JSON.parse(localStorage.getItem('dude:settings') || '{}'); if (on) s.aiProvider = 'claude'; else delete s.aiProvider; localStorage.setItem('dude:settings', JSON.stringify(s)); }; __aiOn(false); window.__ai = []; window.__aiReplies = []; window.__aiPlan = (steps, answer = '') => ({ read: [], answer, steps: steps.map(([command, inputs]) => ({ command, inputs: JSON.stringify(inputs), note: '' })) }); window.__aiStub = () => { __B.ai = async (req) => (__ai.push(req), { json: __aiReplies.shift(), usage: { input: 1, output: 1, cost: null, ms: 1 } }); __B.aiStop = async () => { __ai.push('stop'); }; }; __aiStub(); window.__aiThread = (c) => { const el = document.querySelectorAll('.row[data-i]')[Number(c.slice(1)) - 1], s = el.querySelector('.subj').textContent, l = __S.threads.filter((t) => t.subject === s); if (l.length !== 1) throw new Error(c + ' not one mail: ' + s); return l[0].id; }; window.__aiT = (id) => __S.threads.find((t) => t.id === id); window.__aiStart = (q) => { __press('ai-ask'); return __until(() => document.activeElement?.matches('.ai input[placeholder="ask what?"]')).then(() => { __type('.ai input', q); __key('Enter'); }); }; window.__aiText = (c) => document.querySelector('.ai .' + c)?.textContent ?? null; __key('k', { ctrlKey: true }); return __until(() => document.querySelector('.cmd input')); }).then(() => { __type('.cmd input', 'ai:'); return __until(() => __S.overlay?.q === 'ai:'); }).then(() => { if ([...document.querySelectorAll('.cmd li .t')].some((t) => t.textContent.startsWith('ai: '))) throw new Error('ai row with ai off'); __key('Escape'); __aiOn(true); })`,
+    undefined,
+    0,
+  ],
+  [
+    'ai ask answer',
+    `__aiReplies.push({ read: [], answer: 'not much.', steps: [] }); return __cmd('ai: Ask').then(() => __until(() => document.activeElement?.matches('.ai input[placeholder="ask what?"]'))).then(() => { const d = document.querySelector('.ai'); if (d.getAttribute('role') !== 'dialog' || d.getAttribute('aria-label') !== 'ai: Ask' || __aiText('ai-foot') !== 'Enter asks · Esc closes') throw new Error('ask: ' + d.outerHTML); __type('.ai input', 'what is up?'); __key('Enter'); return __until(() => __aiText('ai-a') === 'not much.'); }).then(() => { const r = __ai[0]; if (!r.turns[0].text.endsWith('what is up?') || !r.system.includes('c1')) throw new Error('asked ' + JSON.stringify(r).slice(0, 300)); if (__aiText('ai-foot') !== 'Enter or Esc closes' || document.querySelector('.ai li')) throw new Error('foot ' + __aiText('ai-foot')); __key('Enter'); return __until(() => !document.querySelector('.ai')); })`,
+    undefined,
+    0,
+  ],
+  [
+    'ai read',
+    `__ai.length = 0; __aiReplies.push({ read: ['c1'], answer: '', steps: [] }, __aiPlan([], 'read it.')); return __aiStart('what is c1?').then(() => __until(() => __aiText('ai-a') === 'read it.')).then(() => { const t = __ai[1]?.turns.at(-1).text; if (!t?.startsWith('read:') || !t.includes('[c1]\\nnothing more. all of it is above.')) throw new Error('read ' + t); if (!/^sent: \\d+ rows, 1 mail$/.test(__aiText('ai-sent'))) throw new Error(__aiText('ai-sent')); __key('Escape'); return __until(() => !document.querySelector('.ai')); })`,
+    undefined,
+    0,
+  ],
+  [
+    'ai plan accept',
+    `__ai.length = 0; const a = __aiThread('c1'), b = __aiThread('c2'); return Promise.resolve(__run('star', { target: a, starred: false })).then(() => __run('mark-read', { target: b, read: true })).then(() => __until(() => !__aiT(a).starred && !__aiT(b).unread)).then(() => { __aiReplies.push(__aiPlan([['star', { target: 'c1', starred: true }], ['mark-read', { target: 'c2', read: false }]], 'two steps.')); return __aiStart('star the first'); }).then(() => __until(() => document.querySelectorAll('.ai li').length === 2)).then(() => { if (document.querySelector('.ai li.marked')) throw new Error('marked'); if (__aiText('ai-foot') !== 'Enter accepts · type to revise · Esc rejects') throw new Error('foot ' + __aiText('ai-foot')); if (!document.activeElement?.matches('.ai input[placeholder="revise"]')) throw new Error('focus ' + document.activeElement?.outerHTML); __key('Enter'); return __until(() => !document.querySelector('.ai') && __aiT(a).starred && __aiT(b).unread); })`,
+    undefined,
+    0,
+  ],
+  [
+    'ai revise',
+    `__ai.length = 0; __aiReplies.push(__aiPlan([['star', { target: 'c1', starred: false }], ['star', { target: 'c2', starred: false }]]), __aiPlan([['star', { target: 'c1', starred: false }]], 'just one.')); return __aiStart('unstar both').then(() => __until(() => document.querySelectorAll('.ai li').length === 2)).then(() => { __type('.ai input', 'only the first'); __key('Enter'); return __until(() => __aiText('ai-a') === 'just one.' && document.querySelectorAll('.ai li').length === 1 && document.activeElement?.matches('.ai input')); }).then(() => { const ts = __ai.at(-1).turns; if (ts.at(-1).text !== 'Revise the plan: only the first' || ts.at(-2).role !== 'assistant' || !ts.at(-2).text.includes('"steps"')) throw new Error('turns ' + JSON.stringify(ts.slice(-2))); if (__val('.ai input') !== '') throw new Error('field kept ' + __val('.ai input')); __key('Escape'); return __until(() => !document.querySelector('.ai')); })`,
+    undefined,
+    0,
+  ],
+  [
+    'ai risky',
+    `const a = __aiThread('c1'); __aiReplies.push(__aiPlan([['trash', { target: 'c1' }]])); return __aiStart('bin it').then(() => __until(() => document.querySelector('.ai li.marked'))).then(() => { if (!__aiText('ai-foot').startsWith('Ctrl+Enter accepts')) throw new Error('foot ' + __aiText('ai-foot')); __key('Enter'); if (!document.querySelector('.ai li') || !__aiT(a)) throw new Error('ran on Enter'); return __until(() => __toast() === 'plan sends or deletes. Ctrl+Enter accepts.'); }).then(() => { __key('Enter', { ctrlKey: true }); return __until(() => !document.querySelector('.ai') && !__aiT(a) && !document.querySelector('.row.leaving'), 3000); }).then(() => { __aiReplies.push(__aiPlan([['create-event', { title: 'Ai risky ev', start: __day(1) + 'T10:00', guests: ['a@x.fi'] }]])); return __aiStart('invite'); }).then(() => __until(() => document.querySelector('.ai li.marked'))).then(() => { __key('Enter'); if (!document.querySelector('.ai li') || [...__S.cal.days.values()].some((d) => (d.list || []).some((x) => x.title === 'Ai risky ev'))) throw new Error('ran on Enter'); __key('Escape'); return __until(() => !document.querySelector('.ai')); })`,
+    undefined,
+    0,
+  ],
+  [
+    'ai step fails',
+    `const a = __aiThread('c1'), c = __aiThread('c3'); return Promise.resolve(__run('star', { target: a, starred: false })).then(() => __until(() => !__aiT(a).starred)).then(() => { const was = __aiT(c).starred; __aiReplies.push(__aiPlan([['star', { target: 'c1', starred: true }], ['move', { target: 'c2', folder: 'Nope' }], ['star', { target: 'c3', starred: !was }]])); return __aiStart('three').then(() => __until(() => document.querySelectorAll('.ai li').length === 3)).then(() => { __key('Enter'); return __until(() => __toast() === 'step 2 stopped: no folder “Nope”.', 2000); }).then(() => { if (!__aiT(a).starred || __aiT(c).starred !== was) throw new Error('ran ' + __aiT(a).starred + ' ' + __aiT(c).starred); }); })`,
+    undefined,
+    0,
+  ],
+  [
+    'ai no plan',
+    `__aiReplies.push(__aiPlan([['nope', {}]]), __aiPlan([['nope', {}]])); return __aiStart('x').then(() => __until(() => __aiText('ai-msg') === 'ai: no plan. step 1: no command “nope” here.')).then(() => { if (document.querySelector('.ai li')) throw new Error('a step'); __key('Enter'); return __until(() => !document.querySelector('.ai')); })`,
+    undefined,
+    0,
+  ],
+  [
+    'ai stale',
+    `__ai.length = 0; let go; __B.ai = (req) => (__ai.push(req), new Promise((ok) => { go = () => ok({ json: __aiPlan([['star', { target: 'c1', starred: false }]]), usage: { input: 1, output: 1, cost: null, ms: 1 } }); })); return __aiStart('slow').then(() => __until(() => __aiText('ai-msg') === 'ai thinking. Esc stops.')).then(() => { __key('Escape'); return __until(() => !document.querySelector('.ai')); }).then(() => { if (!__ai.includes('stop')) throw new Error('no aiStop'); __press('ai-ask'); return __until(() => document.querySelector('.ai input[placeholder="ask what?"]')); }).then(() => { go(); return new Promise((r) => setTimeout(r, 20)); /* the late answer's handlers: microtasks, all run by now */ }).then(() => { if (document.querySelector('.ai li') || !document.querySelector('.ai input[placeholder="ask what?"]')) throw new Error('late plan landed'); __key('Escape'); __aiStub(); return __until(() => !document.querySelector('.ai')); })`,
+    undefined,
+    0,
+  ],
+  [
+    'ai provider error',
+    `__B.ai = async (req) => { __ai.push(req); throw new Error('need model. pick one in settings.'); }; return __aiStart('x').then(() => __until(() => __aiText('ai-msg') === 'ai: no plan. need model. pick one in settings.')).then(() => { __key('Escape'); return __until(() => !document.querySelector('.ai')); }).then(() => { delete __B.ai; delete __B.aiStop; __aiOn(false); })`,
+    undefined,
+    0,
+  ],
 ];
 
 const HELPERS = `

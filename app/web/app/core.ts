@@ -181,7 +181,23 @@ export type Overlay =
       messageId?: string;
     }
   | { kind: 'keys' }
+  | AiOverlay
   | Lock;
+
+/** an ai: command's run as it shows (aiview.tsx): asking what, thinking, its plan, or none and why */
+export type AiOverlay = {
+  kind: 'ai';
+  title: string;
+  phase: 'ask' | 'thinking' | 'plan' | 'none';
+  /** the ask field's placeholder */
+  hint: string;
+  sent: string;
+  answer: string;
+  steps: { text: string; marked: boolean }[];
+  risky: boolean;
+  why: string;
+  typed: string;
+};
 
 /** how the sign-in is kept (keys.tsx): the start's question, a keyring's install, a new passphrase, or the one it waits
  * for */

@@ -5,6 +5,7 @@
 import type { GivenIds, Offer } from '../aiplan.ts';
 import { type Kind, schemaError, type Values, valuesError } from '../inputs.ts';
 import { buildContext } from './aicontext.ts';
+import { AI } from './commands/ai.ts';
 import { APP } from './commands/app.ts';
 import { CALENDAR } from './commands/calendar.ts';
 import type { Command, Row } from './commands/command.ts';
@@ -14,7 +15,7 @@ import { NOTES } from './commands/notes.ts';
 import { TODO } from './commands/todo.ts';
 import { B, change, chord, DESKTOP, MOD, S } from './core.ts';
 
-export const COMMANDS: readonly Command[] = [...MAIL, ...COMPOSE, ...CALENDAR, ...TODO, ...NOTES, ...APP];
+export const COMMANDS: readonly Command[] = [...MAIL, ...COMPOSE, ...CALENDAR, ...TODO, ...NOTES, ...APP, ...AI];
 type OwnId<C> = C extends { id: infer I } ? (string extends I ? never : I) : never;
 export type CommandId = OwnId<
   | (typeof MAIL)[number]
@@ -23,6 +24,7 @@ export type CommandId = OwnId<
   | (typeof TODO)[number]
   | (typeof NOTES)[number]
   | (typeof APP)[number]
+  | (typeof AI)[number]
 >;
 export const command = (id: CommandId) => COMMANDS.find((c) => c.id === id) as Command;
 
@@ -52,7 +54,7 @@ export const ORDER = `
   new-mail edit-event send rsvp-event-yes rsvp-event-maybe rsvp-event-no load-images always-load-images-sender
   always-load-images-domain save-attachment change-text save-event edit-todo mark-event-done todo-from-event
   save-todo ai-test open-notes create-note open-note rename-note move-note trash-note search-notes create-folder
-  pick-notes-folder show-all-people mail-from-sender mail-from-sender-domain`
+  pick-notes-folder show-all-people mail-from-sender mail-from-sender-domain ai-ask`
   .trim()
   .split(/\s+/);
 // each command once: one left out would never show in the palette
