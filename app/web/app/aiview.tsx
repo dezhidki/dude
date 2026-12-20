@@ -9,7 +9,7 @@ import { errText } from '../errors.ts';
 import { ask } from './ai.tsx';
 import { buildContext, type Ctx } from './aicontext.ts';
 import { COMMANDS, offers, runCommand } from './commands.ts';
-import { type AiOverlay, change, chord, MOD, on, S, toast, untoast } from './core.ts';
+import { type AiOverlay, change, chord, DESKTOP, MOD, on, S, toast, untoast } from './core.ts';
 
 // the run's state that holds functions (readers, turns) lives here, not in the store; S.overlay only what shows
 let run: Run | null = null,
@@ -221,3 +221,32 @@ export const AiPlan = (props: { o: AiOverlay }) => (
     </div>
   </div>
 );
+
+if (!DESKTOP) {
+  // the smoke's capture of a command's first request, for scripts/ai-rate.mjs (tests/ui/smoke.ts, SMOKE_AI_REQUESTS):
+  // starts command id (with line, what Ask or Draft Reply asks), takes the request and every read, closes the overlay
+  Object.assign(window, {
+    __aiCapture: async (id: string, line = '') => {
+      change(() => {
+        (COMMANDS.find((c) => c.id === id) as { run: () => unknown }).run();
+        if (S.overlay?.kind === 'ai' && S.overlay.phase === 'ask') {
+          begin(prompt + line);
+        }
+      });
+      const { system, turns, offers: offs, given } = run as Run,
+        reads: Record<string, string> = {};
+      for (const [k, read] of (ctx as Ctx).readers) {
+        reads[k] = await read();
+      }
+      change(closeAi);
+      return {
+        command: id,
+        system,
+        turns: structuredClone(turns),
+        offers: offs,
+        given: [...given], // entries: the script makes the Map again
+        reads,
+      };
+    },
+  });
+}

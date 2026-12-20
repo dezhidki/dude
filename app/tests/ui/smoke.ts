@@ -6321,6 +6321,18 @@ const STEPS: [string, string, string?, number?][] = [
     undefined,
     0,
   ],
+  // only with SMOKE_AI_REQUESTS=FILE: each ready command's first request on the demo's poster thread, written to FILE
+  // for scripts/ai-rate.mjs (no step runs without it)
+  ...(process.env.SMOKE_AI_REQUESTS
+    ? [
+        [
+          'ai capture',
+          `window.__aiReqs = []; __B.ai = () => new Promise(() => {}); const cap = async (id, line) => { __aiReqs.push(await __aiCapture(id, line)); }; return (async () => { await cap('ai-ask', 'what should I do today?'); await cap('ai-summarize'); await cap('ai-event-from-mail'); await cap('ai-todo-from-mail'); await cap('ai-draft-reply', 'yes, tuesday works'); if (!__S.composer) { __press('reply'); await __until(() => document.querySelector('[data-c="text"]')); } __type('[data-c="text"]', 'teh poster is redy, see you tomorow.'); await __until(() => __val('[data-c="text"]').startsWith('teh poster')); await cap('ai-fix-typos'); __aiStub(); })()`,
+          undefined,
+          0,
+        ] as [string, string, string?, number?],
+      ]
+    : []),
   // no composer open: a reply step makes one, and send is offered for the step after it
   [
     'ai draft reply',
@@ -6864,6 +6876,12 @@ async function run() {
       ms: wait,
       explicit: STEPS[times.length][3] !== undefined,
     });
+  }
+  if (process.env.SMOKE_AI_REQUESTS) {
+    fs.writeFileSync(
+      process.env.SMOKE_AI_REQUESTS,
+      await w.webContents.executeJavaScript('JSON.stringify(window.__aiReqs)'),
+    );
   }
   if (process.env.SMOKE_TIMES) {
     fs.writeFileSync(process.env.SMOKE_TIMES, JSON.stringify(times));
