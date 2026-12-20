@@ -401,6 +401,167 @@ for (const mode of [0o000, 0o444]) {
   assert.ok(fs.statSync(path.join(w.dir, 'empty')).isDirectory());
 }
 
+// a refused password stays refused after a restart or an unlock: kept in notes-server.json (never the password),
+// never sent again; only connect with a password clears it
+{
+  const w = await world();
+  await w.connect();
+  w.fake.pass = 'new';
+  sync.wake();
+  await settle();
+  assert.deepStrictEqual(JSON.parse(fs.readFileSync(w.serverFile, 'utf8')), {
+    url: w.fake.url,
+    user: 'me',
+    on: true,
+    refused: true,
+  });
+  sync.configure('pw');
+  tick(600e3);
+  sync.wake();
+  await settle();
+  const again = `../../desktop/notesync.ts?refused`; // a new process
+  const fresh = (await import(again)) as typeof sync;
+  fresh.setDataDir(w.data);
+  fresh.setup(w.hooks);
+  fresh.configure('pw');
+  tick(600e3);
+  fresh.wake();
+  await settle(fresh);
+  assert.strictEqual(w.fake.authFails, 1);
+  for (const m of [sync, fresh]) {
+    assert.deepStrictEqual([m.status().state, m.status().said], ['stopped', 'WRONG_PASSWORD']);
+  }
+  fresh.off(false);
+  assert.ok(JSON.parse(fs.readFileSync(w.serverFile, 'utf8')).refused); // off keeps it
+  sync.configure('pw');
+  // connect with no password typed would send the refused one: asks for a password instead
+  assert.strictEqual((await w.connect('')).said, 'NEED_PASSWORD');
+  assert.strictEqual(w.fake.authFails, 1);
+  await w.connect('new');
+  assert.strictEqual(sync.status().state, 'idle');
+  assert.deepStrictEqual(JSON.parse(fs.readFileSync(w.serverFile, 'utf8')), { url: w.fake.url, user: 'me', on: true });
+  assert.deepStrictEqual(w.saved, ['pw', 'new']);
+}
+
+// forget pressed while connect checks the server: connect writes nothing, saves no password, starts nothing
+{
+  const w = await world();
+  w.mine('a.md', 'a');
+  w.fake.before = (method) => {
+    if (method === 'DELETE') {
+      w.fake.before = undefined;
+      sync.off(true); // the check's last request
+    }
+    return undefined;
+  };
+  await w.connect();
+  assert.ok(!fs.existsSync(w.serverFile));
+  assert.deepStrictEqual(w.saved, ['']);
+  assert.deepStrictEqual([sync.status().state, sync.status().url], ['off', '']);
+  const at = w.fake.log.length;
+  tick(600e3);
+  sync.wake();
+  await settle();
+  assert.strictEqual(w.fake.log.length, at);
+  assert.deepStrictEqual([...w.fake.files.keys()], []);
+}
+
+// off stops a pass in flight: no request after the one it was in
+{
+  const w = await world();
+  await w.connect();
+  for (const x of ['a', 'b', 'c']) {
+    w.mine(`${x}.md`, x);
+  }
+  let at = -1;
+  w.fake.before = (method) => {
+    if (method === 'PUT') {
+      w.fake.before = undefined;
+      at = w.fake.log.length;
+      sync.off(true);
+    }
+    return undefined;
+  };
+  sync.wake();
+  await settle();
+  for (let i = 0; i < 50; i++) {
+    await new Promise((ok) => setImmediate(ok));
+  }
+  assert.ok(at > 0);
+  assert.strictEqual(w.fake.log.length, at);
+  assert.strictEqual(sync.status().state, 'off');
+}
+
+// off lifts a pause
+{
+  const w = await world();
+  for (const x of ['a', 'b', 'c']) {
+    w.mine(`${x}.md`, x);
+  }
+  await w.connect();
+  w.fake.files.clear();
+  sync.wake();
+  await settle();
+  assert.strictEqual(sync.status().state, 'paused');
+  const s = sync.off(false);
+  assert.deepStrictEqual([s.state, s.said, s.trash], ['off', null, 0]);
+}
+
+// Sync Notes while paused trashes only as many as it showed: more gone since pauses again, showing the new count
+{
+  const w = await world();
+  for (const x of ['a', 'b', 'c', 'd', 'e', 'f', 'g', 'h']) {
+    w.mine(`${x}.md`, x);
+  }
+  await w.connect();
+  for (const x of ['a', 'b', 'c']) {
+    w.fake.files.delete(`${x}.md`);
+  }
+  sync.wake();
+  await settle();
+  assert.deepStrictEqual([sync.status().state, sync.status().trash], ['paused', 3]);
+  w.fake.files.delete('d.md');
+  let s = await sync.now();
+  assert.deepStrictEqual([s.state, s.trash], ['paused', 4]);
+  assert.ok(!fs.existsSync(path.join(w.dir, '.trash')));
+  s = await sync.now();
+  assert.deepStrictEqual([s.state, s.trash], ['idle', 0]);
+  assert.deepStrictEqual(fs.readdirSync(path.join(w.dir, '.trash')).sort(), ['a.md', 'b.md', 'c.md', 'd.md']);
+}
+
+// a failure with no word logs once, not every minute; again only after a change
+{
+  const w = await world();
+  await w.connect();
+  const bad = (method: string, p: string) => (method === 'PROPFIND' && p === '' ? 409 : undefined);
+  w.fake.before = bad;
+  const at = logs.length;
+  sync.wake();
+  await settle();
+  for (let i = 0; i < 3; i++) {
+    tick(60e3);
+    await settle();
+  }
+  assert.deepStrictEqual(logs.slice(at), ['notes sync PROPFIND BAD_ANSWER']);
+  w.fake.before = undefined;
+  tick(60e3);
+  await settle();
+  assert.strictEqual(sync.status().state, 'idle');
+  w.fake.before = bad;
+  tick(60e3);
+  await settle();
+  assert.strictEqual(logs.length, at + 2);
+}
+
+// failed checks reuse one device id: one probe name, never a new one per try
+{
+  const w = await world({ rights: 'rwm' });
+  await w.connect();
+  await w.connect();
+  const { device } = JSON.parse(fs.readFileSync(path.join(w.data, 'notes-sync.json'), 'utf8'));
+  assert.ok([...w.fake.files.keys()].every((k) => k.startsWith(`.dude-${device}0`)));
+}
+
 // dude.log: only the method and the word, never a note's name or the server's path
 assert.ok(logs.length > 0);
 for (const l of logs) {

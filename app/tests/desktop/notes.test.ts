@@ -475,6 +475,25 @@ assert.strictEqual(notes.folderNow(), fs.realpathSync(syncDir));
 const listed = notes.syncList();
 assert.deepStrictEqual([...(listed?.notes.keys() ?? [])].sort(), ['a.md', 'work/b.md']);
 assert.deepStrictEqual(listed?.dirs, ['work']);
+// a note listed, then gone before its stat, is just gone; one listed but not stat-able (no search right) stops sync
+for (const [code, partial] of [
+  ['ENOENT', false],
+  ['EACCES', true],
+] as const) {
+  const real = fs.lstatSync;
+  const m = mock.method(fs, 'lstatSync', (p: string, ...a: []) => {
+    if (p.endsWith('b.md')) {
+      throw Object.assign(new Error(code), { code });
+    }
+    return real(p, ...a);
+  });
+  if (partial) {
+    assert.throws(() => notes.syncList(), { message: 'NOTES_PARTIAL', folder: 'work' });
+  } else {
+    assert.deepStrictEqual([...(notes.syncList()?.notes.keys() ?? [])], ['a.md']);
+  }
+  m.mock.restore();
+}
 assert.deepStrictEqual(listed?.notes.get('a.md'), {
   mtime: fs.statSync(path.join(syncDir, 'a.md')).mtimeMs,
   size: 4,

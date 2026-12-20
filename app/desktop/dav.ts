@@ -1,7 +1,7 @@
 // The notes server's WebDAV (copyparty, see docs/superpowers/specs/2026-12-20-notes-sync-design.md). PUT and DELETE
 // exist only for dude's own temp names: a PUT over a note can leave half a file, and a DELETE on copyparty is for good.
 
-export type DavCfg = { url: string; user: string; pass: string };
+export type DavCfg = { url: string; user: string; pass: string; signal?: AbortSignal }; // aborted: no more requests
 export type DavFail =
   | 'AUTH'
   | 'FORBIDDEN'
@@ -12,7 +12,8 @@ export type DavFail =
   | 'CERT'
   | 'TOO_BIG'
   | 'BAD_ANSWER'
-  | 'HTTPS_ONLY';
+  | 'HTTPS_ONLY'
+  | 'STOPPED';
 export type Entry = { path: string; dir: boolean; mtime: number; size: number };
 
 const TEMP = /^\.dude-[0-9a-f]{24}\.tmp$/;
@@ -77,6 +78,9 @@ async function req(
   const no = (w: DavFail) => Object.assign(fail(w), { method });
   if (!plainOk(cfg.url)) {
     throw no('HTTPS_ONLY');
+  }
+  if (cfg.signal?.aborted) {
+    throw no('STOPPED'); // sync off or a new server: one in flight finishes, no other starts
   }
   const cap = o.cap ?? 1 << 20;
   const parts: Uint8Array[] = [];
@@ -202,7 +206,8 @@ export async function putTemp(cfg: DavCfg, dir: string, name: string, data: Buff
     throw new Error('not a temp name');
   }
   await req(cfg, 'PUT', at(cfg, dir === '' ? name : `${dir}/${name}`), {
-    headers: { 'x-oc-mtime': String(mtime / 1000) },
+    // whole ms: a stat's sub-ms fraction a server rounds up (…999.6 ms) would list as the next second
+    headers: { 'x-oc-mtime': String(Math.floor(mtime) / 1000) },
     body: data,
   });
 }

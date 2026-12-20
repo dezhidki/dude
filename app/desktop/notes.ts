@@ -480,11 +480,12 @@ function walk(sweep = false) {
         }
         go(p, r);
       } else if (d.isFile() && d.name.endsWith('.md')) {
-        const st = lstat(p);
-        if (st) {
-          notes.set(r, st);
-        } else {
-          partial ??= rel; // listed but no stat (read but no search right): not gone. A note gone since costs a pass
+        try {
+          notes.set(r, fs.lstatSync(p));
+        } catch (e) {
+          if ((e as NodeJS.ErrnoException).code !== 'ENOENT') {
+            partial ??= rel; // listed but no stat (read but no search right): not gone. ENOENT: gone since the list
+          }
         }
       }
     }

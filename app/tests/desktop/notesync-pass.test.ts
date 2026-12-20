@@ -65,7 +65,7 @@ async function world(o: { rights?: string } = {}) {
     stateText,
     trashed,
     since,
-    run: (trashOk = false) => pass(cfg, trashOk),
+    run: (upTo = 0) => pass(cfg, upTo),
   };
 }
 const sorted = (o: Record<string, string>) => Object.fromEntries(Object.entries(o).sort());
@@ -505,16 +505,16 @@ const many = (count: number) => Array.from({ length: count }, (_, i) => `n${i}.m
     assert.strictEqual(w.stateText(), was.state);
   };
   w.fake.before = (m, p) => (m === 'PROPFIND' && p === 'work' ? 500 : undefined);
-  await assert.rejects(w.run(true), { message: 'SERVER' });
+  await assert.rejects(w.run(Infinity), { message: 'SERVER' });
   same();
   w.fake.before = (m, p) => (m === 'PROPFIND' && p === '' ? 404 : undefined);
-  await assert.rejects(w.run(true), { message: 'NOT_FOUND' });
+  await assert.rejects(w.run(Infinity), { message: 'NOT_FOUND' });
   same();
   w.fake.before = undefined;
   const away = `${w.dir}-away`;
   fs.renameSync(w.dir, away);
   const at = w.fake.log.length;
-  await assert.rejects(w.run(true), { message: 'NO_NOTES' });
+  await assert.rejects(w.run(Infinity), { message: 'NO_NOTES' });
   assert.deepStrictEqual(w.since(at), []);
   assert.deepStrictEqual(w.serverAll(), was.server);
   assert.strictEqual(w.stateText(), was.state);
@@ -529,7 +529,7 @@ const many = (count: number) => Array.from({ length: count }, (_, i) => `n${i}.m
   await assert.rejects(w.run(), { message: 'WOULD_TRASH', count: 3 });
   assert.deepStrictEqual(Object.keys(w.localAll()).sort(), ['a.md', 'b.md', 'c.md']);
   assert.strictEqual(w.stateText(), st);
-  await w.run(true);
+  await w.run(Infinity);
   assert.deepStrictEqual(w.localAll(), {});
   assert.deepStrictEqual(w.trashed(), { 'a.md': 'text of a.md', 'b.md': 'text of b.md', 'c.md': 'text of c.md' });
 }
@@ -543,7 +543,7 @@ const many = (count: number) => Array.from({ length: count }, (_, i) => `n${i}.m
   const at = w.fake.log.length;
   await assert.rejects(w.run(), { message: 'WOULD_TRASH', count: 3 });
   assert.ok(!w.since(at).includes('MOVE'));
-  await w.run(true);
+  await w.run(Infinity);
   assert.deepStrictEqual(sorted(w.serverAll()), {
     '.trash/a.md': 'text of a.md',
     '.trash/b.md': 'text of b.md',
@@ -686,7 +686,7 @@ const many = (count: number) => Array.from({ length: count }, (_, i) => `n${i}.m
   fs.chmodSync(work, 0o000);
   const was = { server: w.serverAll(), state: w.stateText() };
   const at = w.fake.log.length;
-  await assert.rejects(w.run(true), { message: 'NOTES_PARTIAL' });
+  await assert.rejects(w.run(Infinity), { message: 'NOTES_PARTIAL' });
   fs.chmodSync(work, 0o755);
   assert.deepStrictEqual(w.since(at), []);
   assert.deepStrictEqual(w.serverAll(), was.server);
@@ -756,17 +756,17 @@ const many = (count: number) => Array.from({ length: count }, (_, i) => `n${i}.m
   };
   const clean = await scene();
   const from = clean.fake.log.length;
-  await clean.run(true);
+  await clean.run(Infinity);
   const N = clean.fake.log.length - from;
   assert.ok(N > 10);
   for (let k = 1; k <= N; k++) {
     const w = await scene();
     w.fake.cutAfter = k;
-    await w.run(true).catch(() => {});
+    await w.run(Infinity).catch(() => {});
     w.fake.cutAfter = null;
-    await w.run(true);
+    await w.run(Infinity);
     const at = w.fake.log.length;
-    await w.run(true);
+    await w.run(Infinity);
     assert.ok(
       w.since(at).every((m) => m === 'PROPFIND'),
       `cut at ${k}: ${w.since(at)}`,
@@ -791,6 +791,17 @@ const many = (count: number) => Array.from({ length: count }, (_, i) => `n${i}.m
       `cut at ${k}: ${Object.keys(local)}`,
     );
   }
+}
+
+// a note made 999.6 ms into a second (a clash copy has the clock's time) uploads: its time goes up in whole ms, so a
+// server that rounds never lists it as the next second
+{
+  const w = await world();
+  w.mine('a.md', 'a');
+  const at = Math.floor(T / 1000) + 0.9996;
+  fs.utimesSync(path.join(w.dir, 'a.md'), at, at);
+  assert.strictEqual((await w.run()).up, 1);
+  assert.deepStrictEqual(w.serverAll(), { 'a.md': 'a' });
 }
 
 // across every test: a PUT only ever onto a temp name, with X-OC-Mtime; never If-Match or If-None-Match; a DELETE

@@ -93,10 +93,21 @@ const saved = (): Partial<State> => {
   }
 };
 
+/** this install's id in temp names, kept in the state file from its first use */
+function deviceId(): string {
+  const s = saved();
+  if (/^[0-9a-f]{8}$/.test(String(s.device))) {
+    return s.device as string;
+  }
+  const device = randomBytes(4).toString('hex');
+  writeJson(stateFile(), { ...s, device });
+  return device;
+}
+
 /** the state for this folder and server; another pair starts fresh, keeping the device id (temp names stay put) */
 function load(folder: string, url: string): State {
   const s = saved();
-  const device = /^[0-9a-f]{8}$/.test(String(s.device)) ? (s.device as string) : randomBytes(4).toString('hex');
+  const device = deviceId();
   if (s.folder !== folder || s.url !== url || !s.notes || typeof s.notes !== 'object') {
     return { folder, url, device, notes: {}, dirs: [] };
   }
@@ -172,18 +183,18 @@ type Side = { path: string; seen: Seen };
 const TRASH_MAX = 10;
 
 /** one pass both ways. Throws a DavFail word, NO_NOTES, NOTES_PARTIAL, FOLDER_CHANGED, or WOULD_TRASH (with count)
- * when trashOk is false and it would trash over 10 notes, or 3 or more and over a quarter of a side; then it saves
+ * when it would trash more than upTo notes and over 10, or 3 or more and over a quarter of a side; then it saves
  * nothing more. What it threw carries diffs: the local changes made before it, for the window */
-export async function pass(cfg: DavCfg, trashOk = false): Promise<PassOut> {
+export async function pass(cfg: DavCfg, upTo = 0): Promise<PassOut> {
   const out: PassOut = { up: 0, down: 0, copies: [], skipped: [], diffs: [], historyFails: 0 };
   try {
-    return await passInto(out, cfg, trashOk);
+    return await passInto(out, cfg, upTo);
   } catch (e) {
     throw Object.assign(e as Error, { diffs: out.diffs });
   }
 }
 
-async function passInto(out: PassOut, cfg: DavCfg, trashOk: boolean): Promise<PassOut> {
+async function passInto(out: PassOut, cfg: DavCfg, upTo: number): Promise<PassOut> {
   const folder = inUse.folderNow();
   if (!folder) {
     throw new Error('NO_NOTES');
@@ -485,7 +496,7 @@ async function passInto(out: PassOut, cfg: DavCfg, trashOk: boolean): Promise<Pa
   const L = plan.filter(([, a]) => a === 'trashLocal').length;
   const R = plan.filter(([, a]) => a === 'trashRemote').length;
   const over = (n: number, of: number) => n > TRASH_MAX || (n >= 3 && n > of / 4);
-  if (!trashOk && (over(L, local.size) || over(R, remote.size))) {
+  if (L + R > upTo && (over(L, local.size) || over(R, remote.size))) {
     throw Object.assign(new Error('WOULD_TRASH'), { count: L + R });
   }
 
@@ -589,8 +600,9 @@ async function passInto(out: PassOut, cfg: DavCfg, trashOk: boolean): Promise<Pa
 
 // ---------- running: connect, the timer, the status ----------
 
-/** notes-server.json in dude's data folder. The password is never in it: it lives in the sign-in vault */
-export type Server = { url: string; user: string; on: boolean };
+/** notes-server.json in dude's data folder. The password is never in it: it lives in the sign-in vault. refused: the
+ * server refused that password; it is never sent again, across restarts, until connect */
+export type Server = { url: string; user: string; on: boolean; refused?: true };
 type Hooks = {
   send: (e: SyncEvent) => void;
   changed: (d: NotesDiff) => void;
@@ -617,10 +629,12 @@ let hooks: Hooks = { send() {}, changed() {}, savePass() {}, kept: () => null, l
 let st = blank();
 let passNow = '';
 let live: DavCfg | null = null; // the server passes run on; null: none run
-let gen = 0; // bumped by configure, connect and off: a pass started before them changes no status
+let gen = 0; // bumped by configure, connect and off: a pass or check started before them changes nothing
+let stopper = new AbortController(); // aborted with each gen: its passes and checks send no more requests
 let running: Promise<void> | null = null;
 let again = false; // a trigger came: one more pass
-let trashNext = false; // that pass may trash many (Sync Notes while paused)
+let trashNext = 0; // that pass may trash up to this many (Sync Notes while paused: the count shown)
+let logged = ''; // the last line in dude.log: a failure that repeats each minute is logged once
 let tick: ReturnType<typeof setInterval> | undefined;
 let later: ReturnType<typeof setTimeout> | undefined;
 
@@ -629,7 +643,7 @@ function server(): Server | null {
   try {
     const s = JSON.parse(fs.readFileSync(serverFile(), 'utf8'));
     return typeof s.url === 'string' && typeof s.user === 'string' && typeof s.on === 'boolean'
-      ? { url: s.url, user: s.user, on: s.on }
+      ? { url: s.url, user: s.user, on: s.on, ...(s.refused === true && { refused: true }) }
       : null;
   } catch {
     return null;
@@ -681,6 +695,21 @@ function stopTimers() {
   clearInterval(tick);
   clearTimeout(later);
 }
+/** what runs now stops: no timer, no pass, no request from a pass or check already started. The new gen */
+function halt(): number {
+  stopper.abort();
+  stopper = new AbortController();
+  live = null;
+  logged = '';
+  stopTimers();
+  return ++gen;
+}
+function log(line: string) {
+  if (line !== logged) {
+    hooks.log(line);
+  }
+  logged = line;
+}
 function every() {
   stopTimers();
   tick = setInterval(() => void kick(), 60e3);
@@ -692,11 +721,11 @@ function after(ms: number) {
   later.unref();
 }
 
-/** a pass now, or one more after the one running. Stopped runs none; paused only with trashOk */
-function kick(trashOk = false): Promise<void> {
-  if (live && st.state !== 'stopped' && (st.state !== 'paused' || trashOk)) {
+/** a pass now, or one more after the one running. Stopped runs none; paused only with upTo (the count shown) */
+function kick(upTo = 0): Promise<void> {
+  if (live && st.state !== 'stopped' && (st.state !== 'paused' || upTo > 0)) {
     again = true;
-    trashNext ||= trashOk;
+    trashNext = Math.max(trashNext, upTo);
     running ??= loop();
   }
   return running ?? Promise.resolve();
@@ -704,22 +733,24 @@ function kick(trashOk = false): Promise<void> {
 
 async function loop() {
   try {
-    while (again && live && st.state !== 'stopped' && (st.state !== 'paused' || trashNext)) {
-      const trashOk = trashNext;
-      again = trashNext = false;
+    while (again && live && st.state !== 'stopped' && (st.state !== 'paused' || trashNext > 0)) {
+      const upTo = trashNext;
+      again = false;
+      trashNext = 0;
       try {
-        await one(live, trashOk);
+        await one(live, upTo);
       } catch (e) {
-        hooks.log(`notes sync ${wordOf(e as Fail)}`); // a hook failed: the next trigger runs again
+        log(`notes sync ${wordOf(e as Fail)}`); // a hook failed: the next trigger runs again
       }
     }
   } finally {
-    again = trashNext = false;
+    again = false;
+    trashNext = 0;
     running = null;
   }
 }
 
-async function one(c: DavCfg, trashOk: boolean) {
+async function one(c: DavCfg, upTo: number) {
   const g = gen;
   const folder = inUse.folderNow();
   const s = saved();
@@ -728,7 +759,7 @@ async function one(c: DavCfg, trashOk: boolean) {
   let out: PassOut | undefined;
   let err: Fail | undefined;
   try {
-    out = await pass(c, trashOk);
+    out = await pass(c, upTo);
   } catch (e) {
     err = e as Fail;
   }
@@ -743,6 +774,7 @@ async function one(c: DavCfg, trashOk: boolean) {
     return; // off or a new connect since: their status stands
   }
   if (out) {
+    logged = '';
     set(
       { state: 'idle', said: null, last: Date.now(), skipped: out.skipped.map((x) => x.path), trash: 0, unread: null },
       {
@@ -763,7 +795,11 @@ async function one(c: DavCfg, trashOk: boolean) {
   }
   const v = verdict(f);
   if (v.state === 'stopped' || !v.said) {
-    hooks.log(`notes sync ${f.method ?? '-'} ${wordOf(f)}`); // the method and the word: no note, no server path
+    log(`notes sync ${f.method ?? '-'} ${wordOf(f)}`); // the method and the word: no note, no server path
+  }
+  const kept = server();
+  if (v.said === 'WRONG_PASSWORD' && kept) {
+    writeJson(serverFile(), { ...kept, refused: true } satisfies Server); // not sent again after a restart either
   }
   set({ ...v, trash: 0, unread: f.message === 'NOTES_PARTIAL' ? (f.folder ?? '') : null });
 }
@@ -771,19 +807,23 @@ async function one(c: DavCfg, trashOk: boolean) {
 /** at start and after an unlock, with the vault's password ('' none): notes-server.json read, the first pass in 3 s */
 export function configure(pw: string) {
   passNow = pw;
-  gen++;
-  live = null;
-  stopTimers();
+  halt();
   const s = server();
   st = { ...blank(), on: !!s?.on, url: s?.url ?? '', user: s?.user ?? '' };
   if (s?.on) {
     // the file is dude's own, but a hand edit must not send the password in the clear either
-    const no: SyncSay | null = !dav.plainOk(s.url) ? 'HTTPS_ONLY' : !pw ? 'NEED_PASSWORD' : null;
+    const no: SyncSay | null = !dav.plainOk(s.url)
+      ? 'HTTPS_ONLY'
+      : s.refused
+        ? 'WRONG_PASSWORD'
+        : !pw
+          ? 'NEED_PASSWORD'
+          : null;
     if (no) {
       st = { ...st, state: 'stopped', said: no };
     } else {
       st = { ...st, state: 'idle' };
-      live = { url: s.url, user: s.user, pass: pw };
+      live = { url: s.url, user: s.user, pass: pw, signal: stopper.signal };
       every();
       after(3e3);
     }
@@ -800,7 +840,7 @@ async function check(c: DavCfg): Promise<SyncSay | null> {
   } catch (e) {
     return verdict(e as Fail).said ?? 'NO_FOLDER'; // a 403 on PROPFIND: no such folder
   }
-  const { device } = load('', '');
+  const device = deviceId();
   const probe = `.dude-${device}${'0'.repeat(16)}.tmp`;
   const said = async (): Promise<SyncSay | null> => {
     const t = Date.now();
@@ -820,21 +860,24 @@ async function check(c: DavCfg): Promise<SyncSay | null> {
     return await said();
   } catch (e) {
     const v = verdict(e as Fail).said ?? 'OFFLINE';
-    if (v === 'NEED_MOVE') {
-      await dav.dropTemp(c, probe).catch(() => {}); // d is there: no probe left behind
+    if (v !== 'WRONG_PASSWORD' && v !== 'NEED_DELETE') {
+      await dav.dropTemp(c, probe).catch(() => {}); // no probe left behind where d is there; a refused password: not again
     }
     return v;
   }
 }
 
-/** the server checked, then kept (on) and synced. pass '': the one in use. Any failure leaves sync stopped, saying it */
+/** the server checked, then kept (on) and synced. pass '': the one in use, unless the server refused it. Any failure
+ * leaves sync stopped, saying it. An off or another connect meanwhile wins: this one then changes nothing */
 export async function connect(url: string, user: string, given: string): Promise<SyncStatus> {
   const u = url.endsWith('/') ? url : `${url}/`;
-  const pw = given || passNow;
-  gen++;
-  live = null;
-  stopTimers();
-  await running; // a pass on the old server ends first
+  const pw = given || (server()?.refused ? '' : passNow);
+  const g = halt();
+  const signal = stopper.signal;
+  await running; // a pass on the old server ends first, at its next request
+  if (g !== gen) {
+    return status();
+  }
   const stop = (said: SyncSay) => {
     set({ state: 'stopped', said, url: u, user, trash: 0, unread: null });
     return status();
@@ -845,8 +888,11 @@ export async function connect(url: string, user: string, given: string): Promise
   if (!dav.plainOk(u)) {
     return stop('HTTPS_ONLY');
   }
-  const c = { url: u, user, pass: pw };
+  const c = { url: u, user, pass: pw, signal };
   const bad = await check(c);
+  if (g !== gen) {
+    return status();
+  }
   if (bad) {
     hooks.log(`notes sync connect ${bad}`);
     return stop(bad);
@@ -863,9 +909,9 @@ export async function connect(url: string, user: string, given: string): Promise
   return status();
 }
 
-/** a pass now (Sync Notes). Paused by the trash guard: this one pass may trash */
+/** a pass now (Sync Notes). Paused by the trash guard: this one pass may trash the count shown; more pauses again */
 export async function now(): Promise<SyncStatus> {
-  await kick(st.state === 'paused');
+  await kick(st.state === 'paused' ? st.trash : 0);
   return status();
 }
 
@@ -883,9 +929,7 @@ export function wake() {
 
 /** sync off: forget false keeps the server (on: false); true removes it and drops the password. No note is touched */
 export function off(forget: boolean): SyncStatus {
-  gen++;
-  live = null;
-  stopTimers();
+  halt();
   const s = server();
   if (forget) {
     fs.rmSync(serverFile(), { force: true });
