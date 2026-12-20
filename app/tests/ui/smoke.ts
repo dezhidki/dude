@@ -6763,6 +6763,34 @@ const STEPS: Step[] = [
     'notes sync named',
     `__named(); const bad = [...document.querySelectorAll('.settings .seg')].filter((g) => [...g.children].some((b) => !b.hasAttribute('aria-pressed')) || g.querySelectorAll('[aria-pressed="true"]').length !== 1 || g.querySelector('[aria-pressed="true"]') !== g.querySelector('.on')); if (bad.length) throw new Error('not pressed: ' + bad.map((g) => g.textContent).join(', '))`,
   ],
+  // Note History (sync.ts): main's versions and restore played by stubs; a restore comes back beside, never over
+  [
+    'notes history stub',
+    `const y = new Date().getFullYear(); window.__hv = [{ t: new Date(y, 11, 14, 14, 2).getTime(), hash: 'h2', size: 2150 }, { t: new Date(y, 11, 13, 9, 5).getTime(), hash: 'h1', size: 812 }]; __notes.noteHistory = async (p) => (__sy.push(['noteHistory', p]), __hv); __notes.restoreVersion = async (p, h) => (__sy.push(['restoreVersion', p, h]), __notes.create('work/Plan Q1 (14 Dec 14.02).md', 'old text.\\n')); window.__hrows = () => [...document.querySelectorAll('.cmd li')].map((l) => l.querySelector('.t').textContent + (l.querySelector('.when') ? ' ' + l.querySelector('.when').textContent : '')).join('|'); document.activeElement?.blur(); __key('Escape'); return __until(() => __S.screen !== 'settings').then(() => { __key('4'); return __until(() => document.querySelector('[data-note="work/Plan Q1.md"], [data-a="notes-home"]')); }).then((e) => { if (e.dataset.a !== 'notes-home') return; e.click(); return __until(() => document.querySelector('[data-note="work/Plan Q1.md"]')); }).then(() => { __click('[data-note="work/Plan Q1.md"]'); return __until(() => __S.notes.open === 'work/Plan Q1.md' && document.querySelector('.nt-h h1')?.textContent === 'Plan Q1'); })`,
+  ],
+  // newest first, the typed words filter by time, Esc closes
+  [
+    'notes history list',
+    `return __cmd('Note History').then(() => __until(() => __hrows() === '14 Dec 14.02 2.1 KB|13 Dec 09.05 812 B')).then(() => { if (JSON.stringify(__sy.at(-1)) !== JSON.stringify(['noteHistory', 'work/Plan Q1.md'])) throw new Error('asked ' + JSON.stringify(__sy.at(-1))); if (document.querySelector('.cmd-h').textContent.trim() !== 'note history' || document.querySelector('.cmd input').placeholder !== 'pick one. it comes back beside.') throw new Error('head ' + document.querySelector('.cmd-h').textContent); if (document.activeElement !== document.querySelector('.cmd input')) throw new Error('focus on ' + document.activeElement?.outerHTML.slice(0, 60)); __type('.cmd input', '13 dec'); return __until(() => __hrows() === '13 Dec 09.05 812 B'); }).then(() => { __type('.cmd input', 'nope'); return __until(() => __hrows() === 'no version like that.'); }).then(() => { __key('Escape'); return __until(() => !__S.overlay && __S.notes.open === 'work/Plan Q1.md'); }).then(() => { if (__sy.some((c) => c[0] === 'restoreVersion')) throw new Error('restored on Esc'); })`,
+  ],
+  [
+    'notes history restore',
+    `return __cmd('Note History').then(() => __until(() => __hrows().startsWith('14 Dec 14.02'))).then(() => { __key('Enter'); return __until(() => JSON.stringify(__sy.at(-1)) === JSON.stringify(['restoreVersion', 'work/Plan Q1.md', 'h2']) && document.querySelector('[data-note="work/Plan Q1 (14 Dec 14.02).md"]') && __toast() === 'version back beside note.'); }).then(() => { if (__S.notes.open !== 'work/Plan Q1.md') throw new Error('open ' + __S.notes.open); if (__S.overlay) throw new Error('picker still up'); })`,
+  ],
+  // the same version again in one minute, with unsaved typing in the open note: a second note beside, the first and
+  // the typing kept
+  [
+    'notes history twice',
+    `__key('Enter'); const c = () => document.querySelector('.nt-body .cm-content'); return __until(() => c().getAttribute('contenteditable') === 'true').then(() => { __typeAt('.nt-body .cm-content', ' unsaved'); return __cmd('Note History'); }).then(() => __until(() => __hrows().startsWith('14 Dec 14.02'))).then(() => { __key('Enter'); return __until(() => document.querySelector('[data-note="work/Plan Q1 (14 Dec 14.02) 2.md"]') && __sy.filter((x) => x[0] === 'restoreVersion').length === 2); }).then(() => { if (__S.notes.files['work/Plan Q1 (14 Dec 14.02).md'] !== 'old text.\\n') throw new Error('first restore changed'); if (__S.notes.open !== 'work/Plan Q1.md') throw new Error('open ' + __S.notes.open); if (!__val('.nt-body .cm-content').endsWith(' unsaved')) throw new Error('typing lost: ' + __val('.nt-body .cm-content').slice(-30)); return __until(() => __S.notes.files['work/Plan Q1.md'].endsWith(' unsaved'), 2000); }).then(() => { __key('Escape'); return __until(() => !__S.notes.edit); })`,
+  ],
+  [
+    'notes history none',
+    `__notes.noteHistory = async () => []; return __cmd('Note History').then(() => __until(() => __hrows() === 'no versions yet.')).then(() => { const n = Object.keys(__S.notes.files).length, r = __sy.length; __key('Enter'); return __until(() => !__S.overlay).then(() => new Promise((ok) => setTimeout(ok, 200))).then(() => { if (Object.keys(__S.notes.files).length !== n || __sy.length !== r) throw new Error('changed'); if (__S.notes.open !== 'work/Plan Q1.md') throw new Error('open ' + __S.notes.open); }); })`,
+  ],
+  [
+    'notes history demo',
+    `__notes.noteHistory = undefined; __key('k', { ctrlKey: true }); return __until(() => document.querySelector('.cmd input')).then(() => { __type('.cmd input', 'Note History'); return new Promise((ok) => setTimeout(ok, 200)); }).then(() => { if ([...document.querySelectorAll('.cmd li .t')].some((t) => t.textContent === 'Note History')) throw new Error('Note History in the demo'); __key('Escape'); return __until(() => !__S.overlay); })`,
+  ],
 ];
 
 const HELPERS = `

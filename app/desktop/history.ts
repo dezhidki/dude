@@ -144,12 +144,19 @@ export function moved(from: string, to: string) {
 
 /**
  * the name a restored version is saved as, beside the note: `work/Plan (14 Dec 14.02).md`, in local time. A path not
- * ending in .md gets the stamp at its end, so the name is never p itself. Two restores of one minute share a name:
- * the caller must create the file exclusively (`wx`), or pick a free name, never overwrite.
+ * ending in .md gets the stamp at its end, so the name is never p itself. A long title loses its end, so the name stays
+ * within a note's 240 bytes (notelinks.titleError) with room for a free name's ` 2`. Two restores of one minute share
+ * a name: the caller must create the file exclusively (`wx`), or pick a free name, never overwrite.
  */
 export function versionName(p: string, t: number) {
   const d = new Date(t);
   const pad = (n: number) => String(n).padStart(2, '0');
   const stamp = ` (${d.getDate()} ${MONTHS[d.getMonth()]} ${pad(d.getHours())}.${pad(d.getMinutes())})`;
-  return p.replace(/(\.md)?$/i, (ext) => stamp + ext);
+  const ext = /\.md$/i.test(p) ? p.slice(-3) : '',
+    at = p.lastIndexOf('/') + 1,
+    stem = [...p.slice(at, p.length - ext.length)];
+  while (stem.length && Buffer.byteLength(stem.join('').trimEnd() + stamp + ext) > 240) {
+    stem.pop();
+  }
+  return p.slice(0, at) + stem.join('').trimEnd() + stamp + ext;
 }

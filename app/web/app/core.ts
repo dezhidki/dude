@@ -224,7 +224,8 @@ export type PickerMode =
   | 'snipname'
   | 'attach'
   | 'remind'
-  | 'later';
+  | 'later'
+  | 'notehistory';
 
 /** a hint in a list under a field; a room's carries the room, which taking it picks */
 export type SuggHint = Hint & { room?: Person };

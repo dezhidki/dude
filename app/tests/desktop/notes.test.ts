@@ -7,6 +7,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { mock } from 'node:test';
+import { versionName } from '../../desktop/history.ts';
 import * as notes from '../../desktop/notes.ts';
 
 const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'dude-notes-'));
@@ -100,6 +101,16 @@ assert.strictEqual(read('a.md'), 'mine');
 assert.deepStrictEqual(notes.create('a.md', ''), { files: [{ path: 'a 2.md', text: '' }], gone: [] });
 assert.strictEqual(read('a 2.md'), '');
 assert.deepStrictEqual(notes.create('work/New.md', 'hi').files, [{ path: 'work/New.md', text: 'hi' }]);
+// a version restored twice in one minute (main's restoreVersion): the second beside the first, over no note
+{
+  const name = versionName('work/New.md', new Date(2026, 11, 14, 14, 2).getTime());
+  assert.deepStrictEqual(notes.create(name, 'v1').files, [{ path: 'work/New (14 Dec 14.02).md', text: 'v1' }]);
+  assert.deepStrictEqual(notes.create(name, 'v2').files, [{ path: 'work/New (14 Dec 14.02) 2.md', text: 'v2' }]);
+  assert.strictEqual(read('work/New (14 Dec 14.02).md'), 'v1');
+  assert.strictEqual(read('work/New.md'), 'hi');
+  fs.rmSync(path.join(dir, 'work/New (14 Dec 14.02).md'));
+  fs.rmSync(path.join(dir, 'work/New (14 Dec 14.02) 2.md'));
+}
 
 // moved: never over another note
 assert.deepStrictEqual(notes.move('a 2.md', 'work/a 2.md'), {

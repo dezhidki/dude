@@ -1,11 +1,13 @@
-// Notes sync as the window sees it: main's status (desktop/notesync.ts) in S.sync, its lines and toasts, and Sync
-// Notes. The demo has none: N.syncStatus is missing there.
+// Notes sync as the window sees it: main's status (desktop/notesync.ts) in S.sync, its lines and toasts, Sync Notes,
+// and Note History. The demo has none: N.syncStatus and N.noteHistory are missing there.
 
-import type { Notes, SyncEvent, SyncSay, SyncStatus } from '../api.ts';
+import type { Notes, NoteVersion, SyncEvent, SyncSay, SyncStatus } from '../api.ts';
 import { errText } from '../errors.ts';
 import { titleOf } from '../notelinks.ts';
-import { change, fmtTime, S, toast } from './core.ts';
-import { N } from './notes.ts';
+import type { Row } from './commands/command.ts';
+import { change, fmtTime, fold, S, toast } from './core.ts';
+import { openCmd } from './layer.tsx';
+import { applyDiff, N, noteErr } from './notes.ts';
 
 export const SYNC_SAYS: Record<Exclude<SyncSay, 'WOULD_TRASH'>, string> = {
   WRONG_PASSWORD: 'wrong password. sync stopped.',
@@ -130,3 +132,55 @@ export const syncSet = (url: string, user: string, pass: string) => then(N.syncS
 /** sync off; forget: the server and its password dropped too, and said so once main has */
 export const syncOff = (forget: boolean) =>
   then(N.syncOff?.(forget), false, forget ? 'server and password removed. no note touched.' : '');
+
+/** Note History's note and its kept versions, newest first, as main gave them when the picker opened */
+let hist: { path: string; vs: NoteVersion[] } = { path: '', vs: [] };
+
+const MONTHS = 'Jan Feb Mar Apr May Jun Jul Aug Sep Oct Nov Dec'.split(' ');
+const pad = (n: number) => String(n).padStart(2, '0');
+/** a version's time as its restored note's name has it (desktop/history.ts versionName): 14 Dec 14.02 */
+function stamp(t: number) {
+  const d = new Date(t);
+  return `${d.getDate()} ${MONTHS[d.getMonth()]} ${pad(d.getHours())}.${pad(d.getMinutes())}`;
+}
+const size = (b: number) =>
+  b < 1024 ? `${b} B` : b < 1048576 ? `${(b / 1024).toFixed(1)} KB` : `${(b / 1048576).toFixed(1)} MB`;
+
+/** Note History: the open note's versions asked of main, then picked from */
+export async function openHistory() {
+  const p = S.notes?.open;
+  if (!p || !N.noteHistory) {
+    return;
+  }
+  let vs: NoteVersion[];
+  try {
+    vs = await N.noteHistory(p);
+  } catch (e) {
+    return toast(`history fail: ${noteErr(e)}`);
+  }
+  if (S.notes?.open !== p || S.overlay) {
+    return; // another note open, or something else up, by the time main answered
+  }
+  hist = { path: p, vs };
+  change(() => openCmd('notehistory'));
+}
+
+/** Note History's rows: a version each, its time filtered by the typed words; Enter brings it back beside the note */
+export function historyRows(q: string): Row[] {
+  const { path, vs } = hist,
+    ql = fold(q);
+  const rows = vs
+    .map((v) => ({ t: stamp(v.t), lbl: size(v.size), run: () => void restore(path, v.hash) }))
+    .filter((r) => fold(r.t).includes(ql));
+  return rows.length ? rows : [{ t: vs.length ? 'no version like that.' : 'no versions yet.', run: () => {} }];
+}
+
+/** a kept version saved as a new note beside the note (main picks a free name), never over it; the note stays open */
+const restore = (path: string, hash: string) =>
+  N.restoreVersion?.(path, hash).then(
+    (d) => {
+      change(() => applyDiff(d, false));
+      toast('version back beside note.');
+    },
+    (e: unknown) => toast(`restore fail: ${noteErr(e)}`),
+  );

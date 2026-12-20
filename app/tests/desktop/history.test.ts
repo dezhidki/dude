@@ -98,6 +98,12 @@ assert.equal(
 assert.equal(history.versionName('Plan.md', new Date(2026, 0, 5, 9, 30).getTime()), 'Plan (5 Jan 09.30).md');
 
 assert.equal(history.versionName('Plan', new Date(2026, 0, 5, 9, 30).getTime()), 'Plan (5 Jan 09.30)');
+// a long title loses its end: the name fits a note's 240 bytes, the folder and the stamp kept
+{
+  const long = history.versionName(`work/${'ä'.repeat(118)}.md`, new Date(2026, 0, 5, 9, 30).getTime());
+  assert.equal(long, `work/${'ä'.repeat(111)} (5 Jan 09.30).md`);
+  assert.ok(Buffer.byteLength(long.slice(5)) <= 240);
+}
 
 // prune on a fresh dir does nothing and does not throw
 history.setDir(path.join(tmp, 'e4'));
