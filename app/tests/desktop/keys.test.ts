@@ -3,7 +3,7 @@ import assert from 'node:assert';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { type Keyring, keyringFor, pack, unpack, Vault } from '../../desktop/keys.ts';
+import { type Keyring, keyringFor, mergeKept, pack, unpack, Vault } from '../../desktop/keys.ts';
 import type { Store } from '../../web/api.ts';
 
 const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'dude-keys-')),
@@ -374,3 +374,12 @@ assert.deepStrictEqual(asked, []);
 
 reset();
 console.log('keys ok');
+
+// unlock: memory wins over the file, the file fills an empty memory, both empty save nothing
+{
+  const k = (aiKey: string, davPass: string) => ({ aiKey, davPass });
+  assert.deepStrictEqual(mergeKept(k('', 'new'), k('sk', 'old')), { aiKey: 'sk', davPass: 'new', save: true });
+  assert.deepStrictEqual(mergeKept(k('', ''), k('sk', 'old')), { aiKey: 'sk', davPass: 'old', save: false });
+  assert.deepStrictEqual(mergeKept(k('', ''), k('', '')), { aiKey: '', davPass: '', save: false });
+  assert.strictEqual(mergeKept(k('sk', 'old'), k('sk', 'old')).save, false);
+}

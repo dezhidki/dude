@@ -25,7 +25,7 @@ import * as calendar from './calendar.ts';
 import { download } from './files.ts';
 import * as history from './history.ts';
 import { type Calls, callOk, type NoteCalls, noteCallOk } from './ipcargs.ts';
-import { busNames, keyringFor, pack, unpack, Vault } from './keys.ts';
+import { busNames, keyringFor, mergeKept, pack, unpack, Vault } from './keys.ts';
 import * as local from './local.ts';
 import { looksProcess } from './looks.ts';
 import * as mail from './mail.ts';
@@ -233,10 +233,10 @@ const handlers = {
     const kept = unpack<Acct>(await vault.unlock(pass));
     accounts = kept.list;
     // a key or password set while the vault was locked lived in memory only: it stays, and is kept now
-    const carried = (!kept.aiKey && !!aiKey) || (!kept.davPass && !!davPass);
-    aiKey = kept.aiKey || aiKey;
-    davPass = kept.davPass || davPass;
-    if (carried) {
+    const m = mergeKept({ aiKey, davPass }, kept);
+    aiKey = m.aiKey;
+    davPass = m.davPass;
+    if (m.save) {
       keepTokens();
     }
     if (accounts[0]) {

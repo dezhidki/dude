@@ -925,7 +925,8 @@ export async function connect(url: string, user: string, given: string): Promise
     try {
       hooks.savePass(pw); // before the file says on: a failed save leaves no server kept on without its password
     } catch (e) {
-      set({ state: 'stopped', said: null, url: u, user, trash: 0, unread: null }); // the window shows the error
+      // the window shows the error; the file still names the old server, so the status does too
+      set({ state: 'stopped', said: null, url: k?.url ?? '', user: k?.user ?? '', trash: 0, unread: null });
       throw e;
     }
     passNow = pw;

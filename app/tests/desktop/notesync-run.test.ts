@@ -186,9 +186,24 @@ for (const [rights, said] of [
   await assert.rejects(sync.connect(w.fake.url, 'me', 'pw'), /EACCES/);
   assert.strictEqual(sync.status().state, 'stopped');
   assert.ok(!fs.existsSync(w.serverFile));
+  assert.strictEqual(sync.status().url, ''); // no old server kept: none named
   tick(600e3);
   await settle();
   assert.strictEqual(sync.status().state, 'stopped');
+}
+
+// the save fails while another server is kept: the status names the kept one, as the file does
+{
+  const w = await world();
+  await w.connect();
+  const old = sync.status();
+  w.hooks.savePass = () => {
+    throw new Error('EACCES');
+  };
+  w.fake.pass = 'other';
+  await assert.rejects(sync.connect(w.fake.url, 'you', 'other'), /EACCES/);
+  assert.deepStrictEqual([sync.status().url, sync.status().user], [old.url, old.user]);
+  assert.strictEqual(JSON.parse(fs.readFileSync(w.serverFile, 'utf8')).user, 'me');
 }
 
 // a refused password is never sent again: stopped, said once
