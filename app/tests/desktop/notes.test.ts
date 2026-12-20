@@ -506,6 +506,13 @@ assert.strictEqual(sread('a.md'), 'srv');
 assert.deepStrictEqual(notes.put('new.md', Buffer.from('one'), null, t)?.files, [{ path: 'new.md', text: 'one' }]);
 assert.strictEqual(notes.put('new.md', Buffer.from('two'), null, t), null);
 assert.strictEqual(sread('new.md'), 'one');
+assert.strictEqual(fs.statSync(path.join(syncDir, 'new.md')).mtimeMs, t);
+// over 5 MB is TOO_BIG, and a read only note is not overwritten
+throws(() => notes.put('huge.md', Buffer.alloc(5 * 1048576 + 1, 'x'), null, t), 'TOO_BIG');
+fs.chmodSync(path.join(syncDir, 'new.md'), 0o444);
+throws(() => notes.put('new.md', Buffer.from('srv'), notes.sha(Buffer.from('one')), t), 'READ_ONLY');
+assert.strictEqual(sread('new.md'), 'one');
+fs.chmodSync(path.join(syncDir, 'new.md'), 0o644);
 assert.strictEqual(notes.put('a.md', Buffer.from('two'), null, t), null);
 throws(() => notes.put('../x.md', Buffer.from('x'), null, t), 'BAD_PATH');
 throws(() => notes.put('.obsidian/x.md', Buffer.from('x'), null, t), 'BAD_PATH');

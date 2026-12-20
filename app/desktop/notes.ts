@@ -387,16 +387,26 @@ export function bytesOf(rel: string): Buffer | undefined {
  * ponytail: look then rename, an app's write in between is lost; the window's own saves are in this thread, so never */
 export function put(rel: string, data: Buffer, was: string | null, mtime: number): NotesDiff | null {
   const abs = inside(rel, 'note');
-  if (data.length > KEEP_MAX) {
+  if (data.length > BIG) {
     return fail('TOO_BIG');
   }
   const f = bytes(abs);
-  if (was === null ? f : !f?.b || sha(f.b) !== was) {
+  if (f?.ro) {
+    return fail('READ_ONLY'); // sync never overwrites a read only note, as the window never does
+  }
+  const stale = () => {
+    const g = bytes(abs);
+    return was === null ? g : !g?.b || sha(g.b) !== was;
+  };
+  if (stale()) {
     return null;
   }
   const tmp = temp(abs, data);
   try {
     fs.utimesSync(tmp, new Date(mtime), new Date(mtime));
+    if (stale()) {
+      return null;
+    }
     if (was === null) {
       try {
         place(tmp, abs);
@@ -412,7 +422,7 @@ export function put(rel: string, data: Buffer, was: string | null, mtime: number
   } finally {
     fs.rmSync(tmp, { force: true });
   }
-  const n = asNote(data.length > BIG ? null : data, !!f?.ro);
+  const n = asNote(data, false);
   remember(rel, abs, n.text);
   return { files: [{ path: rel, ...n }], gone: [] };
 }
