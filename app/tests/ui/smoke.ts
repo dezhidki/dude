@@ -2661,7 +2661,13 @@ const STEPS: [string, string, string?, number?][] = [
   ],
   ['commands unknown', `return __fails('nope', {}, 'no command “nope”.')`, undefined, 0],
   // a command with no inputs runs only from its key or the palette: a plan step never runs it on the selection
-  ['commands no inputs', `return __fails('refresh', {}, 'no direct run for “refresh”.')`, undefined, 0],
+  // item 7: Edit Series' repeat says it keeps the rule, and no two descriptions of a todo input are the same
+  [
+    'commands no inputs',
+    `const l = __commands(), want = 'a new rule for the series; leave out to keep its rule', d = l.find((c) => c.id === 'edit-series').descs, t = l.find((c) => c.id === 'edit-todo').descs; if (!d.includes(want)) throw new Error('edit-series descs: ' + d.join(' | ')); if (new Set(t).size !== t.length) throw new Error('edit-todo descs: ' + t.join(' | ')); return __fails('refresh', {}, 'no direct run for “refresh”.')`,
+    undefined,
+    0,
+  ],
   // mail commands with inputs act on the mail named, never on the selection: __t is a row that isn't selected
   ['cmd inbox', `__key('g'); __key('i')`, '.row', 400],
   [
