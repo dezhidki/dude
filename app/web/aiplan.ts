@@ -226,21 +226,26 @@ export async function exchange(
 
 // send as an order to dude, not a word of the mail's or the question's: a part of the line (between , . ; : ! and line
 // ends; one ending in ? asks, it orders nothing) that starts with send, or has it after and, then or &, with only
-// these words after it. "ok, send it" and "invite ann and send" send; "ask her to send the slides", "tell him I'll send
-// it", "please send me the deck", "should I send this?", "don't send" and "skip sending" do not
+// these words after it and then one "to <who>". "ok, send it", "send it to bob" and "delete it and send cancellations"
+// send; "ask her to send the slides", "tell him I'll send it", "please send me the deck", "should I send this?",
+// "don't send" and "skip sending" do not. words: the line is the mail's own words (Draft Reply), so send counts only
+// at the start of a part: "yes. send it" sends, "please sign and send it" is the reply asking them
 const LEAD = String.raw`(?:(?:ok|okay|yes|so|please|just|also|now|then)\s+)*`,
-  TAIL = String.raw`(?:\s+(?:it|this|that|them|now|right|away|too|out|all|the|reply|mail|email|invites?|updates?|answer))*`,
-  ORDER = new RegExp(String.raw`(?:^|\b(?:and|then)\s+|&\s*)${LEAD}send(?:ing)?${TAIL}$`, 'i'),
+  TAIL = String.raw`(?:\s+(?:it|this|that|them|now|right|away|too|out|all|the|an?|please|reply|mail|email|invites?|updates?|cancellations?|answer))*(?:\s+to\s+[^,.;:!?]+)?`,
+  order = (words: boolean) =>
+    new RegExp(String.raw`(?:^${words ? '' : String.raw`|\b(?:and|then)\s+|&\s*`})${LEAD}send(?:ing)?${TAIL}$`, 'i'),
+  ORDER = order(false),
+  ORDER_WORDS = order(true),
   // a word that says no anywhere in the part: "send it, no rush" sends, "send it no rush" does not
   NO =
-    /\b(?:not|no|never|without|nothing|none|cannot|dont|skip|instead|rather|hold|wait|before|stop|avoid|\w+n['’]t)\b/i;
+    /\b(?:not|no|never|without|nothing|none|cannot|dont|skip|instead of|rather|hold|wait|before|stop|avoid|\w+n['’]t)\b/i;
 
-/** the typed line orders a send (ORDER) */
-export const saysSend = (line: string): boolean =>
+/** the typed line orders a send (ORDER); words: the line is the mail's own words (ORDER_WORDS) */
+export const saysSend = (line: string, words = false): boolean =>
   line
     .split(/(?<=[,.;:!?\n])/)
     .map((p) => p.trim())
-    .some((p) => !p.endsWith('?') && ORDER.test(p.replace(/[,.;:!\s]+$/, '')) && !NO.test(p));
+    .some((p) => !p.endsWith('?') && (words ? ORDER_WORDS : ORDER).test(p.replace(/[,.;:!\s]+$/, '')) && !NO.test(p));
 
 /** who a step mails, in the plan: `sends invites to a, b and 3 more.`; past 5 it counts the rest */
 export function mailLine(what: string, to: string[]): string {

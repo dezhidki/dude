@@ -19,6 +19,7 @@ import {
 import { errText } from '../errors.ts';
 import { ask } from './ai.tsx';
 import { buildContext, type Ctx } from './aicontext.ts';
+import { forgetGuests } from './commands/calendar.ts';
 import { heldReply } from './commands/compose.ts';
 import { COMMANDS, loadMails, mailRefusal, mailsOf, offers, runCommand } from './commands.ts';
 import { type AiOverlay, change, chord, DESKTOP, MOD, on, S, toast, untoast } from './core.ts';
@@ -34,6 +35,8 @@ let run: Run | null = null,
   also: string[] = [],
   /** the typed line said send: steps that mail people are offered and run (saysSend) */
   send = false,
+  /** the typed line is the mail's own words (Draft Reply): send counts only on its own (saysSend) */
+  words = false,
   /** a new run, a revision or a close: an answer asked before it is dropped */
   token = 0;
 
@@ -41,13 +44,14 @@ const ai = () => (S.overlay?.kind === 'ai' ? S.overlay : null);
 
 /** opens an ai: command's overlay; with ask (its field's placeholder), it asks the user first. also: commands offered
  * though not where the window is now (send, after the plan's own reply step) */
-export function startAi(c: { title: string; prompt: string; ask?: string; also?: string[] }) {
+export function startAi(c: { title: string; prompt: string; ask?: string; also?: string[]; words?: boolean }) {
   token++;
   ctx = buildContext(); // the window as it is now, before the overlay covers it
   run = null;
   plan = null;
   prompt = c.prompt;
   also = c.also ?? [];
+  words = !!c.words;
   S.overlay = {
     kind: 'ai',
     title: c.title,
@@ -77,7 +81,8 @@ function begin(line: string) {
     read: new Set(),
     refused: (s, before) => mailRefusal(send, s.command, s.inputs, before),
   };
-  said(saysSend(line));
+  forgetGuests(); // who an event mails is loaded again in this run: one told before may have changed since
+  said(saysSend(line, words));
   void think();
 }
 
@@ -231,7 +236,7 @@ export function aiKey(e: KeyboardEvent, mod: boolean) {
         run?.turns.push({ role: 'user', text: `Revise the plan: ${text}` }); // after the plan's own turn
         // send said here counts; a send not said as an order ("don't send") takes it back
         if (/\bsend/i.test(text)) {
-          said(saysSend(text));
+          said(saysSend(text, words));
         }
         void think();
       } else if (!plan?.steps.length) {

@@ -76,6 +76,7 @@ export const AI = table([
           'Draft a reply to the open mail as a reply step. No send step unless the line below says to send. The reply says: ',
         ask: 'reply says what?',
         also: ['send'], // the reply step makes the draft send needs
+        words: true,
       }),
   },
 ]);

@@ -274,6 +274,16 @@ test('saysSend: send said as an order, not a no, not the mail’s words nor a qu
     'invite and send',
     'move it to 3 and send the updates',
     'then send it now!',
+    // the refusal's own words, and an order naming who gets it
+    'send cancellations',
+    'delete it and send cancellations',
+    'send it to bob',
+    'move my meeting with ann to 3 and send updates to everyone',
+    'reply yes and send it to bob',
+    'send it to bob instead',
+    'send an invite to ann',
+    'send it now please',
+    'ok, send it',
   ]) {
     assert.strictEqual(saysSend(yes), true, yes);
   }
@@ -307,9 +317,26 @@ test('saysSend: send said as an order, not a no, not the mail’s words nor a qu
     'hold off on sending',
     'check it before I send',
     'send it no rush',
+    'ask her to send the slides to me',
   ];
   for (const x of no) {
     assert.strictEqual(saysSend(x), false, x);
+  }
+});
+
+test('saysSend, the mail’s own words (Draft Reply): send counts only on its own', () => {
+  for (const yes of ['send it', 'yes, tuesday. send it', 'ok, send it', 'send it to bob', 'sure. send']) {
+    assert.strictEqual(saysSend(yes, true), true, yes);
+  }
+  for (const x of [
+    'please sign and send it',
+    "tell her I'll fix it and send it",
+    "I'll print and send them",
+    'ask her to review and send the reply',
+    'reply yes and send',
+  ]) {
+    assert.strictEqual(saysSend(x, true), false, x);
+    assert.strictEqual(saysSend(x), true, `${x}: an order outside the mail's words`);
   }
 });
 

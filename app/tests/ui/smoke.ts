@@ -6603,10 +6603,31 @@ const STEPS: Step[] = [
     undefined,
     0,
   ],
+  // a rule every … can't say is refused before any form opens: none is left open behind the error
+  [
+    'ai edit series yearly no send',
+    `__ai.length = 0; window.__weekE = () => __aiContext().text.split('\\n').find((l) => l.includes('Ai weekly'))?.split(/\\s+/)[0]; __aiReplies.push(__aiPlan([['edit-series', { target: __weekE(), repeat: { every: 'year' } }]])); return __aiStart('make the weekly yearly').then(() => __until(() => document.querySelector('.ai li .s')?.textContent.endsWith(' · opens form filled. no updates till you save.'))).then(() => { const w = __calWrites.length; __key('Enter'); return __until(() => !document.querySelector('.ai') && __toast() === 'step 1 stopped: form no say this repeat. say send, or type it in form.', 2000).then(() => { if (__S.eventForm || __calWrites.length !== w) throw new Error('form ' + JSON.stringify(__S.eventForm) + ' writes ' + __calWrites.slice(w)); }); })`,
+    undefined,
+    0,
+  ],
+  // a date and its series each name their own guests: the date's from calDetail, the series' from calSeries
+  [
+    'ai series guests send',
+    `__ai.length = 0; const cd = __B.calDetail, cs = __B.calSeries, one = (email) => [{ name: '', email, status: 'ACCEPTED' }]; __B.calDetail = async (id) => { const d = await cd(id); return d && id.includes('_') ? { ...d, attendees: one('ann@x.fi') } : d; }; __B.calSeries = async (id) => { const d = await cs(id); return d && { ...d, attendees: one('bob@y.fi') }; }; __aiReplies.push(__aiPlan([['edit-event', { target: __weekE(), where: 'Room 7' }], ['edit-series', { target: __weekE(), where: 'Room 7' }]])); const t = () => [...document.querySelectorAll('.ai li .s')].map((x) => x.textContent); return __aiStart('room 7 and send').then(() => __until(() => t().length === 2)).then(() => { if (!t()[0].endsWith(' · sends updates to ann@x.fi.') || !t()[1].endsWith(' · sends updates to bob@y.fi.')) throw new Error('steps ' + t().join(' | ')); __key('Escape'); return __until(() => !document.querySelector('.ai')); }).finally(() => { __B.calDetail = cd; __B.calSeries = cs; })`,
+    undefined,
+    0,
+  ],
+  // an RSVP names who gets it: an event whose organizer neither the server nor the list knows is refused
+  [
+    'ai rsvp no organizer send',
+    `__ai.length = 0; __aiReplies.push(__aiPlan([['rsvp-event-yes', { target: __weekE() }]])); return __aiStart('say yes and send it').then(() => __until(() => __aiText('ai-msg') === 'ai: no plan. step 1: organizer no load. try again.', 2000).catch(() => { throw new Error('plan ' + (__aiText('ai-msg') ?? document.querySelector('.ai li .s')?.textContent)); })).then(() => { __key('Escape'); return __until(() => !document.querySelector('.ai')); })`,
+    undefined,
+    0,
+  ],
   // with no send said a meeting is not deleted, and the user reads why in their words, not the model's
   [
     'ai delete meeting no send',
-    `__ai.length = 0; const p = __aiPlan([['delete-event', { target: __meetE() }]]); __aiReplies.push(p, p); return __aiStart('cancel ai meet').then(() => __until(() => __aiText('ai-msg') === 'ai: no plan. step 1: delete event sends cancellations. say send to do it.')).then(() => { if (!__ai[1].turns.at(-1).text.includes('leave it out')) throw new Error('told ' + __ai[1].turns.at(-1).text); __key('Escape'); return __until(() => !document.querySelector('.ai')); })`,
+    `__ai.length = 0; const p = __aiPlan([['delete-event', { target: __meetE() }]]); __aiReplies.push(p, p); return __aiStart('cancel ai meet').then(() => __until(() => __aiText('ai-msg') === 'ai: no plan. step 1: Delete Event sends cancellations. say "ok, send it" to do it.')).then(() => { if (!__ai[1].turns.at(-1).text.includes('leave it out')) throw new Error('told ' + __ai[1].turns.at(-1).text); __key('Escape'); return __until(() => !document.querySelector('.ai')); }).then(() => { __aiReplies.push(__aiPlan([['delete-event', { target: __meetE() }]])); return __aiStart('delete it and send cancellations'); }).then(() => __until(() => document.querySelector('.ai li.marked .s')?.textContent.endsWith(' · sends cancellations to ann@x.fi, bob@y.fi.'), 2000).catch(() => { throw new Error('step ' + (__aiText('ai-msg') ?? document.querySelector('.ai li .s')?.textContent)); })).then(() => { __key('Escape'); return __until(() => !document.querySelector('.ai')); })`,
     undefined,
     0,
   ],
@@ -6621,6 +6642,21 @@ const STEPS: Step[] = [
   [
     'ai revise send',
     `__ai.length = 0; const p = __aiPlan([['edit-event', { target: __meetE(), where: 'Room 3' }]]), sys = () => __ai.at(-1).system, step = () => document.querySelector('.ai li .s')?.textContent ?? ''; __aiReplies.push(p, p, p); return __aiStart('room 3').then(() => __until(() => step().endsWith(' · opens form filled. no updates till you save.'))).then(() => { if (!sys().includes('did not say send')) throw new Error('send on'); __type('.ai input', 'ok, send it'); __key('Enter'); return __until(() => __ai.length === 2 && step().endsWith(' · sends updates to ann@x.fi, bob@y.fi.') && document.querySelector('.ai li.marked')); }).then(() => { if (!sys().includes('The user said send')) throw new Error('send not said'); __type('.ai input', "actually don't send"); __key('Enter'); return __until(() => __ai.length === 3 && step().endsWith(' · opens form filled. no updates till you save.') && !document.querySelector('.ai li.marked')); }).then(() => { if (!sys().includes('did not say send')) throw new Error('send kept'); __key('Escape'); return __until(() => !document.querySelector('.ai')); })`,
+    undefined,
+    0,
+  ],
+  // who an event mails is loaded fresh each run: guests told in an earlier one (none, here) never let a change through
+  // with no send said
+  [
+    'ai stale guests no send',
+    `__ai.length = 0; const n = __calWrites.length, keep = __meetAtt.splice(0), step = () => document.querySelector('.ai li .s')?.textContent ?? ''; __aiReplies.push(__aiPlan([['edit-event', { target: __meetE(), where: 'Room 4' }]])); return __aiStart('room 4 and send').then(() => __until(() => document.querySelectorAll('.ai li').length === 1 && __ai.length === 1)).then(() => { if (step().includes(' · sends ')) throw new Error('step ' + step()); __meetAtt.push(...keep); __key('Escape'); return __until(() => !document.querySelector('.ai')); }).then(() => { __aiReplies.push(__aiPlan([['edit-event', { target: __meetE(), where: 'Room 4' }]])); return __aiStart('room 4'); }).then(() => __until(() => document.querySelectorAll('.ai li').length === 1).then(() => { if (!step().endsWith(' · opens form filled. no updates till you save.')) throw new Error('step ' + step()); __key('Escape'); return __until(() => !document.querySelector('.ai')); })).then(() => { if (__calWrites.length !== n) throw new Error('wrote ' + __calWrites.slice(n)); })`,
+    undefined,
+    0,
+  ],
+  // an open todo with nothing changed takes no harm: a prepared event takes its place; one with typing in it stays
+  [
+    'ai todo open no send',
+    `__ai.length = 0; const plan = () => __aiPlan([['create-event', { title: 'Ai todo meet', start: __day(0) + 'T13:00', guests: ['ann@x.fi'] }]]), card = () => document.querySelector('.tb-card[data-todo-id="' + window.__heldTd + '"]'), go = () => { __aiReplies.push(plan()); return __aiStart('meet ann about it').then(() => __until(() => document.querySelectorAll('.ai li').length === 1)).then(() => { __key('Enter'); }); }; return Promise.resolve(__run('create-todo', { title: 'Ai held todo', day: __day(0) })).then(() => { window.__heldTd = JSON.parse(localStorage.getItem('dude:todos')).find((t) => t.title === 'Ai held todo').id; __key('3'); return __until(() => __S.screen === 'board' && card(), 2000); }).then(() => { card().click(); return __until(() => __S.todoForm?.id === __heldTd); }).then(go).then(() => __until(() => __S.eventForm?.kind === 'new' && !__S.todoForm && __toast() === 'event ready. check it. Ctrl+Enter saves, sends invites.', 2000)).then(() => { __key('Escape'); return __until(() => !__S.eventForm); }).then(() => { __key('3'); return __until(() => __S.screen === 'board' && card(), 2000).catch(() => { throw new Error('no card on ' + __S.screen); }); }).then(() => { card().click(); return __until(() => __S.todoForm?.id === __heldTd); }).then(() => { __type('[data-todo="title"]', 'Ai held todo, typed'); return __until(() => __S.todoForm.title === 'Ai held todo, typed'); }).then(go).then(() => __until(() => __toast() === 'step 1 stopped: form open, not saved. save or close it first.', 2000)).then(() => { if (__S.eventForm || __S.todoForm?.title !== 'Ai held todo, typed') throw new Error('form ' + JSON.stringify(__S.eventForm ?? __S.todoForm)); __S.todoForm && document.querySelector('[data-todo="title"]').focus(); __key('Escape'); return __until(() => !__S.todoForm); })`,
     undefined,
     0,
   ],

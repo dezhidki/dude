@@ -234,7 +234,7 @@ export function mailRefusal(send: boolean, id: string, v: Values, before: Before
   if (!c.prepare) {
     return {
       model: `${id} sends ${m.what}, and the user did not say send. leave it out.`,
-      user: `${c.t.toLowerCase()} sends ${m.what}. say send to do it.`,
+      user: `${c.t} sends ${m.what}. say "ok, send it" to do it.`,
     };
   }
   return before.some((s, i) => prepared(send, s.command, s.inputs, before.slice(0, i)))
