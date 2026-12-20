@@ -189,10 +189,14 @@ export function eventDialog(at: { start?: number; end?: number } = {}) {
   if (S.screen !== 'calendar') {
     S.pane = 'calendar';
   }
+  focusTitle();
+}
+
+/** the event form's title takes the focus, once the form shows */
+export const focusTitle = () =>
   onSettled(() => {
     root.querySelector<HTMLInputElement>('[data-e="title"]')?.focus();
   });
-}
 
 // When the event is: the typed time, else the next half hour; 30 minutes unless a length is typed.
 // "every …" is a series: its first time, and repeat.

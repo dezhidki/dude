@@ -2,7 +2,7 @@
 // The command table: each screen's commands (commands/*.ts) in one list, found by id; the palette's order of them;
 // and runCommand, which runs one with inputs, as a plan step does.
 
-import type { GivenIds, Offer } from '../aiplan.ts';
+import type { GivenIds, Offer, Refusal } from '../aiplan.ts';
 import { type Kind, schemaError, type Values, valuesError } from '../inputs.ts';
 import { buildContext } from './aicontext.ts';
 import { AI } from './commands/ai.ts';
@@ -208,23 +208,47 @@ export const SHEET = (
   }
 }
 
-/** who a step of command id mails once the steps before it ran, or null when it mails no one */
-export function mailsOf(id: string, v: Values, before: Before = []): { what: string; to: string[] } | null {
+/** who a step of command id mails once the steps before it ran (to null: people not loaded yet), or null when it mails
+ * no one */
+export function mailsOf(id: string, v: Values, before: Before = []): { what: string; to: string[] | null } | null {
   const m = COMMANDS.find((x) => x.id === id)?.mails,
-    to = m?.to(v, before) ?? [];
-  return m && (m.always || to.length) ? { what: m.what, to } : null;
+    to = m ? m.to(v, before) : [];
+  return m && (m.always || to === null || to.length) ? { what: m.what, to } : null;
 }
 
-/** why a plan step can't be in the plan ('' it can): with no send said, one that mails and has no prepare */
-export const mailRefusal = (send: boolean, id: string, v: Values) => {
-  const m = !send && !COMMANDS.find((x) => x.id === id)?.prepare && mailsOf(id, v);
-  return m ? `${id} sends ${m.what}, and the line did not say send. leave it out.` : '';
-};
+/** fetches who a step of command id mails (Mails.load); a failure throws */
+export const loadMails = async (id: string, v: Values) => COMMANDS.find((x) => x.id === id)?.mails?.load?.(v);
+
+/** with no send said, a step that would mail is made ready for the user (its prepare) in place of running */
+const prepared = (send: boolean, id: string, v: Values, before: Before = []) =>
+  !send && !!COMMANDS.find((x) => x.id === id)?.prepare && !!mailsOf(id, v, before);
+
+/** why a plan step can't be in the plan (null: it can): with no send said, one that mails and has no prepare, or a
+ * second one prepared (one form open at a time) */
+export function mailRefusal(send: boolean, id: string, v: Values, before: Before = []): Refusal | null {
+  const c = COMMANDS.find((x) => x.id === id),
+    m = !send && mailsOf(id, v, before);
+  if (!c || !m) {
+    return null;
+  }
+  if (!c.prepare) {
+    return {
+      model: `${id} sends ${m.what}, and the user did not say send. leave it out.`,
+      user: `${c.t.toLowerCase()} sends ${m.what}. say send to do it.`,
+    };
+  }
+  return before.some((s, i) => prepared(send, s.command, s.inputs, before.slice(0, i)))
+    ? {
+        model: `${id} only opens its form with no send said, and an earlier step opens one. one form a plan.`,
+        user: 'one event form at a time. say send, or ask again.',
+      }
+    : null;
+}
 
 /** run a command by its id with these inputs, as a plan step does: bad inputs throw before it runs, and a command
  * with no inputs never runs (its run() would act on the selection). send: the typed line said send; with no send, a
- * step that would mail people is prepared for the user instead, or refused. shown: who the plan said it mails; one
- * it would mail besides them stops it */
+ * step that would mail people is prepared for the user instead, or refused. shown: who the plan said it mails (after
+ * loadMails); one it would mail besides them stops it, as does one not loaded */
 export function runCommand(id: string, v: Values = {}, send = true, shown?: string[]): unknown {
   const c = COMMANDS.find((x) => x.id === id);
   if (!c) {
@@ -237,16 +261,20 @@ export function runCommand(id: string, v: Values = {}, send = true, shown?: stri
   if (err) {
     throw new Error(err);
   }
-  const no = mailRefusal(send, id, v),
-    seen = new Set(shown?.map((a) => a.toLowerCase())),
-    unseen = (shown && send && mailsOf(id, v)?.to.filter((a) => !seen.has(a.toLowerCase()))) || [];
+  const no = mailRefusal(send, id, v);
   if (no) {
-    throw new Error(no);
+    throw new Error(no.user);
   }
+  const m = shown && send ? mailsOf(id, v) : null;
+  if (m?.to === null) {
+    throw new Error('guests no load. try again.');
+  }
+  const seen = new Set(shown?.map((a) => a.toLowerCase())),
+    unseen = m?.to?.filter((a) => !seen.has(a.toLowerCase())) ?? [];
   if (unseen.length) {
     throw new Error(`would mail ${unseen.join(', ')}, not in plan. stopped.`);
   }
-  return change(() => (!send && c.prepare && mailsOf(id, v) ? c.prepare(v) : c.apply?.(v)));
+  return change(() => (prepared(send, id, v) ? c.prepare?.(v) : c.apply?.(v)));
 }
 
 /** the kind of thing a command acts on: its target's, or its mail's */

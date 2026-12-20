@@ -79,7 +79,7 @@ export function systemPrompt(offers: Offer[], context: string, send = false): st
     "Times are ISO, in the user's time zone. An answer with no steps is fine. * marks a required input.",
     send
       ? 'The user said send: a step may mail people (send, rsvp, an event with guests).'
-      : 'The user did not say send: no step may mail anyone. Changing or deleting an event with guests is refused; create-event with guests only opens its form, for the user to save.',
+      : 'The user did not say send: no step may mail anyone. Creating or changing an event with guests only opens its form, filled, for the user to save; deleting one is refused.',
     '--- commands ---',
     ...offers.map((o) => `${o.id} (${o.t}): ${propsLine(o.inputs.properties, o.inputs.required) || 'no inputs'}`),
     '--- screen ---',
@@ -95,8 +95,8 @@ export function checkReply(
   json: unknown,
   offers: Offer[],
   given: GivenIds,
-  refused: (s: Step) => string = () => '',
-): { read: string[] } | { plan: Plan } | { error: string } {
+  refused: (s: Step, before: Step[]) => Refusal | null = () => null,
+): { read: string[] } | { plan: Plan } | { error: string; why?: string } {
   const ok =
     isObj(json) &&
     strs(json.read) &&
@@ -144,9 +144,9 @@ export function checkReply(
       }
     }
     const step = { command: s.command, raw, inputs, note: s.note },
-      no = refused(step);
+      no = refused(step, steps);
     if (no) {
-      return { error: `${n} ${no}` };
+      return { error: `${n} ${no.model}`, why: `${n} ${no.user}` };
     }
     steps.push(step);
   }
@@ -161,8 +161,14 @@ export interface Run {
   given: GivenIds;
   reads: number;
   read: Set<string>;
-  /** why a step can't be in the plan ('' it can): one that would mail people with no send said */
-  refused?: (s: Step) => string;
+  /** why a step can't be in the plan (null: it can), given the steps before it: one that would mail people with no
+   * send said */
+  refused?: (s: Step, before: Step[]) => Refusal | null;
+}
+/** a refused step: what the model is told, and what the user reads if its retry fails too */
+export interface Refusal {
+  model: string;
+  user: string;
 }
 
 const READS = 4,
@@ -184,7 +190,7 @@ export async function exchange(
     if ('plan' in r) {
       return r;
     }
-    let error: string;
+    let error: string, why: string | undefined; // the user's words for it, when not the model's
     if ('read' in r) {
       if (run.reads < READS) {
         const blocks: string[] = [];
@@ -206,9 +212,10 @@ export async function exchange(
       error = 'no more reads. plan now.';
     } else {
       error = r.error;
+      why = r.why;
     }
     if (retried) {
-      return { why: error };
+      return { why: why ?? error };
     }
     retried = true;
     run.turns.push({ role: 'user', text: `${error} try again.` });
@@ -217,18 +224,30 @@ export async function exchange(
 
 // ---------- the plan's words ----------
 
-// a word that says no, before or after send in its part of the line: don't, dont, do not, no, never, without, nothing
-const NO = /\b(?:not|no|never|without|nothing|none|cannot|dont|\w+n['’]t)\b/i;
+// send as an order to dude, not a word of the mail's or the question's: a part of the line (between , . ; : ! and line
+// ends; one ending in ? asks, it orders nothing) that starts with send, or has it after and, then or &, with only
+// these words after it. "ok, send it" and "invite ann and send" send; "ask her to send the slides", "tell him I'll send
+// it", "please send me the deck", "should I send this?", "don't send" and "skip sending" do not
+const LEAD = String.raw`(?:(?:ok|okay|yes|so|please|just|also|now|then)\s+)*`,
+  TAIL = String.raw`(?:\s+(?:it|this|that|them|now|right|away|too|out|all|the|reply|mail|email|invites?|updates?|answer))*`,
+  ORDER = new RegExp(String.raw`(?:^|\b(?:and|then)\s+|&\s*)${LEAD}send(?:ing)?${TAIL}$`, 'i'),
+  // a word that says no anywhere in the part: "send it, no rush" sends, "send it no rush" does not
+  NO =
+    /\b(?:not|no|never|without|nothing|none|cannot|dont|skip|instead|rather|hold|wait|before|stop|avoid|\w+n['’]t)\b/i;
 
-/** the typed line asks to send: send (or sending) in a part of it, between , . ; ! ? and line ends, with no word that
- * says no there. "send it, no rush" sends; "don't send", "send nothing" and "without sending" do not */
+/** the typed line orders a send (ORDER) */
 export const saysSend = (line: string): boolean =>
-  line.split(/[,.;!?\n]/).some((part) => /\bsend(?:ing)?\b/i.test(part) && !NO.test(part));
+  line
+    .split(/(?<=[,.;:!?\n])/)
+    .map((p) => p.trim())
+    .some((p) => !p.endsWith('?') && ORDER.test(p.replace(/[,.;:!\s]+$/, '')) && !NO.test(p));
 
 /** who a step mails, in the plan: `sends invites to a, b and 3 more.`; past 5 it counts the rest */
 export function mailLine(what: string, to: string[]): string {
   const more = to.length - 5;
-  return `sends ${what} to ${to.slice(0, 5).join(', ')}${more > 0 ? ` and ${more} more` : ''}.`;
+  return to.length
+    ? `sends ${what} to ${to.slice(0, 5).join(', ')}${more > 0 ? ` and ${more} more` : ''}.`
+    : `sends ${what} to no one.`;
 }
 
 /** a step is risky when its command is marked for these inputs */

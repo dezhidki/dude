@@ -28,7 +28,7 @@ import { snippetPick } from '../snippets.ts';
 import { focusedMsg, lastRealIndex } from '../thread.ts';
 import { type Before, table, takes } from './command.ts';
 import { addrs, future, msgIndex, needOpen, OPEN, refuse } from './direct.ts';
-import { anyThread } from './mail.ts';
+import { anyThread, unsubTo } from './mail.ts';
 
 /** the mail being written: the store's copy, which the boxes follow */
 function needComposer(): Composer {
@@ -132,7 +132,15 @@ function draftPeople(before: Before): string[] {
       const k = id.slice(7);
       [to, cc, bcc] = [k === 'to' ? list(k) : to, k === 'cc' ? list(k) : cc, k === 'bcc' ? list(k) : bcc];
     } else if (id === 'instant-intro') {
-      return ["the draft's people"]; // its own reshuffle: Send then stops, as no address was shown
+      // a reply all to the last mail, its sender moved to Bcc (instantIntro): the same people
+      const m = S.msgs[lastRealIndex(S.msgs)],
+        r = m && replyRecipients(m, 'replyall', meAddr());
+      [to, cc, bcc] = [r?.to.map((x) => x.address) ?? [], r?.cc.map((x) => x.address) ?? [], m ? [m.from.address] : []];
+    } else if (id === 'unsubscribe' || id === 'unsubscribe-and-mark-done') {
+      const a = unsubTo(); // a mailto opens a new draft to it; a page leaves the draft as it was
+      if (a !== null) {
+        [to, cc, bcc] = [people(a), [], []];
+      }
     }
   }
   return [...new Set([...to, ...cc, ...bcc])];

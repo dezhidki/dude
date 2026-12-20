@@ -6442,7 +6442,21 @@ const STEPS: Step[] = [
   // A step that would mail someone its plan did not show stops
   [
     'ai event guests no send',
-    `const mk = __B.calCreate, inv = __B.invite, sent = []; __B.calCreate = async (ev) => (sent.push(ev), mk(ev)); __B.invite = inv && (async (ev) => (sent.push(ev), inv(ev))); __ai.length = 0; __aiReplies.push(__aiPlan([['create-event', { title: 'Poster review', start: __day(2) + 'T10:00', end: __day(2) + 'T11:00', guests: ['ann@x.fi', 'bob@y.fi'], notes: 'bring the pdf' }]])); return __cmd('ai: Event From Mail').then(() => __until(() => document.querySelectorAll('.ai li').length === 1)).then(() => { const t = document.querySelector('.ai li .s').textContent; if (!t.endsWith(' · opens form filled. no invites till you save.') || document.querySelector('.ai li.marked')) throw new Error('step ' + t); if (!__ai[0].system.includes('did not say send') || /\\n(send|rsvp)[-a-z]* \\(/.test(__ai[0].system)) throw new Error('offered a send'); __key('Enter'); return __until(() => !document.querySelector('.ai') && __S.eventForm?.kind === 'new' && __toast() === 'event ready. check it. save sends invites.', 2000); }).then(() => { const f = __S.eventForm; if (f.title !== 'Poster review' || f.guests !== 'ann@x.fi, bob@y.fi' || f.notes !== 'bring the pdf' || !/10\\.00-11\\.00$/.test(f.when) || __val('[data-e="title"]') !== 'Poster review') throw new Error('form ' + JSON.stringify(f)); return new Promise((r) => setTimeout(r, 200)); }).then(() => { __B.calCreate = mk; __B.invite = inv; if (sent.length) throw new Error('sent ' + JSON.stringify(sent)); __key('Escape'); return __until(() => !__S.eventForm); }).then(() => { let e = ''; try { __run('create-event', { title: 'Not shown', start: __day(3) + 'T10:00', guests: ['ann@x.fi', 'eve@z.fi'] }, true, ['ann@x.fi']); } catch (x) { e = x.message; } if (e !== 'would mail eve@z.fi, not in plan. stopped.') throw new Error('unshown guest: ' + e); })`,
+    `const mk = __B.calCreate, inv = __B.invite, sent = []; __B.calCreate = async (ev) => (sent.push(ev), mk(ev)); __B.invite = inv && (async (ev) => (sent.push(ev), inv(ev))); __ai.length = 0; __aiReplies.push(__aiPlan([['create-event', { title: 'Poster review', start: __day(2) + 'T10:00', end: __day(2) + 'T11:00', guests: ['ann@x.fi', 'bob@y.fi'], notes: 'bring the pdf' }]])); return __cmd('ai: Event From Mail').then(() => __until(() => document.querySelectorAll('.ai li').length === 1)).then(() => { const t = document.querySelector('.ai li .s').textContent; if (!t.endsWith(' · opens form filled. no invites till you save.') || document.querySelector('.ai li.marked')) throw new Error('step ' + t); if (!__ai[0].system.includes('did not say send') || /\\n(send|rsvp)[-a-z]* \\(/.test(__ai[0].system)) throw new Error('offered a send'); __key('Enter'); return __until(() => !document.querySelector('.ai') && __S.eventForm?.kind === 'new' && __toast() === 'event ready. check it. Ctrl+Enter saves, sends invites.', 2000); }).then(() => { const f = __S.eventForm; if (f.title !== 'Poster review' || f.guests !== 'ann@x.fi, bob@y.fi' || f.notes !== 'bring the pdf' || !/10\\.00-11\\.00$/.test(f.when) || __val('[data-e="title"]') !== 'Poster review') throw new Error('form ' + JSON.stringify(f)); return __until(() => document.activeElement?.dataset.e === 'title', 1000).catch(() => { throw new Error('focus ' + document.activeElement?.outerHTML.slice(0, 120)); }).then(() => new Promise((r) => setTimeout(r, 200))); }).then(() => { __B.calCreate = mk; __B.invite = inv; if (sent.length) throw new Error('sent ' + JSON.stringify(sent)); __key('Escape'); return __until(() => !__S.eventForm); }).then(() => { let e = ''; try { __run('create-event', { title: 'Not shown', start: __day(3) + 'T10:00', guests: ['ann@x.fi', 'eve@z.fi'] }, true, ['ann@x.fi']); } catch (x) { e = x.message; } if (e !== 'would mail eve@z.fi, not in plan. stopped.') throw new Error('unshown guest: ' + e); })`,
+    undefined,
+    0,
+  ],
+  // with no send said only one step a plan opens a form: a second would take the first's place
+  [
+    'ai two forms no send',
+    `__ai.length = 0; const p = __aiPlan([['create-event', { title: 'Form one', start: __day(2) + 'T10:00', guests: ['ann@x.fi'] }], ['create-event', { title: 'Form two', start: __day(2) + 'T12:00', guests: ['bob@y.fi'] }]]); __aiReplies.push(p, p); return __cmd('ai: Event From Mail').then(() => __until(() => __aiText('ai-msg') === 'ai: no plan. step 2: one event form at a time. say send, or ask again.')).then(() => { if (!__ai[1].turns.at(-1).text.includes('one form a plan') || __S.eventForm) throw new Error('told ' + __ai[1].turns.at(-1).text); __key('Escape'); return __until(() => !document.querySelector('.ai')); })`,
+    undefined,
+    0,
+  ],
+  // a send after Instant Intro names the intro's people: the last mail's reply all, its sender in Bcc
+  [
+    'ai intro send',
+    `__ai.length = 0; __aiReplies.push(__aiPlan([['instant-intro', { target: 'c1' }], ['send', {}]])); return __aiStart('intro them and send it').then(() => __until(() => document.querySelectorAll('.ai li').length === 2)).then(() => { const t = document.querySelectorAll('.ai li .s')[1].textContent, m = __S.msgs.filter((x) => !x.draft).at(-1); if (!/^send · sends mail to [^ ,]+@[^ ,]+(, [^ ,]+@[^ ,]+)*\\.$/.test(t) || !t.includes(m.from.address)) throw new Error('step ' + t); __key('Escape'); return __until(() => !document.querySelector('.ai')); })`,
     undefined,
     0,
   ],
@@ -6565,6 +6579,48 @@ const STEPS: Step[] = [
   [
     'ai plan described',
     `__ai.length = 0; __aiReplies.push(__aiPlan([['star', { target: 'c1', starred: false }]], 'one.')); __press('ai-ask'); return __until(() => document.activeElement?.matches('.ai input[placeholder="ask what?"]')).then(() => { __type('.ai input', 'x'); __key('Enter', { isComposing: true }); if (__ai.length || !document.querySelector('.ai input[placeholder="ask what?"]')) throw new Error('asked on an IME Enter'); __key('Enter'); return __until(() => document.querySelectorAll('.ai li').length === 1); }).then(() => { const ids = (document.querySelector('.ai input').getAttribute('aria-describedby') || '').split(' '), a = document.querySelector('.ai-a'), ol = document.querySelector('.ai ol'); if (!a.id || !ol.id || !ids.includes(a.id) || !ids.includes(ol.id)) throw new Error('described by ' + ids); __key('Escape'); return __until(() => !document.querySelector('.ai')); })`,
+    undefined,
+    0,
+  ],
+  // a meeting of yours, its guests as the calendar tells them (calDetail): ann and bob. Its ai: id on the week
+  [
+    'ai meeting',
+    `window.__meetAtt = [{ name: 'Ann', email: 'ann@x.fi', status: 'ACCEPTED' }, { name: '', email: 'bob@y.fi', status: 'NEEDS-ACTION' }]; window.__meetE = () => __aiContext().text.split('\\n').find((l) => l.includes('Ai meet'))?.split(/\\s+/)[0]; __key('2'); return __until(() => __S.screen === 'calendar' && document.querySelector('.wk'), 2000).then(() => { __press('today'); return __until(() => /^\\d{4}-\\d\\d-\\d\\d (mon|tue|wed|thu|fri)/m.test(__aiContext().text)); }).then(() => { window.__meetDay = /^(\\d{4}-\\d\\d-\\d\\d) (mon|tue|wed|thu|fri)/m.exec(__aiContext().text)[1]; return __run('create-event', { title: 'Ai meet', start: __meetDay + 'T15:00', end: __meetDay + 'T16:00', guests: ['ann@x.fi'] }); }).then(() => __until(() => __evId('Ai meet') && __meetE(), 2000).catch(() => { throw new Error('meet ' + __evId('Ai meet') + ' ' + __aiContext().text); })).then(() => { window.__meetId = __evId('Ai meet'); const cd = __B.calDetail; window.__details = 0; __B.calDetail = async (id) => { const d = await cd(id); if (id !== __meetId) return d; __details++; return d && { ...d, attendees: [...__meetAtt] }; }; })`,
+    undefined,
+    0,
+  ],
+  // with no send said, a change to a meeting opens its form, the changes typed in; only the user's save sends updates
+  [
+    'ai edit meeting no send',
+    `__ai.length = 0; const n = __calWrites.length; __aiReplies.push(__aiPlan([['edit-event', { target: __meetE(), title: 'Ai meet moved', start: __meetDay + 'T17:00', end: __meetDay + 'T18:00' }]])); return __aiStart('move ai meet to 17').then(() => __until(() => document.querySelectorAll('.ai li').length === 1)).then(() => { const t = document.querySelector('.ai li .s').textContent; if (!t.endsWith(' · opens form filled. no updates till you save.') || document.querySelector('.ai li.marked')) throw new Error('step ' + t); __key('Enter'); return __until(() => !document.querySelector('.ai') && __S.eventForm?.id === __meetId && __toast() === 'event ready. check it. Ctrl+Enter saves, sends updates.', 2000); }).then(() => __until(() => __S.eventForm?.loaded && document.activeElement?.dataset.e === 'title', 2000).catch(() => { throw new Error('form ' + JSON.stringify(__S.eventForm) + ' focus ' + document.activeElement?.outerHTML.slice(0, 120)); })).then(() => { const f = __S.eventForm; if (f.title !== 'Ai meet moved' || !/17\\.00-18\\.00$/.test(f.when) || f.guests !== 'ann@x.fi, bob@y.fi' || __val('[data-e="title"]') !== 'Ai meet moved' || __calWrites.length !== n) throw new Error('form ' + JSON.stringify(f) + ' writes ' + __calWrites.slice(n)); __key('Enter', { ctrlKey: true }); return __until(() => !__S.eventForm && __calWrites.slice(n).join() === 'calUpdate' && __evId('Ai meet moved') === __meetId, 2000); })`,
+    undefined,
+    0,
+  ],
+  // the same for a series: Edit Series' form opens, the changes typed in
+  [
+    'ai edit series no send',
+    `__ai.length = 0; const e = () => __aiContext().text.split('\\n').find((l) => l.includes('Ai weekly'))?.split(/\\s+/)[0]; return Promise.resolve(__run('create-event', { title: 'Ai weekly', start: __meetDay + 'T08:00', end: __meetDay + 'T08:30', guests: ['ann@x.fi'], repeat: { every: 'week', count: 3 } })).then(() => __until(() => e(), 2000)).then(() => { __aiReplies.push(__aiPlan([['edit-series', { target: e(), title: 'Ai weekly two' }]])); return __aiStart('rename the weekly'); }).then(() => __until(() => document.querySelector('.ai li .s')?.textContent.endsWith(' · opens form filled. no updates till you save.'))).then(() => { const w = __calWrites.length; __key('Enter'); return __until(() => !document.querySelector('.ai') && __S.eventForm?.kind === 'series' && __S.eventForm.title === 'Ai weekly two' && __toast() === 'event ready. check it. Ctrl+Enter saves, sends updates.', 2000).then(() => { if (__calWrites.length !== w) throw new Error('wrote ' + __calWrites.slice(w)); }); }).then(() => { __key('Escape'); return __until(() => !__S.eventForm); })`,
+    undefined,
+    0,
+  ],
+  // with no send said a meeting is not deleted, and the user reads why in their words, not the model's
+  [
+    'ai delete meeting no send',
+    `__ai.length = 0; const p = __aiPlan([['delete-event', { target: __meetE() }]]); __aiReplies.push(p, p); return __aiStart('cancel ai meet').then(() => __until(() => __aiText('ai-msg') === 'ai: no plan. step 1: delete event sends cancellations. say send to do it.')).then(() => { if (!__ai[1].turns.at(-1).text.includes('leave it out')) throw new Error('told ' + __ai[1].turns.at(-1).text); __key('Escape'); return __until(() => !document.querySelector('.ai')); })`,
+    undefined,
+    0,
+  ],
+  // with send said, a change to a meeting names its guests as the calendar has them, and stops if they changed since
+  [
+    'ai edit meeting send',
+    `__ai.length = 0; const n = __calWrites.length, d0 = __details; __aiReplies.push(__aiPlan([['edit-event', { target: __meetE(), where: 'Room 2' }]])); return __aiStart('room 2 and send').then(() => __until(() => document.querySelector('.ai li.marked'))).then(() => { const t = document.querySelector('.ai li .s').textContent; if (!t.endsWith(' · sends updates to ann@x.fi, bob@y.fi.') || __details === d0) throw new Error('step ' + t); __meetAtt.push({ name: 'Eve', email: 'eve@z.fi', status: 'NEEDS-ACTION' }); __key('Enter', { ctrlKey: true }); return __until(() => __toast() === 'step 1 stopped: would mail eve@z.fi, not in plan. stopped.', 2000); }).then(() => { __meetAtt.pop(); if (__calWrites.length !== n) throw new Error('wrote ' + __calWrites.slice(n)); })`,
+    undefined,
+    0,
+  ],
+  // send said in a revision counts; one that says don't send takes it back
+  [
+    'ai revise send',
+    `__ai.length = 0; const p = __aiPlan([['edit-event', { target: __meetE(), where: 'Room 3' }]]), sys = () => __ai.at(-1).system, step = () => document.querySelector('.ai li .s')?.textContent ?? ''; __aiReplies.push(p, p, p); return __aiStart('room 3').then(() => __until(() => step().endsWith(' · opens form filled. no updates till you save.'))).then(() => { if (!sys().includes('did not say send')) throw new Error('send on'); __type('.ai input', 'ok, send it'); __key('Enter'); return __until(() => __ai.length === 2 && step().endsWith(' · sends updates to ann@x.fi, bob@y.fi.') && document.querySelector('.ai li.marked')); }).then(() => { if (!sys().includes('The user said send')) throw new Error('send not said'); __type('.ai input', "actually don't send"); __key('Enter'); return __until(() => __ai.length === 3 && step().endsWith(' · opens form filled. no updates till you save.') && !document.querySelector('.ai li.marked')); }).then(() => { if (!sys().includes('did not say send')) throw new Error('send kept'); __key('Escape'); return __until(() => !document.querySelector('.ai')); })`,
     undefined,
     0,
   ],

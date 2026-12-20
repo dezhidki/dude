@@ -261,7 +261,7 @@ test('sentLine: the view, then what was read', () => {
   );
 });
 
-test('saysSend: send said, not a no', () => {
+test('saysSend: send said as an order, not a no, not the mail’s words nor a question', () => {
   for (const yes of [
     'send it',
     'Send',
@@ -269,6 +269,11 @@ test('saysSend: send said, not a no', () => {
     'make the event, sending invites',
     'send it, no rush',
     'send. then mark done',
+    'ok, send it',
+    'yes, tuesday. send it',
+    'invite and send',
+    'move it to 3 and send the updates',
+    'then send it now!',
   ]) {
     assert.strictEqual(saysSend(yes), true, yes);
   }
@@ -288,6 +293,20 @@ test('saysSend: send said, not a no', () => {
     'sender is ann', // a word that has send in it
     'resend',
     'sends',
+    // the mail's own words: in Draft Reply the line is the reply
+    'ask her to send the slides',
+    "tell him I'll send it friday",
+    'please send me the deck',
+    'and send them the slides',
+    // a question orders nothing
+    'should I send this?',
+    'send it?',
+    // more ways to say no
+    'skip sending',
+    'instead of sending, just draft it',
+    'hold off on sending',
+    'check it before I send',
+    'send it no rush',
   ];
   for (const x of no) {
     assert.strictEqual(saysSend(x), false, x);
@@ -298,17 +317,20 @@ test('mailLine: who gets mail, past 5 counted', () => {
   assert.strictEqual(mailLine('invites', ['ann@x.fi', 'bob@y.fi']), 'sends invites to ann@x.fi, bob@y.fi.');
   const seven = ['a', 'b', 'c', 'd', 'e', 'f', 'g'].map((x) => `${x}@x.fi`);
   assert.strictEqual(mailLine('mail', seven), 'sends mail to a@x.fi, b@x.fi, c@x.fi, d@x.fi, e@x.fi and 2 more.');
+  assert.strictEqual(mailLine('mail', []), 'sends mail to no one.');
 });
 
-test('a refused step: the plan errors, and the model is told once', async () => {
-  const no = (s: Step) => (s.command === 'trash' ? 'trash mails no one, but refused here.' : '');
+test('a refused step: the model is told its words, the user reads theirs', async () => {
+  const no = (s: Step) =>
+    s.command === 'trash' ? { model: 'trash refused here. leave it out.', user: 'trash no go. say so.' } : null;
   assert.deepStrictEqual(checkReply(TRASH, offers, given, no), {
-    error: 'step 1: trash mails no one, but refused here.',
+    error: 'step 1: trash refused here. leave it out.',
+    why: 'step 1: trash no go. say so.',
   });
   const f = fake(TRASH, TRASH);
   f.run.refused = no;
-  assert.deepStrictEqual(await f.go(), { why: 'step 1: trash mails no one, but refused here.' });
-  assert.strictEqual(last(f.asked[1]), 'step 1: trash mails no one, but refused here. try again.');
+  assert.deepStrictEqual(await f.go(), { why: 'step 1: trash no go. say so.' });
+  assert.strictEqual(last(f.asked[1]), 'step 1: trash refused here. leave it out. try again.');
 });
 
 test('stepText: who it mails goes before the note', () => {

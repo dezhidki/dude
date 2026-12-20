@@ -20,7 +20,7 @@ import { errText } from '../errors.ts';
 import { ask } from './ai.tsx';
 import { buildContext, type Ctx } from './aicontext.ts';
 import { heldReply } from './commands/compose.ts';
-import { COMMANDS, mailRefusal, mailsOf, offers, runCommand } from './commands.ts';
+import { COMMANDS, loadMails, mailRefusal, mailsOf, offers, runCommand } from './commands.ts';
 import { type AiOverlay, change, chord, DESKTOP, MOD, on, S, toast, untoast } from './core.ts';
 import { sigBlock } from './settings.tsx';
 
@@ -66,21 +66,28 @@ export function startAi(c: { title: string; prompt: string; ask?: string; also?:
 }
 
 /** line: what the user typed. The prompt alone does not stop a model, so with no send said a command that always
- * mails is not offered, a step that would mail is refused, or prepared for the user (create-event's form) */
+ * mails is not offered, a step that would mail is refused, or prepared for the user (an event's form) */
 function begin(line: string) {
-  send = saysSend(line);
-  const c = ctx as Ctx,
-    offs = offers(c.given, also, send);
   run = {
-    system: systemPrompt(offs, c.text, send),
+    system: '',
     turns: [{ role: 'user', text: prompt + line }],
-    offers: offs,
-    given: c.given,
+    offers: [],
+    given: (ctx as Ctx).given,
     reads: 0,
     read: new Set(),
-    refused: (s) => mailRefusal(send, s.command, s.inputs),
+    refused: (s, before) => mailRefusal(send, s.command, s.inputs, before),
   };
+  said(saysSend(line));
   void think();
+}
+
+/** send said or not, from the first line or a revision: what the run offers and tells the model follows it */
+function said(yes: boolean) {
+  const r = run as Run,
+    c = ctx as Ctx;
+  send = yes;
+  r.offers = offers(c.given, also, send);
+  r.system = systemPrompt(r.offers, c.text, send);
 }
 
 async function think() {
@@ -102,6 +109,15 @@ async function think() {
       (req) => (live() ? ask(req) : Promise.reject(new Error('ai stopped.'))), // gone: no more reads asked
       async (id) => (await c.readers.get(id)?.()) ?? 'nothing more. all of it is above.',
     );
+    // who each step mails, as the server has it (an event's guests), before the plan names them
+    for (const [i, st] of ('plan' in out && send && live() ? out.plan.steps : []).entries()) {
+      try {
+        await loadMails(st.command, st.inputs);
+      } catch (e) {
+        out = { why: `step ${i + 1}: ${errText(e)}` };
+        break;
+      }
+    }
   } catch (e) {
     out = { why: errText(e) };
   }
@@ -121,11 +137,11 @@ async function think() {
     o.answer = plan.answer;
     const steps = plan.steps,
       mails = steps.map((s, i) => mailsOf(s.command, s.inputs, steps.slice(0, i)));
-    shown = mails.map((m) => m?.to ?? null);
+    shown = mails.map((m) => m?.to ?? null); // with send, all loaded: a to still null stops its step when it runs
     o.steps = steps.map((s, i) => {
       // who it mails, by name; with no send said only a prepared step mails anyone (the rest are refused)
       const m = mails[i],
-        told = m && (send ? mailLine(m.what, m.to) : `opens form filled. no ${m.what} till you save.`);
+        told = m && (send ? mailLine(m.what, m.to ?? []) : `opens form filled. no ${m.what} till you save.`);
       return {
         text: stepText(
           s,
@@ -165,11 +181,14 @@ export function closeAi() {
 async function accept() {
   const steps = plan?.steps ?? [],
     to = shown,
-    said = send; // a run started while these go has its own
+    sending = send; // a run started while these go has its own
   closeAi();
   for (const [i, s] of steps.entries()) {
     try {
-      await runCommand(s.command, s.inputs, said, to[i] ?? []);
+      if (sending) {
+        await loadMails(s.command, s.inputs); // who it mails now, checked against who the plan named
+      }
+      await runCommand(s.command, s.inputs, sending, to[i] ?? []);
     } catch (e) {
       if ((e as { told?: boolean }).told) {
         untoast((e as Error).message); // its own toast: said once, in this one
@@ -210,6 +229,10 @@ export function aiKey(e: KeyboardEvent, mod: boolean) {
     } else if (o.phase === 'plan') {
       if (text) {
         run?.turns.push({ role: 'user', text: `Revise the plan: ${text}` }); // after the plan's own turn
+        // send said here counts; a send not said as an order ("don't send") takes it back
+        if (/\bsend/i.test(text)) {
+          said(saysSend(text));
+        }
         void think();
       } else if (!plan?.steps.length) {
         closeAi();

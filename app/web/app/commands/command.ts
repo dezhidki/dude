@@ -40,7 +40,10 @@ export interface Command extends Row {
 export interface Mails {
   what: string;
   always?: true;
-  to: (v: Values, before?: Before) => string[];
+  /** null: it mails people not known till load ran */
+  to: (v: Values, before?: Before) => string[] | null;
+  /** fetches who to() names (an event's guests): before the plan shows the step, and again before it runs */
+  load?: (v: Values) => Promise<void>;
 }
 
 /** a plan's steps before this one, which run first */
@@ -52,7 +55,10 @@ export const takes = <const I extends string, P extends Props, R extends keyof P
     id: I;
     inputs: Schema<P, R>;
     marked?: true | ((v: ValuesOf<P, R>) => boolean);
-    mails?: Omit<Mails, 'to'> & { to: (v: ValuesOf<P, R>, before?: Before) => string[] };
+    mails?: Omit<Mails, 'to' | 'load'> & {
+      to: (v: ValuesOf<P, R>, before?: Before) => string[] | null;
+      load?: (v: ValuesOf<P, R>) => Promise<void>;
+    };
     prepare?: (v: ValuesOf<P, R>) => unknown;
     apply: (v: ValuesOf<P, R>) => unknown;
   },
