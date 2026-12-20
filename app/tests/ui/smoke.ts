@@ -1798,7 +1798,7 @@ const STEPS: Step[] = [
   ],
   [
     'series later date',
-    `const d = new Date(); __type('.cmd input', ['jan', 'feb', 'mar', 'apr', 'may', 'jun', 'jul', 'aug', 'sep', 'oct', 'nov', 'dec'][d.getMonth()] + ' ' + Math.min(d.getDate(), 28) + ' ' + (d.getFullYear() + 1)); __key('Enter')`,
+    `const d = new Date(); d.setFullYear(d.getFullYear() + 1); __type('.cmd input', ['jan', 'feb', 'mar', 'apr', 'may', 'jun', 'jul', 'aug', 'sep', 'oct', 'nov', 'dec'][d.getMonth()] + ' ' + d.getDate() + ' ' + d.getFullYear()); __key('Enter')`,
     '.wk:not(:has(.wk-dh.today)) .cal-chip',
     400,
   ],
@@ -3129,9 +3129,11 @@ const STEPS: Step[] = [
     50,
   ],
   ['cmd board', `document.activeElement?.blur(); __key('3')`, '.tb-col', 400],
+  // T goes to this week, which loads first when the board was on another: from 23:30 Palette event's form starts
+  // tomorrow, and on a Sunday tomorrow is next week
   [
     'cmd board lunch',
-    `__key('t'); for (let i = 0; i < 80 && !document.querySelector('.tb-ev.sel')?.title.startsWith('Lunch with Jun.'); i++) __key('Tab'); const c = document.querySelector('.tb-ev.sel'); if (!c?.title.startsWith('Lunch with Jun.')) throw new Error('no lunch card'); window.__was = c.classList.contains('done'); return __cmd('Mark Event Done')`,
+    `__key('t'); return __until(() => document.querySelector('.tb-col.today .tb-ev')).then(() => { for (let i = 0; i < 80 && !document.querySelector('.tb-ev.sel')?.title.startsWith('Lunch with Jun.'); i++) __key('Tab'); const c = document.querySelector('.tb-ev.sel'); if (!c?.title.startsWith('Lunch with Jun.')) throw new Error('no lunch card'); window.__was = c.classList.contains('done'); return __cmd('Mark Event Done'); })`,
     undefined,
     300,
   ],
