@@ -158,6 +158,39 @@ for (const [rights, said] of [
   assert.strictEqual(sync.status().state, 'idle');
 }
 
+// connect with no password typed to another origin or user: the window is not trusted, the password in use goes
+// nowhere new. NEED_PASSWORD, no request
+{
+  const w = await world();
+  await w.connect();
+  const at = fetches;
+  const port = new URL(w.fake.url).port;
+  for (const [url, user] of [
+    [`https://evil.example/`, 'me'],
+    [`http://localhost:${port}/`, 'me'],
+    [w.fake.url, 'you'],
+  ]) {
+    const s = await sync.connect(url, user, '');
+    assert.deepStrictEqual([s.state, s.said], ['stopped', 'NEED_PASSWORD'], `${url} ${user}`);
+  }
+  assert.strictEqual(fetches, at);
+  assert.deepStrictEqual(w.saved, ['pw']);
+}
+
+// the password save fails: connect throws, sync stopped, the server not kept on
+{
+  const w = await world();
+  w.hooks.savePass = () => {
+    throw new Error('EACCES');
+  };
+  await assert.rejects(sync.connect(w.fake.url, 'me', 'pw'), /EACCES/);
+  assert.strictEqual(sync.status().state, 'stopped');
+  assert.ok(!fs.existsSync(w.serverFile));
+  tick(600e3);
+  await settle();
+  assert.strictEqual(sync.status().state, 'stopped');
+}
+
 // a refused password is never sent again: stopped, said once
 {
   const w = await world();

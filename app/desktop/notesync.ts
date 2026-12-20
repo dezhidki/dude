@@ -879,11 +879,23 @@ async function check(c: DavCfg): Promise<SyncSay | null> {
   }
 }
 
-/** the server checked, then kept (on) and synced. pass '': the one in use, unless the server refused it. Any failure
- * leaves sync stopped, saying it. An off or another connect meanwhile wins: this one then changes nothing */
+/** origin of a URL; '' when it is none */
+function origin(url: string) {
+  try {
+    return new URL(url).origin;
+  } catch {
+    return '';
+  }
+}
+
+/** the server checked, then kept (on) and synced. pass '': the one in use, only for the kept server's origin and user,
+ * and not once the server refused it (the window is not trusted: it never sends the password to another host). Any
+ * failure leaves sync stopped, saying it. An off or another connect meanwhile wins: this one then changes nothing */
 export async function connect(url: string, user: string, given: string): Promise<SyncStatus> {
   const u = url.endsWith('/') ? url : `${url}/`;
-  const pw = given || (server()?.refused ? '' : passNow);
+  const k = server();
+  const kept = !!k && !k.refused && k.user === user && origin(u) !== '' && origin(k.url) === origin(u);
+  const pw = given || (kept ? passNow : '');
   const g = halt();
   const signal = stopper.signal;
   await running; // a pass on the old server ends first, at its next request
@@ -909,11 +921,16 @@ export async function connect(url: string, user: string, given: string): Promise
     hooks.log(`notes sync connect ${bad}`);
     return stop(bad);
   }
-  writeJson(serverFile(), { url: u, user, on: true } satisfies Server);
   if (pw !== passNow) {
-    hooks.savePass(pw);
+    try {
+      hooks.savePass(pw); // before the file says on: a failed save leaves no server kept on without its password
+    } catch (e) {
+      set({ state: 'stopped', said: null, url: u, user, trash: 0, unread: null }); // the window shows the error
+      throw e;
+    }
     passNow = pw;
   }
+  writeJson(serverFile(), { url: u, user, on: true } satisfies Server);
   live = c;
   st = { ...blank(), on: true, url: u, user, state: 'idle' };
   every();

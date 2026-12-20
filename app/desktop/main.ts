@@ -230,7 +230,15 @@ const handlers = {
   listCached: (view) => mail.listCached(active(), view),
   keyStatus: () => vault.status(),
   unlock: async (pass) => {
-    ({ list: accounts, aiKey, davPass } = unpack<Acct>(await vault.unlock(pass)));
+    const kept = unpack<Acct>(await vault.unlock(pass));
+    accounts = kept.list;
+    // a key or password set while the vault was locked lived in memory only: it stays, and is kept now
+    const carried = (!kept.aiKey && !!aiKey) || (!kept.davPass && !!davPass);
+    aiKey = kept.aiKey || aiKey;
+    davPass = kept.davPass || davPass;
+    if (carried) {
+      keepTokens();
+    }
     if (accounts[0]) {
       local.start(accounts[0], logLine);
     }
@@ -245,6 +253,7 @@ const handlers = {
     vault.forget(); // sync belongs to no account: it runs on, its password kept only until dude closes
     accounts = [];
     aiKey = '';
+    win?.webContents.send('dude:sync', { status: notesync.status() }); // Settings shows the password no longer kept
   },
   signOut: async (email) => {
     await local.stop(email, true);
@@ -647,14 +656,6 @@ function startSync() {
     }
   }
 }
-// the network back: a pass now, not at the next minute
-let online = true;
-setInterval(() => {
-  if (net.isOnline() && !online) {
-    notesync.wake();
-  }
-  online = net.isOnline();
-}, 5e3).unref();
 const noteHandlers = {
   open: () => watched(notes.open()),
   pick: async () => {
@@ -811,6 +812,14 @@ app.whenReady().then(() => {
     local.start(accounts[0], logLine);
   }
   startSync();
+  // the network back: a pass now, not at the next minute (net works only once ready)
+  let online = true;
+  setInterval(() => {
+    if (net.isOnline() && !online) {
+      notesync.wake();
+    }
+    online = net.isOnline();
+  }, 5e3).unref();
   createWindow();
   try {
     createTray();
