@@ -4,7 +4,7 @@
 import assert from 'node:assert';
 import http from 'node:http';
 import type { AddressInfo } from 'node:net';
-import { dropTemp, failWord, get, list, mkcol, move, plainOk, putTemp } from '../../desktop/dav.ts';
+import { dropTemp, failWord, get, list, mkcol, move, plainOk, putTemp, who } from '../../desktop/dav.ts';
 import { fakeDav } from './fake-dav.ts';
 
 const T = 1797748152123;
@@ -98,7 +98,24 @@ assert.deepStrictEqual(fake.files.get('.trash/sub/y.md'), file('xx', T));
 fake.rights = 'rwd';
 await assert.rejects(move(cfg, 'y.md', 'z.md', true), { message: 'FORBIDDEN', method: 'MOVE' });
 await rejects(move({ ...cfg, pass: 'nope' }, 'y.md', 'z.md', true), 'AUTH');
+// nor w at the target, nor d to overwrite: FORBIDDEN, with the method that right is for, so the status names it
+fake.rights = 'rmd';
+await assert.rejects(move(cfg, 'y.md', 'z.md', true), { message: 'FORBIDDEN', method: 'PUT' });
+fake.rights = 'rwm';
+fake.files.set('z.md', file('zz'));
+await assert.rejects(move(cfg, 'y.md', 'z.md', true), { message: 'FORBIDDEN', method: 'DELETE' });
+await move(cfg, 'y.md', 'z2.md', true); // nothing there to overwrite: no d needed
 fake.rights = 'rwmd';
+fake.authFails = 0;
+
+// who: the account copyparty took the login for; a wrong password is anonymous (*) where * may read, else AUTH
+assert.strictEqual(await who(cfg), 'tester');
+await rejects(who({ ...cfg, pass: 'nope' }), 'AUTH');
+fake.anon = 'r';
+assert.strictEqual(await who({ ...cfg, pass: 'nope' }), '*');
+// and its MOVE then names move-access, as a missing right would: only who tells them apart
+await assert.rejects(move({ ...cfg, pass: 'nope' }, 'z.md', 'z3.md', true), { message: 'FORBIDDEN', method: 'MOVE' });
+fake.anon = '';
 fake.authFails = 0;
 
 // a wrong password: AUTH after exactly one request (copyparty bans after 9)

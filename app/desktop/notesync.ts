@@ -691,6 +691,17 @@ function verdict(e: Fail): { state: 'stopped' | 'waiting'; said: SyncSay | null 
   return stops[w] ? stop(stops[w]) : wait(waits[w] ?? null);
 }
 
+/** a missing right confirmed as the login's own: copyparty serves a wrong password as anonymous (*), who on a volume
+ * * may read lists fine and is then refused a right. One request, only where a NEED_* would be said */
+async function sure(c: DavCfg, e: Fail): Promise<Fail> {
+  const said = verdict(e).said;
+  if (said !== 'NEED_WRITE' && said !== 'NEED_MOVE' && said !== 'NEED_DELETE') {
+    return e;
+  }
+  const acct = await dav.who(c).catch((x: Error) => (x.message === 'AUTH' ? '*' : ''));
+  return acct === '*' ? Object.assign(new Error('AUTH'), { method: 'GET' }) : e;
+}
+
 function stopTimers() {
   clearInterval(tick);
   clearTimeout(later);
@@ -770,6 +781,9 @@ async function one(c: DavCfg, upTo: number) {
   try {
     history.prune();
   } catch {} // a damaged history log: kept as it is, versions still kept
+  if (err) {
+    err = await sure(c, err);
+  }
   if (g !== gen) {
     return; // off or a new connect since: their status stands
   }
@@ -842,26 +856,24 @@ async function check(c: DavCfg): Promise<SyncSay | null> {
   }
   const device = deviceId();
   const probe = `.dude-${device}${'0'.repeat(16)}.tmp`;
-  const said = async (): Promise<SyncSay | null> => {
+  try {
     const t = Date.now();
     await dav.putTemp(c, '', probe, Buffer.from('dude'), t);
     // over a file only with d: without it copyparty keeps the first and saves this one as a stray copy
     const second = Buffer.from('dude, again');
     await dav.putTemp(c, '', probe, second, t);
     if ((await dav.list(c, probe, 0))[0]?.size !== second.length) {
-      return 'NEED_DELETE';
+      throw Object.assign(new Error('FORBIDDEN'), { method: 'DELETE' });
     }
     const moved = `.dude-${device}${'f'.repeat(16)}.tmp`;
     await dav.move(c, probe, moved, true);
     await dav.dropTemp(c, moved);
     return null;
-  };
-  try {
-    return await said();
   } catch (e) {
-    const v = verdict(e as Fail).said ?? 'OFFLINE';
-    if (v !== 'WRONG_PASSWORD' && v !== 'NEED_DELETE') {
-      await dav.dropTemp(c, probe).catch(() => {}); // no probe left behind where d is there; a refused password: not again
+    const v = verdict(await sure(c, e as Fail)).said ?? 'OFFLINE';
+    if (v !== 'WRONG_PASSWORD' && v !== 'NEED_DELETE' && v !== 'NEED_WRITE') {
+      // no probe left behind where d is there. Not where none was written (no w), nor where d or the password is refused
+      await dav.dropTemp(c, probe).catch(() => {});
     }
     return v;
   }

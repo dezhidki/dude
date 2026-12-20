@@ -804,8 +804,9 @@ const many = (count: number) => Array.from({ length: count }, (_, i) => `n${i}.m
   assert.deepStrictEqual(w.serverAll(), { 'a.md': 'a' });
 }
 
-// across every test: a PUT only ever onto a temp name, with X-OC-Mtime; never If-Match or If-None-Match; a DELETE
-// only ever of a temp (a note goes to .trash/ by MOVE)
+// across every test: a PUT only ever onto a temp name, with X-OC-Mtime in whole ms (the fake floors it, so only this
+// catches a sub-ms fraction coming back); never If-Match or If-None-Match; a DELETE only ever of a temp (a note goes to
+// .trash/ by MOVE)
 for (const f of fakes) {
   for (const l of f.log) {
     if (l.method === 'DELETE') {
@@ -813,7 +814,7 @@ for (const f of fakes) {
     }
     if (l.method === 'PUT') {
       assert.match(l.path, /(^|\/)\.dude-[0-9a-f]{24}\.tmp$/);
-      assert.ok(l.headers['x-oc-mtime']);
+      assert.match(String(l.headers['x-oc-mtime']), /^\d+(\.\d{1,3})?$/);
     }
     assert.ok(!l.headers['if-match'] && !l.headers['if-none-match']);
   }

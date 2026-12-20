@@ -1,7 +1,8 @@
 // An in-process copyparty v1.20.29 WebDAV volume at /notes/, as the notes sync spec's table describes it: no ETag,
 // If-Match ignored, a PUT over a file without the right headers saved as a stray copy, a cut PUT leaving half a file,
 // DELETE for good, a refused MOVE or MKCOL sent as 401. Checked against a real one (MKCOL over a file is its 500
-// traceback page). Tests set the knobs (rights, cutAfter, cutPut, before, extraHrefs) between calls.
+// traceback page). A wrong password is the anonymous user *, with the rights in anon (none: every request a 401).
+// Tests set the knobs (rights, anon, cutAfter, cutPut, before, extraHrefs) between calls.
 import { randomBytes } from 'node:crypto';
 import http from 'node:http';
 import type { AddressInfo } from 'node:net';
@@ -12,6 +13,7 @@ export interface FakeDav {
   files: Map<string, File>;
   log: { method: string; path: string; headers: Record<string, string | string[] | undefined> }[];
   rights: string;
+  anon: string; // the rights * has, which a wrong password gets
   pass: string;
   cutAfter: number | null;
   cutPut: number | null;
@@ -76,15 +78,22 @@ export async function fakeDav(
     // copyparty's 401 page: a wrong password, and a MKCOL without w, get this same page
     const deny = (text = '<pre>authenticate') => end(401, text, { 'www-authenticate': 'Basic realm="a"' });
     const auth = Buffer.from((q.headers.authorization ?? '').replace(/^Basic /, ''), 'base64').toString();
-    if (auth.slice(auth.indexOf(':') + 1) !== f.pass || !auth.includes(':')) {
+    const anon = auth.slice(auth.indexOf(':') + 1) !== f.pass || !auth.includes(':');
+    if (anon) {
       f.authFails++;
+    }
+    const rights = anon ? f.anon : f.rights;
+    const can = (right: string) => rights.includes(right);
+    if (anon && !can('r')) {
       return deny();
     }
     if (path === null) {
       return end(404);
     }
     const file = f.files.get(path);
-    const can = (right: string) => f.rights.includes(right);
+    // copyparty's MOVE refusals, its 403 sent as 401
+    const lacks = (right: string, at: string) =>
+      deny(`<pre>you don't have ${right}-access in '${ROOT}${at}' or below '${ROOT.slice(0, -1)}'`);
 
     if (method === 'PROPFIND') {
       const depth = q.headers.depth ?? 'infinity';
@@ -119,6 +128,11 @@ export async function fakeDav(
       return end(207, `<?xml version="1.0" encoding="UTF-8"?><${p}multistatus${ns}>${out}</${p}multistatus>`, {
         'content-type': 'text/xml; charset=UTF-8',
       });
+    }
+    if (method === 'GET' && new URL(q.url ?? '', 'http://x').searchParams.has('ls')) {
+      const perms = { r: 'read', w: 'write', m: 'move', d: 'delete' } as Record<string, string>;
+      const json = { dirs: [], files: [], acct: anon ? '*' : 'tester', perms: [...rights].map((x) => perms[x]) };
+      return end(200, JSON.stringify(json), { 'content-type': 'application/json' });
     }
     if (method === 'GET') {
       if (!file) {
@@ -161,14 +175,20 @@ export async function fakeDav(
     }
     if (method === 'MOVE') {
       if (!can('m')) {
-        return deny(`<pre>you don't have move-access in '${ROOT}${path}' or below '${ROOT.slice(0, -1)}'`); // its 403 sent as 401
+        return lacks('move', path);
       }
       const to = pathOf(String(q.headers.destination ?? ''));
       if (to === null || to === '') {
         return end(400, 'bad destination');
       }
+      if (!can('w')) {
+        return lacks('write', to);
+      }
       if (!file && !isDir(path)) {
         return end(404);
+      }
+      if (f.files.has(to) && q.headers.overwrite !== 'F' && !can('d')) {
+        return lacks('delete', to);
       }
       // only a file refuses: a folder onto a folder merges
       if (file && (f.files.has(to) || isDir(to)) && q.headers.overwrite === 'F') {
@@ -190,7 +210,7 @@ export async function fakeDav(
     }
     if (method === 'DELETE') {
       if (!can('d')) {
-        return end(403);
+        return anon ? deny() : end(403);
       }
       if (!file && !isDir(path)) {
         return end(404);
@@ -224,6 +244,7 @@ export async function fakeDav(
     files: new Map(),
     log: [],
     rights: o.rights ?? 'rwmd',
+    anon: '',
     pass: o.pass ?? 'pw',
     cutAfter: null,
     cutPut: null,

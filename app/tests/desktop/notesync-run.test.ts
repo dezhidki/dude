@@ -99,6 +99,18 @@ for (const [rights, said] of [
   if (rights === 'rwd') {
     assert.deepStrictEqual([...w.fake.files.keys()], []); // d is there: the probe went
   }
+  if (rights === 'r') {
+    assert.ok(!w.fake.log.some((l) => l.method === 'DELETE')); // no probe written: none deleted
+  }
+}
+
+// a wrong password on a volume * may read: it lists as anonymous and its PUT is refused, but that is no missing right
+{
+  const w = await world({ rights: 'rwmd' });
+  w.fake.anon = 'r';
+  assert.strictEqual((await w.connect('bad')).said, 'WRONG_PASSWORD');
+  assert.deepStrictEqual(w.saved, []);
+  assert.ok(!w.fake.log.some((l) => l.method === 'DELETE'));
 }
 
 // plain http outside the house: HTTPS_ONLY, no request at all
@@ -401,11 +413,14 @@ for (const mode of [0o000, 0o444]) {
   assert.ok(fs.statSync(path.join(w.dir, 'empty')).isDirectory());
 }
 
-// a right taken away after connect: copyparty refuses the MOVE (a trash) or the MKCOL with a 401, but the pass names
-// the missing right and the password is not marked refused
+// a right taken away after connect: copyparty refuses the MOVE (a trash, a rename, an upload over a note) or the MKCOL
+// with a 401, but the pass names the missing right and the password is not marked refused
+type W = Awaited<ReturnType<typeof world>>;
 for (const [rights, act, said] of [
-  ['rwd', (w: Awaited<ReturnType<typeof world>>) => fs.rmSync(path.join(w.dir, 'a.md')), 'NEED_MOVE'],
-  ['rmd', (w: Awaited<ReturnType<typeof world>>) => fs.mkdirSync(path.join(w.dir, 'new')), 'NEED_WRITE'],
+  ['rwd', (w: W) => fs.rmSync(path.join(w.dir, 'a.md')), 'NEED_MOVE'],
+  ['rmd', (w: W) => fs.mkdirSync(path.join(w.dir, 'new')), 'NEED_WRITE'],
+  ['rmd', (w: W) => fs.renameSync(path.join(w.dir, 'a.md'), path.join(w.dir, 'b.md')), 'NEED_WRITE'],
+  ['rwm', (w: W) => w.mine('a.md', 'a, edited'), 'NEED_DELETE'],
 ] as const) {
   const w = await world();
   w.mine('a.md', 'a');
@@ -418,6 +433,21 @@ for (const [rights, act, said] of [
   assert.deepStrictEqual([sync.status().state, sync.status().said], ['stopped', said], rights);
   assert.strictEqual(JSON.parse(fs.readFileSync(w.serverFile, 'utf8')).refused, undefined, rights);
   assert.strictEqual(w.fake.authFails, 0, rights);
+}
+
+// the password changed on a volume * may read: the pass lists as anonymous and is refused its upload. That is the
+// wrong password, so it is marked refused, not a missing right
+{
+  const w = await world();
+  w.mine('a.md', 'a');
+  await w.connect();
+  w.fake.pass = 'new';
+  w.fake.anon = 'r';
+  w.mine('a.md', 'a, edited');
+  sync.wake();
+  await settle();
+  assert.deepStrictEqual([sync.status().state, sync.status().said], ['stopped', 'WRONG_PASSWORD']);
+  assert.strictEqual(JSON.parse(fs.readFileSync(w.serverFile, 'utf8')).refused, true);
 }
 
 // a refused password stays refused after a restart or an unlock: kept in notes-server.json (never the password),

@@ -111,9 +111,13 @@ async function req(
   if (o.keep?.includes(r.status)) {
     return { status: r.status, headers: r.headers, data };
   }
-  // copyparty sends a refused MOVE as 401; a wrong password's MOVE says read-access, never move-access
-  if (r.status === 401 && data.toString('utf8').includes('move-access')) {
-    throw no('FORBIDDEN');
+  // copyparty sends a MOVE refused a right as 401 naming it (m; w at the target; d to overwrite). A wrong password's
+  // MOVE says read-access. The method thrown is the one that right is for, so the status names it
+  const right = r.status === 401 ? /you don't have (write|move|delete)-access/.exec(data.toString('utf8'))?.[1] : null;
+  if (right) {
+    throw Object.assign(fail('FORBIDDEN'), {
+      method: ({ write: 'PUT', move: 'MOVE', delete: 'DELETE' } as Record<string, string>)[right],
+    });
   }
   const word = ({ 401: 'AUTH', 403: 'FORBIDDEN', 404: 'NOT_FOUND' } as Record<number, DavFail>)[r.status];
   if (word) {
@@ -234,7 +238,8 @@ export async function mkcol(cfg: DavCfg, dir: string): Promise<void> {
   const no = (w: DavFail) => Object.assign(fail(w), { method: 'MKCOL' });
   const r = await req(cfg, 'MKCOL', at(cfg, dir), { keep: [401, 405, 500] });
   if (r.status === 401) {
-    // copyparty sends the same 401 page for a missing w as for a wrong password: a wrong one fails this listing too
+    // copyparty sends the same 401 page for a missing w as for a wrong password: a wrong one fails this listing too.
+    // That is two requests, but copyparty counts at most one bad password per connection every 30 s
     await list(cfg, '', 0);
     throw no('FORBIDDEN');
   }
@@ -245,6 +250,19 @@ export async function mkcol(cfg: DavCfg, dir: string): Promise<void> {
       throw no(there.length > 0 ? 'EXISTS' : 'SERVER');
     }
   }
+}
+
+/** who copyparty took the login for. '*' is anonymous, which a wrong password is: on a volume * may read, it lists */
+export async function who(cfg: DavCfg): Promise<string> {
+  const { data } = await req(cfg, 'GET', `${cfg.url}?ls`, { cap: LIST_CAP });
+  let acct: unknown;
+  try {
+    acct = (JSON.parse(data.toString('utf8')) as { acct?: unknown }).acct;
+  } catch {}
+  if (typeof acct !== 'string') {
+    throw fail('BAD_ANSWER');
+  }
+  return acct;
 }
 
 export async function dropTemp(cfg: DavCfg, path: string): Promise<void> {
