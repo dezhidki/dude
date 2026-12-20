@@ -6719,6 +6719,14 @@ async function run() {
   );
   w.webContents.on('render-process-gone', (_, d) => problems.push(`${step}: page gone (${d.reason})`));
   await w.loadFile(path.join(dist, 'index.html'));
+  // a screen narrower than the window cuts it down (a headless sway's output), and under 1200px the mail's side pane
+  // hides: the contact pane steps would fail for the screen, not the app
+  const vw = await w.webContents.executeJavaScript('innerWidth');
+  if (vw <= 1200) {
+    console.error(`smoke: the window is ${vw}px wide, not 1400: the screen is too narrow. give it 1400x900.`);
+    app.exit(1);
+    return;
+  }
   await w.webContents.executeJavaScript(`${HELPERS}; 0`); // 0: a value that can come back
   const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
   // SMOKE_SLEEP and SMOKE_AUDIT: any value turns them on, 0 too
