@@ -70,13 +70,16 @@ const propsLine = (props: Props, required: string[]) =>
     .map(([k, p]) => `${k}${required.includes(k) ? '*' : ''}: ${typeOf(p)}, ${p.description}`)
     .join('; ');
 
-export function systemPrompt(offers: Offer[], context: string): string {
+export function systemPrompt(offers: Offer[], context: string, send = false): string {
   return [
     "You are dude's planner. You only plan: dude shows your plan and the user accepts or rejects it.",
     'Reply in the JSON format given. To see more first, put ids in read and leave steps empty.',
     'Steps use only the commands below. Each step\'s inputs are a JSON string of an object, like {"target":"c1"}.',
     'Name things only by the ids shown on the screen (c1, m2, a1, e3, t1). Ask to read rather than guess.',
     "Times are ISO, in the user's time zone. An answer with no steps is fine. * marks a required input.",
+    send
+      ? 'The user said send: a step may mail people (send, rsvp, an event with guests).'
+      : 'The user did not say send: no step may mail anyone. Changing or deleting an event with guests is refused; create-event with guests only opens its form, for the user to save.',
     '--- commands ---',
     ...offers.map((o) => `${o.id} (${o.t}): ${propsLine(o.inputs.properties, o.inputs.required) || 'no inputs'}`),
     '--- screen ---',
@@ -92,6 +95,7 @@ export function checkReply(
   json: unknown,
   offers: Offer[],
   given: GivenIds,
+  refused: (s: Step) => string = () => '',
 ): { read: string[] } | { plan: Plan } | { error: string } {
   const ok =
     isObj(json) &&
@@ -139,7 +143,12 @@ export function checkReply(
         inputs[k] = g.id;
       }
     }
-    steps.push({ command: s.command, raw, inputs, note: s.note });
+    const step = { command: s.command, raw, inputs, note: s.note },
+      no = refused(step);
+    if (no) {
+      return { error: `${n} ${no}` };
+    }
+    steps.push(step);
   }
   return { plan: { answer, steps } };
 }
@@ -152,6 +161,8 @@ export interface Run {
   given: GivenIds;
   reads: number;
   read: Set<string>;
+  /** why a step can't be in the plan ('' it can): one that would mail people with no send said */
+  refused?: (s: Step) => string;
 }
 
 const READS = 4,
@@ -169,7 +180,7 @@ export async function exchange(
   for (;;) {
     const reply = await ask({ system: run.system, turns: [...run.turns], schema: REPLY });
     run.turns.push({ role: 'assistant', text: JSON.stringify(reply.json) });
-    const r = checkReply(reply.json, run.offers, run.given);
+    const r = checkReply(reply.json, run.offers, run.given, run.refused);
     if ('plan' in r) {
       return r;
     }
@@ -205,6 +216,20 @@ export async function exchange(
 }
 
 // ---------- the plan's words ----------
+
+// a word that says no, before or after send in its part of the line: don't, dont, do not, no, never, without, nothing
+const NO = /\b(?:not|no|never|without|nothing|none|cannot|dont|\w+n['’]t)\b/i;
+
+/** the typed line asks to send: send (or sending) in a part of it, between , . ; ! ? and line ends, with no word that
+ * says no there. "send it, no rush" sends; "don't send", "send nothing" and "without sending" do not */
+export const saysSend = (line: string): boolean =>
+  line.split(/[,.;!?\n]/).some((part) => /\bsend(?:ing)?\b/i.test(part) && !NO.test(part));
+
+/** who a step mails, in the plan: `sends invites to a, b and 3 more.`; past 5 it counts the rest */
+export function mailLine(what: string, to: string[]): string {
+  const more = to.length - 5;
+  return `sends ${what} to ${to.slice(0, 5).join(', ')}${more > 0 ? ` and ${more} more` : ''}.`;
+}
 
 /** a step is risky when its command is marked for these inputs */
 export function risky(
@@ -248,8 +273,8 @@ function repeatText(r: Values): string {
 
 /** a step in plain words: the command's title lower-cased, then its inputs, every one in full; a ref shows its given
  * label. before: the text in the box the step's text lands on, when known. A change-text step replaces it, so it
- * shows what changed; a reply's text goes above it, so it shows that too */
-export function stepText(step: Step, offer: Offer, given: GivenIds, before?: string): string {
+ * shows what changed; a reply's text goes above it, so it shows that too. told: who it mails (mailLine) */
+export function stepText(step: Step, offer: Offer, given: GivenIds, before?: string, told?: string | null): string {
   const parts = [offer.t.toLowerCase()];
   for (const [k, p] of Object.entries(offer.inputs.properties)) {
     const v = step.raw[k];
@@ -270,6 +295,9 @@ export function stepText(step: Step, offer: Offer, given: GivenIds, before?: str
     } else {
       parts.push(`${k}: ${valueText(v)}`);
     }
+  }
+  if (told) {
+    parts.push(told);
   }
   return parts.join(' · ') + (step.note ? ` — ${step.note}` : '');
 }

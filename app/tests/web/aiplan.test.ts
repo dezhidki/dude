@@ -7,10 +7,12 @@ import {
   exchange,
   type Given,
   type GivenIds,
+  mailLine,
   type Offer,
   type Run,
   risky,
   type Step,
+  saysSend,
   sentLine,
   stepText,
   systemPrompt,
@@ -257,4 +259,67 @@ test('sentLine: the view, then what was read', () => {
     sentLine('this thread', new Set(['a1', 'm2', 'm1']), two),
     'sent: this thread, 2 messages, 1 attachment',
   );
+});
+
+test('saysSend: send said, not a no', () => {
+  for (const yes of [
+    'send it',
+    'Send',
+    'reply yes and send',
+    'make the event, sending invites',
+    'send it, no rush',
+    'send. then mark done',
+  ]) {
+    assert.strictEqual(saysSend(yes), true, yes);
+  }
+  const no = [
+    '',
+    'reply yes',
+    "don't send",
+    'don’t send it',
+    'dont send',
+    'do not send',
+    'no send',
+    'never send',
+    'without sending',
+    'make it but do not send yet',
+    'send nothing',
+    "won't send",
+    'sender is ann', // a word that has send in it
+    'resend',
+    'sends',
+  ];
+  for (const x of no) {
+    assert.strictEqual(saysSend(x), false, x);
+  }
+});
+
+test('mailLine: who gets mail, past 5 counted', () => {
+  assert.strictEqual(mailLine('invites', ['ann@x.fi', 'bob@y.fi']), 'sends invites to ann@x.fi, bob@y.fi.');
+  const seven = ['a', 'b', 'c', 'd', 'e', 'f', 'g'].map((x) => `${x}@x.fi`);
+  assert.strictEqual(mailLine('mail', seven), 'sends mail to a@x.fi, b@x.fi, c@x.fi, d@x.fi, e@x.fi and 2 more.');
+});
+
+test('a refused step: the plan errors, and the model is told once', async () => {
+  const no = (s: Step) => (s.command === 'trash' ? 'trash mails no one, but refused here.' : '');
+  assert.deepStrictEqual(checkReply(TRASH, offers, given, no), {
+    error: 'step 1: trash mails no one, but refused here.',
+  });
+  const f = fake(TRASH, TRASH);
+  f.run.refused = no;
+  assert.deepStrictEqual(await f.go(), { why: 'step 1: trash mails no one, but refused here.' });
+  assert.strictEqual(last(f.asked[1]), 'step 1: trash mails no one, but refused here. try again.');
+});
+
+test('stepText: who it mails goes before the note', () => {
+  const ev: Offer = { id: 'create-event', t: 'Create Event', inputs: schema({ title: str('the name') }) };
+  assert.strictEqual(
+    stepText(mk('create-event', { title: 'Poster' }, 'from mail'), ev, given, undefined, 'sends invites to a@x.fi.'),
+    'create event · title: Poster · sends invites to a@x.fi. — from mail',
+  );
+});
+
+test('systemPrompt says whether send was said', () => {
+  assert.ok(systemPrompt(offers, '', true).includes('The user said send'));
+  assert.ok(systemPrompt(offers, '').includes('did not say send'));
 });
