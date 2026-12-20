@@ -4,6 +4,7 @@ import { MOD, S } from '../core.ts';
 import { openCmd } from '../layer.tsx';
 import { askTitle, jumpNote, searchNotes, trashNote } from '../noteacts.ts';
 import { goNotes, pickNotes } from '../notes.ts';
+import { syncNow } from '../sync.ts';
 import { table } from './command.ts';
 
 /** the notes listed (a folder picked) */
@@ -43,4 +44,5 @@ export const NOTES = table([
       pickNotes();
     },
   },
+  { id: 'sync-notes', t: 'Sync Notes', a: ['sync', 'webdav', 'copyparty'], when: () => !!S.sync?.on, run: syncNow },
 ]);

@@ -3925,3 +3925,24 @@ textarea {
     padding: 0 12px 24px 16px;
   }
 }
+/* notes sync: a long folder or note name wraps, never runs out */
+.syncsaid {
+  overflow-wrap: anywhere;
+}
+.notesync {
+  margin-top: 16px;
+}
+.syncform {
+  margin-top: 10px;
+}
+.syncform .field {
+  display: block;
+  margin: 0 0 8px;
+}
+.syncbtns {
+  justify-content: flex-start;
+  gap: 16px;
+}
+.syncbtns button {
+  min-height: 24px; /* the 24 px hit area */
+}

@@ -22,6 +22,7 @@ import type {
   Provider,
   Repeat,
   ShowAs,
+  SyncStatus,
   Thread,
 } from '../api.ts';
 import { DemoBackend } from '../demo.ts';
@@ -322,6 +323,8 @@ interface State {
   index?: IndexStatus | null;
   /** how the sign-in is kept, as last read (desktop only) */
   keys?: KeyStatus | null;
+  /** notes sync, as main last said (desktop only) */
+  sync?: SyncStatus;
   overlay: Overlay | null;
   sugg?: Sugg | null;
   menu: { sel: number } | null;

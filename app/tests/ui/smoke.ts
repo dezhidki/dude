@@ -167,6 +167,7 @@ const CHAPTERS: [string, string][] = [
   ['ai and notes', 'ai start'],
   ['notes keys', 'notes keys start'],
   ['ai plans', 'ai plans start'],
+  ['notes sync', 'notes sync start'],
 ];
 // the longest chapter takes about this long, in seconds
 const CHAPTER_S = 40;
@@ -6682,6 +6683,62 @@ const STEPS: Step[] = [
     `__B.ai = async (req) => { __ai.push(req); throw new Error('need model. pick one in settings.'); }; return __aiStart('x').then(() => __until(() => __aiText('ai-msg') === 'ai: no plan. need model. pick one in settings.')).then(() => { __key('Escape'); return __until(() => !document.querySelector('.ai')); }).then(() => { delete __B.ai; delete __B.aiStop; __aiOn(false); })`,
     undefined,
     0,
+  ],
+  // ---------- chapter: notes sync
+  // settings' sync (sync.ts): main's calls played by stubs on the demo's notes, its pushes by __syCb
+  START('notes sync'),
+  [
+    'notes sync demo',
+    `__key(',', { ctrlKey: true }); return __until(() => [...document.querySelectorAll('.settings .hint')].some((p) => p.textContent === 'no sync in demo.')).then(() => { if (document.querySelector('[data-sync]')) throw new Error('sync in the demo'); })`,
+  ],
+  [
+    'notes sync stubs',
+    `window.__sy = []; window.__syBase = { on: false, url: '', user: '', pass: false, kept: 'keyring', state: 'off', said: null, last: null, skipped: [], trash: 0, unread: null }; window.__syS = { ...__syBase }; __notes.syncStatus = () => new Promise((ok) => setTimeout(() => ok(__syS))); /* read when answered, as main does: a push sent before comes before */ __notes.syncSet = async (u, us, p) => { __sy.push(['syncSet', u, us, p]); return (__syS = { ...__syS, on: true, url: u, user: us, pass: true, kept: 'keyring', state: 'idle', said: null }); }; __notes.syncNow = async () => { __sy.push(['syncNow']); return __syS; }; __notes.syncOff = async (f) => { __sy.push(['syncOff', f]); return (__syS = f ? { ...__syBase } : { ...__syS, on: false, state: 'off' }); }; __notes.onSync = (cb) => { window.__syCb = (e) => { __syS = e.status; cb(e); }; }; window.__syLine = () => document.querySelector('[data-a="sync-status"]'); window.__toasted = []; new MutationObserver((ms) => ms.forEach((m) => m.addedNodes.forEach((n) => n.nodeType === 1 && __toasted.push(n.textContent)))).observe(document.getElementById('toast'), { childList: true }); document.activeElement?.blur(); __key('Escape'); return __until(() => __S.screen !== 'settings').then(() => { __key(',', { ctrlKey: true }); return __until(() => document.querySelector('[data-sync="on"]') && window.__syCb).then(() => {}); })`,
+  ],
+  [
+    'notes sync on',
+    `if (document.querySelector('[data-a="sync-url"]')) throw new Error('fields while off'); __click('[data-sync="on"]'); return __until(() => ['sync-url', 'sync-user', 'sync-pass'].every((a) => document.querySelector('[data-a="' + a + '"]'))).then(() => { if (__sy.length) throw new Error('called ' + JSON.stringify(__sy)); if (document.querySelector('[data-a="sync-now"]')) throw new Error('sync now before a connect'); __named(); })`,
+  ],
+  [
+    'notes sync connect',
+    `__type('[data-a="sync-url"]', 'https://nas.example/notes/'); __type('[data-a="sync-user"]', 'me'); __type('[data-a="sync-pass"]', 'pw'); __key('Enter'); return __until(() => __sy.length === 1 && document.querySelector('[data-a="sync-now"]')).then(() => { const p = document.querySelector('[data-a="sync-pass"]'); if (JSON.stringify(__sy[0]) !== JSON.stringify(['syncSet', 'https://nas.example/notes/', 'me', 'pw'])) throw new Error('sent ' + JSON.stringify(__sy[0])); if (p.value) throw new Error('password kept in the field'); if (p.placeholder !== 'password set. paste new one to change.') throw new Error('placeholder ' + p.placeholder); for (const a of ['sync-now', 'sync-remove']) { const r = document.querySelector('[data-a="' + a + '"]').getBoundingClientRect(); if (r.width < 24 || r.height < 24) throw new Error('small ' + a + ' ' + r.width + '×' + r.height); } })`,
+  ],
+  [
+    'notes sync line',
+    `const t = new Date().setHours(14, 2, 0, 0), at = new Date(t).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }).toLowerCase(); __syCb({ status: { ...__syS, state: 'idle', last: t }, first: { up: 2, down: 3, copies: 0 } }); return __until(() => __syLine()?.textContent === 'synced ' + at + '.' && __toast() === 'synced. 2 up. 3 down.').then(() => { if (__syLine().classList.contains('bad')) throw new Error('bad'); })`,
+  ],
+  [
+    'notes sync stopped',
+    `const n = () => __toasted.filter((x) => x === 'wrong password. sync stopped.').length; __syCb({ status: { ...__syS, state: 'stopped', said: 'WRONG_PASSWORD' } }); return __until(() => __syLine()?.textContent === 'wrong password. sync stopped.' && __syLine().classList.contains('bad') && n() === 1).then(() => { __syCb({ status: { ...__syS } }); return new Promise((ok) => setTimeout(ok, 200)); }).then(() => { if (n() !== 1) throw new Error(n() + ' toasts'); })`,
+  ],
+  [
+    'notes sync now',
+    `__click('[data-a="sync-now"]'); return __until(() => JSON.stringify(__sy.at(-1)) === JSON.stringify(['syncSet', 'https://nas.example/notes/', 'me', ''])).then(() => { document.activeElement?.blur(); __key('Escape'); return __until(() => __S.screen !== 'settings'); }).then(() => __cmd('Sync Notes')).then(() => __until(() => __sy.filter((c) => c[0] === 'syncNow').length === 1))`,
+  ],
+  [
+    'notes sync paused',
+    `const w = 'sync paused: would trash 14 notes. run Sync Notes to go on.'; __key(',', { ctrlKey: true }); __syCb({ status: { ...__syS, state: 'paused', said: 'WOULD_TRASH', trash: 14 } }); return __until(() => __syLine()?.textContent === w && __syLine().classList.contains('bad') && __toasted.filter((x) => x === w).length === 1).then(() => { document.activeElement?.blur(); __key('Escape'); return __until(() => __S.screen !== 'settings'); }).then(() => __cmd('Sync Notes')).then(() => __until(() => __sy.filter((c) => c[0] === 'syncNow').length === 2))`,
+  ],
+  [
+    'notes sync password only',
+    `__key(',', { ctrlKey: true }); __syCb({ status: { ...__syBase, on: true, url: 'https://nas.example/notes/', user: 'me', pass: false, kept: null, state: 'stopped', said: 'NEED_PASSWORD' } }); return __until(() => __syLine()?.textContent === 'need password.').then(() => { const v = (a) => document.querySelector('[data-a="' + a + '"]'); if (v('sync-url').value !== 'https://nas.example/notes/' || v('sync-user').value !== 'me') throw new Error('fields ' + v('sync-url').value + ' ' + v('sync-user').value); if (v('sync-pass').value || v('sync-pass').placeholder !== 'password') throw new Error('password field ' + v('sync-pass').placeholder); if (![...document.querySelectorAll('.settings .hint')].some((p) => p.textContent === 'password kept till quit. pick how sign-in is kept.')) throw new Error('no vault line'); __type('[data-a="sync-pass"]', 'pw2'); __key('Enter'); return __until(() => JSON.stringify(__sy.at(-1)) === JSON.stringify(['syncSet', 'https://nas.example/notes/', 'me', 'pw2'])); })`,
+  ],
+  [
+    'notes sync clash toast',
+    `__syCb({ status: { ...__syS }, copies: ['work/Plan Q1.md'] }); return __until(() => __toast() === 'Plan Q1 changed elsewhere too. other copy kept.').then(() => { __syCb({ status: { ...__syS }, copies: ['a.md', 'b/c.md'] }); return __until(() => __toast() === '2 notes changed both places. other copies kept.'); })`,
+  ],
+  // a long folder or note name wraps inside the column, never runs out of it
+  [
+    'notes sync long names',
+    `const long = 'a-very-long-folder-name-with-no-space-at-all-'.repeat(6); __syCb({ status: { ...__syS, state: 'waiting', said: 'NOTES_PARTIAL', unread: long, skipped: [long + '/x.md', 'a:b.md'] } }); return __until(() => __syLine()?.textContent === 'folder not readable: ' + long + '. sync waits.').then(() => { const col = document.querySelector('.settings').getBoundingClientRect(); for (const el of [__syLine(), document.querySelector('[data-a="sync-skipped"]')]) if (el.getBoundingClientRect().right > col.right + 1) throw new Error('runs out: ' + el.textContent.slice(0, 40)); if (document.querySelector('[data-a="sync-skipped"]').textContent !== 'not synced: ' + long + '/x.md, a:b.md. bad name, twin or over 5 MB.') throw new Error('skipped line'); })`,
+  ],
+  [
+    'notes sync remove',
+    `__click('[data-a="sync-remove"]'); return __until(() => JSON.stringify(__sy.at(-1)) === JSON.stringify(['syncOff', true]) && !document.querySelector('[data-a="sync-url"]') && document.querySelector('[data-sync="off"]').getAttribute('aria-pressed') === 'true')`,
+  ],
+  [
+    'notes sync named',
+    `__named(); const bad = [...document.querySelectorAll('.settings .seg')].filter((g) => [...g.children].some((b) => !b.hasAttribute('aria-pressed')) || g.querySelectorAll('[aria-pressed="true"]').length !== 1 || g.querySelector('[aria-pressed="true"]') !== g.querySelector('.on')); if (bad.length) throw new Error('not pressed: ' + bad.map((g) => g.textContent).join(', '))`,
   ],
 ];
 

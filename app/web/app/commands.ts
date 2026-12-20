@@ -54,7 +54,7 @@ export const ORDER = `
   new-mail edit-event send rsvp-event-yes rsvp-event-maybe rsvp-event-no load-images always-load-images-sender
   always-load-images-domain save-attachment change-text save-event edit-todo mark-event-done todo-from-event
   save-todo ai-test open-notes create-note open-note rename-note move-note trash-note search-notes create-folder
-  pick-notes-folder show-all-people mail-from-sender mail-from-sender-domain ai-ask ai-fix-typos ai-event-from-mail
+  pick-notes-folder sync-notes show-all-people mail-from-sender mail-from-sender-domain ai-ask ai-fix-typos ai-event-from-mail
   ai-todo-from-mail ai-summarize ai-draft-reply`
   .trim()
   .split(/\s+/);

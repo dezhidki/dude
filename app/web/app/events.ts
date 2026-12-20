@@ -82,6 +82,7 @@ import { keptBack, sendComposer } from './send.ts';
 import { openSettings, type Prefs, setSetting } from './settings.tsx';
 import { snippetPick } from './snippets.ts';
 import { showNewMessages } from './start.ts';
+import { readSync } from './sync.ts';
 import { closeThread, expandAll, moveFocus, openThread, showImages, step, toggleMsg } from './thread.ts';
 import {
   BOARD_KEYS,
@@ -111,7 +112,8 @@ async function signIn(provider: Exclude<Provider, 'demo'>) {
     change(() => {
       S.account = acc;
       S.screen = 'list';
-      notesFor(false); // main's notes again, after a demo (Leave Demo goes to the sign-in)
+      notesFor(false);
+      void readSync(); // main's notes again, after a demo (Leave Demo goes to the sign-in)
       void load('inbox');
       void keptBack();
       stampRefs();
@@ -161,7 +163,8 @@ const ACTIONS = {
     change(() => {
       S.account = acc;
       S.screen = 'list';
-      notesFor(true); // the desktop's demo too: never the user's notes folder
+      notesFor(true);
+      void readSync(); // the desktop's demo too: never the user's notes folder
       void load('inbox');
       void keptBack();
     });
