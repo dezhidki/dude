@@ -16,6 +16,7 @@ export interface FakeDav {
   cutPut: number | null;
   before?: (method: string, path: string) => number | undefined; // a status: answered with it, nothing done
   authFails: number;
+  dots: boolean; // the . right: dot-named entries listed too
   // raw hrefs added to every listing, as a hostile or odd server would send them
   extraHrefs: string[];
   close(): Promise<void>;
@@ -103,7 +104,7 @@ export async function fakeDav(o: { rights?: string; pass?: string; prefix?: stri
         for (const [name, dir] of kids) {
           const k = path ? `${path}/${name}` : name;
           const kf = f.files.get(k);
-          if (!name.startsWith('.')) {
+          if (f.dots || !name.startsWith('.')) {
             out += entry(href(k, dir), dir, kf?.mtime ?? 0, kf?.data.length ?? 0);
           }
         }
@@ -216,6 +217,7 @@ export async function fakeDav(o: { rights?: string; pass?: string; prefix?: stri
     cutAfter: null,
     cutPut: null,
     authFails: 0,
+    dots: false,
     extraHrefs: [],
     close: () =>
       new Promise<void>((ok) => {

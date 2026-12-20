@@ -435,9 +435,12 @@ const many = (count: number) => Array.from({ length: count }, (_, i) => `n${i}.m
 // a rename here is one MOVE on the server, no upload
 {
   const w = await synced(EIGHT);
+  assert.strictEqual(history.versions('a.md').length, 1); // the first upload's
   notes.move('a.md', 'work/a.md');
   const at = w.fake.log.length;
   await w.run();
+  assert.strictEqual(history.versions('work/a.md').length, 1);
+  assert.deepStrictEqual(history.versions('a.md'), []);
   const moves = w.fake.log.slice(at).filter((l) => l.method === 'MOVE');
   assert.deepStrictEqual(
     moves.map((l) => `${l.path} -> ${new URL(String(l.headers.destination)).pathname}`),
@@ -568,7 +571,147 @@ const many = (count: number) => Array.from({ length: count }, (_, i) => `n${i}.m
   };
   await localTrashes(EIGHT, 2);
   await assert.rejects(localTrashes(EIGHT, 3), { message: 'WOULD_TRASH', count: 3 });
-  await assert.rejects(localTrashes(['a.md', 'b.md'], 1), { message: 'WOULD_TRASH', count: 1 });
+  await localTrashes(['a.md', 'b.md'], 1); // under 3: never over a quarter
+  await localTrashes(['a.md', 'b.md'], 2);
+  await assert.rejects(localTrashes(['a.md', 'b.md', 'c.md'], 3), { message: 'WOULD_TRASH', count: 3 });
+}
+
+// a rename here whose target the server got meanwhile: the old goes to the server's .trash/, the new waits, the next
+// pass keeps both texts
+{
+  const w = await synced(EIGHT);
+  notes.move('a.md', 'work/a.md');
+  w.fake.before = (m) => {
+    if (m === 'MOVE') {
+      w.theirs('work/a.md', 'theirs', T + 5000);
+      w.fake.before = undefined;
+    }
+  };
+  await w.run();
+  await w.run();
+  const s = w.serverAll();
+  assert.strictEqual(s['.trash/a.md'], 'text of a.md');
+  assert.strictEqual(s['a.md'], undefined);
+  delete s['.trash/a.md'];
+  assert.deepStrictEqual(sorted(s), sorted(w.localAll()));
+  assert.deepStrictEqual(
+    [w.localAll()['work/a.md'], w.localAll()['work/a (other copy).md']],
+    ['text of a.md', 'theirs'],
+  );
+}
+
+// a rename on the server whose target was made here meanwhile (TAKEN): nothing written over, both texts kept
+{
+  const w = await synced(EIGHT);
+  w.fake.files.set('old/b.md', w.fake.files.get('b.md') as { data: Buffer; mtime: number });
+  w.fake.files.delete('b.md');
+  w.fake.before = (m, p) => {
+    if (m === 'GET' && p === 'old/b.md') {
+      w.mine('old/b.md', 'mine', T + 5000);
+      w.fake.before = undefined;
+    }
+  };
+  await w.run();
+  await w.run();
+  const local = w.localAll();
+  assert.deepStrictEqual([local['old/b.md'], local['old/b (other copy).md']], ['mine', 'text of b.md']);
+  assert.deepStrictEqual(sorted(w.serverAll()), sorted(local));
+}
+
+// a note edited here after the listing is not trashed: the edit wins and uploads next pass
+{
+  const w = await synced(EIGHT);
+  w.fake.files.delete('b.md');
+  w.fake.before = (m, p) => {
+    if (m === 'PROPFIND' && p === 'work') {
+      notes.write('b.md', 'b edited', 'text of b.md');
+      w.fake.before = undefined;
+    }
+  };
+  await w.run();
+  assert.deepStrictEqual(w.trashed(), {});
+  await w.run();
+  assert.strictEqual(w.serverAll()['b.md'], 'b edited');
+}
+
+// a note edited on the server after the listing is not trashed there: the edit wins and downloads next pass
+{
+  const w = await synced(EIGHT);
+  notes.trash('a.md');
+  w.fake.before = (m, p) => {
+    if (m === 'PROPFIND' && p === 'work') {
+      w.theirs('a.md', 'phone', T + 5000);
+      w.fake.before = undefined;
+    }
+  };
+  await w.run();
+  assert.ok(!Object.keys(w.serverAll()).some((p) => p.startsWith('.trash/')));
+  await w.run();
+  assert.strictEqual(w.localAll()['a.md'], 'phone');
+}
+
+// a server .trash/ full of one name: a random free name, never stuck
+{
+  const w = await synced(EIGHT);
+  for (const taken of ['', ' 2', ' 3']) {
+    w.theirs(`.trash/a${taken}.md`, 'old');
+  }
+  notes.trash('a.md');
+  await w.run();
+  const t = Object.entries(w.serverAll()).filter(([p]) => /^\.trash\/a [0-9a-f]{8}\.md$/.test(p));
+  assert.deepStrictEqual(
+    t.map(([, v]) => v),
+    ['text of a.md'],
+  );
+  assert.strictEqual(w.state().notes['a.md'], undefined);
+}
+
+// with the . right, the server's dot folders (.trash/, .hist/) are never walked, made here or said
+{
+  const w = await synced(EIGHT);
+  w.fake.dots = true;
+  w.theirs('.trash/sub/x.md', 'x');
+  w.theirs('.hist/t/y.md', 'y');
+  const at = w.fake.log.length;
+  const out = await w.run();
+  assert.ok(!w.fake.log.slice(at).some((l) => l.path.startsWith('.')));
+  assert.deepStrictEqual(out.skipped, []);
+  assert.ok(!fs.existsSync(path.join(w.dir, '.hist')) && !fs.existsSync(path.join(w.dir, '.trash')));
+}
+
+// a local folder that cannot be read: NOTES_PARTIAL, nothing trashed, nothing sent
+{
+  const w = await synced(EIGHT);
+  const work = path.join(w.dir, 'work');
+  fs.chmodSync(work, 0o000);
+  const was = { server: w.serverAll(), state: w.stateText() };
+  const at = w.fake.log.length;
+  await assert.rejects(w.run(true), { message: 'NOTES_PARTIAL' });
+  fs.chmodSync(work, 0o755);
+  assert.deepStrictEqual(w.since(at), []);
+  assert.deepStrictEqual(w.serverAll(), was.server);
+  assert.strictEqual(w.stateText(), was.state);
+}
+
+// a folder that cannot be made here for a reason other than its name (no access) stops the pass, said
+{
+  const w = await synced(EIGHT);
+  await mkcol(w.cfg, 'later');
+  fs.chmodSync(w.dir, 0o555);
+  await assert.rejects(w.run(), { code: 'EACCES' });
+  fs.chmodSync(w.dir, 0o755);
+}
+
+// a pass that throws still hands the window what it changed here: a server rename before a WOULD_TRASH
+{
+  const w = await synced(EIGHT);
+  w.fake.files.set('old/b.md', w.fake.files.get('b.md') as { data: Buffer; mtime: number });
+  for (const k of ['b.md', 'c.md', 'd.md', 'e.md']) {
+    w.fake.files.delete(k);
+  }
+  const e = await w.run().catch((x) => x);
+  assert.strictEqual(e.message, 'WOULD_TRASH');
+  assert.ok(e.diffs.some((d: { gone: string[] }) => d.gone.includes('b.md')));
 }
 
 // moves are not trashes: 12 renames here trip no guard and arrive as 12 MOVEs

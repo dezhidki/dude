@@ -129,8 +129,8 @@ function boundTo(folder: string) {
   };
 }
 
-/** every note and folder on the server, one PROPFIND per folder; any failure throws, so a part listing never looks
- * like deletes */
+/** every note and folder on the server (dav.list leaves out dot-named ones, as walk() does), one PROPFIND per folder;
+ * any failure throws, so a part listing never looks like deletes */
 async function remoteNotes(cfg: DavCfg): Promise<{ notes: dav.Entry[]; dirs: string[] }> {
   const out: dav.Entry[] = [];
   const todo = [''];
@@ -165,10 +165,19 @@ type Side = { path: string; seen: Seen };
 
 const TRASH_MAX = 10;
 
-/** one pass both ways. Throws a DavFail word, NO_NOTES, FOLDER_CHANGED, or WOULD_TRASH (with count) when trashOk is
- * false and it would trash over 10 notes or over a quarter of a side; then it saves nothing more */
+/** one pass both ways. Throws a DavFail word, NO_NOTES, NOTES_PARTIAL, FOLDER_CHANGED, or WOULD_TRASH (with count)
+ * when trashOk is false and it would trash over 10 notes, or 3 or more and over a quarter of a side; then it saves
+ * nothing more. What it threw carries diffs: the local changes made before it, for the window */
 export async function pass(cfg: DavCfg, trashOk = false): Promise<PassOut> {
   const out: PassOut = { up: 0, down: 0, copies: [], skipped: [], diffs: [], historyFails: 0 };
+  try {
+    return await passInto(out, cfg, trashOk);
+  } catch (e) {
+    throw Object.assign(e as Error, { diffs: out.diffs });
+  }
+}
+
+async function passInto(out: PassOut, cfg: DavCfg, trashOk: boolean): Promise<PassOut> {
   const folder = inUse.folderNow();
   if (!folder) {
     throw new Error('NO_NOTES');
@@ -187,7 +196,7 @@ export async function pass(cfg: DavCfg, trashOk = false): Promise<PassOut> {
   const remote = new Map<string, Side>();
   const big = new Set<string>(); // keys over 5 MB on either side: left out on both
   const add = (m: Map<string, Side>, p: string, seen: Seen) => {
-    const k = p.normalize('NFC');
+    const k = nfc(p);
     if (m.has(k)) {
       out.skipped.push({ path: p, why: 'TWIN' });
     } else if (seen.size > BIG) {
@@ -373,25 +382,25 @@ export async function pass(cfg: DavCfg, trashOk = false): Promise<PassOut> {
     await clash(k, l, r, got.data);
   };
 
-  /** a move both sides agree on: the record and the side's listing follow it, and so do the note's versions */
-  const recordMove = (m: Map<string, Side>, from: string, to: string, seen: { local: Seen; remote: Seen }) => {
+  /** a move on one side, made by sync on the other: the record and that side's listing follow it, and so do the
+   * note's versions, kept under the old name (was) and the new (to: the local name, the same on both sides) */
+  const recordMove = (m: Move, was: string, to: string, seen: { local: Seen; remote: Seen }) => {
     const k = nfc(to);
-    state.notes[k] = { ...seen, hash: state.notes[from].hash };
-    delete state.notes[from];
-    m.delete(from);
-    m.set(k, { path: to, seen: m === local ? seen.local : seen.remote });
-    hist(() => notes.moved(from, to));
+    const [made, now] = m.side === 'local' ? [remote, seen.remote] : [local, seen.local];
+    state.notes[k] = { ...seen, hash: state.notes[m.from].hash };
+    delete state.notes[m.from];
+    made.delete(m.from);
+    made.set(k, { path: to, seen: now });
+    hist(() => notes.moved(was, to));
   };
-  const gone = (m: Map<string, Side>, other: Map<string, Side>) =>
-    Object.entries(state.notes).filter(([k, rec]) => {
-      const o = other.get(k);
-      return !big.has(k) && !m.has(k) && o && same(m === local ? rec.remote : rec.local, o.seen);
-    });
+  /** recorded notes missing from m whose copy in other is still the recorded one (was: its Seen in the record) */
+  const gone = (m: Map<string, Side>, other: Map<string, Side>, was: (rec: Synced) => Seen) =>
+    Object.entries(state.notes).filter(([k, rec]) => !big.has(k) && !m.has(k) && same(was(rec), other.get(k)?.seen));
   const fresh = (m: Map<string, Side>, other: Map<string, Side>) =>
     [...m].filter(([k]) => !state.notes[k] && !other.has(k));
 
   // moved locally: a MOVE on the server (its mtime kept), so the server sees a rename. EXISTS: a delete plus a new note
-  const goneHere = gone(local, remote);
+  const goneHere = gone(local, remote, (rec) => rec.remote);
   const newHere: Hashed[] = [];
   if (goneHere.length) {
     for (const [k, l] of fresh(local, remote)) {
@@ -422,12 +431,12 @@ export async function pass(cfg: DavCfg, trashOk = false): Promise<PassOut> {
       }
       continue;
     }
-    recordMove(remote, m.from, l.path, { local: l.seen, remote: r.seen });
+    recordMove(m, r.path, l.path, { local: l.seen, remote: r.seen }); // the old local name is gone: the server's
   }
 
   // moved on the server: notes.move here. A fetched note not paired is downloaded as new from these bytes
   const fetched = new Map<string, { data: Buffer; mtime: number }>();
-  const goneThere = gone(remote, local);
+  const goneThere = gone(remote, local, (rec) => rec.local);
   const sizes = new Set(goneThere.map(([, rec]) => rec.remote.size));
   const newThere: Hashed[] = [];
   for (const [k, r] of fresh(remote, local)) {
@@ -460,7 +469,7 @@ export async function pass(cfg: DavCfg, trashOk = false): Promise<PassOut> {
     }
     fetched.delete(m.to);
     // a link or rename keeps the file's time: one edited since the listing shows as changed next pass
-    recordMove(local, m.from, r.path, { local: l.seen, remote: r.seen });
+    recordMove(m, l.path, r.path, { local: l.seen, remote: r.seen });
   }
 
   // the trash guard: a pass that would trash many notes (a server emptied, a folder unmounted) trashes none
@@ -469,7 +478,7 @@ export async function pass(cfg: DavCfg, trashOk = false): Promise<PassOut> {
     .map((k) => [k, decide(state.notes[k], local.get(k)?.seen, remote.get(k)?.seen)] as const);
   const L = plan.filter(([, a]) => a === 'trashLocal').length;
   const R = plan.filter(([, a]) => a === 'trashRemote').length;
-  const over = (n: number, of: number) => n > TRASH_MAX || n > of / 4;
+  const over = (n: number, of: number) => n > TRASH_MAX || (n >= 3 && n > of / 4);
   if (!trashOk && (over(L, local.size) || over(R, remote.size))) {
     throw Object.assign(new Error('WOULD_TRASH'), { count: L + R });
   }
@@ -498,7 +507,7 @@ export async function pass(cfg: DavCfg, trashOk = false): Promise<PassOut> {
         out.diffs.push(notes.mkdir(there));
         known.add(d);
       } catch (e) {
-        if ((e as Error).message === 'FOLDER_CHANGED') {
+        if (!['BAD_PATH', 'EEXIST', 'ENOTDIR'].includes(inUse.said(e))) {
           throw e;
         }
       } // a name refused here, or a file of that name: left out
@@ -506,20 +515,25 @@ export async function pass(cfg: DavCfg, trashOk = false): Promise<PassOut> {
   }
   state.dirs = [...known].filter((d) => dirsHere.has(d) || dirsThere.has(d)).sort();
 
-  /** into the server's .trash/, under a free name there: `a.md`, then `a 2.md`… */
-  const trashRemote = async (r: Side) => {
-    const base = posix.basename(r.path);
-    for (let n = 1; n < 100; n++) {
+  /** into the server's .trash/ (flat, emptied by hand), under a free name there: `a.md`, `a 2.md`, `a 3.md`, then
+   * `a <random>.md`, so a trash full of one name never sticks the sync. Only while the server's note is the one the
+   * pass saw: an edit since wins, and the next pass downloads it. false: left */
+  const trashRemote = async (r: Side): Promise<boolean> => {
+    if (!same(await seenAt(cfg, r.path), r.seen)) {
+      return false;
+    }
+    const stem = posix.basename(r.path).slice(0, -3);
+    for (const n of ['', ' 2', ' 3', ` ${randomBytes(4).toString('hex')}`]) {
       try {
-        await dav.move(cfg, r.path, `.trash/${n < 2 ? base : `${base.slice(0, -3)} ${n}.md`}`, false);
-        return;
+        await dav.move(cfg, r.path, `.trash/${stem}${n}.md`, false);
+        return true;
       } catch (e) {
         if ((e as Error).message !== 'EXISTS') {
           throw e;
         }
       }
     }
-    throw new Error('EXISTS');
+    return false; // a random name taken: the next pass draws another
   };
 
   let acts = 0;
@@ -528,9 +542,14 @@ export async function pass(cfg: DavCfg, trashOk = false): Promise<PassOut> {
     const r = remote.get(k);
     try {
       if (act === 'trashRemote' && r) {
-        await trashRemote(r);
-        delete state.notes[k];
+        if (await trashRemote(r)) {
+          delete state.notes[k];
+        }
       } else if (act === 'trashLocal' && l) {
+        const now = notes.bytesOf(l.path);
+        if (!now || notes.sha(now) !== state.notes[k].hash) {
+          continue; // gone or edited since the listing: the next pass forgets or uploads it
+        }
         try {
           out.diffs.push(notes.trash(l.path));
           delete state.notes[k];
@@ -538,7 +557,7 @@ export async function pass(cfg: DavCfg, trashOk = false): Promise<PassOut> {
           if ((e as Error).message !== 'GONE') {
             throw e;
           }
-        } // gone since the listing: the next pass forgets it
+        } // gone since the look: the next pass forgets it
       } else if (act === 'forget') {
         delete state.notes[k];
       } else if (act === 'upload' && l) {
