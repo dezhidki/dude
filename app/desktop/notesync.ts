@@ -21,6 +21,7 @@ export type State = {
   notes: Record<string, Synced>;
   dirs: string[];
   first?: true;
+  failed?: string[]; // notes the server refused last pass: they go last in the next, so good ones sync first
 };
 // compare: same bytes, record; else a clash.
 export type Act = 'none' | 'upload' | 'download' | 'compare' | 'trashRemote' | 'trashLocal' | 'forget';
@@ -133,7 +134,16 @@ function load(folder: string, url: string): State {
     ([, r]) => seen(r?.local) && seen(r?.remote) && typeof r.hash === 'string',
   );
   const dirs = Array.isArray(s.dirs) ? s.dirs : [];
-  return { folder, url, device, notes: Object.fromEntries(rows), dirs, ...(s.first === true && { first: true }) };
+  const failed = Array.isArray(s.failed) ? s.failed.filter((k) => typeof k === 'string') : [];
+  return {
+    folder,
+    url,
+    device,
+    notes: Object.fromEntries(rows),
+    dirs,
+    failed,
+    ...(s.first === true && { first: true }),
+  };
 }
 
 /** notes.ts bound to folder: each call first checks it is still the folder in use, else FOLDER_CHANGED. A pass reaches
@@ -531,9 +541,15 @@ async function passInto(
   }
 
   // the trash guard: a pass that would trash many notes (a server emptied, a folder unmounted) trashes none
+  const bad = new Set(state.failed);
   const plan = [...new Set([...local.keys(), ...remote.keys(), ...Object.keys(state.notes)])]
     .filter((k) => !big.has(k))
-    .map((k) => [k, decide(state.notes[k], local.get(k)?.seen, remote.get(k)?.seen)] as const);
+    .map((k) => [k, decide(state.notes[k], local.get(k)?.seen, remote.get(k)?.seen)] as const)
+    .sort(([a], [b]) => +bad.has(a) - +bad.has(b)); // stable: refused last time goes last
+  const save = () => {
+    state.failed = plan.map(([k]) => k).filter((k) => bad.has(k));
+    writeJson(stateFile(), state);
+  };
   const L = plan.filter(([, a]) => a === 'trashLocal').length;
   const R = plan.filter(([, a]) => a === 'trashRemote').length;
   const over = (n: number, of: number) => n > TRASH_MAX || (n >= 3 && n > of / 4);
@@ -644,6 +660,7 @@ async function passInto(
         continue;
       }
       failsInRow = 0;
+      bad.delete(k);
     } catch (e) {
       // grown past 5 MB since the listing, on either side, or refused by the server: this pass leaves it
       const w = (e as Error).message;
@@ -651,20 +668,23 @@ async function passInto(
         throw e;
       }
       out.skipped.push({ path: (l ?? r)?.path ?? k, why: w === 'TOO_BIG' ? 'TOO_BIG' : 'FAILED' });
+      if (w !== 'TOO_BIG') {
+        bad.add(k);
+      }
       if (w !== 'TOO_BIG' && ++failsInRow >= FAILS_IN_ROW) {
-        writeJson(stateFile(), state); // only what went through: a failed note's record never moves
+        save(); // only what went through: a failed note's record never moves
         throw Object.assign(new Error('SERVER_FAILS'), { method: (e as { method?: string }).method });
       }
     }
     if (++acts % SAVE_EVERY === 0) {
-      writeJson(stateFile(), state);
+      save();
       if (flush && inUse.folderNow() === folder) {
         flush(out.diffs.splice(0));
       }
     }
   }
   delete state.first;
-  writeJson(stateFile(), state);
+  save();
   if (inUse.folderNow() !== folder) {
     throw new Error('FOLDER_CHANGED'); // switched after the last write here: its changes are not the window's folder's
   }
