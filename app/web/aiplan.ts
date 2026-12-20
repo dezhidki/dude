@@ -175,7 +175,7 @@ export async function exchange(
     if ('read' in r) {
       if (run.reads < READS) {
         const blocks: string[] = [];
-        for (const id of r.read) {
+        for (const id of new Set(r.read)) {
           const known = run.given.has(id);
           blocks.push(`[${id}]\n${known ? await read(id) : 'not on screen.'}`);
           if (known) {
@@ -252,7 +252,7 @@ export function stepText(step: Step, offer: Offer, given: GivenIds, before?: str
       parts.push(repeatText(v as Values));
     } else {
       parts.push(
-        `${k}: ${cut(Array.isArray(v) ? v.join(', ') : typeof v === 'object' ? JSON.stringify(v) : String(v))}`,
+        `${k}: ${Array.isArray(v) ? v.join(', ') : cut(typeof v === 'object' ? JSON.stringify(v) : String(v))}`,
       );
     }
   }
@@ -261,8 +261,22 @@ export function stepText(step: Step, offer: Offer, given: GivenIds, before?: str
 
 /** what changed between two texts, word by word: up to 5 changes as `teh → the`, then `+N more` */
 export function wordDiff(a: string, b: string): string {
-  const x = a.split(/\s+/).filter(Boolean),
+  let x = a.split(/\s+/).filter(Boolean),
     y = b.split(/\s+/).filter(Boolean);
+  // the words both texts share at the start and the end are never changes; leave them out of the table
+  let head = 0;
+  while (head < x.length && head < y.length && x[head] === y[head]) {
+    head++;
+  }
+  let tail = 0;
+  while (tail < x.length - head && tail < y.length - head && x[x.length - 1 - tail] === y[y.length - 1 - tail]) {
+    tail++;
+  }
+  x = x.slice(head, x.length - tail);
+  y = y.slice(head, y.length - tail);
+  if ((x.length + 1) * (y.length + 1) > 4_000_000) {
+    return `${Math.max(x.length, y.length)} words changed.`;
+  }
   // ponytail: O(n·m) word LCS; a mail of 3000 words is 9M cells, fine here. Myers if longer texts come.
   const w = y.length + 1,
     lcs = new Uint32Array((x.length + 1) * w); // lcs[i * w + j]: the longest common run of x from i and y from j
@@ -300,7 +314,7 @@ export function wordDiff(a: string, b: string): string {
   }
   flush();
   if (!changes.length) {
-    return 'no change.';
+    return a === b ? 'no change.' : 'spacing only.';
   }
   return changes.slice(0, 5).join(', ') + (changes.length > 5 ? `, +${changes.length - 5} more` : '');
 }

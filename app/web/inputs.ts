@@ -111,6 +111,9 @@ function propsError(props: Props, required: string[], pre: string): string | nul
       if (pre) {
         return `${n}: no object in object.`;
       }
+      if (Object.values(p.properties).some((q) => q.type === 'string' && q.ref)) {
+        return `${n}: no ref in object.`;
+      }
       const e = propsError(p.properties, p.required, `${n}.`);
       if (e) {
         return e;

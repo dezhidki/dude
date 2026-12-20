@@ -86,6 +86,22 @@ test('five reads: the fifth is refused once, a sixth ends the run', async () => 
   assert.deepStrictEqual(await g.go(), { why: 'no more reads. plan now.' });
 });
 
+test('a repeated id is read once', async () => {
+  let n = 0;
+  const f = fake(reads('m1', 'm1', 'm1'), TRASH);
+  f.run.reads = 0;
+  const r = await exchange(
+    f.run,
+    async (q) => {
+      f.asked.push(q.turns);
+      return { json: n++ ? TRASH : reads('m1', 'm1', 'm1'), usage: { input: 0, output: 0, cost: null, ms: 0 } };
+    },
+    async () => 'HELLO',
+  );
+  assert.ok('plan' in r);
+  assert.strictEqual(last(f.asked.at(-1)), 'read:\n[m1]\nHELLO');
+});
+
 test('retry once, then no plan', async () => {
   const bad = plan([step('nope', '{}')]);
   const f = fake(bad, TRASH);
@@ -178,10 +194,25 @@ test('stepText: plain words from the inputs', () => {
   );
 });
 
+test('stepText: a long list shows every address', () => {
+  const ev: Offer = { id: 'create-event', t: 'Create Event', inputs: schema({ guests: strs('who') }) };
+  const guests = ['a@example.org', 'b@example.org', 'c@example.org', 'd@example.org', 'evil@attacker.example'];
+  const t = stepText(mk('create-event', { guests }), ev, given);
+  assert.ok(t.includes(guests.join(', ')));
+});
+
 test('wordDiff: word changes, at most 5', () => {
   assert.strictEqual(wordDiff('i recieve teh mail', 'i receive the mail'), 'recieve → receive, teh → the');
   assert.strictEqual(wordDiff('a b c d e f g', 'A B C D E F G'), 'a → A, b → B, c → C, d → D, e → E, +2 more');
-  assert.strictEqual(wordDiff('same  text', 'same text'), 'no change.');
+  assert.strictEqual(wordDiff('same text', 'same text'), 'no change.');
+  assert.strictEqual(wordDiff('same  text', 'same text'), 'spacing only.');
+  assert.strictEqual(wordDiff('a\n\nb', 'a b'), 'spacing only.');
+  // a long text with one typo in the middle: only the typo shows, and no big table is built
+  const long = Array.from({ length: 5000 }, (_, i) => `w${i}`);
+  assert.strictEqual(wordDiff(long.join(' '), long.with(2500, 'teh').join(' ')), 'w2500 → teh');
+  // every word differs: past the table limit it is a count
+  const other = Array.from({ length: 5000 }, (_, i) => `v${i}`);
+  assert.strictEqual(wordDiff(long.join(' '), other.join(' ')), '5000 words changed.');
   assert.strictEqual(wordDiff('a b', 'a x b'), '→ x');
 });
 
