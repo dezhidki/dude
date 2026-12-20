@@ -6451,7 +6451,7 @@ const STEPS: Step[] = [
   // with no send said only one step a plan opens a form: a second would take the first's place
   [
     'ai two forms no send',
-    `__ai.length = 0; const p = __aiPlan([['create-event', { title: 'Form one', start: __day(2) + 'T10:00', guests: ['ann@x.fi'] }], ['create-event', { title: 'Form two', start: __day(2) + 'T12:00', guests: ['bob@y.fi'] }]]); __aiReplies.push(p, p); return __cmd('ai: Event From Mail').then(() => __until(() => __aiText('ai-msg') === 'ai: no plan. step 2: one event form at a time. say send, or ask again.')).then(() => { if (!__ai[1].turns.at(-1).text.includes('one form a plan') || __S.eventForm) throw new Error('told ' + __ai[1].turns.at(-1).text); __key('Escape'); return __until(() => !document.querySelector('.ai')); })`,
+    `__ai.length = 0; const p = __aiPlan([['create-event', { title: 'Form one', start: __day(2) + 'T10:00', guests: ['ann@x.fi'] }], ['create-event', { title: 'Form two', start: __day(2) + 'T12:00', guests: ['bob@y.fi'] }]]); __aiReplies.push(p, p); return __cmd('ai: Event From Mail').then(() => __until(() => __aiText('ai-msg') === 'ai: no plan. step 2: one event form at a time. say "ok, send it", or ask again.')).then(() => { if (!__ai[1].turns.at(-1).text.includes('one form a plan') || __S.eventForm) throw new Error('told ' + __ai[1].turns.at(-1).text); __key('Escape'); return __until(() => !document.querySelector('.ai')); })`,
     undefined,
     0,
   ],
@@ -6616,7 +6616,14 @@ const STEPS: Step[] = [
   // a rule every … can't say is refused before any form opens: none is left open behind the error
   [
     'ai edit series yearly no send',
-    `__ai.length = 0; window.__weekE = () => __aiContext().text.split('\\n').find((l) => l.includes('Ai weekly'))?.split(/\\s+/)[0]; __aiReplies.push(__aiPlan([['edit-series', { target: __weekE(), repeat: { every: 'year' } }]])); return __aiStart('make the weekly yearly').then(() => __until(() => document.querySelector('.ai li .s')?.textContent.endsWith(' · opens form filled. no updates till you save.'))).then(() => { const w = __calWrites.length; __key('Enter'); return __until(() => !document.querySelector('.ai') && __toast() === 'step 1 stopped: form no say this repeat. say send, or type it in form.', 2000).then(() => { if (__S.eventForm || __calWrites.length !== w) throw new Error('form ' + JSON.stringify(__S.eventForm) + ' writes ' + __calWrites.slice(w)); }); })`,
+    `__ai.length = 0; window.__weekE = () => __aiContext().text.split('\\n').find((l) => l.includes('Ai weekly'))?.split(/\\s+/)[0]; __aiReplies.push(__aiPlan([['edit-series', { target: __weekE(), repeat: { every: 'year' } }]])); return __aiStart('make the weekly yearly').then(() => __until(() => document.querySelector('.ai li .s')?.textContent.endsWith(' · opens form filled. no updates till you save.'))).then(() => { const w = __calWrites.length; __key('Enter'); return __until(() => !document.querySelector('.ai') && __toast() === 'step 1 stopped: form no say this repeat. say "ok, send it", or type it in form.', 2000).then(() => { if (__S.eventForm || __calWrites.length !== w) throw new Error('form ' + JSON.stringify(__S.eventForm) + ' writes ' + __calWrites.slice(w)); }); })`,
+    undefined,
+    0,
+  ],
+  // a date shorter than its series: every … can't be shown in the series' form, so the step is refused, not dropped
+  [
+    'ai edit series long no send',
+    `__ai.length = 0; const cs = __B.calSeries; __B.calSeries = async (id) => { const d = await cs.call(__B, id); return d && { ...d, end: d.end + 2 * 864e5 }; }; __aiReplies.push(__aiPlan([['edit-series', { target: __weekE(), repeat: { every: 'day' } }]])); return __aiStart('make the weekly daily').then(() => __until(() => document.querySelector('.ai li .s')?.textContent.endsWith(' · opens form filled. no updates till you save.'))).then(() => { __key('Enter'); return __until(() => !document.querySelector('.ai') && __toast() === 'step 1 stopped: form no say this repeat. say "ok, send it", or type it in form.', 2000); }).finally(() => { __B.calSeries = cs; })`,
     undefined,
     0,
   ],

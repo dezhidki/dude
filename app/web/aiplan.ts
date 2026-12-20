@@ -230,10 +230,18 @@ export async function exchange(
 // send; "ask her to send the slides", "tell him I'll send it", "please send me the deck", "should I send this?",
 // "don't send" and "skip sending" do not. words: the line is the mail's own words (Draft Reply), so send counts only
 // at the start of a part: "yes. send it" sends, "please sign and send it" is the reply asking them
-const LEAD = String.raw`(?:(?:ok|okay|yes|so|please|just|also|now|then)\s+)*`,
-  TAIL = String.raw`(?:\s+(?:it|this|that|them|now|right|away|too|out|all|the|an?|please|reply|mail|email|invites?|updates?|cancellations?|answer))*(?:\s+to\s+[^,.;:!?]+)?`,
+// the "to <who>" is names only: not me or us, and not a when ("send it to him tomorrow"). words: not a group or a
+// pronoun either, the reply tells them ("send it to the team")
+const lead = (words: boolean) => String.raw`(?:(?:ok|okay|yes|so|${words ? '' : 'please|'}just|also|now|then)\s+)*`,
+  who = (words: boolean) =>
+    String.raw`(?!(?:${words ? 'the|my|our|you|him|her|them|' : ''}me|us|by|when|once|after|before|until|today|tomorrow|tonight|later|soon|next|on|at|this|\w+day)\b)[^\s,.;:!?]+`,
+  sendTail = (words: boolean) =>
+    String.raw`(?:\s+(?:it|this|that|them|now|right|away|too|out|all|the|an?|please|reply|mail|email|invites?|updates?|cancellations?|answer))*(?:\s+to\s+${who(words)}(?:\s+${who(false)})*)?`,
   order = (words: boolean) =>
-    new RegExp(String.raw`(?:^${words ? '' : String.raw`|\b(?:and|then)\s+|&\s*`})${LEAD}send(?:ing)?${TAIL}$`, 'i'),
+    new RegExp(
+      String.raw`(?:^${words ? '' : String.raw`|\b(?:and|then)\s+|&\s*`})${lead(words)}send(?:ing)?${sendTail(words)}$`,
+      'i',
+    ),
   ORDER = order(false),
   ORDER_WORDS = order(true),
   // a word that says no anywhere in the part: "send it, no rush" sends, "send it no rush" does not

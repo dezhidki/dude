@@ -248,7 +248,7 @@ export const CALENDAR = table([
         showAs = showAsOf(v) ?? 'busy';
       titleOf(v);
       if (when === null) {
-        throw new Error('form no say this repeat. say send, or type it in form.');
+        throw new Error('form no say this repeat. say "ok, send it", or type it in form.');
       }
       noUnsaved();
       eventDialog();
@@ -399,7 +399,7 @@ export const CALENDAR = table([
         // every … says the rule or not before any form opens; the date is as long as its series
         was = v.repeat && spanOf(v, { start: x.start, end: x.end, allDay: !!x.allDay });
       if (was && everyText({ ...was, repeat: repeatOf(v.repeat as ValueOf<typeof REPEAT>, was) }) === null) {
-        throw new Error('form no say this repeat. say send, or type it in form.');
+        throw new Error('form no say this repeat. say "ok, send it", or type it in form.');
       }
       titleOf(v);
       noUnsaved();
@@ -415,6 +415,10 @@ export const CALENDAR = table([
         const span = v.repeat && spanOf(v, { start: f.start as number, end: f.end as number, allDay: !!f.allDay }),
           repeat = span && ruleOf(v, span),
           text = span && repeat ? everyText({ ...span, repeat }) : undefined;
+        // an exception's own length can differ from the series': the form could not show the new rule
+        if (span && repeat && text === null) {
+          throw new Error('form no say this repeat. say "ok, send it", or type it in form.');
+        }
         fillForm(v, showAs, span && text ? { ...span, text } : undefined);
       });
       focusTitle();

@@ -318,6 +318,8 @@ test('saysSend: send said as an order, not a no, not the mail’s words nor a qu
     'check it before I send',
     'send it no rush',
     'ask her to send the slides to me',
+    "tell bob I'll review and send it to him tomorrow",
+    'write ann that I’ll fix it and send it to her friday',
   ];
   for (const x of no) {
     assert.strictEqual(saysSend(x), false, x);
@@ -337,6 +339,16 @@ test('saysSend, the mail’s own words (Draft Reply): send counts only on its ow
   ]) {
     assert.strictEqual(saysSend(x, true), false, x);
     assert.strictEqual(saysSend(x), true, `${x}: an order outside the mail's words`);
+  }
+});
+
+test('saysSend, the mail’s own words: a request to the other person is not a send', () => {
+  for (const x of [
+    'Please send it to me by friday.',
+    'Thanks. Send them to me when ready.',
+    'Yes, works for me. Send it to the team.',
+  ]) {
+    assert.strictEqual(saysSend(x, true), false, x);
   }
 });
 

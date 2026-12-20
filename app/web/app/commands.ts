@@ -240,7 +240,7 @@ export function mailRefusal(send: boolean, id: string, v: Values, before: Before
   return before.some((s, i) => prepared(send, s.command, s.inputs, before.slice(0, i)))
     ? {
         model: `${id} only opens its form with no send said, and an earlier step opens one. one form a plan.`,
-        user: 'one event form at a time. say send, or ask again.',
+        user: 'one event form at a time. say "ok, send it", or ask again.',
       }
     : null;
 }
