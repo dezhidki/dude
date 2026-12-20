@@ -376,6 +376,19 @@ export function syncList(): { notes: Map<string, { mtime: number; size: number }
   return { notes: out, dirs: w.dirs };
 }
 
+/** a server's name a note may have here (inside()'s rules); false: refused, sync skips it */
+export function noteOk(rel: string): boolean {
+  try {
+    inside(rel, 'note');
+    return true;
+  } catch (e) {
+    if ((e as Error).message === 'BAD_PATH') {
+      return false;
+    }
+    throw e;
+  }
+}
+
 /** a note's bytes for an upload; undefined: no file. One over 5 MB is TOO_BIG */
 export function bytesOf(rel: string): Buffer | undefined {
   const f = bytes(inside(rel, 'note'));

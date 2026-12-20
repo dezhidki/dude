@@ -143,7 +143,7 @@ function rel(cfg: DavCfg, href: string): string | null {
   if (!p.startsWith(root)) {
     return null;
   }
-  const rest = p.slice(root.length).replace(/\/$/, '').normalize('NFC');
+  const rest = p.slice(root.length).replace(/\/$/, ''); // as the server has it: a GET needs its own bytes
   return rest === '' || !rest.split('/').some((s) => s === '' || s === '.' || s === '..') ? rest : null;
 }
 
@@ -171,8 +171,8 @@ export async function list(cfg: DavCfg, dir: string, depth: 0 | 1): Promise<Entr
     }
     const isDir = /<(?:[\w-]+:)?collection\b/.test(body);
     const mtime = Date.parse(tag(body, 'getlastmodified') ?? '');
-    const sizeText = tag(body, 'getcontentlength');
-    const size = sizeText ? Number(sizeText) : Number.NaN; // Number('') is 0: an empty length is no length
+    const sizeText = tag(body, 'getcontentlength')?.trim();
+    const size = sizeText ? Number(sizeText) : Number.NaN; // Number('') is 0: an empty or blank length is no length
     // a note with no readable time or size would look changed or gone: refuse the whole listing instead
     if (!isDir && (Number.isNaN(mtime) || !Number.isInteger(size) || size < 0)) {
       throw fail('BAD_ANSWER');

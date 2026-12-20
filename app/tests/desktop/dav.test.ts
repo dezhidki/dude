@@ -40,7 +40,7 @@ for (const prefix of ['D:', 'd:', '']) {
 const fake = await fakeDav();
 const cfg = { url: fake.url, user: 'me', pass: 'pw' };
 
-// hrefs that leave the folder are dropped; an NFD name comes back NFC
+// hrefs that leave the folder are dropped; an NFD name comes back as the server sent it (the pass keys by NFC)
 {
   fake.files.set('a.md', file('a'));
   const port = new URL(fake.url).port;
@@ -53,12 +53,12 @@ const cfg = { url: fake.url, user: 'me', pass: 'pw' };
     '/other/x.md',
     'http://elsewhere/notes/x.md',
     `http://127.0.0.1:${port}/notes/abs.md`,
-    `/notes/${encodeURIComponent('é.md')}`,
+    `/notes/${encodeURIComponent('e\u0301.md')}`,
     '/notes/deep/x.md',
     '/notes/.hidden.md',
   ];
   const got = (await list(cfg, '', 1)).map((e) => e.path).sort();
-  assert.deepStrictEqual(got, ['a.md', 'abs.md', 'é.md']);
+  assert.deepStrictEqual(got, ['a.md', 'abs.md', 'e\u0301.md']);
   fake.extraHrefs = [`<${'x'.repeat(9e6)}`];
   await rejects(list(cfg, '', 1), 'TOO_BIG');
   fake.extraHrefs = [];
@@ -130,13 +130,13 @@ fake.extraHrefs = ['http://[', 'http://[/notes/x.md'];
 assert.ok((await list(cfg, '', 1)).every((e) => !e.path.includes('[')));
 fake.extraHrefs = [];
 
-// an empty getcontentlength is BAD_ANSWER, not size 0
-{
+// an empty or blank getcontentlength is BAD_ANSWER, not size 0
+for (const len of ['', ' \n ']) {
   const raw = http.createServer((_q, r) =>
     r
       .writeHead(207)
       .end(
-        '<D:multistatus xmlns:D="DAV:"><D:response><D:href>/notes/e.md</D:href><D:propstat><D:prop><D:resourcetype/><D:getcontentlength></D:getcontentlength><D:getlastmodified>Sun, 20 Dec 2026 10:00:00 GMT</D:getlastmodified></D:prop></D:propstat></D:response></D:multistatus>',
+        `<D:multistatus xmlns:D="DAV:"><D:response><D:href>/notes/e.md</D:href><D:propstat><D:prop><D:resourcetype/><D:getcontentlength>${len}</D:getcontentlength><D:getlastmodified>Sun, 20 Dec 2026 10:00:00 GMT</D:getlastmodified></D:prop></D:propstat></D:response></D:multistatus>`,
       ),
   );
   await new Promise<void>((ok) => raw.listen(0, '127.0.0.1', ok));

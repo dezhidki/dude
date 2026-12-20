@@ -22,6 +22,7 @@ assert.equal(decide(S, L, undefined), 'trashLocal');
 assert.equal(decide(S, L2, undefined), 'upload');
 assert.equal(decide(S, undefined, undefined), 'forget');
 assert.equal(decide(S, { mtime: 1000, size: 6 }, R), 'upload'); // size alone counts
+assert.equal(decide(S, L, { mtime: 2000, size: 6 }), 'download');
 
 assert.deepEqual(pairMoves('local', [{ path: 'a/x.md', hash: 'h' }], [{ path: 'b/x.md', hash: 'h' }]), [
   { side: 'local', from: 'a/x.md', to: 'b/x.md' },
