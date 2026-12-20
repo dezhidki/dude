@@ -4,12 +4,23 @@
 // through runCommand; one that fails stops the rest. The view stays: each step's toast says where its result went.
 
 import { For } from 'solid-js';
-import { exchange, type Offer, type Plan, type Run, risky, sentLine, stepText, systemPrompt } from '../aiplan.ts';
+import {
+  exchange,
+  mailLine,
+  type Offer,
+  type Plan,
+  type Run,
+  risky,
+  saysSend,
+  sentLine,
+  stepText,
+  systemPrompt,
+} from '../aiplan.ts';
 import { errText } from '../errors.ts';
 import { ask } from './ai.tsx';
 import { buildContext, type Ctx } from './aicontext.ts';
 import { heldReply } from './commands/compose.ts';
-import { COMMANDS, offers, runCommand } from './commands.ts';
+import { COMMANDS, mailRefusal, mailsOf, offers, runCommand } from './commands.ts';
 import { type AiOverlay, change, chord, DESKTOP, MOD, on, S, toast, untoast } from './core.ts';
 import { sigBlock } from './settings.tsx';
 
@@ -17,8 +28,12 @@ import { sigBlock } from './settings.tsx';
 let run: Run | null = null,
   ctx: Ctx | null = null,
   plan: Plan | null = null,
+  /** who each step of the plan mails, as it showed (null: no one); a step that would mail anyone else stops */
+  shown: (string[] | null)[] = [],
   prompt = '',
   also: string[] = [],
+  /** the typed line said send: steps that mail people are offered and run (saysSend) */
+  send = false,
   /** a new run, a revision or a close: an answer asked before it is dropped */
   token = 0;
 
@@ -50,20 +65,20 @@ export function startAi(c: { title: string; prompt: string; ask?: string; also?:
   }
 }
 
-/** the commands that send the draft: a plan gets them only when what the user typed says send */
-const SENDS = ['send', 'send-later', 'send-and-mark-done'];
-
-/** line: what the user typed. The prompt alone does not stop a model, so a send not asked for is not offered */
+/** line: what the user typed. The prompt alone does not stop a model, so with no send said a command that always
+ * mails is not offered, a step that would mail is refused, or prepared for the user (create-event's form) */
 function begin(line: string) {
+  send = saysSend(line);
   const c = ctx as Ctx,
-    offs = offers(c.given, also).filter((o) => !SENDS.includes(o.id) || /\bsend\b/i.test(line));
+    offs = offers(c.given, also, send);
   run = {
-    system: systemPrompt(offs, c.text),
+    system: systemPrompt(offs, c.text, send),
     turns: [{ role: 'user', text: prompt + line }],
     offers: offs,
     given: c.given,
     reads: 0,
     read: new Set(),
+    refused: (s) => mailRefusal(send, s.command, s.inputs),
   };
   void think();
 }
@@ -104,11 +119,25 @@ async function think() {
     plan = out.plan;
     const marks = risky(plan.steps, (id) => COMMANDS.find((x) => x.id === id)?.marked);
     o.answer = plan.answer;
-    o.steps = plan.steps.map((s, i) => ({
-      text: stepText(s, r.offers.find((x) => x.id === s.command) as Offer, r.given, landsOn(s.command, i === 0)), // checked: offered
-      marked: !!marks[i],
-    }));
-    o.risky = marks.some(Boolean);
+    const steps = plan.steps,
+      mails = steps.map((s, i) => mailsOf(s.command, s.inputs, steps.slice(0, i)));
+    shown = mails.map((m) => m?.to ?? null);
+    o.steps = steps.map((s, i) => {
+      // who it mails, by name; with no send said only a prepared step mails anyone (the rest are refused)
+      const m = mails[i],
+        told = m && (send ? mailLine(m.what, m.to) : `opens form filled. no ${m.what} till you save.`);
+      return {
+        text: stepText(
+          s,
+          r.offers.find((x) => x.id === s.command) as Offer,
+          r.given,
+          landsOn(s.command, i === 0),
+          told,
+        ), // checked: offered
+        marked: !!marks[i] || (send && !!m),
+      };
+    });
+    o.risky = o.steps.some((s) => s.marked);
     o.phase = 'plan';
   });
 }
@@ -134,11 +163,13 @@ export function closeAi() {
 }
 
 async function accept() {
-  const steps = plan?.steps ?? [];
+  const steps = plan?.steps ?? [],
+    to = shown,
+    said = send; // a run started while these go has its own
   closeAi();
   for (const [i, s] of steps.entries()) {
     try {
-      await runCommand(s.command, s.inputs);
+      await runCommand(s.command, s.inputs, said, to[i] ?? []);
     } catch (e) {
       if ((e as { told?: boolean }).told) {
         untoast((e as Error).message); // its own toast: said once, in this one

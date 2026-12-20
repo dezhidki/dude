@@ -8,7 +8,7 @@ import { buildContext } from './aicontext.ts';
 import { AI } from './commands/ai.ts';
 import { APP } from './commands/app.ts';
 import { CALENDAR } from './commands/calendar.ts';
-import type { Command, Row } from './commands/command.ts';
+import type { Before, Command, Row } from './commands/command.ts';
 import { COMPOSE } from './commands/compose.ts';
 import { MAIL } from './commands/mail.ts';
 import { NOTES } from './commands/notes.ts';
@@ -208,9 +208,24 @@ export const SHEET = (
   }
 }
 
+/** who a step of command id mails once the steps before it ran, or null when it mails no one */
+export function mailsOf(id: string, v: Values, before: Before = []): { what: string; to: string[] } | null {
+  const m = COMMANDS.find((x) => x.id === id)?.mails,
+    to = m?.to(v, before) ?? [];
+  return m && (m.always || to.length) ? { what: m.what, to } : null;
+}
+
+/** why a plan step can't be in the plan ('' it can): with no send said, one that mails and has no prepare */
+export const mailRefusal = (send: boolean, id: string, v: Values) => {
+  const m = !send && !COMMANDS.find((x) => x.id === id)?.prepare && mailsOf(id, v);
+  return m ? `${id} sends ${m.what}, and the line did not say send. leave it out.` : '';
+};
+
 /** run a command by its id with these inputs, as a plan step does: bad inputs throw before it runs, and a command
- * with no inputs never runs (its run() would act on the selection) */
-export function runCommand(id: string, v: Values = {}): unknown {
+ * with no inputs never runs (its run() would act on the selection). send: the typed line said send; with no send, a
+ * step that would mail people is prepared for the user instead, or refused. shown: who the plan said it mails; one
+ * it would mail besides them stops it */
+export function runCommand(id: string, v: Values = {}, send = true, shown?: string[]): unknown {
   const c = COMMANDS.find((x) => x.id === id);
   if (!c) {
     throw new Error(`no command “${id}”.`);
@@ -222,7 +237,16 @@ export function runCommand(id: string, v: Values = {}): unknown {
   if (err) {
     throw new Error(err);
   }
-  return change(() => c.apply?.(v));
+  const no = mailRefusal(send, id, v),
+    seen = new Set(shown?.map((a) => a.toLowerCase())),
+    unseen = (shown && send && mailsOf(id, v)?.to.filter((a) => !seen.has(a.toLowerCase()))) || [];
+  if (no) {
+    throw new Error(no);
+  }
+  if (unseen.length) {
+    throw new Error(`would mail ${unseen.join(', ')}, not in plan. stopped.`);
+  }
+  return change(() => (!send && c.prepare && mailsOf(id, v) ? c.prepare(v) : c.apply?.(v)));
 }
 
 /** the kind of thing a command acts on: its target's, or its mail's */
@@ -231,11 +255,13 @@ const refKind = (c: (typeof COMMANDS)[number]) =>
 
 /** the commands offered: those that run here, make something new, act on a kind of thing given out, or that the ai:
  * command adds (also) */
-export function offers(given: GivenIds, also: readonly string[] = []): Offer[] {
+export function offers(given: GivenIds, also: readonly string[] = [], send = true): Offer[] {
   const kinds = new Set([...given.values()].map((g) => g.kind));
   return COMMANDS.flatMap((c) => {
     const k = refKind(c);
-    return c.inputs && (!c.when || c.when() || c.creates || (k && kinds.has(k)) || also.includes(c.id))
+    return c.inputs &&
+      (send || !c.mails?.always) &&
+      (!c.when || c.when() || c.creates || (k && kinds.has(k)) || also.includes(c.id))
       ? [{ id: c.id, t: c.t, inputs: c.inputs }]
       : [];
   });

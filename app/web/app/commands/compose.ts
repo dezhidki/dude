@@ -1,8 +1,8 @@
 // ---------- compose commands ----------
 // Replying, forwarding and writing mail, and what a plan step's reply and the mail's fields resolve to.
 
-import { bool, ref, schema, str, strs, time } from '../../inputs.ts';
-import { addrList, splitList } from '../../reply.ts';
+import { bool, ref, schema, str, strs, time, type Values } from '../../inputs.ts';
+import { addrList, replyRecipients, splitList, toPerson } from '../../reply.ts';
 import { targets } from '../actions.ts';
 import {
   attachFiles,
@@ -10,6 +10,7 @@ import {
   composeNew,
   discardComposer,
   focusComposer,
+  meAddr,
   newMail,
   openWhen,
   rtaRefusal,
@@ -25,7 +26,7 @@ import { sendComposer, sendLater, sendRefusal } from '../send.ts';
 import { SET, setSetting, sigBlock } from '../settings.tsx';
 import { snippetPick } from '../snippets.ts';
 import { focusedMsg, lastRealIndex } from '../thread.ts';
-import { table, takes } from './command.ts';
+import { type Before, table, takes } from './command.ts';
 import { addrs, future, msgIndex, needOpen, OPEN, refuse } from './direct.ts';
 import { anyThread } from './mail.ts';
 
@@ -96,6 +97,53 @@ function replyWith(mode: 'reply' | 'replyall' | 'forward', v: { target?: string;
     setField('text', c.text === sigBlock() ? text + c.text : `${text}\n\n${c.text}`);
   }
 }
+
+/** a box's addresses (a name can say anything) */
+const people = (box: string | undefined) => splitList(box).map((x) => toPerson(x).address);
+
+/** who the draft goes to once the plan's steps before a send ran: the open draft as reply, forward, compose and the
+ * change steps leave it. A guess: Send checks it again when it runs (runCommand), so a wrong one stops, never sends */
+function draftPeople(before: Before): string[] {
+  let to = S.composer ? people(S.composer.to) : [],
+    cc = S.composer ? people(S.composer.cc) : [],
+    bcc = S.composer ? people(S.composer.bcc) : [];
+  for (const { command: id, inputs: v } of before) {
+    const list = (k: string) => people(addrs(v[k] as string[] | undefined));
+    if (id === 'reply' || id === 'reply-all') {
+      // the reply held here takes the words (replyWith); else a new one to the mail's people
+      if (heldReply()?.open) {
+        continue;
+      }
+      const row = S.msgs.find((x) => x.draft);
+      if (row?.local) {
+        [to, cc, bcc] = [people(row.local.to), people(row.local.cc), people(row.local.bcc)];
+        continue;
+      }
+      // the mail startCompose answers: the one named, else the one in focus, else the last
+      const f = S.msgs.find((x) => x.id === v.target) ?? S.msgs[S.focus],
+        msg = (f && !f.draft && f) || S.msgs[lastRealIndex(S.msgs)],
+        r = row
+          ? { to: row.to, cc: row.cc ?? [] }
+          : msg && replyRecipients(msg, id === 'reply' ? 'reply' : 'replyall', meAddr());
+      [to, cc, bcc] = [r?.to.map((x) => x.address) ?? [], r?.cc.map((x) => x.address) ?? [], []];
+    } else if (id === 'forward' || id === 'compose') {
+      [to, cc, bcc] = [list('to'), list('cc'), list('bcc')];
+    } else if (id === 'change-to' || id === 'change-cc' || id === 'change-bcc') {
+      const k = id.slice(7);
+      [to, cc, bcc] = [k === 'to' ? list(k) : to, k === 'cc' ? list(k) : cc, k === 'bcc' ? list(k) : bcc];
+    } else if (id === 'instant-intro') {
+      return ["the draft's people"]; // its own reshuffle: Send then stops, as no address was shown
+    }
+  }
+  return [...new Set([...to, ...cc, ...bcc])];
+}
+
+/** Send's mail: the draft's To, Cc and Bcc */
+const DRAFT_MAIL = {
+  what: 'mail',
+  always: true,
+  to: (_v: Values, before: Before = []) => draftPeople(before),
+} as const;
 
 const REPLY = schema({
   text: str('what to write above the quote'),
@@ -201,7 +249,7 @@ export const COMPOSE = table([
   },
   takes({
     id: 'send-later',
-    marked: true,
+    mails: DRAFT_MAIL,
     t: 'Send Later',
     k: [MOD, 'Shift', 'L'],
     a: ['schedule send'],
@@ -216,7 +264,7 @@ export const COMPOSE = table([
   // its key is a hint: Mod+Enter is the composer's own (events.ts)
   takes({
     id: 'send',
-    marked: true,
+    mails: DRAFT_MAIL,
     t: 'Send',
     k: [MOD, 'Enter'],
     a: ['send now'],
@@ -287,7 +335,7 @@ export const COMPOSE = table([
   }),
   takes({
     id: 'send-and-mark-done',
-    marked: true,
+    mails: DRAFT_MAIL,
     t: 'Send & Mark Done',
     a: ['send and archive'],
     when: () => !!S.composer && S.screen === 'thread',

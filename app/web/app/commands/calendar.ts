@@ -16,7 +16,7 @@ import {
   time,
   type ValueOf,
 } from '../../inputs.ts';
-import { occurrences } from '../../repeat.ts';
+import { everyText, occurrences, whenText } from '../../repeat.ts';
 import { dayKey } from '../../when.ts';
 import {
   answerEvent,
@@ -44,7 +44,7 @@ import {
   theirs,
   weekMove,
 } from '../calendar.ts';
-import { B, calOpt, change, LS, MOD, S, toast } from '../core.ts';
+import { B, calOpt, change, type EventForm, LS, MOD, S, toast } from '../core.ts';
 import { answerInvite, invIdx, inviteRefusal, invOf } from '../invites.ts';
 import { openCmd } from '../layer.tsx';
 import { SET, setSetting } from '../settings.tsx';
@@ -60,11 +60,19 @@ const ANSWERS: [Answer, string, string[]][] = [
   ['no', 'No', ['decline', 'not going']],
 ];
 
-/** an event step that sends invites or cancellations: the event has guests, or guests are given */
-function guestsMarked(v: { target?: string; guests?: string[] }): boolean {
-  const x = v.target === undefined ? null : findEvent(v.target);
-  return !!(x?.isMeeting || x?.guests?.length || v.guests?.length);
+/** who a change or a delete of an event in the linked calendar mails: its guests and the guests given (one kept here
+ * mails no one). A meeting whose guests aren't loaded: "its guests" */
+function guestsTold(v: { target: string; guests?: string[] }): string[] {
+  const x = findEvent(v.target);
+  if (!x?.server) {
+    return [];
+  }
+  const had = x.guests?.length ? x.guests : x.isMeeting ? ['its guests'] : [];
+  return [...new Set([...had, ...guestsOf(addrs(v.guests))])];
 }
+
+/** an RSVP mails its answer to the organizer */
+const ANSWER = { what: 'answer', always: true } as const;
 
 /** a plan step's show as, if given: one this account offers */
 function showAsOf(v: { showAs?: ShowAs }): ShowAs | undefined {
@@ -130,12 +138,32 @@ export const CALENDAR = table([
   takes({
     id: 'create-event',
     creates: true,
-    marked: guestsMarked,
+    mails: { what: 'invites', to: (v) => guestsOf(addrs(v.guests)) },
     t: 'Create Event',
     k: ['B'],
     a: ['calendar', 'meeting', 'invite', 'schedule'],
     inputs: schema({ ...EV, repeat: REPEAT }, ['title', 'start']),
     run: () => eventDialog(),
+    // with guests and no send said: the form, filled, as a draft is; saving it sends the invites
+    prepare: (v) => {
+      const s = spanOf(v),
+        repeat = ruleOf(v, s),
+        when = repeat ? everyText({ ...s, repeat }) : whenText(s);
+      if (when === null) {
+        throw new Error('form no say this repeat. say send, or type it in form.');
+      }
+      eventDialog();
+      Object.assign(S.eventForm as EventForm, {
+        ...s,
+        title: v.title,
+        when,
+        where: v.where ?? '',
+        notes: v.notes ?? '',
+        guests: guestsOf(addrs(v.guests)).join(', '),
+        showAs: showAsOf(v) ?? 'busy',
+      });
+      toast('event ready. check it. save sends invites.');
+    },
     apply: (v) => {
       const s = spanOf(v),
         repeat = ruleOf(v, s);
@@ -242,6 +270,7 @@ export const CALENDAR = table([
   takes({
     id: 'delete-event',
     marked: true,
+    mails: { what: 'cancellations', to: guestsTold },
     t: 'Delete Event',
     a: ['remove event', 'cancel event'],
     when: () => !!S.eventForm?.id && S.eventForm.kind !== 'theirs',
@@ -251,7 +280,7 @@ export const CALENDAR = table([
   }),
   takes({
     id: 'edit-series',
-    marked: guestsMarked,
+    mails: { what: 'updates', to: guestsTold },
     t: 'Edit Series',
     a: ['change series', 'repeat', 'recurring'],
     when: () => !!S.eventForm?.series && S.eventForm.kind !== 'series' && S.eventForm.kind !== 'theirs',
@@ -295,6 +324,7 @@ export const CALENDAR = table([
   takes({
     id: 'delete-series',
     marked: true,
+    mails: { what: 'cancellations', to: guestsTold },
     t: 'Delete Series',
     a: ['remove series', 'cancel series', 'recurring'],
     when: () => !!S.eventForm?.series && S.eventForm.kind !== 'theirs',
@@ -305,7 +335,7 @@ export const CALENDAR = table([
   // its key is a hint: Enter is the board's own (todo.ts)
   takes({
     id: 'edit-event',
-    marked: guestsMarked,
+    mails: { what: 'updates', to: guestsTold },
     t: 'Edit Event',
     k: ['Enter'],
     a: ['open event', 'change event'],
@@ -347,7 +377,10 @@ export const CALENDAR = table([
   ...ANSWERS.map(([x, w, al]) =>
     takes({
       id: `rsvp-${x}`,
-      marked: true as const,
+      mails: {
+        ...ANSWER,
+        to: (v) => [S.msgs.find((m) => m.id === v.target)?.invite?.organizer?.email || 'the organizer'],
+      },
       get t() {
         return `RSVP: ${w}${SET().rsvpAndDone ? ' and Mark Done' : ''}`;
       },
@@ -381,7 +414,7 @@ export const CALENDAR = table([
   ...ANSWERS.map(([x, w, al]) =>
     takes({
       id: `rsvp-event-${x}`,
-      marked: true as const,
+      mails: { ...ANSWER, to: (v) => [findEvent(v.target)?.organizer || 'the organizer'] },
       t: `RSVP Event: ${w}`,
       k: [w.charAt(0)],
       a: ['invite', ...al],
