@@ -3078,7 +3078,13 @@ const STEPS: [string, string, string?, number?][] = [
     'cmd board close',
     `if (__val('[data-todo="title"]') !== 'Lunch with Jun.') throw new Error('title: ' + __val('[data-todo="title"]')); __click('[data-a="close-todo"]')`,
   ],
-  // a series from create-event's repeat; changed and deleted by one date's id
+  // a series from create-event's repeat; changed and deleted by one date's id. The board goes to tomorrow's week
+  // first: the series below start tomorrow, a plan step's event moves no view (TQ1), and on a Sunday tomorrow is next week
+  ['cmd series day', `__press('jump-to-date')`, '.cmd input', 300],
+  [
+    'cmd series day pick',
+    `__type('.cmd input', 'tomorrow'); __key('Enter'); return __until(() => __S.calDay === new Date(__day(1) + 'T00:00').getTime() && !!__S.cal.days.get(__day(1))?.list, 3000)`,
+  ],
   [
     'cmd series',
     `return __run('create-event', { title: 'Cmd series', start: __day(1) + 'T08:00', end: __day(1) + 'T08:30', repeat: { every: 'day', count: 3 } })`,
@@ -3137,7 +3143,7 @@ const STEPS: [string, string, string?, number?][] = [
   // item 1: a calendar write the server refuses fails the step, in its toast's words
   [
     'cmd cal fails',
-    `const D = __demo, no = (m) => async () => { throw new Error(m); }; window.__was = { u: D.calUpdate, us: D.calUpdateSeries, d: D.calDelete, r: D.rsvp, c: D.calCreate }; Object.assign(D, { calUpdate: no('boom'), calDelete: no('boom'), calCreate: no('boom'), rsvp: no('boom'), calUpdateSeries: no('boom') }); const q = __evId('Cmd quiet'); if (!q) throw new Error('no event shown'); return __fails('edit-event', { target: q, title: 'x' }, 'change fail: boom').then(() => __until(() => __evId('Cmd quiet'), 3000)).then((id) => __fails('delete-event', { target: id }, 'delete fail: boom')).then(() => __fails('create-event', { title: 'x', start: __day(1) + 'T12:00', end: __day(1) + 'T13:00', repeat: { every: 'day', count: 2 } }, 'series fail: boom')).then(() => __fails('rsvp-event-yes', { target: 'cm' }, 'rsvp fail: boom')).finally(() => Object.assign(D, { calUpdate: __was.u, calUpdateSeries: __was.us, calDelete: __was.d, rsvp: __was.r, calCreate: __was.c }))`,
+    `const D = __demo, no = (m) => async () => { throw new Error(m); }; window.__was = { u: D.calUpdate, us: D.calUpdateSeries, d: D.calDelete, r: D.rsvp, c: D.calCreate }; const q = __evId('Cmd quiet'); if (!q) throw new Error('no event shown'); Object.assign(D, { calUpdate: no('boom'), calDelete: no('boom'), calCreate: no('boom'), rsvp: no('boom'), calUpdateSeries: no('boom') }); return __fails('edit-event', { target: q, title: 'x' }, 'change fail: boom').then(() => __until(() => __evId('Cmd quiet'), 3000)).then((id) => __fails('delete-event', { target: id }, 'delete fail: boom')).then(() => __fails('create-event', { title: 'x', start: __day(1) + 'T12:00', end: __day(1) + 'T13:00', repeat: { every: 'day', count: 2 } }, 'series fail: boom')).then(() => __fails('rsvp-event-yes', { target: 'cm' }, 'rsvp fail: boom')).finally(() => Object.assign(D, { calUpdate: __was.u, calUpdateSeries: __was.us, calDelete: __was.d, rsvp: __was.r, calCreate: __was.c }))`,
     undefined,
     400,
   ],
@@ -6608,6 +6614,15 @@ async function run() {
       }),
   );
   w.webContents.on('render-process-gone', (_, d) => problems.push(`${step}: page gone (${d.reason})`));
+  // SMOKE_DAYS=n: the page's clock runs n days on (or back), to try another weekday; the app's calendar is week-shaped
+  if (process.env.SMOKE_DAYS) {
+    await w.loadURL('about:blank'); // the debugger needs a page, and its script runs only with Page on
+    w.webContents.debugger.attach();
+    await w.webContents.debugger.sendCommand('Page.enable');
+    await w.webContents.debugger.sendCommand('Page.addScriptToEvaluateOnNewDocument', {
+      source: `{ const D = Date, o = ${Number(process.env.SMOKE_DAYS) * 864e5}; globalThis.Date = class extends D { constructor(...a) { super(...(a.length ? a : [D.now() + o])); } static now() { return D.now() + o; } }; }`,
+    });
+  }
   await w.loadFile(path.join(dist, 'index.html'));
   await w.webContents.executeJavaScript(`${HELPERS}; 0`); // 0: a value that can come back
   const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
