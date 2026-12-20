@@ -197,3 +197,122 @@ export async function exchange(
     run.turns.push({ role: 'user', text: `${error} try again.` });
   }
 }
+
+// ---------- the plan's words ----------
+
+/** a step is risky when its command is marked for these inputs */
+export function risky(
+  steps: Step[],
+  marked: (command: string) => true | ((v: Values) => boolean) | undefined,
+): boolean[] {
+  return steps.map((s) => {
+    const m = marked(s.command);
+    return m === true || (!!m && m(s.inputs));
+  });
+}
+
+const cut = (s: string, n = 80) => (s.length > n ? `${s.slice(0, n)}…` : s);
+
+/** a series' rule in words: every 2 week tue, until 2027-02-02, 5 times */
+function repeatText(r: Values): string {
+  const { every, interval, days, until, count } = r as {
+    every: string;
+    interval?: number;
+    days?: string[];
+    until?: string;
+    count?: number;
+  };
+  return [
+    `every ${interval && interval !== 1 ? `${interval} ` : ''}${every}${days?.length ? ` ${days.join(', ')}` : ''}`,
+    until && `until ${until}`,
+    count !== undefined && `${count} times`,
+  ]
+    .filter(Boolean)
+    .join(', ');
+}
+
+/** a step in plain words: the command's title lower-cased, then its inputs; a ref shows its given label. before: the
+ * text a change-text step replaces, so it shows what changed */
+export function stepText(step: Step, offer: Offer, given: GivenIds, before?: string): string {
+  const parts = [offer.t.toLowerCase()];
+  for (const [k, p] of Object.entries(offer.inputs.properties)) {
+    const v = step.raw[k];
+    if (v === undefined) {
+      continue;
+    }
+    if (k === 'text' && before !== undefined && step.command === 'change-text') {
+      parts.push(wordDiff(before, String(v)));
+    } else if (p.type === 'string' && p.ref) {
+      parts.push(given.get(String(v))?.label ?? String(v));
+    } else if (k === 'text') {
+      parts.push(`"${cut(String(v))}"`);
+    } else if (p.type === 'boolean') {
+      parts.push(v ? k : `not ${k}`);
+    } else if (k === 'repeat') {
+      parts.push(repeatText(v as Values));
+    } else {
+      parts.push(
+        `${k}: ${cut(Array.isArray(v) ? v.join(', ') : typeof v === 'object' ? JSON.stringify(v) : String(v))}`,
+      );
+    }
+  }
+  return parts.join(' · ') + (step.note ? ` — ${step.note}` : '');
+}
+
+/** what changed between two texts, word by word: up to 5 changes as `teh → the`, then `+N more` */
+export function wordDiff(a: string, b: string): string {
+  const x = a.split(/\s+/).filter(Boolean),
+    y = b.split(/\s+/).filter(Boolean);
+  // ponytail: O(n·m) word LCS; a mail of 3000 words is 9M cells, fine here. Myers if longer texts come.
+  const w = y.length + 1,
+    lcs = new Uint32Array((x.length + 1) * w); // lcs[i * w + j]: the longest common run of x from i and y from j
+  const at = (r: number, c: number) => lcs[r * w + c] ?? 0;
+  for (let i = x.length - 1; i >= 0; i--) {
+    for (let j = y.length - 1; j >= 0; j--) {
+      lcs[i * w + j] = x[i] === y[j] ? at(i + 1, j + 1) + 1 : Math.max(at(i + 1, j), at(i, j + 1));
+    }
+  }
+  const changes: string[] = [];
+  let del: string[] = [],
+    ins: string[] = [];
+  const flush = () => {
+    // as many out as in: word for word, so two typos read as two changes
+    if (del.length === ins.length) {
+      changes.push(...del.map((d, k) => `${d} → ${ins[k]}`));
+    } else if (del.length || ins.length) {
+      changes.push(`${del.join(' ')} → ${ins.join(' ')}`.trim());
+    }
+    del = [];
+    ins = [];
+  };
+  let i = 0,
+    j = 0;
+  while (i < x.length || j < y.length) {
+    if (i < x.length && j < y.length && x[i] === y[j]) {
+      flush();
+      i++;
+      j++;
+    } else if (j >= y.length || (i < x.length && at(i + 1, j) >= at(i, j + 1))) {
+      del.push(x[i++] as string);
+    } else {
+      ins.push(y[j++] as string);
+    }
+  }
+  flush();
+  if (!changes.length) {
+    return 'no change.';
+  }
+  return changes.slice(0, 5).join(', ') + (changes.length > 5 ? `, +${changes.length - 5} more` : '');
+}
+
+const SENT_KINDS: IdKind[] = ['mail', 'message', 'attachment', 'event', 'todo'];
+
+/** what left the computer: the view's own words, then what was read, by kind */
+export function sentLine(view: string, read: Set<string>, given: GivenIds): string {
+  const kinds = [...read].map((id) => given.get(id)?.kind);
+  const counts = SENT_KINDS.flatMap((k) => {
+    const n = kinds.filter((x) => x === k).length;
+    return n ? [`${n} ${k}${n > 1 ? 's' : ''}`] : [];
+  });
+  return `sent: ${[view, ...counts].join(', ')}`;
+}

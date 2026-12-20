@@ -2,9 +2,21 @@
 
 import assert from 'node:assert';
 import { test } from 'node:test';
-import { checkReply, exchange, type GivenIds, type Offer, type Run, systemPrompt } from '../../web/aiplan.ts';
+import {
+  checkReply,
+  exchange,
+  type GivenIds,
+  type Offer,
+  type Run,
+  risky,
+  type Step,
+  sentLine,
+  stepText,
+  systemPrompt,
+  wordDiff,
+} from '../../web/aiplan.ts';
 import type { AiTurn } from '../../web/api.ts';
-import { ref, schema, str, time } from '../../web/inputs.ts';
+import { bool, REPEAT, ref, schema, str, strs, time } from '../../web/inputs.ts';
 
 const offers: Offer[] = [
   {
@@ -114,5 +126,74 @@ test('ask rejects: exchange rejects', async () => {
   await assert.rejects(
     exchange(run, ask, async () => ''),
     /ai stopped\./,
+  );
+});
+
+const mk = (command: string, raw: Record<string, unknown>, note = ''): Step => ({ command, raw, inputs: raw, note });
+
+test('risky by function, and marked true whatever the inputs', () => {
+  const steps = [mk('create-event', {}), mk('create-event', { guests: ['a@x.fi'] })];
+  const guests = (v: Record<string, unknown>) => !!(v.guests as string[] | undefined)?.length;
+  assert.deepStrictEqual(
+    risky(steps, () => guests),
+    [false, true],
+  );
+  assert.deepStrictEqual(
+    risky(steps, () => true),
+    [true, true],
+  );
+  assert.deepStrictEqual(
+    risky(steps, () => undefined),
+    [false, false],
+  );
+});
+
+test('stepText: plain words from the inputs', () => {
+  const [reply, , trash] = offers as [Offer, Offer, Offer];
+  assert.strictEqual(stepText(mk('trash', { target: 'c1' }), trash, given), 'trash · Lunch plan');
+  assert.strictEqual(stepText(mk('reply', { text: 'x'.repeat(100) }), reply, given), `reply · "${'x'.repeat(80)}…"`);
+  assert.strictEqual(
+    stepText(mk('reply', { text: 'hi.', target: 'm1' }, 'short'), reply, given),
+    'reply · "hi." · jun, mon 9:00 — short',
+  );
+  const ev: Offer = {
+    id: 'create-event',
+    t: 'Create Event',
+    inputs: schema({ title: str('the name'), guests: strs('who'), online: bool('a meeting link'), repeat: REPEAT }),
+  };
+  const raw = {
+    title: 'Seminar',
+    guests: ['jun', 'priya'],
+    online: false,
+    repeat: { every: 'week', interval: 2, days: ['tue'], count: 5 },
+  };
+  assert.strictEqual(
+    stepText(mk('create-event', raw), ev, given),
+    'create event · title: Seminar · guests: jun, priya · not online · every 2 week tue, 5 times',
+  );
+  const fix: Offer = { id: 'change-text', t: 'Change Text', inputs: schema({ text: str('the text') }) };
+  assert.strictEqual(
+    stepText(mk('change-text', { text: 'i receive the mail' }), fix, given, 'i recieve teh mail'),
+    'change text · recieve → receive, teh → the',
+  );
+});
+
+test('wordDiff: word changes, at most 5', () => {
+  assert.strictEqual(wordDiff('i recieve teh mail', 'i receive the mail'), 'recieve → receive, teh → the');
+  assert.strictEqual(wordDiff('a b c d e f g', 'A B C D E F G'), 'a → A, b → B, c → C, d → D, e → E, +2 more');
+  assert.strictEqual(wordDiff('same  text', 'same text'), 'no change.');
+  assert.strictEqual(wordDiff('a b', 'a x b'), '→ x');
+});
+
+test('sentLine: the view, then what was read', () => {
+  assert.strictEqual(
+    sentLine('this thread', new Set(['m1', 'a1']), given),
+    'sent: this thread, 1 message, 1 attachment',
+  );
+  assert.strictEqual(sentLine('this week', new Set(), given), 'sent: this week');
+  const two: GivenIds = new Map([...given, ['m2', { kind: 'message', id: 'msg-4', label: '' }]]);
+  assert.strictEqual(
+    sentLine('this thread', new Set(['a1', 'm2', 'm1']), two),
+    'sent: this thread, 2 messages, 1 attachment',
   );
 });
