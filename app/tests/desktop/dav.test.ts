@@ -1,0 +1,180 @@
+// Run: node tests/desktop/dav.test.ts
+// The WebDAV client against the fake copyparty (no real server), and the fake's copyparty traps pinned so the sync
+// tests can trust it.
+import assert from 'node:assert';
+import http from 'node:http';
+import type { AddressInfo } from 'node:net';
+import { dropTemp, failWord, get, list, move, plainOk, putTemp } from '../../desktop/dav.ts';
+import { fakeDav } from './fake-dav.ts';
+
+const T = 1797748152123;
+const file = (s: string | Buffer, mtime = T) => ({ data: Buffer.from(s), mtime });
+const rejects = (p: Promise<unknown>, word: string) => assert.rejects(p, { message: word });
+const TEMP = `.dude-${'0123456789abcdef01234567'}.tmp`;
+
+// a listing: dot-names and the folder itself left out, folders marked, times whole seconds, in any XML prefix
+for (const prefix of ['D:', 'd:', '']) {
+  const fake = await fakeDav({ prefix });
+  const cfg = { url: fake.url, user: 'me', pass: 'pw' };
+  fake.files.set('a.md', file('aaa'));
+  fake.files.set('work/b c.md', file('hello'));
+  fake.files.set('.trash/x.md', file('x'));
+  fake.files.set(TEMP, file('t'));
+  assert.deepStrictEqual(
+    (await list(cfg, '', 1)).sort((x, y) => x.path.localeCompare(y.path)).map((e) => [e.path, e.dir]),
+    [
+      ['a.md', false],
+      ['work', true],
+    ],
+  );
+  assert.deepStrictEqual(await list(cfg, 'work', 1), [
+    { path: 'work/b c.md', dir: false, mtime: 1797748152000, size: 5 },
+  ]);
+  assert.deepStrictEqual(
+    (await list(cfg, 'work/b c.md', 0)).map((e) => e.path),
+    ['work/b c.md'],
+  );
+  await fake.close();
+}
+
+const fake = await fakeDav();
+const cfg = { url: fake.url, user: 'me', pass: 'pw' };
+
+// hrefs that leave the folder are dropped; an NFD name comes back NFC
+{
+  fake.files.set('a.md', file('a'));
+  const port = new URL(fake.url).port;
+  fake.extraHrefs = [
+    '/notes/../x.md',
+    '/notes/%2e%2e/x.md',
+    '/notes/./x.md',
+    '/notes//x.md',
+    '../x.md',
+    '/other/x.md',
+    'http://elsewhere/notes/x.md',
+    `http://127.0.0.1:${port}/notes/abs.md`,
+    `/notes/${encodeURIComponent('é.md')}`,
+    '/notes/deep/x.md',
+    '/notes/.hidden.md',
+  ];
+  const got = (await list(cfg, '', 1)).map((e) => e.path).sort();
+  assert.deepStrictEqual(got, ['a.md', 'abs.md', 'é.md']);
+  fake.extraHrefs = [`<${'x'.repeat(9e6)}`];
+  await rejects(list(cfg, '', 1), 'TOO_BIG');
+  fake.extraHrefs = [];
+}
+
+// get: the bytes and X-Lastmod3's ms; past 5 MB refused
+fake.files.set('a.md', file('hello', T));
+assert.deepStrictEqual(await get(cfg, 'a.md'), { data: Buffer.from('hello'), mtime: T });
+fake.files.set('big.md', file(Buffer.alloc(6 << 20, 'a')));
+await rejects(get(cfg, 'big.md'), 'TOO_BIG');
+await rejects(get(cfg, 'gone.md'), 'NOT_FOUND');
+
+// putTemp keeps the time to the ms; a note's own name never goes out, nor a DELETE of one
+fake.log.length = 0;
+await assert.rejects(putTemp(cfg, 'work', 'Plan.md', Buffer.from('x'), T));
+await assert.rejects(dropTemp(cfg, 'Plan.md'));
+await assert.rejects(dropTemp(cfg, `${TEMP}/Plan.md`));
+await assert.rejects(get(cfg, '../x.md'));
+assert.deepStrictEqual(fake.log, []);
+await putTemp(cfg, 'work', TEMP, Buffer.from('new'), T);
+assert.deepStrictEqual(fake.files.get(`work/${TEMP}`), file('new', T));
+await dropTemp(cfg, `work/${TEMP}`);
+assert.strictEqual(fake.files.has(`work/${TEMP}`), false);
+
+// move without overwrite onto a note: EXISTS, both untouched; with overwrite it lands, time kept
+fake.files.set('x.md', file('xx', T));
+fake.files.set('y.md', file('yy', T - 5000));
+await rejects(move(cfg, 'x.md', 'y.md', false), 'EXISTS');
+assert.deepStrictEqual([fake.files.get('x.md'), fake.files.get('y.md')], [file('xx', T), file('yy', T - 5000)]);
+await move(cfg, 'x.md', '.trash/sub/y.md', false);
+assert.deepStrictEqual(fake.files.get('.trash/sub/y.md'), file('xx', T));
+fake.rights = 'rwd';
+await rejects(move(cfg, 'y.md', 'z.md', true), 'FORBIDDEN');
+fake.rights = 'rwmd';
+
+// a wrong password: AUTH after exactly one request (copyparty bans after 9)
+{
+  const before = fake.log.length;
+  await rejects(list({ ...cfg, pass: 'nope' }, '', 1), 'AUTH');
+  assert.strictEqual(fake.authFails, 1);
+  assert.strictEqual(fake.log.length, before + 1);
+}
+
+// a redirect is not followed: the password never reaches the second server
+{
+  const second = await fakeDav();
+  const hop = http.createServer((_q, r) => r.writeHead(302, { location: second.url }).end());
+  await new Promise<void>((ok) => hop.listen(0, '127.0.0.1', ok));
+  const url = `http://127.0.0.1:${(hop.address() as AddressInfo).port}/notes/`;
+  await rejects(list({ ...cfg, url }, '', 1), 'SERVER');
+  assert.deepStrictEqual(second.log, []);
+  hop.close();
+  await second.close();
+}
+
+// a dropped connection is OFFLINE
+fake.cutAfter = 1;
+await rejects(list(cfg, '', 1), 'OFFLINE');
+assert.strictEqual(fake.cutAfter, null);
+
+for (const u of [
+  'https://a.example/',
+  'http://localhost/',
+  'http://127.0.0.1/',
+  'http://10.1.2.3/',
+  'http://192.168.1.5/',
+  'http://172.20.0.1/',
+  'http://100.100.1.1/',
+  'http://nas.local/',
+]) {
+  assert.strictEqual(plainOk(u), true, u);
+}
+for (const u of ['http://172.32.0.1/', 'http://100.128.0.1/', 'http://a.example/', 'ftp://x/', 'nonsense']) {
+  assert.strictEqual(plainOk(u), false, u);
+}
+assert.strictEqual(failWord({ cause: { code: 'DEPTH_ZERO_SELF_SIGNED_CERT' } }), 'CERT');
+assert.strictEqual(failWord({ cause: { code: 'ECONNREFUSED' } }), 'OFFLINE');
+assert.strictEqual(failWord(new Error('x')), 'OFFLINE');
+
+// copyparty's traps, as the fake plays them
+{
+  const raw = (method: string, path: string, body?: string, headers: Record<string, string> = {}) =>
+    fetch(fake.url + path, {
+      method,
+      body,
+      headers: { ...headers, authorization: `Basic ${Buffer.from('me:pw').toString('base64')}` },
+    });
+  fake.files.clear();
+  fake.files.set('a.md', file('old text'));
+  // a PUT over a note without X-OC-Mtime: the note is untouched, the text lands in a stray copy
+  assert.strictEqual((await raw('PUT', 'a.md', 'new text')).status, 201);
+  assert.deepStrictEqual(fake.files.get('a.md'), file('old text'));
+  const copies = [...fake.files.keys()].filter((k) => /^a\.md-\d+\.\d{6}-[\w-]{8}\.md$/.test(k));
+  assert.strictEqual(copies.length, 1);
+  assert.strictEqual(fake.files.get(copies[0] as string)?.data.toString(), 'new text');
+  // If-Match is ignored
+  assert.strictEqual((await raw('PUT', 'a.md', 'over', { 'if-match': '"nope"', 'x-oc-mtime': '5' })).status, 201);
+  assert.deepStrictEqual(fake.files.get('a.md'), file('over', 5000));
+  // a cut PUT leaves half a note
+  fake.cutPut = 3;
+  await assert.rejects(raw('PUT', 'a.md', 'whole text', { 'x-oc-mtime': '5' }));
+  assert.strictEqual(fake.files.get('a.md')?.data.toString(), 'who');
+  // DELETE is for good
+  assert.strictEqual((await raw('DELETE', 'a.md')).status, 204);
+  assert.strictEqual(fake.files.has('a.md'), false);
+  assert.strictEqual((await raw('DELETE', 'a.md')).status, 404);
+  // Depth: infinity refused; no ETag anywhere
+  assert.strictEqual((await raw('PROPFIND', '', undefined, { depth: 'infinity' })).status, 403);
+  fake.files.set('b.md', file('b'));
+  const g = await raw('GET', 'b.md');
+  assert.strictEqual(g.headers.get('etag'), null);
+  assert.strictEqual(g.headers.get('x-lastmod3'), String(T));
+  // MKCOL: 201, then 405
+  assert.strictEqual((await raw('MKCOL', 'new')).status, 201);
+  assert.strictEqual((await raw('MKCOL', 'new')).status, 405);
+}
+
+await fake.close();
+console.log('dav: ok');
