@@ -154,9 +154,10 @@ history.setDir(path.join(app.getPath('userData'), 'notes-history'));
 // (keys.ts). On Linux with no keyring Electron reports none (its basic_text store has a key built into Chromium).
 let vault!: Vault;
 /** the OpenRouter key: kept with the accounts in the sign-in file (keys.ts pack); never sent to the window or logged */
-let aiKey = '';
+/** null: untouched since start (a locked vault's file may hold one); '': cleared by the user (keys.ts mergeKept) */
+let aiKey: string | null = null;
 /** the notes server's password, kept as the key is. notesync.ts has the one in use */
-let davPass = '';
+let davPass: string | null = null;
 
 function loadAccounts(): Acct[] {
   vault = new Vault(store(), {
@@ -171,15 +172,15 @@ function loadAccounts(): Acct[] {
     text = vault.open();
   } catch {}
   const kept = unpack<Acct>(text);
-  aiKey = kept.aiKey;
-  davPass = kept.davPass;
+  aiKey = kept.aiKey || null;
+  davPass = kept.davPass || null;
   return kept.list;
 }
 
 /** the accounts as they are kept: a sign-in, sign-out or calendar connect that can't be saved fails, and says so. The
  * key and the password go in only the way the user picked (vault.keepsKey) */
 const saveAccounts = (list: Acct[]) =>
-  vault.save(pack(list, vault.keepsKey ? { aiKey, davPass } : { aiKey: '', davPass: '' }));
+  vault.save(pack(list, vault.keepsKey ? { aiKey: aiKey ?? '', davPass: davPass ?? '' } : { aiKey: '', davPass: '' }));
 
 /** a token renewed by a mail or calendar call that worked: a save that fails goes to the log, as the call isn't failed
  * for it, nor sent again */
@@ -246,7 +247,7 @@ const handlers = {
     return accounts.map(shown);
   },
   keepAs: async (how, pass) => {
-    await vault.choose(how, pack(accounts, { aiKey, davPass }), pass);
+    await vault.choose(how, pack(accounts, { aiKey: aiKey ?? '', davPass: davPass ?? '' }), pass);
     return vault.status();
   },
   forgetKeys: () => {
@@ -391,7 +392,7 @@ const handlers = {
     const c = new AbortController();
     runs.add(c);
     try {
-      return await ai.ask(req, { key: aiKey, signal: c.signal, log: logLine });
+      return await ai.ask(req, { key: aiKey ?? '', signal: c.signal, log: logLine });
     } finally {
       runs.delete(c);
     }
@@ -409,7 +410,7 @@ const handlers = {
     }
     return aiSetup();
   },
-  aiModels: (provider) => ai.models(provider, aiKey),
+  aiModels: (provider) => ai.models(provider, aiKey ?? ''),
 } satisfies {
   [K in keyof Calls]: (...args: Parameters<Calls[K]>) => ReturnType<Calls[K]> | Awaited<ReturnType<Calls[K]>>;
 };
@@ -647,7 +648,7 @@ notesync.setup({
 });
 /** at start and after an unlock: the server kept, with the vault's password ('' none: Settings asks for it alone) */
 function startSync() {
-  notesync.configure(davPass);
+  notesync.configure(davPass ?? '');
   if (notesync.status().on && !notes.folderNow()) {
     try {
       watched(notes.open());

@@ -375,11 +375,14 @@ assert.deepStrictEqual(asked, []);
 reset();
 console.log('keys ok');
 
-// unlock: memory wins over the file, the file fills an empty memory, both empty save nothing
+// unlock: memory (set or cleared) wins over the file, null (untouched) takes the file
 {
-  const k = (aiKey: string, davPass: string) => ({ aiKey, davPass });
-  assert.deepStrictEqual(mergeKept(k('', 'new'), k('sk', 'old')), { aiKey: 'sk', davPass: 'new', save: true });
-  assert.deepStrictEqual(mergeKept(k('', ''), k('sk', 'old')), { aiKey: 'sk', davPass: 'old', save: false });
-  assert.deepStrictEqual(mergeKept(k('', ''), k('', '')), { aiKey: '', davPass: '', save: false });
-  assert.strictEqual(mergeKept(k('sk', 'old'), k('sk', 'old')).save, false);
+  const k = (aiKey: string | null, davPass: string | null) => ({ aiKey, davPass });
+  const f = (aiKey: string, davPass: string) => ({ aiKey, davPass });
+  assert.deepStrictEqual(mergeKept(k(null, 'new'), f('sk', 'old')), { aiKey: 'sk', davPass: 'new', save: true });
+  assert.deepStrictEqual(mergeKept(k(null, null), f('sk', 'old')), { aiKey: 'sk', davPass: 'old', save: false });
+  assert.deepStrictEqual(mergeKept(k(null, null), f('', '')), { aiKey: '', davPass: '', save: false });
+  assert.deepStrictEqual(mergeKept(k('', ''), f('sk', 'old')), { aiKey: '', davPass: '', save: true }, 'cleared stays');
+  assert.deepStrictEqual(mergeKept(k('', null), f('sk', 'old')), { aiKey: '', davPass: 'old', save: true });
+  assert.strictEqual(mergeKept(k('sk', 'old'), f('sk', 'old')).save, false);
 }

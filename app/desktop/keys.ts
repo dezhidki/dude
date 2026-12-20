@@ -134,11 +134,14 @@ export const pack = <A>(list: A[], extra: { aiKey: string; davPass: string }) =>
     ...(extra.davPass ? [{ webdav: extra.davPass }] : []),
   ]);
 
-/** on unlock: a key or password set while the vault was locked (memory) beats the file's; an empty one takes the file's.
- * save: memory holds something the file does not */
-export function mergeKept(mem: { aiKey: string; davPass: string }, file: { aiKey: string; davPass: string }) {
-  const aiKey = mem.aiKey || file.aiKey,
-    davPass = mem.davPass || file.davPass;
+/** on unlock: a key or password the user set or cleared while the vault was locked (memory: a string, '' is cleared)
+ * beats the file's; null is untouched since start and takes the file's. save: memory holds something the file does not */
+export function mergeKept(
+  mem: { aiKey: string | null; davPass: string | null },
+  file: { aiKey: string; davPass: string },
+) {
+  const aiKey = mem.aiKey ?? file.aiKey,
+    davPass = mem.davPass ?? file.davPass;
   return { aiKey, davPass, save: aiKey !== file.aiKey || davPass !== file.davPass };
 }
 
