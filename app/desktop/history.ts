@@ -33,17 +33,29 @@ const raw = () => {
 };
 
 // ponytail: the whole log read per call; an index if it ever grows past a few thousand lines
-/** the log's lines, oldest first; a line cut short by a crash, or not of this shape, skipped */
-function lines(text = raw()): Line[] {
+/**
+ * the log's lines, oldest first; a line cut short by a crash, or not of this shape, skipped. With strict, a bad line
+ * before the last throws: a crash only damages the last line, so one earlier is real damage, and a caller that deletes
+ * by what the lines name (prune) must not read its blob as unused.
+ */
+function lines(text = raw(), strict = false): Line[] {
   const out: Line[] = [];
-  for (const s of text.split('\n')) {
+  const all = text.split('\n');
+  all.forEach((s, i) => {
+    if (!s) {
+      return;
+    }
     try {
       const l = JSON.parse(s);
       if (typeof l.t === 'number' && typeof l.path === 'string' && HASH.test(l.hash) && typeof l.size === 'number') {
         out.push({ t: l.t, path: l.path, hash: l.hash, size: l.size });
+        return;
       }
     } catch {}
-  }
+    if (strict && all.slice(i + 1).some(Boolean)) {
+      throw new Error(`notes history log damaged at line ${i + 1}`);
+    }
+  });
   return out;
 }
 
@@ -90,7 +102,7 @@ export function blob(p: string, hash: string): Buffer | undefined {
 
 /** drop versions over 90 days old, then the oldest while the blobs total over cap; then blobs no line names */
 export function prune(now = Date.now(), cap = 200 * 1048576) {
-  const ls = lines()
+  const ls = lines(raw(), true)
     .filter((l) => now - l.t <= DAYS)
     .sort((a, b) => a.t - b.t);
   // the blobs' total, kept as lines drop: a blob counts once while any line names it

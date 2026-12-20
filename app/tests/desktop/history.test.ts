@@ -148,5 +148,24 @@ fs.mkdirSync(path.join(e9, 'log.jsonl')); // reading a directory is EISDIR
 assert.throws(() => history.prune(2000), { code: 'EISDIR' });
 assert.equal(blobs(e9), 1);
 
+// a bad line before the last is damage: prune throws and deletes nothing, versions() still lists what reads;
+// a bad last line (a crash mid-append) is skipped and prune goes on
+const e10 = path.join(tmp, 'e10');
+history.setDir(e10);
+history.keep('a.md', b1, 1000);
+history.keep('a.md', b2, 2000);
+const good = fs.readFileSync(path.join(e10, 'log.jsonl'), 'utf8').split('\n');
+fs.writeFileSync(path.join(e10, 'log.jsonl'), `${good[0]}\n{"t":15\n${good[1]}\n`);
+assert.deepStrictEqual(
+  history.versions('a.md').map((v) => v.t),
+  [2000, 1000],
+);
+assert.throws(() => history.prune(3000), /damaged at line 2/);
+assert.equal(blobs(e10), 2);
+fs.writeFileSync(path.join(e10, 'log.jsonl'), `${good[0]}\n${good[1]}\n{"t":30`);
+history.prune(3000);
+assert.equal(blobs(e10), 2);
+assert.equal(history.versions('a.md').length, 2);
+
 fs.rmSync(tmp, { recursive: true, force: true });
 console.log('history ok');
