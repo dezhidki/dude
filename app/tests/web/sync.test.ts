@@ -5,7 +5,7 @@ import { fakeModules } from '../desktop/fake-modules.ts';
 
 fakeModules({
   './core.ts':
-    "export const S = {}, change = (f) => f(), toast = () => {}, fold = (s) => s.toLowerCase(), fmtTime = (t) => new Date(t).toISOString().slice(11, 16) + ' PM';",
+    "export const S = {}, change = (f) => f(), toast = () => {}, fold = (s) => s.toLowerCase(), fmtTime = (t) => new Date(t).toISOString().slice(11, 16) + ' PM', MONTHS = [];",
   './notes.ts': 'export const N = {}, applyDiff = () => {}, noteErr = String;',
   './layer.tsx': 'export const openCmd = () => {};',
 });

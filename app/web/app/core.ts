@@ -632,7 +632,9 @@ export const clock = (h: number) =>
 
 // Not Intl: a formatter made per call costs about 35 µs on every list row, and one made once keeps the
 // time zone dude started in (a mail near a month's end shows the wrong month after you travel).
-const MONTHS = 'January February March April May June July August September October November December'.split(' ');
+export const MONTHS = 'January February March April May June July August September October November December'.split(
+  ' ',
+);
 
 export function listDate(t: number) {
   if (t >= dayStart(now())) {

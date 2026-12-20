@@ -471,7 +471,7 @@ function SyncSection() {
             onKeyDown={connect}
           />
           <p class="hint">
-            {S.sync.kept ? 'password kept with sign-in.' : 'password kept till quit. pick how sign-in is kept.'}
+            {S.sync.kept ? 'password kept with sign-in.' : 'password kept until dude closes. pick how sign-in is kept.'}
           </p>
           {!S.sync.on || S.sync.state === 'stopped' ? <p class="hint">Enter: connect.</p> : null}
           {syncLine(S.sync) ? (

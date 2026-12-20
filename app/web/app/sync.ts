@@ -5,7 +5,7 @@ import type { Notes, NoteVersion, SyncEvent, SyncSay, SyncStatus } from '../api.
 import { errText } from '../errors.ts';
 import { titleOf } from '../notelinks.ts';
 import type { Row } from './commands/command.ts';
-import { change, fmtTime, fold, S, toast } from './core.ts';
+import { change, fmtTime, fold, MONTHS, S, toast } from './core.ts';
 import { openCmd } from './layer.tsx';
 import { applyDiff, N, noteErr } from './notes.ts';
 
@@ -136,15 +136,19 @@ export const syncOff = (forget: boolean) =>
 /** Note History's note and its kept versions, newest first, as main gave them when the picker opened */
 let hist: { path: string; vs: NoteVersion[] } = { path: '', vs: [] };
 
-const MONTHS = 'Jan Feb Mar Apr May Jun Jul Aug Sep Oct Nov Dec'.split(' ');
 const pad = (n: number) => String(n).padStart(2, '0');
 /** a version's time as its restored note's name has it (desktop/history.ts versionName): 14 Dec 14.02 */
 function stamp(t: number) {
   const d = new Date(t);
-  return `${d.getDate()} ${MONTHS[d.getMonth()]} ${pad(d.getHours())}.${pad(d.getMinutes())}`;
+  return `${d.getDate()} ${MONTHS[d.getMonth()].slice(0, 3)} ${pad(d.getHours())}.${pad(d.getMinutes())}`;
 }
+/** a version's time with seconds, so two in one minute differ: 14.02.37 */
+const clock = (t: number) => {
+  const d = new Date(t);
+  return `${pad(d.getHours())}.${pad(d.getMinutes())}.${pad(d.getSeconds())}`;
+};
 const size = (b: number) =>
-  b < 1024 ? `${b} B` : b < 1048576 ? `${(b / 1024).toFixed(1)} KB` : `${(b / 1048576).toFixed(1)} MB`;
+  b < 1024 ? `${b} B` : b < 1048064 ? `${(b / 1024).toFixed(1)} KB` : `${(b / 1048576).toFixed(1)} MB`; // 1048064: 1023.95 KB rounds up
 
 /** Note History: the open note's versions asked of main, then picked from */
 export async function openHistory() {
@@ -170,17 +174,30 @@ export function historyRows(q: string): Row[] {
   const { path, vs } = hist,
     ql = fold(q);
   const rows = vs
-    .map((v) => ({ t: stamp(v.t), lbl: size(v.size), run: () => void restore(path, v.hash) }))
+    .map((v) => ({
+      t: stamp(v.t),
+      lbl: `${clock(v.t)} · ${size(v.size)}`,
+      run: () => void restore(path, v.hash),
+    }))
     .filter((r) => fold(r.t).includes(ql));
-  return rows.length ? rows : [{ t: vs.length ? 'no version like that.' : 'no versions yet.', run: () => {} }];
+  return rows.length
+    ? rows
+    : [
+        {
+          t: vs.length ? 'no version like that.' : 'no versions yet.',
+          run: () => {},
+        },
+      ];
 }
 
 /** a kept version saved as a new note beside the note (main picks a free name), never over it; the note stays open */
 const restore = (path: string, hash: string) =>
-  N.restoreVersion?.(path, hash).then(
-    (d) => {
-      change(() => applyDiff(d, false));
-      toast('version back beside note.');
-    },
-    (e: unknown) => toast(`restore fail: ${noteErr(e)}`),
-  );
+  S.notes?.open !== path
+    ? toast('note renamed. open Note History again.')
+    : N.restoreVersion?.(path, hash).then(
+        (d) => {
+          change(() => applyDiff(d, false));
+          toast('version back beside note.');
+        },
+        (e: unknown) => toast(`restore fail: ${noteErr(e)}`),
+      );

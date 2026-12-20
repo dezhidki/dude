@@ -3942,6 +3942,7 @@ textarea {
 .syncbtns {
   justify-content: flex-start;
   gap: 16px;
+  margin-top: 8px;
 }
 .syncbtns button {
   min-height: 24px; /* the 24 px hit area */
