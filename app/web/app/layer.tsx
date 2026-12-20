@@ -3,6 +3,7 @@
 
 import { createEffect, createMemo, For, Show } from 'solid-js';
 import { errText } from '../errors.ts';
+import { stopAi } from './ai.tsx';
 import { AiPlan } from './aiview.tsx';
 import type { Row as PaletteRow } from './commands/command.ts';
 import { keyRow, SHEET, tip } from './commands.ts';
@@ -228,16 +229,21 @@ export const Layer = () => {
   // file viewer have no box: a key pressed under them must not land in a reply, and the sheet takes the focus, so ↓ ↑
   // and Page Down scroll it. A file's blob goes with it. A new palette gets the cursor in its box; the same one, typed
   // in or moved through, keeps its picked row in view
-  let was: Overlay | null = null;
+  let was: Overlay | null = null,
+    thinking = false; // was an ai run's, still thinking
   createEffect(
     () => {
       const o = S.overlay;
       // an ai run's field comes and goes with its phase
       return { o, kind: o?.kind, at: o?.kind === 'cmd' ? `${o.q}\n${palettePick()}` : o?.kind === 'ai' ? o.phase : '' };
     },
-    ({ o, kind }) => {
+    ({ o, kind, at }) => {
       const fresh = o !== was,
         focused = document.activeElement as HTMLElement | null;
+      if (fresh && thinking && kind !== 'ai') {
+        stopAi(); // Esc, a click beside it, Ctrl+K, Ctrl+, or a lock: whatever took its place, the run stops
+      }
+      thinking = at === 'thinking';
       was = o;
       if (o && !M.layerFrom) {
         M.layerFrom = focused;

@@ -6,10 +6,10 @@
 import { For } from 'solid-js';
 import { exchange, type Offer, type Plan, type Run, risky, sentLine, stepText, systemPrompt } from '../aiplan.ts';
 import { errText } from '../errors.ts';
-import { ask, stopAi } from './ai.tsx';
+import { ask } from './ai.tsx';
 import { buildContext, type Ctx } from './aicontext.ts';
 import { COMMANDS, offers, runCommand } from './commands.ts';
-import { type AiOverlay, change, chord, MOD, on, S, toast } from './core.ts';
+import { type AiOverlay, change, chord, MOD, on, S, toast, untoast } from './core.ts';
 
 // the run's state that holds functions (readers, turns) lives here, not in the store; S.overlay only what shows
 let run: Run | null = null,
@@ -104,11 +104,8 @@ async function think() {
   });
 }
 
-/** Esc, a click beside it, or a plan done: the overlay goes, and a run still thinking is stopped */
+/** Esc, a click beside it, or a plan done: the overlay goes (Layer stops a run still thinking) */
 export function closeAi() {
-  if (ai()?.phase === 'thinking') {
-    stopAi();
-  }
   token++;
   S.overlay = null;
 }
@@ -120,6 +117,9 @@ async function accept() {
     try {
       await runCommand(s.command, s.inputs);
     } catch (e) {
+      if ((e as { told?: boolean }).told) {
+        untoast((e as Error).message); // its own toast: said once, in this one
+      }
       toast(`step ${i + 1} stopped: ${errText(e)}`);
       return;
     }
@@ -139,6 +139,9 @@ export function aiKey(e: KeyboardEvent, mod: boolean) {
     e.preventDefault(); // one field: the focus stays on it
   } else if (e.key === 'Enter') {
     e.preventDefault();
+    if (e.isComposing) {
+      return; // an IME's Enter picks its word
+    }
     const text = o.typed.trim();
     if (o.phase === 'ask') {
       if (text) {
@@ -164,7 +167,7 @@ export function aiKey(e: KeyboardEvent, mod: boolean) {
 const foot = (o: AiOverlay) =>
   o.phase === 'ask'
     ? 'Enter asks · Esc closes'
-    : o.phase !== 'plan'
+    : o.phase === 'thinking'
       ? ''
       : !o.steps.length
         ? 'Enter or Esc closes'
@@ -184,9 +187,13 @@ export const AiPlan = (props: { o: AiOverlay }) => (
       ) : props.o.phase === 'none' ? (
         <p class="ai-msg" role="alert">{`ai: no plan. ${props.o.why}`}</p>
       ) : null}
-      {props.o.answer ? <p class="ai-a">{props.o.answer}</p> : null}
+      {props.o.answer ? (
+        <p class="ai-a" id="ai-a">
+          {props.o.answer}
+        </p>
+      ) : null}
       {props.o.steps.length ? (
-        <ol>
+        <ol id="ai-steps">
           <For each={props.o.steps}>
             {(s, i) => (
               <li class={{ marked: s.marked }}>
@@ -203,6 +210,7 @@ export const AiPlan = (props: { o: AiOverlay }) => (
             data-a="aiq"
             placeholder={props.o.phase === 'ask' ? props.o.hint : 'revise'}
             aria-label={props.o.phase === 'ask' ? props.o.hint : 'revise'}
+            aria-describedby={props.o.phase === 'plan' ? 'ai-a ai-steps' : undefined}
           />
         </div>
       ) : null}

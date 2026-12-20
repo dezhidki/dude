@@ -6328,13 +6328,40 @@ const STEPS: [string, string, string?, number?][] = [
   ],
   [
     'ai no plan',
-    `__aiReplies.push(__aiPlan([['nope', {}]]), __aiPlan([['nope', {}]])); return __aiStart('x').then(() => __until(() => __aiText('ai-msg') === 'ai: no plan. step 1: no command “nope” here.')).then(() => { if (document.querySelector('.ai li')) throw new Error('a step'); __key('Enter'); return __until(() => !document.querySelector('.ai')); })`,
+    `__aiReplies.push(__aiPlan([['nope', {}]]), __aiPlan([['nope', {}]])); return __aiStart('x').then(() => __until(() => __aiText('ai-msg') === 'ai: no plan. step 1: no command “nope” here.')).then(() => { if (document.querySelector('.ai li')) throw new Error('a step'); if (__aiText('ai-foot') !== 'Enter or Esc closes') throw new Error('foot ' + __aiText('ai-foot')); __key('Enter'); return __until(() => !document.querySelector('.ai')); })`,
     undefined,
     0,
   ],
   [
     'ai stale',
     `__ai.length = 0; let go; __B.ai = (req) => (__ai.push(req), new Promise((ok) => { go = () => ok({ json: __aiPlan([['star', { target: 'c1', starred: false }]]), usage: { input: 1, output: 1, cost: null, ms: 1 } }); })); return __aiStart('slow').then(() => __until(() => __aiText('ai-msg') === 'ai thinking. Esc stops.')).then(() => { __key('Escape'); return __until(() => !document.querySelector('.ai')); }).then(() => { if (!__ai.includes('stop')) throw new Error('no aiStop'); __press('ai-ask'); return __until(() => document.querySelector('.ai input[placeholder="ask what?"]')); }).then(() => { go(); return new Promise((r) => setTimeout(r, 20)); /* the late answer's handlers: microtasks, all run by now */ }).then(() => { if (document.querySelector('.ai li') || !document.querySelector('.ai input[placeholder="ask what?"]')) throw new Error('late plan landed'); __key('Escape'); __aiStub(); return __until(() => !document.querySelector('.ai')); })`,
+    undefined,
+    0,
+  ],
+  // whatever takes a thinking run's place stops it: Ctrl+K, and Ctrl+, (settings, the overlay gone) (Task 5 review V1, V6)
+  [
+    'ai palette stops',
+    `__ai.length = 0; __B.ai = (req) => (__ai.push(req), new Promise(() => {})); return __aiStart('slow').then(() => __until(() => __aiText('ai-msg') === 'ai thinking. Esc stops.')).then(() => { __key('k', { ctrlKey: true }); return __until(() => document.querySelector('.cmd input') && !document.querySelector('.ai')); }).then(() => { if (!__ai.includes('stop')) throw new Error('no aiStop'); __key('Escape'); return __until(() => !__S.overlay); })`,
+    undefined,
+    0,
+  ],
+  [
+    'ai settings stops',
+    `__ai.length = 0; return __aiStart('slow').then(() => __until(() => __aiText('ai-msg') === 'ai thinking. Esc stops.')).then(() => { __key(',', { ctrlKey: true }); return __until(() => __S.screen === 'settings'); }).then(() => __until(() => !__S.overlay && !document.querySelector('.ai'), 1000)).then(() => { if (!__ai.includes('stop')) throw new Error('no aiStop'); __aiStub(); __key('Escape'); return __until(() => __S.screen === 'list' && !!document.querySelector('.row'), 2000); })`,
+    undefined,
+    0,
+  ],
+  // a step whose command toasts its own failure (told) is said once, in the step's toast (V2)
+  [
+    'ai step told once',
+    `const act = __B.act; __B.act = async () => { throw new Error('server down.'); }; __aiReplies.push(__aiPlan([['star', { target: 'c1', starred: true }]])); return __aiStart('star').then(() => __until(() => document.querySelectorAll('.ai li').length === 1)).then(() => { __key('Enter'); return __until(() => __toast() === 'step 1 stopped: no work: server down.', 2000); }).then(() => { __B.act = act; const t = [...document.querySelectorAll('#toast > div')].map((d) => d.textContent); if (t.includes('no work: server down.')) throw new Error('twice: ' + t.join(' | ')); return __until(() => !__S.loading, 2000); })`,
+    undefined,
+    0,
+  ],
+  // a screen reader hears the plan with the field it lands on (V3); an IME's Enter picks its word, nothing is asked (V5)
+  [
+    'ai plan described',
+    `__ai.length = 0; __aiReplies.push(__aiPlan([['star', { target: 'c1', starred: false }]], 'one.')); __press('ai-ask'); return __until(() => document.activeElement?.matches('.ai input[placeholder="ask what?"]')).then(() => { __type('.ai input', 'x'); __key('Enter', { isComposing: true }); if (__ai.length || !document.querySelector('.ai input[placeholder="ask what?"]')) throw new Error('asked on an IME Enter'); __key('Enter'); return __until(() => document.querySelectorAll('.ai li').length === 1); }).then(() => { const ids = (document.querySelector('.ai input').getAttribute('aria-describedby') || '').split(' '), a = document.querySelector('.ai-a'), ol = document.querySelector('.ai ol'); if (!a.id || !ol.id || !ids.includes(a.id) || !ids.includes(ol.id)) throw new Error('described by ' + ids); __key('Escape'); return __until(() => !document.querySelector('.ai')); })`,
     undefined,
     0,
   ],

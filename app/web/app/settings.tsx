@@ -49,6 +49,7 @@ export const sigBlock = () => {
 };
 
 export function openSettings() {
+  S.overlay = null; // Ctrl+, over the palette or an ai: run: settings takes its place
   if (S.screen === 'compose') {
     leaveCompose();
   }

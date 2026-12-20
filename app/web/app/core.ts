@@ -750,6 +750,9 @@ export function toast(msg: ToastMsg, ms = 4000) {
   setTimeout(() => setToasts((l) => l.filter((x) => x !== t)), ms);
 }
 
+/** a toast taken back before its time */
+export const untoast = (msg: string) => setToasts((l) => l.filter((x) => String(x.msg) !== msg));
+
 /** a failure: toasted, and thrown so a plan step stops on it. A key's or button's run leaves it to the toast (start.ts) */
 export function told(msg: string, ms?: number): never {
   toast(msg, ms);
