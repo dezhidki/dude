@@ -5,6 +5,7 @@ import { test } from 'node:test';
 import {
   checkReply,
   exchange,
+  type Given,
   type GivenIds,
   type Offer,
   type Run,
@@ -84,6 +85,17 @@ test('five reads: the fifth is refused once, a sixth ends the run', async () => 
   assert.ok(last(f.asked[5])?.startsWith('no more reads. plan now.'));
   const g = fake(...Array.from({ length: 6 }, () => reads('m1')));
   assert.deepStrictEqual(await g.go(), { why: 'no more reads. plan now.' });
+});
+
+test('a read answers up to 10 ids, and names the rest', async () => {
+  const ms = Array.from({ length: 12 }, (_, i) => `m${i + 1}`);
+  const f = fake(reads(...ms), TRASH);
+  f.run.given = new Map([...given, ...ms.map((m): [string, Given] => [m, { kind: 'message', id: m, label: '' }])]);
+  assert.ok('plan' in (await f.go()));
+  const t = last(f.asked[1]) ?? '';
+  assert.ok(t.includes('[m10]\nother') && !t.includes('[m11]'), t);
+  assert.ok(t.endsWith('not read: m11, m12. up to 10 a read.'), t);
+  assert.strictEqual(f.run.read.size, 10);
 });
 
 test('a repeated id is read once', async () => {
@@ -198,6 +210,10 @@ test('stepText: plain words from the inputs', () => {
     stepText(mk('change-text', { text: 'i receive the mail' }), fix, given, 'i recieve teh mail'),
     'change text · recieve → receive, teh → the',
   );
+  // more than 5 changes, or no known text it replaces (a step before it writes the draft): all of the new text
+  const six = 'A B C D E F';
+  assert.strictEqual(stepText(mk('change-text', { text: six }), fix, given, 'a b c d e f'), `change text · "${six}"`);
+  assert.strictEqual(stepText(mk('change-text', { text: 'i receive' }), fix, given), 'change text · "i receive"');
 });
 
 test('stepText: a long list shows every address', () => {
@@ -214,19 +230,19 @@ test('stepText: a long list shows every address', () => {
 
 test('wordDiff: word changes, at most 5', () => {
   assert.strictEqual(wordDiff('i recieve teh mail', 'i receive the mail'), 'recieve → receive, teh → the');
-  assert.strictEqual(wordDiff('a b c d e f g', 'A B C D E F G'), 'a → A, b → B, c → C, d → D, e → E, +2 more');
+  assert.strictEqual(wordDiff('a b c d e', 'A B C D E'), 'a → A, b → B, c → C, d → D, e → E');
+  assert.strictEqual(wordDiff('a b c d e f', 'A B C D E F'), null);
   assert.strictEqual(wordDiff('same text', 'same text'), 'no change.');
   assert.strictEqual(wordDiff('same  text', 'same text'), 'spacing only.');
   assert.strictEqual(wordDiff('a\n\nb', 'a b'), 'spacing only.');
   // a long text with one typo in the middle: only the typo shows, and no big table is built
   const long = Array.from({ length: 5000 }, (_, i) => `w${i}`);
   assert.strictEqual(wordDiff(long.join(' '), long.with(2500, 'teh').join(' ')), 'w2500 → teh');
-  // every word differs: past the table limit it is a count
+  // past the table limit: not listed (two typos 4000 words apart too)
   const other = Array.from({ length: 5000 }, (_, i) => `v${i}`);
-  assert.strictEqual(wordDiff(long.join(' '), other.join(' ')), 'too long to list. changes within 5000 words.');
-  // two typos 4000 words apart: not 4000 words changed, only where they lie
+  assert.strictEqual(wordDiff(long.join(' '), other.join(' ')), null);
   const two = long.with(500, 'teh').with(4500, 'adn');
-  assert.strictEqual(wordDiff(long.join(' '), two.join(' ')), 'too long to list. changes within 4001 words.');
+  assert.strictEqual(wordDiff(long.join(' '), two.join(' ')), null);
   assert.strictEqual(wordDiff('a b', 'a x b'), '→ x');
 });
 

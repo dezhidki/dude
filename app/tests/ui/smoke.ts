@@ -6289,6 +6289,13 @@ const STEPS: [string, string, string?, number?][] = [
     undefined,
     0,
   ],
+  // a message read is cut as a file is: its quoted history can be long
+  [
+    'ai context long message',
+    `const was = __B.thread; __B.thread = async (...a) => (await was(...a)).map((m, i) => (i ? m : { ...m, text: 'long ' + 'w'.repeat(30000) })); const row = () => [...document.querySelectorAll('.row')].find((r) => r.textContent.includes('Lunch on Friday')); return __until(() => __S.screen === 'list' && __S.view === 'inbox' && !__S.loading && row(), 2000).then(() => { row().click(); return __until(() => __S.screen === 'thread' && __S.msgs[0]?.text.startsWith('long '), 2000); }).finally(() => { __B.thread = was; }).then(() => __aiContext().read('m1')).then((r) => { if (r.length > 20010 || !r.endsWith('[cut]')) throw new Error('read ' + r.length); document.activeElement?.blur(); __key('Escape'); __key('1'); return __until(() => __S.screen === 'list' && __S.view === 'inbox' && !__S.loading && !!document.querySelector('.row'), 2000); })`,
+    undefined,
+    0,
+  ],
   // the ai: commands: hidden with no provider; a plan shows, is accepted, revised or rejected, and runs step by step.
   // __B.ai is a stub: each run takes the next of __aiReplies
   [
@@ -6306,7 +6313,22 @@ const STEPS: [string, string, string?, number?][] = [
   ],
   [
     'ai fix typos',
-    `__ai.length = 0; __aiReplies.push(__aiPlan([['change-text', { text: 'the plan' }]])); return __cmd('ai: Fix Typos').then(() => __until(() => document.querySelectorAll('.ai li').length === 1)).then(() => { const s = document.querySelector('.ai li .s').textContent; if (!s.includes('teh → the')) throw new Error('step ' + s); if (!/typos/i.test(__ai[0].turns[0].text)) throw new Error('asked ' + __ai[0].turns[0].text); __key('Enter'); return __until(() => !document.querySelector('.ai') && __val('[data-c="text"]').startsWith('the plan')); })`,
+    `__ai.length = 0; __aiReplies.push(__aiPlan([['change-text', { text: 'the plan' }]])); return __cmd('ai: Fix Typos').then(() => __until(() => document.querySelectorAll('.ai li').length === 1)).then(() => { const s = document.querySelector('.ai li .s').textContent; if (!s.includes('teh → the')) throw new Error('step ' + s); if (!/typos/i.test(__ai[0].turns[0].text)) throw new Error('asked ' + __ai[0].turns[0].text); if (/\\nsend(-later|-and-mark-done)? \\(/.test(__ai[0].system)) throw new Error('send offered to Fix Typos'); __key('Enter'); return __until(() => !document.querySelector('.ai') && __val('[data-c="text"]').startsWith('the plan')); })`,
+    undefined,
+    0,
+  ],
+  // with a draft open: send is offered only when the typed line says send, Draft Reply's too; and a Change Text step
+  // after another step, whose base is not known, shows all its text
+  [
+    'ai send only when said',
+    `const sends = (r) => /\\nsend(-later|-and-mark-done)? \\(/.test(r.system); __ai.length = 0; __aiReplies.push({ read: [], answer: 'ok.', steps: [] }); return __cmd('ai: Draft Reply').then(() => __until(() => document.activeElement?.matches('.ai input[placeholder="reply says what?"]'))).then(() => { __type('.ai input', 'yes, tuesday'); __key('Enter'); return __until(() => __aiText('ai-a') === 'ok.'); }).then(() => { if (!__S.composer || sends(__ai[0])) throw new Error('send offered to Draft Reply, no send typed'); __key('Escape'); return __until(() => !document.querySelector('.ai')); }).then(() => { __ai.length = 0; __aiReplies.push(__aiPlan([['reply', { text: 'yes.' }], ['change-text', { text: 'the plan, and a line never shown' }], ['send', {}]])); return __aiStart('fix it and send it'); }).then(() => __until(() => document.querySelectorAll('.ai li').length === 3)).then(() => { if (!sends(__ai[0])) throw new Error('send not offered'); const s = document.querySelectorAll('.ai li .s')[1].textContent; if (s !== 'change text · "the plan, and a line never shown"') throw new Error('step 2 ' + s); __key('Escape'); return __until(() => !document.querySelector('.ai')); })`,
+    undefined,
+    0,
+  ],
+  // a long plan: PageDown and PageUp scroll it from the field, and a reply's line breaks show
+  [
+    'ai plan scrolls',
+    `__ai.length = 0; __aiReplies.push(__aiPlan([['reply', { text: 'first para.\\n\\n' + 'a long line of the reply. '.repeat(400) }]])); const ol = () => document.getElementById('ai-steps'); return __aiStart('reply long').then(() => __until(() => document.querySelector('.ai li'))).then(() => { const s = document.querySelector('.ai li .s'); if (getComputedStyle(s).whiteSpace !== 'pre-wrap') throw new Error('white-space ' + getComputedStyle(s).whiteSpace); if (ol().scrollHeight <= ol().clientHeight) throw new Error('plan not long'); __key('PageDown'); return __until(() => ol().scrollTop > 0); }).then(() => { if (!document.activeElement?.matches('.ai input')) throw new Error('focus ' + document.activeElement?.outerHTML); __key('PageUp'); return __until(() => ol().scrollTop === 0); }).then(() => { __key('Escape'); return __until(() => !document.querySelector('.ai')); })`,
     undefined,
     0,
   ],

@@ -43,6 +43,29 @@ function setField(k: 'to' | 'cc' | 'bcc' | 'subject' | 'text', value: string) {
   scheduleDraftSave();
 }
 
+/** the reply draft on this mail that a reply step's words go above: the one open, else the one left here
+ * (startCompose resumes it). The plan shows its text, so a send after sends nothing unseen */
+export function heldReply(): {
+  open: boolean;
+  mode: Composer['mode'];
+  inReplyTo: string | undefined;
+  text: string;
+} | null {
+  const c = S.composer?.mode === 'reply' || S.composer?.mode === 'replyall' ? S.composer : null;
+  if (c) {
+    return { open: true, mode: c.mode, inReplyTo: c.inReplyTo, text: c.text };
+  }
+  const row = S.msgs.find((m) => m.draft);
+  return row
+    ? {
+        open: false,
+        mode: row.local?.mode ?? 'reply',
+        inReplyTo: row.local?.inReplyTo ?? row.inReplyTo,
+        text: (row.local ?? row).text,
+      }
+    : null;
+}
+
 /** a plan step's reply, reply all or forward: its text goes above what's in the box. A reply written here already
  * takes it only when it is that reply, else the step refuses */
 function replyWith(mode: 'reply' | 'replyall' | 'forward', v: { target?: string; to?: string[]; text?: string }) {
@@ -50,14 +73,12 @@ function replyWith(mode: 'reply' | 'replyall' | 'forward', v: { target?: string;
     throw new Error('no mail open.');
   }
   const i = v.target === undefined ? -1 : msgIndex(v.target),
-    open = S.composer?.mode === 'reply' || S.composer?.mode === 'replyall' ? S.composer : null,
-    row = S.msgs.find((m) => m.draft), // a reply left here: startCompose resumes it
-    held = open ?? (row && { mode: row.local?.mode ?? 'reply', inReplyTo: row.local?.inReplyTo ?? row.inReplyTo });
+    held = heldReply();
   // a reply written already takes the step's words only when it is the step's reply: its mode, to the mail asked
   if (mode !== 'forward' && held && (held.mode !== mode || (i >= 0 && S.msgs[i]?.messageId !== held.inReplyTo))) {
     throw new Error('reply draft here already. send or discard it first.');
   }
-  if (mode === 'forward' || !open) {
+  if (mode === 'forward' || !held?.open) {
     if (i >= 0) {
       S.focus = i;
     }

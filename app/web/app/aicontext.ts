@@ -149,7 +149,7 @@ export function buildContext(): Ctx {
     }
     out.push(`${give('mail', S.open.id, S.open.subject)}  ${S.open.subject}`);
     S.msgs.forEach((m, i) => {
-      const id = give('message', m.id, m.subject, async () => m.text);
+      const id = give('message', m.id, m.subject, async () => cut(m.text)); // as a file is: its quoted history can be long
       out.push(
         `${id}  ${line(m.draft ? 'draft' : who(m.from), `to ${people(m.to)}`, m.cc?.length ? `cc ${people(m.cc)}` : '', when(m.date))}`,
       );

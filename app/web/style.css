@@ -1410,6 +1410,9 @@ textarea {
   padding: 4px 0;
   color: var(--text-2);
 }
+.ai li .s {
+  white-space: pre-wrap; /* a reply's paragraphs, as written */
+}
 .ai li .n {
   min-width: 1.5em;
   text-align: right;

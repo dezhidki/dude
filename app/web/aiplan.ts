@@ -154,7 +154,9 @@ export interface Run {
   read: Set<string>;
 }
 
-const READS = 4;
+const READS = 4,
+  /** ids answered per read: a long thread's every message at once costs on each later ask */
+  PER_READ = 10;
 
 /** asks until a plan, answering reads (up to 4 a run) and retrying one bad reply; a revision calls it again on the
  * same run. An ask that rejects (a provider's error, `ai stopped.`) rejects it. */
@@ -175,12 +177,16 @@ export async function exchange(
     if ('read' in r) {
       if (run.reads < READS) {
         const blocks: string[] = [];
-        for (const id of new Set(r.read)) {
+        const ids = [...new Set(r.read)];
+        for (const id of ids.slice(0, PER_READ)) {
           const known = run.given.has(id);
           blocks.push(`[${id}]\n${known ? await read(id) : 'not on screen.'}`);
           if (known) {
             run.read.add(id);
           }
+        }
+        if (ids.length > PER_READ) {
+          blocks.push(`not read: ${ids.slice(PER_READ).join(', ')}. up to ${PER_READ} a read.`);
         }
         run.turns.push({ role: 'user', text: `read:\n${blocks.join('\n\n')}` });
         run.reads++;
@@ -241,8 +247,8 @@ function repeatText(r: Values): string {
 }
 
 /** a step in plain words: the command's title lower-cased, then its inputs, every one in full; a ref shows its given
- * label. before: the text in the box the step's text lands on. A change-text step replaces it, so it shows what
- * changed; a reply's text goes above it, so it shows that too */
+ * label. before: the text in the box the step's text lands on, when known. A change-text step replaces it, so it
+ * shows what changed; a reply's text goes above it, so it shows that too */
 export function stepText(step: Step, offer: Offer, given: GivenIds, before?: string): string {
   const parts = [offer.t.toLowerCase()];
   for (const [k, p] of Object.entries(offer.inputs.properties)) {
@@ -250,8 +256,9 @@ export function stepText(step: Step, offer: Offer, given: GivenIds, before?: str
     if (v === undefined) {
       continue;
     }
-    if (k === 'text' && before !== undefined && step.command === 'change-text') {
-      parts.push(wordDiff(before, String(v)));
+    if (k === 'text' && step.command === 'change-text') {
+      // the changes only when they are all listed and taken against the text the step replaces; else all of it
+      parts.push((before !== undefined && wordDiff(before, String(v))) || `"${v}"`);
     } else if (p.type === 'string' && p.ref) {
       parts.push(given.get(String(v))?.label ?? String(v));
     } else if (k === 'text') {
@@ -267,8 +274,9 @@ export function stepText(step: Step, offer: Offer, given: GivenIds, before?: str
   return parts.join(' · ') + (step.note ? ` — ${step.note}` : '');
 }
 
-/** what changed between two texts, word by word: up to 5 changes as `teh → the`, then `+N more` */
-export function wordDiff(a: string, b: string): string {
+/** what changed between two texts, word by word, as `teh → the`; null past 5 changes or too long to list: a step
+ * shows every word it writes, so then it shows the whole text */
+export function wordDiff(a: string, b: string): string | null {
   let x = a.split(/\s+/).filter(Boolean),
     y = b.split(/\s+/).filter(Boolean);
   // the words both texts share at the start and the end are never changes; leave them out of the table
@@ -283,7 +291,7 @@ export function wordDiff(a: string, b: string): string {
   x = x.slice(head, x.length - tail);
   y = y.slice(head, y.length - tail);
   if ((x.length + 1) * (y.length + 1) > 4_000_000) {
-    return `too long to list. changes within ${Math.max(x.length, y.length)} words.`; // only where they lie is known
+    return null;
   }
   // ponytail: O(n·m) word LCS; a mail of 3000 words is 9M cells, fine here. Myers if longer texts come.
   const w = y.length + 1,
@@ -324,7 +332,7 @@ export function wordDiff(a: string, b: string): string {
   if (!changes.length) {
     return a === b ? 'no change.' : 'spacing only.';
   }
-  return changes.slice(0, 5).join(', ') + (changes.length > 5 ? `, +${changes.length - 5} more` : '');
+  return changes.length > 5 ? null : changes.join(', ');
 }
 
 const SENT_KINDS: IdKind[] = ['mail', 'message', 'attachment', 'event', 'todo'];

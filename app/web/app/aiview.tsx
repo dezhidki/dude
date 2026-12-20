@@ -8,6 +8,7 @@ import { exchange, type Offer, type Plan, type Run, risky, sentLine, stepText, s
 import { errText } from '../errors.ts';
 import { ask } from './ai.tsx';
 import { buildContext, type Ctx } from './aicontext.ts';
+import { heldReply } from './commands/compose.ts';
 import { COMMANDS, offers, runCommand } from './commands.ts';
 import { type AiOverlay, change, chord, DESKTOP, MOD, on, S, toast, untoast } from './core.ts';
 import { sigBlock } from './settings.tsx';
@@ -49,13 +50,13 @@ export function startAi(c: { title: string; prompt: string; ask?: string; also?:
   }
 }
 
-/** line: what the user typed. send is offered only when it says send: the prompt alone does not stop a model */
+/** the commands that send the draft: a plan gets them only when what the user typed says send */
+const SENDS = ['send', 'send-later', 'send-and-mark-done'];
+
+/** line: what the user typed. The prompt alone does not stop a model, so a send not asked for is not offered */
 function begin(line: string) {
   const c = ctx as Ctx,
-    offs = offers(
-      c.given,
-      also.filter((id) => id !== 'send' || /\bsend\b/i.test(line)),
-    );
+    offs = offers(c.given, also).filter((o) => !SENDS.includes(o.id) || /\bsend\b/i.test(line));
   run = {
     system: systemPrompt(offs, c.text),
     turns: [{ role: 'user', text: prompt + line }],
@@ -104,7 +105,7 @@ async function think() {
     const marks = risky(plan.steps, (id) => COMMANDS.find((x) => x.id === id)?.marked);
     o.answer = plan.answer;
     o.steps = plan.steps.map((s, i) => ({
-      text: stepText(s, r.offers.find((x) => x.id === s.command) as Offer, r.given, landsOn(s.command)), // checked: offered
+      text: stepText(s, r.offers.find((x) => x.id === s.command) as Offer, r.given, landsOn(s.command, i === 0)), // checked: offered
       marked: !!marks[i],
     }));
     o.risky = marks.some(Boolean);
@@ -112,18 +113,17 @@ async function think() {
   });
 }
 
-/** the text in the box a step's text lands on: what Change Text replaces, or the reply a reply step's text goes above
- * (compose.ts replyWith: the one open, else the one left on this mail). Shown, as it goes out with a send after */
-function landsOn(command: string): string | undefined {
+/** the text in the box a step's text lands on: what Change Text replaces, or the reply a reply step's text goes above.
+ * Shown, as it goes out with a send after. first: the plan's first step; a step after it may find the box changed, so
+ * Change Text's base is not known there (it shows all its text) */
+function landsOn(command: string, first: boolean): string | undefined {
   if (command === 'change-text') {
-    return S.composer?.text;
+    return first ? S.composer?.text : undefined;
   }
   if (command !== 'reply' && command !== 'reply-all') {
     return undefined;
   }
-  const c = S.composer?.mode === 'reply' || S.composer?.mode === 'replyall' ? S.composer : null,
-    row = S.msgs.find((m) => m.draft),
-    held = c ? c.text : row ? (row.local ?? row).text : '';
+  const held = heldReply()?.text ?? '';
   return held === sigBlock() ? '' : held;
 }
 
@@ -160,6 +160,10 @@ export function aiKey(e: KeyboardEvent, mod: boolean) {
     closeAi();
   } else if (e.key === 'Tab') {
     e.preventDefault(); // one field: the focus stays on it
+  } else if (e.key === 'PageDown' || e.key === 'PageUp') {
+    e.preventDefault(); // the focus stays in the field: these scroll a long plan, else a long answer
+    const el = document.getElementById('ai-steps') ?? document.getElementById('ai-a');
+    el?.scrollBy({ top: (e.key === 'PageDown' ? 0.9 : -0.9) * el.clientHeight });
   } else if (e.key === 'Enter') {
     e.preventDefault();
     if (e.isComposing) {
