@@ -4,7 +4,7 @@
 import assert from 'node:assert';
 import http from 'node:http';
 import type { AddressInfo } from 'node:net';
-import { dropTemp, failWord, get, list, move, plainOk, putTemp } from '../../desktop/dav.ts';
+import { dropTemp, failWord, get, list, mkcol, move, plainOk, putTemp } from '../../desktop/dav.ts';
 import { fakeDav } from './fake-dav.ts';
 
 const T = 1797748152123;
@@ -80,6 +80,10 @@ await assert.rejects(get(cfg, '../x.md'));
 assert.deepStrictEqual(fake.log, []);
 await putTemp(cfg, 'work', TEMP, Buffer.from('new'), T);
 assert.deepStrictEqual(fake.files.get(`work/${TEMP}`), file('new', T));
+assert.deepStrictEqual(
+  (await list(cfg, `work/${TEMP}`, 0)).map((e) => e.path),
+  [`work/${TEMP}`],
+);
 await dropTemp(cfg, `work/${TEMP}`);
 assert.strictEqual(fake.files.has(`work/${TEMP}`), false);
 
@@ -113,6 +117,39 @@ fake.rights = 'rwmd';
   hop.close();
   await second.close();
 }
+
+// plain http to a public host: HTTPS_ONLY before any request
+{
+  const before = fake.log.length;
+  await rejects(list({ ...cfg, url: 'http://a.example/notes/' }, '', 1), 'HTTPS_ONLY');
+  assert.strictEqual(fake.log.length, before);
+}
+
+// a malformed absolute href is dropped, not a TypeError
+fake.extraHrefs = ['http://[', 'http://[/notes/x.md'];
+assert.ok((await list(cfg, '', 1)).every((e) => !e.path.includes('[')));
+fake.extraHrefs = [];
+
+// an empty getcontentlength is BAD_ANSWER, not size 0
+{
+  const raw = http.createServer((_q, r) =>
+    r
+      .writeHead(207)
+      .end(
+        '<D:multistatus xmlns:D="DAV:"><D:response><D:href>/notes/e.md</D:href><D:propstat><D:prop><D:resourcetype/><D:getcontentlength></D:getcontentlength><D:getlastmodified>Sun, 20 Dec 2026 10:00:00 GMT</D:getlastmodified></D:prop></D:propstat></D:response></D:multistatus>',
+      ),
+  );
+  await new Promise<void>((ok) => raw.listen(0, '127.0.0.1', ok));
+  const url = `http://127.0.0.1:${(raw.address() as AddressInfo).port}/notes/`;
+  await rejects(list({ ...cfg, url }, '', 1), 'BAD_ANSWER');
+  raw.close();
+}
+
+// mkcol: 405 on a folder is fine; 405 on a file with that name is EXISTS
+fake.files.set('f.md', file('f'));
+await mkcol(cfg, 'newdir');
+await mkcol(cfg, 'newdir');
+await rejects(mkcol(cfg, 'f.md'), 'EXISTS');
 
 // a dropped connection is OFFLINE
 fake.cutAfter = 1;
@@ -161,6 +198,15 @@ assert.strictEqual(failWord(new Error('x')), 'OFFLINE');
   fake.cutPut = 3;
   await assert.rejects(raw('PUT', 'a.md', 'whole text', { 'x-oc-mtime': '5' }));
   assert.strictEqual(fake.files.get('a.md')?.data.toString(), 'who');
+  // a cut PUT without the headers that make an overwrite is a stray copy, like copyparty: the note stays whole
+  fake.files.set('a.md', file('whole', 5000));
+  fake.cutPut = 3;
+  assert.strictEqual((await raw('PUT', 'a.md', 'new')).status, 201);
+  assert.strictEqual(fake.files.get('a.md')?.data.toString(), 'whole');
+  fake.cutPut = null;
+  // the PUT reply names no Location
+  assert.strictEqual((await raw('PUT', 'loc.md', 'l')).headers.get('location'), null);
+  fake.files.set('a.md', file('over', 5000));
   // DELETE is for good
   assert.strictEqual((await raw('DELETE', 'a.md')).status, 204);
   assert.strictEqual(fake.files.has('a.md'), false);

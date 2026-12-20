@@ -74,6 +74,9 @@ async function req(
   url: string,
   o: { headers?: Record<string, string>; body?: Buffer; cap?: number; keep?: number[] } = {},
 ) {
+  if (!plainOk(cfg.url)) {
+    throw fail('HTTPS_ONLY');
+  }
   const cap = o.cap ?? 1 << 20;
   const parts: Uint8Array[] = [];
   let n = 0;
@@ -124,14 +127,14 @@ const tag = (s: string, name: string) => new RegExp(`<(?:[\\w-]+:)?${name}\\b[^>
 function rel(cfg: DavCfg, href: string): string | null {
   const base = new URL(cfg.url);
   let p = href;
-  if (/^[a-z]+:/i.test(p)) {
-    const u = new URL(p);
-    if (u.origin !== base.origin) {
-      return null;
-    }
-    p = u.pathname;
-  }
   try {
+    if (/^[a-z]+:/i.test(p)) {
+      const u = new URL(p);
+      if (u.origin !== base.origin) {
+        return null;
+      }
+      p = u.pathname;
+    }
     p = decodeURIComponent(p);
   } catch {
     return null;
@@ -168,7 +171,8 @@ export async function list(cfg: DavCfg, dir: string, depth: 0 | 1): Promise<Entr
     }
     const isDir = /<(?:[\w-]+:)?collection\b/.test(body);
     const mtime = Date.parse(tag(body, 'getlastmodified') ?? '');
-    const size = Number(tag(body, 'getcontentlength'));
+    const sizeText = tag(body, 'getcontentlength');
+    const size = sizeText ? Number(sizeText) : Number.NaN; // Number('') is 0: an empty length is no length
     // a note with no readable time or size would look changed or gone: refuse the whole listing instead
     if (!isDir && (Number.isNaN(mtime) || !Number.isInteger(size) || size < 0)) {
       throw fail('BAD_ANSWER');
@@ -213,7 +217,11 @@ export async function move(cfg: DavCfg, from: string, to: string, overwrite: boo
 }
 
 export async function mkcol(cfg: DavCfg, dir: string): Promise<void> {
-  await req(cfg, 'MKCOL', at(cfg, dir), { keep: [405] });
+  const r = await req(cfg, 'MKCOL', at(cfg, dir), { keep: [405] });
+  // copyparty answers 405 for a folder already there and for a file with that name: only a folder is success
+  if (r.status === 405 && !(await list(cfg, dir, 0)).some((e) => e.dir)) {
+    throw fail('EXISTS');
+  }
 }
 
 export async function dropTemp(cfg: DavCfg, path: string): Promise<void> {

@@ -128,7 +128,8 @@ export async function fakeDav(o: { rights?: string; pass?: string; prefix?: stri
       }
       const set = q.headers['x-oc-mtime'];
       const mtime = set ? Math.round(Number(set) * 1000) : Date.now();
-      if (file && f.cutPut !== null) {
+      const over = can('d') && (set || q.headers.replace); // the only PUT over a file that unlinks it first
+      if (file && over && f.cutPut !== null) {
         // copyparty unlinks before it writes: a dropped upload leaves only what arrived
         const n = f.cutPut;
         f.cutPut = null;
@@ -138,14 +139,14 @@ export async function fakeDav(o: { rights?: string; pass?: string; prefix?: stri
         return;
       }
       let to = path;
-      if (file && !(can('d') && (set || q.headers.replace))) {
+      if (file && !over) {
         const t = Date.now();
         const dot = path.lastIndexOf('.');
         const ext = dot > path.lastIndexOf('/') ? path.slice(dot) : '';
         to = `${path}-${Math.floor(t / 1000)}.${String((t % 1000) * 1000).padStart(6, '0')}-${randomBytes(6).toString('base64url')}${ext}`;
       }
       f.files.set(to, { data: body, mtime });
-      return end(201, '', { location: href(to, false) });
+      return end(201);
     }
     if (method === 'MOVE') {
       if (!can('m')) {
