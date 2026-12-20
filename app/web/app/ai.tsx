@@ -175,6 +175,8 @@ export async function ask(req: Omit<AiRequest, 'provider' | 'model'>): Promise<A
 
 export const aiBusy = () => aiState.busy;
 export const stopAi = () => void B.aiStop?.();
+/** a provider is picked and this dude can ask it: the ai: commands show */
+export const aiOn = () => !!provider() && !!B.ai;
 
 // what ai: Test asks: a reply that only proves the way there works
 const TEST = {

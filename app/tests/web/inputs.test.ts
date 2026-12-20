@@ -52,6 +52,10 @@ assert.strictEqual(schemaError(schema({ a: str('') })), 'a: need description.');
 assert.strictEqual(schemaError(schema({ a: str('two\nlines') })), 'a: description on one line.');
 assert.strictEqual(schemaError(schema({ a: str('x'.repeat(121)) })), 'a: description over 120.');
 assert.strictEqual(schemaError(schema({ a: obj({ b: obj({}, 'deep') }, 'x') })), 'a.b: no object in object.');
+assert.strictEqual(
+  schemaError(schema({ a: obj({ b: ref('event', 'the event') as never }, 'x') })),
+  'a: no ref in object.',
+);
 // the type refuses these; the check stays for a schema built past it
 assert.strictEqual(schemaError(schema({ a: str('x') }, ['b' as never])), 'required b: no such input.');
 assert.strictEqual(schemaError(schema({ a: str('x') }, ['toString' as never])), 'required toString: no such input.');

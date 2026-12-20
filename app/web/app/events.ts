@@ -19,6 +19,7 @@ import {
   undo,
 } from './actions.ts';
 import { aiBusy, commitModel, EFFORT, openModels, stopAi } from './ai.tsx';
+import { aiKey } from './aiview.tsx';
 import {
   answerEvent,
   calToday,
@@ -273,6 +274,8 @@ function onInput(e: Event) {
   } else if (el.dataset.todo && S.todoForm) {
     const k = ({ labelq: 'labelQ', taskq: 'taskQ' } as Record<string, string>)[el.dataset.todo] ?? el.dataset.todo;
     S.todoForm[k as 'title' | 'when' | 'labelQ' | 'taskQ' | 'notes'] = el.value;
+  } else if (el.dataset.a === 'aiq' && S.overlay?.kind === 'ai') {
+    S.overlay.typed = el.value;
   } else if (el.dataset.a === 'cq' && S.overlay?.kind === 'cmd') {
     S.overlay.q = el.value;
     S.overlay.i = 0;
@@ -408,7 +411,7 @@ function menuKey({ e, k }: Key): boolean {
 
 // ⌃Tab steps through a form's fields (the composer has its own)
 function fieldTabKey({ e, k, mod, tgt }: Key): boolean {
-  if (!(k === 'Tab' && mod && typing(tgt) && !tgt.closest('.composer'))) {
+  if (!(k === 'Tab' && mod && typing(tgt) && !tgt.closest('.composer')) || S.overlay) {
     return false;
   }
   e.preventDefault();
@@ -464,12 +467,14 @@ function paletteChord({ e, k, mod }: Key): boolean {
 }
 
 // a layer open (the palette, a file, a picker) takes every key
-function layerKey({ e, k }: Key): boolean {
+function layerKey({ e, k, mod }: Key): boolean {
   const o = S.overlay;
   if (!o) {
     return false;
   }
-  if (k === 'Escape') {
+  if (o.kind === 'ai') {
+    aiKey(e, mod);
+  } else if (k === 'Escape') {
     e.preventDefault();
     closeLayer();
   } else if (o.kind === 'file') {

@@ -2,17 +2,20 @@
 // The command table: each screen's commands (commands/*.ts) in one list, found by id; the palette's order of them;
 // and runCommand, which runs one with inputs, as a plan step does.
 
-import { schemaError, type Values, valuesError } from '../inputs.ts';
+import type { GivenIds, Offer, Refusal } from '../aiplan.ts';
+import { type Kind, schemaError, type Values, valuesError } from '../inputs.ts';
+import { buildContext } from './aicontext.ts';
+import { AI } from './commands/ai.ts';
 import { APP } from './commands/app.ts';
 import { CALENDAR } from './commands/calendar.ts';
-import type { Command, Row } from './commands/command.ts';
+import type { Before, Command, Row } from './commands/command.ts';
 import { COMPOSE } from './commands/compose.ts';
 import { MAIL } from './commands/mail.ts';
 import { NOTES } from './commands/notes.ts';
 import { TODO } from './commands/todo.ts';
 import { B, change, chord, DESKTOP, MOD, S } from './core.ts';
 
-export const COMMANDS: readonly Command[] = [...MAIL, ...COMPOSE, ...CALENDAR, ...TODO, ...NOTES, ...APP];
+export const COMMANDS: readonly Command[] = [...MAIL, ...COMPOSE, ...CALENDAR, ...TODO, ...NOTES, ...APP, ...AI];
 type OwnId<C> = C extends { id: infer I } ? (string extends I ? never : I) : never;
 export type CommandId = OwnId<
   | (typeof MAIL)[number]
@@ -21,6 +24,7 @@ export type CommandId = OwnId<
   | (typeof TODO)[number]
   | (typeof NOTES)[number]
   | (typeof APP)[number]
+  | (typeof AI)[number]
 >;
 export const command = (id: CommandId) => COMMANDS.find((c) => c.id === id) as Command;
 
@@ -50,7 +54,8 @@ export const ORDER = `
   new-mail edit-event send rsvp-event-yes rsvp-event-maybe rsvp-event-no load-images always-load-images-sender
   always-load-images-domain save-attachment change-text save-event edit-todo mark-event-done todo-from-event
   save-todo ai-test open-notes create-note open-note rename-note move-note trash-note search-notes create-folder
-  pick-notes-folder show-all-people mail-from-sender mail-from-sender-domain`
+  pick-notes-folder show-all-people mail-from-sender mail-from-sender-domain ai-ask ai-fix-typos ai-event-from-mail
+  ai-todo-from-mail ai-summarize ai-draft-reply`
   .trim()
   .split(/\s+/);
 // each command once: one left out would never show in the palette
@@ -203,9 +208,48 @@ export const SHEET = (
   }
 }
 
+/** who a step of command id mails once the steps before it ran (to null: people not loaded yet), or null when it mails
+ * no one */
+export function mailsOf(id: string, v: Values, before: Before = []): { what: string; to: string[] | null } | null {
+  const m = COMMANDS.find((x) => x.id === id)?.mails,
+    to = m ? m.to(v, before) : [];
+  return m && (m.always || to === null || to.length) ? { what: m.what, to } : null;
+}
+
+/** fetches who a step of command id mails (Mails.load); a failure throws */
+export const loadMails = async (id: string, v: Values) => COMMANDS.find((x) => x.id === id)?.mails?.load?.(v);
+
+/** with no send said, a step that would mail is made ready for the user (its prepare) in place of running */
+const prepared = (send: boolean, id: string, v: Values, before: Before = []) =>
+  !send && !!COMMANDS.find((x) => x.id === id)?.prepare && !!mailsOf(id, v, before);
+
+/** why a plan step can't be in the plan (null: it can): with no send said, one that mails and has no prepare, or a
+ * second one prepared (one form open at a time) */
+export function mailRefusal(send: boolean, id: string, v: Values, before: Before = []): Refusal | null {
+  const c = COMMANDS.find((x) => x.id === id),
+    m = !send && mailsOf(id, v, before);
+  if (!c || !m) {
+    return null;
+  }
+  if (!c.prepare) {
+    return {
+      model: `${id} sends ${m.what}, and the user did not say send. leave it out.`,
+      user: `${c.t} sends ${m.what}. say "ok, send it" to do it.`,
+    };
+  }
+  return before.some((s, i) => prepared(send, s.command, s.inputs, before.slice(0, i)))
+    ? {
+        model: `${id} only opens its form with no send said, and an earlier step opens one. one form a plan.`,
+        user: 'one event form at a time. say "ok, send it", or ask again.',
+      }
+    : null;
+}
+
 /** run a command by its id with these inputs, as a plan step does: bad inputs throw before it runs, and a command
- * with no inputs never runs (its run() would act on the selection) */
-export function runCommand(id: string, v: Values = {}): unknown {
+ * with no inputs never runs (its run() would act on the selection). send: the typed line said send; with no send, a
+ * step that would mail people is prepared for the user instead, or refused. shown: who the plan said it mails (after
+ * loadMails); one it would mail besides them stops it, as does one not loaded */
+export function runCommand(id: string, v: Values = {}, send = true, shown?: string[]): unknown {
   const c = COMMANDS.find((x) => x.id === id);
   if (!c) {
     throw new Error(`no command “${id}”.`);
@@ -217,7 +261,38 @@ export function runCommand(id: string, v: Values = {}): unknown {
   if (err) {
     throw new Error(err);
   }
-  return change(() => c.apply?.(v));
+  const no = mailRefusal(send, id, v);
+  if (no) {
+    throw new Error(no.user);
+  }
+  const m = shown && send ? mailsOf(id, v) : null;
+  if (m?.to === null) {
+    throw new Error('guests no load. try again.');
+  }
+  const seen = new Set(shown?.map((a) => a.toLowerCase())),
+    unseen = m?.to?.filter((a) => !seen.has(a.toLowerCase())) ?? [];
+  if (unseen.length) {
+    throw new Error(`would mail ${unseen.join(', ')}, not in plan. stopped.`);
+  }
+  return change(() => (prepared(send, id, v) ? c.prepare?.(v) : c.apply?.(v)));
+}
+
+/** the kind of thing a command acts on: its target's, or its mail's */
+const refKind = (c: (typeof COMMANDS)[number]) =>
+  ((c.inputs?.properties.target ?? c.inputs?.properties.mail) as { ref?: Kind } | undefined)?.ref;
+
+/** the commands offered: those that run here, make something new, act on a kind of thing given out, or that the ai:
+ * command adds (also) */
+export function offers(given: GivenIds, also: readonly string[] = [], send = true): Offer[] {
+  const kinds = new Set([...given.values()].map((g) => g.kind));
+  return COMMANDS.flatMap((c) => {
+    const k = refKind(c);
+    return c.inputs &&
+      (send || !c.mails?.always) &&
+      (!c.when || c.when() || c.creates || (k && kinds.has(k)) || also.includes(c.id))
+      ? [{ id: c.id, t: c.t, inputs: c.inputs }]
+      : [];
+  });
 }
 
 // the smoke test runs commands by id with these (tests/ui/smoke.ts): a plan step's (__run) and a key's (__press)
@@ -238,6 +313,16 @@ if (!DESKTOP) {
         target: (c.inputs?.properties.target as { ref?: string } | undefined)?.ref ?? null,
         descs: Object.values(c.inputs?.properties ?? {}).map((p) => (p as { description?: string }).description ?? ''),
       })),
+    __aiContext: () => {
+      const c = buildContext();
+      return {
+        view: c.view,
+        text: c.text,
+        ids: [...c.given.keys()],
+        offers: offers(c.given).map((o) => o.id),
+        read: (id: string) => c.readers.get(id)?.() ?? null,
+      };
+    },
     __keys: () => [...COMMANDS, ...KEYS].flatMap((r) => (r.k ? [{ t: r.t, k: chord(r.k) }] : [])),
   });
 }

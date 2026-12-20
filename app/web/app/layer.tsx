@@ -3,6 +3,8 @@
 
 import { createEffect, createMemo, For, Show } from 'solid-js';
 import { errText } from '../errors.ts';
+import { stopAi } from './ai.tsx';
+import { AiPlan } from './aiview.tsx';
 import type { Row as PaletteRow } from './commands/command.ts';
 import { keyRow, SHEET, tip } from './commands.ts';
 import { B, change, glyph, layer, M, type Overlay, on, type PickerMode, S, toast, toasts } from './core.ts';
@@ -227,15 +229,23 @@ export const Layer = () => {
   // file viewer have no box: a key pressed under them must not land in a reply, and the sheet takes the focus, so ↓ ↑
   // and Page Down scroll it. A file's blob goes with it. A new palette gets the cursor in its box; the same one, typed
   // in or moved through, keeps its picked row in view
-  let was: Overlay | null = null;
+  let was: Overlay | null = null,
+    thinking = false; // was an ai run's, still thinking
   createEffect(
     () => {
       const o = S.overlay;
-      return { o, kind: o?.kind, at: o?.kind === 'cmd' ? `${o.q}\n${palettePick()}` : '' };
+      // an ai run's field comes and goes with its phase
+      return { o, kind: o?.kind, at: o?.kind === 'cmd' ? `${o.q}\n${palettePick()}` : o?.kind === 'ai' ? o.phase : '' };
     },
-    ({ o, kind }) => {
+    ({ o, kind, at }) => {
       const fresh = o !== was,
         focused = document.activeElement as HTMLElement | null;
+      // ai over ai is left: B.aiStop is global and would stop the new run. No key starts one over a thinking one now;
+      // if one comes, the old run's answer is still dropped (aiview.tsx token), though its request runs on
+      if (fresh && thinking && kind !== 'ai') {
+        stopAi(); // Esc, a click beside it, Ctrl+K, Ctrl+, or a lock: whatever took its place, the run stops
+      }
+      thinking = at === 'thinking';
       was = o;
       if (o && !M.layerFrom) {
         M.layerFrom = focused;
@@ -249,7 +259,10 @@ export const Layer = () => {
         URL.revokeObjectURL(M.fileUrl);
         M.fileUrl = null;
       }
-      if (o && kind !== 'cmd') {
+      if (kind === 'ai') {
+        // its field, or with none (thinking, no plan) the dialog: keys go to it, not to the screen under it
+        (layer.querySelector<HTMLElement>('.ai input') ?? layer.querySelector<HTMLElement>('.ai'))?.focus();
+      } else if (o && kind !== 'cmd') {
         focused?.blur();
         if (kind === 'keys') {
           layer.querySelector<HTMLElement>('.keys')?.focus();
@@ -271,6 +284,8 @@ export const Layer = () => {
             <Viewer o={o} />
           ) : o.kind === 'keys' ? (
             <KeysDialog />
+          ) : o.kind === 'ai' ? (
+            <AiPlan o={o} />
           ) : o.kind === 'lock' ? (
             <LockDialog o={o} />
           ) : null}

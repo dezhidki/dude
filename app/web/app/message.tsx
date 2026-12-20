@@ -36,7 +36,7 @@ import { goBoard, openTodo, todosOf } from './todo.ts';
 const QUOTE =
   /^(?:On [^\n]{0,300}wrote:[ \t]*$|-{2,}\s*(?:Original Message|Alkuperäinen viesti)\s*-{2,}|_{8,}[ \t]*$|(?:From|Lähettäjä|Från|Von): [^\n]+\n(?:Sent|Date|Lähetetty|Skickat|Gesendet|To|Vastaanottaja): |>)/m;
 
-function splitQuote(text: string) {
+export function splitQuote(text: string) {
   const i = (text || '').search(QUOTE);
   return i > 0 ? [text.slice(0, i).trimEnd(), text.slice(i)] : [text || '', ''];
 }
@@ -152,7 +152,7 @@ export function Thread() {
   );
 }
 
-const snip = (text: unknown, n: number) =>
+export const snip = (text: unknown, n: number) =>
   (splitQuote(String(text || ''))[0] as string).replace(/\s+/g, ' ').slice(0, n);
 
 function clickMsg(i: number) {

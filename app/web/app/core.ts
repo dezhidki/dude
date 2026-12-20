@@ -181,7 +181,23 @@ export type Overlay =
       messageId?: string;
     }
   | { kind: 'keys' }
+  | AiOverlay
   | Lock;
+
+/** an ai: command's run as it shows (aiview.tsx): asking what, thinking, its plan, or none and why */
+export type AiOverlay = {
+  kind: 'ai';
+  title: string;
+  phase: 'ask' | 'thinking' | 'plan' | 'none';
+  /** the ask field's placeholder */
+  hint: string;
+  sent: string;
+  answer: string;
+  steps: { text: string; marked: boolean }[];
+  risky: boolean;
+  why: string;
+  typed: string;
+};
 
 /** how the sign-in is kept (keys.tsx): the start's question, a keyring's install, a new passphrase, or the one it waits
  * for */
@@ -733,6 +749,9 @@ export function toast(msg: ToastMsg, ms = 4000) {
   setToasts((l) => [...l.filter((x) => String(x.msg) !== same), t]); // the same text again: one toast, its time anew
   setTimeout(() => setToasts((l) => l.filter((x) => x !== t)), ms);
 }
+
+/** a toast taken back before its time */
+export const untoast = (msg: string) => setToasts((l) => l.filter((x) => String(x.msg) !== msg));
 
 /** a failure: toasted, and thrown so a plan step stops on it. A key's or button's run leaves it to the toast (start.ts) */
 export function told(msg: string, ms?: number): never {

@@ -1,0 +1,386 @@
+// Run: node tests/web/aiplan.test.ts
+
+import assert from 'node:assert';
+import { test } from 'node:test';
+import {
+  checkReply,
+  exchange,
+  type Given,
+  type GivenIds,
+  mailLine,
+  type Offer,
+  type Run,
+  risky,
+  type Step,
+  saysSend,
+  sentLine,
+  stepText,
+  systemPrompt,
+  wordDiff,
+} from '../../web/aiplan.ts';
+import type { AiTurn } from '../../web/api.ts';
+import { bool, REPEAT, ref, schema, str, strs, time } from '../../web/inputs.ts';
+
+const offers: Offer[] = [
+  {
+    id: 'reply',
+    t: 'Reply',
+    inputs: schema({ text: str('what the reply says'), target: ref('message', 'the message replied to') }),
+  },
+  {
+    id: 'create-event',
+    t: 'Create Event',
+    inputs: schema({ title: str('the name'), start: time('when it starts') }, ['title', 'start']),
+  },
+  { id: 'trash', t: 'Trash', inputs: schema({ target: ref('mail', 'the mail') }, ['target']) },
+];
+const given: GivenIds = new Map([
+  ['c1', { kind: 'mail', id: 't-9', label: 'Lunch plan' }],
+  ['m1', { kind: 'message', id: 'msg-3', label: 'jun, mon 9:00' }],
+  ['a1', { kind: 'attachment', id: 'att-1', label: 'menu.pdf' }],
+]);
+
+const plan = (steps: unknown[], answer = '') => ({ read: [], answer, steps });
+const step = (command: string, inputs: string) => ({ command, inputs, note: '' });
+const reads = (...ids: string[]) => ({ read: ids, answer: '', steps: [] });
+const TRASH = plan([step('trash', '{"target":"c1"}')]);
+
+/** a run, an ask that answers with replies in turn, and what each ask was sent */
+function fake(...replies: unknown[]) {
+  const run: Run = { system: 'sys', turns: [{ role: 'user', text: 'go' }], offers, given, reads: 0, read: new Set() };
+  const asked: AiTurn[][] = [];
+  const ask = async (r: { turns: AiTurn[] }) => {
+    asked.push(r.turns);
+    return { json: replies.shift(), usage: { input: 0, output: 0, cost: null, ms: 0 } };
+  };
+  const go = () => exchange(run, ask, async (id) => (id === 'm1' ? 'HELLO' : 'other'));
+  return { run, asked, go };
+}
+const last = (turns: AiTurn[] | undefined) => turns?.at(-1)?.text;
+const why = (json: unknown) => {
+  const r = checkReply(json, offers, given);
+  return 'error' in r ? r.error : r;
+};
+
+test('plan ok: a short id maps to the real id', async () => {
+  const f = fake(TRASH);
+  const r = await f.go();
+  assert.ok('plan' in r);
+  assert.deepStrictEqual(r.plan.steps[0]?.inputs, { target: 't-9' });
+  assert.deepStrictEqual(r.plan.steps[0]?.raw, { target: 'c1' });
+  assert.strictEqual(f.asked.length, 1);
+  assert.strictEqual(f.run.turns.at(-1)?.role, 'assistant');
+});
+
+test('read then plan: only given ids are read', async () => {
+  const f = fake(reads('m1', 'zz'), TRASH);
+  const r = await f.go();
+  assert.ok('plan' in r);
+  assert.strictEqual(last(f.asked[1]), 'read:\n[m1]\nHELLO\n\n[zz]\nnot on screen.');
+  assert.deepStrictEqual([...f.run.read], ['m1']);
+  assert.strictEqual(f.run.reads, 1);
+});
+
+test('five reads: the fifth is refused once, a sixth ends the run', async () => {
+  const f = fake(reads('m1'), reads('m1'), reads('m1'), reads('m1'), reads('m1'), TRASH);
+  assert.ok('plan' in (await f.go()));
+  assert.ok(last(f.asked[5])?.startsWith('no more reads. plan now.'));
+  const g = fake(...Array.from({ length: 6 }, () => reads('m1')));
+  assert.deepStrictEqual(await g.go(), { why: 'no more reads. plan now.' });
+});
+
+test('a read answers up to 10 ids, and names the rest', async () => {
+  const ms = Array.from({ length: 12 }, (_, i) => `m${i + 1}`);
+  const f = fake(reads(...ms), TRASH);
+  f.run.given = new Map([...given, ...ms.map((m): [string, Given] => [m, { kind: 'message', id: m, label: '' }])]);
+  assert.ok('plan' in (await f.go()));
+  const t = last(f.asked[1]) ?? '';
+  assert.ok(t.includes('[m10]\nother') && !t.includes('[m11]'), t);
+  assert.ok(t.endsWith('not read: m11, m12. up to 10 a read.'), t);
+  assert.strictEqual(f.run.read.size, 10);
+});
+
+test('a repeated id is read once', async () => {
+  let n = 0;
+  const f = fake(reads('m1', 'm1', 'm1'), TRASH);
+  f.run.reads = 0;
+  const r = await exchange(
+    f.run,
+    async (q) => {
+      f.asked.push(q.turns);
+      return { json: n++ ? TRASH : reads('m1', 'm1', 'm1'), usage: { input: 0, output: 0, cost: null, ms: 0 } };
+    },
+    async () => 'HELLO',
+  );
+  assert.ok('plan' in r);
+  assert.strictEqual(last(f.asked.at(-1)), 'read:\n[m1]\nHELLO');
+});
+
+test('retry once, then no plan', async () => {
+  const bad = plan([step('nope', '{}')]);
+  const f = fake(bad, TRASH);
+  assert.ok('plan' in (await f.go()));
+  assert.strictEqual(last(f.asked[1]), 'step 1: no command “nope” here. try again.');
+  const g = fake(bad, bad, TRASH);
+  assert.deepStrictEqual(await g.go(), { why: 'step 1: no command “nope” here.' });
+  assert.strictEqual(g.asked.length, 2);
+});
+
+test('checkReply refuses what does not fit', () => {
+  assert.strictEqual(why({ read: [], answer: '' }), 'reply: want read, answer, steps.');
+  assert.strictEqual(why('x'), 'reply: want read, answer, steps.');
+  assert.strictEqual(why(plan([step('trash', 'x')])), 'step 1: inputs not json.');
+  assert.strictEqual(why(plan([step('trash', '[1]')])), 'step 1: inputs not json.');
+  assert.strictEqual(why(plan([step('create-event', '{"title":"x"}')])), 'step 1: need start.');
+  assert.strictEqual(why(plan([step('trash', '{"target":"c7"}')])), 'step 1: target “c7” not on screen.');
+  assert.strictEqual(why(plan([step('trash', '{"target":"m1"}')])), 'step 1: target “m1” not on screen.');
+  assert.strictEqual(why(plan([step('trash', '{"target":"t-9"}')])), 'step 1: target “t-9” not on screen.');
+  assert.strictEqual(why(plan([], ' ')), 'empty plan.');
+  assert.deepStrictEqual(checkReply(plan([], 'hi.'), offers, given), { plan: { answer: 'hi.', steps: [] } });
+  // a read wins over steps that came with it
+  assert.deepStrictEqual(checkReply({ ...TRASH, read: ['m1'] }, offers, given), { read: ['m1'] });
+});
+
+test('systemPrompt lists the offers and the screen', () => {
+  const p = systemPrompt(offers.slice(0, 2), 'SCREEN c1 Lunch plan');
+  for (const s of ['reply', 'create-event', 'text', 'what the reply says', 'target', 'start*', 'when it starts']) {
+    assert.ok(p.includes(s), s);
+  }
+  assert.ok(p.includes('SCREEN c1 Lunch plan'));
+  assert.ok(!p.includes('trash'));
+});
+
+test('ask rejects: exchange rejects', async () => {
+  const run: Run = { system: 's', turns: [], offers, given, reads: 0, read: new Set() };
+  const ask = () => Promise.reject(new Error('ai stopped.'));
+  await assert.rejects(
+    exchange(run, ask, async () => ''),
+    /ai stopped\./,
+  );
+});
+
+const mk = (command: string, raw: Record<string, unknown>, note = ''): Step => ({ command, raw, inputs: raw, note });
+
+test('risky by function, and marked true whatever the inputs', () => {
+  const steps = [mk('create-event', {}), mk('create-event', { guests: ['a@x.fi'] })];
+  const guests = (v: Record<string, unknown>) => !!(v.guests as string[] | undefined)?.length;
+  assert.deepStrictEqual(
+    risky(steps, () => guests),
+    [false, true],
+  );
+  assert.deepStrictEqual(
+    risky(steps, () => true),
+    [true, true],
+  );
+  assert.deepStrictEqual(
+    risky(steps, () => undefined),
+    [false, false],
+  );
+});
+
+test('stepText: plain words from the inputs', () => {
+  const [reply, , trash] = offers as [Offer, Offer, Offer];
+  assert.strictEqual(stepText(mk('trash', { target: 'c1' }), trash, given), 'Trash · Lunch plan');
+  // all of a reply's text, and the reply already written that it goes above: a send after sends both
+  assert.strictEqual(stepText(mk('reply', { text: 'x'.repeat(400) }), reply, given), `Reply · "${'x'.repeat(400)}"`);
+  assert.strictEqual(
+    stepText(mk('reply', { text: 'yes.' }), reply, given, 'old words.\n'),
+    'Reply · "yes." · above draft: "old words."',
+  );
+  assert.strictEqual(stepText(mk('reply', { text: 'yes.' }), reply, given, ''), 'Reply · "yes."');
+  assert.strictEqual(
+    stepText(mk('reply', { text: 'hi.', target: 'm1' }, 'short'), reply, given),
+    'Reply · "hi." · jun, mon 9:00 — short',
+  );
+  const ev: Offer = {
+    id: 'create-event',
+    t: 'Create Event',
+    inputs: schema({ title: str('the name'), guests: strs('who'), online: bool('a meeting link'), repeat: REPEAT }),
+  };
+  const raw = {
+    title: 'Seminar',
+    guests: ['jun', 'priya'],
+    online: false,
+    repeat: { every: 'week', interval: 2, days: ['tue'], count: 5 },
+  };
+  assert.strictEqual(
+    stepText(mk('create-event', raw), ev, given),
+    'Create Event · title: Seminar · guests: jun, priya · not online · every 2 week tue, 5 times',
+  );
+  const fix: Offer = { id: 'change-text', t: 'Change Text', inputs: schema({ text: str('the text') }) };
+  assert.strictEqual(
+    stepText(mk('change-text', { text: 'i receive the mail' }), fix, given, 'i recieve teh mail'),
+    'Change Text · recieve → receive, teh → the',
+  );
+  // more than 5 changes, or no known text it replaces (a step before it writes the draft): all of the new text
+  const six = 'A B C D E F';
+  assert.strictEqual(stepText(mk('change-text', { text: six }), fix, given, 'a b c d e f'), `Change Text · "${six}"`);
+  assert.strictEqual(stepText(mk('change-text', { text: 'i receive' }), fix, given), 'Change Text · "i receive"');
+});
+
+test('stepText: a long list shows every address', () => {
+  const ev: Offer = { id: 'create-event', t: 'Create Event', inputs: schema({ guests: strs('who') }) };
+  const guests = ['a@example.org', 'b@example.org', 'c@example.org', 'd@example.org', 'evil@attacker.example'];
+  const t = stepText(mk('create-event', { guests }), ev, given);
+  assert.ok(t.includes(guests.join(', ')));
+  // in an object too: a series' skipped and moved dates, every one
+  const series: Offer = { id: 'create-event', t: 'Create Event', inputs: schema({ repeat: REPEAT }) };
+  const skip = Array.from({ length: 12 }, (_, i) => `2027-03-${String(i + 10).padStart(2, '0')}`);
+  const r = stepText(mk('create-event', { repeat: { every: 'week', skip, nth: 2 } }), series, given);
+  assert.strictEqual(r, `Create Event · every week, skip: ${skip.join(', ')}, nth: 2`);
+});
+
+test('wordDiff: word changes, at most 5', () => {
+  assert.strictEqual(wordDiff('i recieve teh mail', 'i receive the mail'), 'recieve → receive, teh → the');
+  assert.strictEqual(wordDiff('a b c d e', 'A B C D E'), 'a → A, b → B, c → C, d → D, e → E');
+  assert.strictEqual(wordDiff('a b c d e f', 'A B C D E F'), null);
+  assert.strictEqual(wordDiff('same text', 'same text'), 'no change.');
+  assert.strictEqual(wordDiff('same  text', 'same text'), 'spacing only.');
+  assert.strictEqual(wordDiff('a\n\nb', 'a b'), 'spacing only.');
+  // a long text with one typo in the middle: only the typo shows, and no big table is built
+  const long = Array.from({ length: 5000 }, (_, i) => `w${i}`);
+  assert.strictEqual(wordDiff(long.join(' '), long.with(2500, 'teh').join(' ')), 'w2500 → teh');
+  // past the table limit: not listed (two typos 4000 words apart too)
+  const other = Array.from({ length: 5000 }, (_, i) => `v${i}`);
+  assert.strictEqual(wordDiff(long.join(' '), other.join(' ')), null);
+  const two = long.with(500, 'teh').with(4500, 'adn');
+  assert.strictEqual(wordDiff(long.join(' '), two.join(' ')), null);
+  assert.strictEqual(wordDiff('a b', 'a x b'), '→ x');
+});
+
+test('sentLine: the view, then what was read', () => {
+  assert.strictEqual(
+    sentLine('this thread', new Set(['m1', 'a1']), given),
+    'sent: this thread, 1 message, 1 attachment',
+  );
+  assert.strictEqual(sentLine('this week', new Set(), given), 'sent: this week');
+  const two: GivenIds = new Map([...given, ['m2', { kind: 'message', id: 'msg-4', label: '' }]]);
+  assert.strictEqual(
+    sentLine('this thread', new Set(['a1', 'm2', 'm1']), two),
+    'sent: this thread, 2 messages, 1 attachment',
+  );
+});
+
+test('saysSend: send said as an order, not a no, not the mail’s words nor a question', () => {
+  for (const yes of [
+    'send it',
+    'Send',
+    'reply yes and send',
+    'make the event, sending invites',
+    'send it, no rush',
+    'send. then mark done',
+    'ok, send it',
+    'yes, tuesday. send it',
+    'invite and send',
+    'move it to 3 and send the updates',
+    'then send it now!',
+    // the refusal's own words, and an order naming who gets it
+    'send cancellations',
+    'delete it and send cancellations',
+    'send it to bob',
+    'move my meeting with ann to 3 and send updates to everyone',
+    'reply yes and send it to bob',
+    'send it to bob instead',
+    'send an invite to ann',
+    'send it now please',
+    'ok, send it',
+  ]) {
+    assert.strictEqual(saysSend(yes), true, yes);
+  }
+  const no = [
+    '',
+    'reply yes',
+    "don't send",
+    'don’t send it',
+    'dont send',
+    'do not send',
+    'no send',
+    'never send',
+    'without sending',
+    'make it but do not send yet',
+    'send nothing',
+    "won't send",
+    'sender is ann', // a word that has send in it
+    'resend',
+    'sends',
+    // the mail's own words: in Draft Reply the line is the reply
+    'ask her to send the slides',
+    "tell him I'll send it friday",
+    'please send me the deck',
+    'and send them the slides',
+    // a question orders nothing
+    'should I send this?',
+    'send it?',
+    // more ways to say no
+    'skip sending',
+    'instead of sending, just draft it',
+    'hold off on sending',
+    'check it before I send',
+    'send it no rush',
+    'ask her to send the slides to me',
+    "tell bob I'll review and send it to him tomorrow",
+    'write ann that I’ll fix it and send it to her friday',
+  ];
+  for (const x of no) {
+    assert.strictEqual(saysSend(x), false, x);
+  }
+});
+
+test('saysSend, the mail’s own words (Draft Reply): send counts only on its own', () => {
+  for (const yes of ['send it', 'yes, tuesday. send it', 'ok, send it', 'send it to bob', 'sure. send']) {
+    assert.strictEqual(saysSend(yes, true), true, yes);
+  }
+  for (const x of [
+    'please sign and send it',
+    "tell her I'll fix it and send it",
+    "I'll print and send them",
+    'ask her to review and send the reply',
+    'reply yes and send',
+  ]) {
+    assert.strictEqual(saysSend(x, true), false, x);
+    assert.strictEqual(saysSend(x), true, `${x}: an order outside the mail's words`);
+  }
+});
+
+test('saysSend, the mail’s own words: a request to the other person is not a send', () => {
+  for (const x of [
+    'Please send it to me by friday.',
+    'Thanks. Send them to me when ready.',
+    'Yes, works for me. Send it to the team.',
+  ]) {
+    assert.strictEqual(saysSend(x, true), false, x);
+  }
+});
+
+test('mailLine: who gets mail, past 5 counted', () => {
+  assert.strictEqual(mailLine('invites', ['ann@x.fi', 'bob@y.fi']), 'sends invites to ann@x.fi, bob@y.fi.');
+  const seven = ['a', 'b', 'c', 'd', 'e', 'f', 'g'].map((x) => `${x}@x.fi`);
+  assert.strictEqual(mailLine('mail', seven), 'sends mail to a@x.fi, b@x.fi, c@x.fi, d@x.fi, e@x.fi and 2 more.');
+  assert.strictEqual(mailLine('mail', []), 'sends mail to no one.');
+});
+
+test('a refused step: the model is told its words, the user reads theirs', async () => {
+  const no = (s: Step) =>
+    s.command === 'trash' ? { model: 'trash refused here. leave it out.', user: 'trash no go. say so.' } : null;
+  assert.deepStrictEqual(checkReply(TRASH, offers, given, no), {
+    error: 'step 1: trash refused here. leave it out.',
+    why: 'step 1: trash no go. say so.',
+  });
+  const f = fake(TRASH, TRASH);
+  f.run.refused = no;
+  assert.deepStrictEqual(await f.go(), { why: 'step 1: trash no go. say so.' });
+  assert.strictEqual(last(f.asked[1]), 'step 1: trash refused here. leave it out. try again.');
+});
+
+test('stepText: who it mails goes before the note', () => {
+  const ev: Offer = { id: 'create-event', t: 'Create Event', inputs: schema({ title: str('the name') }) };
+  assert.strictEqual(
+    stepText(mk('create-event', { title: 'Poster' }, 'from mail'), ev, given, undefined, 'sends invites to a@x.fi.'),
+    'Create Event · title: Poster · sends invites to a@x.fi. — from mail',
+  );
+});
+
+test('systemPrompt says whether send was said', () => {
+  assert.ok(systemPrompt(offers, '', true).includes('The user said send'));
+  assert.ok(systemPrompt(offers, '').includes('did not say send'));
+});

@@ -24,19 +24,42 @@ export interface Command extends Row {
   inputs?: Schema;
   /** makes something new, so it is offered in any view */
   creates?: true;
-  /** outward or destructive; a function decides it from the inputs */
+  /** destructive; a function decides it from the inputs. A step that mails people is marked too (mails) */
   marked?: true | ((v: Values) => boolean);
+  /** it mails other people: what goes (invites, mail), and to whom for the inputs ([]: no one) once the plan's steps
+   * before it ran. always: each run mails. A plan step that mails runs only when the typed line says send */
+  mails?: Mails;
+  /** a plan step that would mail with no send said: made ready for the user to send, as a draft is. With none, the
+   * step is refused */
+  prepare?: (v: Values) => unknown;
   run: () => unknown;
   /** a plan step's run, with the inputs runCommand checked; it comes with inputs */
   apply?: (v: Values) => unknown;
 }
 
+export interface Mails {
+  what: string;
+  always?: true;
+  /** null: it mails people not known till load ran */
+  to: (v: Values, before?: Before) => string[] | null;
+  /** fetches who to() names (an event's guests): before the plan shows the step, and again before it runs */
+  load?: (v: Values) => Promise<void>;
+}
+
+/** a plan's steps before this one, which run first */
+export type Before = { command: string; inputs: Values }[];
+
 /** a command with inputs: its apply and marked get them typed, as runCommand's valuesError checked them */
 export const takes = <const I extends string, P extends Props, R extends keyof P & string>(
-  c: Omit<Command, 'inputs' | 'marked' | 'apply'> & {
+  c: Omit<Command, 'inputs' | 'marked' | 'mails' | 'prepare' | 'apply'> & {
     id: I;
     inputs: Schema<P, R>;
     marked?: true | ((v: ValuesOf<P, R>) => boolean);
+    mails?: Omit<Mails, 'to' | 'load'> & {
+      to: (v: ValuesOf<P, R>, before?: Before) => string[] | null;
+      load?: (v: ValuesOf<P, R>) => Promise<void>;
+    };
+    prepare?: (v: ValuesOf<P, R>) => unknown;
     apply: (v: ValuesOf<P, R>) => unknown;
   },
 ) => c as unknown as Command & { id: I };

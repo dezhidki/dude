@@ -1283,7 +1283,8 @@ textarea {
   background: rgba(0, 0, 0, 0.25);
   padding-top: 20vh;
 }
-.cmd {
+.cmd,
+.ai {
   width: 680px;
   max-width: calc(100vw - 24px);
   background: var(--pal);
@@ -1356,6 +1357,83 @@ textarea {
   border: 1.5px solid currentColor;
   opacity: 0.8;
   flex-shrink: 0;
+}
+/* an ai: command's plan (aiview.tsx): the palette's box and type, its steps numbered, a step that sends or deletes
+   marked and bold; long answers and plans scroll inside it */
+.ai {
+  display: flex;
+  flex-direction: column;
+  max-height: calc(88vh - 24px);
+  outline: none;
+}
+.scrim.ai-scrim {
+  padding-top: 12vh; /* higher than the palette: room for a long plan's steps */
+}
+.ai .cmd-h {
+  justify-content: space-between;
+  flex-shrink: 0;
+}
+.ai-t,
+.ai-sent {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.ai-sent {
+  color: var(--text-3);
+  font-size: 13px;
+}
+.ai-msg,
+.ai-a,
+.ai ol,
+.ai-foot {
+  margin: 16px 36px 0;
+  font: 400 15px / 22px var(--mono);
+  overflow-wrap: anywhere;
+}
+.ai-a {
+  font: 400 14px / 22px var(--sans); /* the answer is read: sans, as a mail is */
+  white-space: pre-wrap;
+  max-height: 30vh;
+  overflow-y: auto;
+  flex-shrink: 0;
+}
+.ai ol {
+  list-style: none;
+  padding: 0;
+  min-height: 44px;
+  overflow-y: auto;
+}
+.ai li {
+  display: flex;
+  gap: 14px;
+  padding: 4px 0;
+  color: var(--text-2);
+}
+.ai li .s {
+  white-space: pre-wrap; /* a reply's paragraphs, as written */
+}
+.ai li .n {
+  min-width: 1.5em;
+  text-align: right;
+  color: var(--text-3);
+}
+.ai li.marked {
+  color: var(--text);
+  font-weight: 700;
+}
+.ai li.marked .s::before {
+  content: "■ ";
+}
+.ai .cmd-in {
+  flex-shrink: 0;
+  margin: 20px 0 0;
+}
+.ai-foot {
+  flex-shrink: 0;
+  margin-bottom: 16px;
+  color: var(--text-3);
+  font-size: 13px;
 }
 .dlg {
   max-width: calc(100vw - 24px);
@@ -1630,6 +1708,19 @@ textarea {
     margin: 12px 16px 0;
     padding: 0;
   }
+  .ai-msg,
+  .ai-a,
+  .ai ol,
+  .ai-foot {
+    margin-left: 16px;
+    margin-right: 16px;
+  }
+  .ai {
+    max-height: calc(90vh - 24px);
+  }
+  .scrim.ai-scrim {
+    padding-top: 10vh;
+  }
   .keys {
     grid-template-columns: 1fr;
   }
@@ -1698,6 +1789,7 @@ textarea {
   animation: k-fade 0.1s ease-out;
 }
 .cmd,
+.ai,
 .dlg {
   animation: k-pop 0.14s cubic-bezier(0.2, 0.9, 0.3, 1.1);
 }

@@ -308,13 +308,12 @@ for (const [s, label] of [
 // a bold or strike after the last close is left as typed
 assert.match(toHtml('**a** x **b ~~c~~ ~~d'), /<b>a<\/b> x \*\*b <s>c<\/s> ~~d/);
 // Hostile quotes: a draft save renders the quote of the mail you reply to. toHtml's own rules read each of these in
-// time that grows with its length, and a tree too deep to build or walk goes out plain: none throws, and every one
-// together renders in under a second. Code whose Lezer parse takes seconds is stopped by the looks worker (looks.test.ts).
+// time that grows with its length, and a tree too deep to build or walk goes out plain: none throws, and each renders
+// in under 2 s. Each takes under 50 ms when the machine is idle, so a loaded one still passes; a regex that backtracks
+// quadratically over these 200,000 characters takes over 10 s. Code whose Lezer parse takes seconds is stopped by the looks worker (looks.test.ts).
 const rep = (u: string, n = 200_000) => u.repeat(Math.ceil(n / u.length)).slice(0, n);
 const q = (s: string, d = 1) => s.replace(/^/gm, `${'>'.repeat(d)} `);
 const f = (lang: string, body: string) => `\`\`\`${lang}\n${body}\n\`\`\``;
-let total = 0;
-const took: string[] = [];
 for (const s of [
   `> ${rep('<https://')}`, // no >
   `> ${rep('[')}`, // no ]
@@ -337,7 +336,5 @@ for (const s of [
   const t0 = performance.now();
   assert.doesNotThrow(() => toHtml(s), JSON.stringify(s.slice(0, 30)));
   const ms = performance.now() - t0;
-  total += ms;
-  took.push(`${JSON.stringify(s.slice(0, 16))} ${Math.round(ms)}`);
+  assert.ok(ms < 2000, `${JSON.stringify(s.slice(0, 16))} took ${Math.round(ms)} ms`);
 }
-assert.ok(total < 1000, `${Math.round(total)} ms in all: ${took.join(', ')}`);

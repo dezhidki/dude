@@ -136,6 +136,7 @@ function EventCard(props: { ev: CalItem; day: string; done: boolean }) {
           sel: S.todoSel === evCard(props.day, props.ev.id) || S.eventForm?.id === props.ev.id,
         },
       ]}
+      data-ev-id={props.ev.id}
       title={`${props.ev.title}${props.ev.where ? ` · ${props.ev.where}` : ''}`}
       onClick={on(() => openEvent(props.ev.id))}
     >
@@ -175,6 +176,7 @@ function Day(props: { k: string | null; today: string; todos: Todo[] }) {
   const [over, setOver] = createSignal(false); // a card is being dragged over this day
   return (
     <section
+      data-day={props.k ?? 'someday'}
       class={[
         'tb-col',
         {

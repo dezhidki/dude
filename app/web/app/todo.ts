@@ -161,6 +161,19 @@ function todoFormOf({
   return { ...rest, orig: day, when: whenText(day, new Date(now())), labelQ: '', taskQ: '', fresh: true };
 }
 
+/** the open todo form holds what its todo does not: a new one, or a field changed since it opened */
+export function todoUnsaved(): boolean {
+  const f = S.todoForm,
+    t = f?.id && todos().find((x) => x.id === f.id);
+  if (!f || !t) {
+    return !!f;
+  }
+  const was = todoFormOf(t);
+  return (['title', 'when', 'labels', 'mails', 'tasks', 'notes', 'labelQ', 'taskQ'] as const).some(
+    (k) => JSON.stringify(f[k]) !== JSON.stringify(was[k]),
+  );
+}
+
 export function openTodo(id: string) {
   const t = todos().find((x) => x.id === id);
   if (!t) {

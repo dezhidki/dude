@@ -16,7 +16,7 @@ import {
   time,
   type ValueOf,
 } from '../../inputs.ts';
-import { occurrences } from '../../repeat.ts';
+import { everyText, occurrences, whenText } from '../../repeat.ts';
 import { dayKey } from '../../when.ts';
 import {
   answerEvent,
@@ -30,6 +30,7 @@ import {
   eventDialog,
   eventRefusal,
   findEvent,
+  focusTitle,
   goCal,
   guestsOf,
   lastDay,
@@ -44,11 +45,12 @@ import {
   theirs,
   weekMove,
 } from '../calendar.ts';
-import { B, calOpt, change, LS, MOD, S, toast } from '../core.ts';
+import { meAddr } from '../compose.ts';
+import { B, calOpt, change, chord, type EventField, type EventForm, LS, MOD, S, toast } from '../core.ts';
 import { answerInvite, invIdx, inviteRefusal, invOf } from '../invites.ts';
 import { openCmd } from '../layer.tsx';
 import { SET, setSetting } from '../settings.tsx';
-import { evOf, isEvDone, pickEvent, toggleEvDone, weekPick } from '../todo.ts';
+import { evOf, isEvDone, pickEvent, todoUnsaved, toggleEvDone, weekPick } from '../todo.ts';
 import { isAllDay } from '../week.tsx';
 import { table, takes } from './command.ts';
 import { addrs, DONE, eventOf, mine, msgIndex, refuse, seriesDate } from './direct.ts';
@@ -60,11 +62,104 @@ const ANSWERS: [Answer, string, string[]][] = [
   ['no', 'No', ['decline', 'not going']],
 ];
 
-/** an event step that sends invites or cancellations: the event has guests, or guests are given */
-function guestsMarked(v: { target?: string; guests?: string[] }): boolean {
-  const x = v.target === undefined ? null : findEvent(v.target);
-  return !!(x?.isMeeting || x?.guests?.length || v.guests?.length);
+/** an event in the linked calendar's guests (not you, no rooms) and organizer, as the server told them in this run:
+ * loaded (loadEvent) before a plan step that mails them shows, and again before it runs. Keyed by the date's id, or
+ * `s:` and it for its series' */
+const told = new Map<string, { guests: string[]; organizer: string }>();
+const toldKey = (id: string, series: boolean) => (series ? `s:${id}` : id);
+
+/** a new ai: run: what the server told before may have changed since (guests added on the phone) */
+export const forgetGuests = () => told.clear();
+
+/** fetches who an event's change, delete or RSVP mails, into told; series: the series' guests. A failure throws */
+async function loadEvent(v: { target: string }, series = false) {
+  const x = findEvent(v.target);
+  if (!x?.server) {
+    return; // kept here: mails no one
+  }
+  const d = await (series ? B.calSeries : B.calDetail)(x.id).catch(() => null);
+  if (!d) {
+    throw new Error('event no load. try again.');
+  }
+  told.set(toldKey(x.id, series), {
+    guests: d.attendees.filter((a) => !a.room && a.email.toLowerCase() !== meAddr()).map((a) => a.email),
+    organizer: d.organizer?.email || d.organizer?.name || '',
+  });
 }
+
+/** who a change or a delete of an event in the linked calendar mails: its guests and the guests given (one kept here
+ * mails no one); null: a meeting whose guests aren't loaded yet */
+function guestsTold(v: { target: string; guests?: string[] }, series = false): string[] | null {
+  const x = findEvent(v.target);
+  if (!x?.server) {
+    return [];
+  }
+  const had = told.get(toldKey(x.id, series))?.guests ?? (x.isMeeting || x.guests?.length ? null : []);
+  return had && [...new Set([...had, ...guestsOf(addrs(v.guests))])];
+}
+
+/** a change or delete of an event or its series: mails its guests (guestsTold), loaded first */
+const guestMail = (what: string, series = false) => ({
+  what,
+  to: (v: { target: string; guests?: string[] }) => guestsTold(v, series),
+  load: (v: { target: string }) => loadEvent(v, series),
+});
+
+/** a plan step's form opens over none being typed in: a todo, a new event, or one with fields typed */
+function noUnsaved() {
+  const f = S.eventForm;
+  if (todoUnsaved() || f?.kind === 'new' || Object.values(f?.typed ?? {}).some(Boolean)) {
+    throw new Error('form open, not saved. save or close it first.');
+  }
+}
+
+/** a prepared step's toast: the form is filled, the user saves it */
+const ready = (what: string) => toast(['event ready. check it. ', chord([MOD, 'Enter']), ` saves, sends ${what}.`]);
+
+/** a plan step's changes, typed into the event form open: only what it gives, marked typed so a save sends it; when:
+ * its new time as text */
+function fillForm(
+  v: { title?: string; where?: string; notes?: string; guests?: string[] },
+  showAs?: ShowAs,
+  when?: Span & { text: string },
+) {
+  const f = S.eventForm as EventForm,
+    typed = { ...f.typed };
+  const set = (k: EventField, x: string | undefined) => {
+    if (x !== undefined) {
+      f[k] = x;
+      typed[k] = true;
+    }
+  };
+  set('title', v.title?.trim());
+  set('where', v.where);
+  set('notes', v.notes);
+  set('guests', v.guests && guestsOf(addrs(v.guests)).join(', '));
+  if (when) {
+    const { text, ...span } = when;
+    Object.assign(f, span);
+    set('when', text);
+  }
+  f.showAs = showAs ?? f.showAs;
+  f.typed = typed;
+}
+
+/** a plan step's new title, if given: one a save takes */
+function titleOf(v: { title?: string }) {
+  const no = v.title === undefined ? '' : eventRefusal(v.title);
+  if (no) {
+    throw new Error(no);
+  }
+}
+
+/** who an RSVP to an event mails: its organizer as the server told, else as the list has it ('': not known) */
+const organizerOf = (id: string) => told.get(id)?.organizer || findEvent(id)?.organizer || '';
+
+/** who an RSVP to a mail's invite mails: its organizer's email ('': the invite names none) */
+const inviteOrganizer = (id: string) => S.msgs.find((m) => m.id === id)?.invite?.organizer?.email || '';
+
+/** an RSVP mails its answer to the organizer */
+const ANSWER = { what: 'answer', always: true } as const;
 
 /** a plan step's show as, if given: one this account offers */
 function showAsOf(v: { showAs?: ShowAs }): ShowAs | undefined {
@@ -123,6 +218,15 @@ function ruleOf(v: { repeat?: ValueOf<typeof REPEAT> }, s: Span): Repeat | undef
   return r;
 }
 
+/** Edit Series' date: its time changes only with a rule */
+function seriesTime(v: { target: string; start?: string; end?: string; allDay?: boolean; repeat?: unknown }) {
+  const x = seriesDate(v.target);
+  if (!v.repeat && [v.start, v.end, v.allDay].some((y) => y !== undefined)) {
+    throw new Error('series time change needs repeat too.');
+  }
+  return x;
+}
+
 // the day beside the mail: the pane set to it, or the day of an invitation open
 const dayBeside = () => (S.screen === 'list' || S.screen === 'thread') && (S.pane === 'calendar' || !!invOf());
 
@@ -130,12 +234,35 @@ export const CALENDAR = table([
   takes({
     id: 'create-event',
     creates: true,
-    marked: guestsMarked,
+    mails: { what: 'invites', to: (v) => guestsOf(addrs(v.guests)) },
     t: 'Create Event',
     k: ['B'],
     a: ['calendar', 'meeting', 'invite', 'schedule'],
     inputs: schema({ ...EV, repeat: REPEAT }, ['title', 'start']),
     run: () => eventDialog(),
+    // with guests and no send said: the form, filled, as a draft is; saving it sends the invites
+    prepare: (v) => {
+      const s = spanOf(v),
+        repeat = ruleOf(v, s),
+        when = repeat ? everyText({ ...s, repeat }) : whenText(s),
+        showAs = showAsOf(v) ?? 'busy';
+      titleOf(v);
+      if (when === null) {
+        throw new Error('form no say this repeat. say "ok, send it", or type it in form.');
+      }
+      noUnsaved();
+      eventDialog();
+      Object.assign(S.eventForm as EventForm, {
+        ...s,
+        title: v.title.trim(),
+        when,
+        where: v.where ?? '',
+        notes: v.notes ?? '',
+        guests: guestsOf(addrs(v.guests)).join(', '),
+        showAs,
+      });
+      ready('invites');
+    },
     apply: (v) => {
       const s = spanOf(v),
         repeat = ruleOf(v, s);
@@ -242,6 +369,7 @@ export const CALENDAR = table([
   takes({
     id: 'delete-event',
     marked: true,
+    mails: guestMail('cancellations'),
     t: 'Delete Event',
     a: ['remove event', 'cancel event'],
     when: () => !!S.eventForm?.id && S.eventForm.kind !== 'theirs',
@@ -251,7 +379,7 @@ export const CALENDAR = table([
   }),
   takes({
     id: 'edit-series',
-    marked: guestsMarked,
+    mails: guestMail('updates', true),
     t: 'Edit Series',
     a: ['change series', 'repeat', 'recurring'],
     when: () => !!S.eventForm?.series && S.eventForm.kind !== 'series' && S.eventForm.kind !== 'theirs',
@@ -264,11 +392,40 @@ export const CALENDAR = table([
       ['target'],
     ),
     run: () => openSeries(),
-    apply: async (v) => {
-      const x = seriesDate(v.target);
-      if (!v.repeat && [v.start, v.end, v.allDay].some((y) => y !== undefined)) {
-        throw new Error('series time change needs repeat too.');
+    // a meeting with no send said: Edit Series' form, the changes typed in; saving it sends the updates
+    prepare: async (v) => {
+      const x = seriesTime(v),
+        showAs = showAsOf(v),
+        // every … says the rule or not before any form opens; the date is as long as its series
+        was = v.repeat && spanOf(v, { start: x.start, end: x.end, allDay: !!x.allDay });
+      if (was && everyText({ ...was, repeat: repeatOf(v.repeat as ValueOf<typeof REPEAT>, was) }) === null) {
+        throw new Error('form no say this repeat. say "ok, send it", or type it in form.');
       }
+      titleOf(v);
+      noUnsaved();
+      await openEvent(x.id);
+      if (S.eventForm?.id === x.id) {
+        await openSeries();
+      }
+      const f = S.eventForm;
+      if (f?.kind !== 'series' || f.id !== x.id) {
+        throw new Error('series no load.');
+      }
+      change(() => {
+        const span = v.repeat && spanOf(v, { start: f.start as number, end: f.end as number, allDay: !!f.allDay }),
+          repeat = span && ruleOf(v, span),
+          text = span && repeat ? everyText({ ...span, repeat }) : undefined;
+        // an exception's own length can differ from the series': the form could not show the new rule
+        if (span && repeat && text === null) {
+          throw new Error('form no say this repeat. say "ok, send it", or type it in form.');
+        }
+        fillForm(v, showAs, span && text ? { ...span, text } : undefined);
+      });
+      focusTitle();
+      ready('updates');
+    },
+    apply: async (v) => {
+      const x = seriesTime(v);
       const d = await B.calSeries(x.id).catch(() => null),
         s = d?.series;
       if (!s) {
@@ -295,6 +452,7 @@ export const CALENDAR = table([
   takes({
     id: 'delete-series',
     marked: true,
+    mails: guestMail('cancellations', true),
     t: 'Delete Series',
     a: ['remove series', 'cancel series', 'recurring'],
     when: () => !!S.eventForm?.series && S.eventForm.kind !== 'theirs',
@@ -305,13 +463,27 @@ export const CALENDAR = table([
   // its key is a hint: Enter is the board's own (todo.ts)
   takes({
     id: 'edit-event',
-    marked: guestsMarked,
+    mails: guestMail('updates'),
     t: 'Edit Event',
     k: ['Enter'],
     a: ['open event', 'change event'],
     when: () => (S.screen === 'board' && !!evOf(S.todoSel)) || (S.screen === 'calendar' && !S.todoForm && !!weekPick()),
     inputs: schema({ target: ref('event', 'the event'), ...EV }, ['target']),
     run: () => void openEvent(String(evOf(S.todoSel)?.ev.id)),
+    // a meeting with no send said: its form, the changes typed in; saving it sends the updates
+    prepare: (v) => {
+      const x = mine(eventOf(v.target)),
+        showAs = showAsOf(v),
+        timed = [v.start, v.end, v.allDay].some((y) => y !== undefined),
+        span = timed ? spanOf(v, { start: x.start, end: x.end, allDay: !!x.allDay }) : undefined;
+      titleOf(v);
+      noUnsaved();
+      const loading = openEvent(x.id); // the form is open now; its notes and guests come after, typed ones kept
+      fillForm(v, showAs, span && { ...span, text: whenText(span) });
+      focusTitle();
+      ready('updates');
+      return loading;
+    },
     apply: async (v) => {
       const x = mine(eventOf(v.target)),
         upd = { ...eventChanges(v, x), ...spanOf(v, { start: x.start, end: x.end, allDay: !!x.allDay }) };
@@ -347,7 +519,15 @@ export const CALENDAR = table([
   ...ANSWERS.map(([x, w, al]) =>
     takes({
       id: `rsvp-${x}`,
-      marked: true as const,
+      mails: {
+        ...ANSWER,
+        to: (v) => [inviteOrganizer(v.target)],
+        load: async (v) => {
+          if (!inviteOrganizer(v.target)) {
+            throw new Error('organizer no load. try again.');
+          }
+        },
+      },
       get t() {
         return `RSVP: ${w}${SET().rsvpAndDone ? ' and Mark Done' : ''}`;
       },
@@ -381,7 +561,16 @@ export const CALENDAR = table([
   ...ANSWERS.map(([x, w, al]) =>
     takes({
       id: `rsvp-event-${x}`,
-      marked: true as const,
+      mails: {
+        ...ANSWER,
+        to: (v) => [organizerOf(v.target)],
+        load: async (v) => {
+          await loadEvent(v);
+          if (!organizerOf(v.target)) {
+            throw new Error('organizer no load. try again.');
+          }
+        },
+      },
       t: `RSVP Event: ${w}`,
       k: [w.charAt(0)],
       a: ['invite', ...al],

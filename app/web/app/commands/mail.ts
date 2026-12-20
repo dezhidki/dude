@@ -121,6 +121,13 @@ const lastUnsub = () => [...S.msgs].reverse().find((x) => x.unsub)?.unsub;
 
 const MAILTO = /^(?:mailto:)?([^?]+)(?:\?(.*))?$/i;
 
+/** who an unsubscribe's mail goes to (null: it opens a page, no mail) */
+export function unsubTo(): string | null {
+  const u = lastUnsub(),
+    mm = !u?.url && MAILTO.exec(u?.mail || '');
+  return mm ? decodeURIComponent(mm[1] as string) : null;
+}
+
 /** a plan step's unsubscribe: the open conversation has one that can be followed */
 function needUnsub(v: { target: string }) {
   needOpen(v);

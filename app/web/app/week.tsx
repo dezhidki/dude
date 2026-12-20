@@ -636,6 +636,21 @@ const HasMail = (props: { x: CalItem }) => (
   </>
 );
 
+// show as, in a component of its own: the form's other fields share one render effect, and its rerun (any of them
+// changed) writes each value back. Theirs follow their typing; this one keeps its choice, which would land over the
+// half-typed text
+const ShowField = (props: { value: string }) => (
+  <input
+    data-e="show"
+    role="combobox"
+    aria-autocomplete="list"
+    aria-controls="sugg-show"
+    aria-expanded="false"
+    value={props.value}
+    spellcheck="false" // a string: {false} drops the attribute, and Chromium checks spelling then
+  />
+);
+
 // An event: yours to write or change, or someone else's meeting to see and answer.
 function EvForm() {
   const f = (): Partial<EventForm> => S.eventForm || {};
@@ -748,15 +763,7 @@ function EvForm() {
               <ic.cal />
             </span>
             <span class="evshow-l">show as</span>
-            <input
-              data-e="show"
-              role="combobox"
-              aria-autocomplete="list"
-              aria-controls="sugg-show"
-              aria-expanded="false"
-              value={f().showAs ?? ''}
-              spellcheck="false" // a string: {false} drops the attribute, and Chromium checks spelling then
-            />
+            <ShowField value={f().showAs ?? ''} />
             <Sugg field="show" />
           </label>
           <label class="evrow">
