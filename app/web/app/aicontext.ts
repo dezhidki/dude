@@ -50,20 +50,65 @@ const onScreen = (els: Iterable<HTMLElement>) =>
     return r.height > 0 && r.bottom > top && r.top < bottom && r.right > left && r.left < right;
   });
 
-/** a file's text (filetext.ts) in a worker of its own, killed after 3 s: then it has none */
-const fileTextOff = (name: string, type: string, data: string) =>
-  new Promise<string | null>((done) => {
+// The file reader (filetext-worker.ts): one worker, started at the first read and ended when no read waits. Reads go
+// one at a time; each has 3 s from when the worker has it, not counting the worker's start. Past that it is killed
+// and the read has no text; the next read starts a new one.
+let reader: Promise<Worker | null> | null = null,
+  queue: Promise<unknown> = Promise.resolve(),
+  waiting = 0;
+
+/** a worker that said it is ready; null when it failed to start, or took 10 s */
+const startReader = () =>
+  new Promise<Worker | null>((ok) => {
     const w = new Worker(new URL('../filetext-worker.ts', import.meta.url)),
-      end = (text: string | null) => {
-        clearTimeout(timer);
+      fail = () => {
         w.terminate();
-        done(text);
+        ok(null);
       },
-      timer = setTimeout(() => end(null), 3000);
-    w.onmessage = (e: MessageEvent<string | null>) => end(e.data);
-    w.onerror = () => end(null);
-    w.postMessage({ name, type, data });
+      timer = setTimeout(fail, 10000);
+    w.onmessage = () => {
+      clearTimeout(timer);
+      ok(w);
+    };
+    w.onerror = () => {
+      clearTimeout(timer);
+      fail();
+    };
   });
+
+/** a file's text (filetext.ts), read in the worker; null when it has none, or took over 3 s */
+function fileTextOff(name: string, type: string, data: string): Promise<string | null> {
+  waiting++;
+  const read = queue.then(async () => {
+    reader ??= startReader();
+    const w = await reader;
+    if (!w) {
+      reader = null;
+      return null;
+    }
+    return new Promise<string | null>((done) => {
+      const end = (text: string | null, kill: boolean) => {
+        clearTimeout(timer);
+        if (kill) {
+          w.terminate();
+          reader = null;
+        }
+        done(text);
+      };
+      const timer = setTimeout(() => end(null, true), 3000);
+      w.onmessage = (e: MessageEvent<string | null>) => end(e.data, false);
+      w.onerror = () => end(null, true);
+      w.postMessage({ name, type, data });
+    });
+  });
+  queue = read.finally(() => {
+    if (!--waiting) {
+      void reader?.then((w) => w?.terminate());
+      reader = null;
+    }
+  });
+  return read;
+}
 
 /** the screen as text, with the ids given out and what a read of each gets */
 export function buildContext(): Ctx {

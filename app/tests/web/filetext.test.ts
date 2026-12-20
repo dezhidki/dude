@@ -103,4 +103,6 @@ test('html: numeric entities decoded', async () => {
 
 test('html: script and style dropped', async () => {
   assert.strictEqual(await fileText('p.html', '', b64('a<script>x</script >b<STYLE>y</style>c')), 'abc');
+  // İ lower-cases to two characters: no script text leaks for it
+  assert.strictEqual(await fileText('p.html', '', b64('İİİİİİ<script>secret</script>ok<style>s</style>')), 'İİİİİİok');
 });

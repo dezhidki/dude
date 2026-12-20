@@ -1,5 +1,5 @@
 // An attachment's text for an ai: command's read: plain kinds as they are, html without its tags, a PDF's text.
-// Pure, no DOM: the tests load it under node. The window runs it in filetext-worker.ts, killed after 3 s.
+// Pure, no DOM: the tests load it under node. The window runs it in filetext-worker.ts, killed after 3 s on one read.
 // Every scan here is linear in its input: a crafted file must not hold the worker for long, nor swell it.
 
 const MAX = 20000;
@@ -61,15 +61,17 @@ export async function fileText(name: string, type: string, base64: string): Prom
 
 // ponytail: regex strip; DOMParser if html attachments read badly
 function htmlText(html: string): string {
-  const low = html.toLowerCase(),
-    open = /<(script|style)\b/g;
+  // matched in html itself, any case: a lower-cased copy can be longer (İ is two), so its offsets would be off
+  const open = /<(script|style)\b/gi;
   let out = '',
     i = 0;
   // <script> and <style> blocks dropped; one never closed drops the rest
-  for (let m = open.exec(low); m; m = open.exec(low)) {
+  for (let m = open.exec(html); m; m = open.exec(html)) {
     out += html.slice(i, m.index);
-    const end = low.indexOf(`</${m[1]}`, m.index);
-    i = end < 0 ? html.length : low.indexOf('>', end) + 1 || html.length;
+    const close = new RegExp(`</${m[1]}`, 'gi');
+    close.lastIndex = m.index;
+    const end = close.exec(html)?.index ?? -1;
+    i = end < 0 ? html.length : html.indexOf('>', end) + 1 || html.length;
     open.lastIndex = i;
   }
   out += html.slice(i);
