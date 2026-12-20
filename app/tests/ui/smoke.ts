@@ -6623,7 +6623,7 @@ const STEPS: Step[] = [
   // a date shorter than its series: every … can't be shown in the series' form, so the step is refused, not dropped
   [
     'ai edit series long no send',
-    `__ai.length = 0; const cs = __B.calSeries; __B.calSeries = async (id) => { const d = await cs.call(__B, id); return d && { ...d, end: d.end + 2 * 864e5 }; }; __aiReplies.push(__aiPlan([['edit-series', { target: __weekE(), repeat: { every: 'day' } }]])); return __aiStart('make the weekly daily').then(() => __until(() => document.querySelector('.ai li .s')?.textContent.endsWith(' · opens form filled. no updates till you save.'))).then(() => { __key('Enter'); return __until(() => !document.querySelector('.ai') && __toast() === 'step 1 stopped: form no say this repeat. say "ok, send it", or type it in form.', 2000); }).finally(() => { __B.calSeries = cs; })`,
+    `__ai.length = 0; const cs = __B.calSeries; __B.calSeries = async (id) => { const d = await cs.call(__B, id); return d && { ...d, end: d.end + 2 * 864e5 }; }; __aiReplies.push(__aiPlan([['edit-series', { target: __weekE(), repeat: { every: 'day' } }]])); return __aiStart('make the weekly daily').then(() => __until(() => document.querySelector('.ai li .s')?.textContent.endsWith(' · opens form filled. no updates till you save.'))).then(() => { __key('Enter'); return __until(() => !document.querySelector('.ai') && __toast() === 'step 1 stopped: form no say this repeat. say "ok, send it", or type it in form.', 2000); }).then(() => { if (!__S.eventForm) throw new Error('no form left open'); __key('Escape'); return __until(() => !__S.eventForm); }).finally(() => { __B.calSeries = cs; })`,
     undefined,
     0,
   ],
