@@ -173,18 +173,23 @@ function disk(abs: string): string | undefined {
   return f.ro ? fail('READ_ONLY') : text;
 }
 
-/** a note as the window gets it: its text (null: too big), and why it's read only, if it is; undefined: no file */
-function readNote(abs: string): Omit<NoteFile, 'path'> | undefined {
-  const f = bytes(abs);
-  if (!f?.b) {
-    return f && { text: null };
+/** a note's bytes as the window gets them: its text (null: too big), and why it's read only, if it is */
+function asNote(b: Buffer | null, ro: boolean): Omit<NoteFile, 'path'> {
+  if (!b) {
+    return { text: null };
   }
   try {
-    const text = lf(UTF8.decode(f.b));
-    return f.ro ? { text, lock: 'READ_ONLY' } : { text };
+    const text = lf(UTF8.decode(b));
+    return ro ? { text, lock: 'READ_ONLY' } : { text };
   } catch {
-    return { text: lf(f.b.toString('utf8')), lock: 'NOT_UTF8' };
+    return { text: lf(b.toString('utf8')), lock: 'NOT_UTF8' };
   }
+}
+
+/** a note as the window gets it; undefined: no file */
+function readNote(abs: string): Omit<NoteFile, 'path'> | undefined {
+  const f = bytes(abs);
+  return f && asNote(f.b, f.ro);
 }
 
 /** a note's text as the folder holds it now, with the stats it had then */
@@ -206,8 +211,8 @@ function readIn(rel: string, st: fs.Stats): Omit<NoteFile, 'path'> | undefined {
 /** a note's text as the window gets it after a write: none past the cap, as a read */
 const handed = (text: string) => (Buffer.byteLength(text) > BIG ? null : lf(text));
 
-/** a temp file beside abs holding text, flushed to the disk: renamed or linked into place, so no app sees half a note */
-function temp(abs: string, text: string): string {
+/** a temp file beside abs holding text (or bytes), flushed to the disk: renamed or linked into place, so no app sees half a note */
+function temp(abs: string, text: string | Buffer): string {
   fs.mkdirSync(path.dirname(abs), { recursive: true });
   // its own short name (a note's may be near the disk's 255 bytes), dot-named so apps pass it over, in the same folder
   // so the rename is whole
@@ -243,8 +248,8 @@ function place(from: string, to: string) {
 /** rel as the nth of its name: itself, then with ` 2`, ` 3`… before `.md` */
 const numbered = (rel: string, n: number) => (n < 2 ? rel : `${rel.slice(0, -3)} ${n}.md`);
 
-/** text as a new note at rel, or the first free numbered name */
-export function create(rel: string, text: string): NotesDiff {
+/** text (or a server's bytes, as they are) as a new note at rel, or the first free numbered name */
+export function create(rel: string, text: string | Buffer): NotesDiff {
   const abs = inside(rel, 'note');
   if (Buffer.byteLength(text) > KEEP_MAX) {
     return fail('TOO_BIG');
@@ -265,8 +270,9 @@ export function create(rel: string, text: string): NotesDiff {
         }
         throw e;
       }
-      remember(r, to, lf(text));
-      return { files: [{ path: r, text: handed(text) }], gone: [] };
+      const s = text.toString('utf8');
+      remember(r, to, lf(s));
+      return { files: [{ path: r, text: handed(s) }], gone: [] };
     }
   } finally {
     fs.rmSync(tmp, { force: true });
@@ -344,6 +350,71 @@ export function mkdir(rel: string): NotesDiff {
   fs.mkdirSync(inside(rel, 'dir'), { recursive: true });
   dirsNow = walk()?.dirs ?? dirsNow;
   return { files: [], gone: [], dirs: dirsNow };
+}
+
+// ---------- sync's own ----------
+
+/** a note's bytes as sync names them */
+export const sha = (b: Buffer) => crypto.createHash('sha256').update(b).digest('hex');
+
+/** the folder in use, null: none (or not itself now) */
+export const folderNow = () => real();
+
+/** the notes (time in ms, size) and folders as sync sees them: the list's, without the trash. null: the folder not
+ * there or not readable */
+export function syncList(): { notes: Map<string, { mtime: number; size: number }>; dirs: string[] } | null {
+  const w = walk();
+  if (!w) {
+    return null;
+  }
+  const out = new Map<string, { mtime: number; size: number }>();
+  for (const [rel, st] of w.notes) {
+    if (!rel.startsWith(`${TRASH}/`)) {
+      out.set(rel, { mtime: st.mtimeMs, size: st.size });
+    }
+  }
+  return { notes: out, dirs: w.dirs };
+}
+
+/** a note's bytes for an upload; undefined: no file. One over 5 MB is TOO_BIG */
+export function bytesOf(rel: string): Buffer | undefined {
+  const f = bytes(inside(rel, 'note'));
+  return f && (f.b ?? fail('TOO_BIG'));
+}
+
+/** a download: data as the note at rel, with the server's time (ms), only while the disk still holds the bytes the pass
+ * saw (was, their sha; null: no file, and then never over one made since). null: the disk moved on, nothing written.
+ * ponytail: look then rename, an app's write in between is lost; the window's own saves are in this thread, so never */
+export function put(rel: string, data: Buffer, was: string | null, mtime: number): NotesDiff | null {
+  const abs = inside(rel, 'note');
+  if (data.length > KEEP_MAX) {
+    return fail('TOO_BIG');
+  }
+  const f = bytes(abs);
+  if (was === null ? f : !f?.b || sha(f.b) !== was) {
+    return null;
+  }
+  const tmp = temp(abs, data);
+  try {
+    fs.utimesSync(tmp, new Date(mtime), new Date(mtime));
+    if (was === null) {
+      try {
+        place(tmp, abs);
+      } catch (e) {
+        if ((e as Error).message === 'TAKEN') {
+          return null; // made by another app just now
+        }
+        throw e;
+      }
+    } else {
+      fs.renameSync(tmp, abs);
+    }
+  } finally {
+    fs.rmSync(tmp, { force: true });
+  }
+  const n = asNote(data.length > BIG ? null : data, !!f?.ro);
+  remember(rel, abs, n.text);
+  return { files: [{ path: rel, ...n }], gone: [] };
 }
 
 // a save's temp file (temp()). ponytail: delete after 0.5.17 has started once: the second shape,
