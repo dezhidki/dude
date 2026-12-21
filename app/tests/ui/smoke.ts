@@ -6745,7 +6745,7 @@ const STEPS: Step[] = [
   // a kept http URL off this computer is said in red; loopback and https say nothing
   [
     'notes sync http said',
-    `const at = () => document.querySelector('[data-a="sync-http"]'); __syCb({ status: { ...__syS, url: 'http://192.168.1.10:3923/notes/' } }); return __until(() => at()?.textContent === 'http: password goes in clear. use https.' && at().classList.contains('bad')).then(() => { __syCb({ status: { ...__syS, url: 'http://127.0.0.1:3923/notes/' } }); return __until(() => !at()); }).then(() => { __syCb({ status: { ...__syS } }); return __until(() => !at()); })`,
+    `const at = () => document.querySelector('[data-a="sync-http"]'), was = __syS; __syCb({ status: { ...was, url: 'http://192.168.1.10:3923/notes/' } }); return __until(() => at()?.textContent === 'http: password goes in clear. use https.' && at().classList.contains('bad')).then(() => { __syCb({ status: { ...was, url: 'http://127.0.0.1:3923/notes/' } }); return __until(() => !at()); }).then(() => { __syCb({ status: was }); return __until(() => !at()); })`,
   ],
   // a long folder or note name wraps inside the column, never runs out of it
   [
