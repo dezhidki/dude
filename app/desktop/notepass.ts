@@ -206,10 +206,8 @@ async function seenAt(cfg: DavCfg, p: string): Promise<Seen | undefined> {
     const e = (await dav.list(cfg, p, 0)).find((x) => !x.dir);
     return e && { mtime: e.mtime, size: e.size };
   } catch (e) {
-    if ((e as Error).message === 'NOT_FOUND') {
-      return undefined;
-    }
-    throw e;
+    inUse.unless(e, 'NOT_FOUND');
+    return undefined;
   }
 }
 
@@ -300,11 +298,6 @@ async function passInto(
     }
   };
   const keep = (p: string, data: Buffer) => hist(() => notes.keep(p, data));
-  const tooBig = (e: unknown) => {
-    if ((e as Error).message !== 'TOO_BIG') {
-      throw e;
-    }
-  };
 
   const fetched = new Map<string, { data: Buffer; mtime: number }>(); // server notes got while pairing moves
   // a local note touched but not changed (same bytes) is only re-recorded; its bytes are kept for an upload
@@ -316,7 +309,7 @@ async function passInto(
       try {
         b = notes.bytesOf(l.path);
       } catch (e) {
-        tooBig(e); // grown past 5 MB since the listing
+        inUse.unless(e, 'TOO_BIG'); // grown past 5 MB since the listing
         out.skipped.push({ path: l.path, why: 'TOO_BIG' });
         leaveOut(k);
         continue;
@@ -355,17 +348,13 @@ async function passInto(
         keep(l.path, data);
         return true;
       } catch (e) {
-        if ((e as Error).message !== 'EXISTS') {
-          throw e;
-        }
+        inUse.unless(e, 'EXISTS');
       }
     }
     try {
       await dav.dropTemp(cfg, tmp);
     } catch (e) {
-      if ((e as Error).message !== 'NOT_FOUND') {
-        throw e;
-      }
+      inUse.unless(e, 'NOT_FOUND');
     }
     return false;
   };
@@ -378,7 +367,7 @@ async function passInto(
     try {
       had = notes.bytesOf(copy);
     } catch (e) {
-      tooBig(e); // a big file there is not this copy: create picks a free numbered name
+      inUse.unless(e, 'TOO_BIG'); // a big file there is not this copy: create picks a free numbered name
     }
     // a pass cut after the copy was made finds it there: not made twice
     if (!had?.equals(data)) {
@@ -413,9 +402,7 @@ async function passInto(
     try {
       d = notes.put(lp, got.data, l ? (rec as Synced).hash : null, got.mtime);
     } catch (e) {
-      if ((e as Error).message !== 'READ_ONLY') {
-        throw e;
-      }
+      inUse.unless(e, 'READ_ONLY');
       if (!l) {
         return; // a read-only note made since the listing: the next pass compares
       }
@@ -476,7 +463,7 @@ async function passInto(
       try {
         b = notes.bytesOf(l.path);
       } catch (e) {
-        tooBig(e); // the act loop says so
+        inUse.unless(e, 'TOO_BIG'); // the act loop says so
       }
       if (b) {
         read.set(k, b);
@@ -494,14 +481,11 @@ async function passInto(
     try {
       await dav.move(cfg, r.path, l.path, false);
     } catch (e) {
-      const w = (e as Error).message;
-      if (REFUSED.includes(w)) {
+      if (REFUSED.includes(inUse.unless(e, 'EXISTS', ...REFUSED))) {
         // the new name refused: both names left as they are, the record too, tried again next pass
         out.skipped.push({ path: l.path, why: 'FAILED' });
         leaveOut(m.from);
         leaveOut(m.to);
-      } else if (w !== 'EXISTS') {
-        throw e;
       }
       continue;
     }
@@ -518,7 +502,7 @@ async function passInto(
       try {
         got = await dav.get(cfg, r.path);
       } catch (e) {
-        tooBig(e); // the act loop says so
+        inUse.unless(e, 'TOO_BIG'); // the act loop says so
         continue;
       }
       fetched.set(k, got);
@@ -540,8 +524,8 @@ async function passInto(
         out.skipped.push({ path: l.path, why: 'FAILED' });
         leaveOut(m.from);
         leaveOut(m.to);
-      } else if (!['GONE', 'TAKEN'].includes((e as Error).message)) {
-        throw e;
+      } else {
+        inUse.unless(e, 'GONE', 'TAKEN');
       }
       continue; // GONE, TAKEN: changed here since the listing, the next pass decides
     }
@@ -587,17 +571,13 @@ async function passInto(
       try {
         await dav.mkcol(cfg, here);
       } catch (e) {
-        const w = (e as Error).message;
-        if (REFUSED.includes(w)) {
+        if (REFUSED.includes(inUse.unless(e, 'EXISTS', ...REFUSED))) {
           out.skipped.push({ path: here, why: 'FAILED' }); // not known: tried again next pass
           refused.push(d);
           for (const k of [...local.keys(), ...remote.keys()].filter((x) => x.startsWith(`${d}/`))) {
             leaveOut(k);
           }
           continue;
-        }
-        if (w !== 'EXISTS') {
-          throw e;
         }
       }
       known.add(d); // a file of that name there: not tried again
@@ -627,9 +607,7 @@ async function passInto(
         await dav.move(cfg, r.path, `.trash/${stem}${n}.md`, false);
         return true;
       } catch (e) {
-        if ((e as Error).message !== 'EXISTS') {
-          throw e;
-        }
+        inUse.unless(e, 'EXISTS');
       }
     }
     return false; // a random name taken: the next pass draws another
@@ -656,9 +634,7 @@ async function passInto(
           delete state.notes[k];
           hist(() => notes.moved(l.path, d.files[0].path)); // its versions go with it, as with dude's own trash
         } catch (e) {
-          if ((e as Error).message !== 'GONE') {
-            throw e;
-          }
+          inUse.unless(e, 'GONE');
         } // gone since the look: the next pass forgets it
       } else if (act === 'forget') {
         delete state.notes[k];

@@ -266,10 +266,8 @@ export function create(rel: string, text: string | Buffer): NotesDiff {
       try {
         place(tmp, to);
       } catch (e) {
-        if ((e as Error).message === 'TAKEN') {
-          continue; // made by another app just now
-        }
-        throw e;
+        unless(e, 'TAKEN');
+        continue; // made by another app just now
       }
       const s = text.toString('utf8');
       remember(r, to, lf(s));
@@ -335,10 +333,8 @@ export function trash(rel: string): NotesDiff {
     try {
       place(a, b);
     } catch (e) {
-      if ((e as Error).message === 'TAKEN') {
-        continue;
-      }
-      throw e;
+      unless(e, 'TAKEN');
+      continue;
     }
     mem.delete(rel);
     remember(r, b, f.text, f.lock);
@@ -385,10 +381,8 @@ export function noteOk(rel: string): boolean {
     inside(rel, 'note');
     return true;
   } catch (e) {
-    if ((e as Error).message === 'BAD_PATH') {
-      return false;
-    }
-    throw e;
+    unless(e, 'BAD_PATH');
+    return false;
   }
 }
 
@@ -427,10 +421,8 @@ export function put(rel: string, data: Buffer, was: string | null, mtime: number
       try {
         place(tmp, abs);
       } catch (e) {
-        if ((e as Error).message === 'TAKEN') {
-          return null; // made by another app just now
-        }
-        throw e;
+        unless(e, 'TAKEN');
+        return null; // made by another app just now
       }
     } else {
       fs.renameSync(tmp, abs);
@@ -658,3 +650,12 @@ export function saveNow(rel: string, text: string, base: string | null): string 
 /** a failure's word: main's own (BAD_PATH…), or the disk's code alone (ENOSPC): its message holds the note's path, so
  * its title, which goes into no toast and no log */
 export const said = (e: unknown) => (e as NodeJS.ErrnoException).code ?? (e as Error).message;
+
+/** e rethrown unless its word is one of ws; else that word */
+export const unless = (e: unknown, ...ws: string[]) => {
+  const w = said(e);
+  if (!ws.includes(w)) {
+    throw e;
+  }
+  return w;
+};
