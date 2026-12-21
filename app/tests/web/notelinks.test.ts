@@ -2,7 +2,16 @@
 // The notes' rules over their texts: names a file can take, the links Obsidian writes, which note a link reaches,
 // links put right after a rename or move, and search.
 import assert from 'node:assert';
-import { findNotes, linksIn, linkTo, relink, resolve, titleError } from '../../web/notelinks.ts';
+import {
+  dudeLink,
+  findNotes,
+  linksIn,
+  linkTo,
+  notesLinking,
+  relink,
+  resolve,
+  titleError,
+} from '../../web/notelinks.ts';
 
 // names: those that break files on some systems or break links are refused, in dude's words
 assert.strictEqual(titleError('Plan Q1'), null);
@@ -126,3 +135,50 @@ assert.deepStrictEqual(
 assert.deepStrictEqual(findNotes('  ', files), []);
 assert.deepStrictEqual(findNotes('maya zebra', files), []);
 console.log('notelinks ok');
+
+// dude:// links to mail, events, todos and people
+assert.deepStrictEqual(linksIn('[Budget](dude://mail/CAF1x2@mail.gmail.com)')[0].dude, {
+  kind: 'mail',
+  id: 'CAF1x2@mail.gmail.com',
+});
+assert.deepStrictEqual(linksIn('[x](dude://event/abc?day=2026-12-21)')[0].dude, {
+  kind: 'event',
+  id: 'abc',
+  day: '2026-12-21',
+});
+assert.strictEqual(linksIn('[x](dude://person/Ann@Aalto.FI)')[0].dude?.id, 'ann@aalto.fi');
+for (const id of ['a(b)c@x', 'a/b?c%d+e=f@x', 'ÄÖ id', '040000008200E00074C5B7101A82E008']) {
+  for (const kind of ['mail', 'event', 'todo', 'person'] as const) {
+    assert.strictEqual(
+      linksIn(dudeLink('t', { kind, id }))[0].dude?.id,
+      kind === 'person' ? id.toLowerCase() : id,
+      `${kind} ${id}`,
+    );
+  }
+}
+assert.strictEqual(
+  dudeLink('[lab] Bucket\nquota', { kind: 'mail', id: 'm@x' }),
+  '[(lab) Bucket quota](dude://mail/m@x)',
+);
+for (const t of ['[a](dude://mail/)', '[a](dude://folder/x)', '`[a](dude://todo/1)`', '[a](dude://todo/%zz)']) {
+  assert.deepStrictEqual(linksIn(t), [], t);
+}
+{
+  const t = '[d](dude://todo/1) [[Plan]]';
+  assert.strictEqual(
+    relink(t, 'x.md', ['Plan.md'], ['Plan2.md'], 'Plan.md', 'Plan2.md'),
+    '[d](dude://todo/1) [[Plan2]]',
+  );
+}
+assert.deepStrictEqual(
+  notesLinking(
+    {
+      'a.md': '[x](dude://todo/t1)',
+      '.trash/b.md': '[x](dude://todo/t1)',
+      'c.md': '[x](dude://todo/t2)',
+      'Z.md': null,
+    },
+    { kind: 'todo', ids: ['t1', 't2'] },
+  ),
+  ['a.md', 'c.md'],
+);
