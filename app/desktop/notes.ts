@@ -406,7 +406,7 @@ export function put(rel: string, data: Buffer, was: string | null, mtime: number
   }
   const stale = () => {
     const g = bytes(abs);
-    return was === null ? g : !g?.b || sha(g.b) !== was;
+    return was === null ? !!g : !g?.b || sha(g.b) !== was;
   };
   if (stale()) {
     return null;
