@@ -1,12 +1,14 @@
 // A dude:// link in a note followed: the mail, event, todo or person it names, on its own screen. The screen is left
-// by goMail, goCal or goBoard, as 1 2 3 leave it.
+// by goMail, goCal or goBoard, as 1 2 3 leave it. And back: the notes linking to a mail, event or todo (in notes:).
 
+import { For } from 'solid-js';
 import type { Thread } from '../api.ts';
 import { errText } from '../errors.ts';
-import { type DudeRef, dudeLink, evKey } from '../notelinks.ts';
+import { type DudeRef, dudeLink, evKey, titleOf } from '../notelinks.ts';
 import { addDays, dayKey, dayStart, keyDay } from '../when.ts';
 import { ensureCalDay, events, goCal, goMail, openEvent, showTime } from './calendar.ts';
 import { B, change, keyOf, M, S, toast } from './core.ts';
+import { goNotes, nm, openNote } from './notes.ts';
 import { paneMail } from './pane.tsx';
 import { focusedMsg, openThread } from './thread.ts';
 import { goBoard, openTodo, todos } from './todo.ts';
@@ -128,4 +130,36 @@ export function linkText(): string | null {
     toast(t.error);
   }
   return t && 'ref' in t ? dudeLink(t.label, t.ref) : null;
+}
+
+/** a backlink taken: the notes (4), that note open for reading. A todo form closes: the notes have no pane for it */
+export async function openNoteFrom(path: string) {
+  change(() => {
+    S.todoForm = null;
+    goNotes();
+  });
+  await nm.ready;
+  if (S.screen === 'notes') {
+    change(() => openNote(path));
+  }
+}
+
+/** in notes: the notes linking to what's shown, each a button that opens it; nothing when none */
+export function InNotes(props: { paths: string[] }) {
+  return (
+    <>
+      {props.paths.length ? (
+        <div class="in-notes">
+          <span class="nt-quiet">in notes:</span>
+          <For each={props.paths}>
+            {(p) => (
+              <button class="nt-back" data-note={p} onClick={() => void openNoteFrom(p)}>
+                {titleOf(p)}
+              </button>
+            )}
+          </For>
+        </div>
+      ) : null}
+    </>
+  );
 }

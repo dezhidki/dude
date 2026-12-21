@@ -9,7 +9,18 @@ import type { NoteFail, Notes, NotesDiff, NotesFolder } from '../api.ts';
 import { DemoNotes } from '../demo.ts';
 import type { Ed } from '../editor.ts';
 import { errText } from '../errors.ts';
-import { byName, byTitle, dirOf, inTrash, type Link, linksIn, resolve, titleOf } from '../notelinks.ts';
+import {
+  byName,
+  byTitle,
+  type DudeKind,
+  dirOf,
+  inTrash,
+  type Link,
+  linksIn,
+  notesLinking,
+  resolve,
+  titleOf,
+} from '../notelinks.ts';
 import { leaveMail } from './calendar.ts';
 import { change, LS, M, type NotesState, S, toast } from './core.ts';
 import { closeSugg } from './people.ts';
@@ -49,7 +60,7 @@ export const nm = {
   /** the notes followed, for Alt ← and Alt → */
   back: [] as string[],
   fwd: [] as string[],
-  /** the folder as read at the first 4 */
+  /** the folder as read (loadNotes) */
   ready: null as Promise<void> | null,
 };
 
@@ -122,6 +133,13 @@ export function linkedFrom(path: string): string[] {
       );
     })
     .sort(byTitle);
+}
+
+/** the notes outside the trash that link to a mail, event, todo or person by one of ids, by title (none: no notes) */
+// ponytail: every note scanned per open mail; a Map index by key if thousands of notes lag
+export function linkingTo(kind: DudeKind, ids: string[]): string[] {
+  const f = S.notes?.files;
+  return f && ids.length ? notesLinking(f, { kind, ids }, linksOf) : [];
 }
 
 /** a row of the list: a folder (it folds) or a note, and how deep it sits */
@@ -300,10 +318,15 @@ export function goNotes() {
   void loadNotes();
 }
 
-/** the folder read, once: at the first 4, or Add to Note */
+/** the folder read, once: 2 s after sign-in (start.ts), else at the first 4 or Add to Note. A read that failed (said)
+ * goes again at the next ask */
 export function loadNotes() {
   if (!S.notes) {
-    nm.ready ??= take(N.open());
+    nm.ready ??= take(N.open()).then(() => {
+      if (!S.notes) {
+        nm.ready = null;
+      }
+    });
   }
   return nm.ready;
 }

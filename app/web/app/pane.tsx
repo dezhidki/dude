@@ -2,23 +2,27 @@
 
 import { createEffect, createMemo, createSignal, For, onSettled } from 'solid-js';
 import type { Thread } from '../api.ts';
+import { titleOf } from '../notelinks.ts';
 import { searchFor } from './actions.ts';
 import { TodoPane } from './board.tsx';
 import { tip } from './commands.ts';
 import { meAddr } from './compose.ts';
 import { afterChange, B, change, keyOf, listDate, nameOf, on, root, S } from './core.ts';
 import { current, mailEra, readIndex } from './data.ts';
+import { openNoteFrom } from './dudelinks.tsx';
 import { press } from './events.ts';
 import { ic } from './icons.tsx';
 import { invOf } from './invites.ts';
 import { TIPS } from './list.tsx';
+import { linkingTo } from './notes.ts';
 import { SettingsPane } from './settings.tsx';
 import { FREEMAIL, openThread, plainAddr } from './thread.ts';
 import { CalSide, DayPane } from './week.tsx';
 
-/** what → reaches in the side pane: the day's events (not an invitation's own block: its box answers it), or the
- * sender's other mail and its searches */
-export const PANE = '.pane [data-ev]:not([data-ev="inv"]), .contact [data-open], .contact [data-q]';
+/** what → reaches: the reader's in notes, then in the side pane the day's events (not an invitation's own block: its
+ * box answers it), or the sender's other mail, its searches and in notes */
+export const PANE =
+  '.thread .in-notes [data-note], .pane [data-ev]:not([data-ev="inv"]), .contact [data-open], .contact [data-q], .contact [data-note]';
 export const paneItems = () => [...root.querySelectorAll<HTMLElement>(PANE)];
 
 /** the sender's domain the pane offers to search: none for an address that isn't plain, for free mail, where millions
@@ -115,6 +119,7 @@ function Contact() {
   const addr = createMemo(() => (who()?.address || '').toLowerCase());
   const plain = () => plainAddr(addr()); // anything else gets the folder's rows alone: a search could misread it
   const domain = () => searchDomain(addr());
+  const notes = createMemo(() => linkingTo('person', addr() ? [addr()] : []));
   // The sender's newest mail in any folder, asked of the local index alone (the demo is all local): the server's
   // search would queue the mail you open behind it. Asked once the pane rests on a sender (J held through mail asks
   // for none it passes by), again each time it comes back to them and each time the mail changes (a list loaded, a
@@ -198,6 +203,26 @@ function Contact() {
                 </button>
               ) : null}
             </div>
+            {notes().length ? (
+              <div class="sec">
+                <div class="sec-h">
+                  <ic.note /> in notes
+                </div>
+                <For each={notes()}>
+                  {(p) => (
+                    <button
+                      class="it"
+                      data-note={p}
+                      tabindex="-1"
+                      onMouseDown={(e) => e.preventDefault()}
+                      onClick={() => void openNoteFrom(p)}
+                    >
+                      <span class="subj">{titleOf(p)}</span>
+                    </button>
+                  )}
+                </For>
+              </div>
+            ) : null}
             {domain() ? (
               <div class="sec">
                 <button

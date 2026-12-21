@@ -2676,6 +2676,7 @@ textarea {
   .macts,
   .replybar,
   .todo-of,
+  .in-notes,
   .composer,
   .newmsgs,
   #toast,
@@ -3533,6 +3534,27 @@ textarea {
 .invite.todo-of {
   margin: 6px 36px 0;
 }
+/* in notes: the notes linking to a mail, event or todo, one line as "linked from" */
+.in-notes {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0 14px;
+  min-width: 0;
+  font-size: 14px;
+}
+.in-notes button {
+  min-height: 24px; /* a target to hit */
+  text-align: left;
+  overflow-wrap: anywhere;
+}
+.thread .in-notes {
+  margin: 10px 36px 0;
+}
+.evform .in-notes {
+  padding: 4px 0 4px 28px; /* under the rows' text, past their icons */
+  font-size: 13px; /* the form's own size */
+}
 .tb-when {
   margin-left: 8px;
   font: 12px var(--mono);
@@ -3617,6 +3639,9 @@ textarea {
   }
   .invite.todo-of {
     margin: 6px 16px 0;
+  }
+  .thread .in-notes {
+    margin: 10px 16px 0;
   }
 }
 

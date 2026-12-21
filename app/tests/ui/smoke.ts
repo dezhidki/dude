@@ -6946,6 +6946,63 @@ const STEPS: Step[] = [
     undefined,
     0,
   ],
+  // in notes: Weekly links Bucket quota (links add), and Welcome does too (links copy). → goes in, Enter opens it for
+  // reading, 1 comes back. __bqr: Weekly's Bucket link followed; __welcome: 4, onto Welcome
+  [
+    'links back mail',
+    `const b = () => document.querySelector('.thread .in-notes [data-note="work/Weekly.md"]'); window.__welcome = () => { document.activeElement?.blur(); __key('4'); return __until(() => __S.screen === 'notes').then(() => { __click('[data-note="Welcome.md"]'); return __until(() => __S.notes.open === 'Welcome.md'); }); }; window.__bqr = () => { document.activeElement?.blur(); __key('4'); return __until(() => __S.screen === 'notes').then(() => { __click('[data-note="work/Weekly.md"]'); return __until(() => __S.notes.open === 'work/Weekly.md'); }).then(() => __until(() => { if (document.querySelector('.nt-body .cm-wl-on')?.textContent.includes('dude://mail')) return true; __key('Tab'); return false; })).then(() => { __key('Enter'); return __until(() => __S.screen === 'thread' && __S.open?.subject === 'Bucket quota' && __S.msgs.length); }); }; return __bqr().then(() => __until(b)).then(() => { if (b().closest('.in-notes').firstElementChild.textContent !== 'in notes:' || b().textContent !== 'Weekly') throw new Error(b().closest('.in-notes').outerHTML); __key('ArrowRight'); if (document.activeElement !== b()) throw new Error('focus on ' + document.activeElement?.outerHTML.slice(0, 120)); __key('Enter'); return __until(() => __S.screen === 'notes' && __S.notes.open === 'work/Weekly.md'); }).then(() => { if (__S.notes.edit) throw new Error('editing'); document.activeElement?.blur(); __key('1'); return __until(() => __S.screen === 'thread' && __S.open?.subject === 'Bucket quota' && !!b()); })`,
+    undefined,
+    0,
+  ],
+  [
+    'links back click',
+    `document.querySelector('.thread .in-notes [data-note="work/Weekly.md"]').click(); return __until(() => __S.screen === 'notes' && __S.notes.open === 'work/Weekly.md').then(() => { document.activeElement?.blur(); __key('1'); return __until(() => __S.screen === 'thread' && __S.open?.subject === 'Bucket quota'); })`,
+    undefined,
+    0,
+  ],
+  // the event's pane: its notes, a note renamed by another app follows
+  [
+    'links back event',
+    `const n = (p) => document.querySelector('.evform .in-notes [data-note="' + p + '"]'); document.activeElement?.blur(); __key('2'); return __until(() => __S.screen === 'calendar' && [...document.querySelectorAll('.cal-ev')].some((c) => c.textContent.includes('Lunch with Jun'))).then(() => { __ev_click('Lunch with Jun'); return __until(() => __S.eventForm?.uid === 'cl' && n('Lunch log.md')); }).then((b) => { if (b.textContent !== 'Lunch log' || b.closest('.in-notes').firstElementChild.textContent !== 'in notes:') throw new Error(b.closest('.in-notes').outerHTML); __notes.outside.move('Lunch log.md', 'Lunch notes.md'); return __until(() => n('Lunch notes.md')?.textContent === 'Lunch notes' && !n('Lunch log.md')); }).then(() => { document.activeElement?.blur(); __key('Escape'); return __until(() => !__S.eventForm); })`,
+    undefined,
+    0,
+  ],
+  // a series: every date has its notes, by its iCalUID; the link's day is next year's
+  [
+    'links back series',
+    `const ny = new Date(); ny.setFullYear(ny.getFullYear() + 1); const n = () => document.querySelector('.evform .in-notes [data-note="Welcome.md"]'); return __welcome().then(() => __lk('[Team](dude://event/ty?day=' + __day(Math.round((ny - new Date()) / 864e5)) + ')')).then(__lkGo).then(() => __until(() => __S.screen === 'calendar' && __S.eventForm?.uid === 'ty' && n(), 3000)).then(() => { if (new Date(__S.calDay).getFullYear() !== ny.getFullYear()) throw new Error('day ' + new Date(__S.calDay)); window.__ny = __S.eventForm.id; document.activeElement?.blur(); __key('Escape'); return __until(() => !__S.eventForm); }).then(() => { __key('t'); return __until(() => [...document.querySelectorAll('.cal-chip')].find((c) => c.textContent.includes('Team day'))); }).then((c) => { c.click(); return __until(() => __S.eventForm?.uid === 'ty' && __S.eventForm.id !== __ny && n()); }).then(() => { document.activeElement?.blur(); __key('Escape'); return __until(() => !__S.eventForm); })`,
+    undefined,
+    0,
+  ],
+  // the todo's pane: its note opens, the todo's form let go (the notes have no pane for it)
+  [
+    'links back todo',
+    `const id = /dude:\\/\\/todo\\/([^)]+)\\)/.exec(__S.notes.files['work/Weekly.md'])[1]; document.activeElement?.blur(); __key('3'); return __until(() => __S.screen === 'board' && document.querySelector('[data-todo-id="' + id + '"]')).then((c) => { c.click(); return __until(() => __S.todoForm?.id === id && document.querySelector('.todo-pane .in-notes [data-note="work/Weekly.md"]')); }).then((b) => { b.click(); return __until(() => __S.screen === 'notes' && __S.notes.open === 'work/Weekly.md'); }).then(() => { if (__S.todoForm || document.querySelector('.todo-pane')) throw new Error('todo pane on the notes'); })`,
+    undefined,
+    0,
+  ],
+  // the person pane: Welcome links Jun Park (links at); → then J reach it, Enter opens it
+  [
+    'links back person',
+    `const n = () => document.querySelector('.contact [data-note="Welcome.md"]'); document.activeElement?.blur(); __key('1'); return __until(() => __S.screen === 'list' || __S.screen === 'thread').then(() => { if (__S.screen === 'thread') __key('Escape'); return __until(() => __S.screen === 'list' && [...document.querySelectorAll('.row')].find((r) => r.textContent.includes('Lunch on Friday?'))); }).then((r) => { r.click(); return __until(() => __S.open?.from.address === 'jun.park@example.org' && n()); }).then(() => { if (n().closest('.sec').querySelector('.sec-h').textContent.trim() !== 'in notes' || n().textContent !== 'Welcome') throw new Error(n().closest('.sec').outerHTML); document.activeElement?.blur(); __key('ArrowRight'); if (!document.activeElement?.closest('.contact')) throw new Error('→ to ' + document.activeElement?.outerHTML.slice(0, 120)); return __until(() => { if (document.activeElement === n()) return true; __key('j'); return false; }); }).then(() => { __key('Enter'); return __until(() => __S.screen === 'notes' && __S.notes.open === 'Welcome.md'); })`,
+    undefined,
+    0,
+  ],
+  // Weekly in the trash: gone from the reader's in notes; Welcome stays
+  [
+    'links back trash',
+    `const q = (p) => document.querySelector('.thread .in-notes [data-note="' + p + '"]'); return __bqr().then(() => __until(() => q('work/Weekly.md'))).then(() => { __key('4'); return __until(() => __S.screen === 'notes' && __S.notes.open === 'work/Weekly.md'); }).then(() => { __key('#'); return __until(() => !('work/Weekly.md' in __S.notes.files)); }).then(() => { __key('1'); return __until(() => __S.screen === 'thread' && __S.open?.subject === 'Bucket quota' && q('Welcome.md')); }).then(() => { if (q('work/Weekly.md') || document.querySelector('.thread .in-notes [data-note^=".trash/"]')) throw new Error(document.querySelector('.thread .in-notes').outerHTML); })`,
+    undefined,
+    0,
+  ],
+  // signed in, a folder there, 4 never pressed: the notes read 2 s on, and the reader has its in notes
+  ['links back reload', 'location.reload()', undefined, 0],
+  [
+    'links back before 4',
+    `return __until(() => window.__opened && document.querySelector('[data-a="start"]')).then(() => __notes.useHome()).then(() => __B.accounts()).then((a) => { __opened(a); return __until(() => __S.screen === 'list' && __S.threads.find((t) => t.subject.startsWith('Room booking'))); }).then((t) => { __notes.outside.put('Plans.md', '- [Room](dude://mail/' + t.mids[0].slice(1, -1) + ')\\n'); __notified(t.id); return __until(() => __S.screen === 'thread' && __S.open?.id === t.id && __S.msgs.length); }).then(() => __until(() => document.querySelector('.thread .in-notes [data-note="Plans.md"]'), 3000)).then(() => { if (__S.screen !== 'thread') throw new Error('on ' + __S.screen); })`,
+    undefined,
+    0,
+  ],
 ];
 
 const HELPERS = `

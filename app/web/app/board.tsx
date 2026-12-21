@@ -8,8 +8,10 @@ import { addDays, dayKey, keyDay } from '../when.ts';
 import { openEvent } from './calendar.ts';
 import { tip } from './commands.ts';
 import { type CalItem, chord, firstOf, fmtTime, MOD, nameOf, now, on, root, S, type TodoForm } from './core.ts';
+import { InNotes } from './dudelinks.tsx';
 import { press } from './events.ts';
 import { ic } from './icons.tsx';
+import { linkingTo } from './notes.ts';
 import {
   boardCols,
   boardFilter,
@@ -437,6 +439,7 @@ export function TodoPane() {
             }
           }}
         />
+        <InNotes paths={f().id ? linkingTo('todo', [f().id ?? '']) : []} />
         <div class="evrow">
           <span>
             <ic.check />
