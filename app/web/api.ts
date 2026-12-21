@@ -405,6 +405,8 @@ export interface Mail {
   search(q: string, exact?: boolean): Promise<{ threads: Thread[]; partial: boolean }>;
   /** the server's hits alone (desktop only) */
   searchServer(q: string): Promise<Thread[]>;
+  /** the conversation row holding the mail with this Message-ID (with its <>), null: none */
+  mailByMid(id: string): Promise<Thread | null>;
   indexStatus(): Promise<IndexStatus>;
   indexRebuild(): Promise<void>;
   indexSet(on: boolean): Promise<void>;
@@ -489,6 +491,7 @@ type Always =
   | 'signOut'
   | 'list'
   | 'search'
+  | 'mailByMid'
   | 'thread'
   | 'act'
   | 'send'

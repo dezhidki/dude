@@ -310,6 +310,24 @@ reset();
 assert.strictEqual(subjects(await mail.search(gmail, 'from:maya has:attachment Isomöttönen')), 'Gmail thesis');
 assert.deepStrictEqual(searched, [['[Gmail]/All Mail', { gmraw: 'from:maya has:attachment Isomöttönen' }]]);
 
+// byMid: a dude://mail link's mail, by its Message-ID: the inbox, Done, then Sent; Gmail's All Mail alone
+reset();
+const done11 = await mail.byMid(outlook, '<11@x>');
+assert.strictEqual(done11?.folder, 'Archive');
+assert.ok(done11?.mids?.includes('<11@x>'));
+assert.strictEqual((await mail.byMid(outlook, '<1@x>'))?.folder, 'INBOX');
+assert.strictEqual((await mail.byMid(outlook, '<21@x>'))?.folder, 'Sent');
+assert.strictEqual(await mail.byMid(outlook, '<nope@x>'), null);
+failing = 'INBOX'; // a folder that fails is passed over
+assert.strictEqual((await mail.byMid(outlook, '<11@x>'))?.folder, 'Archive');
+reset();
+assert.strictEqual((await mail.byMid(gmail, '<31@x>'))?.subject, 'Gmail thesis');
+assert.strictEqual(await mail.byMid(gmail, '<nope@x>'), null);
+assert.deepStrictEqual(
+  searched.map(([box]) => box),
+  ['[Gmail]/All Mail', '[Gmail]/All Mail'],
+);
+
 // Two calls at once on a cold start share one connection: each used to open its own, and the one the pool lost
 // stayed open, never logged out, until quit (one per race; Gmail allows 15)
 {

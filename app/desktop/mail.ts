@@ -524,6 +524,25 @@ export async function act(acct: Acct, t: Thread, action: Action, folder?: string
   });
 }
 
+/** the conversation row holding the mail with this Message-ID (with its <>), null: none. Gmail asks All Mail; other
+ * servers the inbox, Done, then Sent. A folder that fails is passed over */
+export async function byMid(acct: Acct, id: string): Promise<Thread | null> {
+  const e = await connect(acct),
+    crit = { header: { 'message-id': id.replace(/^<|>$/g, '') } };
+  for (const role of e.gmail ? ['all'] : ['inbox', 'done', 'sent']) {
+    if (!e.folders[role]) {
+      continue;
+    }
+    const hit = (await fetchList(acct, role, crit).catch(() => [])).find((t) =>
+      (t.mids?.length ? t.mids : [t.messageId]).includes(id),
+    );
+    if (hit) {
+      return hit;
+    }
+  }
+  return null;
+}
+
 export async function search(acct: Acct, q: string): Promise<Thread[]> {
   const e = await connect(acct);
   if (e.gmail) {

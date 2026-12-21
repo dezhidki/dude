@@ -407,9 +407,12 @@ const kept = (e: { title: string; where?: string; notes?: string; showAs?: ShowA
 
 const byId = (id: string) => threads.find((t) => t.id === id) as DemoThread;
 
+/** a demo mail's Message-ID: its thread's id and its place there */
+const midOf = (id: string, i: number) => `<${id}.${i}@demo.dude>`;
+
 const pub = (t: DemoThread): Thread => {
   const { messages, ...rest } = t;
-  return rest;
+  return { ...rest, mids: messages.map((_, i) => midOf(t.id, i)) };
 };
 
 const folderList = [
@@ -450,6 +453,10 @@ export const DemoBackend: Backend = {
       .map(pub);
     return { threads: hits, partial: false };
   },
+  async mailByMid(id) {
+    const t = threads.find((x) => x.folder !== 'trash' && x.messages.some((_, i) => midOf(x.id, i) === id));
+    return t ? pub(t) : null;
+  },
   async thread(t) {
     const w = window as { __threadFails?: number };
     if (w.__threadFails) {
@@ -461,6 +468,7 @@ export const DemoBackend: Backend = {
     return x.messages.map((m, i) => ({
       ...m,
       id: `${x.id}.${i}`,
+      messageId: midOf(x.id, i),
       subject: x.subject,
       attachments: m.attachments || [],
     }));
