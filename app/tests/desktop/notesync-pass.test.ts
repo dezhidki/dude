@@ -8,8 +8,8 @@ import os from 'node:os';
 import path from 'node:path';
 import { list, mkcol } from '../../desktop/dav.ts';
 import * as history from '../../desktop/history.ts';
+import { pass, setDataDir } from '../../desktop/notepass.ts';
 import * as notes from '../../desktop/notes.ts';
-import { pass, setDataDir } from '../../desktop/notesync.ts';
 import { type FakeDav, fakeDav } from './fake-dav.ts';
 
 const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'dude-notesync-'));
