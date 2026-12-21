@@ -50,7 +50,8 @@ export interface DudeRef {
   id: string;
   day?: string;
 }
-const DUDE = /^dude:\/\/(mail|event|todo|person)\/([^?#]+)(?:\?day=(\d{4}-\d{2}-\d{2}))?$/;
+// ?day= on an event link only
+const DUDE = /^dude:\/\/(?:(mail|todo|person)\/([^?#]+)|(event)\/([^?#]+)(?:\?day=(\d{4}-\d{2}-\d{2}))?)$/;
 const norm = (kind: DudeKind, id: string) =>
   kind === 'person' ? id.toLowerCase() : kind === 'mail' ? id.replace(/^<|>$/g, '') : id;
 
@@ -60,9 +61,15 @@ export const dudeHref = (r: DudeRef) =>
     .replace(/[()]/g, (c) => `%${c.charCodeAt(0).toString(16).toUpperCase()}`)
     .replace(/%40/g, '@')}${r.day ? `?day=${r.day}` : ''}`;
 
-/** [label](address): the label's [ ] become ( ) and its line breaks spaces. An empty label is the caller's to fill */
+/** [label](address): the label's [ ] become ( ), its line breaks spaces, and a \ at its end goes (it would escape the
+ * ]). An empty label is the caller's to fill */
 export const dudeLink = (label: string, r: DudeRef) =>
-  `[${label.replace(/\[/g, '(').replace(/\]/g, ')').replace(/\s+/g, ' ').trim()}](${dudeHref(r)})`;
+  `[${label
+    .replace(/\[/g, '(')
+    .replace(/\]/g, ')')
+    .replace(/\s+/g, ' ')
+    .replace(/[\s\\]+$/, '')
+    .trim()}](${dudeHref(r)})`;
 
 /** the notes outside the trash with a link of this kind to any of the ids, by title */
 export function notesLinking(
@@ -106,12 +113,12 @@ export function linksIn(text: string): Link[] {
             d = DUDE.exec(href);
           if (d) {
             try {
-              const kind = d[1] as DudeKind;
-              out.push({
-                from,
-                to,
-                dude: { kind, id: norm(kind, decodeURIComponent(d[2])), ...(d[3] && { day: d[3] }) },
-              });
+              const kind = (d[1] || d[3]) as DudeKind,
+                id = norm(kind, decodeURIComponent(d[2] || d[4]));
+              if (id) {
+                // an empty id (<>) makes no link
+                out.push({ from, to, dude: { kind, id, ...(d[5] && { day: d[5] }) } });
+              }
             } catch {} // a bad % makes no link
           } else if (/^(https?|mailto):/i.test(href)) {
             out.push({ from, to, url: href });

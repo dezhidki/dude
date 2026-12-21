@@ -134,7 +134,6 @@ assert.deepStrictEqual(
 );
 assert.deepStrictEqual(findNotes('  ', files), []);
 assert.deepStrictEqual(findNotes('maya zebra', files), []);
-console.log('notelinks ok');
 
 // dude:// links to mail, events, todos and people
 assert.deepStrictEqual(linksIn('[Budget](dude://mail/CAF1x2@mail.gmail.com)')[0].dude, {
@@ -160,7 +159,17 @@ assert.strictEqual(
   dudeLink('[lab] Bucket\nquota', { kind: 'mail', id: 'm@x' }),
   '[(lab) Bucket quota](dude://mail/m@x)',
 );
-for (const t of ['[a](dude://mail/)', '[a](dude://folder/x)', '`[a](dude://todo/1)`', '[a](dude://todo/%zz)']) {
+assert.strictEqual(dudeLink('C:\\ \\\n', { kind: 'todo', id: '1' }), '[C:](dude://todo/1)'); // no \ escapes the ]
+assert.strictEqual(linksIn(dudeLink('a\\', { kind: 'todo', id: '1' })).length, 1);
+for (const t of [
+  '[a](dude://mail/)',
+  '[a](dude://folder/x)',
+  '`[a](dude://todo/1)`',
+  '[a](dude://todo/%zz)',
+  '[a](dude://todo/1?day=2026-12-21)', // ?day= on an event only
+  '[a](dude://mail/%3C%3E)', // an empty id
+  '[a](dude://mail/<>)',
+]) {
   assert.deepStrictEqual(linksIn(t), [], t);
 }
 {
@@ -182,3 +191,19 @@ assert.deepStrictEqual(
   ),
   ['a.md', 'c.md'],
 );
+// notesLinking reads ids as the links do: a mail's with its <>, a person's in any case
+assert.deepStrictEqual(
+  notesLinking(
+    { 'm.md': '[x](dude://mail/m@x)', 'p.md': '[x](dude://person/ann@x.fi)' },
+    { kind: 'mail', ids: ['<m@x>'] },
+  ),
+  ['m.md'],
+);
+assert.deepStrictEqual(
+  notesLinking(
+    { 'm.md': '[x](dude://mail/m@x)', 'p.md': '[x](dude://person/ann@x.fi)' },
+    { kind: 'person', ids: ['Ann@X.fi'] },
+  ),
+  ['p.md'],
+);
+console.log('notelinks ok');
