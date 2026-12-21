@@ -1,6 +1,7 @@
 // Run: node tests/desktop/threads.test.ts
 import assert from 'node:assert';
-import { chainIds, group, groupAcross, type Item, mid } from '../../desktop/threads.ts';
+import { mid } from '../../desktop/addresses.ts';
+import { chainIds, group, groupAcross, type Item } from '../../desktop/threads.ts';
 
 const m = (uid: number, messageId: string, headers: string, subject = 'Same subject', date = uid) =>
   ({

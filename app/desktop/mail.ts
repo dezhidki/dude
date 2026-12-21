@@ -7,16 +7,16 @@ import type { AppendResponseObject, CopyResponseObject, FetchMessageObject, Imap
 import { type AddressObject, type Attachment, type ParsedMail, simpleParser } from 'mailparser';
 import MailComposer from 'nodemailer/lib/mail-composer/index.js';
 import type { Action, Folder, Invite, Msg, OutMsg, Person, Thread } from '../web/api.ts';
-import { addrList, isAddr, splitList } from './addresses.ts';
+import { addrList, isAddr, mid, splitList } from './addresses.ts';
 import { pickFolder, ROLES, toCriteria } from './criteria.ts';
-import { addr, connect, type Folders, ownFolders, withBox, withOwnBox } from './imap.ts';
+import { addr, connect, type Folders, ownFolders, roleMap, withBox, withOwnBox } from './imap.ts';
 import { parseInvite } from './invite.ts';
 import { type Found, fetchList } from './lists.ts';
 import { htmlText } from './mailtext.ts';
 import type { Acct } from './oauth.ts';
 import { fields } from './outgoing.ts';
 import { unaccent } from './query.ts';
-import { chainIds, mid } from './threads.ts';
+import { chainIds } from './threads.ts';
 
 /** the message parts a reply needs to find its conversation, and its uid: none on a mail sent from here */
 type ChainOf = Pick<Msg, 'messageId' | 'inReplyTo' | 'references' | 'uid'>;
@@ -524,21 +524,42 @@ export async function act(acct: Acct, t: Thread, action: Action, folder?: string
   });
 }
 
-/** the conversation row holding the mail with this Message-ID (with its <>), null: none. Gmail asks All Mail; other
- * servers the inbox, Done, then Sent. A folder that fails is passed over */
+/** the conversation row holding the mail with this Message-ID (<> optional), null: none. Gmail asks All Mail; other
+ * servers the inbox, Done, Sent, then your own folders (not Trash or Spam), 30 folders at most. The first folder's error
+ * is thrown (run() retries); a later one's only when nothing is found, so a miss means every folder answered */
 export async function byMid(acct: Acct, id: string): Promise<Thread | null> {
+  const full = mid(id),
+    bare = full?.slice(1, -1) || '';
+  if (!full || !bare || bare.length > 998) {
+    return null; // '' would match every mail; 998: RFC 5322's line limit
+  }
   const e = await connect(acct),
-    crit = { header: { 'message-id': id.replace(/^<|>$/g, '') } };
-  for (const role of e.gmail ? ['all'] : ['inbox', 'done', 'sent']) {
-    if (!e.folders[role]) {
-      continue;
+    crit = { header: { 'message-id': bare } };
+  const find = async (box: string) =>
+    (await fetchList(acct, box, crit)).find((t) => (t.mids?.length ? t.mids : [t.messageId]).includes(full)) || null;
+  const first = await find(e.gmail ? 'all' : 'inbox');
+  if (first || e.gmail) {
+    return first;
+  }
+  const list = await e.client.list(),
+    have = new Set(list.map((f) => f.path)),
+    special = new Set([...Object.values(e.folders), ...Object.values(roleMap(list, e.gmail))]), // a Trash made since connect too
+    own = ownFolders(list, special).map((f) => f.path),
+    boxes = [e.folders.done, e.folders.sent].filter((p): p is string => !!p && have.has(p));
+  let err: unknown;
+  // ponytail: 30 folders, one SELECT + SEARCH each, only on a miss; a wider account misses the rest
+  for (const box of [...boxes, ...own].slice(0, 29)) {
+    try {
+      const hit = await find(box);
+      if (hit) {
+        return hit;
+      }
+    } catch (x) {
+      err = x;
     }
-    const hit = (await fetchList(acct, role, crit).catch(() => [])).find((t) =>
-      (t.mids?.length ? t.mids : [t.messageId]).includes(id),
-    );
-    if (hit) {
-      return hit;
-    }
+  }
+  if (err) {
+    throw err;
   }
   return null;
 }

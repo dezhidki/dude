@@ -24,13 +24,6 @@ export interface Item {
 // Groups messages into conversations (no mail server needed; tested by threads.test.ts).
 // Reply-chain ids from raw headers: Message-ID links to In-Reply-To/References; Outlook's
 // Thread-Index starts with the same 22 bytes for a whole conversation.
-/** a Message-ID as mailparser spells it (trimmed, <> added where the sender left them off), so the envelope's, which is
- * as written, and the window's compare; undefined for none */
-export function mid(s?: string | null): string | undefined {
-  const v = (s || '').trim();
-  return v ? `${v.startsWith('<') ? '' : '<'}${v}${v.endsWith('>') ? '' : '>'}` : undefined;
-}
-
 export function chainIds(raw: Buffer | string | undefined): string[] {
   const h = String(raw || '').replace(/\r?\n[ \t]+/g, ' ');
   const ids: string[] = [];

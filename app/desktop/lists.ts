@@ -10,11 +10,12 @@ import type {
 } from 'imapflow';
 import { simpleParser } from 'mailparser';
 import type { Thread } from '../web/api.ts';
+import { mid } from './addresses.ts';
 import { accountFile, filesIn, writeJson } from './files.ts';
 import { addr, connect, type Folders, withBox } from './imap.ts';
 import { htmlText } from './mailtext.ts';
 import type { Acct } from './oauth.ts';
-import { chainIds, group, type Item, mid } from './threads.ts';
+import { chainIds, group, type Item } from './threads.ts';
 
 /** a folder's list as remembered: its UIDVALIDITY, newest listing, and what each message looked like */
 interface MetaList {

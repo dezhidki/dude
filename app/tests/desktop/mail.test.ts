@@ -318,8 +318,42 @@ assert.ok(done11?.mids?.includes('<11@x>'));
 assert.strictEqual((await mail.byMid(outlook, '<1@x>'))?.folder, 'INBOX');
 assert.strictEqual((await mail.byMid(outlook, '<21@x>'))?.folder, 'Sent');
 assert.strictEqual(await mail.byMid(outlook, '<nope@x>'), null);
-failing = 'INBOX'; // a folder that fails is passed over
-assert.strictEqual((await mail.byMid(outlook, '<11@x>'))?.folder, 'Archive');
+assert.strictEqual((await mail.byMid(outlook, '11@x'))?.folder, 'Archive'); // no <>: the same
+for (const bad of ['', '<>', `<${'a'.repeat(999)}>`]) {
+  searched = [];
+  assert.strictEqual(await mail.byMid(outlook, bad), null, bad.slice(0, 9)); // '' would match every mail
+  assert.deepStrictEqual(searched, []);
+}
+// then your own folders, not Trash or Spam, only on a miss, 30 folders at most
+boxes.Trash = [msg(41, 'Binned', maya, NOW)];
+boxes.Junk = [msg(42, 'Spammy', maya, NOW)];
+boxes['Work/Thesis'] = [msg(43, 'Filed thesis', maya, NOW)];
+searched = [];
+assert.strictEqual((await mail.byMid(outlook, '<43@x>'))?.folder, 'Work/Thesis');
+assert.deepStrictEqual(
+  searched.map(([box]) => box),
+  ['INBOX', 'Archive', 'Sent', 'Work/Thesis'],
+);
+assert.strictEqual(await mail.byMid(outlook, '<41@x>'), null);
+assert.strictEqual(await mail.byMid(outlook, '<42@x>'), null);
+searched = [];
+await mail.byMid(outlook, '<1@x>');
+assert.deepStrictEqual(searched.length, 1); // a hit in the inbox: no more folders
+for (let i = 0; i < 40; i++) {
+  boxes[`F${String(i).padStart(2, '0')}`] = [];
+}
+searched = [];
+assert.strictEqual(await mail.byMid(outlook, '<nope@x>'), null);
+assert.strictEqual(searched.length, 30);
+// a folder's error is not a miss: the first one's is thrown, a later one's when nothing is found
+reset();
+failing = 'INBOX';
+await assert.rejects(mail.byMid(outlook, '<11@x>'), /server said no/);
+failing = 'Sent';
+assert.strictEqual((await mail.byMid(outlook, '<11@x>'))?.folder, 'Archive'); // found before Sent
+await assert.rejects(mail.byMid(outlook, '<nope@x>'), /server said no/);
+failing = '[Gmail]/All Mail';
+await assert.rejects(mail.byMid(gmail, '<31@x>'), /server said no/);
 reset();
 assert.strictEqual((await mail.byMid(gmail, '<31@x>'))?.subject, 'Gmail thesis');
 assert.strictEqual(await mail.byMid(gmail, '<nope@x>'), null);

@@ -1,5 +1,7 @@
 // Demo mailbox used when the app runs in a plain browser (no desktop mail engine).
 // Same interface as the desktop bridge in desktop/preload.js.
+
+import { mid } from '../desktop/addresses.ts';
 import type {
   Action,
   Attachment,
@@ -454,7 +456,8 @@ export const DemoBackend: Backend = {
     return { threads: hits, partial: false };
   },
   async mailByMid(id) {
-    const t = threads.find((x) => x.folder !== 'trash' && x.messages.some((_, i) => midOf(x.id, i) === id));
+    const want = mid(id);
+    const t = threads.find((x) => x.folder !== 'trash' && x.messages.some((_, i) => midOf(x.id, i) === want));
     return t ? pub(t) : null;
   },
   async thread(t) {

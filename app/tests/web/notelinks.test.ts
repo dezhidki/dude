@@ -230,6 +230,11 @@ assert.strictEqual(evKey({ id: 'i', server: true }), undefined);
   // each date its own id, one uid: the series'
   assert.strictEqual(new Set(dates.map((e) => e.id)).size, 3);
   assert.deepStrictEqual(new Set(dates.map((e) => e.uid)), new Set([dates[0].series]));
+  // the demo's mailByMid takes an id with its <> or without
+  const row = (await DemoBackend.search('Bucket quota')).threads[0],
+    id = row.mids?.[0] as string;
+  assert.strictEqual((await DemoBackend.mailByMid(id))?.id, row.id);
+  assert.strictEqual((await DemoBackend.mailByMid(id.slice(1, -1)))?.id, row.id);
 }
 
 console.log('notelinks ok');
