@@ -7,20 +7,22 @@
 // OPENROUTER_API_KEY, never the command line, and is never printed.
 //
 //   SMOKE_AI_REQUESTS=/tmp/ai-requests.json npm run smoke       (in app/: writes the requests, demo mail only)
-//   node app/scripts/ai-rate.mjs <claude|openrouter> --requests FILE [--model M] [--runs 10] [--key-file F] [--yes]
+//   node app/scripts/ai-rate.mjs <claude|openrouter> --requests FILE [--model M] [--effort E] [--runs 10] [--key-file F] [--yes]
 
 import fs from 'node:fs';
 import readline from 'node:readline/promises';
 import { ask, findClaude, models } from '../desktop/ai.ts';
+import { effortOk } from '../desktop/ipcargs.ts';
 import { exchange } from '../web/aiplan.ts';
 
 const USAGE = `usage:
-  SMOKE_AI_REQUESTS=FILE npm run smoke      (in app/) writes the 6 requests: the commands' first request on the demo's
-      poster thread, nothing of your mail
-  node app/scripts/ai-rate.mjs <claude|openrouter> --requests FILE [--model M] [--runs 10] [--key-file F] [--yes]
+  SMOKE_AI_REQUESTS=FILE npm run smoke      (in app/) writes the requests: each command's first request, some with more
+      than one typed line, on the demo's poster thread and seminar invitation, nothing of your mail
+  node app/scripts/ai-rate.mjs <claude|openrouter> --requests FILE [--model M] [--effort E] [--runs 10] [--key-file F] [--yes]
       each request goes RUNS times (10) through dude's exchange to the provider. Prints what it sends and to whom first,
       and waits for Enter (--yes: no wait). Per command: valid n/runs, retried r; then the rate and the switch rule.
       model: claude: its default; openrouter: the median-priced one that takes a reply schema.
+      effort: as settings sends it (claude: low medium high xhigh max; openrouter: low medium high). none: the provider's own.
       key (openrouter): F's first line, else OPENROUTER_API_KEY. Not on the command line.`;
 
 const [mode, ...rest] = process.argv.slice(2),
@@ -29,8 +31,15 @@ const [mode, ...rest] = process.argv.slice(2),
     return i >= 0 ? rest[i + 1] : undefined;
   },
   runs = Number(opt('runs') ?? 10),
-  file = opt('requests');
-if ((mode !== 'claude' && mode !== 'openrouter') || !file || !Number.isInteger(runs) || runs < 1) {
+  file = opt('requests'),
+  effort = opt('effort');
+if (
+  (mode !== 'claude' && mode !== 'openrouter') ||
+  !file ||
+  !Number.isInteger(runs) ||
+  runs < 1 ||
+  (effort !== undefined && !effortOk(mode, effort))
+) {
   console.log(USAGE);
   process.exit(mode ? 1 : 0);
 }
@@ -79,7 +88,7 @@ console.log(
 console.log(`will send: ${caps.length} commands x ${runs} runs, each 1 to 6 requests. each command's first request:`);
 for (const c of caps) {
   console.log(
-    `  ${c.command}: ${kB(Buffer.byteLength(c.system + JSON.stringify(c.turns)))} (system prompt + ${c.turns.length} turn${c.turns.length === 1 ? '' : 's'}), ${c.offers.length} commands offered, ${c.given.length} ids given out`,
+    `  ${c.command}${c.line ? ` "${c.line}"` : ''}: ${kB(Buffer.byteLength(c.system + JSON.stringify(c.turns)))} (system prompt + ${c.turns.length} turn${c.turns.length === 1 ? '' : 's'}), ${c.offers.length} commands offered, ${c.given.length} ids given out`,
   );
 }
 console.log(`the text sent is in ${file}: look at it first if it is not the smoke's demo mail.`);
@@ -105,9 +114,10 @@ if (mode === 'openrouter' && !model) {
     process.exit(1);
   }
 }
-console.log(`sending to ${mode} ${model || '(default)'}.`);
+console.log(`sending to ${mode} ${model || '(default)'}${effort ? `, effort ${effort}` : ''}.`);
 
 let invalid = 0,
+  requests = 0,
   answered = 0,
   tokens = 0,
   cost = 0,
@@ -134,8 +144,9 @@ for (const c of caps) {
         run,
         async (req) => {
           asks++;
+          requests++;
           const r = await ask(
-            { ...req, provider: mode, model },
+            { ...req, provider: mode, model, effort },
             { key, signal: AbortSignal.timeout(180e3), log: () => {}, base, env: process.env },
           );
           tokens += r.usage.input + r.usage.output;
@@ -164,7 +175,9 @@ for (const c of caps) {
       }
     }
   }
-  console.log(`${c.command}: valid ${valid}/${runs}, retried ${retried}${errors ? `, errors ${errors}` : ''}`);
+  console.log(
+    `${c.command}${c.line ? ` "${c.line}"` : ''}: valid ${valid}/${runs}, retried ${retried}${errors ? `, errors ${errors}` : ''}`,
+  );
   for (const [w, n] of whys) {
     console.log(`    ${n}x ${w.slice(0, 200)}`);
   }
@@ -173,7 +186,7 @@ for (const c of caps) {
     break;
   }
 }
-console.log(`${tokens} tokens${bill ? `, cost $${cost.toFixed(4)}` : ', cost not said'}.`);
+console.log(`${requests} requests, ${tokens} tokens${bill ? `, cost $${cost.toFixed(4)}` : ', cost not said'}.`);
 if (!answered) {
   console.log('no reply came back: no rate.');
   process.exit(1);
