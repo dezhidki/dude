@@ -526,10 +526,10 @@ async function trashRemote(cfg: DavCfg, r: Side): Promise<boolean> {
 const TRASH_MAX = 10;
 
 /** one pass both ways. Throws a DavFail word, NO_NOTES, NOTES_PARTIAL, FOLDER_CHANGED, SERVER_FAILS (3 notes in a row
- * refused), or WOULD_TRASH (with count)
- * when it would trash more than upTo notes and over 10, or 3 or more and over a quarter of a side; then it saves
- * nothing more. What it threw carries diffs: the local changes made before it, for the window */
-/** flush: given the local changes so far every SAVE_EVERY acts, so the window is not stale through a long pass */
+ * refused), or WOULD_TRASH (with count) when it would trash more than upTo notes and over 10, or 3 or more and over a
+ * quarter of a side; then it saves nothing more. What it threw carries diffs: the local changes made before it, for
+ * the window. flush: given the local changes so far every SAVE_EVERY acts, so the window is not stale through a long
+ * pass */
 export async function pass(cfg: DavCfg, upTo = 0, flush?: (d: NotesDiff[]) => void): Promise<PassOut> {
   const out: PassOut = { up: 0, down: 0, copies: [], skipped: [], diffs: [], historyFails: 0, first: false };
   try {
