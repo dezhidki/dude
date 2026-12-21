@@ -54,7 +54,7 @@ Search words: `/` opens search. empty box lists your recent searches, then the c
 
 ### Notes sync
 
-Settings, notes, sync: server folder, user, password, `Enter`. Ctrl+K, then **Sync Notes**: syncs now. Ctrl+K, then **Note History**: versions sync kept of the open note, Enter brings one back beside it, never over it. kept 90 days or 200 MB, whichever cuts first. password kept like sign-in. no keyring and start question not answered: kept only until dude closes, then settings asks again. plain `http` only inside home network. remove forgets server and password, touches no note.
+Settings, notes, sync: server folder, user, password, `Enter`. Ctrl+K, then **Sync Notes**: syncs now. Ctrl+K, then **Note History**: versions sync kept of the open note, Enter brings one back beside it, never over it. kept 90 days or 200 MB, whichever cuts first. password kept like sign-in. no keyring and start question not answered: kept only until dude closes, then settings asks again. plain `http` only inside home network. remove forgets server and password, touches no note. versions stay on this computer up to 90 days.
 
 Server side:
 

@@ -627,10 +627,10 @@ export function choose(abs: string): NotesFolder {
   return open();
 }
 
-/** ~/Notes, made if missing, kept and opened. Offered only while no folder is open (the first 4): with one open, the
- * window can't drop the user's pick for it, so that one opens again */
+/** ~/Notes, made if missing, kept and opened. Offered only while no folder is open (the first 4): the user's pick is
+ * never dropped for it, so one open or kept opens again, and one kept but not there now (a drive not mounted) gives none */
 export function useHome(): NotesFolder {
-  if (root) {
+  if (root || kept()) {
     return open();
   }
   const d = path.join(home, 'Notes');

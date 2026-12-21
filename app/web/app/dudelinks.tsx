@@ -11,7 +11,7 @@ import { ensureCalDay, events, goCal, goMail, openEvent, showTime } from './cale
 import { B, change, keyOf, M, S, toast, todoShown } from './core.ts';
 import { goNotes, nm, openNote } from './notes.ts';
 import { paneMail } from './pane.tsx';
-import { focusedMsg, openThread } from './thread.ts';
+import { focusedMsg, openThread, plainAddr } from './thread.ts';
 import { formUnsaved, goBoard, openTodo, todos, UNSAVED } from './todo.ts';
 import { weekStartOf } from './week.tsx';
 
@@ -106,7 +106,8 @@ export async function openDude(r: DudeRef, label = '') {
   change(() => {
     goMail();
     if (matchMedia('(max-width: 1200px)').matches) {
-      return searchFor(`from:${r.id}`);
+      // the id comes from a note (synced in, maybe another's): only a plain address goes in a search
+      return plainAddr(r.id) ? searchFor(`from:${r.id}`) : toast('odd address. not searched.');
     }
     const t = paneMail();
     S.person = { who: { name: label.replace(/^@/, '').trim(), address: r.id }, at: t ? keyOf(t) : '' };
