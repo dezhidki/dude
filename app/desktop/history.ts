@@ -82,11 +82,11 @@ const save = (ls: Line[]) => {
   newest = null;
   writeFile(log(), ls.map((l) => `${JSON.stringify(l)}\n`).join(''));
 };
-const size = () => fs.statSync(log(), { throwIfNoEntry: false })?.size ?? 0;
+const logSize = () => fs.statSync(log(), { throwIfNoEntry: false })?.size ?? 0;
 
 /** the log's lines, those from before folders were kept written as the folder in use's (once: a log with damage before
  * its last line is left as it is, for prune to say) */
-function all(): Line[] {
+function read(): Line[] {
   const text = raw();
   const ls = lines(text);
   const f = here();
@@ -105,7 +105,7 @@ function all(): Line[] {
 
 /** keep's index, read once and kept as keep appends; read again after any other write to the log */
 function index(): Map<string, Line> {
-  if (newest && newest.size === size()) {
+  if (newest && newest.size === logSize()) {
     return newest.lines;
   }
   const text = raw();
@@ -114,13 +114,13 @@ function index(): Map<string, Line> {
   }
   const m = new Map<string, Line>();
   const f = here();
-  for (const l of all()) {
+  for (const l of read()) {
     const k = key(l.folder ?? f, l.path);
     if (!m.has(k) || (m.get(k) as Line).t <= l.t) {
       m.set(k, l);
     }
   }
-  newest = { lines: m, size: size() };
+  newest = { lines: m, size: logSize() };
   return m;
 }
 
@@ -157,7 +157,7 @@ export function keep(p: string, data: Buffer, now = Date.now()) {
 /** path's versions in the folder in use, newest first */
 export const versions = (p: string): NoteVersion[] => {
   const f = here();
-  return all()
+  return read()
     .filter((l) => ofNote(l, p, f))
     .sort((a, b) => b.t - a.t)
     .map(({ t, hash, size }) => ({ t, hash, size }));
@@ -166,7 +166,7 @@ export const versions = (p: string): NoteVersion[] => {
 /** a version's text, only for a (path, hash) pair the log has in the folder in use */
 export function blob(p: string, hash: string): Buffer | undefined {
   const f = here();
-  if (!all().some((l) => ofNote(l, p, f) && l.hash === hash)) {
+  if (!read().some((l) => ofNote(l, p, f) && l.hash === hash)) {
     return undefined;
   }
   try {
@@ -214,7 +214,7 @@ export function prune(now = Date.now(), cap = 200 * 1048576) {
 /** a note renamed or moved in the folder in use: its versions follow it to the new path */
 export function moved(from: string, to: string) {
   const f = here();
-  const ls = all();
+  const ls = read();
   if (!ls.some((l) => ofNote(l, from, f))) {
     return;
   }

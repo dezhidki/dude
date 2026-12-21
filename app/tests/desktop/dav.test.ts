@@ -290,7 +290,8 @@ assert.strictEqual(failWord(new Error('x')), 'OFFLINE');
       let sent = 0;
       const drip = setInterval(() => {
         r.write(Buffer.alloc(100, 'x')); // 2000 bytes over 2 s: never 300 ms quiet
-        if ((sent += 100) >= 2000) {
+        sent += 100;
+        if (sent >= 2000) {
           clearInterval(drip);
           r.end();
         }
@@ -301,12 +302,12 @@ assert.strictEqual(failWord(new Error('x')), 'OFFLINE');
     q.on('end', () => setTimeout(() => r.writeHead(201).end(), 1000)); // 3000 bytes: 3.3 s allowed
   });
   await new Promise<void>((ok) => srv.listen(0, '127.0.0.1', ok));
-  const cfg = { url: `http://127.0.0.1:${(srv.address() as AddressInfo).port}/notes/`, user: 'me', pass: 'pw' };
+  const slow = { url: `http://127.0.0.1:${(srv.address() as AddressInfo).port}/notes/`, user: 'me', pass: 'pw' };
   const t0 = Date.now();
-  await rejects(get(cfg, 'quiet.md'), 'OFFLINE');
+  await rejects(get(slow, 'quiet.md'), 'OFFLINE');
   assert.ok(Date.now() - t0 < 3000, `quiet ended after ${Date.now() - t0} ms`);
-  assert.strictEqual((await get(cfg, 'slow.md')).data.length, 2000);
-  await putTemp(cfg, '', TEMP, Buffer.alloc(3000, 'y'), T);
+  assert.strictEqual((await get(slow, 'slow.md')).data.length, 2000);
+  await putTemp(slow, '', TEMP, Buffer.alloc(3000, 'y'), T);
   srv.closeAllConnections();
   srv.close();
   Object.assign(timing, was);

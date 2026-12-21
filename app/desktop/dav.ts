@@ -94,8 +94,8 @@ async function req(
   const stop = new AbortController();
   let limit = 0;
   const allow = (ms: number) => {
-    const at = ++limit;
-    AbortSignal.timeout(Math.ceil(ms)).addEventListener('abort', () => at === limit && stop.abort(), { once: true });
+    const mine = ++limit;
+    AbortSignal.timeout(Math.ceil(ms)).addEventListener('abort', () => mine === limit && stop.abort(), { once: true });
   };
   try {
     allow(timing.wait + (o.body?.length ?? 0) / timing.bytesPerMs);
