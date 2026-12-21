@@ -435,7 +435,10 @@ export async function addToNote() {
     return;
   }
   await loadNotes();
-  if (!S.notes?.dir) {
+  if (!S.notes) {
+    return; // the read failed: loadNotes said so
+  }
+  if (!S.notes.dir) {
     return toast('no notes folder. 4 picks one.');
   }
   adding = `- ${l}\n`;
@@ -522,7 +525,7 @@ export function noteSuggest(v: EditorView, typed: boolean) {
     line = v.state.doc.lineAt(at),
     before = v.state.selection.main.empty ? line.text.slice(0, at - line.from) : '',
     m = /\[\[([^[\]|#^]*)$/.exec(before),
-    p = m ? null : /(?:^|[\s(])@([^@\n[\]()]{0,40})$/.exec(before),
+    p = m ? null : /(?:^|[\s(])@([^@\n[\]()]{1,40})$/.exec(before),
     mine = S.sugg?.el === el;
   // a space right after the @ is no name begun, and one at its end a name done: Enter there is a new line, never a person
   if (!(m || (p && !/^\s|\s$/.test(p[1]))) || !(typed || mine)) {

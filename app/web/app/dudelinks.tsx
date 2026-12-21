@@ -6,12 +6,13 @@ import type { Thread } from '../api.ts';
 import { errText } from '../errors.ts';
 import { type DudeRef, dudeLink, evKey, titleOf } from '../notelinks.ts';
 import { addDays, dayKey, dayStart, keyDay } from '../when.ts';
+import { searchFor } from './actions.ts';
 import { ensureCalDay, events, goCal, goMail, openEvent, showTime } from './calendar.ts';
 import { B, change, keyOf, M, S, toast, todoShown } from './core.ts';
 import { goNotes, nm, openNote } from './notes.ts';
 import { paneMail } from './pane.tsx';
 import { focusedMsg, openThread } from './thread.ts';
-import { goBoard, openTodo, todos } from './todo.ts';
+import { formUnsaved, goBoard, openTodo, todos, UNSAVED } from './todo.ts';
 import { weekStartOf } from './week.tsx';
 
 /** the links followed: a late answer to one before the last is dropped */
@@ -51,6 +52,9 @@ export async function openDude(r: DudeRef, label = '') {
       void openThread(found);
     });
   }
+  if ((r.kind === 'event' || r.kind === 'todo') && formUnsaved() && S.todoForm?.id !== r.id) {
+    return toast(UNSAVED); // opening it would drop the form's typing
+  }
   if (r.kind === 'event') {
     // the week of the link's day (no day: this week), the event looked for there, the link's day first
     change(() => {
@@ -75,7 +79,12 @@ export async function openDude(r: DudeRef, label = '') {
       .find((e) => evKey(e) === r.id);
     return change(() => {
       if (!x) {
-        return toast('event not there now. moved or gone.');
+        // ev and a number: an event kept here (no calendar), so on the computer it was made on alone
+        return toast(
+          /^ev\d+$/.test(r.id)
+            ? 'event made on another computer. links to it work there only.'
+            : 'event not there now. moved or gone.',
+        );
       }
       showTime(x.start);
       void openEvent(x.id);
@@ -87,12 +96,18 @@ export async function openDude(r: DudeRef, label = '') {
         return toast('todo not here. todos stay on one computer.');
       }
       goBoard();
-      openTodo(r.id);
+      if (S.todoForm?.id !== r.id) {
+        openTodo(r.id); // the one open already stays as typed
+      }
     });
   }
-  // a person: the mail screen, its side pane on them (over the day) till another mail is the pane's (pane.tsx)
+  // a person: the mail screen, its side pane on them (over the day) till another mail is the pane's (pane.tsx); at 1200 px
+  // or less there is no side pane, so their mail searched
   change(() => {
     goMail();
+    if (matchMedia('(max-width: 1200px)').matches) {
+      return searchFor(`from:${r.id}`);
+    }
     const t = paneMail();
     S.person = { who: { name: label.replace(/^@/, '').trim(), address: r.id }, at: t ? keyOf(t) : '' };
   });
@@ -134,6 +149,10 @@ export function linkText(): string | null {
 
 /** a backlink taken: the notes (4), that note open for reading. A todo form stays as typed, hidden till 1, 2 or 3 */
 export async function openNoteFrom(path: string) {
+  const f = S.eventForm;
+  if (Object.values(f?.typed ?? {}).some(Boolean)) {
+    return toast(UNSAVED); // the notes let the event form go
+  }
   change(goNotes);
   await nm.ready;
   if (S.screen === 'notes') {

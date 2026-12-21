@@ -50,7 +50,7 @@ import { B, calOpt, change, chord, type EventField, type EventForm, LS, MOD, S, 
 import { answerInvite, invIdx, inviteRefusal, invOf } from '../invites.ts';
 import { openCmd } from '../layer.tsx';
 import { SET, setSetting } from '../settings.tsx';
-import { evOf, isEvDone, pickEvent, todoUnsaved, toggleEvDone, weekPick } from '../todo.ts';
+import { evOf, formUnsaved, isEvDone, pickEvent, toggleEvDone, UNSAVED, weekPick } from '../todo.ts';
 import { isAllDay } from '../week.tsx';
 import { table, takes } from './command.ts';
 import { addrs, DONE, eventOf, mine, msgIndex, refuse, seriesDate } from './direct.ts';
@@ -107,9 +107,8 @@ const guestMail = (what: string, series = false) => ({
 
 /** a plan step's form opens over none being typed in: a todo, a new event, or one with fields typed */
 function noUnsaved() {
-  const f = S.eventForm;
-  if (todoUnsaved() || f?.kind === 'new' || Object.values(f?.typed ?? {}).some(Boolean)) {
-    throw new Error('form open, not saved. save or close it first.');
+  if (formUnsaved()) {
+    throw new Error(UNSAVED);
   }
 }
 

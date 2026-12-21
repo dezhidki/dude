@@ -1542,10 +1542,16 @@ const STEPS: Step[] = [
   ['ev mail board done', `document.activeElement.blur(); __key('Escape'); __key('2')`, '.wk', 400],
   // where: the organisation's rooms, free first; ↑ ↓ and Enter take one
   ['room new event', `__key('b')`, '[data-e="title"]', 300],
-  ['room list', `__type('[data-e="when"]', 'all day'); __type('[data-e="where"]', 'u35')`, '.evform .sugg .sg', 100],
+  // free/busy held till ↓ is pressed: answered before it, the rows would be sorted already (a slow machine's flake)
+  [
+    'room list',
+    `const f = __B.calRoomsFree, held = new Promise((ok) => (window.__roomGo = ok)); window.__roomFree = f; __B.calRoomsFree = (...a) => held.then(() => f.apply(__B, a)); __type('[data-e="when"]', 'all day'); __type('[data-e="where"]', 'u35')`,
+    '.evform .sugg .sg',
+    100,
+  ],
   [
     'room none highlighted',
-    `if (document.querySelector('.evform .sugg .sg.on')) throw new Error('a room is highlighted before any key'); __key('Tab'); if (__val('[data-e="where"]') !== 'u35') throw new Error('tab took a room: ' + __val('[data-e="where"]')); __key('ArrowDown')`,
+    `if (document.querySelector('.evform .sugg .sg.on')) throw new Error('a room is highlighted before any key'); __key('Tab'); if (__val('[data-e="where"]') !== 'u35') throw new Error('tab took a room: ' + __val('[data-e="where"]')); __key('ArrowDown'); __B.calRoomsFree = __roomFree; __roomGo()`,
     '.evform .sugg .sg.on span:not(:empty)', // free/busy came
     700,
   ],
@@ -6826,6 +6832,13 @@ const STEPS: Step[] = [
   // caret in it), __lkGo Tabs to it and presses Enter, __back is 4 again, onto Welcome. __toasted: every toast shown;
   // __mbm: the demo's mailByMid, for the stand-ins to call and to put back
   START('notes links'),
+  // the folder's read failing: only that is said, not also that there's no folder
+  [
+    'links add read fail',
+    `const said = [], o = __notes.open; new MutationObserver((ms) => ms.forEach((m) => m.addedNodes.forEach((n) => n.nodeType === 1 && said.push(n.textContent)))).observe(document.getElementById('toast'), { childList: true }); __notes.open = () => Promise.reject(new Error('folder gone')); return __cmd('Add to Note').then(() => __until(() => said.includes('notes fail: folder gone'))).then(() => new Promise((ok) => setTimeout(ok, 200))).then(() => { if (said.some((t) => t.startsWith('no notes folder'))) throw new Error('said ' + said); if (__S.notes || __S.overlay) throw new Error('notes ' + JSON.stringify(__S.notes?.dir) + ' ' + JSON.stringify(__S.overlay)); }).finally(() => { __notes.open = o; })`,
+    undefined,
+    0,
+  ],
   // no folder picked yet (the demo's first 4 offers one): Add to Note says so, and the screen stays
   [
     'links no folder',
@@ -6935,10 +6948,10 @@ const STEPS: Step[] = [
     undefined,
     0,
   ],
-  // an address, a name no one has and a space after the @: no list; Esc stops editing
+  // an address, a name no one has and a bare @: no list, and Enter after the @ is a new line; Esc stops editing
   [
     'links at no',
-    `const c = '.nt-body .cm-content', sg = () => (__S.sugg?.items || []).map((i) => i.label).join('|'), wait = (ms) => new Promise((ok) => setTimeout(ok, ms)); __typeAt(c, ' ann@aal'); return wait(150).then(() => { if (__S.sugg) throw new Error('address ' + sg()); __typeAt(c, ' @zzzz'); return wait(150); }).then(() => { if (__S.sugg) throw new Error('zzzz ' + sg()); __typeAt(c, ' @'); return __until(() => __S.sugg); }).then(() => { __typeAt(c, ' '); return __until(() => !__S.sugg); }).then(() => { __key('Escape'); return __until(() => !__S.notes.edit); })`,
+    `const c = '.nt-body .cm-content', sg = () => (__S.sugg?.items || []).map((i) => i.label).join('|'), wait = (ms) => new Promise((ok) => setTimeout(ok, ms)); __typeAt(c, ' ann@aal'); return wait(150).then(() => { if (__S.sugg) throw new Error('address ' + sg()); __typeAt(c, ' @zzzz'); return wait(150); }).then(() => { if (__S.sugg) throw new Error('zzzz ' + sg()); __typeAt(c, ' @'); return wait(150); }).then(() => { if (__S.sugg) throw new Error('bare @ ' + sg()); const was = __val(c).split('dude://person/').length; __key('Enter'); return wait(100).then(() => { if (!__val(c).includes(' @\\n') || __val(c).split('dude://person/').length !== was) throw new Error(JSON.stringify(__val(c).slice(-80))); }); }).then(() => { __key('Escape'); return __until(() => !__S.notes.edit); })`,
     undefined,
     0,
   ],
@@ -7038,6 +7051,43 @@ const STEPS: Step[] = [
   [
     'links back todo',
     `const id = /dude:\\/\\/todo\\/([^)]+)\\)/.exec(__S.notes.files['work/Weekly.md'])[1], hidden = () => __S.screen === 'notes' && __S.todoForm?.id === id && !document.querySelector('.todo-pane'); document.activeElement?.blur(); __key('3'); return __until(() => __S.screen === 'board' && document.querySelector('[data-todo-id="' + id + '"]')).then((c) => { c.click(); return __until(() => __S.todoForm?.id === id && document.querySelector('.todo-pane .in-notes [data-note="work/Weekly.md"]')); }).then((b) => { __type('[data-todo="title"]', 'Typed, not saved'); b.click(); return __until(() => hidden() && __S.notes.open === 'work/Weekly.md'); }).then(() => { __key('Escape'); __key('Enter', { ctrlKey: true }); return new Promise((ok) => setTimeout(ok, 150)); }).then(() => { if (!hidden()) throw new Error('form let go on the notes'); __key('3'); return __until(() => __S.screen === 'board' && __val('[data-todo="title"]') === 'Typed, not saved'); }).then(() => { document.activeElement?.blur(); __key('4'); return __until(hidden); }).then(() => { __key('3'); return __until(() => __S.screen === 'board' && __val('[data-todo="title"]') === 'Typed, not saved'); }).then(() => { document.activeElement?.blur(); __key('Escape'); return __until(() => !__S.todoForm); }).then(() => { document.activeElement?.blur(); __key('4'); return __until(() => __S.screen === 'notes'); })`,
+    undefined,
+    0,
+  ],
+  // a todo form typed in, hidden on the notes: a todo or event link says so and drops nothing; one to that todo shows it
+  [
+    'links todo unsaved',
+    `const t = '[data-todo="title"]', kept = () => __S.todoForm?.id === 'demo1' && __S.todoForm.title === 'Typed, kept', no = () => __until(() => __toast() === 'form open, not saved. save or close it first.').then(() => { if (__S.screen !== 'notes' || !kept()) throw new Error(__S.screen + ' ' + JSON.stringify(__S.todoForm?.title)); return __back(); }); document.activeElement?.blur(); __key('3'); return __until(() => __S.screen === 'board' && document.querySelector('[data-todo-id="demo1"]')).then((c) => { c.click(); return __until(() => __S.todoForm?.id === 'demo1' && document.querySelector(t)); }).then(() => { __type(t, 'Typed, kept'); return __welcome(); }).then(() => __lk('[Two](dude://todo/demo2)')).then(__lkGo).then(no).then(() => __lk('[Lunch](dude://event/cl?day=' + __day(0) + ')')).then(__lkGo).then(no).then(() => __lk('[One](dude://todo/demo1)')).then(__lkGo).then(() => __until(() => __S.screen === 'board' && __val(t) === 'Typed, kept'))`,
+    undefined,
+    0,
+  ],
+  // a person followed: their pane, over that form; J lets them go and the form is back as typed
+  [
+    'links person over todo',
+    `const nm = () => document.querySelector('.contact .nm')?.textContent; return __welcome().then(() => __lk('[@Pat](dude://person/sam.rivera@gmail.com)')).then(__lkGo).then(() => __until(() => nm() === 'Pat' && !document.querySelector('.todo-pane'))).then(() => { if (__S.todoForm?.title !== 'Typed, kept') throw new Error('form ' + JSON.stringify(__S.todoForm?.title)); document.activeElement?.blur(); __key('j'); return __until(() => !__S.person && document.querySelector('.todo-pane') && __val('[data-todo="title"]') === 'Typed, kept'); }).then(() => __change(() => { __S.todoForm = null; }))`,
+    undefined,
+    0,
+  ],
+  // an event form typed in: its in notes button says so, and the form stays
+  [
+    'links back event typed',
+    `const n = () => document.querySelector('.evform .in-notes [data-note="Lunch notes.md"]'); document.activeElement?.blur(); __key('2'); return __until(() => __S.screen === 'calendar').then(() => { __key('t'); return __until(() => [...document.querySelectorAll('.cal-ev')].some((c) => c.textContent.includes('Lunch with Jun'))); }).then(() => { __ev_click('Lunch with Jun'); return __until(() => __S.eventForm?.uid === 'cl' && n()); }).then(() => { __type('[data-e="title"]', 'Lunch, typed'); n().click(); return __until(() => __toast() === 'form open, not saved. save or close it first.'); }).then(() => { if (__S.screen !== 'calendar' || __S.eventForm?.title !== 'Lunch, typed') throw new Error(__S.screen + ' ' + __S.eventForm?.title); __change(() => { __S.eventForm = null; }); })`,
+    undefined,
+    0,
+  ],
+  // at 1200 px or less there is no side pane: a person link searches their mail
+  ['links person narrow size', 'resize:1100', undefined, 400],
+  [
+    'links person narrow',
+    `return __welcome().then(() => __lk('[@Pat](dude://person/sam.rivera@gmail.com)')).then(__lkGo).then(() => __until(() => __S.view === 'search' && __S.search?.q === 'from:sam.rivera@gmail.com' && !__S.loading).catch(() => { throw new Error(__S.screen + ' ' + __S.view + ' ' + JSON.stringify(__S.search)); })).then(() => { if (__S.person) throw new Error('pinned'); document.activeElement?.blur(); __key('Escape'); return __until(() => !__S.search); }).then(() => { if (__S.screen === 'thread') __key('Escape'); __key('g'); __key('i'); return __until(() => __S.screen === 'list' && __S.view === 'inbox' && !__S.loading); })`,
+    undefined,
+    0,
+  ],
+  ['links person wide', 'resize:1400', undefined, 400],
+  // an event kept here (ev and a number) not found: made on another computer
+  [
+    'links event here only',
+    `return __welcome().then(() => __lk('[Mine](dude://event/ev1700000000000?day=' + __day(0) + ')')).then(__lkGo).then(() => __until(() => __toast() === 'event made on another computer. links to it work there only.'))`,
     undefined,
     0,
   ],

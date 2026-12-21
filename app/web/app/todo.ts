@@ -147,6 +147,7 @@ function openForm(f: TodoForm) {
     closeEvent(); // one form in the pane at a time
   }
   S.todoForm = f;
+  S.person = null; // a person pinned would hide it
   onSettled(() => {
     root.querySelector<HTMLInputElement>('[data-todo="title"]')?.focus();
   });
@@ -172,6 +173,13 @@ export function todoUnsaved(): boolean {
   return (['title', 'when', 'labels', 'mails', 'tasks', 'notes', 'labelQ', 'taskQ'] as const).some(
     (k) => JSON.stringify(f[k]) !== JSON.stringify(was[k]),
   );
+}
+
+export const UNSAVED = 'form open, not saved. save or close it first.';
+/** a form open with typing a jump away would drop: a todo's, a new event, or one with fields typed */
+export function formUnsaved(): boolean {
+  const f = S.eventForm;
+  return todoUnsaved() || f?.kind === 'new' || Object.values(f?.typed ?? {}).some(Boolean);
 }
 
 export function openTodo(id: string) {
