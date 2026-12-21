@@ -85,7 +85,7 @@ function knownPeople(): Known[] {
   return [...map.values()];
 }
 
-function matchPeople(q: string, max = 6) {
+export function matchPeople(q: string, max = 6) {
   const words = fold(q).split(/\s+/).filter(Boolean);
   return knownPeople()
     .filter((p) => {

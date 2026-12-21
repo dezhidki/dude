@@ -10,11 +10,12 @@ import type {
 } from 'imapflow';
 import { simpleParser } from 'mailparser';
 import type { Thread } from '../web/api.ts';
+import { mid } from './addresses.ts';
 import { accountFile, filesIn, writeJson } from './files.ts';
 import { addr, connect, type Folders, withBox } from './imap.ts';
 import { htmlText } from './mailtext.ts';
 import type { Acct } from './oauth.ts';
-import { chainIds, group, type Item, mid } from './threads.ts';
+import { chainIds, group, type Item } from './threads.ts';
 
 /** a folder's list as remembered: its UIDVALIDITY, newest listing, and what each message looked like */
 interface MetaList {
@@ -191,11 +192,13 @@ export function itemOf(m: FetchMessageObject, snippet: string): Item {
   };
 }
 
-export async function fetchList(acct: Acct, view: string, criteria?: SearchObject): Promise<Thread[]> {
+/** a view's (a role key, else a folder's path) list; path: view is a folder's path, even one named like a role key
+ * (a Dovecot `sent` of your own) */
+export async function fetchList(acct: Acct, view: string, criteria?: SearchObject, path = false): Promise<Thread[]> {
   restore(acct.email);
   const e = await connect(acct);
   savedFolders.set(acct.email, e.folders);
-  const folder = e.folders[view] || view;
+  const folder = path ? view : e.folders[view] || view;
   if (!folder) {
     return [];
   }

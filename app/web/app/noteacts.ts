@@ -8,6 +8,7 @@ import { diff } from '../editor.ts';
 import {
   byTitle,
   dirOf,
+  dudeLink,
   findNotes,
   type Hit,
   inTrash,
@@ -21,14 +22,17 @@ import {
 } from '../notelinks.ts';
 import type { Row } from './commands/command.ts';
 import { change, fold, M, S, toast } from './core.ts';
+import { linkText, openDude } from './dudelinks.tsx';
 import { openCmd } from './layer.tsx';
 import {
+  appendToNote,
   applyDiff,
   edited,
   foldDir,
   follow,
   goNotes,
   linkedFrom,
+  loadNotes,
   N,
   nm,
   noteErr,
@@ -40,7 +44,7 @@ import {
   stopEdit,
   toastOther,
 } from './notes.ts';
-import { closeSugg } from './people.ts';
+import { closeSugg, loadContacts, matchPeople, niceName } from './people.ts';
 
 /** a path in dir (the top: '') */
 const inDir = (dir: string, name: string) => (dir ? `${dir}/${name}.md` : `${name}.md`);
@@ -120,11 +124,18 @@ export function followAtCaret() {
 /** what Obsidian keeps beside the notes and links to (pictures, sound, video, pdf, its canvas and bases): never a note */
 const FILE = /\.(png|jpe?g|gif|bmp|svg|webp|avif|pdf|mp3|wav|m4a|ogg|flac|webm|mp4|ogv|mov|mkv|canvas|base)$/i;
 
-/** a link followed: the note it reaches opens (Alt ← comes back); a web address opens in the browser. A note not made
- * yet is made in this note's folder, when the link's name can be a title; a link to a file that's no note makes none */
+/** a link followed: the note it reaches opens (Alt ← comes back); a web address opens in the browser; a dude link, its
+ * mail, event, todo or person (dudelinks.tsx). A note not made yet is made in this note's folder, when the link's name
+ * can be a title; a link to a file that's no note makes none */
 export function followLink(l: Link) {
   const n = S.notes;
   if (!n?.open) {
+    return;
+  }
+  if (l.dude) {
+    stopEdit(); // saved now: the screen may change
+    n.pick = -1; // back on the note (4), Enter edits again: never this link once more
+    void openDude(l.dude, /^\[([^\]]*)\]/.exec(nm.text.slice(l.from, l.to))?.[1]);
     return;
   }
   if (l.url) {
@@ -389,24 +400,49 @@ async function makeFolder(q: string) {
 
 const match = (q: string, ...s: string[]) => !q || s.some((x) => fold(x).includes(fold(q)));
 
-/** Mod O: the notes by name; Enter on a name not there makes it in this folder */
-export function noteRowsFor(q: string): Row[] {
+/** the notes by name, and a name not there as a new one in this folder (made: true), each row running go */
+function rowsFor(q: string, go: (path: string, made: boolean) => unknown): Row[] {
   const t = q.trim(),
     rows = paths()
       .filter((p) => !inTrash(p) && match(t, titleOf(p), p))
       .sort(byTitle)
-      .map((p): Row => ({ t: titleOf(p), lbl: dirOf(p), run: () => goTo(p) }));
+      .map((p): Row => ({ t: titleOf(p), lbl: dirOf(p), run: () => go(p, false) }));
   if (t && !paths().some((p) => !inTrash(p) && titleOf(p).toLowerCase() === t.toLowerCase())) {
     rows.push({
       t: `New Note: ${t}`,
       lbl: here(),
       run: () => {
         const err = titleError(t);
-        return err ? toast(err) : makeNote(inDir(here(), t));
+        return err ? toast(err) : go(inDir(here(), t), true);
       },
     });
   }
   return rows;
+}
+
+/** Mod O: the note picked opens; a new one is made, open and editing */
+export const noteRowsFor = (q: string) => rowsFor(q, (p, made) => (made ? makeNote(p) : goTo(p)));
+
+/** Add to Note's line, waiting for its picker */
+let adding = '';
+/** Add to Note's picker: the line goes on the end of the note picked, or a new one */
+export const addNoteRowsFor = (q: string) => rowsFor(q, (p) => appendToNote(p, adding));
+
+/** Add to Note: the folder read first (no folder: said), then which note asked */
+export async function addToNote() {
+  const l = linkText();
+  if (!l) {
+    return;
+  }
+  await loadNotes();
+  if (!S.notes) {
+    return; // the read failed: loadNotes said so
+  }
+  if (!S.notes.dir) {
+    return toast('no notes folder. 4 picks one.');
+  }
+  adding = `- ${l}\n`;
+  change(() => openCmd('addnote'));
 }
 
 /** V: the folders to move the open note into, the top first; a new one as typed */
@@ -479,38 +515,56 @@ export function openHit(i = S.notes?.find?.i ?? 0) {
 
 // ---------- writing ----------
 
-/** [[ typed: the notes whose names hold what follows it, under the caret; taking one writes its link. A caret moved
- * keeps the list up to date, or closes it; only typing opens it (a click into a link written opens none) */
+/** [[ typed: the notes whose names hold what follows it, under the caret; taking one writes its link. @ at a word's
+ * start: the people whose names or addresses start so (contacts and recent mail); taking one writes a dude link to
+ * them, and none matching leaves it shut (@5pm, ann@aalto.fi). A caret moved keeps the list up to date, or closes it;
+ * only typing opens it (a click into a link written opens none) */
 export function noteSuggest(v: EditorView, typed: boolean) {
   const el = v.contentDOM,
     at = v.state.selection.main.head,
     line = v.state.doc.lineAt(at),
-    m = v.state.selection.main.empty ? /\[\[([^[\]|#^]*)$/.exec(line.text.slice(0, at - line.from)) : null,
+    before = v.state.selection.main.empty ? line.text.slice(0, at - line.from) : '',
+    m = /\[\[([^[\]|#^]*)$/.exec(before),
+    p = m ? null : /(?:^|[\s(])@([^@\n[\]()]{1,40})$/.exec(before),
     mine = S.sugg?.el === el;
-  if (!m || !(typed || mine)) {
+  // a space right after the @ is no name begun, and one at its end a name done: Enter there is a new line, never a person
+  if (!(m || (p && !/^\s|\s$/.test(p[1]))) || !(typed || mine)) {
     if (mine) {
       change(closeSugg);
     }
     return;
   }
-  const q = m[1],
-    all = paths(),
-    closed = line.text.slice(at - line.from).startsWith(']]'),
-    starts = (p: string) => Number(!fold(titleOf(p)).startsWith(fold(q)));
-  const items = all
-    .filter((p) => !inTrash(p) && p !== S.notes?.open && match(q, titleOf(p)))
-    .sort((a, b) => starts(a) - starts(b) || byTitle(a, b))
-    .slice(0, 8)
-    .map((p) => ({ label: titleOf(p), hint: dirOf(p), insert: `${linkTo(p, all)}${closed ? '' : ']]'}` }));
+  const items = m ? notesFor(m[1], line.text.slice(at - line.from).startsWith(']]')) : peopleFor(p?.[1] ?? '');
   if (!items.length && !mine) {
     return;
   }
+  const start = m ? at - m[1].length : at - (p?.[1].length ?? 0) - 1; // @: the @ is written over too
   change(() => {
     if (!items.length) {
       return closeSugg();
     }
     const i = mine ? Math.min(Math.max(S.sugg?.i ?? 0, 0), items.length - 1) : 0;
-    S.sugg = { el, start: at - q.length, end: at, items, i };
+    S.sugg = { el, start, end: at, items, i };
+  });
+}
+
+/** [[q: the notes offered, the ones starting so first; closed: the ]] typed already */
+function notesFor(q: string, closed: boolean) {
+  const all = paths(),
+    starts = (p: string) => Number(!fold(titleOf(p)).startsWith(fold(q)));
+  return all
+    .filter((p) => !inTrash(p) && p !== S.notes?.open && match(q, titleOf(p)))
+    .sort((a, b) => starts(a) - starts(b) || byTitle(a, b))
+    .slice(0, 8)
+    .map((p) => ({ label: titleOf(p), hint: dirOf(p), insert: `${linkTo(p, all)}${closed ? '' : ']]'}` }));
+}
+
+/** @q: the people offered, a link to them each */
+function peopleFor(q: string) {
+  loadContacts();
+  return matchPeople(q, 6).map((x) => {
+    const name = niceName(x.name) || x.address; // Doe, Jane: Jane Doe, as the To field shows it
+    return { label: name, hint: x.address, insert: dudeLink(`@${name}`, { kind: 'person', id: x.address }) };
   });
 }
 

@@ -5,7 +5,7 @@ import { snapshot } from 'solid-js';
 import { ref, schema, str, strs, todoDay } from '../../inputs.ts';
 import { keepTicks, mailRef } from '../../todos.ts';
 import { addDays, dayKey, dayStart } from '../../when.ts';
-import { MOD, now, S } from '../core.ts';
+import { MOD, now, S, todoShown } from '../core.ts';
 import { openCmd } from '../layer.tsx';
 import {
   boardCols,
@@ -88,7 +88,7 @@ export const TODO = table([
     id: 'attach-mail-to-todo',
     t: 'Attach Mail to Todo',
     k: [MOD, 'Shift', 'M'],
-    when: () => !!S.todoForm,
+    when: () => !!todoShown(),
     run: () => openCmd('attach'),
   },
   takes({
@@ -161,7 +161,7 @@ export const TODO = table([
     id: 'save-todo',
     t: 'Save Todo',
     k: [MOD, 'Enter'],
-    when: () => !!S.todoForm,
+    when: () => !!todoShown(),
     run: () => saveTodo(),
   },
 ]);

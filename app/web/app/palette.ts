@@ -13,7 +13,7 @@ import { addSplit, current, customSplits, removeSplit, visible } from './data.ts
 import { BOXES, ensureFolders, gotoFolder, makeFolder, moveTo } from './folders.ts';
 import type { ic } from './icons.tsx';
 import { openCmd } from './layer.tsx';
-import { folderRowsFor, newFolderRows, noteRowsFor } from './noteacts.ts';
+import { addNoteRowsFor, folderRowsFor, newFolderRows, noteRowsFor } from './noteacts.ts';
 import { sendLater } from './send.ts';
 import { rememberCaret, saveSnippet, snippets, useSnippet } from './snippets.ts';
 import { historyRows } from './sync.ts';
@@ -51,6 +51,7 @@ function whenRows(q: string, then: (at: number) => unknown, shrug = true): Row[]
 /** the palette's pickers: what heads each (icon, title, placeholder) and its rows for the typed words */
 export const PICKERS: Record<PickerMode, { head: [keyof typeof ic, string, string]; items: (q: string) => Row[] }> = {
   note: { head: ['note', 'open note', 'name?'], items: noteRowsFor },
+  addnote: { head: ['note', 'add to note', 'name?'], items: addNoteRowsFor },
   notefolder: { head: ['note', 'move note to', 'folder?'], items: folderRowsFor },
   newfolder: { head: ['note', 'new folder', 'name? a / makes one in another.'], items: newFolderRows },
   split: {

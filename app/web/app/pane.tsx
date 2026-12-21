@@ -2,24 +2,29 @@
 
 import { createEffect, createMemo, createSignal, For, onSettled } from 'solid-js';
 import type { Thread } from '../api.ts';
+import { titleOf } from '../notelinks.ts';
 import { searchFor } from './actions.ts';
 import { TodoPane } from './board.tsx';
 import { tip } from './commands.ts';
 import { meAddr } from './compose.ts';
-import { B, change, keyOf, listDate, nameOf, on, root, S } from './core.ts';
+import { afterChange, B, change, keyOf, listDate, nameOf, on, root, S, todoShown } from './core.ts';
 import { current, mailEra, readIndex } from './data.ts';
+import { openNoteFrom } from './dudelinks.tsx';
 import { press } from './events.ts';
 import { ic } from './icons.tsx';
 import { invOf } from './invites.ts';
 import { TIPS } from './list.tsx';
+import { linkingTo } from './notes.ts';
 import { SettingsPane } from './settings.tsx';
 import { FREEMAIL, openThread, plainAddr } from './thread.ts';
 import { CalSide, DayPane } from './week.tsx';
 
-/** what → reaches in the side pane: the day's events (not an invitation's own block: its box answers it), or the
- * sender's other mail and its searches */
-export const PANE = '.pane [data-ev]:not([data-ev="inv"]), .contact [data-open], .contact [data-q]';
-export const paneItems = () => [...root.querySelectorAll<HTMLElement>(PANE)];
+/** what → reaches: the reader's in notes, then in the side pane the day's events (not an invitation's own block: its
+ * box answers it), or the sender's other mail, its searches and in notes */
+export const PANE =
+  '.thread .in-notes [data-note], .pane [data-ev]:not([data-ev="inv"]), .contact [data-open], .contact [data-q], .contact [data-note]';
+/** the rows → J K reach: none hidden (the pane is not shown at 1200 px or less) */
+export const paneItems = () => [...root.querySelectorAll<HTMLElement>(PANE)].filter((e) => e.checkVisibility());
 
 /** the sender's domain the pane offers to search: none for an address that isn't plain, for free mail, where millions
  * send from, nor for your own */
@@ -31,17 +36,27 @@ export function searchDomain(address: string | undefined) {
 
 /** the mail the side pane shows the sender of: the one open, else the one highlighted (not a picked one) */
 export const paneMail = () => (S.screen === 'thread' ? S.open : current());
+const paneKey = () => {
+  const m = paneMail();
+  return m ? keyOf(m) : '';
+};
+// the person a dude link pinned, let go once another mail is the pane's (J, K, a click): K back finds the sender again
+afterChange.run = () => {
+  if (S.person && S.person.at !== paneKey()) {
+    S.person = null;
+  }
+};
 
 export function Pane() {
   return (
     <>
       {S.screen === 'settings' ? (
         <SettingsPane />
-      ) : S.todoForm ? (
+      ) : todoShown() ? (
         <TodoPane />
       ) : S.screen === 'notes' ? null : S.screen === 'board' ? (
         <CalSide />
-      ) : S.screen === 'calendar' || S.pane === 'calendar' || S.eventForm || invOf() ? (
+      ) : S.screen === 'calendar' || (S.pane === 'calendar' && !S.person) || S.eventForm || invOf() ? (
         S.screen === 'calendar' ? (
           <CalSide />
         ) : (
@@ -97,9 +112,15 @@ export function Pane() {
 
 function Contact() {
   const t = paneMail;
-  const addr = createMemo(() => (t()?.from.address || '').toLowerCase());
+  // the person a dude link pinned, while the pane's mail is the one it was pinned beside; else the mail's sender
+  const who = () => {
+    const p = S.person;
+    return p && p.at === paneKey() ? p.who : t()?.from;
+  };
+  const addr = createMemo(() => (who()?.address || '').toLowerCase());
   const plain = () => plainAddr(addr()); // anything else gets the folder's rows alone: a search could misread it
   const domain = () => searchDomain(addr());
+  const notes = createMemo(() => linkingTo('person', addr() ? [addr()] : []));
   // The sender's newest mail in any folder, asked of the local index alone (the demo is all local): the server's
   // search would queue the mail you open behind it. Asked once the pane rests on a sender (J held through mail asks
   // for none it passes by), again each time it comes back to them and each time the mail changes (a list loaded, a
@@ -146,11 +167,11 @@ function Contact() {
   };
   return (
     <aside class="pane contact-pane">
-      {t() ? (
+      {who() ? (
         <>
           <div class="contact">
-            <div class="nm">{nameOf(t()?.from)}</div>
-            <div class="em">{t()?.from.address}</div>
+            <div class="nm">{nameOf(who())}</div>
+            <div class="em">{who()?.address}</div>
             <div class="sec">
               <div class="sec-h">
                 <ic.mail /> mail
@@ -183,6 +204,26 @@ function Contact() {
                 </button>
               ) : null}
             </div>
+            {notes().length ? (
+              <div class="sec">
+                <div class="sec-h">
+                  <ic.note /> in notes
+                </div>
+                <For each={notes()}>
+                  {(p) => (
+                    <button
+                      class="it"
+                      data-note={p}
+                      tabindex="-1"
+                      onMouseDown={(e) => e.preventDefault()}
+                      onClick={() => void openNoteFrom(p)}
+                    >
+                      <span class="subj">{titleOf(p)}</span>
+                    </button>
+                  )}
+                </For>
+              </div>
+            ) : null}
             {domain() ? (
               <div class="sec">
                 <button

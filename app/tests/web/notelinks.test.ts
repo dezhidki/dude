@@ -2,7 +2,17 @@
 // The notes' rules over their texts: names a file can take, the links Obsidian writes, which note a link reaches,
 // links put right after a rename or move, and search.
 import assert from 'node:assert';
-import { findNotes, linksIn, linkTo, relink, resolve, titleError } from '../../web/notelinks.ts';
+import {
+  dudeLink,
+  evKey,
+  findNotes,
+  linksIn,
+  linkTo,
+  notesLinking,
+  relink,
+  resolve,
+  titleError,
+} from '../../web/notelinks.ts';
 
 // names: those that break files on some systems or break links are refused, in dude's words
 assert.strictEqual(titleError('Plan Q1'), null);
@@ -125,4 +135,110 @@ assert.deepStrictEqual(
 );
 assert.deepStrictEqual(findNotes('  ', files), []);
 assert.deepStrictEqual(findNotes('maya zebra', files), []);
+
+// dude:// links to mail, events, todos and people
+assert.deepStrictEqual(linksIn('[Budget](dude://mail/CAF1x2@mail.gmail.com)')[0].dude, {
+  kind: 'mail',
+  id: 'CAF1x2@mail.gmail.com',
+});
+assert.deepStrictEqual(linksIn('[x](dude://event/abc?day=2026-12-21)')[0].dude, {
+  kind: 'event',
+  id: 'abc',
+  day: '2026-12-21',
+});
+assert.strictEqual(linksIn('[x](dude://person/Ann@Aalto.FI)')[0].dude?.id, 'ann@aalto.fi');
+for (const id of ['a(b)c@x', 'a/b?c%d+e=f@x', 'ÄÖ id', '040000008200E00074C5B7101A82E008']) {
+  for (const kind of ['mail', 'event', 'todo', 'person'] as const) {
+    assert.strictEqual(
+      linksIn(dudeLink('t', { kind, id }))[0].dude?.id,
+      kind === 'person' ? id.toLowerCase() : id,
+      `${kind} ${id}`,
+    );
+  }
+}
+assert.strictEqual(
+  dudeLink('[lab] Bucket\nquota', { kind: 'mail', id: 'm@x' }),
+  '[(lab) Bucket quota](dude://mail/m@x)',
+);
+assert.strictEqual(dudeLink('C:\\ \\\n', { kind: 'todo', id: '1' }), '[C:](dude://todo/1)'); // no \ escapes the ]
+assert.strictEqual(linksIn(dudeLink('a\\', { kind: 'todo', id: '1' })).length, 1);
+for (const t of [
+  '[a](dude://mail/)',
+  '[a](dude://folder/x)',
+  '`[a](dude://todo/1)`',
+  '[a](dude://todo/%zz)',
+  '[a](dude://todo/1?day=2026-12-21)', // ?day= on an event only
+  '[a](dude://mail/%3C%3E)', // an empty id
+  '[a](dude://mail/<>)',
+]) {
+  assert.deepStrictEqual(linksIn(t), [], t);
+}
+{
+  const t = '[d](dude://todo/1) [[Plan]]';
+  assert.strictEqual(
+    relink(t, 'x.md', ['Plan.md'], ['Plan2.md'], 'Plan.md', 'Plan2.md'),
+    '[d](dude://todo/1) [[Plan2]]',
+  );
+}
+assert.deepStrictEqual(
+  notesLinking(
+    {
+      'a.md': '[x](dude://todo/t1)',
+      '.trash/b.md': '[x](dude://todo/t1)',
+      'c.md': '[x](dude://todo/t2)',
+      'Z.md': null,
+    },
+    { kind: 'todo', ids: ['t1', 't2'] },
+  ),
+  ['a.md', 'c.md'],
+);
+// notesLinking reads ids as the links do: a mail's with its <>, a person's in any case
+assert.deepStrictEqual(
+  notesLinking(
+    { 'm.md': '[x](dude://mail/m@x)', 'p.md': '[x](dude://person/ann@x.fi)' },
+    { kind: 'mail', ids: ['<m@x>'] },
+  ),
+  ['m.md'],
+);
+assert.deepStrictEqual(
+  notesLinking(
+    { 'm.md': '[x](dude://mail/m@x)', 'p.md': '[x](dude://person/ann@x.fi)' },
+    { kind: 'person', ids: ['Ann@X.fi'] },
+  ),
+  ['p.md'],
+);
+// an event's link key: its iCalUID; one kept here its own id; a server's with no uid yet, none
+assert.strictEqual(evKey({ uid: 'u', id: 'i', server: true }), 'u');
+assert.strictEqual(evKey({ id: 'i' }), 'i');
+assert.strictEqual(evKey({ id: 'i', server: true }), undefined);
+
+// the demo's events carry uids as the servers' do: a series' dates its id, a single event its own
+{
+  const { DemoBackend } = await import('../../web/demo.ts');
+  const t = Date.now();
+  await DemoBackend.calCreate({
+    title: 'Daily',
+    start: t,
+    end: t + 36e5,
+    guests: [],
+    repeat: { every: 'day', interval: 1, count: 3 },
+  });
+  const evs = await DemoBackend.calEvents(t - 60 * 864e5, t + 60 * 864e5);
+  assert.strictEqual(evs.find((e) => e.title === 'Lunch with Jun')?.uid, 'cl');
+  const dates = evs.filter((e) => e.title === 'Daily');
+  assert.strictEqual(dates.length, 3, 'the series made');
+  // each date its own id, one uid: the series'
+  assert.strictEqual(new Set(dates.map((e) => e.id)).size, 3);
+  assert.deepStrictEqual(new Set(dates.map((e) => e.uid)), new Set([dates[0].series]));
+  // the demo's mailByMid takes an id with its <> or without
+  const row = (await DemoBackend.search('Bucket quota')).threads[0],
+    id = row.mids?.[0] as string;
+  const idOf = async (x: string) => {
+    const r = await DemoBackend.mailByMid(x);
+    return r === 'unsure' ? r : r?.id;
+  };
+  assert.strictEqual(await idOf(id), row.id);
+  assert.strictEqual(await idOf(id.slice(1, -1)), row.id);
+}
+
 console.log('notelinks ok');

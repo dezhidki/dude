@@ -337,8 +337,9 @@ function LinkedFrom() {
   );
 }
 
-// [[…]] in the box: drawn as links; the one Tab picked, outlined
+// [[…]] and dude links in the box: drawn as links, a dude link's address dimmed; the one Tab picked, outlined
 const WL = Decoration.mark({ class: 'cm-wl' }),
+  ADDR = Decoration.mark({ class: 'cm-dude-addr' }),
   PICK = Decoration.mark({ class: 'cm-wl-on' });
 const pickFx = StateEffect.define<{ from: number; to: number } | null>();
 const picked = StateField.define<DecorationSet>({
@@ -367,8 +368,17 @@ const wikiLinks = ViewPlugin.fromClass(
     }
     // ponytail: the whole note read at each change; a note near the 5 MB limit would want the lines on screen only
     links(v: EditorView) {
-      const l = linksIn(v.state.doc.toString()).filter((x) => x.target && !x.md);
-      return Decoration.set(l.map((x) => WL.range(x.from, x.to)));
+      const doc = v.state.doc.toString();
+      return Decoration.set(
+        linksIn(doc).flatMap((x) =>
+          x.dude
+            ? [WL.range(x.from, x.to), ADDR.range(doc.lastIndexOf('](', x.to), x.to)]
+            : x.target && !x.md
+              ? [WL.range(x.from, x.to)]
+              : [],
+        ),
+        true,
+      );
     }
   },
   { decorations: (p) => p.decorations },

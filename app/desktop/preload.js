@@ -18,6 +18,7 @@ contextBridge.exposeInMainWorld(
     list: (view) => call('list', view),
     search: (q, exact) => call('search', q, exact),
     searchServer: (q) => call('searchServer', q),
+    mailByMid: (id) => call('mailByMid', id),
     indexStatus: () => call('indexStatus'),
     indexRebuild: () => call('indexRebuild'),
     indexSet: (on) => call('indexSet', on),

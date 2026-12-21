@@ -9,7 +9,18 @@ import type { NoteFail, Notes, NotesDiff, NotesFolder } from '../api.ts';
 import { DemoNotes } from '../demo.ts';
 import type { Ed } from '../editor.ts';
 import { errText } from '../errors.ts';
-import { byName, byTitle, dirOf, inTrash, type Link, linksIn, resolve, titleOf } from '../notelinks.ts';
+import {
+  byName,
+  byTitle,
+  type DudeKind,
+  dirOf,
+  inTrash,
+  type Link,
+  linksIn,
+  notesLinking,
+  resolve,
+  titleOf,
+} from '../notelinks.ts';
 import { leaveMail } from './calendar.ts';
 import { change, LS, M, type NotesState, S, toast } from './core.ts';
 import { closeSugg } from './people.ts';
@@ -49,7 +60,7 @@ export const nm = {
   /** the notes followed, for Alt ← and Alt → */
   back: [] as string[],
   fwd: [] as string[],
-  /** the folder as read at the first 4 */
+  /** the folder as read (loadNotes) */
   ready: null as Promise<void> | null,
 };
 
@@ -122,6 +133,13 @@ export function linkedFrom(path: string): string[] {
       );
     })
     .sort(byTitle);
+}
+
+/** the notes outside the trash that link to a mail, event, todo or person by one of ids, by title (none: no notes) */
+// ponytail: every note scanned per open mail; a Map index by key if thousands of notes lag
+export function linkingTo(kind: DudeKind, ids: string[]): string[] {
+  const f = S.notes?.files;
+  return f && ids.length ? notesLinking(f, { kind, ids }, linksOf) : [];
 }
 
 /** a row of the list: a folder (it folds) or a note, and how deep it sits */
@@ -214,13 +232,18 @@ function fresh(f: NotesFolder): NotesState {
   };
 }
 
-/** a folder from main taken in: the note open last opens */
-async function take(f: Promise<NotesFolder | null>) {
+/** a folder from main taken in: the note open last opens. quiet (the read at start): a failure only logged, unless the
+ * notes are on screen */
+async function take(f: Promise<NotesFolder | null>, quiet = false) {
   let got: NotesFolder | null;
   try {
     got = await f;
   } catch (e) {
-    toast(`notes fail: ${noteErr(e)}`);
+    if (quiet && S.screen !== 'notes') {
+      console.info('notes read at start failed', e); // said at the next 4, which reads again
+    } else {
+      toast(`notes fail: ${noteErr(e)}`);
+    }
     return;
   }
   if (!got) {
@@ -297,9 +320,77 @@ export function goNotes() {
   }
   leaveMail();
   S.screen = 'notes';
+  void loadNotes();
+}
+
+/** the folder read, once: 2 s after sign-in (start.ts, quiet), else at the first 4 or Add to Note. A read that failed
+ * goes again at the next ask */
+export function loadNotes(quiet = false) {
   if (!S.notes) {
-    nm.ready ??= take(N.open());
+    nm.ready ??= take(N.open(), quiet).then(() => {
+      if (!S.notes) {
+        nm.ready = null;
+      }
+    });
   }
+  return nm.ready;
+}
+
+/** Add to Note: line put at the end of the note at path (made when not there), the screen left as it is. The open note
+ * takes it through its editor, so its text not saved stays; another through the saves, after its own held one, so a
+ * note has one writer */
+export async function appendToNote(path: string, line: string) {
+  await settled();
+  const n = S.notes;
+  if (!n) {
+    return;
+  }
+  const held = nm.waiting.get(path), // a save failed and held: it goes again at the retry, with the line
+    lock = n.files[path] === null ? 'TOO_BIG' : n.locked[path],
+    text = n.open === path ? nm.text : (held?.text ?? n.files[path] ?? ''),
+    tail = (text && !text.endsWith('\n') ? '\n' : '') + line;
+  if (lock) {
+    return toast(`note fail: ${NOTE_SAYS[lock]}`);
+  }
+  if (n.open === path) {
+    return change(() => {
+      const v = nm.ed?.view;
+      if (v) {
+        v.dispatch({
+          changes: { from: v.state.doc.length, insert: tail },
+          selection: v.state.selection,
+          userEvent: 'input',
+        });
+      } else {
+        edited(text + tail);
+      }
+      toast(`added to ${titleOf(path)}.`);
+    });
+  }
+  if (path in n.files) {
+    change(() => {
+      nm.waiting.set(path, { text: text + tail, base: held ? held.base : text });
+      pump();
+    });
+    await settled();
+    // landed (pump said any other copy), or held with the note's text till the retry; else kept beside (said)
+    if (nm.waiting.has(path)) {
+      toast(`added to ${titleOf(path)}. not saved yet. trying again.`, 7000);
+    } else if (S.notes?.files[path]?.endsWith(tail)) {
+      toast(`added to ${titleOf(path)}.`);
+    }
+    return;
+  }
+  let d: NotesDiff;
+  try {
+    d = await N.create(path, line);
+  } catch (e) {
+    return toast(`note fail: ${noteErr(e)}`);
+  }
+  change(() => {
+    applyDiff(d, false);
+    toast(`added to ${titleOf(d.files[0].path)}.`); // the free name main gave it
+  });
 }
 
 /** another folder: the open note's text not saved goes first, synchronously, so none lands in the new one. The

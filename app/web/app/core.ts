@@ -122,6 +122,8 @@ export interface EventForm {
   /** new; kept here (local); in the linked calendar (server); someone else's meeting there (theirs); a whole series there */
   kind: 'new' | 'local' | 'server' | 'theirs' | 'series';
   id?: string;
+  /** what a link to it keys on: evKey */
+  uid?: string;
   title: string;
   guests: string;
   when: string;
@@ -213,6 +215,7 @@ export type Lock = {
 /** the palette's pickers: commands that ask for one more thing (palette.ts's PICKERS) */
 export type PickerMode =
   | 'note'
+  | 'addnote'
   | 'notefolder'
   | 'newfolder'
   | 'split'
@@ -302,6 +305,8 @@ interface State {
   composer: Composer | null;
   replyDrafts: Map<string, Composer>;
   pane: string;
+  /** the person a dude link pinned the side pane to, while the pane's mail is still the one at (its keyOf; '': none) */
+  person: { who: Person; at: string } | null;
   calDay: number;
   mmMonth?: number | null;
   cal: CalState;
@@ -476,6 +481,7 @@ const [store, setStore] = createStore<State>({
   expanded: new Set<number>(),
   composer: null,
   pane: LS.get('pane', 'contact'),
+  person: null,
   calDay: dayStart(Date.now()),
   search: null,
   overlay: null,
@@ -489,10 +495,16 @@ const [store, setStore] = createStore<State>({
   folders: null,
 });
 export const S = store;
+/** the todo form on screen: the notes have no pane for it, and keep it as it is till 1, 2 or 3; nor does a person a
+ * dude link pinned to the mail's side pane, till J, K or a click let them go (pane.tsx) */
+export const todoShown = () =>
+  S.screen === 'notes' || (S.person && (S.screen === 'list' || S.screen === 'thread')) ? null : S.todoForm;
 /** the screens that leave the mail behind: 1 goes back to it */
 export const awayFromMail = () => S.screen === 'calendar' || S.screen === 'board' || S.screen === 'notes';
 export const isGmail = () => !!(S.account && S.account.provider === 'google');
 let changing = 0;
+/** run at the end of every change, in it: the person a dude link pinned to the side pane let go (pane.tsx) */
+export const afterChange = { run: () => {} };
 export function change<T>(fn: () => T): T {
   let out: T | undefined;
   changing++;
@@ -500,6 +512,7 @@ export function change<T>(fn: () => T): T {
     setStore(() => {
       setTicks((n) => n + 1);
       out = fn();
+      afterChange.run();
     });
   } finally {
     changing--;
@@ -754,6 +767,14 @@ export function toast(msg: ToastMsg, ms = 4000) {
     same = String(msg);
   setToasts((l) => [...l.filter((x) => String(x.msg) !== same), t]); // the same text again: one toast, its time anew
   setTimeout(() => setToasts((l) => l.filter((x) => x !== t)), ms);
+}
+
+/** text on the clipboard, said: `subject copied.` */
+export function copy(text: string, what: string) {
+  navigator.clipboard.writeText(text).then(
+    () => toast(`${what} copied.`),
+    () => toast('copy no work.'),
+  );
 }
 
 /** a toast taken back before its time */

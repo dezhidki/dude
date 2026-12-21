@@ -25,7 +25,7 @@ import {
 } from './core.ts';
 import { autoClear, current, load, mergeMsgs, related, reselect, snapKey, snoozed, splitOf } from './data.ts';
 import { keysAtStart, openLock } from './keys.tsx';
-import { saveAllNow } from './notes.ts';
+import { loadNotes, saveAllNow } from './notes.ts';
 import { loadContacts } from './people.ts';
 import { showApp } from './render.tsx';
 import { keepForLater, keptBack, sendDue } from './send.ts';
@@ -219,8 +219,8 @@ function openNotified(id: string) {
 }
 
 if (!DESKTOP) {
-  // the smoke test clicks a notification, sends what's due and checks the inbox as the desktop does with these
-  Object.assign(window, { __notified: openNotified, __sendDue: sendDue, __poll: poll });
+  // the smoke test clicks a notification, sends what's due, checks the inbox and signs in as the desktop does with these
+  Object.assign(window, { __notified: openNotified, __sendDue: sendDue, __poll: poll, __opened: opened });
 }
 
 /** the first screen for these accounts: the inbox, or the sign-in screen */
@@ -238,6 +238,7 @@ export function opened(acc: Account[]) {
   });
   showApp();
   setTimeout(loadContacts, 8000);
+  setTimeout(() => loadNotes(true), 2000); // in notes: shows before the first 4
 }
 
 // Runs once every module has loaded (../main.js calls it): show the first screen, start the timers.

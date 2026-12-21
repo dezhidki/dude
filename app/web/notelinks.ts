@@ -40,6 +40,53 @@ export interface Link {
   target?: string;
   md?: boolean;
   url?: string;
+  dude?: DudeRef; // a link to a mail, event, todo or person: no target, no url
+}
+
+export type DudeKind = 'mail' | 'event' | 'todo' | 'person';
+/** what a dude:// link reaches. The id is normalized: a mail's without <>, a person's lowercased */
+export interface DudeRef {
+  kind: DudeKind;
+  id: string;
+  day?: string;
+}
+/** the key a link and a backlink use for an event: its iCalUID; an event kept here has none, so its own id */
+export const evKey = (x: { uid?: string; id?: string; server?: boolean }) => x.uid ?? (x.server ? undefined : x.id);
+
+// ?day= on an event link only
+const DUDE = /^dude:\/\/(?:(mail|todo|person)\/([^?#]+)|(event)\/([^?#]+)(?:\?day=(\d{4}-\d{2}-\d{2}))?)$/;
+const norm = (kind: DudeKind, id: string) =>
+  kind === 'person' ? id.toLowerCase() : kind === 'mail' ? id.replace(/^<|>$/g, '') : id;
+
+/** the address of a dude link: the id encoded so no ( ) or space breaks the Markdown link, @ left readable */
+export const dudeHref = (r: DudeRef) =>
+  `dude://${r.kind}/${encodeURIComponent(norm(r.kind, r.id))
+    .replace(/[()]/g, (c) => `%${c.charCodeAt(0).toString(16).toUpperCase()}`)
+    .replace(/%40/g, '@')}${r.day ? `?day=${r.day}` : ''}`;
+
+/** [label](address): the label's [ ] become ( ), its line breaks spaces, and a \ at its end goes (it would escape the
+ * ]). An empty label is the caller's to fill */
+export const dudeLink = (label: string, r: DudeRef) =>
+  `[${label
+    .replace(/\[/g, '(')
+    .replace(/\]/g, ')')
+    .replace(/\s+/g, ' ')
+    .replace(/[\s\\]+$/, '')
+    .trim()}](${dudeHref(r)})`;
+
+/** the notes outside the trash with a link of this kind to any of the ids, by title */
+export function notesLinking(
+  files: Readonly<Record<string, string | null>>,
+  r: Pick<DudeRef, 'kind'> & { ids: string[] },
+  links: (path: string, text: string) => Link[] = (_, t) => linksIn(t),
+): string[] {
+  const ids = new Set(r.ids.map((i) => norm(r.kind, i)));
+  return Object.entries(files)
+    .filter(
+      ([p, t]) => t !== null && !inTrash(p) && links(p, t).some((l) => l.dude?.kind === r.kind && ids.has(l.dude.id)),
+    )
+    .map(([p]) => p)
+    .sort(byTitle);
 }
 
 // [[…]] (an embed's ! with it), [text](address), and a bare web address
@@ -65,8 +112,18 @@ export function linksIn(text: string): Link[] {
             out.push({ from, to, target });
           }
         } else if (m[2] !== undefined) {
-          const href = m[2];
-          if (/^(https?|mailto):/i.test(href)) {
+          const href = m[2],
+            d = DUDE.exec(href);
+          if (d) {
+            try {
+              const kind = (d[1] || d[3]) as DudeKind,
+                id = norm(kind, decodeURIComponent(d[2] || d[4]));
+              if (id) {
+                // an empty id (<>) makes no link
+                out.push({ from, to, dude: { kind, id, ...(d[5] && { day: d[5] }) } });
+              }
+            } catch {} // a bad % makes no link
+          } else if (/^(https?|mailto):/i.test(href)) {
             out.push({ from, to, url: href });
           } else if (!/^[a-z][\w+.-]*:/i.test(href)) {
             const file = href.split('#')[0];

@@ -255,6 +255,8 @@ export interface CalEvent {
   showAs?: ShowAs;
   /** the series this occurrence belongs to (EWS: its UID; Google: recurringEventId) */
   series?: string;
+  /** Google's iCalUID, Exchange's UID: every date of a series has its series' */
+  uid?: string;
 }
 
 /** a whole series; repeat null: a rule dude can't read */
@@ -403,6 +405,9 @@ export interface Mail {
   search(q: string, exact?: boolean): Promise<{ threads: Thread[]; partial: boolean }>;
   /** the server's hits alone (desktop only) */
   searchServer(q: string): Promise<Thread[]>;
+  /** the conversation row holding the mail with this Message-ID (with its <>), null: none; unsure: none, but a folder
+   * did not answer */
+  mailByMid(id: string): Promise<Thread | null | 'unsure'>;
   indexStatus(): Promise<IndexStatus>;
   indexRebuild(): Promise<void>;
   indexSet(on: boolean): Promise<void>;
@@ -487,6 +492,7 @@ type Always =
   | 'signOut'
   | 'list'
   | 'search'
+  | 'mailByMid'
   | 'thread'
   | 'act'
   | 'send'

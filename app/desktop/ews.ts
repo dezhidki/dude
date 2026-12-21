@@ -290,6 +290,7 @@ export function parseEws(xml: string): CalEvent[] {
       isOrganizer: tag(it, 'MyResponseType') === 'Organizer' || tag(it, 'IsMeeting') !== 'true',
       cancelled: tag(it, 'IsCancelled') === 'true',
       ...(/^(Occurrence|Exception)$/.test(tag(it, 'CalendarItemType')) ? { series: tag(it, 'UID') } : {}),
+      uid: tag(it, 'UID') || undefined,
     });
   }
   return out.sort((a, b) => a.start - b.start);

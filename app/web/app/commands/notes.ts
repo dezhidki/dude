@@ -1,8 +1,9 @@
 // The notes screen's commands (notes.ts, noteacts.ts).
 import { inTrash } from '../../notelinks.ts';
-import { MOD, S } from '../core.ts';
+import { copy, MOD, S } from '../core.ts';
+import { linkTarget, linkText } from '../dudelinks.tsx';
 import { openCmd } from '../layer.tsx';
-import { askTitle, jumpNote, searchNotes, trashNote } from '../noteacts.ts';
+import { addToNote, askTitle, jumpNote, searchNotes, trashNote } from '../noteacts.ts';
 import { goNotes, N, pickNotes } from '../notes.ts';
 import { openHistory, syncNow } from '../sync.ts';
 import { table } from './command.ts';
@@ -51,5 +52,25 @@ export const NOTES = table([
     a: ['versions', 'restore', 'undo note'],
     when: () => live() && !!N.noteHistory,
     run: () => void openHistory(),
+  },
+  // a link to the mail, event or todo on screen (dudelinks.tsx linkTarget), for a note
+  {
+    id: 'copy-link',
+    t: 'Copy Link',
+    a: ['dude link', 'link for note'],
+    when: () => linkTarget() !== null,
+    run: () => {
+      const l = linkText();
+      if (l) {
+        copy(l, 'link');
+      }
+    },
+  },
+  {
+    id: 'add-to-note',
+    t: 'Add to Note',
+    a: ['link in note', 'note'],
+    when: () => linkTarget() !== null,
+    run: () => void addToNote(),
   },
 ]);

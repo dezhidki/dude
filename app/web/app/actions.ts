@@ -284,8 +284,9 @@ export function closeSearch() {
     S.msgs = b.msgs as Mail1[];
   } else {
     S.screen = 'list';
-    void load(b?.view && b.view !== 'search' ? b.view : 'inbox');
   }
+  // the list is the view it came from either way: with the reader back over search results, the next Esc left them bare
+  void load(b?.view && b.view !== 'search' ? b.view : 'inbox');
 }
 
 export function switchSplit(d = 1) {

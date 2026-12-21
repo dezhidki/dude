@@ -20,8 +20,8 @@ const { parseEws, parseMeeting, soap, ewsZone, ewsZoneRules, recurrenceXml, pars
 const { gWhen, gRecurrence, parseRrule } = await import('../../desktop/gcal.ts');
 
 const reply = `<m:FindItemResponseMessage ResponseClass="Success"><m:RootFolder><t:Items>
-<t:CalendarItem><t:ItemId Id="AAA=" ChangeKey="x"/><t:Subject>Thesis &amp; sync</t:Subject><t:Start>2026-11-18T12:00:00Z</t:Start><t:End>2026-11-18T12:45:00Z</t:End><t:Location>T2</t:Location><t:IsAllDayEvent>false</t:IsAllDayEvent><t:Organizer><t:Mailbox><t:Name>Maya L</t:Name></t:Mailbox></t:Organizer></t:CalendarItem>
-<t:CalendarItem><t:ItemId Id="BBB="/><t:Subject>Holiday</t:Subject><t:Start>2026-11-18T00:00:00Z</t:Start><t:End>2026-11-19T00:00:00Z</t:End><t:IsAllDayEvent>true</t:IsAllDayEvent></t:CalendarItem>
+<t:CalendarItem><t:ItemId Id="AAA=" ChangeKey="x"/><t:Subject>Thesis &amp; sync</t:Subject><t:Start>2026-11-18T12:00:00Z</t:Start><t:End>2026-11-18T12:45:00Z</t:End><t:Location>T2</t:Location><t:IsAllDayEvent>false</t:IsAllDayEvent><t:Organizer><t:Mailbox><t:Name>Maya L</t:Name></t:Mailbox></t:Organizer><t:UID>U-T</t:UID></t:CalendarItem>
+<t:CalendarItem><t:ItemId Id="BBB="/><t:Subject>Holiday</t:Subject><t:Start>2026-11-18T00:00:00Z</t:Start><t:End>2026-11-19T00:00:00Z</t:End><t:IsAllDayEvent>true</t:IsAllDayEvent><t:UID>U-H</t:UID></t:CalendarItem>
 </t:Items></m:RootFolder></m:FindItemResponseMessage>`;
 
 const ev = parseEws(reply);
@@ -33,6 +33,10 @@ test('EWS replies: events, a meeting', () => {
   assert.strictEqual(ev[1].where, 'T2');
   assert.strictEqual(ev[1].organizer, 'Maya L');
   assert.strictEqual(ev[1].end - ev[1].start, 45 * 60e3);
+  assert.deepStrictEqual(
+    ev.map((e) => e.uid),
+    ['U-H', 'U-T'],
+  );
   assert.match(soap('<x/>'), /RequestServerVersion/);
 
   // an Outlook meeting (as GetItem returns it) becomes an invitation
@@ -158,6 +162,23 @@ test('a Google event shown as free reads free', async (t) => {
       ),
   );
   assert.strictEqual((await events(goog, s0, e0))[0].showAs, 'free');
+});
+
+test("a Google event and a series' date both carry the iCalUID", async (t) => {
+  const when = '"start":{"dateTime":"2026-11-18T10:00:00Z"},"end":{"dateTime":"2026-11-18T11:00:00Z"}';
+  t.mock.method(
+    globalThis,
+    'fetch',
+    async () =>
+      new Response(
+        `{"items":[{"id":"g1","iCalUID":"g1@google.com",${when}},{"id":"g1_20261118","recurringEventId":"g1","iCalUID":"g1@google.com",${when}}]}`,
+        { status: 200 },
+      ),
+  );
+  assert.deepStrictEqual(
+    (await events(goog, s0, e0)).map((e) => e.uid),
+    ['g1@google.com', 'g1@google.com'],
+  );
 });
 
 // deleting an event cancels it for the guests

@@ -43,6 +43,7 @@ const ARGS: ArgChecks = {
   listCached: [str],
   search: [str, opt(bool)],
   searchServer: [str],
+  mailByMid: [str],
   indexStatus: [],
   indexRebuild: [],
   indexSet: [bool],

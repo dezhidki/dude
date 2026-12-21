@@ -36,9 +36,11 @@ import {
   S,
   spanText,
 } from './core.ts';
+import { InNotes } from './dudelinks.tsx';
 import { press } from './events.ts';
 import { ic } from './icons.tsx';
 import { invOf } from './invites.ts';
+import { linkingTo } from './notes.ts';
 import { detachMail, eventMails, openEventMail } from './todo.ts';
 
 const ROOM_SAID: Record<string, string> = {
@@ -625,6 +627,9 @@ const EvMail = () => (
   </>
 );
 
+// the notes linking to an open event: its iCalUID, so every date of a series
+const EvNotes = () => <InNotes paths={linkingTo('event', S.eventForm?.uid ? [S.eventForm.uid] : [])} />;
+
 // a small ✉ on an event that has mail
 const HasMail = (props: { x: CalItem }) => (
   <>
@@ -676,6 +681,7 @@ function EvForm() {
             </div>
           ) : null}
           <EvMail />
+          <EvNotes />
           {f().organizer || f().guests ? (
             <div class="evline">
               <ic.person />
@@ -758,6 +764,7 @@ function EvForm() {
             </div>
           ) : null}
           <EvMail />
+          <EvNotes />
           <label class="evrow evshow">
             <span>
               <ic.cal />

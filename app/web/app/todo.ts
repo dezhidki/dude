@@ -42,7 +42,7 @@ import {
   weekMove,
 } from './calendar.ts';
 import { command } from './commands.ts';
-import { B, type CalItem, type Conv, change, LS, M, now, root, S, type TodoForm, toast } from './core.ts';
+import { B, type CalItem, type Conv, change, LS, M, now, root, S, type TodoForm, toast, todoShown } from './core.ts';
 import { current } from './data.ts';
 import { openCmd } from './layer.tsx';
 import { goNotes } from './notes.ts';
@@ -147,6 +147,7 @@ function openForm(f: TodoForm) {
     closeEvent(); // one form in the pane at a time
   }
   S.todoForm = f;
+  S.person = null; // a person pinned would hide it
   onSettled(() => {
     root.querySelector<HTMLInputElement>('[data-todo="title"]')?.focus();
   });
@@ -174,6 +175,13 @@ export function todoUnsaved(): boolean {
   );
 }
 
+export const UNSAVED = 'form open, not saved. save or close it first.';
+/** a form open with typing a jump away would drop: a todo's, a new event, or one with fields typed */
+export function formUnsaved(): boolean {
+  const f = S.eventForm;
+  return todoUnsaved() || f?.kind === 'new' || Object.values(f?.typed ?? {}).some(Boolean);
+}
+
 export function openTodo(id: string) {
   const t = todos().find((x) => x.id === id);
   if (!t) {
@@ -189,6 +197,9 @@ export const newTodoHere = () => newTodo(S.boardDay === undefined ? dayKey(now()
 
 // D on a mail: a todo with it (the one open, else the one picked in the list); no mail, a new todo
 export function todoFromMail() {
+  if (formUnsaved()) {
+    return toast(UNSAVED); // a form kept hidden behind a pinned person: this one would replace it
+  }
   const t = S.screen === 'thread' ? S.open : current();
   if (t) {
     todoFromThread(t);
@@ -450,7 +461,7 @@ export function takeLabel(id: string) {
 
 // The form's keys, asked before the typing check: true when the key was one of them.
 export function todoFormKey(e: KeyboardEvent): boolean {
-  const f = S.todoForm,
+  const f = todoShown(),
     el = e.target as HTMLElement,
     k = e.key,
     field = el.dataset?.todo;

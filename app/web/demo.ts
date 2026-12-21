@@ -1,5 +1,7 @@
 // Demo mailbox used when the app runs in a plain browser (no desktop mail engine).
 // Same interface as the desktop bridge in desktop/preload.js.
+
+import { mid } from '../desktop/addresses.ts';
 import type {
   Action,
   Attachment,
@@ -407,9 +409,12 @@ const kept = (e: { title: string; where?: string; notes?: string; showAs?: ShowA
 
 const byId = (id: string) => threads.find((t) => t.id === id) as DemoThread;
 
+/** a demo mail's Message-ID: its thread's id and its place there */
+const midOf = (id: string, i: number) => `<${id}.${i}@demo.dude>`;
+
 const pub = (t: DemoThread): Thread => {
   const { messages, ...rest } = t;
-  return rest;
+  return { ...rest, mids: messages.map((_, i) => midOf(t.id, i)) };
 };
 
 const folderList = [
@@ -450,6 +455,11 @@ export const DemoBackend: Backend = {
       .map(pub);
     return { threads: hits, partial: false };
   },
+  async mailByMid(id) {
+    const want = mid(id);
+    const t = threads.find((x) => x.folder !== 'trash' && x.messages.some((_, i) => midOf(x.id, i) === want));
+    return t ? pub(t) : null;
+  },
   async thread(t) {
     const w = window as { __threadFails?: number };
     if (w.__threadFails) {
@@ -461,6 +471,7 @@ export const DemoBackend: Backend = {
     return x.messages.map((m, i) => ({
       ...m,
       id: `${x.id}.${i}`,
+      messageId: midOf(x.id, i),
       subject: x.subject,
       attachments: m.attachments || [],
     }));
@@ -554,7 +565,10 @@ export const DemoBackend: Backend = {
     );
   },
   async calEvents(from, to) {
-    return cal.filter((e) => e.start < to && e.end > from).map(({ notes: _, ...e }) => ({ ...e })); // like the real lists: notes come with calDetail
+    // like the real lists: notes come with calDetail; a series' dates have its id as their uid, a single event its own
+    return cal
+      .filter((e) => e.start < to && e.end > from)
+      .map(({ notes: _, ...e }) => ({ ...e, uid: e.series ?? e.id }));
   },
   async calCreate(ev) {
     if (ev.repeat) {

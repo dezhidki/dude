@@ -25,10 +25,12 @@ import {
   S,
   spanText,
 } from './core.ts';
+import { InNotes } from './dudelinks.tsx';
 import { press } from './events.ts';
 import { ic } from './icons.tsx';
 import { answerInvite, meetingOf, rsvpOf } from './invites.ts';
 import { openFile } from './layer.tsx';
+import { linkingTo } from './notes.ts';
 import { alwaysFrom, alwaysImages, imagesOff, imagesOn, showImages, toggleMsg } from './thread.ts';
 import { goBoard, openTodo, todosOf } from './todo.ts';
 
@@ -59,6 +61,12 @@ const nameShown = (p: Person | null | undefined) => (isMe(p) ? 'Me' : nameOf(p))
 // message): reading S is what redraws it when it changes.
 export function Thread() {
   const onTodos = createMemo(() => todosOf(S.open?.id ?? ''));
+  const inNotes = createMemo(() =>
+    linkingTo(
+      'mail',
+      S.msgs.flatMap((m) => m.messageId || []),
+    ),
+  );
   return (
     <div class="thread">
       <div class="thread-top">
@@ -119,6 +127,7 @@ export function Thread() {
             </For>
           </div>
         ) : null}
+        <InNotes paths={inNotes()} />
         {S.newer ? (
           <div class="newmsgs">
             <button data-a="show-new" onClick={press('show-new')} title={tip('show-new')}>

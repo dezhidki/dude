@@ -22,6 +22,7 @@ for (const [name, ...args] of [
   ['deleteDraft', null, 'k'],
   ['search', 'q'],
   ['searchServer', 'q'],
+  ['mailByMid', '<a@b>'],
   ['sandboxed'],
   ['signIn', 'google', 'me@gmail.com'],
   ['keepAs', 'plain'],
@@ -49,6 +50,8 @@ for (const [name, ...args] of [
   ['calDetail', { id: 'x' }],
   ['list', 'inbox', 'more'], // one past what it takes
   ['search', 'q', { server: true }],
+  ['mailByMid', 42],
+  ['mailByMid', null],
   ['toString'],
   ['__proto__'],
   ['nothing'],

@@ -8,6 +8,7 @@ import { goMail } from '../calendar.ts';
 import { composeNew, meAddr, openWhen, remind } from '../compose.ts';
 import {
   awayFromMail,
+  copy,
   FOLDERS,
   fullDate,
   isGmail,
@@ -68,13 +69,6 @@ function firstFile(mode: 'open' | 'save') {
   if (m && a) {
     void openFile(m.folder, m.uid, a.filename, 0, mode, m.messageId);
   }
-}
-
-function copy(text: string, what: string) {
-  navigator.clipboard.writeText(text).then(
-    () => toast(`${what} copied.`),
-    () => toast('copy no work.'),
-  );
 }
 
 // Muted conversations and blocked senders are cleared out of the inbox whenever it loads (data.ts's autoClear).

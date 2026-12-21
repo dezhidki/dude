@@ -23,6 +23,10 @@ export const imapClient = async (acct: Acct, extra?: Partial<ImapFlowOptions>) =
     ...extra,
   });
 
+/** Trash and Spam by name, where the server marks neither (German, Finnish, Exchange's Deleted Items, a bare Bin) */
+export const TRASH_NAME = /trash|deleted|papierkorb|roskakori|poistetut|(^|[/.])bin$/i;
+export const SPAM_NAME = /junk|spam|roskaposti/i;
+
 /** the folder roles, from a LIST answer */
 export function roleMap(list: ListResponse[], gmail: boolean) {
   const use = (u: string) => list.find((f) => f.specialUse === u)?.path;
@@ -32,8 +36,8 @@ export function roleMap(list: ListResponse[], gmail: boolean) {
     done: use('\\Archive') || (gmail ? use('\\All') : null) || byName(/^archive$/i) || 'Archive',
     sent: use('\\Sent') || byName(/sent/i),
     drafts: use('\\Drafts') || byName(/drafts/i),
-    trash: use('\\Trash') || byName(/trash|deleted/i),
-    spam: use('\\Junk') || byName(/junk|spam/i),
+    trash: use('\\Trash') || byName(TRASH_NAME),
+    spam: use('\\Junk') || byName(SPAM_NAME),
     all: use('\\All') || 'INBOX',
     starred: use('\\Flagged') || 'INBOX',
   };

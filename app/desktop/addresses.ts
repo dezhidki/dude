@@ -65,3 +65,10 @@ export const addrList = (a: Person[] | null | undefined) =>
         : address;
     })
     .join(', ');
+
+/** a Message-ID as mailparser spells it (trimmed, <> added where the sender left them off), so the envelope's, which is
+ * as written, and the window's compare; undefined for none */
+export function mid(s?: string | null): string | undefined {
+  const v = (s || '').trim();
+  return v ? `${v.startsWith('<') ? '' : '<'}${v}${v.endsWith('>') ? '' : '>'}` : undefined;
+}
