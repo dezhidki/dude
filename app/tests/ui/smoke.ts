@@ -697,11 +697,11 @@ const STEPS: Step[] = [
   // Backspace at the typing spot opens the last pill, the caret at its end; the next one deletes a character
   [
     'pills backspace',
-    `__key('Backspace'); ${pillsAre(`['a@b.fi', 'x@y.fi', 'Doe, Jane <j@x.fi>']`)} ${caret('__val(' + T + ').length')} __key('Backspace'); ${toIs(`'a@b.fi,x@y.fi; "Doe, Jane" <j@x.fi>, k@z.f'`)} __typeAt(${T}, 'i')`,
+    `__key('Backspace'); ${pillsAre(`['a@b.fi', 'x@y.fi', 'Doe, Jane <j@x.fi>']`)} ${caret(`__val(${T}).length`)} __key('Backspace'); ${toIs(`'a@b.fi,x@y.fi; "Doe, Jane" <j@x.fi>, k@z.f'`)} __typeAt(${T}, 'i')`,
   ],
   [
     'pills backspace comma',
-    `__typeAt(${T}, ', '); ${pillsAre(`['a@b.fi', 'x@y.fi', 'Doe, Jane <j@x.fi>', 'k@z.fi']`)} __key('Backspace'); ${pillsAre(`['a@b.fi', 'x@y.fi', 'Doe, Jane <j@x.fi>']`)} ${caret('__val(' + T + ').length - 2')}`,
+    `__typeAt(${T}, ', '); ${pillsAre(`['a@b.fi', 'x@y.fi', 'Doe, Jane <j@x.fi>', 'k@z.fi']`)} __key('Backspace'); ${pillsAre(`['a@b.fi', 'x@y.fi', 'Doe, Jane <j@x.fi>']`)} ${caret(`__val(${T}).length - 2`)}`,
   ],
   // a click right of the last pill goes to the typing spot, with a comma after that pill or not: what's typed next is a
   // new address
@@ -790,7 +790,7 @@ const STEPS: Step[] = [
   ],
   [
     'pills sugg taken',
-    `${toIs(`'Maya Lindqvist <maya.lindqvist@example.edu>, '`)} ${pillsAre(`['Maya Lindqvist <maya.lindqvist@example.edu>']`)} if (document.querySelector('#sugg-to')) throw new Error('list still open'); ${caret('__val(' + T + ').length')}`,
+    `${toIs(`'Maya Lindqvist <maya.lindqvist@example.edu>, '`)} ${pillsAre(`['Maya Lindqvist <maya.lindqvist@example.edu>']`)} if (document.querySelector('#sugg-to')) throw new Error('list still open'); ${caret(`__val(${T}).length`)}`,
   ],
   // a whole address typed (its domain has a dot) that a known address goes on from: none is picked, so Enter keeps
   // what's typed, half a domain (…@example.ed) or a whole one that a stranger's look-alike goes on from
