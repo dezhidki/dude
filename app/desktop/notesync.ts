@@ -72,7 +72,8 @@ export function pairMoves(side: Move['side'], gone: Hashed[], fresh: Hashed[]): 
 // ---------- a pass ----------
 
 // BAD_PATH: a name refused here; TWIN: a second name with the same NFC form, or (on a disk that ignores case) with
-// only its case changed; TOO_BIG: over 5 MB on either side; FAILED: the server refused it this pass (a 5xx, an odd answer)
+// only its case changed; TOO_BIG: over 5 MB on either side; FAILED: the server refused it this pass (a 5xx, an odd
+// answer), or the disk here did (no right, a name too long)
 export type Skip = 'BAD_PATH' | 'TWIN' | 'TOO_BIG' | 'FAILED';
 export type PassOut = {
   up: number;
@@ -91,6 +92,13 @@ const tooDeep = (p: string) => p.split('/').length > DEPTH;
 // a server failure on one note: it is skipped this pass, the others go on. FAILS_IN_ROW of them in a row (a full disk
 // that still lists) end the pass as SERVER_FAILS
 const ONE_NOTE = ['SERVER', 'BAD_ANSWER', 'EXISTS', 'NOT_FOUND'];
+// a local write or read refused for one note (no right, a name too long, a folder or file in its way): that note is
+// skipped as FAILED, the others go on, never counted as the server's. A whole disk failing (full, gone) ends the pass
+const WHOLE_DISK = ['ENOSPC', 'EDQUOT', 'EIO', 'EROFS', 'EMFILE', 'ENFILE'];
+const localFail = (e: unknown) => {
+  const code = (e as NodeJS.ErrnoException).code;
+  return (e as Error).message === 'BAD_PATH' || (typeof code === 'string' && !WHOLE_DISK.includes(code));
+};
 const FAILS_IN_ROW = 3;
 // the server refused a name (a rename's MOVE, a folder's MKCOL): that one is skipped this pass, nothing recorded
 const REFUSED = ['SERVER', 'BAD_ANSWER'];
@@ -530,10 +538,15 @@ async function passInto(
     try {
       out.diffs.push(notes.move(l.path, r.path));
     } catch (e) {
-      if (!['GONE', 'TAKEN'].includes((e as Error).message)) {
+      if (localFail(e)) {
+        // the new name not writable here: both names left as they are, the record too, tried again next pass
+        out.skipped.push({ path: l.path, why: 'FAILED' });
+        leaveOut(m.from);
+        leaveOut(m.to);
+      } else if (!['GONE', 'TAKEN'].includes((e as Error).message)) {
         throw e;
       }
-      continue; // changed here since the listing: the next pass decides
+      continue; // GONE, TAKEN: changed here since the listing, the next pass decides
     }
     fetched.delete(m.to);
     // a link or rename keeps the file's time: one edited since the listing shows as changed next pass
@@ -596,10 +609,10 @@ async function passInto(
         out.diffs.push(notes.mkdir(there));
         known.add(d);
       } catch (e) {
-        if (!['BAD_PATH', 'EEXIST', 'ENOTDIR'].includes(inUse.said(e))) {
+        if (!localFail(e)) {
           throw e;
         }
-      } // a name refused here, or a file of that name: left out
+      } // a name refused here, a file of that name, no right: left out, its notes skipped as each fails
     }
   }
   state.dirs = [...known].filter((d) => dirsHere.has(d) || dirsThere.has(d)).sort();
@@ -665,17 +678,22 @@ async function passInto(
       failsInRow = 0;
       bad.delete(k);
     } catch (e) {
-      // grown past 5 MB since the listing, on either side, or refused by the server: this pass leaves it
+      // grown past 5 MB since the listing, on either side, or refused by the server or the disk here: this pass
+      // leaves it
       const w = (e as Error).message;
-      if (w !== 'TOO_BIG' && !ONE_NOTE.includes(w)) {
+      const here = localFail(e);
+      if (w !== 'TOO_BIG' && !ONE_NOTE.includes(w) && !here) {
         throw e;
       }
-      out.skipped.push({ path: (l ?? r)?.path ?? k, why: w === 'TOO_BIG' ? 'TOO_BIG' : 'FAILED' });
+      const p = (l ?? r)?.path ?? k;
+      if (!out.skipped.some((x) => x.path === p)) {
+        out.skipped.push({ path: p, why: w === 'TOO_BIG' ? 'TOO_BIG' : 'FAILED' });
+      }
       if (w !== 'TOO_BIG') {
         bad.delete(k);
         bad.add(k);
       }
-      if (w !== 'TOO_BIG' && ++failsInRow >= FAILS_IN_ROW) {
+      if (w !== 'TOO_BIG' && !here && ++failsInRow >= FAILS_IN_ROW) {
         save(); // only what went through: a failed note's record never moves
         throw Object.assign(new Error('SERVER_FAILS'), {
           method: (e as { method?: string }).method,
