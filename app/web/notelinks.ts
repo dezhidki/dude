@@ -129,7 +129,7 @@ export function linksIn(text: string): Link[] {
                   from,
                   to,
                   dude: { kind, id, ...(d[5] && { day: d[5] }) },
-                  label: m[0].slice(1, cut),
+                  label: line.slice(m.index + 1, m.index + cut), // from the line: plain has its code spans blanked
                   addr: from + cut,
                 });
               }

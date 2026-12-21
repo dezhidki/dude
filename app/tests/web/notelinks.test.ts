@@ -247,4 +247,6 @@ console.log('notelinks ok');
   const l = linksIn('see [@Pat](dude://person/p@x.fi) now')[0];
   assert.strictEqual(l.label, '@Pat');
   assert.strictEqual(l.addr, 9);
+  // a code span in the label keeps its text
+  assert.strictEqual(linksIn('[`Pat`](dude://person/p@x.fi)')[0].label, '`Pat`');
 }
