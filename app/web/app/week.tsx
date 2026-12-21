@@ -628,7 +628,7 @@ const EvMail = () => (
 );
 
 // the notes linking to an open event: its iCalUID, so every date of a series
-const EvNotes = () => <InNotes paths={linkingTo('event', S.eventForm?.uid ? [S.eventForm.uid] : [])} />;
+const EvNotes = () => <InNotes paths={linkingTo('event', [S.eventForm?.uid])} />;
 
 // a small ✉ on an event that has mail
 const HasMail = (props: { x: CalItem }) => (

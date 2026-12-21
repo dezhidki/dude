@@ -474,10 +474,12 @@ export function wake() {
 }
 
 /** the notes folder switched: sync on for another folder goes off and says so, so the new folder is never merged with
- * the server unasked (the spec's first sync runs once turned on again). The same folder: a pass soon, as a wake */
+ * the server unasked (the spec's first sync runs once turned on again). The same folder, or none open (the kept one
+ * not mounted: use ~/Notes opens nothing): a pass soon, as a wake */
 export function folderSwitched() {
-  const was = saved().folder;
-  if (!server()?.on || !was || was === inUse.folderNow()) {
+  const was = saved().folder,
+    folder = inUse.folderNow();
+  if (!server()?.on || !was || !folder || was === folder) {
     wake();
     return;
   }

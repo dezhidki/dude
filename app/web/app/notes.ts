@@ -78,7 +78,7 @@ export const NOTE_SAYS: Record<NoteFail | 'ENOSPC' | 'EACCES' | 'EPERM' | 'EROFS
   GONE: 'gone elsewhere.',
   TAKEN: 'name taken.',
   TOO_BIG: 'too big. open in another app.',
-  NO_FOLDER: 'folder not there.',
+  NO_FOLDER: 'folder not here.',
   NOT_UTF8: 'not utf-8. read only.',
   READ_ONLY: 'read only.',
   // the disk's, by code (main sends the code alone)
@@ -135,11 +135,13 @@ export function linkedFrom(path: string): string[] {
     .sort(byTitle);
 }
 
-/** the notes outside the trash that link to a mail, event, todo or person by one of ids, by title (none: no notes) */
+/** the notes outside the trash that link to a mail, event, todo or person by one of ids (an empty one skipped), by
+ * title (none: no notes) */
 // ponytail: every note scanned per open mail; a Map index by key if thousands of notes lag
-export function linkingTo(kind: DudeKind, ids: string[]): string[] {
-  const f = S.notes?.files;
-  return f && ids.length ? notesLinking(f, { kind, ids }, linksOf) : [];
+export function linkingTo(kind: DudeKind, ids: (string | undefined)[]): string[] {
+  const f = S.notes?.files,
+    some = ids.filter((i): i is string => !!i);
+  return f && some.length ? notesLinking(f, { kind, ids: some }, linksOf) : [];
 }
 
 /** a row of the list: a folder (it folds) or a note, and how deep it sits */
@@ -313,22 +315,21 @@ async function keepHeld(dir: string) {
   }
 }
 
-/** 4: the notes, at the note open last */
+/** 4: the notes, at the note open last. 4 on "pick a folder" reads again (the folder kept may be mounted now) */
 export function goNotes() {
-  if (S.screen === 'notes') {
-    return;
+  if (S.screen !== 'notes') {
+    leaveMail();
+    S.screen = 'notes';
   }
-  leaveMail();
-  S.screen = 'notes';
   void loadNotes();
 }
 
-/** the folder read, once: 2 s after sign-in (start.ts, quiet), else at the first 4 or Add to Note. A read that failed
- * goes again at the next ask */
+/** the folder read: 2 s after sign-in (start.ts, quiet), else at the first 4 or Add to Note. A read that failed or
+ * found no folder (one not mounted yet) goes again at the next ask */
 export function loadNotes(quiet = false) {
-  if (!S.notes) {
+  if (!S.notes?.dir) {
     nm.ready ??= take(N.open(), quiet).then(() => {
-      if (!S.notes) {
+      if (!S.notes?.dir) {
         nm.ready = null;
       }
     });
@@ -432,7 +433,14 @@ export function notesFor(demo: boolean) {
   }
 }
 /** ~/Notes, made if missing (the first 4's offer) */
-export const useHomeNotes = () => switchTo(() => N.useHome());
+export const useHomeNotes = () =>
+  switchTo(async () => {
+    const f = await N.useHome();
+    if (f.dir === null) {
+      toast('notes folder not here now. mounted? or pick folder.'); // the folder picked is kept, never dropped for ~/Notes
+    }
+    return f;
+  });
 /** a folder from main's dialog */
 export const pickNotes = () => switchTo(() => N.pick());
 
@@ -865,5 +873,6 @@ export function saveAllNow(): Map<string, string> {
 }
 // another app's changes, as main sees them (the demo's: the smoke's); heard only from the notes in use
 for (const x of new Set([N, DemoNotes])) {
-  x.onChange((d) => x === N && change(() => applyDiff(d, true)));
+  // no folder here yet, one in main now (sync opened it once mounted): read whole, so the screen and its links agree
+  x.onChange((d) => x === N && (S.notes?.dir === null ? void loadNotes(true) : change(() => applyDiff(d, true))));
 }

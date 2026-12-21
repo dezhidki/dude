@@ -261,6 +261,7 @@ fs.mkdirSync(home2);
 fs.symlinkSync(fresh, path.join(home2, 'Notes'));
 notes.setHome(data, home2);
 notes.useDir(null);
+fs.rmSync(path.join(data, 'notes.json')); // no pick kept: else use ~/Notes opens that one
 const viaLink = notes.useHome();
 assert.strictEqual(viaLink.dir, '~/Notes');
 assert.strictEqual(viaLink.files.length, 4);
@@ -270,6 +271,9 @@ notes.setHome(data, home);
 // a kept folder gone (a drive not there): none, so the window asks again
 fs.writeFileSync(path.join(data, 'notes.json'), JSON.stringify({ dir: path.join(tmp, 'nowhere') }));
 assert.strictEqual(notes.open().dir, null);
+// use ~/Notes then never drops that pick: none, and the folder kept stays
+assert.strictEqual(notes.useHome().dir, null);
+assert.strictEqual(notes.kept(), path.join(tmp, 'nowhere'));
 
 // line ends: the window gets \n only, as its box holds them, so a save from that text is no conflict; a note written
 // with \r\n keeps them

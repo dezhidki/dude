@@ -76,3 +76,23 @@ assert.deepStrictEqual(real, ['Mine (kept).md: HELD1']);
 assert.strictEqual(notes().open, 'Real.md');
 assert.deepStrictEqual(notes().folded, ['.trash', 'mine']);
 console.log('notes demo own ok');
+
+// a folder kept but not mounted at start: "pick a folder", then 4 again reads again and finds it once mounted
+{
+  const w = (globalThis as unknown as { window: { notes: { open: () => Promise<unknown> } } }).window.notes;
+  let mounted = false;
+  w.open = async () =>
+    mounted
+      ? { dir: '~/Notes', files: [{ path: 'Real.md', text: 'mine.\n' }], dirs: [] }
+      : { dir: null, files: [], dirs: [] };
+  notesFor(true);
+  notesFor(false);
+  S.screen = 'list';
+  goNotes();
+  await until(() => notes()?.dir === null);
+  await new Promise((r) => setTimeout(r, 10));
+  mounted = true;
+  goNotes();
+  await until(() => notes()?.dir === '~/Notes' && 'Real.md' in notes().files);
+  console.log('notes late mount ok');
+}

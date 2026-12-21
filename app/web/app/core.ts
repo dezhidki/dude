@@ -495,10 +495,8 @@ const [store, setStore] = createStore<State>({
   folders: null,
 });
 export const S = store;
-/** the todo form on screen: the notes have no pane for it, and keep it as it is till 1, 2 or 3; nor does a person a
- * dude link pinned to the mail's side pane, till J, K or a click let them go (pane.tsx) */
-export const todoShown = () =>
-  S.screen === 'notes' || (S.person && (S.screen === 'list' || S.screen === 'thread')) ? null : S.todoForm;
+/** the todo form on screen: the notes have no pane for it, and keep it as it is till 1, 2 or 3 */
+export const todoShown = () => (S.screen === 'notes' ? null : S.todoForm);
 /** the screens that leave the mail behind: 1 goes back to it */
 export const awayFromMail = () => S.screen === 'calendar' || S.screen === 'board' || S.screen === 'notes';
 export const isGmail = () => !!(S.account && S.account.provider === 'google');
@@ -645,9 +643,7 @@ export const clock = (h: number) =>
 
 // Not Intl: a formatter made per call costs about 35 µs on every list row, and one made once keeps the
 // time zone dude started in (a mail near a month's end shows the wrong month after you travel).
-export const MONTHS = 'January February March April May June July August September October November December'.split(
-  ' ',
-);
+const MONTHS = 'January February March April May June July August September October November December'.split(' ');
 
 export function listDate(t: number) {
   if (t >= dayStart(now())) {
@@ -773,7 +769,7 @@ export function toast(msg: ToastMsg, ms = 4000) {
 export function copy(text: string, what: string) {
   navigator.clipboard.writeText(text).then(
     () => toast(`${what} copied.`),
-    () => toast('copy no work.'),
+    () => toast('copy fail.'),
   );
 }
 

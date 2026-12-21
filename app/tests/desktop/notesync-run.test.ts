@@ -291,6 +291,12 @@ for (const [rights, said] of [
   sync.folderSwitched(); // the same folder
   await settle();
   assert.deepStrictEqual([sync.status().state, sync.status().on], ['idle', true]);
+  notes.useDir(null); // the kept folder not mounted: use ~/Notes opens none, and that is no switch
+  sync.folderSwitched();
+  await settle();
+  assert.deepStrictEqual([sync.status().on, sync.status().said === 'NEW_FOLDER'], [true, false]);
+  assert.strictEqual(JSON.parse(fs.readFileSync(w.serverFile, 'utf8')).on, true);
+  notes.useDir(w.dir);
   const other = path.join(tmp, `other${n++}`);
   fs.mkdirSync(other);
   fs.writeFileSync(path.join(other, 'b.md'), 'b');

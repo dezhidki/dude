@@ -41,6 +41,9 @@ export interface Link {
   md?: boolean;
   url?: string;
   dude?: DudeRef; // a link to a mail, event, todo or person: no target, no url
+  /** a dude link's: its text, and where its (address) starts */
+  label?: string;
+  addr?: number;
 }
 
 export type DudeKind = 'mail' | 'event' | 'todo' | 'person';
@@ -58,11 +61,12 @@ const DUDE = /^dude:\/\/(?:(mail|todo|person)\/([^?#]+)|(event)\/([^?#]+)(?:\?da
 const norm = (kind: DudeKind, id: string) =>
   kind === 'person' ? id.toLowerCase() : kind === 'mail' ? id.replace(/^<|>$/g, '') : id;
 
-/** the address of a dude link: the id encoded so no ( ) or space breaks the Markdown link, @ left readable */
+/** s encoded for a Markdown link's address: no ( ) or space breaks it */
+const enc = (s: string) => encodeURIComponent(s).replace(/[()]/g, (c) => (c === '(' ? '%28' : '%29'));
+
+/** the address of a dude link: the id encoded, @ left readable */
 export const dudeHref = (r: DudeRef) =>
-  `dude://${r.kind}/${encodeURIComponent(norm(r.kind, r.id))
-    .replace(/[()]/g, (c) => `%${c.charCodeAt(0).toString(16).toUpperCase()}`)
-    .replace(/%40/g, '@')}${r.day ? `?day=${r.day}` : ''}`;
+  `dude://${r.kind}/${enc(norm(r.kind, r.id)).replace(/%40/g, '@')}${r.day ? `?day=${r.day}` : ''}`;
 
 /** [label](address): the label's [ ] become ( ), its line breaks spaces, and a \ at its end goes (it would escape the
  * ]). An empty label is the caller's to fill */
@@ -119,8 +123,15 @@ export function linksIn(text: string): Link[] {
               const kind = (d[1] || d[3]) as DudeKind,
                 id = norm(kind, decodeURIComponent(d[2] || d[4]));
               if (id) {
-                // an empty id (<>) makes no link
-                out.push({ from, to, dude: { kind, id, ...(d[5] && { day: d[5] }) } });
+                // an empty id (<>) makes no link; the label holds no ], so the first ]( ends it
+                const cut = m[0].indexOf('](');
+                out.push({
+                  from,
+                  to,
+                  dude: { kind, id, ...(d[5] && { day: d[5] }) },
+                  label: line.slice(m.index + 1, m.index + cut), // from the line: plain has its code spans blanked
+                  addr: from + cut,
+                });
               }
             } catch {} // a bad % makes no link
           } else if (/^(https?|mailto):/i.test(href)) {
@@ -192,11 +203,7 @@ export const linkTo = (target: string, paths: readonly string[]) =>
   resolve({ from: 0, to: 0, target: titleOf(target) }, '', paths) === target ? titleOf(target) : target.slice(0, -3);
 
 /** a note path as a Markdown link writes it */
-const href = (p: string) =>
-  p
-    .split('/')
-    .map((s) => encodeURIComponent(s).replace(/[()]/g, (c) => `%${c.charCodeAt(0).toString(16).toUpperCase()}`))
-    .join('/');
+const href = (p: string) => p.split('/').map(enc).join('/');
 
 /** the note at `at`'s text with each link that reached `from` (among the paths was) and would not reach `to` (among
  * now) put right: [[…]]'s name (its #, ^, | and ! kept), a Markdown link's file. The text itself when none */

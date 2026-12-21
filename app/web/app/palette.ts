@@ -207,7 +207,7 @@ export const PICKERS: Record<PickerMode, { head: [keyof typeof ic, string, strin
     head: ['clock', 'send when', `when? ${clock(8)}, 3 days, aug 7`],
     items: (q) => whenRows(q, sendLater, false),
   },
-  notehistory: { head: ['note', 'note history', 'pick one. it comes back beside.'], items: (q) => historyRows(q) },
+  notehistory: { head: ['note', 'note history', 'pick one. it comes back beside.'], items: historyRows },
 };
 
 export function paletteItems(q0: string | undefined): Row[] {

@@ -112,15 +112,12 @@ export function Pane() {
 
 function Contact() {
   const t = paneMail;
-  // the person a dude link pinned, while the pane's mail is the one it was pinned beside; else the mail's sender
-  const who = () => {
-    const p = S.person;
-    return p && p.at === paneKey() ? p.who : t()?.from;
-  };
+  // the person a dude link pinned (let go once another mail is the pane's: afterChange), else the mail's sender
+  const who = () => S.person?.who ?? t()?.from;
   const addr = createMemo(() => (who()?.address || '').toLowerCase());
   const plain = () => plainAddr(addr()); // anything else gets the folder's rows alone: a search could misread it
   const domain = () => searchDomain(addr());
-  const notes = createMemo(() => linkingTo('person', addr() ? [addr()] : []));
+  const notes = createMemo(() => linkingTo('person', [addr()]));
   // The sender's newest mail in any folder, asked of the local index alone (the demo is all local): the server's
   // search would queue the mail you open behind it. Asked once the pane rests on a sender (J held through mail asks
   // for none it passes by), again each time it comes back to them and each time the mail changes (a list loaded, a

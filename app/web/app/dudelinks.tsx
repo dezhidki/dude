@@ -1,18 +1,19 @@
 // A dude:// link in a note followed: the mail, event, todo or person it names, on its own screen. The screen is left
 // by goMail, goCal or goBoard, as 1 2 3 leave it. And back: the notes linking to a mail, event or todo (in notes:).
 
-import { For } from 'solid-js';
+import { For, Show } from 'solid-js';
+import { midsOf } from '../../desktop/addresses.ts';
 import type { Thread } from '../api.ts';
 import { errText } from '../errors.ts';
 import { type DudeRef, dudeLink, evKey, titleOf } from '../notelinks.ts';
 import { addDays, dayKey, dayStart, keyDay } from '../when.ts';
 import { searchFor } from './actions.ts';
-import { ensureCalDay, events, goCal, goMail, openEvent, showTime } from './calendar.ts';
+import { closeEvent, ensureCalDay, events, goCal, goMail, openEvent, showTime } from './calendar.ts';
 import { B, change, keyOf, M, S, toast, todoShown } from './core.ts';
 import { goNotes, nm, openNote } from './notes.ts';
 import { paneMail } from './pane.tsx';
-import { focusedMsg, openThread } from './thread.ts';
-import { formUnsaved, goBoard, openTodo, todos, UNSAVED } from './todo.ts';
+import { focusedMsg, openThread, plainAddr } from './thread.ts';
+import { closeTodo, eventTyped, formFree, goBoard, openTodo, todos, UNSAVED } from './todo.ts';
 import { weekStartOf } from './week.tsx';
 
 /** the links followed: a late answer to one before the last is dropped */
@@ -23,7 +24,7 @@ export async function openDude(r: DudeRef, label = '') {
   const ask = ++asks;
   if (r.kind === 'mail') {
     const mid = `<${r.id}>`,
-      has = (t: Thread) => (t.mids?.length ? t.mids : [t.messageId]).includes(mid),
+      has = (t: Thread) => midsOf(t).includes(mid),
       row = S.threads.find(has) ?? Object.values(M.cache).flat().find(has);
     if (row) {
       return change(() => {
@@ -34,26 +35,25 @@ export async function openDude(r: DudeRef, label = '') {
     // not in a list read: main asks the server, the note stays till it answers
     const from = S.screen;
     toast('finding mail…');
-    let got: Thread | null | 'unsure';
-    try {
-      got = await B.mailByMid(mid);
-    } catch (e) {
-      return void (ask === asks && toast(`mail find fail: ${errText(e)}`));
+    const got = await B.mailByMid(mid).catch((e) => {
+      if (ask === asks) {
+        toast(`mail find fail: ${errText(e)}`);
+      }
+      return undefined;
+    });
+    if (got === undefined || ask !== asks || S.screen !== from) {
+      return; // failed (said), or gone elsewhere meanwhile: never pulled away
     }
-    if (ask !== asks || S.screen !== from) {
-      return; // gone elsewhere meanwhile: never pulled away
-    }
-    const found = got;
     return change(() => {
-      if (!found || found === 'unsure') {
-        return toast(found ? 'mail not here. some folders no answer.' : 'mail not here.');
+      if (!got || got === 'unsure') {
+        return toast(got ? 'mail not here. some folders no answer.' : 'mail not here.');
       }
       goMail();
-      void openThread(found);
+      void openThread(got);
     });
   }
-  if ((r.kind === 'event' || r.kind === 'todo') && formUnsaved() && S.todoForm?.id !== r.id) {
-    return toast(UNSAVED); // opening it would drop the form's typing
+  if (S.todoForm?.id !== r.id && !formFree(false)) {
+    return; // said before going anywhere: opening it would drop the form's typing
   }
   if (r.kind === 'event') {
     // the week of the link's day (no day: this week), the event looked for there, the link's day first
@@ -83,7 +83,7 @@ export async function openDude(r: DudeRef, label = '') {
         return toast(
           /^ev\d+$/.test(r.id)
             ? 'event made on another computer. links to it work there only.'
-            : 'event not there now. moved or gone.',
+            : 'event not here now. moved or gone.',
         );
       }
       showTime(x.start);
@@ -96,17 +96,20 @@ export async function openDude(r: DudeRef, label = '') {
         return toast('todo not here. todos stay on one computer.');
       }
       goBoard();
-      if (S.todoForm?.id !== r.id) {
-        openTodo(r.id); // the one open already stays as typed
-      }
+      openTodo(r.id); // the one open already stays as typed (formFree)
     });
   }
   // a person: the mail screen, its side pane on them (over the day) till another mail is the pane's (pane.tsx); at 1200 px
-  // or less there is no side pane, so their mail searched
+  // or less there is no side pane, so their mail searched. A form untouched closes, as 1, 2 and 3 let it
   change(() => {
+    closeTodo();
+    if (S.eventForm) {
+      closeEvent();
+    }
     goMail();
     if (matchMedia('(max-width: 1200px)').matches) {
-      return searchFor(`from:${r.id}`);
+      // the id comes from a note (synced in, maybe another's): only a plain address goes in a search
+      return plainAddr(r.id) ? searchFor(`from:${r.id}`) : toast('odd address. not searched.');
     }
     const t = paneMail();
     S.person = { who: { name: label.replace(/^@/, '').trim(), address: r.id }, at: t ? keyOf(t) : '' };
@@ -118,7 +121,7 @@ export async function openDude(r: DudeRef, label = '') {
 export function linkTarget(): { label: string; ref: DudeRef } | { error: string } | null {
   const m = focusedMsg() ?? (S.screen === 'list' || S.screen === 'thread' ? paneMail() : null);
   if (m) {
-    const id = ('mids' in m ? m.mids?.at(-1) : undefined) ?? m.messageId; // a list's row: its newest mail's
+    const id = midsOf(m).at(-1); // a list's row: its newest mail's
     return id
       ? { label: m.subject || '(no subject)', ref: { kind: 'mail', id } }
       : { error: 'mail has no id. no link.' };
@@ -149,8 +152,7 @@ export function linkText(): string | null {
 
 /** a backlink taken: the notes (4), that note open for reading. A todo form stays as typed, hidden till 1, 2 or 3 */
 export async function openNoteFrom(path: string) {
-  const f = S.eventForm;
-  if (Object.values(f?.typed ?? {}).some(Boolean)) {
+  if (eventTyped()) {
     return toast(UNSAVED); // the notes let the event form go
   }
   change(goNotes);
@@ -163,19 +165,17 @@ export async function openNoteFrom(path: string) {
 /** in notes: the notes linking to what's shown, each a button that opens it; nothing when none */
 export function InNotes(props: { paths: string[] }) {
   return (
-    <>
-      {props.paths.length ? (
-        <div class="in-notes">
-          <span class="nt-quiet">in notes:</span>
-          <For each={props.paths}>
-            {(p) => (
-              <button class="nt-back" data-note={p} onClick={() => void openNoteFrom(p)}>
-                {titleOf(p)}
-              </button>
-            )}
-          </For>
-        </div>
-      ) : null}
-    </>
+    <Show when={props.paths.length}>
+      <div class="in-notes">
+        <span class="nt-quiet">in notes:</span>
+        <For each={props.paths}>
+          {(p) => (
+            <button class="nt-back" data-note={p} onClick={() => void openNoteFrom(p)}>
+              {titleOf(p)}
+            </button>
+          )}
+        </For>
+      </div>
+    </Show>
   );
 }

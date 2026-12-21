@@ -371,8 +371,8 @@ const wikiLinks = ViewPlugin.fromClass(
       const doc = v.state.doc.toString();
       return Decoration.set(
         linksIn(doc).flatMap((x) =>
-          x.dude
-            ? [WL.range(x.from, x.to), ADDR.range(doc.lastIndexOf('](', x.to), x.to)]
+          x.addr !== undefined
+            ? [WL.range(x.from, x.to), ADDR.range(x.addr, x.to)]
             : x.target && !x.md
               ? [WL.range(x.from, x.to)]
               : [],

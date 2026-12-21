@@ -1,7 +1,7 @@
 // Note versions sync replaces, kept by hash in <userData>/notes-history: a blob per distinct text (<sha>), and
 // log.jsonl, a line per version kept (time, notes folder, path, hash, size). A blob is in place before a line names it,
 // and prune drops a line before its blob, so a crash never leaves a line without its text. Each notes folder sees only
-// its own versions; lines from before the folder was kept (0.5.19) are the folder in use's.
+// its own versions; a line with no folder (dev builds before 1.0 only) is the folder in use's.
 import fs from 'node:fs';
 import path from 'node:path';
 import type { NoteVersion } from '../web/api.ts';
