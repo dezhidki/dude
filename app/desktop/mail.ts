@@ -7,7 +7,7 @@ import type { AppendResponseObject, CopyResponseObject, FetchMessageObject, Imap
 import { type AddressObject, type Attachment, type ParsedMail, simpleParser } from 'mailparser';
 import MailComposer from 'nodemailer/lib/mail-composer/index.js';
 import type { Action, Folder, Invite, Msg, OutMsg, Person, Thread } from '../web/api.ts';
-import { addrList, isAddr, mid, splitList } from './addresses.ts';
+import { addrList, isAddr, mid, midsOf, splitList } from './addresses.ts';
 import { pickFolder, ROLES, toCriteria } from './criteria.ts';
 import {
   addr,
@@ -405,7 +405,7 @@ async function uidsByLooks(acct: Acct, f: string, t: Thread): Promise<number[]> 
  * a ref from before mids (0.5.15) by its row's. One with none at all: by its subject, sender and date. Gmail's come
  * whole from All Mail by its thread id */
 async function moved(acct: Acct, roles: Folders, t: Thread): Promise<Msg[]> {
-  const ids = [...new Set((t.mids?.length ? t.mids : [t.messageId]).filter(Boolean) as string[])];
+  const ids = [...new Set(midsOf(t))];
   for (const f of [roles.inbox, roles.done]) {
     if (!f || f === t.folder) {
       continue;
@@ -547,8 +547,7 @@ export async function byMid(acct: Acct, id: string): Promise<Thread | null | 'un
   const e = await connect(acct),
     crit = { header: { 'message-id': bare } };
   const find = async (box: string, path = false) =>
-    (await fetchList(acct, box, crit, path)).find((t) => (t.mids?.length ? t.mids : [t.messageId]).includes(full)) ||
-    null;
+    (await fetchList(acct, box, crit, path)).find((t) => midsOf(t).includes(full)) || null;
   const first = await find(e.gmail ? 'all' : 'inbox');
   if (first || e.gmail) {
     return first;

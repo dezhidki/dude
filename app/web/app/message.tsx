@@ -64,7 +64,7 @@ export function Thread() {
   const inNotes = createMemo(() =>
     linkingTo(
       'mail',
-      S.msgs.flatMap((m) => m.messageId || []),
+      S.msgs.map((m) => m.messageId),
     ),
   );
   return (

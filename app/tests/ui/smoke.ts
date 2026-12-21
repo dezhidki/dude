@@ -6245,7 +6245,7 @@ const STEPS: Step[] = [
   // a save with the folder not there says so (not a pick); after a folder switch the next failure is said again
   [
     'notes view folder not there',
-    `let first; const real = __notes.write, rp = __notes.pick, said = () => document.querySelector('.nt-said.warn')?.textContent, n = () => [...document.querySelectorAll('#toast > div')].find((t) => t.textContent === 'save fail: folder not there. trying again.'), edit = () => { __key('Enter'); return __until(() => document.activeElement === document.querySelector('.nt-body .cm-content')); }; __notes.write = async () => { throw new Error('NO_FOLDER'); }; return edit().then(() => { __typeAt('.nt-body .cm-content', ' NF1'); __key('Escape'); return __until(() => said() === 'not saved. folder not there.' && n()).catch(() => { throw new Error('said ' + said() + ', toast ' + __toast()); }); }).then(() => { first = n(); __notes.pick = async () => null; return __cmd('Pick Notes Folder'); }).then(edit).then(() => { __typeAt('.nt-body .cm-content', ' NF2'); __key('Escape'); return __until(() => n() && n() !== first, 2000).catch(() => { throw new Error('not said after the switch'); }); }).then(() => { __notes.write = real; return __until(() => !__S.notes.dirty && __S.notes.files['people/Maya.md'].endsWith(' NF1 NF2'), 3000); }).finally(() => { __notes.write = real; __notes.pick = rp; })`,
+    `let first; const real = __notes.write, rp = __notes.pick, said = () => document.querySelector('.nt-said.warn')?.textContent, n = () => [...document.querySelectorAll('#toast > div')].find((t) => t.textContent === 'save fail: folder not here. trying again.'), edit = () => { __key('Enter'); return __until(() => document.activeElement === document.querySelector('.nt-body .cm-content')); }; __notes.write = async () => { throw new Error('NO_FOLDER'); }; return edit().then(() => { __typeAt('.nt-body .cm-content', ' NF1'); __key('Escape'); return __until(() => said() === 'not saved. folder not here.' && n()).catch(() => { throw new Error('said ' + said() + ', toast ' + __toast()); }); }).then(() => { first = n(); __notes.pick = async () => null; return __cmd('Pick Notes Folder'); }).then(edit).then(() => { __typeAt('.nt-body .cm-content', ' NF2'); __key('Escape'); return __until(() => n() && n() !== first, 2000).catch(() => { throw new Error('not said after the switch'); }); }).then(() => { __notes.write = real; return __until(() => !__S.notes.dirty && __S.notes.files['people/Maya.md'].endsWith(' NF1 NF2'), 3000); }).finally(() => { __notes.write = real; __notes.pick = rp; })`,
     undefined,
     0,
   ],
@@ -6895,7 +6895,7 @@ const STEPS: Step[] = [
   ],
   [
     'links event moved',
-    `return __back().then(() => __lk('[Lunch](dude://event/cl?day=' + __day(21) + ')')).then(__lkGo).then(() => __until(() => __toast() === 'event not there now. moved or gone.')).then(() => { const d = new Date(__S.calDay), w = new Date(); w.setDate(w.getDate() + 21); if (__S.screen !== 'calendar' || d.toDateString() !== w.toDateString() || __S.eventForm) throw new Error(__S.screen + ' ' + d + ' ' + !!__S.eventForm); })`,
+    `return __back().then(() => __lk('[Lunch](dude://event/cl?day=' + __day(21) + ')')).then(__lkGo).then(() => __until(() => __toast() === 'event not here now. moved or gone.')).then(() => { const d = new Date(__S.calDay), w = new Date(); w.setDate(w.getDate() + 21); if (__S.screen !== 'calendar' || d.toDateString() !== w.toDateString() || __S.eventForm) throw new Error(__S.screen + ' ' + d + ' ' + !!__S.eventForm); })`,
     undefined,
     0,
   ],
@@ -7068,10 +7068,11 @@ const STEPS: Step[] = [
     undefined,
     0,
   ],
-  // a person followed: their pane, over that form; J lets them go and the form is back as typed
+  // a person link over that form says so too, as the other kinds do, and drops nothing. On the mail the form shows in
+  // the pane, and D there keeps it as typed
   [
-    'links person over todo',
-    `const nm = () => document.querySelector('.contact .nm')?.textContent; return __welcome().then(() => __lk('[@Pat](dude://person/sam.rivera@gmail.com)')).then(__lkGo).then(() => __until(() => nm() === 'Pat' && !document.querySelector('.todo-pane'))).then(() => { if (__S.todoForm?.title !== 'Typed, kept') throw new Error('form ' + JSON.stringify(__S.todoForm?.title)); document.activeElement?.blur(); __key('d'); return __until(() => __toast() === 'form open, not saved. save or close it first.'); }).then(() => { if (__S.todoForm?.title !== 'Typed, kept') throw new Error('D replaced the form: ' + JSON.stringify(__S.todoForm?.title)); document.activeElement?.blur(); __key('j'); return __until(() => !__S.person && document.querySelector('.todo-pane') && __val('[data-todo="title"]') === 'Typed, kept'); }).then(() => __change(() => { __S.todoForm = null; }))`,
+    'links person unsaved',
+    `const kept = () => __S.todoForm?.id === 'demo1' && __S.todoForm.title === 'Typed, kept'; return __welcome().then(() => __lk('[@Pat](dude://person/sam.rivera@gmail.com)')).then(__lkGo).then(() => __until(() => __toast() === 'form open, not saved. save or close it first.')).then(() => { if (__S.screen !== 'notes' || __S.person || !kept()) throw new Error(__S.screen + ' ' + JSON.stringify(__S.todoForm?.title)); document.activeElement?.blur(); __key('1'); return __until(() => __S.screen === 'list' && document.querySelector('.todo-pane')); }).then(() => { document.activeElement?.blur(); __key('d'); return new Promise((ok) => setTimeout(ok, 150)); }).then(() => { if (!kept() || __val('[data-todo="title"]') !== 'Typed, kept') throw new Error('D replaced the form: ' + JSON.stringify(__S.todoForm?.title)); __change(() => { __S.todoForm = null; }); })`,
     undefined,
     0,
   ],

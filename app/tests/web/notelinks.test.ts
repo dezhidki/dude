@@ -242,3 +242,9 @@ assert.strictEqual(evKey({ id: 'i', server: true }), undefined);
 }
 
 console.log('notelinks ok');
+// a dude link carries its label and where its address starts
+{
+  const l = linksIn('see [@Pat](dude://person/p@x.fi) now')[0];
+  assert.strictEqual(l.label, '@Pat');
+  assert.strictEqual(l.addr, 9);
+}

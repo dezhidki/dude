@@ -78,7 +78,7 @@ export const NOTE_SAYS: Record<NoteFail | 'ENOSPC' | 'EACCES' | 'EPERM' | 'EROFS
   GONE: 'gone elsewhere.',
   TAKEN: 'name taken.',
   TOO_BIG: 'too big. open in another app.',
-  NO_FOLDER: 'folder not there.',
+  NO_FOLDER: 'folder not here.',
   NOT_UTF8: 'not utf-8. read only.',
   READ_ONLY: 'read only.',
   // the disk's, by code (main sends the code alone)
@@ -135,11 +135,13 @@ export function linkedFrom(path: string): string[] {
     .sort(byTitle);
 }
 
-/** the notes outside the trash that link to a mail, event, todo or person by one of ids, by title (none: no notes) */
+/** the notes outside the trash that link to a mail, event, todo or person by one of ids (an empty one skipped), by
+ * title (none: no notes) */
 // ponytail: every note scanned per open mail; a Map index by key if thousands of notes lag
-export function linkingTo(kind: DudeKind, ids: string[]): string[] {
-  const f = S.notes?.files;
-  return f && ids.length ? notesLinking(f, { kind, ids }, linksOf) : [];
+export function linkingTo(kind: DudeKind, ids: (string | undefined)[]): string[] {
+  const f = S.notes?.files,
+    some = ids.filter((i): i is string => !!i);
+  return f && some.length ? notesLinking(f, { kind, ids: some }, linksOf) : [];
 }
 
 /** a row of the list: a folder (it folds) or a note, and how deep it sits */

@@ -72,3 +72,8 @@ export function mid(s?: string | null): string | undefined {
   const v = (s || '').trim();
   return v ? `${v.startsWith('<') ? '' : '<'}${v}${v.endsWith('>') ? '' : '>'}` : undefined;
 }
+
+/** a conversation's or a kept mail's Message-IDs: its mids, else (one from before mids, 0.5.15, or a search row) its
+ * row's newest mail's */
+export const midsOf = (t: { mids?: string[]; messageId?: string }) =>
+  (t.mids?.length ? t.mids : [t.messageId]).filter(Boolean) as string[];

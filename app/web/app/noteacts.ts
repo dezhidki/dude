@@ -135,7 +135,7 @@ export function followLink(l: Link) {
   if (l.dude) {
     stopEdit(); // saved now: the screen may change
     n.pick = -1; // back on the note (4), Enter edits again: never this link once more
-    void openDude(l.dude, /^\[([^\]]*)\]/.exec(nm.text.slice(l.from, l.to))?.[1]);
+    void openDude(l.dude, l.label);
     return;
   }
   if (l.url) {

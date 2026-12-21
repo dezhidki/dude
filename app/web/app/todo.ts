@@ -3,6 +3,7 @@
 // calendar's (S.calDay), so the week's buttons and keys work on it too.
 
 import { onSettled, snapshot } from 'solid-js';
+import { midsOf } from '../../desktop/addresses.ts';
 import type { Thread } from '../api.ts';
 import {
   addLabel,
@@ -147,7 +148,6 @@ function openForm(f: TodoForm) {
     closeEvent(); // one form in the pane at a time
   }
   S.todoForm = f;
-  S.person = null; // a person pinned would hide it
   onSettled(() => {
     root.querySelector<HTMLInputElement>('[data-todo="title"]')?.focus();
   });
@@ -176,11 +176,10 @@ export function todoUnsaved(): boolean {
 }
 
 export const UNSAVED = 'form open, not saved. save or close it first.';
+/** the event form open has fields typed */
+export const eventTyped = () => Object.values(S.eventForm?.typed ?? {}).some(Boolean);
 /** a form open with typing a jump away would drop: a todo's, a new event, or one with fields typed */
-export function formUnsaved(): boolean {
-  const f = S.eventForm;
-  return todoUnsaved() || f?.kind === 'new' || Object.values(f?.typed ?? {}).some(Boolean);
-}
+export const formUnsaved = () => todoUnsaved() || S.eventForm?.kind === 'new' || eventTyped();
 
 export function openTodo(id: string) {
   const t = todos().find((x) => x.id === id);
@@ -198,7 +197,7 @@ export const newTodoHere = () => newTodo(S.boardDay === undefined ? dayKey(now()
 // D on a mail: a todo with it (the one open, else the one picked in the list); no mail, a new todo
 export function todoFromMail() {
   if (formUnsaved()) {
-    return toast(UNSAVED); // a form kept hidden behind a pinned person: this one would replace it
+    return toast(UNSAVED); // the form typed in the pane: a new one would replace it
   }
   const t = S.screen === 'thread' ? S.open : current();
   if (t) {
@@ -337,16 +336,13 @@ export const eventMails = (x: { id?: string; series?: string }): TodoMail[] =>
 export const detachMail = (x: { id?: string; series?: string }, mailId: string) =>
   LS.set('eventMails', withoutEventMail(LS.get<EventMails>('eventMails', {}), mailKey(x), mailId, !!x.series));
 
-/** a kept mail's Message-IDs: its mids, or for one kept before mids (0.5.15, or from a search row) its row's */
-const idsOf = (m: TodoMail) => (m.mids?.length ? m.mids : [m.messageId]).filter(Boolean) as string[];
-
 /** a todo's or event's mail opens only if it is that mail: the conversation at its place holds one of its mids,
  * whatever case or alias of this account it was kept from. Else its uid names another mail (another account's, or one
  * the server numbered again), which isn't shown or acted on: said so. One kept with no mids (0.5.15, or from a search
  * row, whose Message-ID is the row's newest mail's: your reply in Sent) goes by this account, and gets them, once, from
  * its mails at its place, so it is checked by them from then on, and found by them once it moves */
 async function isHere(m: TodoMail) {
-  const ids = idsOf(m),
+  const ids = midsOf(m),
     other = !sameAcct(m.acct, S.account?.email),
     got = ids.length || !other ? await B.thread(m as Conv, { peek: true }).catch(() => null) : null, // null: not read now; openThread says why, and tries again
     ok = got && ids.length && (m.mids?.length || other) ? got.some((x) => ids.includes(x.messageId as string)) : !other;
@@ -414,7 +410,7 @@ function follow(m: TodoMail) {
   if (!t || t.id !== m.id || S.msgs.some((x) => x.folder === m.folder && m.uids?.includes(x.uid as number))) {
     return;
   }
-  const ids = new Set(idsOf(m)),
+  const ids = new Set(midsOf(m)),
     there = S.msgs.filter((x) => x.uid && x.folder && ids.has(x.messageId as string)),
     folder = there.at(-1)?.folder;
   if (!folder) {
