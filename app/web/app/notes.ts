@@ -437,7 +437,7 @@ export const useHomeNotes = () =>
   switchTo(async () => {
     const f = await N.useHome();
     if (f.dir === null) {
-      toast('notes folder not there now. mounted?'); // the folder picked is kept, never dropped for ~/Notes
+      toast('notes folder not here now. mounted?'); // the folder picked is kept, never dropped for ~/Notes
     }
     return f;
   });
