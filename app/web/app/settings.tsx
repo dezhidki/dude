@@ -433,7 +433,7 @@ function SyncSection() {
         ]}
         cur={cur()}
       />
-      {S.sync && (S.sync.on || want()) ? (
+      {S.sync && cur() === 'on' ? (
         <div class="syncform">
           <input
             class="field"
