@@ -212,6 +212,317 @@ async function seenAt(cfg: DavCfg, p: string): Promise<Seen | undefined> {
 }
 
 type Side = { path: string; seen: Seen };
+type Got = { data: Buffer; mtime: number };
+/** what a pass's steps share: both sides keyed by NFC, each keeping its own name, and what the pass has found */
+type Ctx = {
+  cfg: DavCfg;
+  notes: ReturnType<typeof boundTo>;
+  state: State;
+  out: PassOut;
+  local: Map<string, Side>;
+  remote: Map<string, Side>;
+  big: Set<string>; // keys over 5 MB on either side, too deep, or refused a name: left out on both
+  read: Map<string, Buffer>; // local bytes already read, for an upload
+  fetched: Map<string, Got>; // server notes got while pairing moves
+};
+
+/** a note too big to sync is left out on both sides, so it never looks gone on one, and its record stays */
+function leaveOut(c: Ctx, k: string) {
+  c.big.add(k);
+  c.local.delete(k);
+  c.remote.delete(k);
+}
+
+/** f, a step on the versions kept: one that fails never stops the sync */
+function hist(c: Ctx, f: () => void) {
+  try {
+    f();
+  } catch (e) {
+    if ((e as Error).message === 'FOLDER_CHANGED') {
+      throw e;
+    }
+    c.out.historyFails++;
+  }
+}
+const keep = (c: Ctx, p: string, data: Buffer) => hist(c, () => c.notes.keep(p, data));
+
+/** to a temp name, checked, then MOVEd onto the note; false: left for the next pass */
+async function upload(c: Ctx, k: string, l: Side, r: Side | undefined): Promise<boolean> {
+  const data = c.read.get(k) ?? c.notes.bytesOf(l.path);
+  if (!data) {
+    return false;
+  }
+  const to = r?.path ?? l.path;
+  const dir = posix.dirname(to) === '.' ? '' : posix.dirname(to);
+  const name = `.dude-${c.state.device}${c.notes.sha(Buffer.from(k)).slice(0, 16)}.tmp`;
+  const tmp = dir ? `${dir}/${name}` : name;
+  const remoteSeen = { mtime: sec(l.seen.mtime), size: data.length };
+  await dav.putTemp(c.cfg, dir, name, data, l.seen.mtime);
+  // the temp as listed, not the PUT's reply: a renamed copy or a cut upload shows here on any server
+  const ok =
+    same(await seenAt(c.cfg, tmp), remoteSeen) &&
+    // ponytail: the gap between this look and the MOVE; closes when the server honours If-Match on MOVE
+    same(await seenAt(c.cfg, to), r?.seen);
+  if (ok) {
+    try {
+      await dav.move(c.cfg, tmp, to, !!r);
+      c.state.notes[k] = { local: l.seen, remote: remoteSeen, hash: c.notes.sha(data) };
+      keep(c, l.path, data);
+      return true;
+    } catch (e) {
+      inUse.unless(e, 'EXISTS');
+    }
+  }
+  try {
+    await dav.dropTemp(c.cfg, tmp);
+  } catch (e) {
+    inUse.unless(e, 'NOT_FOUND');
+  }
+  return false;
+}
+
+/** the server's text kept beside the local note, then both uploaded: the local text over the server's name, the copy
+ * as a new note. One left (a check failed) waits for the next pass: the -1 record makes it an upload */
+async function clash(c: Ctx, k: string, l: Side, r: Side, data: Buffer) {
+  let copy = `${l.path.slice(0, -3)} (other copy).md`;
+  let had: Buffer | undefined;
+  try {
+    had = c.notes.bytesOf(copy);
+  } catch (e) {
+    inUse.unless(e, 'TOO_BIG'); // a big file there is not this copy: create picks a free numbered name
+  }
+  // a pass cut after the copy was made finds it there: not made twice
+  if (!had?.equals(data)) {
+    const d = c.notes.create(copy, data);
+    c.out.diffs.push(d);
+    copy = d.files[0].path;
+    keep(c, copy, data);
+  }
+  c.state.notes[k] = { local: { mtime: -1, size: -1 }, remote: r.seen, hash: c.notes.sha(data) };
+  c.out.copies.push(l.path);
+  c.out.up += (await upload(c, k, l, r)) ? 1 : 0;
+  const ck = nfc(copy);
+  if (!c.local.has(ck) && !c.remote.has(ck)) {
+    const st = c.notes.stat(copy);
+    c.out.up += (await upload(c, ck, { path: copy, seen: { mtime: st.mtimeMs, size: st.size } }, undefined)) ? 1 : 0;
+  }
+}
+
+/** the server's text over the local note, only while the local one is what the pass saw */
+async function download(c: Ctx, k: string, l: Side | undefined, r: Side) {
+  const rec = c.state.notes[k];
+  const old = l && c.notes.bytesOf(l.path);
+  if (l && (!old || !rec || c.notes.sha(old) !== rec.hash)) {
+    return; // changed since the listing: the next pass decides
+  }
+  const got = c.fetched.get(k) ?? (await dav.get(c.cfg, r.path));
+  const lp = l?.path ?? r.path;
+  if (old) {
+    keep(c, lp, old); // before it is written over
+  }
+  let d: NotesDiff | null;
+  try {
+    d = c.notes.put(lp, got.data, l ? (rec as Synced).hash : null, got.mtime);
+  } catch (e) {
+    inUse.unless(e, 'READ_ONLY');
+    if (!l) {
+      return; // a read-only note made since the listing: the next pass compares
+    }
+    await clash(c, k, l, r, got.data);
+    return;
+  }
+  if (!d) {
+    // a disk that ignores case has the twin's file under this name: never written, said every pass
+    if (!l && [...c.remote.keys()].some((o) => o !== k && o.toLowerCase() === k.toLowerCase())) {
+      c.out.skipped.push({ path: r.path, why: 'TWIN' });
+    }
+    return;
+  }
+  keep(c, lp, got.data);
+  c.out.diffs.push(d);
+  const st = c.notes.stat(lp);
+  c.state.notes[k] = { local: { mtime: st.mtimeMs, size: st.size }, remote: r.seen, hash: c.notes.sha(got.data) };
+  c.out.down++;
+}
+
+/** both sides there and changed: same bytes are recorded, else a clash */
+async function compare(c: Ctx, k: string, l: Side, r: Side) {
+  const mine = c.read.get(k) ?? c.notes.bytesOf(l.path);
+  if (!mine) {
+    return;
+  }
+  const got = await dav.get(c.cfg, r.path);
+  if (c.notes.sha(mine) === c.notes.sha(got.data)) {
+    c.state.notes[k] = { local: l.seen, remote: r.seen, hash: c.notes.sha(mine) };
+    return;
+  }
+  await clash(c, k, l, r, got.data);
+}
+
+/** a move on one side, made by sync on the other: the record and that side's listing follow it, and so do the
+ * note's versions, kept under the old name (was) and the new (to: the local name, the same on both sides) */
+function recordMove(c: Ctx, m: Move, was: string, to: string, seen: { local: Seen; remote: Seen }) {
+  const k = nfc(to);
+  const [made, there] = m.side === 'local' ? [c.remote, seen.remote] : [c.local, seen.local];
+  c.state.notes[k] = { ...seen, hash: c.state.notes[m.from].hash };
+  delete c.state.notes[m.from];
+  made.delete(m.from);
+  made.set(k, { path: to, seen: there });
+  hist(c, () => c.notes.moved(was, to));
+}
+
+/** each side's moves since the last pass, followed on the other, so they never look like a delete plus a new note */
+async function followMoves(c: Ctx) {
+  const { cfg, notes, state, out, local, remote } = c;
+  /** recorded notes missing from m whose copy in other is still the recorded one (was: its Seen in the record) */
+  const gone = (m: Map<string, Side>, other: Map<string, Side>, was: (rec: Synced) => Seen) =>
+    Object.entries(state.notes).filter(([k, rec]) => !c.big.has(k) && !m.has(k) && same(was(rec), other.get(k)?.seen));
+  const fresh = (m: Map<string, Side>, other: Map<string, Side>) =>
+    [...m].filter(([k]) => !state.notes[k] && !other.has(k));
+
+  // moved locally: a MOVE on the server (its mtime kept), so the server sees a rename. EXISTS: a delete plus a new note
+  const goneHere = gone(local, remote, (rec) => rec.remote);
+  const newHere: Hashed[] = [];
+  if (goneHere.length) {
+    for (const [k, l] of fresh(local, remote)) {
+      let b: Buffer | undefined;
+      try {
+        b = notes.bytesOf(l.path);
+      } catch (e) {
+        inUse.unless(e, 'TOO_BIG'); // the act loop says so
+      }
+      if (b) {
+        c.read.set(k, b);
+        newHere.push({ path: k, hash: notes.sha(b) });
+      }
+    }
+  }
+  for (const m of pairMoves(
+    'local',
+    goneHere.map(([k, rec]) => ({ path: k, hash: rec.hash })),
+    newHere,
+  )) {
+    const r = remote.get(m.from) as Side;
+    const l = local.get(m.to) as Side;
+    try {
+      await dav.move(cfg, r.path, l.path, false);
+    } catch (e) {
+      if (REFUSED.includes(inUse.unless(e, 'EXISTS', ...REFUSED))) {
+        // the new name refused: both names left as they are, the record too, tried again next pass
+        out.skipped.push({ path: l.path, why: 'FAILED' });
+        leaveOut(c, m.from);
+        leaveOut(c, m.to);
+      }
+      continue;
+    }
+    recordMove(c, m, r.path, l.path, { local: l.seen, remote: r.seen }); // the old local name is gone: the server's
+  }
+
+  // moved on the server: notes.move here. A fetched note not paired is downloaded as new from these bytes
+  const goneThere = gone(remote, local, (rec) => rec.local);
+  const sizes = new Set(goneThere.map(([, rec]) => rec.remote.size));
+  const newThere: Hashed[] = [];
+  for (const [k, r] of fresh(remote, local)) {
+    if (sizes.has(r.seen.size)) {
+      let got: Got;
+      try {
+        got = await dav.get(cfg, r.path);
+      } catch (e) {
+        inUse.unless(e, 'TOO_BIG'); // the act loop says so
+        continue;
+      }
+      c.fetched.set(k, got);
+      newThere.push({ path: k, hash: notes.sha(got.data) });
+    }
+  }
+  for (const m of pairMoves(
+    'remote',
+    goneThere.map(([k, rec]) => ({ path: k, hash: rec.hash })),
+    newThere,
+  )) {
+    const l = local.get(m.from) as Side;
+    const r = remote.get(m.to) as Side;
+    try {
+      out.diffs.push(notes.move(l.path, r.path));
+    } catch (e) {
+      if (localFail(e)) {
+        // the new name not writable here: both names left as they are, the record too, tried again next pass
+        out.skipped.push({ path: l.path, why: 'FAILED' });
+        leaveOut(c, m.from);
+        leaveOut(c, m.to);
+      } else {
+        inUse.unless(e, 'GONE', 'TAKEN');
+      }
+      continue; // GONE, TAKEN: changed here since the listing, the next pass decides
+    }
+    c.fetched.delete(m.to);
+    // a link or rename keeps the file's time: one edited since the listing shows as changed next pass
+    recordMove(c, m, l.path, r.path, { local: l.seen, remote: r.seen });
+  }
+}
+
+/** folders: one on a side only is made on the other, once; one known (state.dirs) and gone from a side is not made
+ * again. Sync never deletes a folder */
+async function syncDirs(c: Ctx, localDirs: string[], remoteDirs: string[]) {
+  const { cfg, notes, state, out } = c;
+  const dirsHere = new Map(localDirs.filter((d) => !d.startsWith('.trash/') && !tooDeep(d)).map((d) => [nfc(d), d]));
+  const dirsThere = new Map(remoteDirs.map((d) => [nfc(d), d]));
+  const known = new Set(state.dirs);
+  const refused: string[] = []; // folders the server refused to make: what is in them is left out this pass
+  for (const d of [...new Set([...dirsHere.keys(), ...dirsThere.keys()])].sort()) {
+    const here = dirsHere.get(d);
+    const there = dirsThere.get(d);
+    if (refused.some((f) => d.startsWith(`${f}/`))) {
+      continue;
+    }
+    if (here && there) {
+      known.add(d);
+    } else if (!known.has(d) && here) {
+      try {
+        await dav.mkcol(cfg, here);
+      } catch (e) {
+        if (REFUSED.includes(inUse.unless(e, 'EXISTS', ...REFUSED))) {
+          out.skipped.push({ path: here, why: 'FAILED' }); // not known: tried again next pass
+          refused.push(d);
+          for (const k of [...c.local.keys(), ...c.remote.keys()].filter((x) => x.startsWith(`${d}/`))) {
+            leaveOut(c, k);
+          }
+          continue;
+        }
+      }
+      known.add(d); // a file of that name there: not tried again
+    } else if (!known.has(d) && there) {
+      try {
+        out.diffs.push(notes.mkdir(there));
+        known.add(d);
+      } catch (e) {
+        if (!localFail(e)) {
+          throw e;
+        }
+      } // a name refused here, a file of that name, no right: left out, its notes skipped as each fails
+    }
+  }
+  state.dirs = [...known].filter((d) => dirsHere.has(d) || dirsThere.has(d)).sort();
+}
+
+/** into the server's .trash/ (flat, emptied by hand), under a free name there: `a.md`, `a 2.md`, `a 3.md`, then
+ * `a <random>.md`, so a trash full of one name never sticks the sync. Only while the server's note is the one the
+ * pass saw: an edit since wins, and the next pass downloads it. false: left */
+async function trashRemote(cfg: DavCfg, r: Side): Promise<boolean> {
+  if (!same(await seenAt(cfg, r.path), r.seen)) {
+    return false;
+  }
+  const stem = posix.basename(r.path).slice(0, -3);
+  for (const n of ['', ' 2', ' 3', ` ${randomBytes(4).toString('hex')}`]) {
+    try {
+      await dav.move(cfg, r.path, `.trash/${stem}${n}.md`, false);
+      return true;
+    } catch (e) {
+      inUse.unless(e, 'EXISTS');
+    }
+  }
+  return false; // a random name taken: the next pass draws another
+}
 
 const TRASH_MAX = 10;
 
@@ -229,6 +540,7 @@ export async function pass(cfg: DavCfg, upTo = 0, flush?: (d: NotesDiff[]) => vo
   }
 }
 
+/** list both sides, follow moves, plan with the trash guard, make folders, then act on each note */
 async function passInto(
   out: PassOut,
   cfg: DavCfg,
@@ -247,11 +559,19 @@ async function passInto(
     throw new Error('NO_NOTES');
   }
   const remoteList = await remoteNotes(cfg);
+  const c: Ctx = {
+    cfg,
+    notes,
+    state,
+    out,
+    local: new Map(),
+    remote: new Map(),
+    big: new Set(),
+    read: new Map(),
+    fetched: new Map(),
+  };
+  const { local, remote, big } = c;
 
-  // both sides keyed by NFC, each keeping its own name
-  const local = new Map<string, Side>();
-  const remote = new Map<string, Side>();
-  const big = new Set<string>(); // keys over 5 MB on either side, too deep, or refused a name: left out on both
   const add = (m: Map<string, Side>, p: string, seen: Seen) => {
     const k = nfc(p);
     if (m.has(k)) {
@@ -277,31 +597,11 @@ async function passInto(
       out.skipped.push({ path: e.path, why: 'BAD_PATH' }); // never written elsewhere, never recorded
     }
   }
-  /** a note too big to sync is left out on both sides, so it never looks gone on one, and its record stays */
-  const leaveOut = (k: string) => {
-    big.add(k);
-    local.delete(k);
-    remote.delete(k);
-  };
   for (const k of big) {
-    leaveOut(k);
+    leaveOut(c, k);
   }
 
-  const hist = (f: () => void) => {
-    try {
-      f();
-    } catch (e) {
-      if ((e as Error).message === 'FOLDER_CHANGED') {
-        throw e;
-      }
-      out.historyFails++; // a version not kept never stops the sync
-    }
-  };
-  const keep = (p: string, data: Buffer) => hist(() => notes.keep(p, data));
-
-  const fetched = new Map<string, { data: Buffer; mtime: number }>(); // server notes got while pairing moves
   // a local note touched but not changed (same bytes) is only re-recorded; its bytes are kept for an upload
-  const read = new Map<string, Buffer>();
   for (const [k, l] of local) {
     const rec = state.notes[k];
     if (rec && !same(rec.local, l.seen)) {
@@ -311,228 +611,18 @@ async function passInto(
       } catch (e) {
         inUse.unless(e, 'TOO_BIG'); // grown past 5 MB since the listing
         out.skipped.push({ path: l.path, why: 'TOO_BIG' });
-        leaveOut(k);
+        leaveOut(c, k);
         continue;
       }
       if (b && notes.sha(b) === rec.hash) {
         rec.local = l.seen;
       } else if (b) {
-        read.set(k, b);
+        c.read.set(k, b);
       }
     }
   }
 
-  const tempOf = (k: string) => `.dude-${state.device}${notes.sha(Buffer.from(k)).slice(0, 16)}.tmp`;
-
-  /** to a temp name, checked, then MOVEd onto the note; false: left for the next pass */
-  const upload = async (k: string, l: Side, r: Side | undefined): Promise<boolean> => {
-    const data = read.get(k) ?? notes.bytesOf(l.path);
-    if (!data) {
-      return false;
-    }
-    const to = r?.path ?? l.path;
-    const dir = posix.dirname(to) === '.' ? '' : posix.dirname(to);
-    const name = tempOf(k);
-    const tmp = dir ? `${dir}/${name}` : name;
-    const remoteSeen = { mtime: sec(l.seen.mtime), size: data.length };
-    await dav.putTemp(cfg, dir, name, data, l.seen.mtime);
-    // the temp as listed, not the PUT's reply: a renamed copy or a cut upload shows here on any server
-    const ok =
-      same(await seenAt(cfg, tmp), remoteSeen) &&
-      // ponytail: the gap between this look and the MOVE; closes when the server honours If-Match on MOVE
-      same(await seenAt(cfg, to), r?.seen);
-    if (ok) {
-      try {
-        await dav.move(cfg, tmp, to, !!r);
-        state.notes[k] = { local: l.seen, remote: remoteSeen, hash: notes.sha(data) };
-        keep(l.path, data);
-        return true;
-      } catch (e) {
-        inUse.unless(e, 'EXISTS');
-      }
-    }
-    try {
-      await dav.dropTemp(cfg, tmp);
-    } catch (e) {
-      inUse.unless(e, 'NOT_FOUND');
-    }
-    return false;
-  };
-
-  /** the server's text kept beside the local note, then both uploaded: the local text over the server's name, the copy
-   * as a new note. One left (a check failed) waits for the next pass: the -1 record makes it an upload */
-  const clash = async (k: string, l: Side, r: Side, data: Buffer) => {
-    let copy = `${l.path.slice(0, -3)} (other copy).md`;
-    let had: Buffer | undefined;
-    try {
-      had = notes.bytesOf(copy);
-    } catch (e) {
-      inUse.unless(e, 'TOO_BIG'); // a big file there is not this copy: create picks a free numbered name
-    }
-    // a pass cut after the copy was made finds it there: not made twice
-    if (!had?.equals(data)) {
-      const d = notes.create(copy, data);
-      out.diffs.push(d);
-      copy = d.files[0].path;
-      keep(copy, data);
-    }
-    state.notes[k] = { local: { mtime: -1, size: -1 }, remote: r.seen, hash: notes.sha(data) };
-    out.copies.push(l.path);
-    out.up += (await upload(k, l, r)) ? 1 : 0;
-    const ck = nfc(copy);
-    if (!local.has(ck) && !remote.has(ck)) {
-      const st = notes.stat(copy);
-      out.up += (await upload(ck, { path: copy, seen: { mtime: st.mtimeMs, size: st.size } }, undefined)) ? 1 : 0;
-    }
-  };
-
-  /** the server's text over the local note, only while the local one is what the pass saw */
-  const download = async (k: string, l: Side | undefined, r: Side) => {
-    const rec = state.notes[k];
-    const old = l && notes.bytesOf(l.path);
-    if (l && (!old || !rec || notes.sha(old) !== rec.hash)) {
-      return; // changed since the listing: the next pass decides
-    }
-    const got = fetched.get(k) ?? (await dav.get(cfg, r.path));
-    const lp = l?.path ?? r.path;
-    if (old) {
-      keep(lp, old); // before it is written over
-    }
-    let d: NotesDiff | null;
-    try {
-      d = notes.put(lp, got.data, l ? (rec as Synced).hash : null, got.mtime);
-    } catch (e) {
-      inUse.unless(e, 'READ_ONLY');
-      if (!l) {
-        return; // a read-only note made since the listing: the next pass compares
-      }
-      await clash(k, l, r, got.data);
-      return;
-    }
-    if (!d) {
-      // a disk that ignores case has the twin's file under this name: never written, said every pass
-      if (!l && [...remote.keys()].some((o) => o !== k && o.toLowerCase() === k.toLowerCase())) {
-        out.skipped.push({ path: r.path, why: 'TWIN' });
-      }
-      return;
-    }
-    keep(lp, got.data);
-    out.diffs.push(d);
-    const st = notes.stat(lp);
-    state.notes[k] = { local: { mtime: st.mtimeMs, size: st.size }, remote: r.seen, hash: notes.sha(got.data) };
-    out.down++;
-  };
-
-  /** both sides there and changed: same bytes are recorded, else a clash */
-  const compare = async (k: string, l: Side, r: Side) => {
-    const mine = read.get(k) ?? notes.bytesOf(l.path);
-    if (!mine) {
-      return;
-    }
-    const got = await dav.get(cfg, r.path);
-    if (notes.sha(mine) === notes.sha(got.data)) {
-      state.notes[k] = { local: l.seen, remote: r.seen, hash: notes.sha(mine) };
-      return;
-    }
-    await clash(k, l, r, got.data);
-  };
-
-  /** a move on one side, made by sync on the other: the record and that side's listing follow it, and so do the
-   * note's versions, kept under the old name (was) and the new (to: the local name, the same on both sides) */
-  const recordMove = (m: Move, was: string, to: string, seen: { local: Seen; remote: Seen }) => {
-    const k = nfc(to);
-    const [made, there] = m.side === 'local' ? [remote, seen.remote] : [local, seen.local];
-    state.notes[k] = { ...seen, hash: state.notes[m.from].hash };
-    delete state.notes[m.from];
-    made.delete(m.from);
-    made.set(k, { path: to, seen: there });
-    hist(() => notes.moved(was, to));
-  };
-  /** recorded notes missing from m whose copy in other is still the recorded one (was: its Seen in the record) */
-  const gone = (m: Map<string, Side>, other: Map<string, Side>, was: (rec: Synced) => Seen) =>
-    Object.entries(state.notes).filter(([k, rec]) => !big.has(k) && !m.has(k) && same(was(rec), other.get(k)?.seen));
-  const fresh = (m: Map<string, Side>, other: Map<string, Side>) =>
-    [...m].filter(([k]) => !state.notes[k] && !other.has(k));
-
-  // moved locally: a MOVE on the server (its mtime kept), so the server sees a rename. EXISTS: a delete plus a new note
-  const goneHere = gone(local, remote, (rec) => rec.remote);
-  const newHere: Hashed[] = [];
-  if (goneHere.length) {
-    for (const [k, l] of fresh(local, remote)) {
-      let b: Buffer | undefined;
-      try {
-        b = notes.bytesOf(l.path);
-      } catch (e) {
-        inUse.unless(e, 'TOO_BIG'); // the act loop says so
-      }
-      if (b) {
-        read.set(k, b);
-        newHere.push({ path: k, hash: notes.sha(b) });
-      }
-    }
-  }
-  for (const m of pairMoves(
-    'local',
-    goneHere.map(([k, rec]) => ({ path: k, hash: rec.hash })),
-    newHere,
-  )) {
-    const r = remote.get(m.from) as Side;
-    const l = local.get(m.to) as Side;
-    try {
-      await dav.move(cfg, r.path, l.path, false);
-    } catch (e) {
-      if (REFUSED.includes(inUse.unless(e, 'EXISTS', ...REFUSED))) {
-        // the new name refused: both names left as they are, the record too, tried again next pass
-        out.skipped.push({ path: l.path, why: 'FAILED' });
-        leaveOut(m.from);
-        leaveOut(m.to);
-      }
-      continue;
-    }
-    recordMove(m, r.path, l.path, { local: l.seen, remote: r.seen }); // the old local name is gone: the server's
-  }
-
-  // moved on the server: notes.move here. A fetched note not paired is downloaded as new from these bytes
-  const goneThere = gone(remote, local, (rec) => rec.local);
-  const sizes = new Set(goneThere.map(([, rec]) => rec.remote.size));
-  const newThere: Hashed[] = [];
-  for (const [k, r] of fresh(remote, local)) {
-    if (sizes.has(r.seen.size)) {
-      let got: { data: Buffer; mtime: number };
-      try {
-        got = await dav.get(cfg, r.path);
-      } catch (e) {
-        inUse.unless(e, 'TOO_BIG'); // the act loop says so
-        continue;
-      }
-      fetched.set(k, got);
-      newThere.push({ path: k, hash: notes.sha(got.data) });
-    }
-  }
-  for (const m of pairMoves(
-    'remote',
-    goneThere.map(([k, rec]) => ({ path: k, hash: rec.hash })),
-    newThere,
-  )) {
-    const l = local.get(m.from) as Side;
-    const r = remote.get(m.to) as Side;
-    try {
-      out.diffs.push(notes.move(l.path, r.path));
-    } catch (e) {
-      if (localFail(e)) {
-        // the new name not writable here: both names left as they are, the record too, tried again next pass
-        out.skipped.push({ path: l.path, why: 'FAILED' });
-        leaveOut(m.from);
-        leaveOut(m.to);
-      } else {
-        inUse.unless(e, 'GONE', 'TAKEN');
-      }
-      continue; // GONE, TAKEN: changed here since the listing, the next pass decides
-    }
-    fetched.delete(m.to);
-    // a link or rename keeps the file's time: one edited since the listing shows as changed next pass
-    recordMove(m, l.path, r.path, { local: l.seen, remote: r.seen });
-  }
+  await followMoves(c);
 
   // refused last time goes last, the longest ago first
   const bad = new Set(state.failed);
@@ -553,65 +643,7 @@ async function passInto(
     throw Object.assign(new Error('WOULD_TRASH'), { count: L + R });
   }
 
-  // folders: one on a side only is made on the other, once; one known (state.dirs) and gone from a side is not made
-  // again. Sync never deletes a folder
-  const dirsHere = new Map(listed.dirs.filter((d) => !d.startsWith('.trash/') && !tooDeep(d)).map((d) => [nfc(d), d]));
-  const dirsThere = new Map(remoteList.dirs.map((d) => [nfc(d), d]));
-  const known = new Set(state.dirs);
-  const refused: string[] = []; // folders the server refused to make: what is in them is left out this pass
-  for (const d of [...new Set([...dirsHere.keys(), ...dirsThere.keys()])].sort()) {
-    const here = dirsHere.get(d);
-    const there = dirsThere.get(d);
-    if (refused.some((f) => d.startsWith(`${f}/`))) {
-      continue;
-    }
-    if (here && there) {
-      known.add(d);
-    } else if (!known.has(d) && here) {
-      try {
-        await dav.mkcol(cfg, here);
-      } catch (e) {
-        if (REFUSED.includes(inUse.unless(e, 'EXISTS', ...REFUSED))) {
-          out.skipped.push({ path: here, why: 'FAILED' }); // not known: tried again next pass
-          refused.push(d);
-          for (const k of [...local.keys(), ...remote.keys()].filter((x) => x.startsWith(`${d}/`))) {
-            leaveOut(k);
-          }
-          continue;
-        }
-      }
-      known.add(d); // a file of that name there: not tried again
-    } else if (!known.has(d) && there) {
-      try {
-        out.diffs.push(notes.mkdir(there));
-        known.add(d);
-      } catch (e) {
-        if (!localFail(e)) {
-          throw e;
-        }
-      } // a name refused here, a file of that name, no right: left out, its notes skipped as each fails
-    }
-  }
-  state.dirs = [...known].filter((d) => dirsHere.has(d) || dirsThere.has(d)).sort();
-
-  /** into the server's .trash/ (flat, emptied by hand), under a free name there: `a.md`, `a 2.md`, `a 3.md`, then
-   * `a <random>.md`, so a trash full of one name never sticks the sync. Only while the server's note is the one the
-   * pass saw: an edit since wins, and the next pass downloads it. false: left */
-  const trashRemote = async (r: Side): Promise<boolean> => {
-    if (!same(await seenAt(cfg, r.path), r.seen)) {
-      return false;
-    }
-    const stem = posix.basename(r.path).slice(0, -3);
-    for (const n of ['', ' 2', ' 3', ` ${randomBytes(4).toString('hex')}`]) {
-      try {
-        await dav.move(cfg, r.path, `.trash/${stem}${n}.md`, false);
-        return true;
-      } catch (e) {
-        inUse.unless(e, 'EXISTS');
-      }
-    }
-    return false; // a random name taken: the next pass draws another
-  };
+  await syncDirs(c, listed.dirs, remoteList.dirs);
 
   let acts = 0;
   let failsInRow = 0;
@@ -620,7 +652,7 @@ async function passInto(
     const r = remote.get(k);
     try {
       if (act === 'trashRemote' && r) {
-        if (await trashRemote(r)) {
+        if (await trashRemote(cfg, r)) {
           delete state.notes[k];
         }
       } else if (act === 'trashLocal' && l) {
@@ -632,18 +664,18 @@ async function passInto(
           const d = notes.trash(l.path);
           out.diffs.push(d);
           delete state.notes[k];
-          hist(() => notes.moved(l.path, d.files[0].path)); // its versions go with it, as with dude's own trash
+          hist(c, () => notes.moved(l.path, d.files[0].path)); // its versions go with it, as with dude's own trash
         } catch (e) {
           inUse.unless(e, 'GONE');
         } // gone since the look: the next pass forgets it
       } else if (act === 'forget') {
         delete state.notes[k];
       } else if (act === 'upload' && l) {
-        out.up += (await upload(k, l, r)) ? 1 : 0;
+        out.up += (await upload(c, k, l, r)) ? 1 : 0;
       } else if (act === 'download' && r) {
-        await download(k, l, r);
+        await download(c, k, l, r);
       } else if (act === 'compare' && l && r) {
-        await compare(k, l, r);
+        await compare(c, k, l, r);
       } else {
         bad.delete(k); // nothing to act on any more: it need not wait for a retry
         continue;
