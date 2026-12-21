@@ -542,7 +542,8 @@ export interface NotesFolder {
   dirs: string[];
 }
 
-/** why notes sync stopped or waits. NOTES_PARTIAL: a folder in the notes folder not readable (SyncStatus.unread) */
+/** why notes sync stopped or waits. NOTES_PARTIAL: a folder in the notes folder not readable (SyncStatus.unread).
+ * NEW_FOLDER: the notes folder switched, so sync went off */
 export type SyncSay =
   | 'WRONG_PASSWORD'
   | 'NEED_PASSWORD'
@@ -556,7 +557,8 @@ export type SyncSay =
   | 'OFFLINE'
   | 'NO_NOTES'
   | 'NOTES_PARTIAL'
-  | 'WOULD_TRASH';
+  | 'WOULD_TRASH'
+  | 'NEW_FOLDER';
 
 /** notes sync with the server (desktop/notesync.ts). stopped: nothing runs until a connect; paused: a pass would trash
  * many notes, only Sync Notes goes on */

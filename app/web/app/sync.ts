@@ -22,6 +22,7 @@ export const SYNC_SAYS: Record<Exclude<SyncSay, 'WOULD_TRASH'>, string> = {
   OFFLINE: 'offline. try again soon.',
   NO_NOTES: 'pick notes folder first.',
   NOTES_PARTIAL: 'notes folder not readable. sync waits.',
+  NEW_FOLDER: 'new notes folder. sync off. turn on again to sync it.',
 };
 
 /** stopped or paused: the line shows red, and is toasted when it comes */

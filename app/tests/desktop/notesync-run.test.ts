@@ -271,6 +271,34 @@ for (const [rights, said] of [
   assert.strictEqual(JSON.parse(fs.readFileSync(w.serverFile, 'utf8')).on, true);
 }
 
+// the notes folder switched while sync is on: sync goes off and says so, never merging the new folder unasked; on
+// again, the new folder's first sync runs. The same folder picked again changes nothing
+{
+  const w = await world();
+  w.mine('a.md', 'a');
+  await w.connect();
+  sync.folderSwitched(); // the same folder
+  await settle();
+  assert.deepStrictEqual([sync.status().state, sync.status().on], ['idle', true]);
+  const other = path.join(tmp, `other${n++}`);
+  fs.mkdirSync(other);
+  fs.writeFileSync(path.join(other, 'b.md'), 'b');
+  notes.useDir(other);
+  w.sent.length = 0;
+  sync.folderSwitched();
+  const at = w.fake.log.length;
+  tick(600e3);
+  await settle();
+  assert.deepStrictEqual([sync.status().state, sync.status().said, sync.status().on], ['stopped', 'NEW_FOLDER', false]);
+  assert.strictEqual(w.sent.filter((e) => e.status.said === 'NEW_FOLDER').length, 1);
+  assert.strictEqual(w.fake.log.length, at);
+  assert.strictEqual(JSON.parse(fs.readFileSync(w.serverFile, 'utf8')).on, false);
+  assert.ok(!w.fake.files.has('b.md') && !fs.existsSync(path.join(other, 'a.md')));
+  await w.connect('');
+  assert.strictEqual(sync.status().state, 'idle');
+  assert.ok(w.fake.files.has('b.md') && fs.existsSync(path.join(other, 'a.md')));
+}
+
 // a refused password is never sent again: stopped, said once
 {
   const w = await world();

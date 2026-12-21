@@ -612,7 +612,7 @@ const watched = <T>(f: T) => {
   return f;
 };
 const switched = <T>(f: T) => {
-  notesync.wake();
+  notesync.folderSwitched();
   return watched(f);
 };
 const edited =

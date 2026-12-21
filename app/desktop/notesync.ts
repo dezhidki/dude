@@ -1163,6 +1163,18 @@ export function wake() {
   void kick();
 }
 
+/** the notes folder switched: sync on for another folder goes off and says so, so the new folder is never merged with
+ * the server unasked (the spec's first sync runs once turned on again). The same folder: a pass soon, as a wake */
+export function folderSwitched() {
+  const was = saved().folder;
+  if (!server()?.on || !was || was === inUse.folderNow()) {
+    wake();
+    return;
+  }
+  off(false);
+  set({ state: 'stopped', said: 'NEW_FOLDER' });
+}
+
 /** sync off: forget false keeps the server (on: false); true removes it and drops the password. No note is touched */
 export function off(forget: boolean): SyncStatus {
   halt();
