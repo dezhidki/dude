@@ -633,6 +633,7 @@ function keepHistory(from: string, to: string) {
 notesync.setup({
   send: (e) => win?.webContents.send('dude:sync', e),
   changed: notesChanged,
+  // false: not written (a locked passphrase vault, a keyring not answering): the vault may still hold the old one
   savePass: (pass) => {
     const was = davPass;
     davPass = pass;
@@ -642,6 +643,7 @@ notesync.setup({
       davPass = was; // not saved: the password kept stays the old one
       throw e;
     }
+    return vault.keepsKey;
   },
   kept: () => (vault.keepsKey ? vault.status().store : null),
   log: logLine,

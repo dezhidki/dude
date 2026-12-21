@@ -52,7 +52,7 @@ async function world(o: { rights?: string } = {}) {
   const hooks = {
     send: (e: SyncEvent) => sent.push(e),
     changed: (d: NotesDiff) => diffs.push(d),
-    savePass: (p: string) => saved.push(p),
+    savePass: (p: string) => saved.push(p) > 0,
     kept: () => null,
     log: (l: string) => logs.push(l),
   };
@@ -210,6 +210,65 @@ for (const [rights, said] of [
   const at = w.fake.log.length;
   assert.strictEqual((await w.connect('')).said, 'NEED_PASSWORD');
   assert.strictEqual(w.fake.log.length, at);
+}
+
+// the vault cannot save the password (a locked passphrase vault, a keyring not answering): sync runs on the typed one
+// this session, but the vault's old password never goes to the new server, after a restart either
+{
+  const w = await world();
+  await w.connect(); // A, its password 'pw' saved
+  const b = await fakeDav({ pass: 'new' });
+  fakes.push(b);
+  w.hooks.savePass = () => false;
+  await w.connect('new', b.url);
+  assert.strictEqual(sync.status().state, 'idle');
+  assert.deepStrictEqual(JSON.parse(fs.readFileSync(w.serverFile, 'utf8')), {
+    url: b.url,
+    user: 'me',
+    on: true,
+    unsaved: true,
+  });
+  // a restart: a fresh module, the vault unlocked with A's password still in it
+  const fresh = '../../desktop/notesync.ts?restart';
+  const again: typeof sync = await import(fresh);
+  again.setDataDir(w.data);
+  again.setup(w.hooks);
+  again.configure('pw');
+  assert.deepStrictEqual(
+    [again.status().state, again.status().said, again.status().pass],
+    ['stopped', 'NEED_PASSWORD', false],
+  );
+  again.wake();
+  tick(600e3);
+  assert.strictEqual((await again.connect(b.url, 'me', '')).said, 'NEED_PASSWORD'); // the window's Sync Notes
+  await settle(again);
+  const creds = b.log.map((l) => Buffer.from(String(l.headers.authorization).split(' ')[1], 'base64').toString());
+  assert.deepStrictEqual([...new Set(creds)], ['me:new']);
+  again.setDataDir(path.join(w.data, 'none')); // its timers stop, the file stays
+  again.off(false);
+  // the same session's unlock: the vault saves the typed password now, and the server is kept as saved
+  const saved: string[] = [];
+  w.hooks.savePass = (p: string) => saved.push(p) > 0;
+  sync.configure('new');
+  assert.deepStrictEqual(saved, ['new']);
+  assert.ok(!JSON.parse(fs.readFileSync(w.serverFile, 'utf8')).unsaved);
+  assert.strictEqual(sync.status().state, 'idle');
+}
+
+// a connect to a new server that fails leaves the old one off: the next start syncs neither
+{
+  const w = await world();
+  await w.connect();
+  const b = await fakeDav({ rights: 'rwm' });
+  fakes.push(b);
+  assert.strictEqual((await w.connect('pw', b.url)).said, 'NEED_DELETE');
+  assert.deepStrictEqual(JSON.parse(fs.readFileSync(w.serverFile, 'utf8')), { url: w.fake.url, user: 'me', on: false });
+  assert.strictEqual(sync.status().on, false);
+  // the same server failing a check again stays on: the next start tries it
+  await w.connect();
+  w.fake.rights = 'rwm';
+  assert.strictEqual((await w.connect('')).said, 'NEED_DELETE');
+  assert.strictEqual(JSON.parse(fs.readFileSync(w.serverFile, 'utf8')).on, true);
 }
 
 // a refused password is never sent again: stopped, said once

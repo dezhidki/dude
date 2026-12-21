@@ -720,12 +720,14 @@ async function passInto(
 
 /** notes-server.json in dude's data folder. The password is never in it: it lives in the sign-in vault. refused: the
  * password kept is not to go there: the server refused it, or it was not yet saved for this server. It is never sent
- * again, across restarts, until a connect with one typed */
-export type Server = { url: string; user: string; on: boolean; refused?: true };
+ * again, across restarts, until a connect with one typed. unsaved: the vault could not keep this server's password (a
+ * locked passphrase, a keyring not answering), so the one it holds may be another server's: never sent there, need
+ * password, until the vault keeps the typed one */
+export type Server = { url: string; user: string; on: boolean; refused?: true; unsaved?: true };
 type Hooks = {
   send: (e: SyncEvent) => void;
   changed: (d: NotesDiff) => void;
-  savePass: (pass: string) => void; // '': drop it from the vault
+  savePass: (pass: string) => boolean; // '': drop it from the vault. false: the vault could not keep it now
   kept: () => Store | null;
   log: (line: string) => void;
 };
@@ -751,7 +753,7 @@ const blank = (): SyncStatus => ({
   trash: 0,
   unread: null,
 });
-let hooks: Hooks = { send() {}, changed() {}, savePass() {}, kept: () => null, log() {} };
+let hooks: Hooks = { send() {}, changed() {}, savePass: () => false, kept: () => null, log() {} };
 let st = blank();
 let passNow = '';
 let askWho = false; // the next pass first asks who the login is: once per server and password put live
@@ -772,7 +774,13 @@ function server(): Server | null {
   try {
     const s = JSON.parse(fs.readFileSync(serverFile(), 'utf8'));
     return typeof s.url === 'string' && typeof s.user === 'string' && typeof s.on === 'boolean'
-      ? { url: s.url, user: s.user, on: s.on, ...(s.refused === true && { refused: true }) }
+      ? {
+          url: s.url,
+          user: s.user,
+          on: s.on,
+          ...(s.refused === true && { refused: true }),
+          ...(s.unsaved === true && { unsaved: true }),
+        }
       : null;
   } catch {
     return null;
@@ -979,11 +987,31 @@ async function one(c: DavCfg, upTo: number) {
   });
 }
 
-/** at start and after an unlock, with the vault's password ('' none): notes-server.json read, the first pass in 3 s */
+/** the vault keeps pw now; false: it could not (locked, a keyring not answering), or it threw */
+function keepPass(pw: string): boolean {
+  try {
+    return hooks.savePass(pw) === true;
+  } catch {
+    return false;
+  }
+}
+
+/** at start and after an unlock, with the vault's password ('' none): notes-server.json read, the first pass in 3 s.
+ * A server whose password the vault could not keep runs only on the one typed this session, once the vault keeps it */
 export function configure(pw: string) {
+  const typed = passNow;
   passNow = pw;
   halt();
-  const s = server();
+  let s = server();
+  if (s?.unsaved) {
+    if (pw && pw === typed && keepPass(pw)) {
+      const { unsaved: _, ...kept } = s;
+      writeJson(serverFile(), kept satisfies Server);
+      s = kept;
+    } else {
+      passNow = ''; // the vault's may be another server's
+    }
+  }
   st = { ...blank(), on: !!s?.on, url: s?.url ?? '', user: s?.user ?? '' };
   if (s?.on) {
     // the file is dude's own, but a hand edit must not send the password in the clear either
@@ -991,7 +1019,7 @@ export function configure(pw: string) {
       ? 'HTTPS_ONLY'
       : s.refused
         ? 'WRONG_PASSWORD'
-        : !pw
+        : !passNow
           ? 'NEED_PASSWORD'
           : null;
     if (no) {
@@ -1056,7 +1084,7 @@ function origin(url: string) {
 export async function connect(url: string, user: string, given: string): Promise<SyncStatus> {
   const u = url.endsWith('/') ? url : `${url}/`;
   const k = server();
-  const kept = !!k && !k.refused && k.user === user && origin(u) !== '' && origin(k.url) === origin(u);
+  const kept = !!k && !k.refused && !k.unsaved && k.user === user && origin(u) !== '' && origin(k.url) === origin(u);
   const pw = given || (kept ? passNow : '');
   const g = halt();
   const signal = stopper.signal;
@@ -1064,8 +1092,13 @@ export async function connect(url: string, user: string, given: string): Promise
   if (g !== gen) {
     return status();
   }
+  // another server failed: the old one, stopped above, is kept off, so the next start syncs neither
+  const other = !!k?.on && (k.url !== u || k.user !== user);
   const stop = (said: SyncSay) => {
-    set({ state: 'stopped', said, url: u, user, trash: 0, unread: null });
+    if (other && k) {
+      writeJson(serverFile(), { ...k, on: false } satisfies Server);
+    }
+    set({ state: 'stopped', said, url: u, user, trash: 0, unread: null, ...(other && { on: false }) });
     return status();
   };
   const parsed = URL.canParse(u) ? new URL(u) : null;
@@ -1090,19 +1123,20 @@ export async function connect(url: string, user: string, given: string): Promise
     }
     return stop(bad);
   }
-  if (pw !== passNow) {
+  let unsaved = false;
+  if (pw !== passNow || k?.unsaved) {
     // the new server first, off and not to get the vault's password: a crash or a failed save before the password
     // is saved never sends the old server's password to the new one
     writeJson(serverFile(), { url: u, user, on: false, refused: true } satisfies Server);
     try {
-      hooks.savePass(pw);
+      unsaved = !hooks.savePass(pw);
     } catch (e) {
       set({ on: false, state: 'stopped', said: null, url: u, user, trash: 0, unread: null }); // the window shows it
       throw e;
     }
     passNow = pw;
   }
-  writeJson(serverFile(), { url: u, user, on: true } satisfies Server);
+  writeJson(serverFile(), { url: u, user, on: true, ...(unsaved && { unsaved: true }) } satisfies Server);
   live = c;
   askWho = true;
   st = { ...blank(), on: true, url: u, user, state: 'idle' };
