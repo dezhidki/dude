@@ -163,8 +163,8 @@ const ACTIONS = {
     change(() => {
       S.account = acc;
       S.screen = 'list';
-      notesFor(true);
-      void readSync(); // the desktop's demo too: never the user's notes folder
+      notesFor(true); // the desktop's demo too: never the user's notes folder
+      void readSync();
       void load('inbox');
       void keptBack();
     });

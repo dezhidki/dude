@@ -1,5 +1,6 @@
 // The notes server's WebDAV (copyparty, see docs/superpowers/specs/2026-12-20-notes-sync-design.md). PUT and DELETE
 // exist only for dude's own temp names: a PUT over a note can leave half a file, and a DELETE on copyparty is for good.
+import { NOTE_MAX } from './notes.ts';
 
 export type DavCfg = { url: string; user: string; pass: string; signal?: AbortSignal }; // aborted: no more requests
 export type DavFail =
@@ -17,9 +18,14 @@ export type DavFail =
 export type Entry = { path: string; dir: boolean; mtime: number; size: number };
 
 const TEMP = /^\.dude-[0-9a-f]{24}\.tmp$/;
+/** how long a request may take: wait ms for the answer after the body sent at bytesPerMs (8: 64 kbit/s, so a 5 MB
+ * note on a slow link has 11 minutes), then wait ms quiet at most between parts of the answer. A server gone quiet
+ * ends it; a slow one that keeps sending never does */
+export const timing = { wait: 30e3, bytesPerMs: 8 };
 const LIST_CAP = 8 << 20;
-const NOTE_CAP = 5 << 20;
 const fail = (w: DavFail) => new Error(w);
+/** a time cut to whole seconds, as a WebDAV listing gives it */
+export const sec = (ms: number) => Math.floor(ms / 1000) * 1000;
 
 // plain http only inside the house: localhost, 10., 192.168., 172.16-31., 100.64-127. (tailscale) and .local
 export function plainOk(url: string): boolean {
@@ -86,15 +92,25 @@ async function req(
   const parts: Uint8Array[] = [];
   let n = 0;
   let r: Response;
+  // a time limit, each replacing the last (AbortSignal.timeout: never held by the process, nor by a test's fake timers)
+  const stop = new AbortController();
+  let limit = 0;
+  const allow = (ms: number) => {
+    const mine = ++limit;
+    AbortSignal.timeout(Math.ceil(ms)).addEventListener('abort', () => mine === limit && stop.abort(), { once: true });
+  };
   try {
+    allow(timing.wait + (o.body?.length ?? 0) / timing.bytesPerMs);
     r = await fetch(url, {
       method,
       headers: { ...o.headers, authorization: `Basic ${Buffer.from(`${cfg.user}:${cfg.pass}`).toString('base64')}` },
       body: o.body,
       redirect: 'error',
-      signal: AbortSignal.timeout(30e3),
+      signal: stop.signal,
     });
+    allow(timing.wait);
     for await (const c of r.body ?? []) {
+      allow(timing.wait);
       n += c.length;
       if (n > cap) {
         break;
@@ -103,6 +119,8 @@ async function req(
     }
   } catch (e) {
     throw no(failWord(e));
+  } finally {
+    limit++; // done: no limit left to fire
   }
   if (n > cap) {
     throw no('TOO_BIG');
@@ -197,7 +215,7 @@ export async function list(cfg: DavCfg, dir: string, depth: 0 | 1): Promise<Entr
     out.push({
       path,
       dir: isDir,
-      mtime: Number.isNaN(mtime) ? 0 : Math.floor(mtime / 1000) * 1000,
+      mtime: Number.isNaN(mtime) ? 0 : sec(mtime),
       size: isDir ? 0 : size,
     });
   }
@@ -205,7 +223,7 @@ export async function list(cfg: DavCfg, dir: string, depth: 0 | 1): Promise<Entr
 }
 
 export async function get(cfg: DavCfg, path: string): Promise<{ data: Buffer; mtime: number }> {
-  const r = await req(cfg, 'GET', at(cfg, path), { cap: NOTE_CAP });
+  const r = await req(cfg, 'GET', at(cfg, path), { cap: NOTE_MAX });
   const mtime = Number(r.headers.get('x-lastmod3') || Date.parse(r.headers.get('last-modified') ?? ''));
   if (!Number.isFinite(mtime)) {
     throw fail('BAD_ANSWER');
@@ -213,11 +231,11 @@ export async function get(cfg: DavCfg, path: string): Promise<{ data: Buffer; mt
   return { data: r.data, mtime };
 }
 
-export async function putTemp(cfg: DavCfg, dir: string, name: string, data: Buffer, mtime: number): Promise<void> {
-  if (!TEMP.test(name)) {
+export async function putTemp(cfg: DavCfg, path: string, data: Buffer, mtime: number): Promise<void> {
+  if (!TEMP.test(path.slice(path.lastIndexOf('/') + 1))) {
     throw new Error('not a temp name');
   }
-  await req(cfg, 'PUT', at(cfg, dir === '' ? name : `${dir}/${name}`), {
+  await req(cfg, 'PUT', at(cfg, path), {
     // whole ms: a stat's sub-ms fraction a server rounds up (…999.6 ms) would list as the next second
     headers: { 'x-oc-mtime': String(Math.floor(mtime) / 1000) },
     body: data,

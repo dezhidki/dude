@@ -8,8 +8,8 @@ import os from 'node:os';
 import path from 'node:path';
 import { list, mkcol } from '../../desktop/dav.ts';
 import * as history from '../../desktop/history.ts';
+import { pass, setDataDir } from '../../desktop/notepass.ts';
 import * as notes from '../../desktop/notes.ts';
-import { pass, setDataDir } from '../../desktop/notesync.ts';
 import { type FakeDav, fakeDav } from './fake-dav.ts';
 
 const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'dude-notesync-'));
@@ -943,13 +943,16 @@ const many = (count: number) => Array.from({ length: count }, (_, i) => `n${i}.m
   assert.strictEqual(w.stateText(), was.state);
 }
 
-// a folder that cannot be made here for a reason other than its name (no access) stops the pass, said
+// a folder that cannot be made here (no right) is left out, not known, so tried again; the pass goes on
 {
   const w = await synced(EIGHT);
   await mkcol(w.cfg, 'later');
   fs.chmodSync(w.dir, 0o555);
-  await assert.rejects(w.run(), { code: 'EACCES' });
+  await w.run();
+  assert.ok(!w.state().dirs.includes('later'));
   fs.chmodSync(w.dir, 0o755);
+  await w.run();
+  assert.ok(w.state().dirs.includes('later') && fs.existsSync(path.join(w.dir, 'later')));
 }
 
 // a pass that throws still hands the window what it changed here: a server rename before a WOULD_TRASH
@@ -1052,6 +1055,60 @@ const many = (count: number) => Array.from({ length: count }, (_, i) => `n${i}.m
   fs.utimesSync(path.join(w.dir, 'a.md'), at, at);
   assert.strictEqual((await w.run()).up, 1);
   assert.deepStrictEqual(w.serverAll(), { 'a.md': 'a' });
+}
+
+// a local write refused for one note (a name too long for its other copy, a folder without write right, a folder
+// where the server has a note): that note is skipped as FAILED and goes last next pass, the notes after it still sync,
+// the state is saved, and neither side's text is changed
+{
+  const w = await world();
+  const long = `${'L'.repeat(248)}.md`; // 251 bytes: legal, but its other copy's name is 264
+  w.mine(long, 'local');
+  w.theirs(long, 'server, different');
+  w.mine('ro/a.md', 'local ro');
+  w.theirs('ro/a.md', 'server ro');
+  fs.chmodSync(path.join(w.dir, 'ro'), 0o555);
+  w.theirs('x.md', 'a note');
+  fs.mkdirSync(path.join(w.dir, 'x.md')); // a folder where the server has a note
+  w.theirs('zz.md', 'arrives');
+  w.theirs('zz/z.md', 'arrives too');
+  for (let i = 0; i < 2; i++) {
+    const out = await w.run();
+    assert.deepStrictEqual(
+      out.skipped.map((x) => `${x.path} ${x.why}`).sort(),
+      [`${long} FAILED`, 'ro/a.md FAILED', 'x.md FAILED'],
+      `pass ${i}`,
+    );
+    assert.deepStrictEqual(w.state().failed.sort(), [long, 'ro/a.md', 'x.md'].sort());
+    assert.strictEqual(w.localAll()['zz.md'], 'arrives');
+    assert.strictEqual(w.localAll()['zz/z.md'], 'arrives too');
+    assert.strictEqual(w.localAll()[long], 'local');
+    assert.strictEqual(w.localAll()['ro/a.md'], 'local ro');
+    assert.deepStrictEqual(
+      [w.serverAll()[long], w.serverAll()['ro/a.md'], w.serverAll()['x.md']],
+      ['server, different', 'server ro', 'a note'],
+    );
+  }
+  assert.ok(w.state().notes['zz.md']); // saved
+  fs.chmodSync(path.join(w.dir, 'ro'), 0o755);
+}
+
+// a move on the server into a folder that may not be written here: both names left as they are, the record too
+{
+  const w = await world();
+  w.mine('a.md', 'moved');
+  await w.run();
+  w.fake.files.set('ro/b.md', w.fake.files.get('a.md') as { data: Buffer; mtime: number });
+  w.fake.files.delete('a.md');
+  fs.mkdirSync(path.join(w.dir, 'ro'));
+  fs.chmodSync(path.join(w.dir, 'ro'), 0o555);
+  w.theirs('zz.md', 'arrives');
+  const out = await w.run();
+  assert.ok(out.skipped.some((x) => x.path === 'a.md' && x.why === 'FAILED'));
+  assert.strictEqual(w.localAll()['a.md'], 'moved'); // not trashed: its new name could not be written
+  assert.strictEqual(w.localAll()['zz.md'], 'arrives');
+  assert.ok(w.state().notes['a.md']);
+  fs.chmodSync(path.join(w.dir, 'ro'), 0o755);
 }
 
 // across every test: a PUT only ever onto a temp name, with X-OC-Mtime in whole ms (the fake floors it, so only this

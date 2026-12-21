@@ -517,7 +517,7 @@ export type NoteLock = 'NOT_UTF8' | 'READ_ONLY';
 export type NoteFail = 'BAD_PATH' | 'GONE' | 'TAKEN' | 'TOO_BIG' | 'NO_FOLDER' | NoteLock;
 
 /** a kept version of a note: when it was kept, its text's sha256 and its size in bytes */
-export type NoteVersion = { t: number; hash: string; size: number };
+export type NoteVersion = { t: number; hash: string; size: number; label: string }; // label: 14 Dec 14.02, as restored
 
 /** a note as main reads it: its path in the notes folder (`work/Plan Q1.md`, `/` between folders; `.trash/` for the
  * trash) and its text (null: over 5 MB, never opened) */
@@ -542,7 +542,8 @@ export interface NotesFolder {
   dirs: string[];
 }
 
-/** why notes sync stopped or waits. NOTES_PARTIAL: a folder in the notes folder not readable (SyncStatus.unread) */
+/** why notes sync stopped or waits. NOTES_PARTIAL: a folder in the notes folder not readable (SyncStatus.unread).
+ * NEW_FOLDER: the notes folder switched, so sync went off */
 export type SyncSay =
   | 'WRONG_PASSWORD'
   | 'NEED_PASSWORD'
@@ -556,7 +557,8 @@ export type SyncSay =
   | 'OFFLINE'
   | 'NO_NOTES'
   | 'NOTES_PARTIAL'
-  | 'WOULD_TRASH';
+  | 'WOULD_TRASH'
+  | 'NEW_FOLDER';
 
 /** notes sync with the server (desktop/notesync.ts). stopped: nothing runs until a connect; paused: a pass would trash
  * many notes, only Sync Notes goes on */

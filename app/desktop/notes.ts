@@ -6,11 +6,11 @@
 import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
-import type { NoteFail, NoteFile, NotesDiff, NotesFolder } from '../web/api.ts';
+import type { NoteFail, NoteFile, NoteLock, NotesDiff, NotesFolder } from '../web/api.ts';
 import { writeJson } from './files.ts';
 
 /** a note over this is listed, never opened or saved over */
-const BIG = 5 * 1048576;
+export const NOTE_MAX = 5 * 1048576; // a note's size cap, here and in sync
 /** text the window would lose (a (kept), held text, a note made) is written as a new file up to this */
 const KEEP_MAX = 64 * 1048576;
 const TRASH = '.trash';
@@ -20,9 +20,9 @@ let root: string | null = null;
 /** it was a mount point when taken in use (a share, a drive): its own disk, not the one under it */
 let mount = false;
 const ownDisk = (abs: string) => fs.statSync(abs).dev !== fs.statSync(path.dirname(abs)).dev;
-/** each note as last read or written: its text (null: too big), and its time, size and mode (a chmod moves only that),
- * so a look finds what changed */
-const mem = new Map<string, { text: string | null; mtime: number; size: number; mode: number }>();
+/** each note as last read or written: its text (null: too big), its lock, and its time, size and mode (a chmod moves
+ * only that), so a look finds what changed */
+const mem = new Map<string, { text: string | null; lock?: NoteLock; mtime: number; size: number; mode: number }>();
 let dirsNow: string[] = [];
 
 /** main's own failure words (the window says each itself, so main logs none of them) */
@@ -148,7 +148,7 @@ function bytes(abs: string): { b: Buffer | null; ro: boolean } | undefined {
     if (!st.isFile()) {
       return fail('BAD_PATH');
     }
-    return { b: st.size > BIG ? null : fs.readFileSync(fd), ro: !(st.mode & 0o200) };
+    return { b: st.size > NOTE_MAX ? null : fs.readFileSync(fd), ro: !(st.mode & 0o200) };
   } finally {
     fs.closeSync(fd);
   }
@@ -193,10 +193,11 @@ function readNote(abs: string): Omit<NoteFile, 'path'> | undefined {
 }
 
 /** a note's text as the folder holds it now, with the stats it had then */
-const keep = (rel: string, text: string | null, st: fs.Stats) =>
-  mem.set(rel, { text: st.size > BIG ? null : text, mtime: st.mtimeMs, size: st.size, mode: st.mode });
+const keep = (rel: string, text: string | null, st: fs.Stats, lock?: NoteLock) =>
+  mem.set(rel, { text: st.size > NOTE_MAX ? null : text, mtime: st.mtimeMs, size: st.size, mode: st.mode, lock });
 /** what the folder holds now, after a write */
-const remember = (rel: string, abs: string, text: string | null) => keep(rel, text, fs.statSync(abs));
+const remember = (rel: string, abs: string, text: string | null, lock?: NoteLock) =>
+  keep(rel, text, fs.statSync(abs), lock);
 /** a note found by a look (its stats then), read and remembered; undefined: gone since */
 function readIn(rel: string, st: fs.Stats): Omit<NoteFile, 'path'> | undefined {
   let f: Omit<NoteFile, 'path'> | undefined;
@@ -204,12 +205,12 @@ function readIn(rel: string, st: fs.Stats): Omit<NoteFile, 'path'> | undefined {
     f = readNote(path.join(root as string, rel));
   } catch {} // gone since: the next look says so
   if (f) {
-    keep(rel, f.text, st);
+    keep(rel, f.text, st, f.lock);
   }
   return f;
 }
 /** a note's text as the window gets it after a write: none past the cap, as a read */
-const handed = (text: string) => (Buffer.byteLength(text) > BIG ? null : lf(text));
+const handed = (text: string) => (Buffer.byteLength(text) > NOTE_MAX ? null : lf(text));
 
 /** a temp file beside abs holding text (or bytes), flushed to the disk: renamed or linked into place, so no app sees half a note */
 function temp(abs: string, text: string | Buffer): string {
@@ -265,14 +266,13 @@ export function create(rel: string, text: string | Buffer): NotesDiff {
       try {
         place(tmp, to);
       } catch (e) {
-        if ((e as Error).message === 'TAKEN') {
-          continue; // made by another app just now
-        }
-        throw e;
+        unless(e, 'TAKEN');
+        continue; // made by another app just now
       }
       const s = text.toString('utf8');
-      remember(r, to, lf(s));
-      return { files: [{ path: r, text: handed(s) }], gone: [] };
+      const lock = typeof text === 'string' ? undefined : asNote(text, false).lock;
+      remember(r, to, lf(s), lock);
+      return { files: [{ path: r, text: handed(s), ...(lock && { lock }) }], gone: [] };
     }
   } finally {
     fs.rmSync(tmp, { force: true });
@@ -285,7 +285,7 @@ export function create(rel: string, text: string | Buffer): NotesDiff {
 export function write(rel: string, text: string, base: string | null): NotesDiff {
   const abs = inside(rel, 'note'),
     cur = disk(abs);
-  if (Buffer.byteLength(text) > (base === null && cur === undefined ? KEEP_MAX : BIG)) {
+  if (Buffer.byteLength(text) > (base === null && cur === undefined ? KEEP_MAX : NOTE_MAX)) {
     return fail('TOO_BIG');
   }
   if (cur === undefined && base !== null) {
@@ -315,7 +315,7 @@ export function move(from: string, to: string): NotesDiff {
   fs.mkdirSync(path.dirname(b), { recursive: true });
   place(a, b);
   mem.delete(from);
-  remember(to, b, f.text);
+  remember(to, b, f.text, f.lock);
   return { files: [{ path: to, ...f }], gone: [from] };
 }
 
@@ -334,13 +334,11 @@ export function trash(rel: string): NotesDiff {
     try {
       place(a, b);
     } catch (e) {
-      if ((e as Error).message === 'TAKEN') {
-        continue;
-      }
-      throw e;
+      unless(e, 'TAKEN');
+      continue;
     }
     mem.delete(rel);
-    remember(r, b, f.text);
+    remember(r, b, f.text, f.lock);
     return { files: [{ path: r, ...f }], gone: [rel] };
   }
 }
@@ -354,11 +352,9 @@ export function mkdir(rel: string): NotesDiff {
 
 // ---------- sync's own ----------
 
-/** a note's bytes as sync names them */
 export const sha = (b: Buffer) => crypto.createHash('sha256').update(b).digest('hex');
 
-/** the folder in use, null: none (or not itself now) */
-export const folderNow = () => real();
+export { real as folderNow };
 
 /** the notes (time in ms, size) and folders as sync sees them: the list's, without the trash. null: the folder not
  * there or not readable. NOTES_PARTIAL (its folder: the one not readable, '' the notes folder itself): a folder in it
@@ -386,10 +382,8 @@ export function noteOk(rel: string): boolean {
     inside(rel, 'note');
     return true;
   } catch (e) {
-    if ((e as Error).message === 'BAD_PATH') {
-      return false;
-    }
-    throw e;
+    unless(e, 'BAD_PATH');
+    return false;
   }
 }
 
@@ -404,7 +398,7 @@ export function bytesOf(rel: string): Buffer | undefined {
  * ponytail: look then rename, an app's write in between is lost; the window's own saves are in this thread, so never */
 export function put(rel: string, data: Buffer, was: string | null, mtime: number): NotesDiff | null {
   const abs = inside(rel, 'note');
-  if (data.length > BIG) {
+  if (data.length > NOTE_MAX) {
     return fail('TOO_BIG');
   }
   const f = bytes(abs);
@@ -413,7 +407,7 @@ export function put(rel: string, data: Buffer, was: string | null, mtime: number
   }
   const stale = () => {
     const g = bytes(abs);
-    return was === null ? g : !g?.b || sha(g.b) !== was;
+    return was === null ? !!g : !g?.b || sha(g.b) !== was;
   };
   if (stale()) {
     return null;
@@ -428,10 +422,8 @@ export function put(rel: string, data: Buffer, was: string | null, mtime: number
       try {
         place(tmp, abs);
       } catch (e) {
-        if ((e as Error).message === 'TAKEN') {
-          return null; // made by another app just now
-        }
-        throw e;
+        unless(e, 'TAKEN');
+        return null; // made by another app just now
       }
     } else {
       fs.renameSync(tmp, abs);
@@ -440,7 +432,7 @@ export function put(rel: string, data: Buffer, was: string | null, mtime: number
     fs.rmSync(tmp, { force: true });
   }
   const n = asNote(data, false);
-  remember(rel, abs, n.text);
+  remember(rel, abs, n.text, n.lock);
   return { files: [{ path: rel, ...n }], gone: [] };
 }
 
@@ -613,12 +605,18 @@ export function kept(): string | null {
 const shown = (abs: string) => (abs === home || abs.startsWith(home + path.sep) ? `~${abs.slice(home.length)}` : abs);
 
 /** the folder kept, read whole and in use; none when it isn't there (a drive not plugged in): the window asks again.
- * It may be a symlink (~/Notes linked into a synced folder): its real folder is used, and inside() refuses any below */
+ * It may be a symlink (~/Notes linked into a synced folder): its real folder is used, and inside() refuses any below.
+ * Already in use (main opened it for sync): only what changed since is read again */
 export function open(): NotesFolder {
   const d = kept();
   if (!d || !fs.statSync(d, { throwIfNoEntry: false })?.isDirectory()) {
     useDir(null);
     return { dir: null, files: [], dirs: [] };
+  }
+  if (real() && root === fs.realpathSync(d)) {
+    rescan(); // another app's changes since, into mem; the watcher has nothing to send for them then
+    const files = [...mem].map(([p, m]): NoteFile => ({ path: p, text: m.text, ...(m.lock && { lock: m.lock }) }));
+    return { dir: shown(d), files: files.sort(byPath), dirs: dirsNow };
   }
   return { ...useDir(d), dir: shown(d) };
 }
@@ -653,3 +651,12 @@ export function saveNow(rel: string, text: string, base: string | null): string 
 /** a failure's word: main's own (BAD_PATH…), or the disk's code alone (ENOSPC): its message holds the note's path, so
  * its title, which goes into no toast and no log */
 export const said = (e: unknown) => (e as NodeJS.ErrnoException).code ?? (e as Error).message;
+
+/** e rethrown unless its word is one of ws; else that word */
+export const unless = (e: unknown, ...ws: string[]) => {
+  const w = said(e);
+  if (!ws.includes(w)) {
+    throw e;
+  }
+  return w;
+};
