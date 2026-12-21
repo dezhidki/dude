@@ -6,7 +6,7 @@
 import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
-import type { NoteFail, NoteFile, NotesDiff, NotesFolder } from '../web/api.ts';
+import type { NoteFail, NoteFile, NoteLock, NotesDiff, NotesFolder } from '../web/api.ts';
 import { writeJson } from './files.ts';
 
 /** a note over this is listed, never opened or saved over */
@@ -20,9 +20,9 @@ let root: string | null = null;
 /** it was a mount point when taken in use (a share, a drive): its own disk, not the one under it */
 let mount = false;
 const ownDisk = (abs: string) => fs.statSync(abs).dev !== fs.statSync(path.dirname(abs)).dev;
-/** each note as last read or written: its text (null: too big), and its time, size and mode (a chmod moves only that),
- * so a look finds what changed */
-const mem = new Map<string, { text: string | null; mtime: number; size: number; mode: number }>();
+/** each note as last read or written: its text (null: too big), its lock, and its time, size and mode (a chmod moves
+ * only that), so a look finds what changed */
+const mem = new Map<string, { text: string | null; lock?: NoteLock; mtime: number; size: number; mode: number }>();
 let dirsNow: string[] = [];
 
 /** main's own failure words (the window says each itself, so main logs none of them) */
@@ -193,10 +193,11 @@ function readNote(abs: string): Omit<NoteFile, 'path'> | undefined {
 }
 
 /** a note's text as the folder holds it now, with the stats it had then */
-const keep = (rel: string, text: string | null, st: fs.Stats) =>
-  mem.set(rel, { text: st.size > BIG ? null : text, mtime: st.mtimeMs, size: st.size, mode: st.mode });
+const keep = (rel: string, text: string | null, st: fs.Stats, lock?: NoteLock) =>
+  mem.set(rel, { text: st.size > BIG ? null : text, mtime: st.mtimeMs, size: st.size, mode: st.mode, lock });
 /** what the folder holds now, after a write */
-const remember = (rel: string, abs: string, text: string | null) => keep(rel, text, fs.statSync(abs));
+const remember = (rel: string, abs: string, text: string | null, lock?: NoteLock) =>
+  keep(rel, text, fs.statSync(abs), lock);
 /** a note found by a look (its stats then), read and remembered; undefined: gone since */
 function readIn(rel: string, st: fs.Stats): Omit<NoteFile, 'path'> | undefined {
   let f: Omit<NoteFile, 'path'> | undefined;
@@ -204,7 +205,7 @@ function readIn(rel: string, st: fs.Stats): Omit<NoteFile, 'path'> | undefined {
     f = readNote(path.join(root as string, rel));
   } catch {} // gone since: the next look says so
   if (f) {
-    keep(rel, f.text, st);
+    keep(rel, f.text, st, f.lock);
   }
   return f;
 }
@@ -315,7 +316,7 @@ export function move(from: string, to: string): NotesDiff {
   fs.mkdirSync(path.dirname(b), { recursive: true });
   place(a, b);
   mem.delete(from);
-  remember(to, b, f.text);
+  remember(to, b, f.text, f.lock);
   return { files: [{ path: to, ...f }], gone: [from] };
 }
 
@@ -340,7 +341,7 @@ export function trash(rel: string): NotesDiff {
       throw e;
     }
     mem.delete(rel);
-    remember(r, b, f.text);
+    remember(r, b, f.text, f.lock);
     return { files: [{ path: r, ...f }], gone: [rel] };
   }
 }
@@ -440,7 +441,7 @@ export function put(rel: string, data: Buffer, was: string | null, mtime: number
     fs.rmSync(tmp, { force: true });
   }
   const n = asNote(data, false);
-  remember(rel, abs, n.text);
+  remember(rel, abs, n.text, n.lock);
   return { files: [{ path: rel, ...n }], gone: [] };
 }
 
@@ -613,12 +614,18 @@ export function kept(): string | null {
 const shown = (abs: string) => (abs === home || abs.startsWith(home + path.sep) ? `~${abs.slice(home.length)}` : abs);
 
 /** the folder kept, read whole and in use; none when it isn't there (a drive not plugged in): the window asks again.
- * It may be a symlink (~/Notes linked into a synced folder): its real folder is used, and inside() refuses any below */
+ * It may be a symlink (~/Notes linked into a synced folder): its real folder is used, and inside() refuses any below.
+ * Already in use (main opened it for sync): only what changed since is read again */
 export function open(): NotesFolder {
   const d = kept();
   if (!d || !fs.statSync(d, { throwIfNoEntry: false })?.isDirectory()) {
     useDir(null);
     return { dir: null, files: [], dirs: [] };
+  }
+  if (real() && root === fs.realpathSync(d)) {
+    rescan(); // another app's changes since, into mem; the watcher has nothing to send for them then
+    const files = [...mem].map(([p, m]): NoteFile => ({ path: p, text: m.text, ...(m.lock && { lock: m.lock }) }));
+    return { dir: shown(d), files: files.sort(byPath), dirs: dirsNow };
   }
   return { ...useDir(d), dir: shown(d) };
 }

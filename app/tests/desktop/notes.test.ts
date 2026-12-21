@@ -230,6 +230,26 @@ assert.deepStrictEqual(
   notes.open().files.map((x) => x.path),
   ['.trash/n.md', 'a.md', 'made.md', 'same.md'],
 );
+// open() of the folder already in use (main opened it for sync, then the window asks): only a note changed since is
+// read again, and the window gets the same as a whole read
+{
+  fs.writeFileSync(path.join(fresh, 'ro.md'), 'locked');
+  fs.chmodSync(path.join(fresh, 'ro.md'), 0o444);
+  notes.useDir(fresh);
+  const whole = notes.open();
+  assert.strictEqual(whole.files.find((x) => x.path === 'ro.md')?.lock, 'READ_ONLY');
+  const reads = mock.method(fs, 'openSync');
+  assert.deepStrictEqual(notes.open(), whole);
+  assert.strictEqual(reads.mock.callCount(), 0);
+  fs.writeFileSync(path.join(fresh, 'a.md'), 'changed since');
+  const again = notes.open();
+  assert.strictEqual(reads.mock.callCount(), 1);
+  reads.mock.restore();
+  assert.strictEqual(again.files.find((x) => x.path === 'a.md')?.text, 'changed since');
+  assert.deepStrictEqual(again, { ...notes.useDir(fresh), dir: again.dir });
+  fs.rmSync(path.join(fresh, 'ro.md'));
+  notes.open();
+}
 // a folder picked through a symlink (~/Notes linked into a synced folder): opened, its real folder in use
 fs.symlinkSync(fresh, path.join(tmp, 'linked'));
 assert.deepStrictEqual(

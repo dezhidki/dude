@@ -647,18 +647,17 @@ notesync.setup({
   },
   kept: () => (vault.keepsKey ? vault.status().store : null),
   log: logLine,
-});
-/** at start and after an unlock: the server kept, with the vault's password ('' none: Settings asks for it alone) */
-function startSync() {
-  notesync.configure(davPass ?? '');
-  if (notesync.status().on && !notes.folderNow()) {
+  // a pass with no folder in use: main opens it itself (the window may never have), only then, and once
+  open: () => {
     try {
       watched(notes.open());
     } catch (e) {
       logError('notes open', (e as NodeJS.ErrnoException).code ?? e);
     }
-  }
-}
+  },
+});
+/** at start and after an unlock: the server kept, with the vault's password ('' none: Settings asks for it alone) */
+const startSync = () => notesync.configure(davPass ?? '');
 const noteHandlers = {
   open: () => watched(notes.open()),
   pick: async () => {
@@ -814,7 +813,6 @@ app.whenReady().then(() => {
   if (accounts[0]) {
     local.start(accounts[0], logLine);
   }
-  startSync();
   // the network back: a pass now, not at the next minute (net works only once ready)
   let online = true;
   setInterval(() => {
@@ -824,6 +822,7 @@ app.whenReady().then(() => {
     online = net.isOnline();
   }, 5e3).unref();
   createWindow();
+  startSync();
   try {
     createTray();
   } catch {

@@ -730,6 +730,7 @@ type Hooks = {
   savePass: (pass: string) => boolean; // '': drop it from the vault. false: the vault could not keep it now
   kept: () => Store | null;
   log: (line: string) => void;
+  open: () => void; // the notes folder read and put in use: a pass found none in use
 };
 type Fail = Error & {
   method?: string;
@@ -753,7 +754,7 @@ const blank = (): SyncStatus => ({
   trash: 0,
   unread: null,
 });
-let hooks: Hooks = { send() {}, changed() {}, savePass: () => false, kept: () => null, log() {} };
+let hooks: Hooks = { send() {}, changed() {}, savePass: () => false, kept: () => null, log() {}, open() {} };
 let st = blank();
 let passNow = '';
 let askWho = false; // the next pass first asks who the login is: once per server and password put live
@@ -924,6 +925,9 @@ async function one(c: DavCfg, upTo: number) {
       if (a === false && g === gen) {
         askWho = false; // a login's name; null (who failed) asks again next pass
       }
+    }
+    if (!inUse.folderNow()) {
+      hooks.open();
     }
     out = await pass(c, upTo, toWindow);
   } catch (e) {

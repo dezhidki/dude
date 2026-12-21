@@ -55,6 +55,7 @@ async function world(o: { rights?: string } = {}) {
     savePass: (p: string) => saved.push(p) > 0,
     kept: () => null,
     log: (l: string) => logs.push(l),
+    open: () => {},
   };
   sync.off(false); // the last world's timers stop
   sync.setDataDir(data);
@@ -297,6 +298,24 @@ for (const [rights, said] of [
   await w.connect('');
   assert.strictEqual(sync.status().state, 'idle');
   assert.ok(w.fake.files.has('b.md') && fs.existsSync(path.join(other, 'a.md')));
+}
+
+// no folder in use when a pass runs (main never opened it, the window did not either): opened then, once
+{
+  const w = await world();
+  w.mine('a.md', 'a');
+  let opened = 0;
+  w.hooks.open = () => {
+    opened++;
+    notes.useDir(w.dir);
+  };
+  notes.useDir(null);
+  await w.connect();
+  assert.strictEqual(opened, 1);
+  assert.ok(w.fake.files.has('a.md'));
+  sync.wake();
+  await settle();
+  assert.strictEqual(opened, 1);
 }
 
 // a refused password is never sent again: stopped, said once
