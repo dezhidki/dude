@@ -1,11 +1,13 @@
 // Does each ai: command's plan do the right thing, not only parse? Each request the smoke captured (SMOKE_AI_REQUESTS,
 // the demo's mail only) goes RUNS times through dude's exchange to claude, and its plan is judged against one fixed
 // expectation for that command and typed line (EXPECT below). Uses your Claude plan. Every run's turns go to --log, to
-// tell a model's slip from a prompt that misleads it.
+// tell a model's slip from a prompt that misleads it. It prints what it will send and to whom, and waits for Enter
+// (--yes: no wait).
 //
-//   node app/scripts/ai-eval.mjs --requests FILE [--model M] [--effort E] [--runs 2] [--only ID] [--log F.jsonl]
+//   node app/scripts/ai-eval.mjs --requests FILE [--model M] [--effort E] [--runs 2] [--only ID] [--log F.jsonl] [--yes]
 
 import fs from 'node:fs';
+import readline from 'node:readline/promises';
 import { ask, findClaude } from '../desktop/ai.ts';
 import { effortOk } from '../desktop/ipcargs.ts';
 import { exchange } from '../web/aiplan.ts';
@@ -21,9 +23,9 @@ const rest = process.argv.slice(2),
   effort = opt('effort'),
   only = opt('only'),
   log = opt('log');
-if (!file || !(runs >= 1) || (effort !== undefined && !effortOk('claude', effort))) {
+if (!file || !Number.isInteger(runs) || runs < 1 || (effort !== undefined && !effortOk('claude', effort))) {
   console.log(
-    'usage: node app/scripts/ai-eval.mjs --requests FILE [--model M] [--effort E] [--runs 2] [--only ID] [--log F]',
+    'usage: node app/scripts/ai-eval.mjs --requests FILE [--model M] [--effort E] [--runs 2] [--only ID] [--log F] [--yes]',
   );
   process.exit(1);
 }
@@ -115,12 +117,37 @@ const EXPECT = {
 // ---------- the runs ----------
 
 const caps = JSON.parse(fs.readFileSync(file, 'utf8')).filter((c) => !only || c.command === only);
+if (!caps.length) {
+  console.log(only ? `no request for ${only} in ${file}.` : `no request in ${file}.`);
+  process.exit(1);
+}
 // the seminar is on the demo's calendar already (e2), so a right plan makes nothing. The same mail with the day beside
 // it left out of the screen makes the event, and checks its day and time
 for (const c of caps.filter((x) => /Research seminar/.test(x.system) && /\nday beside it/.test(x.system))) {
-  const system = c.system.replace(/\nday beside it[^]*$/, ''),
+  // the day pane's line and its event lines, nothing after them
+  const system = c.system.replace(/\nday beside it[^\n]*(\ne\d+ {2}[^\n]*)*/, ''),
     given = c.given.filter(([k]) => !/^e\d/.test(k));
   caps.push({ ...c, system, given, offers: c.offers, note: ' (seminar, not on the calendar)' });
+}
+const kB = (n) => `${(n / 1024).toFixed(1)} kB`;
+console.log(
+  `provider: Claude Code (${bin}), your plan. model: ${model || "Claude Code's default"}${effort ? `, effort ${effort}` : ''}`,
+);
+console.log(`will send: ${caps.length} captures x ${runs} runs, each run 1 to 6 requests:`);
+for (const c of caps) {
+  console.log(
+    `  ${c.command}${c.line ? ` "${c.line}"` : ''}${c.note ?? ''}: ${kB(Buffer.byteLength(c.system + JSON.stringify(c.turns)))}, ${c.offers.length} commands offered, ${c.given.length} ids given out`,
+  );
+}
+console.log(`the text sent is in ${file}: look at it first if it is not the smoke's demo mail.`);
+if (!rest.includes('--yes')) {
+  if (!process.stdin.isTTY) {
+    console.log('not a terminal: nothing sent. add --yes to send.');
+    process.exit(1);
+  }
+  const rl = readline.createInterface({ input: process.stdin, output: process.stdout });
+  await rl.question('Enter sends. Ctrl+C stops. ');
+  rl.close();
 }
 let asks = 0,
   tokens = 0,
@@ -181,4 +208,8 @@ for (const c of caps) {
     console.log(`    ${n}x ${w.slice(0, 200)}`);
   }
 }
-console.log(`right ${pass} of ${total} (${((100 * pass) / total).toFixed(0)}%). ${asks} requests, ${tokens} tokens.`);
+console.log(
+  total
+    ? `right ${pass} of ${total} (${((100 * pass) / total).toFixed(0)}%). ${asks} requests, ${tokens} tokens.`
+    : 'no request has an expectation: nothing judged.',
+);
