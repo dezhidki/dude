@@ -135,11 +135,11 @@ const anon = (c: DavCfg) =>
   );
 const refusedNow = () => Object.assign(new Error('AUTH'), { method: 'GET' });
 
+const NEEDS: (SyncSay | null)[] = ['NEED_WRITE', 'NEED_MOVE', 'NEED_DELETE'];
 /** a missing right confirmed as the login's own: copyparty serves a wrong password as anonymous (*), who on a volume
  * * may read lists fine and is then refused a right. One request, only where a NEED_* would be said */
 async function sure(c: DavCfg, e: Fail): Promise<Fail> {
-  const said = verdict(e).said;
-  if (said !== 'NEED_WRITE' && said !== 'NEED_MOVE' && said !== 'NEED_DELETE') {
+  if (!NEEDS.includes(verdict(e).said)) {
     return e;
   }
   return (await anon(c)) ? refusedNow() : e;
@@ -175,9 +175,12 @@ function after(ms: number) {
   later.unref();
 }
 
-/** a pass now, or one more after the one running. Stopped runs none; paused only with upTo (the count shown) */
+/** whether a pass may run: stopped runs none; paused only with upTo (the count shown) */
+const mayRun = (upTo: number) => st.state !== 'stopped' && (st.state !== 'paused' || upTo > 0);
+
+/** a pass now, or one more after the one running */
 function kick(upTo = 0): Promise<void> {
-  if (live && st.state !== 'stopped' && (st.state !== 'paused' || upTo > 0)) {
+  if (live && mayRun(upTo)) {
     again = true;
     trashNext = Math.max(trashNext, upTo);
     running ??= loop();
@@ -187,7 +190,7 @@ function kick(upTo = 0): Promise<void> {
 
 async function loop() {
   try {
-    while (again && live && st.state !== 'stopped' && (st.state !== 'paused' || trashNext > 0)) {
+    while (again && live && mayRun(trashNext)) {
       const upTo = trashNext;
       again = false;
       trashNext = 0;
@@ -338,6 +341,7 @@ export function configure(pw: string) {
   hooks.send({ status: status() });
 }
 
+const NO_PROBE_LEFT: SyncSay[] = ['WRONG_PASSWORD', 'NEED_DELETE', 'NEED_WRITE'];
 /** the server checked before the first pass: the folder there, then each right sync needs (w, d, m). null: all good */
 async function check(c: DavCfg): Promise<SyncSay | null> {
   try {
@@ -364,8 +368,8 @@ async function check(c: DavCfg): Promise<SyncSay | null> {
     return null;
   } catch (e) {
     const v = verdict(await sure(c, e as Fail)).said ?? 'OFFLINE';
-    if (v !== 'WRONG_PASSWORD' && v !== 'NEED_DELETE' && v !== 'NEED_WRITE') {
-      // no probe left behind where d is there. Not where none was written (no w), nor where d or the password is refused
+    // no probe left behind where d is there. Not where none was written (no w), nor where d or the password is refused
+    if (!NO_PROBE_LEFT.includes(v)) {
       await dav.dropTemp(c, probe).catch(() => {});
     }
     return v;
