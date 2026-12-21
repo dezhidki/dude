@@ -10,7 +10,7 @@ import type { NoteFail, NoteFile, NoteLock, NotesDiff, NotesFolder } from '../we
 import { writeJson } from './files.ts';
 
 /** a note over this is listed, never opened or saved over */
-const BIG = 5 * 1048576;
+export const NOTE_MAX = 5 * 1048576; // a note's size cap, here and in sync
 /** text the window would lose (a (kept), held text, a note made) is written as a new file up to this */
 const KEEP_MAX = 64 * 1048576;
 const TRASH = '.trash';
@@ -148,7 +148,7 @@ function bytes(abs: string): { b: Buffer | null; ro: boolean } | undefined {
     if (!st.isFile()) {
       return fail('BAD_PATH');
     }
-    return { b: st.size > BIG ? null : fs.readFileSync(fd), ro: !(st.mode & 0o200) };
+    return { b: st.size > NOTE_MAX ? null : fs.readFileSync(fd), ro: !(st.mode & 0o200) };
   } finally {
     fs.closeSync(fd);
   }
@@ -194,7 +194,7 @@ function readNote(abs: string): Omit<NoteFile, 'path'> | undefined {
 
 /** a note's text as the folder holds it now, with the stats it had then */
 const keep = (rel: string, text: string | null, st: fs.Stats, lock?: NoteLock) =>
-  mem.set(rel, { text: st.size > BIG ? null : text, mtime: st.mtimeMs, size: st.size, mode: st.mode, lock });
+  mem.set(rel, { text: st.size > NOTE_MAX ? null : text, mtime: st.mtimeMs, size: st.size, mode: st.mode, lock });
 /** what the folder holds now, after a write */
 const remember = (rel: string, abs: string, text: string | null, lock?: NoteLock) =>
   keep(rel, text, fs.statSync(abs), lock);
@@ -210,7 +210,7 @@ function readIn(rel: string, st: fs.Stats): Omit<NoteFile, 'path'> | undefined {
   return f;
 }
 /** a note's text as the window gets it after a write: none past the cap, as a read */
-const handed = (text: string) => (Buffer.byteLength(text) > BIG ? null : lf(text));
+const handed = (text: string) => (Buffer.byteLength(text) > NOTE_MAX ? null : lf(text));
 
 /** a temp file beside abs holding text (or bytes), flushed to the disk: renamed or linked into place, so no app sees half a note */
 function temp(abs: string, text: string | Buffer): string {
@@ -284,7 +284,7 @@ export function create(rel: string, text: string | Buffer): NotesDiff {
 export function write(rel: string, text: string, base: string | null): NotesDiff {
   const abs = inside(rel, 'note'),
     cur = disk(abs);
-  if (Buffer.byteLength(text) > (base === null && cur === undefined ? KEEP_MAX : BIG)) {
+  if (Buffer.byteLength(text) > (base === null && cur === undefined ? KEEP_MAX : NOTE_MAX)) {
     return fail('TOO_BIG');
   }
   if (cur === undefined && base !== null) {
@@ -397,7 +397,7 @@ export function bytesOf(rel: string): Buffer | undefined {
  * ponytail: look then rename, an app's write in between is lost; the window's own saves are in this thread, so never */
 export function put(rel: string, data: Buffer, was: string | null, mtime: number): NotesDiff | null {
   const abs = inside(rel, 'note');
-  if (data.length > BIG) {
+  if (data.length > NOTE_MAX) {
     return fail('TOO_BIG');
   }
   const f = bytes(abs);

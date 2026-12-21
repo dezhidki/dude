@@ -84,7 +84,6 @@ export type PassOut = {
   first: boolean; // the first pass of this folder and server to end
 };
 
-const BIG = 5 << 20;
 const SAVE_EVERY = 50;
 const DEPTH = 32; // folder levels synced: a symlink loop on the server ends here
 const tooDeep = (p: string) => p.split('/').length > DEPTH;
@@ -101,7 +100,6 @@ const localFail = (e: unknown) => {
 const FAILS_IN_ROW = 3;
 // the server refused a name (a rename's MOVE, a folder's MKCOL): that one is skipped this pass, nothing recorded
 const REFUSED = ['SERVER', 'BAD_ANSWER'];
-const sec = (ms: number) => Math.floor(ms / 1000) * 1000;
 
 let dataDir = '';
 export function setDataDir(dir: string) {
@@ -256,7 +254,7 @@ async function upload(c: Ctx, k: string, l: Side, r: Side | undefined): Promise<
   const dir = posix.dirname(to) === '.' ? '' : posix.dirname(to);
   const name = `.dude-${c.state.device}${c.notes.sha(Buffer.from(k)).slice(0, 16)}.tmp`;
   const tmp = dir ? `${dir}/${name}` : name;
-  const remoteSeen = { mtime: sec(l.seen.mtime), size: data.length };
+  const remoteSeen = { mtime: dav.sec(l.seen.mtime), size: data.length };
   await dav.putTemp(c.cfg, dir, name, data, l.seen.mtime);
   // the temp as listed, not the PUT's reply: a renamed copy or a cut upload shows here on any server
   const ok =
@@ -578,7 +576,7 @@ async function passInto(
       out.skipped.push({ path: p, why: 'TWIN' });
     } else if (tooDeep(p)) {
       big.add(k); // the server's are never listed: its record stays
-    } else if (seen.size > BIG) {
+    } else if (seen.size > inUse.NOTE_MAX) {
       if (!big.has(k)) {
         out.skipped.push({ path: p, why: 'TOO_BIG' }); // once, though big on both sides
       }
