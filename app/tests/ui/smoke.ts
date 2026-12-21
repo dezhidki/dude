@@ -1009,9 +1009,16 @@ const STEPS: Step[] = [
     undefined,
     0,
   ],
+  // Esc closes the search step by step: the reader, then the list it came from; never results without the search bar
+  [
+    'sender esc',
+    `const subj = __S.open.subject; __key('Escape'); return __until(() => __S.screen === 'thread').then(() => { if (__S.view === 'search' || __S.search) throw new Error('reader over ' + __S.view); __key('Escape'); return __until(() => __S.screen === 'list'); }).then(() => { if (__S.view === 'search') throw new Error('results, no bar: ' + __S.view); }).then(() => __until(() => [...document.querySelectorAll('.row')].find((r) => r.textContent.includes(subj)))).then((r) => { r.click(); return __until(() => __S.screen === 'thread' && __S.open?.subject === subj); })`,
+    undefined,
+    0,
+  ],
   [
     'sender domain',
-    `__key('Escape'); const b = document.querySelector('.contact [data-q="domain"]'); if (b?.textContent.trim() !== 'labmail.example' || b.title !== 'Mail From Sender Domain') throw new Error('domain line: ' + b?.textContent + ' / ' + b?.title); b.click(); return __until(() => __S.search?.q === 'domain:labmail.example' && __S.view === 'search' && !__S.loading && __S.threads.length === 7).catch(() => { throw new Error('search ' + __S.search?.q + ' ' + __S.threads.length); })`,
+    `const b = document.querySelector('.contact [data-q="domain"]'); if (b?.textContent.trim() !== 'labmail.example' || b.title !== 'Mail From Sender Domain') throw new Error('domain line: ' + b?.textContent + ' / ' + b?.title); b.click(); return __until(() => __S.search?.q === 'domain:labmail.example' && __S.view === 'search' && !__S.loading && __S.threads.length === 7).catch(() => { throw new Error('search ' + __S.search?.q + ' ' + __S.threads.length); })`,
     undefined,
     0,
   ],
@@ -7064,7 +7071,7 @@ const STEPS: Step[] = [
   // a person followed: their pane, over that form; J lets them go and the form is back as typed
   [
     'links person over todo',
-    `const nm = () => document.querySelector('.contact .nm')?.textContent; return __welcome().then(() => __lk('[@Pat](dude://person/sam.rivera@gmail.com)')).then(__lkGo).then(() => __until(() => nm() === 'Pat' && !document.querySelector('.todo-pane'))).then(() => { if (__S.todoForm?.title !== 'Typed, kept') throw new Error('form ' + JSON.stringify(__S.todoForm?.title)); document.activeElement?.blur(); __key('j'); return __until(() => !__S.person && document.querySelector('.todo-pane') && __val('[data-todo="title"]') === 'Typed, kept'); }).then(() => __change(() => { __S.todoForm = null; }))`,
+    `const nm = () => document.querySelector('.contact .nm')?.textContent; return __welcome().then(() => __lk('[@Pat](dude://person/sam.rivera@gmail.com)')).then(__lkGo).then(() => __until(() => nm() === 'Pat' && !document.querySelector('.todo-pane'))).then(() => { if (__S.todoForm?.title !== 'Typed, kept') throw new Error('form ' + JSON.stringify(__S.todoForm?.title)); document.activeElement?.blur(); __key('d'); return __until(() => __toast() === 'form open, not saved. save or close it first.'); }).then(() => { if (__S.todoForm?.title !== 'Typed, kept') throw new Error('D replaced the form: ' + JSON.stringify(__S.todoForm?.title)); document.activeElement?.blur(); __key('j'); return __until(() => !__S.person && document.querySelector('.todo-pane') && __val('[data-todo="title"]') === 'Typed, kept'); }).then(() => __change(() => { __S.todoForm = null; }))`,
     undefined,
     0,
   ],
@@ -7079,7 +7086,7 @@ const STEPS: Step[] = [
   ['links person narrow size', 'resize:1100', undefined, 400],
   [
     'links person narrow',
-    `return __welcome().then(() => __lk('[@Pat](dude://person/sam.rivera@gmail.com)')).then(__lkGo).then(() => __until(() => __S.view === 'search' && __S.search?.q === 'from:sam.rivera@gmail.com' && !__S.loading).catch(() => { throw new Error(__S.screen + ' ' + __S.view + ' ' + JSON.stringify(__S.search)); })).then(() => { if (__S.person) throw new Error('pinned'); document.activeElement?.blur(); __key('Escape'); return __until(() => !__S.search); }).then(() => { if (__S.screen === 'thread') __key('Escape'); __key('g'); __key('i'); return __until(() => __S.screen === 'list' && __S.view === 'inbox' && !__S.loading); })`,
+    `return __welcome().then(() => __lk('[@Pat](dude://person/sam.rivera@gmail.com)')).then(__lkGo).then(() => __until(() => __S.view === 'search' && __S.search?.q === 'from:sam.rivera@gmail.com' && !__S.loading).catch(() => { throw new Error(__S.screen + ' ' + __S.view + ' ' + JSON.stringify(__S.search)); })).then(() => { if (__S.person) throw new Error('pinned'); document.activeElement?.blur(); __key('Escape'); return __until(() => !__S.search); }).then(() => { if (__S.screen === 'thread') __key('Escape'); return __until(() => __S.screen === 'list' && __S.view === 'inbox' && !__S.loading); })`,
     undefined,
     0,
   ],

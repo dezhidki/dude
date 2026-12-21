@@ -197,6 +197,9 @@ export const newTodoHere = () => newTodo(S.boardDay === undefined ? dayKey(now()
 
 // D on a mail: a todo with it (the one open, else the one picked in the list); no mail, a new todo
 export function todoFromMail() {
+  if (formUnsaved()) {
+    return toast(UNSAVED); // a form kept hidden behind a pinned person: this one would replace it
+  }
   const t = S.screen === 'thread' ? S.open : current();
   if (t) {
     todoFromThread(t);
