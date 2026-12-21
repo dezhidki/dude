@@ -4,6 +4,7 @@
 import assert from 'node:assert';
 import {
   dudeLink,
+  evKey,
   findNotes,
   linksIn,
   linkTo,
@@ -206,4 +207,29 @@ assert.deepStrictEqual(
   ),
   ['p.md'],
 );
+// an event's link key: its iCalUID; one kept here its own id; a server's with no uid yet, none
+assert.strictEqual(evKey({ uid: 'u', id: 'i', server: true }), 'u');
+assert.strictEqual(evKey({ id: 'i' }), 'i');
+assert.strictEqual(evKey({ id: 'i', server: true }), undefined);
+
+// the demo's events carry uids as the servers' do: a series' dates its id, a single event its own
+{
+  const { DemoBackend } = await import('../../web/demo.ts');
+  const t = Date.now();
+  await DemoBackend.calCreate({
+    title: 'Daily',
+    start: t,
+    end: t + 36e5,
+    guests: [],
+    repeat: { every: 'day', interval: 1, count: 3 },
+  });
+  const evs = await DemoBackend.calEvents(t - 60 * 864e5, t + 60 * 864e5);
+  assert.strictEqual(evs.find((e) => e.title === 'Lunch with Jun')?.uid, 'cl');
+  const dates = evs.filter((e) => e.title === 'Daily');
+  assert.strictEqual(dates.length, 3, 'the series made');
+  // each date its own id, one uid: the series'
+  assert.strictEqual(new Set(dates.map((e) => e.id)).size, 3);
+  assert.deepStrictEqual(new Set(dates.map((e) => e.uid)), new Set([dates[0].series]));
+}
+
 console.log('notelinks ok');

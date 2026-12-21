@@ -3814,6 +3814,9 @@ textarea {
 .nt-body .cm-wl {
   color: var(--link);
 }
+.nt-body .cm-dude-addr {
+  color: var(--text-3);
+}
 .nt-sg {
   position: absolute;
   z-index: 30;

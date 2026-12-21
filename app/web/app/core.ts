@@ -304,6 +304,8 @@ interface State {
   composer: Composer | null;
   replyDrafts: Map<string, Composer>;
   pane: string;
+  /** the person a dude link pinned the side pane to, while the pane's mail is still the one at (its keyOf; '': none) */
+  person: { who: Person; at: string } | null;
   calDay: number;
   mmMonth?: number | null;
   cal: CalState;
@@ -478,6 +480,7 @@ const [store, setStore] = createStore<State>({
   expanded: new Set<number>(),
   composer: null,
   pane: LS.get('pane', 'contact'),
+  person: null,
   calDay: dayStart(Date.now()),
   search: null,
   overlay: null,

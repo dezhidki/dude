@@ -21,6 +21,7 @@ import {
 } from '../notelinks.ts';
 import type { Row } from './commands/command.ts';
 import { change, fold, M, S, toast } from './core.ts';
+import { openDude } from './dudelinks.ts';
 import { openCmd } from './layer.tsx';
 import {
   applyDiff,
@@ -120,11 +121,18 @@ export function followAtCaret() {
 /** what Obsidian keeps beside the notes and links to (pictures, sound, video, pdf, its canvas and bases): never a note */
 const FILE = /\.(png|jpe?g|gif|bmp|svg|webp|avif|pdf|mp3|wav|m4a|ogg|flac|webm|mp4|ogv|mov|mkv|canvas|base)$/i;
 
-/** a link followed: the note it reaches opens (Alt ← comes back); a web address opens in the browser. A note not made
- * yet is made in this note's folder, when the link's name can be a title; a link to a file that's no note makes none */
+/** a link followed: the note it reaches opens (Alt ← comes back); a web address opens in the browser; a dude link, its
+ * mail, event, todo or person (dudelinks.ts). A note not made yet is made in this note's folder, when the link's name
+ * can be a title; a link to a file that's no note makes none */
 export function followLink(l: Link) {
   const n = S.notes;
   if (!n?.open) {
+    return;
+  }
+  if (l.dude) {
+    stopEdit(); // saved now: the screen may change
+    n.pick = -1; // back on the note (4), Enter edits again: never this link once more
+    void openDude(l.dude, /^\[([^\]]*)\]/.exec(nm.text.slice(l.from, l.to))?.[1]);
     return;
   }
   if (l.url) {

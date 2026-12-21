@@ -97,7 +97,13 @@ export function Pane() {
 
 function Contact() {
   const t = paneMail;
-  const addr = createMemo(() => (t()?.from.address || '').toLowerCase());
+  // the person a dude link pinned, while the pane's mail is the one it was pinned beside; else the mail's sender
+  const who = () => {
+    const p = S.person,
+      m = t();
+    return p && p.at === (m ? keyOf(m) : '') ? p.who : m?.from;
+  };
+  const addr = createMemo(() => (who()?.address || '').toLowerCase());
   const plain = () => plainAddr(addr()); // anything else gets the folder's rows alone: a search could misread it
   const domain = () => searchDomain(addr());
   // The sender's newest mail in any folder, asked of the local index alone (the demo is all local): the server's
@@ -146,11 +152,11 @@ function Contact() {
   };
   return (
     <aside class="pane contact-pane">
-      {t() ? (
+      {who() ? (
         <>
           <div class="contact">
-            <div class="nm">{nameOf(t()?.from)}</div>
-            <div class="em">{t()?.from.address}</div>
+            <div class="nm">{nameOf(who())}</div>
+            <div class="em">{who()?.address}</div>
             <div class="sec">
               <div class="sec-h">
                 <ic.mail /> mail

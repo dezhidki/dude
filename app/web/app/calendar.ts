@@ -5,6 +5,7 @@
 import { onSettled } from 'solid-js';
 import type { Answer, CalDetail, EventInput, Repeat, ShowAs } from '../api.ts';
 import { calFail, errText, rsvpFail } from '../errors.ts';
+import { evKey } from '../notelinks.ts';
 import { everyText, isEvery, occurrences, parseEvery, type Series, strayDate, whenText } from '../repeat.ts';
 import { dropsRoom, sameRoom } from '../rooms.ts';
 import { type EventMails, type TodoMail, toSeries } from '../todos.ts';
@@ -563,9 +564,6 @@ export function setShowAs(x: ShowAs) {
 export const theirs = (x: CalItem) => !!(x.server && x.isMeeting && !x.isOrganizer);
 
 /** the form for an event as the loaded list has it: what openEvent opens */
-/** the key a link and a backlink use for an event: its iCalUID; an event kept here has none, so its own id */
-export const evKey = (x: { uid?: string; id?: string; server?: boolean }) => x.uid ?? (x.server ? undefined : x.id);
-
 function formFor(x: CalItem): EventForm {
   return {
     kind: theirs(x) ? 'theirs' : x.server ? 'server' : 'local',

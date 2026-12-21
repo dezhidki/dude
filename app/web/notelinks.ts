@@ -50,6 +50,9 @@ export interface DudeRef {
   id: string;
   day?: string;
 }
+/** the key a link and a backlink use for an event: its iCalUID; an event kept here has none, so its own id */
+export const evKey = (x: { uid?: string; id?: string; server?: boolean }) => x.uid ?? (x.server ? undefined : x.id);
+
 // ?day= on an event link only
 const DUDE = /^dude:\/\/(?:(mail|todo|person)\/([^?#]+)|(event)\/([^?#]+)(?:\?day=(\d{4}-\d{2}-\d{2}))?)$/;
 const norm = (kind: DudeKind, id: string) =>

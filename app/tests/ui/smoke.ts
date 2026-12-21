@@ -168,6 +168,7 @@ const CHAPTERS: [string, string][] = [
   ['notes keys', 'notes keys start'],
   ['ai plans', 'ai plans start'],
   ['notes sync', 'notes sync start'],
+  ['notes links', 'notes links start'],
 ];
 // the longest chapter takes about this long, in seconds
 const CHAPTER_S = 40;
@@ -6802,6 +6803,78 @@ const STEPS: Step[] = [
   [
     'notes history demo',
     `__notes.noteHistory = undefined; __key('k', { ctrlKey: true }); return __until(() => document.querySelector('.cmd input')).then(() => { __type('.cmd input', 'Note History'); return new Promise((ok) => setTimeout(ok, 200)); }).then(() => { if ([...document.querySelectorAll('.cmd li .t')].some((t) => t.textContent === 'Note History')) throw new Error('Note History in the demo'); __key('Escape'); return __until(() => !__S.overlay); })`,
+  ],
+  // ---------- chapter: notes links
+  // dude links followed (dudelinks.ts): a line with one is put first in Welcome; __lk types it (edit: left editing, the
+  // caret in it), __lkGo Tabs to it and presses Enter, __back is 4 again, onto Welcome. __toasted: every toast shown;
+  // __mbm: the demo's mailByMid, for the stand-ins to call and to put back
+  START('notes links'),
+  [
+    'links notes',
+    `window.__mbm = __demo.mailByMid; window.__toasted = []; new MutationObserver((ms) => ms.forEach((m) => m.addedNodes.forEach((n) => n.nodeType === 1 && __toasted.push(n.textContent)))).observe(document.getElementById('toast'), { childList: true }); const body = () => document.querySelector('.nt-body .cm-content'); window.__back = () => { document.activeElement?.blur(); __key('4'); return __until(() => __S.screen === 'notes' && __S.notes?.open === 'Welcome.md'); }; window.__lk = (line, edit) => { __key('Enter'); return __until(() => __S.notes.edit && document.activeElement === body()).then(() => { __ed(body()).view.dispatch({ changes: { from: 0, insert: line + '\\n' }, selection: { anchor: 3 }, userEvent: 'input.type' }); if (!edit) __key('Escape'); return __until(() => edit || (!__S.notes.edit && document.activeElement !== body())); }); }; window.__lkGo = () => { __toasted = []; __key('Tab'); return __until(() => document.querySelector('.nt-body .cm-wl-on')?.textContent.includes('dude://')).then(() => __key('Enter')); }; __key('4'); return __until(() => document.querySelector('[data-a="notes-home"]')).then((b) => { b.click(); return __until(() => __S.notes?.dir === '~/Notes' && document.querySelector('[data-note="Welcome.md"]')); }).then(() => { __click('[data-note="Welcome.md"]'); return __until(() => __S.notes.open === 'Welcome.md'); })`,
+    undefined,
+    0,
+  ],
+  // a mail in no list read: main finds it (finding mail…); Esc goes back to the list
+  [
+    'links follow mail',
+    `return __demo.search('Bucket quota').then((r) => __lk('[Bucket](dude://mail/' + r.threads[0].mids[0].slice(1, -1) + ')')).then(__lkGo).then(() => __until(() => __S.screen === 'thread' && __S.open?.subject === 'Bucket quota')).then(() => { if (!__toasted.includes('finding mail…')) throw new Error('toasts: ' + __toasted); __key('Escape'); return __until(() => __S.screen === 'list'); })`,
+    undefined,
+    0,
+  ],
+  // a mail in the list read opens from it: main isn't asked
+  [
+    'links follow mail list',
+    `const t = __S.threads.find((x) => x.subject.startsWith('Room booking')); window.__mids = []; __B.mailByMid = (id) => (__mids.push(id), __mbm.call(__B, id)); return __back().then(() => __lk('[Room](dude://mail/' + t.mids[0].slice(1, -1) + ')')).then(__lkGo).then(() => __until(() => __S.screen === 'thread' && __S.open?.id === t.id)).then(() => { if (__mids.length || __toasted.includes('finding mail…')) throw new Error('asked main: ' + __mids + ' ' + __toasted); })`,
+    undefined,
+    0,
+  ],
+  [
+    'links mail gone',
+    `return __back().then(() => __lk('[Gone](dude://mail/nope@x)')).then(__lkGo).then(() => __until(() => __toast() === 'mail not here.')).then(() => { if (__S.screen !== 'notes') throw new Error('on ' + __S.screen); })`,
+    undefined,
+    0,
+  ],
+  // a slow answer, the notes left meanwhile: it never pulls the screen to the mail
+  [
+    'links slow mail',
+    `__B.mailByMid = (id) => new Promise((ok) => setTimeout(() => ok(__mbm.call(__B, id)), 300)); return __demo.search('Bucket quota').then((r) => __lk('[Slow](dude://mail/' + r.threads[0].mids[0].slice(1, -1) + ')')).then(__lkGo).then(() => __until(() => __toasted.includes('finding mail…'))).then(() => { __key('1'); return new Promise((ok) => setTimeout(ok, 500)); }).then(() => { if (__S.screen === 'notes' || __S.open?.subject === 'Bucket quota') throw new Error('pulled to ' + __S.screen + ' ' + __S.open?.subject); __B.mailByMid = __mbm; })`,
+    undefined,
+    0,
+  ],
+  // editing, Alt Enter at the caret: the week on the event's day, its form open; Esc lets the form go
+  [
+    'links follow event',
+    `return __back().then(() => __lk('[Lunch](dude://event/cl?day=' + __day(0) + ')', true)).then(() => { __key('Enter', { altKey: true }); return __until(() => __S.screen === 'calendar' && __S.eventForm?.title === 'Lunch with Jun'); }).then(() => { const d = new Date(__S.calDay); if (d.toDateString() !== new Date().toDateString()) throw new Error('day ' + d); if (__S.notes.edit) throw new Error('note still editing'); document.activeElement?.blur(); __key('Escape'); return __until(() => !__S.eventForm); })`,
+    undefined,
+    0,
+  ],
+  [
+    'links event moved',
+    `return __back().then(() => __lk('[Lunch](dude://event/cl?day=' + __day(21) + ')')).then(__lkGo).then(() => __until(() => __toast() === 'event not there now. moved or gone.')).then(() => { const d = new Date(__S.calDay), w = new Date(); w.setDate(w.getDate() + 21); if (__S.screen !== 'calendar' || d.toDateString() !== w.toDateString() || __S.eventForm) throw new Error(__S.screen + ' ' + d + ' ' + !!__S.eventForm); })`,
+    undefined,
+    0,
+  ],
+  // reading, a click: the board with the todo open (the board seeds the demo's todos first); one not here is said
+  [
+    'links follow todo',
+    `const click = (s) => { const c = document.querySelector('.nt-body .cm-content'), v = __ed(c).view, r = v.coordsAtPos(v.state.doc.toString().indexOf(s) + 2); c.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true, clientX: r.left + 1, clientY: (r.top + r.bottom) / 2 })); }; document.activeElement?.blur(); __key('3'); return __until(() => __S.screen === 'board').then(__back).then(() => __lk('[Todo](dude://todo/demo1)')).then(() => { click('[Todo]'); return __until(() => __S.screen === 'board' && __S.todoForm?.id === 'demo1'); }).then(() => { document.activeElement?.blur(); __key('Escape'); return __until(() => !__S.todoForm); }).then(__back).then(() => __lk('[None](dude://todo/nope)')).then(() => { click('[None]'); return __until(() => __toast() === 'todo not here. todos stay on one computer.'); }).then(() => { if (__S.screen !== 'notes') throw new Error('on ' + __S.screen); })`,
+    undefined,
+    0,
+  ],
+  // the side pane on the person, till J takes it on to the next mail's sender
+  [
+    'links follow person',
+    `const em = () => document.querySelector('.contact .em')?.textContent, nm = () => document.querySelector('.contact .nm')?.textContent; return __lk('[@Pat](dude://person/sam.rivera@gmail.com)').then(__lkGo).then(() => __until(() => (__S.screen === 'list' || __S.screen === 'thread') && nm() === 'Pat' && em() === 'sam.rivera@gmail.com')).then(() => { document.activeElement?.blur(); __key('j'); return __until(() => nm() !== 'Pat' && em() && em() !== 'sam.rivera@gmail.com'); })`,
+    undefined,
+    0,
+  ],
+  // a dude link drawn as a link, its address dimmed
+  [
+    'links look',
+    `return __back().then(() => { const l = [...document.querySelectorAll('.nt-body .cm-wl')].find((x) => x.textContent.includes('dude://person')), a = l?.querySelector('.cm-dude-addr'); if (!l || a?.textContent !== '](dude://person/sam.rivera@gmail.com)') throw new Error('link ' + l?.outerHTML); if (getComputedStyle(a).color === getComputedStyle(l).color) throw new Error('address not dimmed'); })`,
+    undefined,
+    0,
   ],
 ];
 
