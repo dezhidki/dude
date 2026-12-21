@@ -439,7 +439,7 @@ export function TodoPane() {
             }
           }}
         />
-        <InNotes paths={f().id ? linkingTo('todo', [f().id ?? '']) : []} />
+        <InNotes paths={linkingTo('todo', f().id ? [f().id as string] : [])} />
         <div class="evrow">
           <span>
             <ic.check />

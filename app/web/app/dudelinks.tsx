@@ -7,7 +7,7 @@ import { errText } from '../errors.ts';
 import { type DudeRef, dudeLink, evKey, titleOf } from '../notelinks.ts';
 import { addDays, dayKey, dayStart, keyDay } from '../when.ts';
 import { ensureCalDay, events, goCal, goMail, openEvent, showTime } from './calendar.ts';
-import { B, change, keyOf, M, S, toast } from './core.ts';
+import { B, change, keyOf, M, S, toast, todoShown } from './core.ts';
 import { goNotes, nm, openNote } from './notes.ts';
 import { paneMail } from './pane.tsx';
 import { focusedMsg, openThread } from './thread.ts';
@@ -33,7 +33,7 @@ export async function openDude(r: DudeRef, label = '') {
     // not in a list read: main asks the server, the note stays till it answers
     const from = S.screen;
     toast('finding mail…');
-    let got: Thread | null;
+    let got: Thread | null | 'unsure';
     try {
       got = await B.mailByMid(mid);
     } catch (e) {
@@ -44,8 +44,8 @@ export async function openDude(r: DudeRef, label = '') {
     }
     const found = got;
     return change(() => {
-      if (!found) {
-        return toast('mail not here.');
+      if (!found || found === 'unsure') {
+        return toast(found ? 'mail not here. some folders no answer.' : 'mail not here.');
       }
       goMail();
       void openThread(found);
@@ -118,7 +118,7 @@ export function linkTarget(): { label: string; ref: DudeRef } | { error: string 
         }
       : { error: 'event has no id yet. try again soon.' };
   }
-  const id = S.todoForm?.id ?? (S.screen === 'board' ? S.todoSel : null),
+  const id = todoShown()?.id ?? (S.screen === 'board' ? S.todoSel : null),
     t = id ? todos().find((x) => x.id === id) : null;
   return t ? { label: t.title || '(no title)', ref: { kind: 'todo', id: t.id } } : null;
 }
@@ -132,12 +132,9 @@ export function linkText(): string | null {
   return t && 'ref' in t ? dudeLink(t.label, t.ref) : null;
 }
 
-/** a backlink taken: the notes (4), that note open for reading. A todo form closes: the notes have no pane for it */
+/** a backlink taken: the notes (4), that note open for reading. A todo form stays as typed, hidden till 1, 2 or 3 */
 export async function openNoteFrom(path: string) {
-  change(() => {
-    S.todoForm = null;
-    goNotes();
-  });
+  change(goNotes);
   await nm.ready;
   if (S.screen === 'notes') {
     change(() => openNote(path));

@@ -158,8 +158,8 @@ export function notesKey(x: Key): boolean {
 
 // Mod O, from any screen: a note by name
 export function noteChord({ e, k, mod }: Key): boolean {
-  if (!(mod && !e.shiftKey && !e.altKey && k.toLowerCase() === 'o') || S.eventForm || S.todoForm) {
-    return false; // an open event or todo would go with the screen
+  if (!(mod && !e.shiftKey && !e.altKey && k.toLowerCase() === 'o') || S.eventForm) {
+    return false; // an open event would go with the screen (a todo stays, as at 4)
   }
   e.preventDefault();
   void jumpNote();

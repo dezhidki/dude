@@ -42,7 +42,7 @@ import {
   weekMove,
 } from './calendar.ts';
 import { command } from './commands.ts';
-import { B, type CalItem, type Conv, change, LS, M, now, root, S, type TodoForm, toast } from './core.ts';
+import { B, type CalItem, type Conv, change, LS, M, now, root, S, type TodoForm, toast, todoShown } from './core.ts';
 import { current } from './data.ts';
 import { openCmd } from './layer.tsx';
 import { goNotes } from './notes.ts';
@@ -450,7 +450,7 @@ export function takeLabel(id: string) {
 
 // The form's keys, asked before the typing check: true when the key was one of them.
 export function todoFormKey(e: KeyboardEvent): boolean {
-  const f = S.todoForm,
+  const f = todoShown(),
     el = e.target as HTMLElement,
     k = e.key,
     field = el.dataset?.todo;

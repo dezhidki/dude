@@ -9,7 +9,17 @@ import MailComposer from 'nodemailer/lib/mail-composer/index.js';
 import type { Action, Folder, Invite, Msg, OutMsg, Person, Thread } from '../web/api.ts';
 import { addrList, isAddr, mid, splitList } from './addresses.ts';
 import { pickFolder, ROLES, toCriteria } from './criteria.ts';
-import { addr, connect, type Folders, ownFolders, roleMap, withBox, withOwnBox } from './imap.ts';
+import {
+  addr,
+  connect,
+  type Folders,
+  ownFolders,
+  roleMap,
+  SPAM_NAME,
+  TRASH_NAME,
+  withBox,
+  withOwnBox,
+} from './imap.ts';
 import { parseInvite } from './invite.ts';
 import { type Found, fetchList } from './lists.ts';
 import { htmlText } from './mailtext.ts';
@@ -525,9 +535,10 @@ export async function act(acct: Acct, t: Thread, action: Action, folder?: string
 }
 
 /** the conversation row holding the mail with this Message-ID (<> optional), null: none. Gmail asks All Mail; other
- * servers the inbox, Done, Sent, then your own folders (not Trash or Spam), 30 folders at most. The first folder's error
- * is thrown (run() retries); a later one's only when nothing is found, so a miss means every folder answered */
-export async function byMid(acct: Acct, id: string): Promise<Thread | null> {
+ * servers the inbox, Done, Sent, then your own folders (not Trash or Spam, by mark or by name), 30 folders at most, so
+ * a mail past them is not found. The first folder's error is thrown (run() retries); a later folder failing is skipped,
+ * and a miss then is 'unsure' */
+export async function byMid(acct: Acct, id: string): Promise<Thread | null | 'unsure'> {
   const full = mid(id),
     bare = full?.slice(1, -1) || '';
   if (!full || !bare || bare.length > 998) {
@@ -535,8 +546,9 @@ export async function byMid(acct: Acct, id: string): Promise<Thread | null> {
   }
   const e = await connect(acct),
     crit = { header: { 'message-id': bare } };
-  const find = async (box: string) =>
-    (await fetchList(acct, box, crit)).find((t) => (t.mids?.length ? t.mids : [t.messageId]).includes(full)) || null;
+  const find = async (box: string, path = false) =>
+    (await fetchList(acct, box, crit, path)).find((t) => (t.mids?.length ? t.mids : [t.messageId]).includes(full)) ||
+    null;
   const first = await find(e.gmail ? 'all' : 'inbox');
   if (first || e.gmail) {
     return first;
@@ -544,24 +556,24 @@ export async function byMid(acct: Acct, id: string): Promise<Thread | null> {
   const list = await e.client.list(),
     have = new Set(list.map((f) => f.path)),
     special = new Set([...Object.values(e.folders), ...Object.values(roleMap(list, e.gmail))]), // a Trash made since connect too
-    own = ownFolders(list, special).map((f) => f.path),
+    own = ownFolders(list, special)
+      .map((f) => f.path)
+      .filter((p) => !TRASH_NAME.test(p) && !SPAM_NAME.test(p)), // a second Trash by name (roleMap takes one)
     boxes = [e.folders.done, e.folders.sent].filter((p): p is string => !!p && have.has(p));
-  let err: unknown;
+  let unsure = false;
   // ponytail: 30 folders, one SELECT + SEARCH each, only on a miss; a wider account misses the rest
   for (const box of [...boxes, ...own].slice(0, 29)) {
     try {
-      const hit = await find(box);
+      const hit = await find(box, true);
       if (hit) {
         return hit;
       }
     } catch (x) {
-      err = x;
+      unsure = true; // one folder that always fails (a shared one SELECT refuses) never makes every miss an error
+      console.warn(`byMid: ${box}:`, x);
     }
   }
-  if (err) {
-    throw err;
-  }
-  return null;
+  return unsure ? 'unsure' : null;
 }
 
 export async function search(acct: Acct, q: string): Promise<Thread[]> {

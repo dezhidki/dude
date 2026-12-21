@@ -233,8 +233,12 @@ assert.strictEqual(evKey({ id: 'i', server: true }), undefined);
   // the demo's mailByMid takes an id with its <> or without
   const row = (await DemoBackend.search('Bucket quota')).threads[0],
     id = row.mids?.[0] as string;
-  assert.strictEqual((await DemoBackend.mailByMid(id))?.id, row.id);
-  assert.strictEqual((await DemoBackend.mailByMid(id.slice(1, -1)))?.id, row.id);
+  const idOf = async (x: string) => {
+    const r = await DemoBackend.mailByMid(x);
+    return r === 'unsure' ? r : r?.id;
+  };
+  assert.strictEqual(await idOf(id), row.id);
+  assert.strictEqual(await idOf(id.slice(1, -1)), row.id);
 }
 
 console.log('notelinks ok');

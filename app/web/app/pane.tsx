@@ -7,7 +7,7 @@ import { searchFor } from './actions.ts';
 import { TodoPane } from './board.tsx';
 import { tip } from './commands.ts';
 import { meAddr } from './compose.ts';
-import { afterChange, B, change, keyOf, listDate, nameOf, on, root, S } from './core.ts';
+import { afterChange, B, change, keyOf, listDate, nameOf, on, root, S, todoShown } from './core.ts';
 import { current, mailEra, readIndex } from './data.ts';
 import { openNoteFrom } from './dudelinks.tsx';
 import { press } from './events.ts';
@@ -23,7 +23,8 @@ import { CalSide, DayPane } from './week.tsx';
  * box answers it), or the sender's other mail, its searches and in notes */
 export const PANE =
   '.thread .in-notes [data-note], .pane [data-ev]:not([data-ev="inv"]), .contact [data-open], .contact [data-q], .contact [data-note]';
-export const paneItems = () => [...root.querySelectorAll<HTMLElement>(PANE)];
+/** the rows → J K reach: none hidden (the pane is not shown at 1200 px or less) */
+export const paneItems = () => [...root.querySelectorAll<HTMLElement>(PANE)].filter((e) => e.checkVisibility());
 
 /** the sender's domain the pane offers to search: none for an address that isn't plain, for free mail, where millions
  * send from, nor for your own */
@@ -51,7 +52,7 @@ export function Pane() {
     <>
       {S.screen === 'settings' ? (
         <SettingsPane />
-      ) : S.todoForm ? (
+      ) : todoShown() ? (
         <TodoPane />
       ) : S.screen === 'notes' ? null : S.screen === 'board' ? (
         <CalSide />

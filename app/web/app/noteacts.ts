@@ -524,8 +524,8 @@ export function noteSuggest(v: EditorView, typed: boolean) {
     m = /\[\[([^[\]|#^]*)$/.exec(before),
     p = m ? null : /(?:^|[\s(])@([^@\n[\]()]{0,40})$/.exec(before),
     mine = S.sugg?.el === el;
-  // a space right after the @ is no name begun: Enter there is a new line, never a person
-  if (!(m || (p && !/^\s/.test(p[1]))) || !(typed || mine)) {
+  // a space right after the @ is no name begun, and one at its end a name done: Enter there is a new line, never a person
+  if (!(m || (p && !/^\s|\s$/.test(p[1]))) || !(typed || mine)) {
     if (mine) {
       change(closeSugg);
     }

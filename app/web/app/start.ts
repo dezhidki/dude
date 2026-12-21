@@ -238,7 +238,7 @@ export function opened(acc: Account[]) {
   });
   showApp();
   setTimeout(loadContacts, 8000);
-  setTimeout(loadNotes, 2000); // in notes: shows before the first 4
+  setTimeout(() => loadNotes(true), 2000); // in notes: shows before the first 4
 }
 
 // Runs once every module has loaded (../main.js calls it): show the first screen, start the timers.

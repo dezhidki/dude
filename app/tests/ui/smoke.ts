@@ -6907,6 +6907,13 @@ const STEPS: Step[] = [
     undefined,
     0,
   ],
+  // nothing found, a folder past the inbox not answering: said so, not a plain miss
+  [
+    'links mail unsure',
+    `__B.mailByMid = () => Promise.resolve('unsure'); return __back().then(() => __lk('[Unsure](dude://mail/unsure@x)')).then(__lkGo).then(() => __until(() => __toast() === 'mail not here. some folders no answer.')).then(() => { __B.mailByMid = __mbm; if (__S.screen !== 'notes') throw new Error('on ' + __S.screen); })`,
+    undefined,
+    0,
+  ],
   // the person pinned is let go once J moves on: K back shows the mail's own sender, and the day pane is left as it was
   [
     'links person j k',
@@ -6918,6 +6925,13 @@ const STEPS: Step[] = [
   [
     'links at',
     `const c = '.nt-body .cm-content', sg = () => (__S.sugg?.items || []).map((i) => i.label).join('|'), wait = (ms) => new Promise((ok) => setTimeout(ok, ms)); __key('Enter'); return __until(() => __S.notes.edit && document.activeElement === document.querySelector(c)).then(() => { __typeAt(c, ' @pa'); return __until(() => sg().split('|').includes('Jun Park')); }).then(() => { if (__S.sugg.items.length > 6) throw new Error('many ' + sg()); __typeAt(c, 'rk'); return __until(() => sg() === 'Jun Park'); }).then(() => { __key('Enter'); return __until(() => !__S.sugg && __val(c).includes(' [@Jun Park](dude://person/jun.park@example.org)')); })`,
+    undefined,
+    0,
+  ],
+  // a space after the name: the name is done, the list shuts, and Enter is a new line, never Jun's link
+  [
+    'links at space',
+    `const c = '.nt-body .cm-content', sg = () => (__S.sugg?.items || []).map((i) => i.label).join('|'), n = () => __val(c).split('dude://person/jun.park').length, was = n(); __typeAt(c, ' ping @jun'); return __until(() => sg().split('|').includes('Jun Park')).then(() => { __typeAt(c, ' '); return __until(() => !__S.sugg); }).then(() => { __key('Enter'); return __until(() => __val(c).includes('ping @jun \\n')); }).then(() => { if (n() !== was || __S.sugg) throw new Error(JSON.stringify(__val(c).slice(-80))); })`,
     undefined,
     0,
   ],
@@ -6949,6 +6963,13 @@ const STEPS: Step[] = [
     undefined,
     0,
   ],
+  // the target open on screen when the line lands (4 pressed while a slow save is answered): its editor takes it, the caret stays
+  [
+    'links add open editor',
+    `const c = '.nt-body .cm-content', w = __notes.write, lines = (t) => t.split('- [Bucket quota](').length; let head, was; __notes.write = function (...a) { return new Promise((ok) => setTimeout(ok, 1500)).then(() => w.apply(this, a)); }; return __back().then(() => { __key('Enter'); return __until(() => __S.notes.edit); }).then(() => { __typeAt(c, 'ww'); was = lines(__val(c)); document.activeElement?.blur(); __key('1'); return __until(() => __S.screen === 'list' || __S.screen === 'thread'); }).then(() => { __toasted = []; return __addTo('Welcome', 'Welcome'); }).then(() => { __key('4'); return __until(() => __S.screen === 'notes' && document.querySelector(c)); }).then(() => { head = __ed(document.querySelector(c)).view.state.selection.main.head; if (__toasted.length) throw new Error('landed before the mount: ' + __toasted); return __until(() => __toasted.includes('added to Welcome.'), 3000); }).then(() => { const v = __ed(document.querySelector(c)).view, t = v.state.doc.toString(); if (!t.includes('ww') || lines(t) !== was + 1 || !/\\]\\(dude:\\/\\/mail\\/[^\\n]+\\)\\n$/.test(t)) throw new Error('editor ' + JSON.stringify(t.slice(-120))); if (v.state.selection.main.head !== head) throw new Error('caret ' + head + ' to ' + v.state.selection.main.head); return __until(() => __S.notes.files['Welcome.md'] === __val(c) && !__S.notes.dirty, 4000); }).finally(() => { __notes.write = w; })`,
+    undefined,
+    0,
+  ],
   // an event's pane: a new note made with the line, its link carrying the day
   [
     'links add new',
@@ -6956,10 +6977,24 @@ const STEPS: Step[] = [
     undefined,
     0,
   ],
+  // an event just made, its iCalUID not here yet: said, no link
+  [
+    'links event no id',
+    `document.activeElement?.blur(); __ev_click('Lunch with Jun'); return __until(() => __S.eventForm?.uid === 'cl').then(() => { __change(() => { __S.eventForm.uid = undefined; }); return __cmd('Copy Link'); }).then(() => __until(() => __toast() === 'event has no id yet. try again soon.')).then(() => { document.activeElement?.blur(); __key('Escape'); return __until(() => !__S.eventForm); })`,
+    undefined,
+    0,
+  ],
   // the board's picked todo
   [
     'links add todo',
     `document.activeElement?.blur(); __key('3'); return __until(() => __S.screen === 'board' && document.querySelector('.tb')).then(() => __until(() => { if (__S.todoSel && __todo(__S.todoSel)) return true; __key('Tab'); return false; })).then(() => __addTo('Weekly', 'Weekly')).then(() => __until(() => __toast() === 'added to Weekly.' && (__S.notes.files['work/Weekly.md'] || '').endsWith('](dude://todo/' + __S.todoSel + ')\\n'))).then(() => { if (__S.screen !== 'board') throw new Error('on ' + __S.screen); })`,
+    undefined,
+    0,
+  ],
+  // Weekly's save failed and held: the line goes after its held text, the one save writes both, no other copy
+  [
+    'links add held',
+    `const w = __notes.write, n = Object.keys(__S.notes.files).length; let fail = 1; __notes.write = function (...a) { return fail-- > 0 ? Promise.reject(new Error('disk gone')) : w.apply(this, a); }; document.activeElement?.blur(); __key('4'); return __until(() => __S.screen === 'notes').then(() => { __click('[data-note="work/Weekly.md"]'); return __until(() => __S.notes.open === 'work/Weekly.md'); }).then(() => { __key('Enter'); return __until(() => __S.notes.edit); }).then(() => { __typeAt('.nt-body .cm-content', 'hh'); document.activeElement?.blur(); __key('Escape'); __click('[data-note="Welcome.md"]'); return __until(() => __S.notes.open === 'Welcome.md' && __toast()?.startsWith('save fail: disk gone. trying again.')); }).then(() => { document.activeElement?.blur(); __key('3'); return __until(() => __S.screen === 'board'); }).then(() => __addTo('Weekly', 'Weekly')).then(() => __until(() => __toast() === 'added to Weekly. not saved yet. trying again.')).then(() => __until(() => { const t = __S.notes.files['work/Weekly.md'] || ''; return t.includes('hh') && t.endsWith('](dude://todo/' + __S.todoSel + ')\\n') && t.split('dude://todo/' + __S.todoSel).length === 3; }, 5000)).then(() => { const k = Object.keys(__S.notes.files); if (k.length !== n || k.some((p) => p.includes('other copy'))) throw new Error('files ' + k); }).finally(() => { __notes.write = w; })`,
     undefined,
     0,
   ],
@@ -6977,6 +7012,13 @@ const STEPS: Step[] = [
     undefined,
     0,
   ],
+  // at 1100 px the side pane is hidden: → J K walk the reader's notes alone, J at the last stays on it
+  ['links back narrow', 'resize:1100', '.thread .in-notes', 400],
+  [
+    'links back narrow j',
+    `const b = [...document.querySelectorAll('.thread .in-notes [data-note]')]; document.activeElement?.blur(); __key('ArrowRight'); if (document.activeElement !== b[0]) throw new Error('→ to ' + document.activeElement?.outerHTML.slice(0, 120)); for (const _ of b) __key('j'); if (document.activeElement !== b.at(-1)) throw new Error('J to ' + document.activeElement?.outerHTML.slice(0, 120)); __key('k'); if (b.length > 1 && document.activeElement !== b.at(-2)) throw new Error('K to ' + document.activeElement?.outerHTML.slice(0, 120)); __key('Escape');`,
+  ],
+  ['links back wide', 'resize:1400', '.thread .in-notes', 400],
   // the event's pane: its notes, a note renamed by another app follows
   [
     'links back event',
@@ -6991,10 +7033,11 @@ const STEPS: Step[] = [
     undefined,
     0,
   ],
-  // the todo's pane: its note opens, the todo's form let go (the notes have no pane for it)
+  // the todo's pane: its note opens; the form stays as typed, hidden on the notes (no pane there), and Esc there leaves
+  // it be. 3 shows it again, as after 4
   [
     'links back todo',
-    `const id = /dude:\\/\\/todo\\/([^)]+)\\)/.exec(__S.notes.files['work/Weekly.md'])[1]; document.activeElement?.blur(); __key('3'); return __until(() => __S.screen === 'board' && document.querySelector('[data-todo-id="' + id + '"]')).then((c) => { c.click(); return __until(() => __S.todoForm?.id === id && document.querySelector('.todo-pane .in-notes [data-note="work/Weekly.md"]')); }).then((b) => { b.click(); return __until(() => __S.screen === 'notes' && __S.notes.open === 'work/Weekly.md'); }).then(() => { if (__S.todoForm || document.querySelector('.todo-pane')) throw new Error('todo pane on the notes'); })`,
+    `const id = /dude:\\/\\/todo\\/([^)]+)\\)/.exec(__S.notes.files['work/Weekly.md'])[1], hidden = () => __S.screen === 'notes' && __S.todoForm?.id === id && !document.querySelector('.todo-pane'); document.activeElement?.blur(); __key('3'); return __until(() => __S.screen === 'board' && document.querySelector('[data-todo-id="' + id + '"]')).then((c) => { c.click(); return __until(() => __S.todoForm?.id === id && document.querySelector('.todo-pane .in-notes [data-note="work/Weekly.md"]')); }).then((b) => { __type('[data-todo="title"]', 'Typed, not saved'); b.click(); return __until(() => hidden() && __S.notes.open === 'work/Weekly.md'); }).then(() => { __key('Escape'); __key('Enter', { ctrlKey: true }); return new Promise((ok) => setTimeout(ok, 150)); }).then(() => { if (!hidden()) throw new Error('form let go on the notes'); __key('3'); return __until(() => __S.screen === 'board' && __val('[data-todo="title"]') === 'Typed, not saved'); }).then(() => { document.activeElement?.blur(); __key('4'); return __until(hidden); }).then(() => { __key('3'); return __until(() => __S.screen === 'board' && __val('[data-todo="title"]') === 'Typed, not saved'); }).then(() => { document.activeElement?.blur(); __key('Escape'); return __until(() => !__S.todoForm); }).then(() => { document.activeElement?.blur(); __key('4'); return __until(() => __S.screen === 'notes'); })`,
     undefined,
     0,
   ],
@@ -7017,6 +7060,14 @@ const STEPS: Step[] = [
   [
     'links back before 4',
     `return __until(() => window.__opened && document.querySelector('[data-a="start"]')).then(() => __notes.useHome()).then(() => __B.accounts()).then((a) => { __opened(a); return __until(() => __S.screen === 'list' && __S.threads.find((t) => t.subject.startsWith('Room booking'))); }).then((t) => { __notes.outside.put('Plans.md', '- [Room](dude://mail/' + t.mids[0].slice(1, -1) + ')\\n'); __notified(t.id); return __until(() => __S.screen === 'thread' && __S.open?.id === t.id && __S.msgs.length); }).then(() => __until(() => document.querySelector('.thread .in-notes [data-note="Plans.md"]'), 3000)).then(() => { if (__S.screen !== 'thread') throw new Error('on ' + __S.screen); })`,
+    undefined,
+    0,
+  ],
+  // the read at start failing: nothing said then (only logged); the 4 after reads again and says it
+  ['links quiet reload', 'location.reload()', undefined, 0],
+  [
+    'links quiet start',
+    `const said = []; new MutationObserver((ms) => ms.forEach((m) => m.addedNodes.forEach((n) => n.nodeType === 1 && said.push(n.textContent)))).observe(document.getElementById('toast'), { childList: true }); const o = __notes.open; return __until(() => window.__opened && document.querySelector('[data-a="start"]')).then(() => { __notes.open = () => Promise.reject(new Error('folder gone')); return __B.accounts(); }).then((a) => { __opened(a); return __until(() => __S.screen === 'list').then(() => new Promise((ok) => setTimeout(ok, 2600))); }).then(() => { if (said.some((t) => t.startsWith('notes fail'))) throw new Error('said at start: ' + said); document.activeElement?.blur(); __key('4'); return __until(() => __toast() === 'notes fail: folder gone'); }).finally(() => { __notes.open = o; })`,
     undefined,
     0,
   ],

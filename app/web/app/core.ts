@@ -495,6 +495,8 @@ const [store, setStore] = createStore<State>({
   folders: null,
 });
 export const S = store;
+/** the todo form on screen: the notes have no pane for it, and keep it as it is till 1, 2 or 3 */
+export const todoShown = () => (S.screen === 'notes' ? null : S.todoForm);
 /** the screens that leave the mail behind: 1 goes back to it */
 export const awayFromMail = () => S.screen === 'calendar' || S.screen === 'board' || S.screen === 'notes';
 export const isGmail = () => !!(S.account && S.account.provider === 'google');

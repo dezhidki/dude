@@ -62,7 +62,13 @@ class FakeImap {
     this.out = true;
   }
   async list() {
-    const use: Record<string, string> = { Archive: '\\Archive', Sent: '\\Sent', '[Gmail]/All Mail': '\\All' };
+    const use: Record<string, string> = {
+      Archive: '\\Archive',
+      Sent: '\\Sent',
+      '[Gmail]/All Mail': '\\All',
+      Rubbish: '\\Junk',
+      Moderated: '\\Junk', // a second Spam by mark: roleMap takes one, the mark alone keeps this one out
+    };
     return Object.keys(boxes).map((path) => ({ path, delimiter: '/', specialUse: use[path], flags: new Set() }));
   }
   async mailboxCreate(p: string | string[]) {
@@ -310,18 +316,23 @@ reset();
 assert.strictEqual(subjects(await mail.search(gmail, 'from:maya has:attachment Isomöttönen')), 'Gmail thesis');
 assert.deepStrictEqual(searched, [['[Gmail]/All Mail', { gmraw: 'from:maya has:attachment Isomöttönen' }]]);
 
+/** byMid's row, for a test that wants one ('unsure' has none) */
+const hit = async (a: Acct, id: string) => {
+  const t = await mail.byMid(a, id);
+  return t === 'unsure' ? undefined : t;
+};
 // byMid: a dude://mail link's mail, by its Message-ID: the inbox, Done, then Sent; Gmail's All Mail alone
 reset();
-const done11 = await mail.byMid(outlook, '<11@x>');
+const done11 = await hit(outlook, '<11@x>');
 assert.strictEqual(done11?.folder, 'Archive');
 assert.ok(done11?.mids?.includes('<11@x>'));
-assert.strictEqual((await mail.byMid(outlook, '<1@x>'))?.folder, 'INBOX');
-assert.strictEqual((await mail.byMid(outlook, '<21@x>'))?.folder, 'Sent');
-assert.strictEqual(await mail.byMid(outlook, '<nope@x>'), null);
-assert.strictEqual((await mail.byMid(outlook, '11@x'))?.folder, 'Archive'); // no <>: the same
+assert.strictEqual((await hit(outlook, '<1@x>'))?.folder, 'INBOX');
+assert.strictEqual((await hit(outlook, '<21@x>'))?.folder, 'Sent');
+assert.strictEqual(await hit(outlook, '<nope@x>'), null);
+assert.strictEqual((await hit(outlook, '11@x'))?.folder, 'Archive'); // no <>: the same
 for (const bad of ['', '<>', `<${'a'.repeat(999)}>`]) {
   searched = [];
-  assert.strictEqual(await mail.byMid(outlook, bad), null, bad.slice(0, 9)); // '' would match every mail
+  assert.strictEqual(await hit(outlook, bad), null, bad.slice(0, 9)); // '' would match every mail
   assert.deepStrictEqual(searched, []);
 }
 // then your own folders, not Trash or Spam, only on a miss, 30 folders at most
@@ -329,13 +340,39 @@ boxes.Trash = [msg(41, 'Binned', maya, NOW)];
 boxes.Junk = [msg(42, 'Spammy', maya, NOW)];
 boxes['Work/Thesis'] = [msg(43, 'Filed thesis', maya, NOW)];
 searched = [];
-assert.strictEqual((await mail.byMid(outlook, '<43@x>'))?.folder, 'Work/Thesis');
+assert.strictEqual((await hit(outlook, '<43@x>'))?.folder, 'Work/Thesis');
 assert.deepStrictEqual(
   searched.map(([box]) => box),
   ['INBOX', 'Archive', 'Sent', 'Work/Thesis'],
 );
-assert.strictEqual(await mail.byMid(outlook, '<41@x>'), null);
-assert.strictEqual(await mail.byMid(outlook, '<42@x>'), null);
+assert.strictEqual(await hit(outlook, '<41@x>'), null);
+assert.strictEqual(await hit(outlook, '<42@x>'), null);
+// a folder the server marks Spam, and Trash and Spam by name in other tongues: never searched
+const binned = [
+  'Rubbish',
+  'Moderated',
+  'Bin',
+  'INBOX/Papierkorb',
+  'Roskakori',
+  'Roskaposti',
+  'Poistetut',
+  'Deleted Items',
+];
+binned.forEach((b, i) => {
+  boxes[b] = [msg(50 + i, 'Binned too', maya, NOW)];
+});
+for (const [i, b] of binned.entries()) {
+  searched = [];
+  assert.strictEqual(await hit(outlook, `<${50 + i}@x>`), null, b);
+  assert.ok(!searched.some(([box]) => binned.includes(box)), b);
+}
+for (const b of binned) {
+  delete boxes[b];
+}
+// a folder of your own named like a role key is that folder, not the role's
+boxes.sent = [msg(44, 'Lower sent', maya, NOW)];
+assert.strictEqual((await hit(outlook, '<44@x>'))?.folder, 'sent');
+delete boxes.sent;
 searched = [];
 await mail.byMid(outlook, '<1@x>');
 assert.deepStrictEqual(searched.length, 1); // a hit in the inbox: no more folders
@@ -343,20 +380,22 @@ for (let i = 0; i < 40; i++) {
   boxes[`F${String(i).padStart(2, '0')}`] = [];
 }
 searched = [];
-assert.strictEqual(await mail.byMid(outlook, '<nope@x>'), null);
+assert.strictEqual(await hit(outlook, '<nope@x>'), null);
 assert.strictEqual(searched.length, 30);
-// a folder's error is not a miss: the first one's is thrown, a later one's when nothing is found
+// the first folder's error is thrown; a later one is skipped, and a miss then is unsure (never an error at each miss)
 reset();
 failing = 'INBOX';
 await assert.rejects(mail.byMid(outlook, '<11@x>'), /server said no/);
 failing = 'Sent';
-assert.strictEqual((await mail.byMid(outlook, '<11@x>'))?.folder, 'Archive'); // found before Sent
-await assert.rejects(mail.byMid(outlook, '<nope@x>'), /server said no/);
+assert.strictEqual((await hit(outlook, '<11@x>'))?.folder, 'Archive'); // found before Sent
+assert.strictEqual(await mail.byMid(outlook, '<nope@x>'), 'unsure');
+boxes['Work/Thesis'] = [msg(43, 'Filed thesis', maya, NOW)];
+assert.strictEqual((await hit(outlook, '<43@x>'))?.folder, 'Work/Thesis'); // found past Sent
 failing = '[Gmail]/All Mail';
 await assert.rejects(mail.byMid(gmail, '<31@x>'), /server said no/);
 reset();
-assert.strictEqual((await mail.byMid(gmail, '<31@x>'))?.subject, 'Gmail thesis');
-assert.strictEqual(await mail.byMid(gmail, '<nope@x>'), null);
+assert.strictEqual((await hit(gmail, '<31@x>'))?.subject, 'Gmail thesis');
+assert.strictEqual(await hit(gmail, '<nope@x>'), null);
 assert.deepStrictEqual(
   searched.map(([box]) => box),
   ['[Gmail]/All Mail', '[Gmail]/All Mail'],

@@ -302,6 +302,7 @@ if (!DESKTOP) {
     __press: (id: CommandId) => change(() => command(id).run()),
     __S: S,
     __B: B,
+    __change: change,
     __commands: () =>
       COMMANDS.map((c) => ({
         id: c.id,
