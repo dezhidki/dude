@@ -6,7 +6,7 @@ import { searchFor } from './actions.ts';
 import { TodoPane } from './board.tsx';
 import { tip } from './commands.ts';
 import { meAddr } from './compose.ts';
-import { B, change, keyOf, listDate, nameOf, on, root, S } from './core.ts';
+import { afterChange, B, change, keyOf, listDate, nameOf, on, root, S } from './core.ts';
 import { current, mailEra, readIndex } from './data.ts';
 import { press } from './events.ts';
 import { ic } from './icons.tsx';
@@ -31,6 +31,16 @@ export function searchDomain(address: string | undefined) {
 
 /** the mail the side pane shows the sender of: the one open, else the one highlighted (not a picked one) */
 export const paneMail = () => (S.screen === 'thread' ? S.open : current());
+const paneKey = () => {
+  const m = paneMail();
+  return m ? keyOf(m) : '';
+};
+// the person a dude link pinned, let go once another mail is the pane's (J, K, a click): K back finds the sender again
+afterChange.run = () => {
+  if (S.person && S.person.at !== paneKey()) {
+    S.person = null;
+  }
+};
 
 export function Pane() {
   return (
@@ -41,7 +51,7 @@ export function Pane() {
         <TodoPane />
       ) : S.screen === 'notes' ? null : S.screen === 'board' ? (
         <CalSide />
-      ) : S.screen === 'calendar' || S.pane === 'calendar' || S.eventForm || invOf() ? (
+      ) : S.screen === 'calendar' || (S.pane === 'calendar' && !S.person) || S.eventForm || invOf() ? (
         S.screen === 'calendar' ? (
           <CalSide />
         ) : (
@@ -99,9 +109,8 @@ function Contact() {
   const t = paneMail;
   // the person a dude link pinned, while the pane's mail is the one it was pinned beside; else the mail's sender
   const who = () => {
-    const p = S.person,
-      m = t();
-    return p && p.at === (m ? keyOf(m) : '') ? p.who : m?.from;
+    const p = S.person;
+    return p && p.at === paneKey() ? p.who : t()?.from;
   };
   const addr = createMemo(() => (who()?.address || '').toLowerCase());
   const plain = () => plainAddr(addr()); // anything else gets the folder's rows alone: a search could misread it

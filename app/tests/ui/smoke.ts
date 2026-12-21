@@ -6809,6 +6809,13 @@ const STEPS: Step[] = [
   // caret in it), __lkGo Tabs to it and presses Enter, __back is 4 again, onto Welcome. __toasted: every toast shown;
   // __mbm: the demo's mailByMid, for the stand-ins to call and to put back
   START('notes links'),
+  // no folder picked yet (the demo's first 4 offers one): Add to Note says so, and the screen stays
+  [
+    'links no folder',
+    `if (__S.notes) throw new Error('notes read already'); return __cmd('Add to Note').then(() => __until(() => __toast() === 'no notes folder. 4 picks one.').catch(() => { throw new Error('toast ' + __toast() + ' notes ' + JSON.stringify(__S.notes?.dir) + ' on ' + __S.screen + ' ' + JSON.stringify(__S.overlay)); })).then(() => { if (__S.screen !== 'list' || __S.overlay) throw new Error(__S.screen + ' ' + JSON.stringify(__S.overlay)); })`,
+    undefined,
+    0,
+  ],
   [
     'links notes',
     `window.__mbm = __demo.mailByMid; window.__toasted = []; new MutationObserver((ms) => ms.forEach((m) => m.addedNodes.forEach((n) => n.nodeType === 1 && __toasted.push(n.textContent)))).observe(document.getElementById('toast'), { childList: true }); const body = () => document.querySelector('.nt-body .cm-content'); window.__back = () => { document.activeElement?.blur(); __key('4'); return __until(() => __S.screen === 'notes' && __S.notes?.open === 'Welcome.md'); }; window.__lk = (line, edit) => { __key('Enter'); return __until(() => __S.notes.edit && document.activeElement === body()).then(() => { __ed(body()).view.dispatch({ changes: { from: 0, insert: line + '\\n' }, selection: { anchor: 3 }, userEvent: 'input.type' }); if (!edit) __key('Escape'); return __until(() => edit || (!__S.notes.edit && document.activeElement !== body())); }); }; window.__lkGo = () => { __toasted = []; __key('Tab'); return __until(() => document.querySelector('.nt-body .cm-wl-on')?.textContent.includes('dude://')).then(() => __key('Enter')); }; __key('4'); return __until(() => document.querySelector('[data-a="notes-home"]')).then((b) => { b.click(); return __until(() => __S.notes?.dir === '~/Notes' && document.querySelector('[data-note="Welcome.md"]')); }).then(() => { __click('[data-note="Welcome.md"]'); return __until(() => __S.notes.open === 'Welcome.md'); })`,
@@ -6873,6 +6880,69 @@ const STEPS: Step[] = [
   [
     'links look',
     `return __back().then(() => { const l = [...document.querySelectorAll('.nt-body .cm-wl')].find((x) => x.textContent.includes('dude://person')), a = l?.querySelector('.cm-dude-addr'); if (!l || a?.textContent !== '](dude://person/sam.rivera@gmail.com)') throw new Error('link ' + l?.outerHTML); if (getComputedStyle(a).color === getComputedStyle(l).color) throw new Error('address not dimmed'); })`,
+    undefined,
+    0,
+  ],
+  // main's search failing: said, and the note stays
+  [
+    'links mail find fail',
+    `__B.mailByMid = () => Promise.reject(new Error('boom')); return __back().then(() => __lk('[Fail](dude://mail/fail@x)')).then(__lkGo).then(() => __until(() => __toast()?.startsWith('mail find fail: '))).then(() => { __B.mailByMid = __mbm; if (__S.screen !== 'notes') throw new Error('on ' + __S.screen); })`,
+    undefined,
+    0,
+  ],
+  // the person pinned is let go once J moves on: K back shows the mail's own sender, and the day pane is left as it was
+  [
+    'links person j k',
+    `const nm = () => document.querySelector('.contact .nm')?.textContent; return __lk('[@Pat](dude://person/sam.rivera@gmail.com)').then(__lkGo).then(() => __until(() => nm() === 'Pat')).then(() => { document.activeElement?.blur(); __key('j'); return __until(() => nm() && nm() !== 'Pat'); }).then(() => { __key('k'); return __until(() => !__S.person && nm() && nm() !== 'Pat'); }).then(__back)`,
+    undefined,
+    0,
+  ],
+  // @ at a word's start: people, typing goes on; Enter writes the link
+  [
+    'links at',
+    `const c = '.nt-body .cm-content', sg = () => (__S.sugg?.items || []).map((i) => i.label).join('|'), wait = (ms) => new Promise((ok) => setTimeout(ok, ms)); __key('Enter'); return __until(() => __S.notes.edit && document.activeElement === document.querySelector(c)).then(() => { __typeAt(c, ' @pa'); return __until(() => sg().split('|').includes('Jun Park')); }).then(() => { if (__S.sugg.items.length > 6) throw new Error('many ' + sg()); __typeAt(c, 'rk'); return __until(() => sg() === 'Jun Park'); }).then(() => { __key('Enter'); return __until(() => !__S.sugg && __val(c).includes(' [@Jun Park](dude://person/jun.park@example.org)')); })`,
+    undefined,
+    0,
+  ],
+  // an address, a name no one has and a space after the @: no list; Esc stops editing
+  [
+    'links at no',
+    `const c = '.nt-body .cm-content', sg = () => (__S.sugg?.items || []).map((i) => i.label).join('|'), wait = (ms) => new Promise((ok) => setTimeout(ok, ms)); __typeAt(c, ' ann@aal'); return wait(150).then(() => { if (__S.sugg) throw new Error('address ' + sg()); __typeAt(c, ' @zzzz'); return wait(150); }).then(() => { if (__S.sugg) throw new Error('zzzz ' + sg()); __typeAt(c, ' @'); return __until(() => __S.sugg); }).then(() => { __typeAt(c, ' '); return __until(() => !__S.sugg); }).then(() => { __key('Escape'); return __until(() => !__S.notes.edit); })`,
+    undefined,
+    0,
+  ],
+  // Copy Link on the mail in the reader
+  [
+    'links copy',
+    `navigator.clipboard.writeText = (t) => ((window.__clip = t), Promise.resolve()); return __demo.search('Bucket quota').then((r) => { window.__bq = r.threads[0].mids.map((m) => m.slice(1, -1)); return __lk('[Bucket](dude://mail/' + __bq[0] + ')'); }).then(__lkGo).then(() => __until(() => __S.screen === 'thread' && __S.open?.subject === 'Bucket quota' && __S.msgs.length)).then(() => __cmd('Copy Link')).then(() => __until(() => __toast() === 'link copied.')).then(() => { const m = /^\\[Bucket quota\\]\\(dude:\\/\\/mail\\/(.+)\\)$/.exec(__clip); if (!m || !__bq.includes(m[1])) throw new Error('copied ' + __clip); })`,
+    undefined,
+    0,
+  ],
+  // Add to Note on it: the line at Weekly's end, the reader still there
+  [
+    'links add',
+    `const pick = (t) => __until(() => [...document.querySelectorAll('.cmd li')].find((l) => l.querySelector('.t')?.textContent === t)).then((r) => r.click()); window.__addTo = (q, row) => __cmd('Add to Note').then(() => __until(() => document.querySelector('.cmd input') && __S.overlay?.mode === 'addnote')).then(() => { __type('.cmd input', q); return pick(row); }); return __addTo('Weekly', 'Weekly').then(() => __until(() => __toast() === 'added to Weekly.')).then(() => { const t = __S.notes.files['work/Weekly.md']; if (t !== 'talk to [[Maya]] about [[Plan Q1]].\\n' + __clip.replace(/^/, '- ') + '\\n') throw new Error('Weekly ' + JSON.stringify(t)); if (__S.screen !== 'thread' || __S.open?.subject !== 'Bucket quota') throw new Error('on ' + __S.screen); })`,
+    undefined,
+    0,
+  ],
+  // the target open with typing not saved yet: both kept, in the note itself, no other copy
+  [
+    'links add open dirty',
+    `const n = Object.keys(__S.notes.files).length; return __back().then(() => { __key('Enter'); return __until(() => __S.notes.edit); }).then(() => { __typeAt('.nt-body .cm-content', 'qqzz'); document.activeElement?.blur(); __key('1'); return __until(() => __S.screen === 'list' || __S.screen === 'thread'); }).then(() => __addTo('Welcome', 'Welcome')).then(() => __until(() => __toast() === 'added to Welcome.' && /qqzz[\\s\\S]*\\n- \\[[^\\n]*\\]\\(dude:\\/\\/mail\\/[^\\n]+\\)\\n$/.test(__S.notes.files['Welcome.md'] || ''), 3000)).then(() => { const k = Object.keys(__S.notes.files); if (k.length !== n || k.some((p) => p.includes('other copy'))) throw new Error('files ' + k); })`,
+    undefined,
+    0,
+  ],
+  // an event's pane: a new note made with the line, its link carrying the day
+  [
+    'links add new',
+    `document.activeElement?.blur(); __key('2'); return __until(() => __S.screen === 'calendar').then(() => { __key('t'); return __until(() => document.querySelector('.cal-ev') && [...document.querySelectorAll('.cal-ev')].some((c) => c.textContent.includes('Lunch with Jun'))); }).then(() => { __ev_click('Lunch with Jun'); return __until(() => __S.eventForm?.uid === 'cl'); }).then(() => __addTo('Lunch log', 'New Note: Lunch log')).then(() => __until(() => __toast() === 'added to Lunch log.')).then(() => { const t = __S.notes.files['Lunch log.md']; if (!/^- \\[Lunch with Jun\\]\\(dude:\\/\\/event\\/cl\\?day=\\d{4}-\\d{2}-\\d{2}\\)\\n$/.test(t || '')) throw new Error('Lunch log ' + JSON.stringify(t)); if (__S.screen !== 'calendar' || !__S.eventForm) throw new Error('left'); document.activeElement?.blur(); __key('Escape'); return __until(() => !__S.eventForm); })`,
+    undefined,
+    0,
+  ],
+  // the board's picked todo
+  [
+    'links add todo',
+    `document.activeElement?.blur(); __key('3'); return __until(() => __S.screen === 'board' && document.querySelector('.tb')).then(() => __until(() => { if (__S.todoSel && __todo(__S.todoSel)) return true; __key('Tab'); return false; })).then(() => __addTo('Weekly', 'Weekly')).then(() => __until(() => __toast() === 'added to Weekly.' && (__S.notes.files['work/Weekly.md'] || '').endsWith('](dude://todo/' + __S.todoSel + ')\\n'))).then(() => { if (__S.screen !== 'board') throw new Error('on ' + __S.screen); })`,
     undefined,
     0,
   ],

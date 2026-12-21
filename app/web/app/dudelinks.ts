@@ -3,12 +3,12 @@
 
 import type { Thread } from '../api.ts';
 import { errText } from '../errors.ts';
-import { type DudeRef, evKey } from '../notelinks.ts';
+import { type DudeRef, dudeLink, evKey } from '../notelinks.ts';
 import { addDays, dayKey, dayStart, keyDay } from '../when.ts';
 import { ensureCalDay, events, goCal, goMail, openEvent, showTime } from './calendar.ts';
 import { B, change, keyOf, M, S, toast } from './core.ts';
 import { paneMail } from './pane.tsx';
-import { openThread } from './thread.ts';
+import { focusedMsg, openThread } from './thread.ts';
 import { goBoard, openTodo, todos } from './todo.ts';
 import { weekStartOf } from './week.tsx';
 
@@ -57,11 +57,14 @@ export async function openDude(r: DudeRef, label = '') {
     });
     await ensureCalDay();
     const ws = weekStartOf(S.calDay),
-      keys = Array.from({ length: 7 }, (_, i) => dayKey(addDays(ws, i)));
-    while (ask === asks && S.screen === 'calendar' && keys.some((k) => S.cal.loading.has(k))) {
-      await new Promise((ok) => setTimeout(ok, 50)); // a load asked before this one
+      keys = Array.from({ length: 7 }, (_, i) => dayKey(addDays(ws, i))),
+      still = () => ask === asks && S.screen === 'calendar' && weekStartOf(S.calDay) === ws; // not gone to another week
+    // ponytail: polls a load asked before this one, so a load that never ends polls till the week is left; keep the
+    // range's promise in ensureCalRange and await it if that matters
+    while (still() && keys.some((k) => S.cal.loading.has(k))) {
+      await new Promise((ok) => setTimeout(ok, 50));
     }
-    if (ask !== asks || S.screen !== 'calendar') {
+    if (!still()) {
       return;
     }
     const x = [...(r.day ? [r.day] : []), ...keys]
@@ -85,11 +88,44 @@ export async function openDude(r: DudeRef, label = '') {
       openTodo(r.id);
     });
   }
-  // a person: the mail screen, its side pane on them till another mail is the pane's
+  // a person: the mail screen, its side pane on them (over the day) till another mail is the pane's (pane.tsx)
   change(() => {
     goMail();
-    S.pane = 'contact'; // over the day beside the mail
     const t = paneMail();
     S.person = { who: { name: label.replace(/^@/, '').trim(), address: r.id }, at: t ? keyOf(t) : '' };
   });
+}
+
+/** what Copy Link and Add to Note link: the mail in the reader, else the list's highlighted one, else the open event
+ * (one saved), else the open todo, else the board's picked one. null: none, so both commands hide */
+export function linkTarget(): { label: string; ref: DudeRef } | { error: string } | null {
+  const m = focusedMsg() ?? (S.screen === 'list' || S.screen === 'thread' ? paneMail() : null);
+  if (m) {
+    const id = ('mids' in m ? m.mids?.at(-1) : undefined) ?? m.messageId; // a list's row: its newest mail's
+    return id
+      ? { label: m.subject || '(no subject)', ref: { kind: 'mail', id } }
+      : { error: 'mail has no id. no link.' };
+  }
+  const f = S.eventForm;
+  if (f?.id) {
+    // just made on the server: its iCalUID comes with the week's next load
+    return f.uid
+      ? {
+          label: f.title || '(no title)',
+          ref: { kind: 'event', id: f.uid, ...(f.start !== undefined && { day: dayKey(f.start) }) },
+        }
+      : { error: 'event has no id yet. try again soon.' };
+  }
+  const id = S.todoForm?.id ?? (S.screen === 'board' ? S.todoSel : null),
+    t = id ? todos().find((x) => x.id === id) : null;
+  return t ? { label: t.title || '(no title)', ref: { kind: 'todo', id: t.id } } : null;
+}
+
+/** the link's Markdown, or why there's none (said) */
+export function linkText(): string | null {
+  const t = linkTarget();
+  if (t && 'error' in t) {
+    toast(t.error);
+  }
+  return t && 'ref' in t ? dudeLink(t.label, t.ref) : null;
 }

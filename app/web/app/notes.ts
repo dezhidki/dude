@@ -297,9 +297,57 @@ export function goNotes() {
   }
   leaveMail();
   S.screen = 'notes';
+  void loadNotes();
+}
+
+/** the folder read, once: at the first 4, or Add to Note */
+export function loadNotes() {
   if (!S.notes) {
     nm.ready ??= take(N.open());
   }
+  return nm.ready;
+}
+
+/** Add to Note: line put at the end of the note at path (made when not there), the screen left as it is. The open note
+ * takes it through its editor, so its text not saved stays; another is written after the saves on their way */
+export async function appendToNote(path: string, line: string) {
+  await settled();
+  const n = S.notes;
+  if (!n) {
+    return;
+  }
+  const lock = n.files[path] === null ? 'TOO_BIG' : n.locked[path],
+    text = n.open === path ? nm.text : (n.files[path] ?? ''),
+    tail = (text && !text.endsWith('\n') ? '\n' : '') + line;
+  if (lock) {
+    return toast(`note fail: ${NOTE_SAYS[lock]}`);
+  }
+  if (n.open === path) {
+    return change(() => {
+      const v = nm.ed?.view;
+      if (v) {
+        v.dispatch({
+          changes: { from: v.state.doc.length, insert: tail },
+          selection: v.state.selection,
+          userEvent: 'input',
+        });
+      } else {
+        edited(text + tail);
+      }
+      toast(`added to ${titleOf(path)}.`);
+    });
+  }
+  const made = !(path in n.files);
+  let d: NotesDiff;
+  try {
+    d = await (made ? N.create(path, line) : N.write(path, text + tail, text));
+  } catch (e) {
+    return toast(`note fail: ${noteErr(e)}`);
+  }
+  change(() => {
+    applyDiff(d, false);
+    toast(`added to ${titleOf(made ? d.files[0].path : path)}.`); // a new one: the free name main gave it
+  });
 }
 
 /** another folder: the open note's text not saved goes first, synchronously, so none lands in the new one. The

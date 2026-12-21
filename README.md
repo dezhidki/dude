@@ -42,7 +42,7 @@ Builds are unsigned. First run:
 - **Typed times** for remind, send later, events, jump to date: `8 am`, `2h`, `3 days`, `mon 9:30`, `aug 7`, `next week`, `this weekend`, `tomorrow 2 pm 30 min`, `dec 9 - 11`, `9.12.`, `dec 9 2027`, `all day`, `2-3pm`.
 - **Calendar**: day pane beside mail, week view, create/edit/delete events, all-day and multi-day events. Show as: free, maybe, busy, away, elsewhere. Google: free, busy only. Guests get real invites. Google: Calendar API, no extra step. Microsoft 365: run **Connect Calendar** once (Exchange Web Services). Microsoft 365: type a letter or digit in where for rooms. names with a word starting with it come first. empty where shows rooms you booked here. rooms show free or busy. `↓` then `Enter` picks one. saving books it. Repeats: a when that starts with every makes one series, one invite. `every tue 13.30 until feb 2`, `every weekday 9-10 10 times`, `every 2 weeks on mon`, `every month on the last fri`. open one date, then **Edit Series** or **Delete Series**. needs a connected calendar. a room on a series needs an end. Not connected: event kept locally, invite sent as iCalendar mail. Events carry mail too: open one or make one, `Mod Shift M` attaches. kept here only, never on the server. a series' mail is on every date, and in Edit Series.
 - **Todo board**: week as columns, one per day, plus someday. Todos carry labels, tasks, notes and mail. `D` on a mail makes one. Drag a card to move it. Filter by label. Settings: weekends, declined events, week start, for week and board.
-- **Notes**: plain `.md` files in one folder (`~/Notes`, or pick one). other apps open them too. Folders, `[[links]]` by name, notes linked from, search over all notes. saves as you type. another app's change shows; when both changed, both are kept. trash is a folder.
+- **Notes**: plain `.md` files in one folder (`~/Notes`, or pick one). other apps open them too. Folders, `[[links]]` by name, notes linked from, search over all notes. links to mail, events, todos and people (`@`). they show `in notes:`. saves as you type. another app's change shows; when both changed, both are kept. trash is a folder.
 - **Notes sync**: notes sync with your copyparty server, both ways. see [Notes sync](#notes-sync).
 - **Invites**: RSVP yes/maybe/no from the mail. Answered in your calendar when connected, else by iCalendar reply mail.
 - **Files**: PDF and image viewer inside the app. Open or save to Downloads. A file that can run code (`.exe`, `.js`, `.lnk`, `.docm`…): save only.
@@ -134,6 +134,7 @@ Server side:
 | `C` / `Mod O` / `/` (notes) | new note / open note by name (any screen) / search all notes |
 | `V` / `F2` / `#` (notes) | move / rename (links follow) / trash. `Z` undoes, on the notes only |
 | `[[` | in a note: link a note by name |
+| `@` (notes, editing) | suggests people |
 
 ## Try it in a browser
 

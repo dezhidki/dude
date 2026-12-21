@@ -55,7 +55,7 @@ export const ORDER = `
   always-load-images-domain save-attachment change-text save-event edit-todo mark-event-done todo-from-event
   save-todo ai-test open-notes create-note open-note rename-note move-note trash-note search-notes create-folder
   pick-notes-folder sync-notes note-history show-all-people mail-from-sender mail-from-sender-domain ai-ask ai-fix-typos ai-event-from-mail
-  ai-todo-from-mail ai-summarize ai-draft-reply`
+  ai-todo-from-mail ai-summarize ai-draft-reply copy-link add-to-note`
   .trim()
   .split(/\s+/);
 // each command once: one left out would never show in the palette
