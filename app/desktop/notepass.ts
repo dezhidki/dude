@@ -82,6 +82,7 @@ export type PassOut = {
   diffs: NotesDiff[]; // the local changes not yet flushed, for the window (the watcher never sees sync's writes)
   historyFails: number; // versions not kept: the sync went on
   first: boolean; // the first pass of this folder and server to end
+  odd?: string; // the first local error with a code but from no disk call (ERR_…): a bug, for dude.log
 };
 
 const SAVE_EVERY = 50;
@@ -93,8 +94,11 @@ const ONE_NOTE = ['SERVER', 'BAD_ANSWER', 'EXISTS', 'NOT_FOUND'];
 // a local write or read refused for one note (no right, a name too long, a folder or file in its way): that note is
 // skipped as FAILED, the others go on, never counted as the server's. A whole disk failing (full, gone) ends the pass
 const WHOLE_DISK = ['ENOSPC', 'EDQUOT', 'EIO', 'EROFS', 'EMFILE', 'ENFILE'];
-const localFail = (e: unknown) => {
-  const code = (e as NodeJS.ErrnoException).code;
+const localFail = (out: PassOut, e: unknown) => {
+  const { code, syscall } = e as NodeJS.ErrnoException;
+  if (typeof code === 'string' && !syscall) {
+    out.odd ??= code; // skipped as the disk's, but logged: not hidden
+  }
   return (e as Error).message === 'BAD_PATH' || (typeof code === 'string' && !WHOLE_DISK.includes(code));
 };
 const FAILS_IN_ROW = 3;
@@ -444,7 +448,7 @@ async function followMoves(c: Ctx) {
     try {
       out.diffs.push(notes.move(l.path, r.path));
     } catch (e) {
-      if (localFail(e)) {
+      if (localFail(out, e)) {
         // the new name not writable here: both names left as they are, the record too, tried again next pass
         out.skipped.push({ path: l.path, why: 'FAILED' });
         leaveOut(c, m.from);
@@ -495,7 +499,7 @@ async function syncDirs(c: Ctx, localDirs: string[], remoteDirs: string[]) {
         out.diffs.push(notes.mkdir(there));
         known.add(d);
       } catch (e) {
-        if (!localFail(e)) {
+        if (!localFail(out, e)) {
           throw e;
         }
       } // a name refused here, a file of that name, no right: left out, its notes skipped as each fails
@@ -685,7 +689,7 @@ async function passInto(
       // grown past 5 MB since the listing, on either side, or refused by the server or the disk here: this pass
       // leaves it
       const w = (e as Error).message;
-      const here = localFail(e);
+      const here = localFail(out, e);
       if (w !== 'TOO_BIG' && !here && !ONE_NOTE.includes(w)) {
         throw e;
       }

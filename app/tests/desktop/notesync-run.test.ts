@@ -270,6 +270,16 @@ for (const [rights, said] of [
   w.fake.rights = 'rwm';
   assert.strictEqual((await w.connect('')).said, 'NEED_DELETE');
   assert.strictEqual(JSON.parse(fs.readFileSync(w.serverFile, 'utf8')).on, true);
+  // another folder on the same server, no password typed: the one in use is refused there, and stays refused
+  w.fake.rights = 'rwmd';
+  w.fake.pass = 'changed';
+  assert.strictEqual((await w.connect('', `${w.fake.url}other/`)).said, 'WRONG_PASSWORD');
+  assert.deepStrictEqual(JSON.parse(fs.readFileSync(w.serverFile, 'utf8')), {
+    url: w.fake.url,
+    user: 'me',
+    on: false,
+    refused: true,
+  });
 }
 
 // the notes folder switched while sync is on: sync goes off and says so, never merging the new folder unasked; on
@@ -942,10 +952,38 @@ for (const [rights, act, said] of [
   Date.now = realNow;
 }
 
+// a local error from no disk call (a bug, ERR_…): that note skipped, the others synced, its code logged once a pass
+{
+  const w = await world();
+  const bug = (to: unknown) => {
+    if (String(to).endsWith('odd.md')) {
+      throw Object.assign(new Error(`bad ${String(to)}`), { code: 'ERR_INVALID_ARG_TYPE' });
+    }
+  };
+  const [linkSync, renameSync] = [fs.linkSync, fs.renameSync];
+  const link = mock.method(fs, 'linkSync', (a: string, b: string) => {
+    bug(b);
+    linkSync(a, b);
+  });
+  const rename = mock.method(fs, 'renameSync', (a: string, b: string) => {
+    bug(b);
+    renameSync(a, b);
+  });
+  w.fake.files.set('odd.md', { data: Buffer.from('o'), mtime: Date.now() });
+  w.fake.files.set('fine.md', { data: Buffer.from('f'), mtime: Date.now() });
+  const before = logs.length;
+  await w.connect();
+  assert.deepStrictEqual(sync.status().skipped, ['odd.md']);
+  assert.ok(fs.existsSync(path.join(w.dir, 'fine.md')));
+  assert.deepStrictEqual(logs.slice(before), ['notes sync local ERR_INVALID_ARG_TYPE']);
+  link.mock.restore();
+  rename.mock.restore();
+}
+
 // dude.log: only the method and the word, never a note's name or the server's path
 assert.ok(logs.length > 0);
 for (const l of logs) {
-  assert.match(l, /^notes sync ([A-Z_-]+|connect|history) [A-Z_]+$/);
+  assert.match(l, /^notes sync ([A-Z_-]+|connect|history|local) [A-Z_]+$/);
 }
 
 sync.off(false);

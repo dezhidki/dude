@@ -586,8 +586,12 @@ notes.write('a.md', 'edited', 'mine');
 assert.strictEqual(sread('a.md'), 'edited');
 assert.strictEqual(sread('a (other copy).md'), 'srv');
 // a note made from bytes keeps them exactly
-notes.create('x.md', Buffer.from([0xff, 0x41]));
+// and, not UTF-8, is read only for the window, then and at the next open
+assert.deepStrictEqual(notes.create('x.md', Buffer.from([0xff, 0x41])).files, [
+  { path: 'x.md', text: '\uFFFDA', lock: 'NOT_UTF8' },
+]);
 assert.deepStrictEqual(fs.readFileSync(path.join(syncDir, 'x.md')), Buffer.from([0xff, 0x41]));
+assert.strictEqual(notes.choose(syncDir).files.find((f) => f.path === 'x.md')?.lock, 'NOT_UTF8');
 fs.rmSync(syncDir, { recursive: true });
 assert.strictEqual(notes.syncList(), null);
 assert.strictEqual(notes.folderNow(), null);

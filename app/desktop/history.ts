@@ -97,7 +97,9 @@ function read(): Line[] {
       return ls;
     }
     const mine = ls.map((l) => (l.folder === undefined ? { ...l, folder: f } : l));
-    save(mine);
+    try {
+      save(mine);
+    } catch {} // the disk refused: the stamp is tried again at the next read, Note History lists on
     return mine;
   }
   return ls;

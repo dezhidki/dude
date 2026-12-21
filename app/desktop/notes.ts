@@ -270,8 +270,9 @@ export function create(rel: string, text: string | Buffer): NotesDiff {
         continue; // made by another app just now
       }
       const s = text.toString('utf8');
-      remember(r, to, lf(s));
-      return { files: [{ path: r, text: handed(s) }], gone: [] };
+      const lock = typeof text === 'string' ? undefined : asNote(text, false).lock;
+      remember(r, to, lf(s), lock);
+      return { files: [{ path: r, text: handed(s), ...(lock && { lock }) }], gone: [] };
     }
   } finally {
     fs.rmSync(tmp, { force: true });

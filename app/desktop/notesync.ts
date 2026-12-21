@@ -237,6 +237,9 @@ async function one(c: DavCfg, upTo: number) {
   }
   // the local changes reach the window either way; a pass cut by a folder switch made them in the old folder
   toWindow(out?.diffs ?? (err?.message === 'FOLDER_CHANGED' ? [] : (err?.diffs ?? [])));
+  if (out?.odd) {
+    hooks.log(`notes sync local ${out.odd}`); // a code alone: no note, no path
+  }
   if (out && !!out.historyFails !== historyFailing) {
     historyFailing = !historyFailing;
     if (historyFailing) {
@@ -401,8 +404,9 @@ export async function connect(url: string, user: string, given: string): Promise
   // another server failed: the old one, stopped above, is kept off, so the next start syncs neither
   const other = !!k?.on && (k.url !== u || k.user !== user);
   const stop = (said: SyncSay) => {
-    if (other && k) {
-      writeJson(serverFile(), { ...k, on: false } satisfies Server);
+    const was = server(); // read again: a refused just written stays
+    if (other && was) {
+      writeJson(serverFile(), { ...was, on: false } satisfies Server);
     }
     set({ state: 'stopped', said, url: u, user, trash: 0, unread: null, ...(other && { on: false }) });
     return status();

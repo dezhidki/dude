@@ -249,6 +249,7 @@ const handlers = {
   },
   keepAs: async (how, pass) => {
     await vault.choose(how, pack(accounts, secrets()), pass);
+    startSync(); // a notes password the vault could not keep before is kept now: sync stops asking for it
     return vault.status();
   },
   forgetKeys: () => {

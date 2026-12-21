@@ -52,6 +52,7 @@ for (const u of [
   'http://nas.local/notes/',
   'http://100.64.0.1/n/',
   'http://10.0.0.2/',
+  'http://127.nas.example/', // a name, not loopback
 ]) {
   assert.strictEqual(plainWarn(u), 'http: password goes in clear. use https.', u);
 }

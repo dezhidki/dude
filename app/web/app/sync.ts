@@ -29,7 +29,7 @@ export const SYNC_SAYS: Record<Exclude<SyncSay, 'WOULD_TRASH'>, string> = {
  * every network the computer joins. '': nothing to say */
 export function plainWarn(url: string): string {
   const u = URL.canParse(url) ? new URL(url) : null;
-  const here = u && (u.hostname === 'localhost' || u.hostname === '[::1]' || /^127\./.test(u.hostname));
+  const here = u && (u.hostname === 'localhost' || u.hostname === '[::1]' || /^127\.\d+\.\d+\.\d+$/.test(u.hostname)); // as dav.plainOk
   return u?.protocol === 'http:' && !here ? 'http: password goes in clear. use https.' : '';
 }
 
