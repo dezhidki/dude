@@ -4,7 +4,7 @@
 import assert from 'node:assert';
 import http from 'node:http';
 import type { AddressInfo } from 'node:net';
-import { dropTemp, failWord, get, list, mkcol, move, plainOk, putTemp, who } from '../../desktop/dav.ts';
+import { dropTemp, failWord, get, list, mkcol, move, plainOk, putTemp, timing, who } from '../../desktop/dav.ts';
 import { fakeDav } from './fake-dav.ts';
 
 const T = 1797748152123;
@@ -274,6 +274,42 @@ assert.strictEqual(failWord(new Error('x')), 'OFFLINE');
   const now = await raw('MKCOL', 'new2');
   assert.deepStrictEqual([now.status, await now.text()], [401, '<pre>authenticate']);
   fake.rights = 'rwmd';
+}
+
+// a slow link: a body takes as long as it needs while it moves, an upload's answer may come as late as its size at the
+// slowest rate, and a server gone quiet ends the request soon. Scaled down: 300 ms quiet, 1 byte per ms
+{
+  const was = { ...timing };
+  Object.assign(timing, { wait: 300, bytesPerMs: 1 });
+  const srv = http.createServer((q, r) => {
+    if (q.url?.endsWith('quiet.md')) {
+      return; // never answers
+    }
+    if (q.method === 'GET') {
+      r.writeHead(200, { 'content-length': 2000, 'last-modified': new Date(T).toUTCString() });
+      let sent = 0;
+      const drip = setInterval(() => {
+        r.write(Buffer.alloc(100, 'x')); // 2000 bytes over 2 s: never 300 ms quiet
+        if ((sent += 100) >= 2000) {
+          clearInterval(drip);
+          r.end();
+        }
+      }, 100);
+      return;
+    }
+    q.resume();
+    q.on('end', () => setTimeout(() => r.writeHead(201).end(), 1000)); // 3000 bytes: 3.3 s allowed
+  });
+  await new Promise<void>((ok) => srv.listen(0, '127.0.0.1', ok));
+  const cfg = { url: `http://127.0.0.1:${(srv.address() as AddressInfo).port}/notes/`, user: 'me', pass: 'pw' };
+  const t0 = Date.now();
+  await rejects(get(cfg, 'quiet.md'), 'OFFLINE');
+  assert.ok(Date.now() - t0 < 3000, `quiet ended after ${Date.now() - t0} ms`);
+  assert.strictEqual((await get(cfg, 'slow.md')).data.length, 2000);
+  await putTemp(cfg, '', TEMP, Buffer.alloc(3000, 'y'), T);
+  srv.closeAllConnections();
+  srv.close();
+  Object.assign(timing, was);
 }
 
 await fake.close();

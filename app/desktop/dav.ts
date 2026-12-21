@@ -17,6 +17,10 @@ export type DavFail =
 export type Entry = { path: string; dir: boolean; mtime: number; size: number };
 
 const TEMP = /^\.dude-[0-9a-f]{24}\.tmp$/;
+/** how long a request may take: wait ms for the answer after the body sent at bytesPerMs (8: 64 kbit/s, so a 5 MB
+ * note on a slow link has 11 minutes), then wait ms quiet at most between parts of the answer. A server gone quiet
+ * ends it; a slow one that keeps sending never does */
+export const timing = { wait: 30e3, bytesPerMs: 8 };
 const LIST_CAP = 8 << 20;
 const NOTE_CAP = 5 << 20;
 const fail = (w: DavFail) => new Error(w);
@@ -86,15 +90,25 @@ async function req(
   const parts: Uint8Array[] = [];
   let n = 0;
   let r: Response;
+  // a time limit, each replacing the last (AbortSignal.timeout: never held by the process, nor by a test's fake timers)
+  const stop = new AbortController();
+  let limit = 0;
+  const allow = (ms: number) => {
+    const at = ++limit;
+    AbortSignal.timeout(Math.ceil(ms)).addEventListener('abort', () => at === limit && stop.abort(), { once: true });
+  };
   try {
+    allow(timing.wait + (o.body?.length ?? 0) / timing.bytesPerMs);
     r = await fetch(url, {
       method,
       headers: { ...o.headers, authorization: `Basic ${Buffer.from(`${cfg.user}:${cfg.pass}`).toString('base64')}` },
       body: o.body,
       redirect: 'error',
-      signal: AbortSignal.timeout(30e3),
+      signal: stop.signal,
     });
+    allow(timing.wait);
     for await (const c of r.body ?? []) {
+      allow(timing.wait);
       n += c.length;
       if (n > cap) {
         break;
@@ -103,6 +117,8 @@ async function req(
     }
   } catch (e) {
     throw no(failWord(e));
+  } finally {
+    limit++; // done: no limit left to fire
   }
   if (n > cap) {
     throw no('TOO_BIG');
