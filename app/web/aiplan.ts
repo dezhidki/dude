@@ -73,10 +73,11 @@ const propsLine = (props: Props, required: string[]) =>
 export function systemPrompt(offers: Offer[], context: string, send = false): string {
   return [
     "You are dude's planner. You only plan: dude shows your plan and the user accepts or rejects it.",
-    'Reply in the JSON format given. To see more first, put ids in read and leave steps empty.',
+    'Reply in the JSON format given. To see more first, put ids in read and leave steps empty. With a plan, read is empty.',
     'Steps use only the commands below. Each step\'s inputs are a JSON string of an object, like {"target":"c1"}.',
     'Name things only by the ids shown on the screen (c1, m2, a1, e3, t1). Ask to read rather than guess.',
-    "Times are ISO, in the user's time zone. An answer with no steps is fine. * marks a required input.",
+    "Times are ISO, in the user's time zone. * marks a required input.",
+    'A question gets an answer with no steps. Add steps only for what the user asks to have done.',
     send
       ? 'The user said send: a step may mail people (send, rsvp, an event with guests).'
       : 'The user did not say send: no step may mail anyone. Creating or changing an event with guests only opens its form, filled, for the user to save; deleting one is refused.',
@@ -90,12 +91,14 @@ export function systemPrompt(offers: Offer[], context: string, send = false): st
 const isObj = (x: unknown): x is Values => typeof x === 'object' && x !== null && !Array.isArray(x);
 const strs = (x: unknown): x is string[] => Array.isArray(x) && x.every((y) => typeof y === 'string');
 
-/** what the reply asks: ids to read, a plan with real ids, or what is wrong with it */
+/** what the reply asks: ids to read, a plan with real ids, or what is wrong with it. seen: ids read already in this run.
+ * A model may list them in read beside its plan (Haiku does, as the ids it used): only one not seen yet is a read */
 export function checkReply(
   json: unknown,
   offers: Offer[],
   given: GivenIds,
   refused: (s: Step, before: Step[]) => Refusal | null = () => null,
+  seen: ReadonlySet<string> = new Set(),
 ): { read: string[] } | { plan: Plan } | { error: string; why?: string } {
   const ok =
     isObj(json) &&
@@ -106,13 +109,15 @@ export function checkReply(
   if (!ok) {
     return { error: 'reply: want read, answer, steps.' };
   }
-  const { read, answer } = json as { read: string[]; answer: string };
-  const raws = json.steps as { command: string; inputs: string; note: string }[];
+  const { answer } = json as { answer: string };
+  const raws = json.steps as { command: string; inputs: string; note: string }[],
+    asked = json.read as string[],
+    read = asked.filter((id) => !seen.has(id));
   if (read.length) {
     return { read };
   }
   if (!raws.length && !answer.trim()) {
-    return { error: 'empty plan.' };
+    return { error: asked.length ? `read already: ${[...new Set(asked)].join(', ')}. plan now.` : 'empty plan.' };
   }
   const steps: Step[] = [];
   for (const [i, s] of raws.entries()) {
@@ -186,7 +191,7 @@ export async function exchange(
   for (;;) {
     const reply = await ask({ system: run.system, turns: [...run.turns], schema: REPLY });
     run.turns.push({ role: 'assistant', text: JSON.stringify(reply.json) });
-    const r = checkReply(reply.json, run.offers, run.given, run.refused);
+    const r = checkReply(reply.json, run.offers, run.given, run.refused, run.read);
     if ('plan' in r) {
       return r;
     }

@@ -82,11 +82,23 @@ test('read then plan: only given ids are read', async () => {
 });
 
 test('five reads: the fifth is refused once, a sixth ends the run', async () => {
-  const f = fake(reads('m1'), reads('m1'), reads('m1'), reads('m1'), reads('m1'), TRASH);
+  const f = fake(reads('zz'), reads('zz'), reads('zz'), reads('zz'), reads('zz'), TRASH);
   assert.ok('plan' in (await f.go()));
   assert.ok(last(f.asked[5])?.startsWith('no more reads. plan now.'));
-  const g = fake(...Array.from({ length: 6 }, () => reads('m1')));
+  const g = fake(...Array.from({ length: 6 }, () => reads('zz')));
   assert.deepStrictEqual(await g.go(), { why: 'no more reads. plan now.' });
+});
+
+test('an id read already is no new read: the plan beside it stands, none is a retry', async () => {
+  const f = fake(reads('m1'), { ...TRASH, read: ['m1'] });
+  assert.ok('plan' in (await f.go()));
+  assert.strictEqual(last(f.asked[1]), 'read:\n[m1]\nHELLO');
+  assert.strictEqual(f.asked.length, 2);
+  const g = fake(reads('m1'), { read: ['m1'], answer: 'nothing to do.', steps: [] });
+  assert.deepStrictEqual(await g.go(), { plan: { answer: 'nothing to do.', steps: [] } });
+  const h = fake(reads('m1'), reads('m1', 'm1'), TRASH);
+  assert.ok('plan' in (await h.go()));
+  assert.strictEqual(last(h.asked[2]), 'read already: m1. plan now. try again.');
 });
 
 test('a read answers up to 10 ids, and names the rest', async () => {

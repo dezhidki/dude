@@ -6491,7 +6491,7 @@ const STEPS: Step[] = [
     ? [
         [
           'ai capture',
-          `window.__aiReqs = []; __B.ai = () => new Promise(() => {}); const cap = async (id, line) => { __aiReqs.push(await __aiCapture(id, line)); }; return (async () => { await cap('ai-ask', 'what should I do today?'); await cap('ai-summarize'); await cap('ai-event-from-mail'); await cap('ai-todo-from-mail'); await cap('ai-draft-reply', 'yes, tuesday works'); if (!__S.composer) { __press('reply'); await __until(() => document.querySelector('[data-c="text"]')); } __type('[data-c="text"]', 'teh poster is redy, see you tomorow.'); await __until(() => __val('[data-c="text"]').startsWith('teh poster')); await cap('ai-fix-typos'); __aiStub(); })()`,
+          `window.__aiReqs = []; __B.ai = () => new Promise(() => {}); const cap = async (id, line) => { __aiReqs.push(await __aiCapture(id, line)); }; return (async () => { await cap('ai-ask', 'what should I do today?'); await cap('ai-ask', 'thank omar for the final poster and send it'); await cap('ai-ask', "draft a thanks to omar for the poster, don't send it"); await cap('ai-summarize'); await cap('ai-event-from-mail'); await cap('ai-todo-from-mail'); await cap('ai-draft-reply', 'yes, tuesday works'); await cap('ai-draft-reply', 'yes, tuesday works. send it.'); await cap('ai-draft-reply', "yes, tuesday works. don't send it yet."); await cap('ai-draft-reply', "thanks! I'll send the printed copies on tuesday"); if (!__S.composer) { __press('reply'); await __until(() => document.querySelector('[data-c="text"]')); } __type('[data-c="text"]', 'teh poster is redy, see you tomorow.'); await __until(() => __val('[data-c="text"]').startsWith('teh poster')); await cap('ai-fix-typos'); __aiStub(); })()`,
           undefined,
           0,
         ] as [string, string, string?, number?],
@@ -6595,6 +6595,18 @@ const STEPS: Step[] = [
     undefined,
     0,
   ],
+  // only with SMOKE_AI_REQUESTS=FILE: ai: Event From Mail's first request on the seminar invitation, a mail with a day,
+  // a time and a place
+  ...(process.env.SMOKE_AI_REQUESTS
+    ? [
+        [
+          'ai capture seminar',
+          `__B.ai = () => new Promise(() => {}); return __until(() => [...document.querySelectorAll('.row')].find((r) => r.textContent.includes('Invitation: Research seminar')), 2000).then((r) => { r.click(); return __until(() => __S.screen === 'thread' && __S.msgs[0]?.invite, 2000); }).then(async () => { __aiReqs.push(await __aiCapture('ai-event-from-mail')); __aiStub(); __key('Escape'); return __until(() => __S.screen === 'list' && !!document.querySelector('.row'), 2000); })`,
+          undefined,
+          0,
+        ] as [string, string, string?, number?],
+      ]
+    : []),
   // a meeting of yours, its guests as the calendar tells them (calDetail): ann and bob. Its ai: id on the week
   [
     'ai meeting',
