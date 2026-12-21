@@ -6742,6 +6742,11 @@ const STEPS: Step[] = [
     'notes sync clash toast',
     `__syCb({ status: { ...__syS }, copies: ['work/Plan Q1.md'] }); return __until(() => __toast() === 'Plan Q1 changed elsewhere too. other copy kept.').then(() => { __syCb({ status: { ...__syS }, copies: ['a.md', 'b/c.md'] }); return __until(() => __toast() === '2 notes changed both places. other copies kept.'); })`,
   ],
+  // a kept http URL off this computer is said in red; loopback and https say nothing
+  [
+    'notes sync http said',
+    `const at = () => document.querySelector('[data-a="sync-http"]'); __syCb({ status: { ...__syS, url: 'http://192.168.1.10:3923/notes/' } }); return __until(() => at()?.textContent === 'http: password goes in clear. use https.' && at().classList.contains('bad')).then(() => { __syCb({ status: { ...__syS, url: 'http://127.0.0.1:3923/notes/' } }); return __until(() => !at()); }).then(() => { __syCb({ status: { ...__syS } }); return __until(() => !at()); })`,
+  ],
   // a long folder or note name wraps inside the column, never runs out of it
   [
     'notes sync long names',

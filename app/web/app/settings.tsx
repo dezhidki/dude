@@ -16,7 +16,7 @@ import { ic } from './icons.tsx';
 import { keepAs, kept, NAMES, ONLY, openLock, readKeys } from './keys.tsx';
 import { N } from './notes.ts';
 import { schedulePoll } from './start.ts';
-import { readSync, syncBad, syncLine, syncOff, syncSet } from './sync.ts';
+import { plainWarn, readSync, syncBad, syncLine, syncOff, syncSet } from './sync.ts';
 import { closeThread } from './thread.ts';
 
 /** what the settings page sets (kept in localStorage) */
@@ -473,6 +473,11 @@ function SyncSection() {
           <p class="hint">
             {S.sync.kept ? 'password kept with sign-in.' : 'password kept until dude closes. pick how sign-in is kept.'}
           </p>
+          {plainWarn(S.sync.url) ? (
+            <p class="hint syncsaid bad" data-a="sync-http">
+              {plainWarn(S.sync.url)}
+            </p>
+          ) : null}
           {!S.sync.on || S.sync.state === 'stopped' ? <p class="hint">Enter: connect.</p> : null}
           {syncLine(S.sync) ? (
             <p

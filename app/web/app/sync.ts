@@ -25,6 +25,14 @@ export const SYNC_SAYS: Record<Exclude<SyncSay, 'WOULD_TRASH'>, string> = {
   NEW_FOLDER: 'new notes folder. sync off. turn on again to sync it.',
 };
 
+/** what Settings says of a kept URL: http off this computer (a home network's address) sends the password in clear on
+ * every network the computer joins. '': nothing to say */
+export function plainWarn(url: string): string {
+  const u = URL.canParse(url) ? new URL(url) : null;
+  const here = u && (u.hostname === 'localhost' || u.hostname === '[::1]' || /^127\./.test(u.hostname));
+  return u?.protocol === 'http:' && !here ? 'http: password goes in clear. use https.' : '';
+}
+
 /** stopped or paused: the line shows red, and is toasted when it comes */
 export const syncBad = (s: SyncStatus) => s.state === 'stopped' || s.state === 'paused';
 
