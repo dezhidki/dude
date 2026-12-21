@@ -9,12 +9,14 @@ import { setCalOpt } from './calendar.ts';
 import { tip } from './commands.ts';
 import { leaveCompose } from './compose.ts';
 import { editor } from './composer.tsx';
-import { B, calOpt, carbon, change, LS, M, on, S, setTheme, toast } from './core.ts';
+import { B, calOpt, carbon, change, LS, M, on, root, S, setTheme, toast } from './core.ts';
 import { customSplits, readIndex, removeSplit } from './data.ts';
 import { press } from './events.ts';
 import { ic } from './icons.tsx';
 import { keepAs, kept, NAMES, ONLY, openLock, readKeys } from './keys.tsx';
+import { N } from './notes.ts';
 import { schedulePoll } from './start.ts';
+import { readSync, syncBad, syncLine, syncOff, syncSet } from './sync.ts';
 import { closeThread } from './thread.ts';
 
 /** what the settings page sets (kept in localStorage) */
@@ -65,6 +67,7 @@ export function openSettings() {
   void readKeys();
   void readSandbox();
   void readAi();
+  void readSync();
 }
 
 /** read Chromium's sandbox into S.sandboxed (desktop only); off is said once, at the first start without it */
@@ -343,6 +346,7 @@ export const Settings = () => (
         <button class="link" data-a="settings-notes-pick" onClick={press('pick-notes-folder')}>
           pick folder
         </button>
+        <div class="notesync">{N.syncStatus ? <SyncSection /> : <p class="hint">no sync in demo.</p>}</div>
       </section>
       <section>
         <h2>account</h2>
@@ -384,6 +388,130 @@ export const Settings = () => (
     </div>
   </div>
 );
+
+// notes sync with a WebDAV server (sync.ts): off or on, the server, the user and the password; Enter connects
+function SyncSection() {
+  /** on picked with no server kept yet: the fields show before any connect */
+  const [want, setWant] = createSignal(false);
+  let url: HTMLInputElement | undefined, user: HTMLInputElement | undefined, pass: HTMLInputElement | undefined;
+  const connect = (e: KeyboardEvent) => {
+    if (e.key !== 'Enter' || e.ctrlKey || e.metaKey || e.altKey) {
+      return;
+    }
+    e.preventDefault();
+    const u = url?.value.trim() ?? '';
+    if (!u) {
+      toast('need server folder.');
+      url?.focus();
+      return;
+    }
+    syncSet(u, user?.value.trim() ?? '', pass?.value ?? '');
+    if (pass) {
+      pass.value = '';
+    }
+  };
+  const cur = () => (S.sync?.on || want() ? 'on' : 'off');
+  return (
+    <>
+      <h2 id="set-sync">sync</h2>
+      <Seg
+        attr="sync"
+        pick={(v) => {
+          if (v === cur()) {
+            return; // already so: no check of the server again
+          }
+          setWant(v === 'on');
+          if (v === 'off') {
+            syncOff(false);
+          } else if (S.sync?.url) {
+            syncSet(S.sync.url, S.sync.user, '');
+          }
+        }}
+        opts={[
+          ['off', 'off'],
+          ['on', 'on'],
+        ]}
+        cur={cur()}
+      />
+      {S.sync && (S.sync.on || want()) ? (
+        <div class="syncform">
+          <input
+            class="field"
+            data-a="sync-url"
+            type="url"
+            aria-label="Server folder"
+            placeholder="https://cloud.example/notes/"
+            value={S.sync.url}
+            ref={(el) => {
+              url = el;
+            }}
+            onKeyDown={connect}
+          />
+          <input
+            class="field"
+            data-a="sync-user"
+            aria-label="User"
+            placeholder="user. any name works for copyparty."
+            value={S.sync.user}
+            ref={(el) => {
+              user = el;
+            }}
+            onKeyDown={connect}
+          />
+          <input
+            class="field"
+            data-a="sync-pass"
+            type="password"
+            autocomplete="off"
+            aria-label="Password"
+            placeholder={S.sync.pass ? 'password set. paste new one to change.' : 'password'}
+            ref={(el) => {
+              pass = el;
+            }}
+            onKeyDown={connect}
+          />
+          <p class="hint">
+            {S.sync.kept ? 'password kept with sign-in.' : 'password kept until dude closes. pick how sign-in is kept.'}
+          </p>
+          {!S.sync.on || S.sync.state === 'stopped' ? <p class="hint">Enter: connect.</p> : null}
+          {syncLine(S.sync) ? (
+            <p
+              class={['hint', 'syncsaid', { bad: syncBad(S.sync) }]}
+              data-a="sync-status"
+              role={syncBad(S.sync) ? 'status' : undefined} // a pass each minute: only a stop or pause is said
+            >
+              {syncLine(S.sync)}
+            </p>
+          ) : null}
+          {S.sync.skipped.length ? (
+            <p class="hint syncsaid" data-a="sync-skipped">
+              {`not synced: ${S.sync.skipped.slice(0, 5).join(', ')}${S.sync.skipped.length > 5 ? ` and ${S.sync.skipped.length - 5} more` : ''}. bad name, twin, over 5 MB or server said no.`}
+            </p>
+          ) : null}
+        </div>
+      ) : null}
+      {S.sync?.url ? (
+        <div class="setrow syncbtns">
+          {S.sync.on ? (
+            <button data-a="sync-now" onClick={press('sync-notes')} title={tip('sync-notes')}>
+              sync now
+            </button>
+          ) : null}
+          <button
+            data-a="sync-remove"
+            onClick={on(() => {
+              setWant(false);
+              root.querySelector<HTMLElement>('[data-sync="off"]')?.focus(); // this button goes once main answers
+              syncOff(true);
+            })}
+          >
+            remove
+          </button>
+        </div>
+      ) : null}
+    </>
+  );
+}
 
 // beside it: the signature as it will look, its HTML from the looks worker (plain text if none comes in 1 s)
 export function SettingsPane() {

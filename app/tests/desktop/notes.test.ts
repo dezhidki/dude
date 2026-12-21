@@ -7,6 +7,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { mock } from 'node:test';
+import { versionName } from '../../desktop/history.ts';
 import * as notes from '../../desktop/notes.ts';
 
 const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'dude-notes-'));
@@ -100,6 +101,16 @@ assert.strictEqual(read('a.md'), 'mine');
 assert.deepStrictEqual(notes.create('a.md', ''), { files: [{ path: 'a 2.md', text: '' }], gone: [] });
 assert.strictEqual(read('a 2.md'), '');
 assert.deepStrictEqual(notes.create('work/New.md', 'hi').files, [{ path: 'work/New.md', text: 'hi' }]);
+// a version restored twice in one minute (main's restoreVersion): the second beside the first, over no note
+{
+  const name = versionName('work/New.md', new Date(2026, 11, 14, 14, 2).getTime());
+  assert.deepStrictEqual(notes.create(name, 'v1').files, [{ path: 'work/New (14 Dec 14.02).md', text: 'v1' }]);
+  assert.deepStrictEqual(notes.create(name, 'v2').files, [{ path: 'work/New (14 Dec 14.02) 2.md', text: 'v2' }]);
+  assert.strictEqual(read('work/New (14 Dec 14.02).md'), 'v1');
+  assert.strictEqual(read('work/New.md'), 'hi');
+  fs.rmSync(path.join(dir, 'work/New (14 Dec 14.02).md'));
+  fs.rmSync(path.join(dir, 'work/New (14 Dec 14.02) 2.md'));
+}
 
 // moved: never over another note
 assert.deepStrictEqual(notes.move('a 2.md', 'work/a 2.md'), {
@@ -459,5 +470,106 @@ assert.ok(!fs.existsSync(path.join(shut, 'b.md')));
 // no folder in use: every call says so
 notes.useDir(null);
 throws(() => notes.write('a.md', 'x', null), 'NO_FOLDER');
+
+// sync's view: the notes (time in ms, size) and folders, never the trash; null once the folder is gone
+const syncDir = path.join(tmp, 'Sync');
+const sput = (rel: string, text: string | Buffer) => {
+  fs.mkdirSync(path.dirname(path.join(syncDir, rel)), { recursive: true });
+  fs.writeFileSync(path.join(syncDir, rel), text);
+};
+const sread = (rel: string) => fs.readFileSync(path.join(syncDir, rel), 'utf8');
+sput('a.md', 'mine');
+sput('work/b.md', 'b');
+sput('.trash/c.md', 'c');
+notes.useDir(syncDir);
+assert.strictEqual(notes.folderNow(), fs.realpathSync(syncDir));
+const listed = notes.syncList();
+assert.deepStrictEqual([...(listed?.notes.keys() ?? [])].sort(), ['a.md', 'work/b.md']);
+assert.deepStrictEqual(listed?.dirs, ['work']);
+// a note listed, then gone before its stat, is just gone; one listed but not stat-able (no search right) stops sync
+for (const [code, partial] of [
+  ['ENOENT', false],
+  ['EACCES', true],
+] as const) {
+  const real = fs.lstatSync;
+  const m = mock.method(fs, 'lstatSync', (p: string, ...a: []) => {
+    if (p.endsWith('b.md')) {
+      throw Object.assign(new Error(code), { code });
+    }
+    return real(p, ...a);
+  });
+  if (partial) {
+    assert.throws(() => notes.syncList(), { message: 'NOTES_PARTIAL', folder: 'work' });
+  } else {
+    assert.deepStrictEqual([...(notes.syncList()?.notes.keys() ?? [])], ['a.md']);
+  }
+  m.mock.restore();
+}
+// a folder in the trash not readable: the trash is never synced, so sync goes on
+{
+  const oldTrash = path.join(syncDir, '.trash', 'old');
+  fs.mkdirSync(oldTrash, { recursive: true });
+  fs.chmodSync(oldTrash, 0o000);
+  try {
+    assert.deepStrictEqual([...(notes.syncList()?.notes.keys() ?? [])].sort(), ['a.md', 'work/b.md']);
+  } finally {
+    fs.chmodSync(oldTrash, 0o755);
+    fs.rmSync(path.join(syncDir, '.trash'), { recursive: true });
+  }
+}
+assert.deepStrictEqual(listed?.notes.get('a.md'), {
+  mtime: fs.statSync(path.join(syncDir, 'a.md')).mtimeMs,
+  size: 4,
+});
+assert.deepStrictEqual(notes.bytesOf('a.md'), Buffer.from('mine'));
+assert.strictEqual(notes.bytesOf('none.md'), undefined);
+throws(() => notes.bytesOf('../x.md'), 'BAD_PATH');
+sput('big.md', Buffer.alloc(6 * 1048576, 'x'));
+throws(() => notes.bytesOf('big.md'), 'TOO_BIG');
+fs.rmSync(path.join(syncDir, 'big.md'));
+assert.strictEqual(notes.sha(Buffer.from('')), 'e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855');
+
+// a download goes in whole, with the server's time, only over the bytes the pass saw
+const t = 1797748152000;
+assert.deepStrictEqual(notes.put('a.md', Buffer.from('srv'), notes.sha(Buffer.from('mine')), t), {
+  files: [{ path: 'a.md', text: 'srv' }],
+  gone: [],
+});
+assert.strictEqual(sread('a.md'), 'srv');
+assert.strictEqual(fs.statSync(path.join(syncDir, 'a.md')).mtimeMs, t);
+assert.deepStrictEqual(
+  fs.readdirSync(syncDir).filter((n) => n.endsWith('.tmp')),
+  [],
+);
+// the disk moved on since the pass looked: nothing written
+assert.strictEqual(notes.put('a.md', Buffer.from('late'), notes.sha(Buffer.from('stale')), t), null);
+assert.strictEqual(sread('a.md'), 'srv');
+// a new note: made only where no file is
+assert.deepStrictEqual(notes.put('new.md', Buffer.from('one'), null, t)?.files, [{ path: 'new.md', text: 'one' }]);
+assert.strictEqual(notes.put('new.md', Buffer.from('two'), null, t), null);
+assert.strictEqual(sread('new.md'), 'one');
+assert.strictEqual(fs.statSync(path.join(syncDir, 'new.md')).mtimeMs, t);
+// over 5 MB is TOO_BIG, and a read only note is not overwritten
+throws(() => notes.put('huge.md', Buffer.alloc(5 * 1048576 + 1, 'x'), null, t), 'TOO_BIG');
+fs.chmodSync(path.join(syncDir, 'new.md'), 0o444);
+throws(() => notes.put('new.md', Buffer.from('srv'), notes.sha(Buffer.from('one')), t), 'READ_ONLY');
+assert.strictEqual(sread('new.md'), 'one');
+fs.chmodSync(path.join(syncDir, 'new.md'), 0o644);
+assert.strictEqual(notes.put('a.md', Buffer.from('two'), null, t), null);
+throws(() => notes.put('../x.md', Buffer.from('x'), null, t), 'BAD_PATH');
+throws(() => notes.put('.obsidian/x.md', Buffer.from('x'), null, t), 'BAD_PATH');
+// bytes not UTF-8 come in as they are, and the window holds them read only
+assert.deepStrictEqual(notes.put('raw.md', Buffer.from([0xff, 0x41]), null, t)?.files[0].lock, 'NOT_UTF8');
+assert.deepStrictEqual(fs.readFileSync(path.join(syncDir, 'raw.md')), Buffer.from([0xff, 0x41]));
+// the window's save from the text it had before the download keeps the download beside it
+notes.write('a.md', 'edited', 'mine');
+assert.strictEqual(sread('a.md'), 'edited');
+assert.strictEqual(sread('a (other copy).md'), 'srv');
+// a note made from bytes keeps them exactly
+notes.create('x.md', Buffer.from([0xff, 0x41]));
+assert.deepStrictEqual(fs.readFileSync(path.join(syncDir, 'x.md')), Buffer.from([0xff, 0x41]));
+fs.rmSync(syncDir, { recursive: true });
+assert.strictEqual(notes.syncList(), null);
+assert.strictEqual(notes.folderNow(), null);
 
 fs.rmSync(tmp, { recursive: true, force: true });

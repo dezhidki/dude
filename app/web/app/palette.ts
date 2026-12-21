@@ -16,6 +16,7 @@ import { openCmd } from './layer.tsx';
 import { folderRowsFor, newFolderRows, noteRowsFor } from './noteacts.ts';
 import { sendLater } from './send.ts';
 import { rememberCaret, saveSnippet, snippets, useSnippet } from './snippets.ts';
+import { historyRows } from './sync.ts';
 import { attachMail, boardFilter, eventMails, labels, todos } from './todo.ts';
 
 /** Move's and Label's rows: the folders, then a new one named as typed */
@@ -205,6 +206,7 @@ export const PICKERS: Record<PickerMode, { head: [keyof typeof ic, string, strin
     head: ['clock', 'send when', `when? ${clock(8)}, 3 days, aug 7`],
     items: (q) => whenRows(q, sendLater, false),
   },
+  notehistory: { head: ['note', 'note history', 'pick one. it comes back beside.'], items: (q) => historyRows(q) },
 };
 
 export function paletteItems(q0: string | undefined): Row[] {

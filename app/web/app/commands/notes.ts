@@ -3,7 +3,8 @@ import { inTrash } from '../../notelinks.ts';
 import { MOD, S } from '../core.ts';
 import { openCmd } from '../layer.tsx';
 import { askTitle, jumpNote, searchNotes, trashNote } from '../noteacts.ts';
-import { goNotes, pickNotes } from '../notes.ts';
+import { goNotes, N, pickNotes } from '../notes.ts';
+import { openHistory, syncNow } from '../sync.ts';
 import { table } from './command.ts';
 
 /** the notes listed (a folder picked) */
@@ -42,5 +43,13 @@ export const NOTES = table([
       goNotes();
       pickNotes();
     },
+  },
+  { id: 'sync-notes', t: 'Sync Notes', a: ['sync', 'webdav', 'copyparty'], when: () => !!S.sync?.on, run: syncNow },
+  {
+    id: 'note-history',
+    t: 'Note History',
+    a: ['versions', 'restore', 'undo note'],
+    when: () => live() && !!N.noteHistory,
+    run: () => void openHistory(),
   },
 ]);

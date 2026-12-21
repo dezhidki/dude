@@ -3,7 +3,7 @@ import assert from 'node:assert';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { type Keyring, keyringFor, pack, unpack, Vault } from '../../desktop/keys.ts';
+import { type Keyring, keyringFor, mergeKept, pack, unpack, Vault } from '../../desktop/keys.ts';
 import type { Store } from '../../web/api.ts';
 
 const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'dude-keys-')),
@@ -310,18 +310,26 @@ assert.strictEqual(keyringFor({ XDG_CURRENT_DESKTOP: 'KDE' }, bus(names)), null)
 assert.strictEqual(keyringFor({ DESKTOP_SESSION: 'plasma' }, bus(names)), null);
 assert.deepStrictEqual(asked, []);
 
-// The OpenRouter key rides in the sign-in file as its last entry: kept the way the sign-in is, in no file of its own
+// The OpenRouter key and the notes server's password ride in the sign-in file as its last entries: kept the way the
+// sign-in is, in no file of their own. Only the password: the server's URL and user are in notes-server.json
 {
   const a = { email: 'me@x.fi', provider: 'microsoft' },
-    both = pack([a], 'sk-or-1');
-  assert.strictEqual(pack([], ''), '[]'); // no account and no key: no file
-  assert.notStrictEqual(pack([], 'sk-or-1'), '[]'); // the key alone keeps it
-  assert.strictEqual(pack([a], ''), JSON.stringify([a]));
+    k = (aiKey: string, davPass = '') => ({ aiKey, davPass }),
+    both = pack([a], k('sk-or-1'));
+  assert.strictEqual(pack([], k('')), '[]'); // no account and no key: no file
+  assert.notStrictEqual(pack([], k('sk-or-1')), '[]'); // the key alone keeps it
+  assert.notStrictEqual(pack([], k('', 'pw')), '[]'); // the password alone too
+  assert.strictEqual(pack([a], k('')), JSON.stringify([a]));
+  assert.strictEqual(pack([a], k('', 'pw')), JSON.stringify([a, { webdav: 'pw' }]));
   assert.ok(both.startsWith('[')); // a plain file still reads as plain
-  assert.deepStrictEqual(unpack(both), { list: [a], aiKey: 'sk-or-1' });
-  assert.deepStrictEqual(unpack(pack([], 'sk-or-1')), { list: [], aiKey: 'sk-or-1' });
+  assert.deepStrictEqual(unpack(both), { list: [a], aiKey: 'sk-or-1', davPass: '' });
+  assert.deepStrictEqual(unpack(pack([a], k('k', 'pw'))), { list: [a], aiKey: 'k', davPass: 'pw' });
+  assert.deepStrictEqual(unpack(pack([], k('sk-or-1'))), { list: [], aiKey: 'sk-or-1', davPass: '' });
+  // a file from before sync: no password in it
+  assert.deepStrictEqual(unpack(JSON.stringify([a, { openrouter: 'k' }])), { list: [a], aiKey: 'k', davPass: '' });
+  assert.deepStrictEqual(unpack('[{"webdav":1}]'), { list: [], aiKey: '', davPass: '' });
   for (const t of [null, 'x', '{}']) {
-    assert.deepStrictEqual(unpack(t), { list: [], aiKey: '' });
+    assert.deepStrictEqual(unpack(t), { list: [], aiKey: '', davPass: '' });
   }
   reset();
   fs.mkdirSync(dir);
@@ -338,7 +346,7 @@ assert.deepStrictEqual(asked, []);
   assert.ok(!raw().includes('sk-or-1'));
   ({ v } = fresh());
   assert.strictEqual(v.keepsKey, false); // not unlocked yet: a save writes nothing
-  assert.deepStrictEqual(unpack(await v.unlock('pw')), { list: [a], aiKey: 'sk-or-1' });
+  assert.deepStrictEqual(unpack(await v.unlock('pw')), { list: [a], aiKey: 'sk-or-1', davPass: '' });
   assert.strictEqual(v.keepsKey, true);
   up = true;
   await v.choose('keyring', both);
@@ -357,12 +365,24 @@ assert.deepStrictEqual(asked, []);
     v = new Vault(file, other, true);
     v.open();
     if (signIn) {
-      v.save(pack([a], 'sk-or-1'));
+      v.save(pack([a], k('sk-or-1')));
     }
-    v.save(pack([], 'sk-or-1'));
+    v.save(pack([], k('sk-or-1')));
     assert.strictEqual(fs.existsSync(unread), !signIn, signIn ? 'set-aside sign-in kept' : 'set-aside sign-in gone');
   }
 }
 
 reset();
 console.log('keys ok');
+
+// unlock: memory (set or cleared) wins over the file, null (untouched) takes the file
+{
+  const k = (aiKey: string | null, davPass: string | null) => ({ aiKey, davPass });
+  const f = (aiKey: string, davPass: string) => ({ aiKey, davPass });
+  assert.deepStrictEqual(mergeKept(k(null, 'new'), f('sk', 'old')), { aiKey: 'sk', davPass: 'new', save: true });
+  assert.deepStrictEqual(mergeKept(k(null, null), f('sk', 'old')), { aiKey: 'sk', davPass: 'old', save: false });
+  assert.deepStrictEqual(mergeKept(k(null, null), f('', '')), { aiKey: '', davPass: '', save: false });
+  assert.deepStrictEqual(mergeKept(k('', ''), f('sk', 'old')), { aiKey: '', davPass: '', save: true }, 'cleared stays');
+  assert.deepStrictEqual(mergeKept(k('', null), f('sk', 'old')), { aiKey: '', davPass: 'old', save: true });
+  assert.strictEqual(mergeKept(k('sk', 'old'), f('sk', 'old')).save, false);
+}

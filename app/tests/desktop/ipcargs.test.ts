@@ -73,6 +73,12 @@ for (const [name, ...args] of [
   ['mkdir', 'work'],
   ['move', 'a.md', 'work/a.md'],
   ['trash', 'a.md'],
+  ['syncStatus'],
+  ['syncSet', 'u', 'n', 'p'],
+  ['syncNow'],
+  ['syncOff', true],
+  ['noteHistory', 'a.md'],
+  ['restoreVersion', 'a.md', 'h'],
 ] as [string, ...unknown[]][]) {
   assert.ok(noteCallOk(name, args), `notes ${name} refused`);
 }
@@ -90,6 +96,11 @@ for (const [name, ...args] of [
   ['onChange'],
   ['list'],
   ['__proto__'],
+  ['syncSet', 'u', 'n'],
+  ['syncOff', 'yes'],
+  ['noteHistory', 1],
+  ['restoreVersion', 'a.md'],
+  ['onSync'],
 ] as [string, ...unknown[]][]) {
   assert.ok(!noteCallOk(name, args), `notes ${name} ${JSON.stringify(args)} taken`);
 }

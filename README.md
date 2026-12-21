@@ -43,6 +43,7 @@ Builds are unsigned. First run:
 - **Calendar**: day pane beside mail, week view, create/edit/delete events, all-day and multi-day events. Show as: free, maybe, busy, away, elsewhere. Google: free, busy only. Guests get real invites. Google: Calendar API, no extra step. Microsoft 365: run **Connect Calendar** once (Exchange Web Services). Microsoft 365: type a letter or digit in where for rooms. names with a word starting with it come first. empty where shows rooms you booked here. rooms show free or busy. `↓` then `Enter` picks one. saving books it. Repeats: a when that starts with every makes one series, one invite. `every tue 13.30 until feb 2`, `every weekday 9-10 10 times`, `every 2 weeks on mon`, `every month on the last fri`. open one date, then **Edit Series** or **Delete Series**. needs a connected calendar. a room on a series needs an end. Not connected: event kept locally, invite sent as iCalendar mail. Events carry mail too: open one or make one, `Mod Shift M` attaches. kept here only, never on the server. a series' mail is on every date, and in Edit Series.
 - **Todo board**: week as columns, one per day, plus someday. Todos carry labels, tasks, notes and mail. `D` on a mail makes one. Drag a card to move it. Filter by label. Settings: weekends, declined events, week start, for week and board.
 - **Notes**: plain `.md` files in one folder (`~/Notes`, or pick one). other apps open them too. Folders, `[[links]]` by name, notes linked from, search over all notes. saves as you type. another app's change shows; when both changed, both are kept. trash is a folder.
+- **Notes sync**: notes sync with your copyparty server, both ways. see [Notes sync](#notes-sync).
 - **Invites**: RSVP yes/maybe/no from the mail. Answered in your calendar when connected, else by iCalendar reply mail.
 - **Files**: PDF and image viewer inside the app. Open or save to Downloads. A file that can run code (`.exe`, `.js`, `.lnk`, `.docm`…): save only.
 - **Desktop**: tray icon with unread count, new-mail notifications (important / all / off), close hides to tray, one instance only.
@@ -50,6 +51,19 @@ Builds are unsigned. First run:
 - **Themes**: carbon or light.
 
 Search words: `/` opens search. empty box lists your recent searches, then the common words. completions show as you type. `Tab` takes one. `Enter` on a recent one runs it. `from:` `to:` `cc:` `bcc:` `subject:` `domain:` `"phrase"` `-word` `in:` `label:` `is:unread` `is:read` `is:starred` `has:attachment` `filename:` `larger:5M` `smaller:` `before:2025/06/01` `after:` `older_than:3d` `newer_than:`. Search runs on a local index of all your mail. While it fills, the server helps: Gmail gets the query as is. Microsoft 365 without `in:` searches Inbox, Done and Sent.
+
+### Notes sync
+
+Settings, notes, sync: server folder, user, password, `Enter`. Ctrl+K, then **Sync Notes**: syncs now. Ctrl+K, then **Note History**: versions sync kept of the open note, Enter brings one back beside it, never over it. kept 90 days or 200 MB, whichever cuts first. password kept like sign-in. no keyring and start question not answered: kept only until dude closes, then settings asks again. plain `http` only inside home network. remove forgets server and password, touches no note.
+
+Server side:
+
+- one copyparty volume only for notes, and an account with `rwmd` on it: `-v /srv/notes:notes:rwmd,me`. dude needs no volume flag.
+- phone or desktop WebDAV app that sends no `X-OC-Mtime`: give the volume `daw`, or its edits land as `Plan.md-<time>-<random>.md` copies.
+- not on that volume: `rand`, `lifetime`, upload hooks that move files.
+- with `dedup`, add `davrt`.
+- dude's server trash is `.trash/` in the volume. copyparty shows it with the `.` right. empty it by hand.
+- a pass that would trash many notes pauses. **Sync Notes** goes on.
 
 ## Keys
 
@@ -160,7 +174,8 @@ git tag v0.4.0 && git push --tags
 
 ## Privacy
 
-- No dude server. App talks only to Google or Microsoft: sign-in, IMAP, SMTP, calendar. And the AI you turn on, if any.
+- Note versions stay on this computer, in dude's data folder.
+- No dude server. App talks only to Google or Microsoft: sign-in, IMAP, SMTP, calendar. And the AI you turn on, if any, and your notes server, if sync is on.
 - AI: off by default. Settings picks one: OpenRouter (only providers that say they don't collect your data), or Claude Code on this computer, on your Claude plan (no tools, no MCP, no settings). OpenRouter key: kept like the sign-in tokens, never shown again, never in the log. dude checks the key at once on OpenRouter's key call: what it may still spend, or what it used, and the account's credits. No keyring and start question not answered: key kept only until dude closes, never as plain text. ai: commands (Ctrl+K) send only what the window shows, and read only a message, file, event's notes and guests, or todo's notes and tasks from it. A plan runs only when you accept it, and shows in full what each step writes. A fix of 5 changes or fewer to your draft shows just the changes. Sends and deletes need Ctrl+Enter (⌘ Enter on a Mac). A plan mails people (send, RSVP, invites, event changes, cancellations) only when what you type tells dude to send: send on its own or after and or then, like `ok, send it` or `invite them and send`. Send in the mail's own words (`ask her to send the slides`), in a question, or with a no beside it (don't send, skip sending) does not count. A revision can say send, or take it back with don't send. Only ai: Ask and ai: Draft Reply take typed words, so only they can mail anyone. Each such step names who gets mail, an event's guests as the calendar has them, and stops if it would mail anyone else. No send said: a new event with guests, or a change to a meeting, opens filled in its form, one form a plan, and mail goes only when you save it. A meeting is not deleted with no send said.
 - Tokens: encrypted with the OS keychain (Electron `safeStorage`), in a file only your user can read (mode `0600`). Linux on a desktop Chromium doesn't know (sway, i3, …): dude asks the Secret Service (gnome-keyring, KeePassXC) or KWallet itself, when one is on the session bus. No keyring at all? dude asks at start:
   - `K` get a keyring: install guide for Ubuntu, Debian, Fedora, Arch, and the sway step.

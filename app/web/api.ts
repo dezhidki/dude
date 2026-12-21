@@ -516,6 +516,9 @@ export type NoteLock = 'NOT_UTF8' | 'READ_ONLY';
  * folder not there, or a NoteLock */
 export type NoteFail = 'BAD_PATH' | 'GONE' | 'TAKEN' | 'TOO_BIG' | 'NO_FOLDER' | NoteLock;
 
+/** a kept version of a note: when it was kept, its text's sha256 and its size in bytes */
+export type NoteVersion = { t: number; hash: string; size: number };
+
 /** a note as main reads it: its path in the notes folder (`work/Plan Q1.md`, `/` between folders; `.trash/` for the
  * trash) and its text (null: over 5 MB, never opened) */
 export interface NoteFile {
@@ -537,6 +540,51 @@ export interface NotesFolder {
   dir: string | null;
   files: NoteFile[];
   dirs: string[];
+}
+
+/** why notes sync stopped or waits. NOTES_PARTIAL: a folder in the notes folder not readable (SyncStatus.unread) */
+export type SyncSay =
+  | 'WRONG_PASSWORD'
+  | 'NEED_PASSWORD'
+  | 'NO_FOLDER'
+  | 'BAD_URL'
+  | 'CERT'
+  | 'NEED_WRITE'
+  | 'NEED_MOVE'
+  | 'NEED_DELETE'
+  | 'HTTPS_ONLY'
+  | 'OFFLINE'
+  | 'NO_NOTES'
+  | 'NOTES_PARTIAL'
+  | 'WOULD_TRASH';
+
+/** notes sync with the server (desktop/notesync.ts). stopped: nothing runs until a connect; paused: a pass would trash
+ * many notes, only Sync Notes goes on */
+export interface SyncStatus {
+  on: boolean;
+  url: string;
+  user: string;
+  /** a password in use (the window never gets it) */
+  pass: boolean;
+  /** how the password is kept: as the sign-in is, or null: only until dude closes */
+  kept: Store | null;
+  state: 'off' | 'idle' | 'syncing' | 'waiting' | 'stopped' | 'paused';
+  said: SyncSay | null;
+  /** the last good pass's time */
+  last: number | null;
+  /** notes the last pass left alone (a bad name, a twin, over 5 MB) */
+  skipped: string[];
+  /** the notes a paused pass would trash, else 0 */
+  trash: number;
+  /** with NOTES_PARTIAL: the folder not readable, in the notes folder ('' the notes folder itself) */
+  unread: string | null;
+}
+
+/** a status push; first: the first good pass for this folder and server; copies: the notes a pass kept both texts of */
+export interface SyncEvent {
+  status: SyncStatus;
+  first?: { up: number; down: number; copies: number };
+  copies?: string[];
 }
 
 /** the notes folder, from main (desktop/notes.ts through preload.js) or the demo's store. Paths are inside the folder;
@@ -561,6 +609,20 @@ export interface Notes {
   saveNow(path: string, text: string, base: string | null): string;
   /** another app's changes, as they come */
   onChange(cb: (d: NotesDiff) => void): void;
+  // sync with the server (desktop/notesync.ts) and the versions it kept: main only, none in the demo
+  syncStatus?(): Promise<SyncStatus>;
+  /** the server checked, kept and synced; pass '': the one in use */
+  syncSet?(url: string, user: string, pass: string): Promise<SyncStatus>;
+  /** a pass now (Sync Notes) */
+  syncNow?(): Promise<SyncStatus>;
+  /** sync off; forget: the server and its password dropped too */
+  syncOff?(forget: boolean): Promise<SyncStatus>;
+  /** a note's kept versions, newest first */
+  noteHistory?(path: string): Promise<NoteVersion[]>;
+  /** a kept version saved as a new note beside it (history.versionName) */
+  restoreVersion?(path: string, hash: string): Promise<NotesDiff>;
+  /** sync's status, as it changes */
+  onSync?(cb: (e: SyncEvent) => void): void;
 }
 
 declare global {

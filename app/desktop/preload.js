@@ -88,6 +88,13 @@ contextBridge.exposeInMainWorld(
     trash: (path) => note('trash', path),
     saveNow: (path, text, base) => ipcRenderer.sendSync('notes-now', path, text, base),
     onChange: (cb) => ipcRenderer.on('dude:notes', (_, d) => cb(d)),
+    syncStatus: () => note('syncStatus'),
+    syncSet: (url, user, pass) => note('syncSet', url, user, pass),
+    syncNow: () => note('syncNow'),
+    syncOff: (forget) => note('syncOff', forget),
+    noteHistory: (path) => note('noteHistory', path),
+    restoreVersion: (path, hash) => note('restoreVersion', path, hash),
+    onSync: (cb) => ipcRenderer.on('dude:sync', (_, e) => cb(e)),
   }),
 );
 

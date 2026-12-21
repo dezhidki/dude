@@ -122,9 +122,9 @@ const fits = (want: Check[], args: unknown[]) => args.length <= want.length && w
 export const callOk = (name: string, args: unknown[]): name is keyof Calls =>
   Object.hasOwn(ARGS, name) && fits(ARGS[name as keyof Calls], args);
 
-/** the notes calls main answers (notes.ts): the page's Notes, less its event and the quit's save (its own channel, with
- * write's checks). No call names a folder: main keeps its own, and checks each note path inside it */
-export type NoteCalls = Omit<Notes, 'onChange' | 'saveNow'>;
+/** the notes calls main answers (notes.ts, notesync.ts): the page's Notes, less its events and the quit's save (its own
+ * channel, with write's checks). No call names a folder: main keeps its own, and checks each note path inside it */
+export type NoteCalls = Required<Omit<Notes, 'onChange' | 'saveNow' | 'onSync'>>;
 const NOTE_ARGS: { [K in keyof NoteCalls]: Checks<Parameters<NoteCalls[K]>> } = {
   open: [],
   pick: [],
@@ -134,6 +134,12 @@ const NOTE_ARGS: { [K in keyof NoteCalls]: Checks<Parameters<NoteCalls[K]>> } = 
   mkdir: [str],
   move: [str, str],
   trash: [str],
+  syncStatus: [],
+  syncSet: [str, str, str],
+  syncNow: [],
+  syncOff: [bool],
+  noteHistory: [str],
+  restoreVersion: [str, str],
 };
 export const noteCallOk = (name: string, args: unknown[]): name is keyof NoteCalls =>
   Object.hasOwn(NOTE_ARGS, name) && fits(NOTE_ARGS[name as keyof NoteCalls], args);

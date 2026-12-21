@@ -22,6 +22,7 @@ import type {
   Provider,
   Repeat,
   ShowAs,
+  SyncStatus,
   Thread,
 } from '../api.ts';
 import { DemoBackend } from '../demo.ts';
@@ -223,7 +224,8 @@ export type PickerMode =
   | 'snipname'
   | 'attach'
   | 'remind'
-  | 'later';
+  | 'later'
+  | 'notehistory';
 
 /** a hint in a list under a field; a room's carries the room, which taking it picks */
 export type SuggHint = Hint & { room?: Person };
@@ -322,6 +324,8 @@ interface State {
   index?: IndexStatus | null;
   /** how the sign-in is kept, as last read (desktop only) */
   keys?: KeyStatus | null;
+  /** notes sync, as main last said (desktop only) */
+  sync?: SyncStatus;
   overlay: Overlay | null;
   sugg?: Sugg | null;
   menu: { sel: number } | null;
@@ -628,7 +632,9 @@ export const clock = (h: number) =>
 
 // Not Intl: a formatter made per call costs about 35 µs on every list row, and one made once keeps the
 // time zone dude started in (a mail near a month's end shows the wrong month after you travel).
-const MONTHS = 'January February March April May June July August September October November December'.split(' ');
+export const MONTHS = 'January February March April May June July August September October November December'.split(
+  ' ',
+);
 
 export function listDate(t: number) {
   if (t >= dayStart(now())) {

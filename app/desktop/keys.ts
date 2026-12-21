@@ -1,7 +1,8 @@
 // How your sign-in (accounts.json: the mail and calendar tokens) is kept on disk: by the system keyring, under a
 // passphrase you type at each start, or as plain text. The file's first byte says which: a JSON list is plain text, a
 // JSON object is passphrase-locked (scrypt, then AES-256-GCM), anything else is the keyring's (Electron's safeStorage).
-// What was picked is kept beside it (keys.json). The OpenRouter key rides in the same file (pack). Tested by
+// What was picked is kept beside it (keys.json). The OpenRouter key and the notes server's password ride in the
+// same file (pack). Tested by
 // tests/desktop/keys.test.ts.
 import { execFileSync } from 'node:child_process';
 import { createCipheriv, createDecipheriv, randomBytes, scrypt } from 'node:crypto';
@@ -124,21 +125,42 @@ function write(file: string, text: string, how: Store, ring: Keyring, lk?: Lock)
   return how;
 }
 
-/** what the sign-in file holds: the accounts, then the OpenRouter key as one last entry. Still a list, so a plain file
- * still starts with [ ; no account and no key is '[]', which is no file */
-export const pack = <A>(list: A[], aiKey: string) => JSON.stringify(aiKey ? [...list, { openrouter: aiKey }] : list);
+/** what the sign-in file holds: the accounts, then the OpenRouter key and the notes server's password as last entries.
+ * Still a list, so a plain file still starts with [ ; no account, no key and no password is '[]', which is no file */
+export const pack = <A>(list: A[], extra: { aiKey: string; davPass: string }) =>
+  JSON.stringify([
+    ...list,
+    ...(extra.aiKey ? [{ openrouter: extra.aiKey }] : []),
+    ...(extra.davPass ? [{ webdav: extra.davPass }] : []),
+  ]);
 
-/** the accounts and the key, as pack wrote them; a file that doesn't read holds neither */
-export function unpack<A>(text: string | null): { list: A[]; aiKey: string } {
+/** on unlock: a key or password the user set or cleared while the vault was locked (memory: a string, '' is cleared)
+ * beats the file's; null is untouched since start and takes the file's. save: memory holds something the file does not */
+export function mergeKept(
+  mem: { aiKey: string | null; davPass: string | null },
+  file: { aiKey: string; davPass: string },
+) {
+  const aiKey = mem.aiKey ?? file.aiKey,
+    davPass = mem.davPass ?? file.davPass;
+  return { aiKey, davPass, save: aiKey !== file.aiKey || davPass !== file.davPass };
+}
+
+/** the accounts, the key and the password, as pack wrote them; a file that doesn't read holds none */
+export function unpack<A>(text: string | null): { list: A[]; aiKey: string; davPass: string } {
   let all: unknown;
   try {
     all = JSON.parse(text ?? '[]');
   } catch {}
   const list: unknown[] = Array.isArray(all) ? all : [],
-    k = list.find((x) => typeof x === 'object' && x !== null && 'openrouter' in x) as
-      | { openrouter: unknown }
-      | undefined;
-  return { list: list.filter((x) => x !== k) as A[], aiKey: typeof k?.openrouter === 'string' ? k.openrouter : '' };
+    entry = (name: string) =>
+      list.find((x) => typeof x === 'object' && x !== null && name in x) as Record<string, unknown> | undefined,
+    k = entry('openrouter'),
+    w = entry('webdav');
+  return {
+    list: list.filter((x) => x !== k && x !== w) as A[],
+    aiKey: typeof k?.openrouter === 'string' ? k.openrouter : '',
+    davPass: typeof w?.webdav === 'string' ? w.webdav : '',
+  };
 }
 
 export class Vault {

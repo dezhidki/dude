@@ -173,18 +173,23 @@ function disk(abs: string): string | undefined {
   return f.ro ? fail('READ_ONLY') : text;
 }
 
-/** a note as the window gets it: its text (null: too big), and why it's read only, if it is; undefined: no file */
-function readNote(abs: string): Omit<NoteFile, 'path'> | undefined {
-  const f = bytes(abs);
-  if (!f?.b) {
-    return f && { text: null };
+/** a note's bytes as the window gets them: its text (null: too big), and why it's read only, if it is */
+function asNote(b: Buffer | null, ro: boolean): Omit<NoteFile, 'path'> {
+  if (!b) {
+    return { text: null };
   }
   try {
-    const text = lf(UTF8.decode(f.b));
-    return f.ro ? { text, lock: 'READ_ONLY' } : { text };
+    const text = lf(UTF8.decode(b));
+    return ro ? { text, lock: 'READ_ONLY' } : { text };
   } catch {
-    return { text: lf(f.b.toString('utf8')), lock: 'NOT_UTF8' };
+    return { text: lf(b.toString('utf8')), lock: 'NOT_UTF8' };
   }
+}
+
+/** a note as the window gets it; undefined: no file */
+function readNote(abs: string): Omit<NoteFile, 'path'> | undefined {
+  const f = bytes(abs);
+  return f && asNote(f.b, f.ro);
 }
 
 /** a note's text as the folder holds it now, with the stats it had then */
@@ -206,8 +211,8 @@ function readIn(rel: string, st: fs.Stats): Omit<NoteFile, 'path'> | undefined {
 /** a note's text as the window gets it after a write: none past the cap, as a read */
 const handed = (text: string) => (Buffer.byteLength(text) > BIG ? null : lf(text));
 
-/** a temp file beside abs holding text, flushed to the disk: renamed or linked into place, so no app sees half a note */
-function temp(abs: string, text: string): string {
+/** a temp file beside abs holding text (or bytes), flushed to the disk: renamed or linked into place, so no app sees half a note */
+function temp(abs: string, text: string | Buffer): string {
   fs.mkdirSync(path.dirname(abs), { recursive: true });
   // its own short name (a note's may be near the disk's 255 bytes), dot-named so apps pass it over, in the same folder
   // so the rename is whole
@@ -243,8 +248,8 @@ function place(from: string, to: string) {
 /** rel as the nth of its name: itself, then with ` 2`, ` 3`… before `.md` */
 const numbered = (rel: string, n: number) => (n < 2 ? rel : `${rel.slice(0, -3)} ${n}.md`);
 
-/** text as a new note at rel, or the first free numbered name */
-export function create(rel: string, text: string): NotesDiff {
+/** text (or a server's bytes, as they are) as a new note at rel, or the first free numbered name */
+export function create(rel: string, text: string | Buffer): NotesDiff {
   const abs = inside(rel, 'note');
   if (Buffer.byteLength(text) > KEEP_MAX) {
     return fail('TOO_BIG');
@@ -265,8 +270,9 @@ export function create(rel: string, text: string): NotesDiff {
         }
         throw e;
       }
-      remember(r, to, lf(text));
-      return { files: [{ path: r, text: handed(text) }], gone: [] };
+      const s = text.toString('utf8');
+      remember(r, to, lf(s));
+      return { files: [{ path: r, text: handed(s) }], gone: [] };
     }
   } finally {
     fs.rmSync(tmp, { force: true });
@@ -346,24 +352,124 @@ export function mkdir(rel: string): NotesDiff {
   return { files: [], gone: [], dirs: dirsNow };
 }
 
+// ---------- sync's own ----------
+
+/** a note's bytes as sync names them */
+export const sha = (b: Buffer) => crypto.createHash('sha256').update(b).digest('hex');
+
+/** the folder in use, null: none (or not itself now) */
+export const folderNow = () => real();
+
+/** the notes (time in ms, size) and folders as sync sees them: the list's, without the trash. null: the folder not
+ * there or not readable. NOTES_PARTIAL (its folder: the one not readable, '' the notes folder itself): a folder in it
+ * not readable, so its notes would look deleted */
+export function syncList(): { notes: Map<string, { mtime: number; size: number }>; dirs: string[] } | null {
+  const w = walk();
+  if (!w) {
+    return null;
+  }
+  if (w.partial !== undefined) {
+    throw Object.assign(new Error('NOTES_PARTIAL'), { folder: w.partial });
+  }
+  const out = new Map<string, { mtime: number; size: number }>();
+  for (const [rel, st] of w.notes) {
+    if (!rel.startsWith(`${TRASH}/`)) {
+      out.set(rel, { mtime: st.mtimeMs, size: st.size });
+    }
+  }
+  return { notes: out, dirs: w.dirs };
+}
+
+/** a server's name a note may have here (inside()'s rules); false: refused, sync skips it */
+export function noteOk(rel: string): boolean {
+  try {
+    inside(rel, 'note');
+    return true;
+  } catch (e) {
+    if ((e as Error).message === 'BAD_PATH') {
+      return false;
+    }
+    throw e;
+  }
+}
+
+/** a note's bytes for an upload; undefined: no file. One over 5 MB is TOO_BIG */
+export function bytesOf(rel: string): Buffer | undefined {
+  const f = bytes(inside(rel, 'note'));
+  return f && (f.b ?? fail('TOO_BIG'));
+}
+
+/** a download: data as the note at rel, with the server's time (ms), only while the disk still holds the bytes the pass
+ * saw (was, their sha; null: no file, and then never over one made since). null: the disk moved on, nothing written.
+ * ponytail: look then rename, an app's write in between is lost; the window's own saves are in this thread, so never */
+export function put(rel: string, data: Buffer, was: string | null, mtime: number): NotesDiff | null {
+  const abs = inside(rel, 'note');
+  if (data.length > BIG) {
+    return fail('TOO_BIG');
+  }
+  const f = bytes(abs);
+  if (f?.ro) {
+    return fail('READ_ONLY'); // sync never overwrites a read only note, as the window never does
+  }
+  const stale = () => {
+    const g = bytes(abs);
+    return was === null ? g : !g?.b || sha(g.b) !== was;
+  };
+  if (stale()) {
+    return null;
+  }
+  const tmp = temp(abs, data);
+  try {
+    fs.utimesSync(tmp, new Date(mtime), new Date(mtime));
+    if (stale()) {
+      return null;
+    }
+    if (was === null) {
+      try {
+        place(tmp, abs);
+      } catch (e) {
+        if ((e as Error).message === 'TAKEN') {
+          return null; // made by another app just now
+        }
+        throw e;
+      }
+    } else {
+      fs.renameSync(tmp, abs);
+    }
+  } finally {
+    fs.rmSync(tmp, { force: true });
+  }
+  const n = asNote(data, false);
+  remember(rel, abs, n.text);
+  return { files: [{ path: rel, ...n }], gone: [] };
+}
+
 // a save's temp file (temp()). ponytail: delete after 0.5.17 has started once: the second shape,
 // `.Title.md.<8 hex>.tmp`, which dev builds of the notes left
 const TMP = /^\.(?:[0-9a-f]{12}|.+\.md\.[0-9a-f]{8})\.tmp$/;
 
 /** the folder's notes (their stats) and folders, as they are: no dot-folder but the trash, no symlink, only `.md`.
- * null: the folder not there, or its own list not readable (no access, a flaky share). sweep: dude's temp files a crash
- * left (a day old) go */
+ * null: the folder not there, or its own list not readable (no access, a flaky share). partial: the first folder in it
+ * not read whole ('' the folder itself), its notes left out. sweep: dude's temp files a crash left (a day old) go */
 function walk(sweep = false) {
   const notes = new Map<string, fs.Stats>(),
     dirs: string[] = [],
     dayAgo = Date.now() - 86400e3;
-  let unread = false;
+  let unread = false,
+    partial: string | undefined;
+  // a part not read: sync stops on it. Never one in the trash, which is never synced
+  const part = (rel: string) => {
+    if (rel !== TRASH && !rel.startsWith(`${TRASH}/`)) {
+      partial ??= rel;
+    }
+  };
   const go = (abs: string, rel: string) => {
     let list: fs.Dirent[] = [];
     try {
       list = fs.readdirSync(abs, { withFileTypes: true });
     } catch {
-      unread ||= !rel; // a folder in it it may not read: left out
+      unread ||= !rel;
+      part(rel); // a folder in it it may not read: left out of the list
     }
     for (const d of list) {
       const r = rel ? `${rel}/${d.name}` : d.name;
@@ -380,9 +486,12 @@ function walk(sweep = false) {
         }
         go(p, r);
       } else if (d.isFile() && d.name.endsWith('.md')) {
-        const st = lstat(p);
-        if (st) {
-          notes.set(r, st);
+        try {
+          notes.set(r, fs.lstatSync(p));
+        } catch (e) {
+          if ((e as NodeJS.ErrnoException).code !== 'ENOENT') {
+            part(rel); // listed but no stat (read but no search right): not gone. ENOENT: gone since the list
+          }
         }
       }
     }
@@ -391,10 +500,11 @@ function walk(sweep = false) {
   if (top) {
     go(top, '');
   }
-  return top && !unread ? { notes, dirs: dirs.sort() } : null;
+  return top && !unread ? { notes, dirs: dirs.sort(), partial } : null;
 }
 
-const byPath = (a: NoteFile, b: NoteFile) => (a.path < b.path ? -1 : 1);
+/** by path, for a sort (sync's move pairing too) */
+export const byPath = (a: { path: string }, b: { path: string }) => (a.path < b.path ? -1 : a.path > b.path ? 1 : 0);
 
 /** what another app changed since the last look: a note whose time or size moved is read again, and is a change only
  * when its text did. null: nothing */
