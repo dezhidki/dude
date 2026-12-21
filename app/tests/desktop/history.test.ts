@@ -4,8 +4,11 @@ import assert from 'node:assert';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import { mock } from 'node:test';
 import * as history from '../../desktop/history.ts';
-import { sha } from '../../desktop/notes.ts';
+import * as notes from '../../desktop/notes.ts';
+
+const { sha } = notes;
 
 const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'dude-history-'));
 const blobs = (dir: string) => fs.readdirSync(dir).filter((f) => /^[0-9a-f]{64}$/.test(f)).length;
@@ -197,6 +200,57 @@ assert.equal(history.versions('a.md').length, 2);
 fs.writeFileSync(path.join(e10, 'log.jsonl'), `${good[0]}\n\n${good[1]}\n`);
 assert.throws(() => history.prune(3000), /damaged at line 2/);
 assert.equal(blobs(e10), 2);
+
+// keep reads the log once, not once per version: a first sync of many notes is not quadratic
+const e11 = path.join(tmp, 'e11');
+history.setDir(e11);
+for (let i = 0; i < 100; i++) {
+  history.keep(`n${i}.md`, Buffer.from(`old ${i}`), 1000 + i);
+}
+history.setDir(e11); // a start: the log read again from the disk
+const parse = mock.method(JSON, 'parse');
+for (let i = 0; i < 100; i++) {
+  history.keep(`n${i}.md`, Buffer.from(`new ${i}`), 2000 + i);
+  history.keep(`n${i}.md`, Buffer.from(`new ${i}`), 3000 + i); // a repeat: not kept
+}
+assert.ok(parse.mock.callCount() <= 100, `${parse.mock.callCount()} parses`);
+parse.mock.restore();
+assert.deepStrictEqual(
+  history.versions('n7.md').map((v) => v.t),
+  [2007, 1007],
+);
+
+// each notes folder sees only its own versions; lines from before folders were kept are the folder in use's
+const fa = path.join(tmp, 'fa'),
+  fb = path.join(tmp, 'fb'),
+  e12 = path.join(tmp, 'e12');
+fs.mkdirSync(fa);
+fs.mkdirSync(fb);
+fs.mkdirSync(e12);
+const old = { t: 500, path: 'Plan.md', hash: sha(b3), size: 5 }; // 0.5.19's line: no folder
+fs.writeFileSync(path.join(e12, sha(b3)), b3);
+fs.writeFileSync(path.join(e12, 'log.jsonl'), `${JSON.stringify(old)}\n`);
+history.setDir(e12);
+notes.useDir(fa);
+history.keep('Plan.md', b1, 1000);
+notes.useDir(fb);
+assert.deepStrictEqual(history.versions('Plan.md'), []);
+assert.equal(history.blob('Plan.md', sha(b1)), undefined);
+history.keep('Plan.md', b1, 2000); // the same text: kept, as it is new to this folder
+history.keep('Plan.md', b2, 3000);
+history.moved('Plan.md', 'Moved.md');
+assert.deepStrictEqual(
+  history.versions('Moved.md').map((v) => v.t),
+  [3000, 2000],
+);
+notes.useDir(fa);
+assert.deepStrictEqual(
+  history.versions('Plan.md').map((v) => v.t),
+  [1000, 500],
+);
+assert.deepStrictEqual(history.blob('Plan.md', sha(b3)), b3);
+assert.deepStrictEqual(history.versions('Moved.md'), []);
+notes.useDir(null);
 
 fs.rmSync(tmp, { recursive: true, force: true });
 console.log('history ok');
