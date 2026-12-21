@@ -122,6 +122,8 @@ export interface EventForm {
   /** new; kept here (local); in the linked calendar (server); someone else's meeting there (theirs); a whole series there */
   kind: 'new' | 'local' | 'server' | 'theirs' | 'series';
   id?: string;
+  /** what a link to it keys on: evKey */
+  uid?: string;
   title: string;
   guests: string;
   when: string;

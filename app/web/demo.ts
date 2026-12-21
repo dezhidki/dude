@@ -554,7 +554,10 @@ export const DemoBackend: Backend = {
     );
   },
   async calEvents(from, to) {
-    return cal.filter((e) => e.start < to && e.end > from).map(({ notes: _, ...e }) => ({ ...e })); // like the real lists: notes come with calDetail
+    // like the real lists: notes come with calDetail; a series' dates have its id as their uid, a single event its own
+    return cal
+      .filter((e) => e.start < to && e.end > from)
+      .map(({ notes: _, ...e }) => ({ ...e, uid: e.series ?? e.id }));
   },
   async calCreate(ev) {
     if (ev.repeat) {

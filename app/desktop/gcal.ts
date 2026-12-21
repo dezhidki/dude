@@ -48,6 +48,7 @@ interface GEvent {
   end?: GTime;
   transparency?: string;
   recurringEventId?: string;
+  iCalUID?: string;
   recurrence?: string[];
   originalStartTime?: GTime;
 }
@@ -283,6 +284,7 @@ export const google: Cal = {
         organizer: (e.organizer && (e.organizer.displayName || e.organizer.email)) || '',
         server: true,
         ...(e.recurringEventId ? { series: e.recurringEventId } : {}),
+        uid: e.iCalUID,
         isMeeting: (e.attendees || []).length > 0 || !!(e.organizer && !e.organizer.self), // someone else's: theirs, guests or none
         isOrganizer: !e.organizer || !!e.organizer.self,
         response: (() => {

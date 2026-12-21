@@ -255,6 +255,8 @@ export interface CalEvent {
   showAs?: ShowAs;
   /** the series this occurrence belongs to (EWS: its UID; Google: recurringEventId) */
   series?: string;
+  /** Google's iCalUID, Exchange's UID: every date of a series has its series' */
+  uid?: string;
 }
 
 /** a whole series; repeat null: a rule dude can't read */
