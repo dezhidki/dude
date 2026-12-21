@@ -149,6 +149,13 @@ export const board: Step[] = [
   ['todo save', `__key('Enter', { ctrlKey: true })`, '.tb-col.someday .tb-card.fresh .pg', 300],
   ['todo open', `__key('Enter')`, '[data-todo="title"]', 300],
   ['todo close', `document.activeElement.blur(); __key('Escape')`],
+  // a todo form typed in: another card, Enter on it, B and d each say so and replace nothing; its own card shows it
+  [
+    'todo form guard',
+    `const U = 'form open, not saved. save or close it first.', t = '[data-todo="title"]', said = [], ids = [...document.querySelectorAll('.tb-card[data-todo-id]')].map((c) => c.dataset.todoId), a = ids[0], b = ids.find((x) => x !== a), card = (id) => document.querySelector('.tb-card[data-todo-id="' + id + '"]'), kept = () => __S.todoForm?.id === a && __val(t) === 'Typed, kept' && !__S.eventForm; let n = 0; const no = (what) => __until(() => said.filter((s) => s === U).length === n + 1).then(() => { n++; if (!kept()) throw new Error(what + ' replaced the form: ' + JSON.stringify(__S.eventForm ?? __S.todoForm)); }); new MutationObserver((ms) => ms.forEach((m) => m.addedNodes.forEach((x) => x.nodeType === 1 && said.push(x.textContent)))).observe(document.getElementById('toast'), { childList: true }); card(a).click(); return __until(() => __S.todoForm?.id === a && document.querySelector(t)).then(() => { __type(t, 'Typed, kept'); card(b).click(); return no('a card'); }).then(() => { document.activeElement?.blur(); __key('Enter'); return no('Enter'); }).then(() => { __key('B', { shiftKey: true }); return no('B'); }).then(() => { __key('d'); return no('d'); }).then(() => { card(a).click(); return new Promise((ok) => setTimeout(ok, 150)); }).then(() => { if (!kept() || said.filter((s) => s === U).length !== n) throw new Error('own card: ' + JSON.stringify(__S.todoForm) + ' ' + said); document.activeElement?.blur(); __key('Escape'); return __until(() => !__S.todoForm); })`,
+    undefined,
+    0,
+  ],
   ['mail for todo', `__key('1')`, '.row', 300],
   ['open mail', `__key('Enter')`, '.msg', 500],
   ['todo from mail', `__key('d')`, '.tb-mail', 300],

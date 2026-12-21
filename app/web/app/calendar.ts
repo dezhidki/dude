@@ -36,6 +36,7 @@ import {
 import { forgetMeetings } from './invites.ts';
 import { rememberRoom } from './rooms.ts';
 import { leaveTodoMail } from './thread.ts';
+import { formFree } from './todo.ts';
 import { HPX, weekStartOf } from './week.tsx';
 
 export async function calStatus() {
@@ -161,6 +162,10 @@ export const events = () => LS.get<CalItem[]>('events', []);
 export function eventDialog(at: { start?: number; end?: number } = {}) {
   if (S.screen === 'notes') {
     goCal(); // the notes have no side pane for the form: it opens on the week
+  }
+  // B over a new event: that one shows; a drag's times over it are said no, never dropped quietly
+  if (!formFree(S.eventForm?.kind === 'new' && at.start === undefined)) {
+    return focusTitle();
   }
   const t = S.screen === 'thread' ? S.open : null;
   const guests = new Set<string>();
@@ -594,6 +599,9 @@ export async function openEvent(id: string) {
   const x = findEvent(id);
   if (!x) {
     return;
+  }
+  if (!formFree(S.eventForm?.id === id)) {
+    return; // the same event open stays as typed
   }
   const readOnly = theirs(x),
     was = saving.get(id)?.as;

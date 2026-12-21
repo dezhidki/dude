@@ -259,7 +259,21 @@ export const notesLinks: Step[] = [
     undefined,
     0,
   ],
+  // an address no search takes: said, nothing searched
+  [
+    'links person odd',
+    `return __welcome().then(() => __lk('[@Odd](dude://person/a,b@x.fi)')).then(__lkGo).then(() => __until(() => __toast() === 'odd address. not searched.')).then(() => { if (__S.search || __S.person) throw new Error(JSON.stringify(__S.search ?? __S.person)); })`,
+    undefined,
+    0,
+  ],
   ['links person wide', 'resize:1400', undefined, 400],
+  // a todo form not touched closes for a person link: the person shows in the pane, not under the form
+  [
+    'links person untouched',
+    `document.activeElement?.blur(); __key('3'); return __until(() => __S.screen === 'board' && document.querySelector('[data-todo-id="demo1"]')).then((c) => { c.click(); return __until(() => __S.todoForm?.id === 'demo1' && document.querySelector('[data-todo="title"]')); }).then(__welcome).then(() => __lk('[@Pat](dude://person/sam.rivera@gmail.com)')).then(__lkGo).then(() => __until(() => document.querySelector('.contact .nm')?.textContent === 'Pat').catch(() => { throw new Error(__S.screen + ' ' + JSON.stringify(__S.todoForm?.id) + ' ' + __toast()); })).then(() => { if (__S.todoForm || document.querySelector('.todo-pane')) throw new Error('form still open'); return __back(); })`,
+    undefined,
+    0,
+  ],
   // an event kept here (ev and a number) not found: made on another computer
   [
     'links event here only',

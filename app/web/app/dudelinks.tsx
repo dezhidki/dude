@@ -13,7 +13,7 @@ import { B, change, keyOf, M, S, toast, todoShown } from './core.ts';
 import { goNotes, nm, openNote } from './notes.ts';
 import { paneMail } from './pane.tsx';
 import { focusedMsg, openThread, plainAddr } from './thread.ts';
-import { closeTodo, eventTyped, formUnsaved, goBoard, openTodo, todos, UNSAVED } from './todo.ts';
+import { closeTodo, eventTyped, formFree, goBoard, openTodo, todos, UNSAVED } from './todo.ts';
 import { weekStartOf } from './week.tsx';
 
 /** the links followed: a late answer to one before the last is dropped */
@@ -52,8 +52,8 @@ export async function openDude(r: DudeRef, label = '') {
       void openThread(got);
     });
   }
-  if (formUnsaved() && S.todoForm?.id !== r.id) {
-    return toast(UNSAVED); // opening it would drop the form's typing
+  if (S.todoForm?.id !== r.id && !formFree(false)) {
+    return; // said before going anywhere: opening it would drop the form's typing
   }
   if (r.kind === 'event') {
     // the week of the link's day (no day: this week), the event looked for there, the link's day first
@@ -96,9 +96,7 @@ export async function openDude(r: DudeRef, label = '') {
         return toast('todo not here. todos stay on one computer.');
       }
       goBoard();
-      if (S.todoForm?.id !== r.id) {
-        openTodo(r.id); // the one open already stays as typed
-      }
+      openTodo(r.id); // the one open already stays as typed (formFree)
     });
   }
   // a person: the mail screen, its side pane on them (over the day) till another mail is the pane's (pane.tsx); at 1200 px

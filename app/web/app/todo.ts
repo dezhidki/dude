@@ -144,6 +144,9 @@ export function quickAdd(day: string | null, title: string, open: boolean) {
 export const formWhen = (f: TodoForm) => whenToDay(f.when, new Date(now()), f.orig);
 
 function openForm(f: TodoForm) {
+  if (!formFree(f.id !== undefined && S.todoForm?.id === f.id)) {
+    return;
+  }
   if (S.eventForm) {
     closeEvent(); // one form in the pane at a time
   }
@@ -180,6 +183,17 @@ export const UNSAVED = 'form open, not saved. save or close it first.';
 export const eventTyped = () => Object.values(S.eventForm?.typed ?? {}).some(Boolean);
 /** a form open with typing a jump away would drop: a todo's, a new event, or one with fields typed */
 export const formUnsaved = () => todoUnsaved() || S.eventForm?.kind === 'new' || eventTyped();
+/** may a form open over the pane's? Not over one holding typing (said); same: the one asked for is that one, so it
+ * stays as typed, unsaid. openForm, eventDialog and openEvent ask, so every way in does */
+export function formFree(same: boolean): boolean {
+  if (!formUnsaved()) {
+    return true;
+  }
+  if (!same) {
+    toast(UNSAVED);
+  }
+  return false;
+}
 
 export function openTodo(id: string) {
   const t = todos().find((x) => x.id === id);
@@ -196,9 +210,6 @@ export const newTodoHere = () => newTodo(S.boardDay === undefined ? dayKey(now()
 
 // D on a mail: a todo with it (the one open, else the one picked in the list); no mail, a new todo
 export function todoFromMail() {
-  if (formUnsaved()) {
-    return toast(UNSAVED); // the form typed in the pane: a new one would replace it
-  }
   const t = S.screen === 'thread' ? S.open : current();
   if (t) {
     todoFromThread(t);
