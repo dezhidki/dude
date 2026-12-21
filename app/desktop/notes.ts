@@ -355,11 +355,9 @@ export function mkdir(rel: string): NotesDiff {
 
 // ---------- sync's own ----------
 
-/** a note's bytes as sync names them */
 export const sha = (b: Buffer) => crypto.createHash('sha256').update(b).digest('hex');
 
-/** the folder in use, null: none (or not itself now) */
-export const folderNow = () => real();
+export { real as folderNow };
 
 /** the notes (time in ms, size) and folders as sync sees them: the list's, without the trash. null: the folder not
  * there or not readable. NOTES_PARTIAL (its folder: the one not readable, '' the notes folder itself): a folder in it

@@ -27,15 +27,16 @@ export type State = {
 export type Act = 'none' | 'upload' | 'download' | 'compare' | 'trashRemote' | 'trashLocal' | 'forget';
 export type Move = { side: 'local' | 'remote'; from: string; to: string }; // side: where the move happened
 
-const changed = (was: Seen, is: Seen) => was.mtime !== is.mtime || was.size !== is.size;
+const same = (a: Seen | undefined, b: Seen | undefined) => a?.mtime === b?.mtime && a?.size === b?.size;
+const nfc = (p: string) => p.normalize('NFC');
 
 /** The spec's table: what was recorded at the last sync, and what each side looks like now. */
 export function decide(s: Synced | undefined, local: Seen | undefined, remote: Seen | undefined): Act {
   if (!s) {
     return local && remote ? 'compare' : local ? 'upload' : remote ? 'download' : 'none';
   }
-  const l = local && changed(s.local, local);
-  const r = remote && changed(s.remote, remote);
+  const l = local && !same(s.local, local);
+  const r = remote && !same(s.remote, remote);
   if (!local) {
     return !remote ? 'forget' : r ? 'download' : 'trashRemote';
   }
@@ -103,7 +104,6 @@ const FAILS_IN_ROW = 3;
 // the server refused a name (a rename's MOVE, a folder's MKCOL): that one is skipped this pass, nothing recorded
 const REFUSED = ['SERVER', 'BAD_ANSWER'];
 const sec = (ms: number) => Math.floor(ms / 1000) * 1000;
-const same = (a: Seen | undefined, b: Seen | undefined) => a?.mtime === b?.mtime && a?.size === b?.size;
 
 let dataDir = '';
 export function setDataDir(dir: string) {
@@ -251,7 +251,6 @@ async function passInto(
     throw new Error('NO_NOTES');
   }
   const remoteList = await remoteNotes(cfg);
-  const nfc = (p: string) => p.normalize('NFC');
 
   // both sides keyed by NFC, each keeping its own name
   const local = new Map<string, Side>();
@@ -309,6 +308,7 @@ async function passInto(
     }
   };
 
+  const fetched = new Map<string, { data: Buffer; mtime: number }>(); // server notes got while pairing moves
   // a local note touched but not changed (same bytes) is only re-recorded; its bytes are kept for an upload
   const read = new Map<string, Buffer>();
   for (const [k, l] of local) {
@@ -392,7 +392,7 @@ async function passInto(
     state.notes[k] = { local: { mtime: -1, size: -1 }, remote: r.seen, hash: notes.sha(data) };
     out.copies.push(l.path);
     out.up += (await upload(k, l, r)) ? 1 : 0;
-    const ck = copy.normalize('NFC');
+    const ck = nfc(copy);
     if (!local.has(ck) && !remote.has(ck)) {
       const st = notes.stat(copy);
       out.up += (await upload(ck, { path: copy, seen: { mtime: st.mtimeMs, size: st.size } }, undefined)) ? 1 : 0;
@@ -511,7 +511,6 @@ async function passInto(
   }
 
   // moved on the server: notes.move here. A fetched note not paired is downloaded as new from these bytes
-  const fetched = new Map<string, { data: Buffer; mtime: number }>();
   const goneThere = gone(remote, local, (rec) => rec.local);
   const sizes = new Set(goneThere.map(([, rec]) => rec.remote.size));
   const newThere: Hashed[] = [];
@@ -1073,7 +1072,6 @@ async function check(c: DavCfg): Promise<SyncSay | null> {
   }
 }
 
-/** origin of a URL; '' when it is none */
 function origin(url: string) {
   try {
     return new URL(url).origin;
