@@ -21,7 +21,7 @@ export type State = {
   notes: Record<string, Synced>;
   dirs: string[];
   first?: true;
-  failed?: string[]; // notes the server refused last pass: they go last in the next, so good ones sync first
+  failed: string[]; // notes the server or the disk refused last pass: they go last in the next, so good ones sync first
 };
 // compare: same bytes, record; else a clash.
 export type Act = 'none' | 'upload' | 'download' | 'compare' | 'trashRemote' | 'trashLocal' | 'forget';
@@ -132,7 +132,7 @@ function load(folder: string, url: string): State {
   const s = saved();
   const device = deviceId(s);
   if (s.folder !== folder || s.url !== url || !s.notes || typeof s.notes !== 'object') {
-    return { folder, url, device, notes: {}, dirs: [], first: true };
+    return { folder, url, device, notes: {}, dirs: [], failed: [], first: true };
   }
   // a damaged row (a hand edit) is dropped, as if never recorded
   const seen = (x: Seen | undefined) => typeof x?.mtime === 'number' && typeof x.size === 'number';
@@ -534,18 +534,18 @@ async function passInto(
     recordMove(m, l.path, r.path, { local: l.seen, remote: r.seen });
   }
 
-  // the trash guard: a pass that would trash many notes (a server emptied, a folder unmounted) trashes none
+  // refused last time goes last, the longest ago first
   const bad = new Set(state.failed);
-  const order = new Map((state.failed ?? []).map((k, i) => [k, i])); // refused last time goes last, the longest ago first
   const plan = [...new Set([...local.keys(), ...remote.keys(), ...Object.keys(state.notes)])]
     .filter((k) => !big.has(k))
     .map((k) => [k, decide(state.notes[k], local.get(k)?.seen, remote.get(k)?.seen)] as const)
-    .sort(([a], [b]) => (order.get(a) ?? -1) - (order.get(b) ?? -1));
+    .sort(([a], [b]) => state.failed.indexOf(a) - state.failed.indexOf(b));
   const inPlan = new Set(plan.map(([k]) => k));
   const save = () => {
     state.failed = [...bad].filter((k) => inPlan.has(k)); // in the order they failed: each refusal goes to the back
     writeJson(stateFile(), state);
   };
+  // the trash guard: a pass that would trash many notes (a server emptied, a folder unmounted) trashes none
   const L = plan.filter(([, a]) => a === 'trashLocal').length;
   const R = plan.filter(([, a]) => a === 'trashRemote').length;
   const over = (n: number, of: number) => n > TRASH_MAX || (n >= 3 && n > of / 4);
@@ -655,23 +655,24 @@ async function passInto(
       // leaves it
       const w = (e as Error).message;
       const here = localFail(e);
-      if (w !== 'TOO_BIG' && !ONE_NOTE.includes(w) && !here) {
+      if (w !== 'TOO_BIG' && !here && !ONE_NOTE.includes(w)) {
         throw e;
       }
       const p = (l ?? r)?.path ?? k;
+      const why = w === 'TOO_BIG' ? 'TOO_BIG' : 'FAILED';
       if (!out.skipped.some((x) => x.path === p)) {
-        out.skipped.push({ path: p, why: w === 'TOO_BIG' ? 'TOO_BIG' : 'FAILED' });
+        out.skipped.push({ path: p, why });
       }
-      if (w !== 'TOO_BIG') {
+      if (why === 'FAILED') {
         bad.delete(k);
-        bad.add(k);
-      }
-      if (w !== 'TOO_BIG' && !here && ++failsInRow >= FAILS_IN_ROW) {
-        save(); // only what went through: a failed note's record never moves
-        throw Object.assign(new Error('SERVER_FAILS'), {
-          method: (e as { method?: string }).method,
-          skipped: out.skipped.map((x) => x.path),
-        });
+        bad.add(k); // to the back: the latest refusal goes last
+        if (!here && ++failsInRow >= FAILS_IN_ROW) {
+          save(); // only what went through: a failed note's record never moves
+          throw Object.assign(new Error('SERVER_FAILS'), {
+            method: (e as { method?: string }).method,
+            skipped: out.skipped.map((x) => x.path),
+          });
+        }
       }
     }
     if (++acts % SAVE_EVERY === 0) {
