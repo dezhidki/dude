@@ -9,7 +9,7 @@ fakeModules({
   './notes.ts': 'export const N = {}, applyDiff = () => {}, noteErr = String;',
   './layer.tsx': 'export const openCmd = () => {};',
 });
-const { syncLine } = await import('../../web/app/sync.ts');
+const { syncLine, plainWarn } = await import('../../web/app/sync.ts');
 
 const base: SyncStatus = {
   on: true,
@@ -45,3 +45,28 @@ assert.strictEqual(
 assert.strictEqual(line({ state: 'waiting', said: 'NOTES_PARTIAL' }), 'notes folder not readable. sync waits.');
 // a word from main wins over the state's own line
 assert.strictEqual(line({ state: 'syncing', said: 'OFFLINE', last: 1 }), 'offline. try again soon.');
+
+// a kept http URL off this computer: the password goes in clear, said in Settings. Loopback and https say nothing
+for (const u of [
+  'http://192.168.1.10:3923/notes/',
+  'http://nas.local/notes/',
+  'http://100.64.0.1/n/',
+  'http://10.0.0.2/',
+  'http://127.nas.example/', // a name, not loopback
+]) {
+  assert.strictEqual(plainWarn(u), 'http: password goes in clear. use https.', u);
+}
+for (const u of [
+  'https://nas.example/notes/',
+  'http://localhost:3923/notes/',
+  'http://127.0.0.1:3923/',
+  'http://[::1]/',
+  '',
+  'nope',
+]) {
+  assert.strictEqual(plainWarn(u), '', u);
+}
+assert.strictEqual(
+  line({ state: 'stopped', said: 'NEW_FOLDER', on: false }),
+  'new notes folder. sync off. turn on again to sync it.',
+);

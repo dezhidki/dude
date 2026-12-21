@@ -4,8 +4,11 @@ import assert from 'node:assert';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import { mock } from 'node:test';
 import * as history from '../../desktop/history.ts';
-import { sha } from '../../desktop/notes.ts';
+import * as notes from '../../desktop/notes.ts';
+
+const { sha } = notes;
 
 const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'dude-history-'));
 const blobs = (dir: string) => fs.readdirSync(dir).filter((f) => /^[0-9a-f]{64}$/.test(f)).length;
@@ -20,7 +23,8 @@ history.setDir(d1);
 history.keep('a.md', b1, 1000);
 history.keep('a.md', b1, 2000);
 history.keep('a.md', b2, 3000);
-assert.deepStrictEqual(history.versions('a.md'), [
+const bare = (p: string) => history.versions(p).map(({ label: _, ...v }) => v);
+assert.deepStrictEqual(bare('a.md'), [
   { t: 3000, hash: sha(b2), size: 3 },
   { t: 1000, hash: sha(b1), size: 3 },
 ]);
@@ -31,7 +35,7 @@ assert.equal(history.blob('a.md', 'x'.repeat(64)), undefined);
 
 // 90 days: the line at 1000 and its blob go, the one at 3000 is younger and stays
 history.prune(2000 + 90 * DAY); // 90 days and 1 s after 1000, 1 s short of 90 days after 3000
-assert.deepStrictEqual(history.versions('a.md'), [{ t: 3000, hash: sha(b2), size: 3 }]);
+assert.deepStrictEqual(bare('a.md'), [{ t: 3000, hash: sha(b2), size: 3 }]);
 assert.equal(blobs(d1), 1);
 assert.equal(history.blob('a.md', sha(b1)), undefined);
 
@@ -103,7 +107,9 @@ assert.equal(history.versions('a.md').length, 2);
   assert.deepStrictEqual([now.ino, now.mtimeMs], [was.ino, was.mtimeMs]);
 }
 
-// a restored version's name, in local time
+// a version's label in Note History, and a restored version's name, in local time
+history.keep('lbl.md', b1, new Date(2026, 11, 14, 14, 2, 37).getTime());
+assert.strictEqual(history.versions('lbl.md')[0].label, '14 Dec 14.02');
 assert.equal(
   history.versionName('work/Plan.md', new Date(2026, 11, 14, 14, 2).getTime()),
   'work/Plan (14 Dec 14.02).md',
@@ -163,7 +169,7 @@ history.keep('a.md', b1, 1000); // 3 bytes
 history.keep('b.md', b1, 2000); // same blob
 history.keep('a.md', b3, 3000); // 5 bytes
 history.prune(4000, 5); // 8 bytes over 5: drop 1000 (blob still named), then 2000 (blob goes)
-assert.deepStrictEqual(history.versions('a.md'), [{ t: 3000, hash: sha(b3), size: 5 }]);
+assert.deepStrictEqual(bare('a.md'), [{ t: 3000, hash: sha(b3), size: 5 }]);
 assert.deepStrictEqual(history.versions('b.md'), []);
 
 // a log that cannot be read is an error, not no history: prune throws and the blobs stay
@@ -197,6 +203,71 @@ assert.equal(history.versions('a.md').length, 2);
 fs.writeFileSync(path.join(e10, 'log.jsonl'), `${good[0]}\n\n${good[1]}\n`);
 assert.throws(() => history.prune(3000), /damaged at line 2/);
 assert.equal(blobs(e10), 2);
+
+// keep reads the log once, not once per version: a first sync of many notes is not quadratic
+const e11 = path.join(tmp, 'e11');
+history.setDir(e11);
+for (let i = 0; i < 100; i++) {
+  history.keep(`n${i}.md`, Buffer.from(`old ${i}`), 1000 + i);
+}
+history.setDir(e11); // a start: the log read again from the disk
+const parse = mock.method(JSON, 'parse');
+for (let i = 0; i < 100; i++) {
+  history.keep(`n${i}.md`, Buffer.from(`new ${i}`), 2000 + i);
+  history.keep(`n${i}.md`, Buffer.from(`new ${i}`), 3000 + i); // a repeat: not kept
+}
+assert.ok(parse.mock.callCount() <= 100, `${parse.mock.callCount()} parses`);
+parse.mock.restore();
+assert.deepStrictEqual(
+  history.versions('n7.md').map((v) => v.t),
+  [2007, 1007],
+);
+
+// each notes folder sees only its own versions; lines from before folders were kept are the folder in use's
+const fa = path.join(tmp, 'fa'),
+  fb = path.join(tmp, 'fb'),
+  e12 = path.join(tmp, 'e12');
+fs.mkdirSync(fa);
+fs.mkdirSync(fb);
+fs.mkdirSync(e12);
+const old = { t: 500, path: 'Plan.md', hash: sha(b3), size: 5 }; // 0.5.19's line: no folder
+fs.writeFileSync(path.join(e12, sha(b3)), b3);
+fs.writeFileSync(path.join(e12, 'log.jsonl'), `${JSON.stringify(old)}\n`);
+history.setDir(e12);
+notes.useDir(fa);
+history.keep('Plan.md', b1, 1000);
+notes.useDir(fb);
+assert.deepStrictEqual(history.versions('Plan.md'), []);
+assert.equal(history.blob('Plan.md', sha(b1)), undefined);
+history.keep('Plan.md', b1, 2000); // the same text: kept, as it is new to this folder
+history.keep('Plan.md', b2, 3000);
+history.moved('Plan.md', 'Moved.md');
+assert.deepStrictEqual(
+  history.versions('Moved.md').map((v) => v.t),
+  [3000, 2000],
+);
+notes.useDir(fa);
+assert.deepStrictEqual(
+  history.versions('Plan.md').map((v) => v.t),
+  [1000, 500],
+);
+assert.deepStrictEqual(history.blob('Plan.md', sha(b3)), b3);
+assert.deepStrictEqual(history.versions('Moved.md'), []);
+// the stamp refused by the disk: the versions list on, the log left as it was
+const e13 = path.join(tmp, 'e13');
+fs.mkdirSync(e13);
+fs.writeFileSync(path.join(e13, sha(b3)), b3);
+fs.writeFileSync(path.join(e13, 'log.jsonl'), `${JSON.stringify(old)}\n`);
+fs.chmodSync(e13, 0o500);
+history.setDir(e13);
+assert.deepStrictEqual(
+  history.versions('Plan.md').map((v) => v.t),
+  [500],
+);
+assert.deepStrictEqual(history.blob('Plan.md', sha(b3)), b3);
+assert.strictEqual(fs.readFileSync(path.join(e13, 'log.jsonl'), 'utf8'), `${JSON.stringify(old)}\n`);
+fs.chmodSync(e13, 0o700);
+notes.useDir(null);
 
 fs.rmSync(tmp, { recursive: true, force: true });
 console.log('history ok');

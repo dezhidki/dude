@@ -1,7 +1,7 @@
 // Run: node tests/desktop/notesync.test.ts
 // decide() is the spec's table, one row per line; pairMoves() pairs a gone path with a new one by hash.
 import assert from 'node:assert';
-import { decide, pairMoves } from '../../desktop/notesync.ts';
+import { decide, pairMoves } from '../../desktop/notepass.ts';
 
 const L = { mtime: 1000, size: 5 };
 const R = { mtime: 2000, size: 5 };

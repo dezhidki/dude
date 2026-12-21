@@ -158,6 +158,8 @@ let vault!: Vault;
 let aiKey: string | null = null;
 /** the notes server's password, kept as the key is. notesync.ts has the one in use */
 let davPass: string | null = null;
+/** the key and the password as pack keeps them ('' none) */
+const secrets = () => ({ aiKey: aiKey ?? '', davPass: davPass ?? '' });
 
 function loadAccounts(): Acct[] {
   vault = new Vault(store(), {
@@ -179,8 +181,7 @@ function loadAccounts(): Acct[] {
 
 /** the accounts as they are kept: a sign-in, sign-out or calendar connect that can't be saved fails, and says so. The
  * key and the password go in only the way the user picked (vault.keepsKey) */
-const saveAccounts = (list: Acct[]) =>
-  vault.save(pack(list, vault.keepsKey ? { aiKey: aiKey ?? '', davPass: davPass ?? '' } : { aiKey: '', davPass: '' }));
+const saveAccounts = (list: Acct[]) => vault.save(pack(list, vault.keepsKey ? secrets() : { aiKey: '', davPass: '' }));
 
 /** a token renewed by a mail or calendar call that worked: a save that fails goes to the log, as the call isn't failed
  * for it, nor sent again */
@@ -247,7 +248,8 @@ const handlers = {
     return accounts.map(shown);
   },
   keepAs: async (how, pass) => {
-    await vault.choose(how, pack(accounts, { aiKey: aiKey ?? '', davPass: davPass ?? '' }), pass);
+    await vault.choose(how, pack(accounts, secrets()), pass);
+    startSync(); // a notes password the vault could not keep before is kept now: sync stops asking for it
     return vault.status();
   },
   forgetKeys: () => {
@@ -614,7 +616,7 @@ const watched = <T>(f: T) => {
   return f;
 };
 const switched = <T>(f: T) => {
-  notesync.wake();
+  notesync.folderSwitched();
   return watched(f);
 };
 const edited =
@@ -635,6 +637,7 @@ function keepHistory(from: string, to: string) {
 notesync.setup({
   send: (e) => win?.webContents.send('dude:sync', e),
   changed: notesChanged,
+  // false: not written (a locked passphrase vault, a keyring not answering): the vault may still hold the old one
   savePass: (pass) => {
     const was = davPass;
     davPass = pass;
@@ -644,21 +647,21 @@ notesync.setup({
       davPass = was; // not saved: the password kept stays the old one
       throw e;
     }
+    return vault.keepsKey;
   },
   kept: () => (vault.keepsKey ? vault.status().store : null),
   log: logLine,
-});
-/** at start and after an unlock: the server kept, with the vault's password ('' none: Settings asks for it alone) */
-function startSync() {
-  notesync.configure(davPass ?? '');
-  if (notesync.status().on && !notes.folderNow()) {
+  // a pass with no folder in use: main opens it itself (the window may never have), only then, and once
+  open: () => {
     try {
       watched(notes.open());
     } catch (e) {
       logError('notes open', (e as NodeJS.ErrnoException).code ?? e);
     }
-  }
-}
+  },
+});
+/** at start and after an unlock: the server kept, with the vault's password ('' none: Settings asks for it alone) */
+const startSync = () => notesync.configure(davPass ?? '');
 const noteHandlers = {
   open: () => watched(notes.open()),
   pick: async () => {
@@ -814,7 +817,6 @@ app.whenReady().then(() => {
   if (accounts[0]) {
     local.start(accounts[0], logLine);
   }
-  startSync();
   // the network back: a pass now, not at the next minute (net works only once ready)
   let online = true;
   setInterval(() => {
@@ -824,6 +826,7 @@ app.whenReady().then(() => {
     online = net.isOnline();
   }, 5e3).unref();
   createWindow();
+  startSync();
   try {
     createTray();
   } catch {

@@ -16,7 +16,7 @@ import { ic } from './icons.tsx';
 import { keepAs, kept, NAMES, ONLY, openLock, readKeys } from './keys.tsx';
 import { N } from './notes.ts';
 import { schedulePoll } from './start.ts';
-import { readSync, syncBad, syncLine, syncOff, syncSet } from './sync.ts';
+import { plainWarn, readSync, syncBad, syncLine, syncOff, syncSet } from './sync.ts';
 import { closeThread } from './thread.ts';
 
 /** what the settings page sets (kept in localStorage) */
@@ -433,7 +433,7 @@ function SyncSection() {
         ]}
         cur={cur()}
       />
-      {S.sync && (S.sync.on || want()) ? (
+      {S.sync && cur() === 'on' ? (
         <div class="syncform">
           <input
             class="field"
@@ -473,6 +473,11 @@ function SyncSection() {
           <p class="hint">
             {S.sync.kept ? 'password kept with sign-in.' : 'password kept until dude closes. pick how sign-in is kept.'}
           </p>
+          {plainWarn(S.sync.url) ? (
+            <p class="hint syncsaid bad" data-a="sync-http">
+              {plainWarn(S.sync.url)}
+            </p>
+          ) : null}
           {!S.sync.on || S.sync.state === 'stopped' ? <p class="hint">Enter: connect.</p> : null}
           {syncLine(S.sync) ? (
             <p
@@ -485,7 +490,7 @@ function SyncSection() {
           ) : null}
           {S.sync.skipped.length ? (
             <p class="hint syncsaid" data-a="sync-skipped">
-              {`not synced: ${S.sync.skipped.slice(0, 5).join(', ')}${S.sync.skipped.length > 5 ? ` and ${S.sync.skipped.length - 5} more` : ''}. bad name, twin, over 5 MB or server said no.`}
+              {`not synced: ${S.sync.skipped.slice(0, 5).join(', ')}${S.sync.skipped.length > 5 ? ` and ${S.sync.skipped.length - 5} more` : ''}. bad name, twin, over 5 MB, or server or disk said no.`}
             </p>
           ) : null}
         </div>

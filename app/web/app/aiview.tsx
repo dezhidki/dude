@@ -324,6 +324,7 @@ if (!DESKTOP) {
       change(closeAi);
       return {
         command: id,
+        line,
         system,
         turns: structuredClone(turns),
         offers: offs,

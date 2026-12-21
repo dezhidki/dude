@@ -65,6 +65,8 @@ Server side:
 - dude's server trash is `.trash/` in the volume. copyparty shows it with the `.` right. empty it by hand.
 - a pass that would trash many notes pauses. **Sync Notes** goes on.
 
+downgrade to 0.5.19 or older: remove notes server in Settings first. old dude reads saved sync password as an account.
+
 ## Keys
 
 `Mod` = `Ctrl`, or `⌘` on macOS. macOS shows chords its way: `⌘⇧M`. `?` shows all keys in the app, from the same list as the palette.

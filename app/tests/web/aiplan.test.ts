@@ -82,11 +82,50 @@ test('read then plan: only given ids are read', async () => {
 });
 
 test('five reads: the fifth is refused once, a sixth ends the run', async () => {
-  const f = fake(reads('m1'), reads('m1'), reads('m1'), reads('m1'), reads('m1'), TRASH);
+  const f = fake(reads('zz'), reads('zz'), reads('zz'), reads('zz'), reads('zz'), TRASH);
   assert.ok('plan' in (await f.go()));
   assert.ok(last(f.asked[5])?.startsWith('no more reads. plan now.'));
-  const g = fake(...Array.from({ length: 6 }, () => reads('m1')));
-  assert.deepStrictEqual(await g.go(), { why: 'no more reads. plan now.' });
+  const g = fake(...Array.from({ length: 6 }, () => reads('zz')));
+  assert.deepStrictEqual(await g.go(), { why: 'model kept asking. try again.' });
+});
+
+test('an id read already is no new read: the plan beside it stands, none is a retry', async () => {
+  const f = fake(reads('m1'), { ...TRASH, read: ['m1'] });
+  assert.ok('plan' in (await f.go()));
+  assert.strictEqual(last(f.asked[1]), 'read:\n[m1]\nHELLO');
+  assert.strictEqual(f.asked.length, 2);
+  const g = fake(reads('m1'), { read: ['m1'], answer: 'nothing to do.', steps: [] });
+  assert.deepStrictEqual(await g.go(), { plan: { answer: 'nothing to do.', steps: [] } });
+  const h = fake(reads('m1'), reads('m1', 'm1'), TRASH);
+  assert.ok('plan' in (await h.go()));
+  assert.strictEqual(last(h.asked[2]), 'read already: m1. plan now. try again.');
+  const k = fake(reads('m1'), reads('m1'), reads('m1'));
+  assert.deepStrictEqual(await k.go(), { why: 'model kept asking. try again.' });
+});
+
+test('a seen id beside an unseen one: the unseen one is read, the plan beside them dropped', async () => {
+  const f = fake(reads('m1'), { ...TRASH, read: ['m1', 'c1'] }, TRASH);
+  assert.ok('plan' in (await f.go()));
+  assert.strictEqual(f.asked.length, 3);
+  assert.strictEqual(last(f.asked[2]), 'read:\n[c1]\nother');
+});
+
+test('a seen id beside a refused step: the step is still refused', async () => {
+  const f = fake(reads('m1'), { ...TRASH, read: ['m1'] }, { ...TRASH, read: ['m1'] });
+  f.run.refused = (s) => (s.command === 'trash' ? { model: 'no trash.', user: 'trash no go.' } : null);
+  assert.deepStrictEqual(await f.go(), { why: 'step 1: trash no go.' });
+  assert.strictEqual(last(f.asked[2]), 'step 1: no trash. try again.');
+});
+
+test('an id not on screen beside a plan: the plan stands, no read spent', async () => {
+  const f = fake({ ...TRASH, read: ['zz'] });
+  assert.ok('plan' in (await f.go()));
+  assert.strictEqual(f.asked.length, 1);
+  assert.strictEqual(f.run.reads, 0);
+  // the plan's own refs are still checked against the screen
+  const g = fake({ ...plan([step('trash', '{"target":"zz"}')]), read: ['zz'] }, TRASH);
+  assert.ok('plan' in (await g.go()));
+  assert.strictEqual(last(g.asked[1]), 'step 1: target “zz” not on screen. try again.');
 });
 
 test('a read answers up to 10 ids, and names the rest', async () => {

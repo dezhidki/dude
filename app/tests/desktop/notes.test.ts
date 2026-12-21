@@ -230,6 +230,26 @@ assert.deepStrictEqual(
   notes.open().files.map((x) => x.path),
   ['.trash/n.md', 'a.md', 'made.md', 'same.md'],
 );
+// open() of the folder already in use (main opened it for sync, then the window asks): only a note changed since is
+// read again, and the window gets the same as a whole read
+{
+  fs.writeFileSync(path.join(fresh, 'ro.md'), 'locked');
+  fs.chmodSync(path.join(fresh, 'ro.md'), 0o444);
+  notes.useDir(fresh);
+  const whole = notes.open();
+  assert.strictEqual(whole.files.find((x) => x.path === 'ro.md')?.lock, 'READ_ONLY');
+  const reads = mock.method(fs, 'openSync');
+  assert.deepStrictEqual(notes.open(), whole);
+  assert.strictEqual(reads.mock.callCount(), 0);
+  fs.writeFileSync(path.join(fresh, 'a.md'), 'changed since');
+  const again = notes.open();
+  assert.strictEqual(reads.mock.callCount(), 1);
+  reads.mock.restore();
+  assert.strictEqual(again.files.find((x) => x.path === 'a.md')?.text, 'changed since');
+  assert.deepStrictEqual(again, { ...notes.useDir(fresh), dir: again.dir });
+  fs.rmSync(path.join(fresh, 'ro.md'));
+  notes.open();
+}
 // a folder picked through a symlink (~/Notes linked into a synced folder): opened, its real folder in use
 fs.symlinkSync(fresh, path.join(tmp, 'linked'));
 assert.deepStrictEqual(
@@ -566,8 +586,12 @@ notes.write('a.md', 'edited', 'mine');
 assert.strictEqual(sread('a.md'), 'edited');
 assert.strictEqual(sread('a (other copy).md'), 'srv');
 // a note made from bytes keeps them exactly
-notes.create('x.md', Buffer.from([0xff, 0x41]));
+// and, not UTF-8, is read only for the window, then and at the next open
+assert.deepStrictEqual(notes.create('x.md', Buffer.from([0xff, 0x41])).files, [
+  { path: 'x.md', text: '\uFFFDA', lock: 'NOT_UTF8' },
+]);
 assert.deepStrictEqual(fs.readFileSync(path.join(syncDir, 'x.md')), Buffer.from([0xff, 0x41]));
+assert.strictEqual(notes.choose(syncDir).files.find((f) => f.path === 'x.md')?.lock, 'NOT_UTF8');
 fs.rmSync(syncDir, { recursive: true });
 assert.strictEqual(notes.syncList(), null);
 assert.strictEqual(notes.folderNow(), null);

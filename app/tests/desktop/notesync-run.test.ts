@@ -52,9 +52,10 @@ async function world(o: { rights?: string } = {}) {
   const hooks = {
     send: (e: SyncEvent) => sent.push(e),
     changed: (d: NotesDiff) => diffs.push(d),
-    savePass: (p: string) => saved.push(p),
+    savePass: (p: string) => saved.push(p) > 0,
     kept: () => null,
     log: (l: string) => logs.push(l),
+    open: () => {},
   };
   sync.off(false); // the last world's timers stop
   sync.setDataDir(data);
@@ -210,6 +211,121 @@ for (const [rights, said] of [
   const at = w.fake.log.length;
   assert.strictEqual((await w.connect('')).said, 'NEED_PASSWORD');
   assert.strictEqual(w.fake.log.length, at);
+}
+
+// the vault cannot save the password (a locked passphrase vault, a keyring not answering): sync runs on the typed one
+// this session, but the vault's old password never goes to the new server, after a restart either
+{
+  const w = await world();
+  await w.connect(); // A, its password 'pw' saved
+  const b = await fakeDav({ pass: 'new' });
+  fakes.push(b);
+  w.hooks.savePass = () => false;
+  await w.connect('new', b.url);
+  assert.strictEqual(sync.status().state, 'idle');
+  assert.deepStrictEqual(JSON.parse(fs.readFileSync(w.serverFile, 'utf8')), {
+    url: b.url,
+    user: 'me',
+    on: true,
+    unsaved: true,
+  });
+  // a restart: a fresh module, the vault unlocked with A's password still in it
+  const fresh = '../../desktop/notesync.ts?restart';
+  const again: typeof sync = await import(fresh);
+  again.setDataDir(w.data);
+  again.setup(w.hooks);
+  again.configure('pw');
+  assert.deepStrictEqual(
+    [again.status().state, again.status().said, again.status().pass],
+    ['stopped', 'NEED_PASSWORD', false],
+  );
+  again.wake();
+  tick(600e3);
+  assert.strictEqual((await again.connect(b.url, 'me', '')).said, 'NEED_PASSWORD'); // the window's Sync Notes
+  await settle(again);
+  const creds = b.log.map((l) => Buffer.from(String(l.headers.authorization).split(' ')[1], 'base64').toString());
+  assert.deepStrictEqual([...new Set(creds)], ['me:new']);
+  again.setDataDir(path.join(w.data, 'none')); // its timers stop, the file stays
+  again.off(false);
+  // the same session's unlock: the vault saves the typed password now, and the server is kept as saved
+  const saved: string[] = [];
+  w.hooks.savePass = (p: string) => saved.push(p) > 0;
+  sync.configure('new');
+  assert.deepStrictEqual(saved, ['new']);
+  assert.ok(!JSON.parse(fs.readFileSync(w.serverFile, 'utf8')).unsaved);
+  assert.strictEqual(sync.status().state, 'idle');
+}
+
+// a connect to a new server that fails leaves the old one off: the next start syncs neither
+{
+  const w = await world();
+  await w.connect();
+  const b = await fakeDav({ rights: 'rwm' });
+  fakes.push(b);
+  assert.strictEqual((await w.connect('pw', b.url)).said, 'NEED_DELETE');
+  assert.deepStrictEqual(JSON.parse(fs.readFileSync(w.serverFile, 'utf8')), { url: w.fake.url, user: 'me', on: false });
+  assert.strictEqual(sync.status().on, false);
+  // the same server failing a check again stays on: the next start tries it
+  await w.connect();
+  w.fake.rights = 'rwm';
+  assert.strictEqual((await w.connect('')).said, 'NEED_DELETE');
+  assert.strictEqual(JSON.parse(fs.readFileSync(w.serverFile, 'utf8')).on, true);
+  // another folder on the same server, no password typed: the one in use is refused there, and stays refused
+  w.fake.rights = 'rwmd';
+  w.fake.pass = 'changed';
+  assert.strictEqual((await w.connect('', `${w.fake.url}other/`)).said, 'WRONG_PASSWORD');
+  assert.deepStrictEqual(JSON.parse(fs.readFileSync(w.serverFile, 'utf8')), {
+    url: w.fake.url,
+    user: 'me',
+    on: false,
+    refused: true,
+  });
+}
+
+// the notes folder switched while sync is on: sync goes off and says so, never merging the new folder unasked; on
+// again, the new folder's first sync runs. The same folder picked again changes nothing
+{
+  const w = await world();
+  w.mine('a.md', 'a');
+  await w.connect();
+  sync.folderSwitched(); // the same folder
+  await settle();
+  assert.deepStrictEqual([sync.status().state, sync.status().on], ['idle', true]);
+  const other = path.join(tmp, `other${n++}`);
+  fs.mkdirSync(other);
+  fs.writeFileSync(path.join(other, 'b.md'), 'b');
+  notes.useDir(other);
+  w.sent.length = 0;
+  sync.folderSwitched();
+  const at = w.fake.log.length;
+  tick(600e3);
+  await settle();
+  assert.deepStrictEqual([sync.status().state, sync.status().said, sync.status().on], ['stopped', 'NEW_FOLDER', false]);
+  assert.strictEqual(w.sent.filter((e) => e.status.said === 'NEW_FOLDER').length, 1);
+  assert.strictEqual(w.fake.log.length, at);
+  assert.strictEqual(JSON.parse(fs.readFileSync(w.serverFile, 'utf8')).on, false);
+  assert.ok(!w.fake.files.has('b.md') && !fs.existsSync(path.join(other, 'a.md')));
+  await w.connect('');
+  assert.strictEqual(sync.status().state, 'idle');
+  assert.ok(w.fake.files.has('b.md') && fs.existsSync(path.join(other, 'a.md')));
+}
+
+// no folder in use when a pass runs (main never opened it, the window did not either): opened then, once
+{
+  const w = await world();
+  w.mine('a.md', 'a');
+  let opened = 0;
+  w.hooks.open = () => {
+    opened++;
+    notes.useDir(w.dir);
+  };
+  notes.useDir(null);
+  await w.connect();
+  assert.strictEqual(opened, 1);
+  assert.ok(w.fake.files.has('a.md'));
+  sync.wake();
+  await settle();
+  assert.strictEqual(opened, 1);
 }
 
 // a refused password is never sent again: stopped, said once
@@ -836,10 +952,38 @@ for (const [rights, act, said] of [
   Date.now = realNow;
 }
 
+// a local error from no disk call (a bug, ERR_…): that note skipped, the others synced, its code logged once a pass
+{
+  const w = await world();
+  const bug = (to: unknown) => {
+    if (String(to).endsWith('odd.md')) {
+      throw Object.assign(new Error(`bad ${String(to)}`), { code: 'ERR_INVALID_ARG_TYPE' });
+    }
+  };
+  const [linkSync, renameSync] = [fs.linkSync, fs.renameSync];
+  const link = mock.method(fs, 'linkSync', (a: string, b: string) => {
+    bug(b);
+    linkSync(a, b);
+  });
+  const rename = mock.method(fs, 'renameSync', (a: string, b: string) => {
+    bug(b);
+    renameSync(a, b);
+  });
+  w.fake.files.set('odd.md', { data: Buffer.from('o'), mtime: Date.now() });
+  w.fake.files.set('fine.md', { data: Buffer.from('f'), mtime: Date.now() });
+  const before = logs.length;
+  await w.connect();
+  assert.deepStrictEqual(sync.status().skipped, ['odd.md']);
+  assert.ok(fs.existsSync(path.join(w.dir, 'fine.md')));
+  assert.deepStrictEqual(logs.slice(before), ['notes sync local ERR_INVALID_ARG_TYPE']);
+  link.mock.restore();
+  rename.mock.restore();
+}
+
 // dude.log: only the method and the word, never a note's name or the server's path
 assert.ok(logs.length > 0);
 for (const l of logs) {
-  assert.match(l, /^notes sync ([A-Z_-]+|connect|history) [A-Z_]+$/);
+  assert.match(l, /^notes sync ([A-Z_-]+|connect|history|local) [A-Z_]+$/);
 }
 
 sync.off(false);

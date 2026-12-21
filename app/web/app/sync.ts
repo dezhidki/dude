@@ -5,7 +5,7 @@ import type { Notes, NoteVersion, SyncEvent, SyncSay, SyncStatus } from '../api.
 import { errText } from '../errors.ts';
 import { inTrash, titleOf } from '../notelinks.ts';
 import type { Row } from './commands/command.ts';
-import { change, fmtTime, fold, MONTHS, S, toast } from './core.ts';
+import { change, fmtTime, fold, S, toast } from './core.ts';
 import { openCmd } from './layer.tsx';
 import { applyDiff, N, noteErr } from './notes.ts';
 
@@ -22,7 +22,16 @@ export const SYNC_SAYS: Record<Exclude<SyncSay, 'WOULD_TRASH'>, string> = {
   OFFLINE: 'offline. try again soon.',
   NO_NOTES: 'pick notes folder first.',
   NOTES_PARTIAL: 'notes folder not readable. sync waits.',
+  NEW_FOLDER: 'new notes folder. sync off. turn on again to sync it.',
 };
+
+/** what Settings says of a kept URL: http off this computer (a home network's address) sends the password in clear on
+ * every network the computer joins. '': nothing to say */
+export function plainWarn(url: string): string {
+  const u = URL.canParse(url) ? new URL(url) : null;
+  const here = u && (u.hostname === 'localhost' || u.hostname === '[::1]' || /^127\.\d+\.\d+\.\d+$/.test(u.hostname)); // as dav.plainOk
+  return u?.protocol === 'http:' && !here ? 'http: password goes in clear. use https.' : '';
+}
 
 /** stopped or paused: the line shows red, and is toasted when it comes */
 export const syncBad = (s: SyncStatus) => s.state === 'stopped' || s.state === 'paused';
@@ -138,11 +147,6 @@ export const syncOff = (forget: boolean) =>
 let hist: { path: string; vs: NoteVersion[] } = { path: '', vs: [] };
 
 const pad = (n: number) => String(n).padStart(2, '0');
-/** a version's time as its restored note's name has it (desktop/history.ts versionName): 14 Dec 14.02 */
-function stamp(t: number) {
-  const d = new Date(t);
-  return `${d.getDate()} ${MONTHS[d.getMonth()].slice(0, 3)} ${pad(d.getHours())}.${pad(d.getMinutes())}`;
-}
 /** a version's time with seconds, so two in one minute differ: 14.02.37 */
 const clock = (t: number) => {
   const d = new Date(t);
@@ -176,7 +180,7 @@ export function historyRows(q: string): Row[] {
     ql = fold(q);
   const rows = vs
     .map((v) => ({
-      t: stamp(v.t),
+      t: v.label,
       lbl: `${clock(v.t)} · ${size(v.size)}`,
       run: () => void restore(path, v.hash),
     }))

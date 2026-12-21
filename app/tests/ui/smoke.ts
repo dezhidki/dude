@@ -6492,7 +6492,7 @@ const STEPS: Step[] = [
     ? [
         [
           'ai capture',
-          `window.__aiReqs = []; __B.ai = () => new Promise(() => {}); const cap = async (id, line) => { __aiReqs.push(await __aiCapture(id, line)); }; return (async () => { await cap('ai-ask', 'what should I do today?'); await cap('ai-summarize'); await cap('ai-event-from-mail'); await cap('ai-todo-from-mail'); await cap('ai-draft-reply', 'yes, tuesday works'); if (!__S.composer) { __press('reply'); await __until(() => document.querySelector('[data-c="text"]')); } __type('[data-c="text"]', 'teh poster is redy, see you tomorow.'); await __until(() => __val('[data-c="text"]').startsWith('teh poster')); await cap('ai-fix-typos'); __aiStub(); })()`,
+          `window.__aiReqs = []; __B.ai = () => new Promise(() => {}); const cap = async (id, line) => { __aiReqs.push(await __aiCapture(id, line)); }; return (async () => { await cap('ai-ask', 'what should I do today?'); await cap('ai-ask', 'thank omar for the final poster and send it'); await cap('ai-ask', "draft a thanks to omar for the poster, don't send it"); await cap('ai-summarize'); await cap('ai-event-from-mail'); await cap('ai-todo-from-mail'); await cap('ai-draft-reply', 'yes, tuesday works'); await cap('ai-draft-reply', 'yes, tuesday works. send it.'); await cap('ai-draft-reply', "yes, tuesday works. don't send it yet."); await cap('ai-draft-reply', "thanks! I'll send the printed copies on tuesday"); if (!__S.composer) { __press('reply'); await __until(() => document.querySelector('[data-c="text"]')); } __type('[data-c="text"]', 'teh poster is redy, see you tomorow.'); await __until(() => __val('[data-c="text"]').startsWith('teh poster')); await cap('ai-fix-typos'); __aiStub(); })()`,
           undefined,
           0,
         ] as [string, string, string?, number?],
@@ -6596,6 +6596,18 @@ const STEPS: Step[] = [
     undefined,
     0,
   ],
+  // only with SMOKE_AI_REQUESTS=FILE: ai: Event From Mail's first request on the seminar invitation, a mail with a day,
+  // a time and a place
+  ...(process.env.SMOKE_AI_REQUESTS
+    ? [
+        [
+          'ai capture seminar',
+          `__B.ai = () => new Promise(() => {}); return __until(() => [...document.querySelectorAll('.row')].find((r) => r.textContent.includes('Invitation: Research seminar')), 2000).then((r) => { r.click(); return __until(() => __S.screen === 'thread' && __S.msgs[0]?.invite, 2000); }).then(async () => { __aiReqs.push(await __aiCapture('ai-event-from-mail')); __aiStub(); __key('Escape'); return __until(() => __S.screen === 'list' && !!document.querySelector('.row'), 2000); })`,
+          undefined,
+          0,
+        ] as [string, string, string?, number?],
+      ]
+    : []),
   // a meeting of yours, its guests as the calendar tells them (calDetail): ann and bob. Its ai: id on the week
   [
     'ai meeting',
@@ -6743,10 +6755,15 @@ const STEPS: Step[] = [
     'notes sync clash toast',
     `__syCb({ status: { ...__syS }, copies: ['work/Plan Q1.md'] }); return __until(() => __toast() === 'Plan Q1 changed elsewhere too. other copy kept.').then(() => { __syCb({ status: { ...__syS }, copies: ['a.md', 'b/c.md'] }); return __until(() => __toast() === '2 notes changed both places. other copies kept.'); })`,
   ],
+  // a kept http URL off this computer is said in red; loopback and https say nothing
+  [
+    'notes sync http said',
+    `const at = () => document.querySelector('[data-a="sync-http"]'), was = __syS; __syCb({ status: { ...was, url: 'http://192.168.1.10:3923/notes/' } }); return __until(() => at()?.textContent === 'http: password goes in clear. use https.' && at().classList.contains('bad')).then(() => { __syCb({ status: { ...was, url: 'http://127.0.0.1:3923/notes/' } }); return __until(() => !at()); }).then(() => { __syCb({ status: was }); return __until(() => !at()); })`,
+  ],
   // a long folder or note name wraps inside the column, never runs out of it
   [
     'notes sync long names',
-    `const long = 'a-very-long-folder-name-with-no-space-at-all-'.repeat(6); __syCb({ status: { ...__syS, state: 'waiting', said: 'NOTES_PARTIAL', unread: long, skipped: [long + '/x.md', 'a:b.md'] } }); return __until(() => __syLine()?.textContent === 'folder not readable: ' + long + '. sync waits.').then(() => { const col = document.querySelector('.settings').getBoundingClientRect(); for (const el of [__syLine(), document.querySelector('[data-a="sync-skipped"]')]) if (el.getBoundingClientRect().right > col.right + 1) throw new Error('runs out: ' + el.textContent.slice(0, 40)); if (document.querySelector('[data-a="sync-skipped"]').textContent !== 'not synced: ' + long + '/x.md, a:b.md. bad name, twin, over 5 MB or server said no.') throw new Error('skipped line'); })`,
+    `const long = 'a-very-long-folder-name-with-no-space-at-all-'.repeat(6); __syCb({ status: { ...__syS, state: 'waiting', said: 'NOTES_PARTIAL', unread: long, skipped: [long + '/x.md', 'a:b.md'] } }); return __until(() => __syLine()?.textContent === 'folder not readable: ' + long + '. sync waits.').then(() => { const col = document.querySelector('.settings').getBoundingClientRect(); for (const el of [__syLine(), document.querySelector('[data-a="sync-skipped"]')]) if (el.getBoundingClientRect().right > col.right + 1) throw new Error('runs out: ' + el.textContent.slice(0, 40)); if (document.querySelector('[data-a="sync-skipped"]').textContent !== 'not synced: ' + long + '/x.md, a:b.md. bad name, twin, over 5 MB, or server or disk said no.') throw new Error('skipped line'); })`,
   ],
   // off keeps the server: remove shows, sync now does not; on again checks the kept server with the kept password
   [
@@ -6769,7 +6786,7 @@ const STEPS: Step[] = [
   // Note History (sync.ts): main's versions and restore played by stubs; a restore comes back beside, never over
   [
     'notes history stub',
-    `const y = new Date().getFullYear(); window.__hv = [{ t: new Date(y, 11, 14, 14, 2, 37).getTime(), hash: 'h2', size: 2150 }, { t: new Date(y, 11, 13, 9, 5, 12).getTime(), hash: 'h1', size: 812 }]; __notes.noteHistory = async (p) => (__sy.push(['noteHistory', p]), __hv); __notes.restoreVersion = async (p, h) => (__sy.push(['restoreVersion', p, h]), __notes.create('work/Plan Q1 (14 Dec 14.02).md', 'old text.\\n')); window.__hrows = () => [...document.querySelectorAll('.cmd li')].map((l) => l.querySelector('.t').textContent + (l.querySelector('.when') ? ' ' + l.querySelector('.when').textContent : '')).join('|'); document.activeElement?.blur(); __key('Escape'); return __until(() => __S.screen !== 'settings').then(() => { __key('4'); return __until(() => document.querySelector('[data-note="work/Plan Q1.md"], [data-a="notes-home"]')); }).then((e) => { if (e.dataset.a !== 'notes-home') return; e.click(); return __until(() => document.querySelector('[data-note="work/Plan Q1.md"]')); }).then(() => { __click('[data-note="work/Plan Q1.md"]'); return __until(() => __S.notes.open === 'work/Plan Q1.md' && document.querySelector('.nt-h h1')?.textContent === 'Plan Q1'); })`,
+    `const y = new Date().getFullYear(); window.__hv = [{ t: new Date(y, 11, 14, 14, 2, 37).getTime(), hash: 'h2', size: 2150, label: '14 Dec 14.02' }, { t: new Date(y, 11, 13, 9, 5, 12).getTime(), hash: 'h1', size: 812, label: '13 Dec 09.05' }]; __notes.noteHistory = async (p) => (__sy.push(['noteHistory', p]), __hv); __notes.restoreVersion = async (p, h) => (__sy.push(['restoreVersion', p, h]), __notes.create('work/Plan Q1 (14 Dec 14.02).md', 'old text.\\n')); window.__hrows = () => [...document.querySelectorAll('.cmd li')].map((l) => l.querySelector('.t').textContent + (l.querySelector('.when') ? ' ' + l.querySelector('.when').textContent : '')).join('|'); document.activeElement?.blur(); __key('Escape'); return __until(() => __S.screen !== 'settings').then(() => { __key('4'); return __until(() => document.querySelector('[data-note="work/Plan Q1.md"], [data-a="notes-home"]')); }).then((e) => { if (e.dataset.a !== 'notes-home') return; e.click(); return __until(() => document.querySelector('[data-note="work/Plan Q1.md"]')); }).then(() => { __click('[data-note="work/Plan Q1.md"]'); return __until(() => __S.notes.open === 'work/Plan Q1.md' && document.querySelector('.nt-h h1')?.textContent === 'Plan Q1'); })`,
   ],
   // newest first, the typed words filter by time, Esc closes
   [

@@ -50,7 +50,8 @@ export const AI = table([
     run: () =>
       startAi({
         title: 'ai: Todo From Mail',
-        prompt: 'Make one todo with a day from the open mail, its mail set to the open conversation.',
+        prompt:
+          'Make one todo from the open mail, its mail set to the open conversation. Its day: the one the mail names, else today.',
       }),
   },
   {
