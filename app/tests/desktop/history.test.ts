@@ -23,7 +23,8 @@ history.setDir(d1);
 history.keep('a.md', b1, 1000);
 history.keep('a.md', b1, 2000);
 history.keep('a.md', b2, 3000);
-assert.deepStrictEqual(history.versions('a.md'), [
+const bare = (p: string) => history.versions(p).map(({ label: _, ...v }) => v);
+assert.deepStrictEqual(bare('a.md'), [
   { t: 3000, hash: sha(b2), size: 3 },
   { t: 1000, hash: sha(b1), size: 3 },
 ]);
@@ -34,7 +35,7 @@ assert.equal(history.blob('a.md', 'x'.repeat(64)), undefined);
 
 // 90 days: the line at 1000 and its blob go, the one at 3000 is younger and stays
 history.prune(2000 + 90 * DAY); // 90 days and 1 s after 1000, 1 s short of 90 days after 3000
-assert.deepStrictEqual(history.versions('a.md'), [{ t: 3000, hash: sha(b2), size: 3 }]);
+assert.deepStrictEqual(bare('a.md'), [{ t: 3000, hash: sha(b2), size: 3 }]);
 assert.equal(blobs(d1), 1);
 assert.equal(history.blob('a.md', sha(b1)), undefined);
 
@@ -106,7 +107,9 @@ assert.equal(history.versions('a.md').length, 2);
   assert.deepStrictEqual([now.ino, now.mtimeMs], [was.ino, was.mtimeMs]);
 }
 
-// a restored version's name, in local time
+// a version's label in Note History, and a restored version's name, in local time
+history.keep('lbl.md', b1, new Date(2026, 11, 14, 14, 2, 37).getTime());
+assert.strictEqual(history.versions('lbl.md')[0].label, '14 Dec 14.02');
 assert.equal(
   history.versionName('work/Plan.md', new Date(2026, 11, 14, 14, 2).getTime()),
   'work/Plan (14 Dec 14.02).md',
@@ -166,7 +169,7 @@ history.keep('a.md', b1, 1000); // 3 bytes
 history.keep('b.md', b1, 2000); // same blob
 history.keep('a.md', b3, 3000); // 5 bytes
 history.prune(4000, 5); // 8 bytes over 5: drop 1000 (blob still named), then 2000 (blob goes)
-assert.deepStrictEqual(history.versions('a.md'), [{ t: 3000, hash: sha(b3), size: 5 }]);
+assert.deepStrictEqual(bare('a.md'), [{ t: 3000, hash: sha(b3), size: 5 }]);
 assert.deepStrictEqual(history.versions('b.md'), []);
 
 // a log that cannot be read is an error, not no history: prune throws and the blobs stay

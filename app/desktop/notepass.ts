@@ -99,6 +99,7 @@ const localFail = (out: PassOut, e: unknown) => {
   if (typeof code === 'string' && !syscall) {
     out.odd ??= code; // skipped as the disk's, but logged: not hidden
   }
+  // the message, not said(): said() gives an fs error's code, which the code test here already reads
   return (e as Error).message === 'BAD_PATH' || (typeof code === 'string' && !WHOLE_DISK.includes(code));
 };
 const FAILS_IN_ROW = 3;
@@ -226,14 +227,15 @@ type Ctx = {
   out: PassOut;
   local: Map<string, Side>;
   remote: Map<string, Side>;
-  big: Set<string>; // keys over 5 MB on either side, too deep, or refused a name: left out on both
+  left: Set<string>; // keys over 5 MB on either side, too deep, or refused a name: left out on both
   read: Map<string, Buffer>; // local bytes already read, for an upload
   fetched: Map<string, Got>; // server notes got while pairing moves
 };
 
-/** a note too big to sync is left out on both sides, so it never looks gone on one, and its record stays */
+/** a note not synced this pass (too big, too deep, a name refused) is left out on both sides, so it never looks gone
+ * on one, and its record stays */
 function leaveOut(c: Ctx, k: string) {
-  c.big.add(k);
+  c.left.add(k);
   c.local.delete(k);
   c.remote.delete(k);
 }
@@ -258,7 +260,8 @@ async function upload(c: Ctx, k: string, l: Side, r: Side | undefined): Promise<
     return false;
   }
   const to = r?.path ?? l.path;
-  const tmp = to.slice(0, to.lastIndexOf('/') + 1) + tempName(c.state.device, c.notes.sha(Buffer.from(k)).slice(0, 16));
+  const dir = to.slice(0, to.lastIndexOf('/') + 1);
+  const tmp = dir + tempName(c.state.device, c.notes.sha(Buffer.from(k)).slice(0, 16));
   const remoteSeen = { mtime: dav.sec(l.seen.mtime), size: data.length };
   await dav.putTemp(c.cfg, tmp, data, l.seen.mtime);
   // the temp as listed, not the PUT's reply: a renamed copy or a cut upload shows here on any server
@@ -379,7 +382,7 @@ async function followMoves(c: Ctx) {
   const { cfg, notes, state, out, local, remote } = c;
   /** recorded notes missing from m whose copy in other is still the recorded one (was: its Seen in the record) */
   const gone = (m: Map<string, Side>, other: Map<string, Side>, was: (rec: Synced) => Seen) =>
-    Object.entries(state.notes).filter(([k, rec]) => !c.big.has(k) && !m.has(k) && same(was(rec), other.get(k)?.seen));
+    Object.entries(state.notes).filter(([k, rec]) => !c.left.has(k) && !m.has(k) && same(was(rec), other.get(k)?.seen));
   const fresh = (m: Map<string, Side>, other: Map<string, Side>) =>
     [...m].filter(([k]) => !state.notes[k] && !other.has(k));
 
@@ -569,23 +572,23 @@ async function passInto(
     out,
     local: new Map(),
     remote: new Map(),
-    big: new Set(),
+    left: new Set(),
     read: new Map(),
     fetched: new Map(),
   };
-  const { local, remote, big } = c;
+  const { local, remote, left } = c;
 
   const add = (m: Map<string, Side>, p: string, seen: Seen) => {
     const k = nfc(p);
     if (m.has(k)) {
       out.skipped.push({ path: p, why: 'TWIN' });
     } else if (tooDeep(p)) {
-      big.add(k); // the server's are never listed: its record stays
+      left.add(k); // the server's are never listed: its record stays
     } else if (seen.size > inUse.NOTE_MAX) {
-      if (!big.has(k)) {
+      if (!left.has(k)) {
         out.skipped.push({ path: p, why: 'TOO_BIG' }); // once, though big on both sides
       }
-      big.add(k);
+      left.add(k);
     } else {
       m.set(k, { path: p, seen });
     }
@@ -600,7 +603,7 @@ async function passInto(
       out.skipped.push({ path: e.path, why: 'BAD_PATH' }); // never written elsewhere, never recorded
     }
   }
-  for (const k of big) {
+  for (const k of left) {
     leaveOut(c, k);
   }
 
@@ -629,10 +632,11 @@ async function passInto(
 
   // refused last time goes last, the longest ago first
   const bad = new Set(state.failed);
+  const rank = new Map(state.failed.map((k, i) => [k, i])); // not indexOf per compare: thousands failed stay fast
   const plan = [...new Set([...local.keys(), ...remote.keys(), ...Object.keys(state.notes)])]
-    .filter((k) => !big.has(k))
+    .filter((k) => !left.has(k))
     .map((k) => [k, decide(state.notes[k], local.get(k)?.seen, remote.get(k)?.seen)] as const)
-    .sort(([a], [b]) => state.failed.indexOf(a) - state.failed.indexOf(b));
+    .sort(([a], [b]) => (rank.get(a) ?? -1) - (rank.get(b) ?? -1));
   const inPlan = new Set(plan.map(([k]) => k));
   const save = () => {
     state.failed = [...bad].filter((k) => inPlan.has(k)); // in the order they failed: each refusal goes to the back
@@ -688,7 +692,7 @@ async function passInto(
     } catch (e) {
       // grown past 5 MB since the listing, on either side, or refused by the server or the disk here: this pass
       // leaves it
-      const w = (e as Error).message;
+      const w = (e as Error).message; // not said(): an fs error's code is localFail's, a word here is main's or dav's
       const here = localFail(out, e);
       if (w !== 'TOO_BIG' && !here && !ONE_NOTE.includes(w)) {
         throw e;

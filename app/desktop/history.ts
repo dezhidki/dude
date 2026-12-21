@@ -8,12 +8,17 @@ import type { NoteVersion } from '../web/api.ts';
 import { writeFile } from './files.ts';
 import { folderNow, sha } from './notes.ts';
 
-type Line = NoteVersion & { path: string; folder?: string }; // folder: none in a line from before it was kept
+type Line = Omit<NoteVersion, 'label'> & { path: string; folder?: string }; // folder: none in a line from before it was kept
 
 const DAYS = 90 * 86400e3;
 const HASH = /^[0-9a-f]{64}$/;
-// web/app/core.ts's MONTHS cut to three letters, as Note History's labels show them: change both together
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+const pad = (n: number) => String(n).padStart(2, '0');
+/** a version's time as Note History shows it and a restored note's name has it, in local time: 14 Dec 14.02 */
+const label = (t: number) => {
+  const d = new Date(t);
+  return `${d.getDate()} ${MONTHS[d.getMonth()]} ${pad(d.getHours())}.${pad(d.getMinutes())}`;
+};
 
 let dir = '';
 const log = () => path.join(dir, 'log.jsonl');
@@ -162,7 +167,7 @@ export const versions = (p: string): NoteVersion[] => {
   return read()
     .filter((l) => ofNote(l, p, f))
     .sort((a, b) => b.t - a.t)
-    .map(({ t, hash, size }) => ({ t, hash, size }));
+    .map(({ t, hash, size }) => ({ t, hash, size, label: label(t) }));
 };
 
 /** a version's text, only for a (path, hash) pair the log has in the folder in use */
@@ -230,9 +235,7 @@ export function moved(from: string, to: string) {
  * a name: the caller must create the file exclusively (`wx`), or pick a free name, never overwrite.
  */
 export function versionName(p: string, t: number) {
-  const d = new Date(t);
-  const pad = (n: number) => String(n).padStart(2, '0');
-  const stamp = ` (${d.getDate()} ${MONTHS[d.getMonth()]} ${pad(d.getHours())}.${pad(d.getMinutes())})`;
+  const stamp = ` (${label(t)})`;
   const ext = /\.md$/i.test(p) ? p.slice(-3) : '',
     at = p.lastIndexOf('/') + 1,
     // whole graphemes: a cut never leaves an accent or half an emoji

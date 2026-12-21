@@ -5,7 +5,7 @@ import type { Notes, NoteVersion, SyncEvent, SyncSay, SyncStatus } from '../api.
 import { errText } from '../errors.ts';
 import { inTrash, titleOf } from '../notelinks.ts';
 import type { Row } from './commands/command.ts';
-import { change, fmtTime, fold, MONTHS, S, toast } from './core.ts';
+import { change, fmtTime, fold, S, toast } from './core.ts';
 import { openCmd } from './layer.tsx';
 import { applyDiff, N, noteErr } from './notes.ts';
 
@@ -147,11 +147,6 @@ export const syncOff = (forget: boolean) =>
 let hist: { path: string; vs: NoteVersion[] } = { path: '', vs: [] };
 
 const pad = (n: number) => String(n).padStart(2, '0');
-/** a version's time as its restored note's name has it (desktop/history.ts versionName): 14 Dec 14.02 */
-function stamp(t: number) {
-  const d = new Date(t);
-  return `${d.getDate()} ${MONTHS[d.getMonth()].slice(0, 3)} ${pad(d.getHours())}.${pad(d.getMinutes())}`;
-}
 /** a version's time with seconds, so two in one minute differ: 14.02.37 */
 const clock = (t: number) => {
   const d = new Date(t);
@@ -185,7 +180,7 @@ export function historyRows(q: string): Row[] {
     ql = fold(q);
   const rows = vs
     .map((v) => ({
-      t: stamp(v.t),
+      t: v.label,
       lbl: `${clock(v.t)} · ${size(v.size)}`,
       run: () => void restore(path, v.hash),
     }))
