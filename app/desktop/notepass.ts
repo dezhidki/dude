@@ -115,6 +115,9 @@ export const saved = (): Partial<State> => {
   }
 };
 
+/** a temp name on the server: this install's device id, then 16 hex digits */
+export const tempName = (device: string, tail: string) => `.dude-${device}${tail}.tmp`;
+
 /** this install's id in temp names, kept in the state file (s) from its first use */
 export function deviceId(s = saved()): string {
   if (/^[0-9a-f]{8}$/.test(String(s.device))) {
@@ -251,11 +254,9 @@ async function upload(c: Ctx, k: string, l: Side, r: Side | undefined): Promise<
     return false;
   }
   const to = r?.path ?? l.path;
-  const dir = posix.dirname(to) === '.' ? '' : posix.dirname(to);
-  const name = `.dude-${c.state.device}${c.notes.sha(Buffer.from(k)).slice(0, 16)}.tmp`;
-  const tmp = dir ? `${dir}/${name}` : name;
+  const tmp = to.slice(0, to.lastIndexOf('/') + 1) + tempName(c.state.device, c.notes.sha(Buffer.from(k)).slice(0, 16));
   const remoteSeen = { mtime: dav.sec(l.seen.mtime), size: data.length };
-  await dav.putTemp(c.cfg, dir, name, data, l.seen.mtime);
+  await dav.putTemp(c.cfg, tmp, data, l.seen.mtime);
   // the temp as listed, not the PUT's reply: a renamed copy or a cut upload shows here on any server
   const ok =
     same(await seenAt(c.cfg, tmp), remoteSeen) &&

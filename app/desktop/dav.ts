@@ -231,11 +231,11 @@ export async function get(cfg: DavCfg, path: string): Promise<{ data: Buffer; mt
   return { data: r.data, mtime };
 }
 
-export async function putTemp(cfg: DavCfg, dir: string, name: string, data: Buffer, mtime: number): Promise<void> {
-  if (!TEMP.test(name)) {
+export async function putTemp(cfg: DavCfg, path: string, data: Buffer, mtime: number): Promise<void> {
+  if (!TEMP.test(path.slice(path.lastIndexOf('/') + 1))) {
     throw new Error('not a temp name');
   }
-  await req(cfg, 'PUT', at(cfg, dir === '' ? name : `${dir}/${name}`), {
+  await req(cfg, 'PUT', at(cfg, path), {
     // whole ms: a stat's sub-ms fraction a server rounds up (…999.6 ms) would list as the next second
     headers: { 'x-oc-mtime': String(Math.floor(mtime) / 1000) },
     body: data,

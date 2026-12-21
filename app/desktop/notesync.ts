@@ -7,7 +7,7 @@ import type { DavCfg } from './dav.ts';
 import * as dav from './dav.ts';
 import { writeJson } from './files.ts';
 import * as history from './history.ts';
-import { deviceId, type PassOut, pass, saved, setDataDir as setPassDir } from './notepass.ts';
+import { deviceId, type PassOut, pass, saved, setDataDir as setPassDir, tempName } from './notepass.ts';
 import * as inUse from './notes.ts';
 
 let dataDir = '';
@@ -352,17 +352,17 @@ async function check(c: DavCfg): Promise<SyncSay | null> {
     return verdict(e as Fail).said ?? 'NO_FOLDER'; // a 403 on PROPFIND: no such folder
   }
   const device = deviceId();
-  const probe = `.dude-${device}${'0'.repeat(16)}.tmp`;
+  const probe = tempName(device, '0'.repeat(16));
   try {
     const t = Date.now();
-    await dav.putTemp(c, '', probe, Buffer.from('dude'), t);
+    await dav.putTemp(c, probe, Buffer.from('dude'), t);
     // over a file only with d: without it copyparty keeps the first and saves this one as a stray copy
     const second = Buffer.from('dude, again');
-    await dav.putTemp(c, '', probe, second, t);
+    await dav.putTemp(c, probe, second, t);
     if ((await dav.list(c, probe, 0))[0]?.size !== second.length) {
       throw Object.assign(new Error('FORBIDDEN'), { method: 'DELETE' });
     }
-    const moved = `.dude-${device}${'f'.repeat(16)}.tmp`;
+    const moved = tempName(device, 'f'.repeat(16));
     await dav.move(c, probe, moved, true);
     await dav.dropTemp(c, moved);
     return null;

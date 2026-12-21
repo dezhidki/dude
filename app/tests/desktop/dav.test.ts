@@ -73,12 +73,12 @@ await rejects(get(cfg, 'gone.md'), 'NOT_FOUND');
 
 // putTemp keeps the time to the ms; a note's own name never goes out, nor a DELETE of one
 fake.log.length = 0;
-await assert.rejects(putTemp(cfg, 'work', 'Plan.md', Buffer.from('x'), T));
+await assert.rejects(putTemp(cfg, 'work/Plan.md', Buffer.from('x'), T));
 await assert.rejects(dropTemp(cfg, 'Plan.md'));
 await assert.rejects(dropTemp(cfg, `${TEMP}/Plan.md`));
 await assert.rejects(get(cfg, '../x.md'));
 assert.deepStrictEqual(fake.log, []);
-await putTemp(cfg, 'work', TEMP, Buffer.from('new'), T);
+await putTemp(cfg, `work/${TEMP}`, Buffer.from('new'), T);
 assert.deepStrictEqual(fake.files.get(`work/${TEMP}`), file('new', T));
 assert.deepStrictEqual(
   (await list(cfg, `work/${TEMP}`, 0)).map((e) => e.path),
@@ -307,7 +307,7 @@ assert.strictEqual(failWord(new Error('x')), 'OFFLINE');
   await rejects(get(slow, 'quiet.md'), 'OFFLINE');
   assert.ok(Date.now() - t0 < 3000, `quiet ended after ${Date.now() - t0} ms`);
   assert.strictEqual((await get(slow, 'slow.md')).data.length, 2000);
-  await putTemp(slow, '', TEMP, Buffer.alloc(3000, 'y'), T);
+  await putTemp(slow, TEMP, Buffer.alloc(3000, 'y'), T);
   srv.closeAllConnections();
   srv.close();
   Object.assign(timing, was);
