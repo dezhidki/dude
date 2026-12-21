@@ -158,6 +158,8 @@ let vault!: Vault;
 let aiKey: string | null = null;
 /** the notes server's password, kept as the key is. notesync.ts has the one in use */
 let davPass: string | null = null;
+/** the key and the password as pack keeps them ('' none) */
+const secrets = () => ({ aiKey: aiKey ?? '', davPass: davPass ?? '' });
 
 function loadAccounts(): Acct[] {
   vault = new Vault(store(), {
@@ -179,8 +181,7 @@ function loadAccounts(): Acct[] {
 
 /** the accounts as they are kept: a sign-in, sign-out or calendar connect that can't be saved fails, and says so. The
  * key and the password go in only the way the user picked (vault.keepsKey) */
-const saveAccounts = (list: Acct[]) =>
-  vault.save(pack(list, vault.keepsKey ? { aiKey: aiKey ?? '', davPass: davPass ?? '' } : { aiKey: '', davPass: '' }));
+const saveAccounts = (list: Acct[]) => vault.save(pack(list, vault.keepsKey ? secrets() : { aiKey: '', davPass: '' }));
 
 /** a token renewed by a mail or calendar call that worked: a save that fails goes to the log, as the call isn't failed
  * for it, nor sent again */
@@ -247,7 +248,7 @@ const handlers = {
     return accounts.map(shown);
   },
   keepAs: async (how, pass) => {
-    await vault.choose(how, pack(accounts, { aiKey: aiKey ?? '', davPass: davPass ?? '' }), pass);
+    await vault.choose(how, pack(accounts, secrets()), pass);
     return vault.status();
   },
   forgetKeys: () => {
