@@ -7,7 +7,7 @@ export const notesSync: Step[] = [
   START('notes sync'),
   [
     'notes sync demo',
-    `__key(',', { ctrlKey: true }); return __until(() => [...document.querySelectorAll('.settings .hint')].some((p) => p.textContent === 'no sync in demo.')).then(() => { if (document.querySelector('[data-sync]')) throw new Error('sync in the demo'); })`,
+    `__key(',', { ctrlKey: true }); return __until(() => [...document.querySelectorAll('.settings .hint')].some((p) => p.textContent === 'no webdav sync in demo.')).then(() => { if (document.querySelector('[data-sync]')) throw new Error('sync in the demo'); })`,
   ],
   [
     'notes sync stubs',

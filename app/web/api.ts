@@ -548,8 +548,9 @@ export interface NotesFolder {
   dirs: string[];
 }
 
-/** why notes sync stopped or waits. NOTES_PARTIAL: a folder in the notes folder not readable (SyncStatus.unread).
- * NEW_FOLDER: the notes folder switched, so sync went off */
+/** why notes sync stopped or waits. SHARE_LINK: a copyparty share link, which never has move or delete.
+ * NOTES_PARTIAL: a folder in the notes folder not readable (SyncStatus.unread). NEW_FOLDER: the notes folder switched,
+ * so sync went off */
 export type SyncSay =
   | 'WRONG_PASSWORD'
   | 'NEED_PASSWORD'
@@ -559,6 +560,7 @@ export type SyncSay =
   | 'NEED_WRITE'
   | 'NEED_MOVE'
   | 'NEED_DELETE'
+  | 'SHARE_LINK'
   | 'HTTPS_ONLY'
   | 'OFFLINE'
   | 'NO_NOTES'
