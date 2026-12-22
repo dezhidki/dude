@@ -7,6 +7,7 @@ Object.assign(globalThis, {
   document: { getElementById: () => null, documentElement: { classList: { toggle: () => {} } } },
   localStorage: { getItem: () => null },
 });
+Object.defineProperty(globalThis, 'navigator', { value: { platform: 'Linux x86_64' }, configurable: true }); // on a Mac too
 fakeModules({
   '../demo.ts': 'export const DemoBackend = {};',
 });

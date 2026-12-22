@@ -91,7 +91,9 @@ assert.strictEqual(got('CON.txt', pdf, 'view'), '_CON.txt');
 assert.throws(() => download(dir, 'run.exe', pdf, 'open'), /RUNS_CODE/);
 assert.strictEqual(got('run.exe', pdf, 'save'), 'run.exe');
 assert.deepStrictEqual(fs.readdirSync(dir).sort(), ['_CON.txt', 'a (1).pdf', 'a (2).pdf', 'a.pdf', 'run.exe']);
-assert.strictEqual(fs.statSync(path.join(dir, 'a.pdf')).mode & 0o777, 0o600);
+if (process.platform !== 'win32') {
+  assert.strictEqual(fs.statSync(path.join(dir, 'a.pdf')).mode & 0o777, 0o600); // Windows has no such modes
+}
 fs.rmSync(dir, { recursive: true });
 
 // a mail attached to the mail is one file, the way the mail opens it (mailparser names it `attachment`), not the files inside it

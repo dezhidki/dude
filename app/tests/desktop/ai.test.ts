@@ -307,11 +307,13 @@ server.close();
 
 // ---------- Claude Code: a fake claude on PATH ----------
 // It writes what it got beside itself (its argv, env, folder, stdin, system prompt, pid), then answers by its model
-const fake = fs.mkdtempSync(path.join(os.tmpdir(), 'dude-fake-claude-')),
+process.env.TMPDIR = fs.realpathSync(os.tmpdir()); // macOS's is a link, and claude says its folder's real path
+const WIN = process.platform === 'win32',
+  fake = fs.mkdtempSync(path.join(os.tmpdir(), 'dude-fake-claude-')),
   home = fs.mkdtempSync(path.join(os.tmpdir(), 'dude-fake-home-')),
   record = path.join(fake, 'record.json');
 fs.writeFileSync(
-  path.join(fake, 'claude'),
+  path.join(fake, WIN ? 'claude.exe' : 'claude'),
   `#!/usr/bin/env node
 const fs = require('fs'), path = require('path');
 const arg = (k) => process.argv.find((a) => a.startsWith(k + '='))?.slice(k.length + 1);
@@ -345,7 +347,11 @@ const copts = () => ({ key: '', signal: new AbortController().signal, log: (l: s
 const cr = (model: string, turns = req().turns) => req({ provider: 'claude', model, turns });
 const got = () => JSON.parse(fs.readFileSync(record, 'utf8'));
 
-assert.strictEqual(findClaude(env), path.join(fake, 'claude'));
+assert.strictEqual(findClaude(env), path.join(fake, WIN ? 'claude.exe' : 'claude'));
+if (WIN) {
+  console.log('ai ok, but the fake claude is a script, which Windows does not run');
+  process.exit(0);
+}
 {
   const turns = [
     { role: 'user' as const, text: 'a' },
@@ -375,6 +381,7 @@ assert.strictEqual(findClaude(env), path.join(fake, 'claude'));
   assert.strictEqual(g.system, SYS);
   assert.strictEqual(path.basename(g.cwd), 'run');
   assert.deepStrictEqual(g.files, []);
+  delete g.env.__CF_USER_TEXT_ENCODING; // macOS gives every process its own
   assert.deepStrictEqual(Object.keys(g.env).sort(), [
     'CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC',
     'HOME',

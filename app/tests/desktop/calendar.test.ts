@@ -385,7 +385,9 @@ test('rooms: listed in parallel, deduplicated, sorted, kept a day in memory and 
   assert.strictEqual(calls, 3);
   await rooms(ms365);
   assert.strictEqual(calls, 3); // cached
-  assert.strictEqual(fs.statSync(file).mode & 0o777, 0o600);
+  if (process.platform !== 'win32') {
+    assert.strictEqual(fs.statSync(file).mode & 0o777, 0o600); // Windows has no such modes
+  }
   // an account named rooms-me@example.edu keeps its folder lists in the same folder (lists.ts): signing it out
   // deletes its file, not me@example.edu's rooms
   fs.rmSync(accountFile(dir, 'rooms-me@example.edu', '.json'), { force: true });

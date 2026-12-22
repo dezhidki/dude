@@ -18,6 +18,7 @@ const put = (rel: string, text: string | Buffer) => {
   fs.writeFileSync(path.join(dir, rel), text);
 };
 const read = (rel: string) => fs.readFileSync(path.join(dir, rel), 'utf8');
+const WIN = process.platform === 'win32'; // no FIFOs, and a folder's mode stops nothing
 const has = (rel: string) => fs.existsSync(path.join(dir, rel));
 const throws = (f: () => unknown, msg: string) => assert.throws(f, (e: Error) => e.message === msg);
 
@@ -210,7 +211,7 @@ fs.mkdirSync(home);
 notes.setHome(data, home);
 assert.strictEqual(notes.kept(), null);
 assert.deepStrictEqual(notes.open(), { dir: null, files: [], dirs: [] });
-assert.deepStrictEqual(notes.useHome(), { dir: '~/Notes', files: [], dirs: [] });
+assert.deepStrictEqual(notes.useHome(), { dir: path.join('~', 'Notes'), files: [], dirs: [] });
 assert.ok(fs.statSync(path.join(home, 'Notes')).isDirectory());
 assert.strictEqual(notes.kept(), path.join(home, 'Notes'));
 assert.deepStrictEqual(JSON.parse(fs.readFileSync(path.join(data, 'notes.json'), 'utf8')), {
@@ -263,7 +264,7 @@ notes.setHome(data, home2);
 notes.useDir(null);
 fs.rmSync(path.join(data, 'notes.json')); // no pick kept: else use ~/Notes opens that one
 const viaLink = notes.useHome();
-assert.strictEqual(viaLink.dir, '~/Notes');
+assert.strictEqual(viaLink.dir, path.join('~', 'Notes'));
 assert.strictEqual(viaLink.files.length, 4);
 notes.write('a.md', 'through the link', viaLink.files.find((x) => x.path === 'a.md')?.text ?? null);
 assert.strictEqual(fs.readFileSync(path.join(fresh, 'a.md'), 'utf8'), 'through the link');
@@ -370,16 +371,20 @@ for (const ok of ['Trip ~2 days.md', 'Budget ~1M.md', 'v1~2 notes.md', 'Planning
   assert.strictEqual(notes.write(ok, 'x', null).files[0].path, ok);
 }
 Object.defineProperty(process, 'platform', platform);
-assert.strictEqual(notes.write('a:b.md', 'x', null).files[0].path, 'a:b.md');
-assert.strictEqual(notes.write('Plan~1.md', 'x', null).files[0].path, 'Plan~1.md');
+if (!WIN) {
+  assert.strictEqual(notes.write('a:b.md', 'x', null).files[0].path, 'a:b.md');
+  assert.strictEqual(notes.write('Plan~1.md', 'x', null).files[0].path, 'Plan~1.md');
+}
 
 // a note path that is no file (a FIFO from a sync tool) is refused at once, never read: main would hang
 const fifo = path.join(tmp, 'Fifo');
 fs.mkdirSync(fifo);
 notes.useDir(fifo);
-execFileSync('mkfifo', [path.join(fifo, 'pipe.md')]);
-throws(() => notes.write('pipe.md', 'x', null), 'BAD_PATH');
-throws(() => notes.trash('pipe.md'), 'BAD_PATH');
+if (!WIN) {
+  execFileSync('mkfifo', [path.join(fifo, 'pipe.md')]);
+  throws(() => notes.write('pipe.md', 'x', null), 'BAD_PATH');
+  throws(() => notes.trash('pipe.md'), 'BAD_PATH');
+}
 // the folder swapped for a symlink elsewhere (a sync peer): nothing read or written there
 notes.write('mine.md', 'mine', null);
 fs.renameSync(fifo, path.join(tmp, 'Fifo-was'));
@@ -442,13 +447,15 @@ fs.chmodSync(path.join(long, 'locked.md'), 0o444);
 assert.deepStrictEqual(notes.rescan()?.files, [{ path: 'locked.md', text: 'keep me', lock: 'READ_ONLY' }]);
 
 // a failure the disk gives is said by its code alone: a note's title (in its path) never goes into a toast or the log
-fs.chmodSync(long, 0o555);
-assert.strictEqual(notes.saveNow('new one.md', 'x', null), 'EACCES');
-assert.throws(
-  () => notes.create('new one.md', 'x'),
-  (e: Error) => notes.said(e) === 'EACCES',
-);
-fs.chmodSync(long, 0o755);
+if (!WIN) {
+  fs.chmodSync(long, 0o555);
+  assert.strictEqual(notes.saveNow('new one.md', 'x', null), 'EACCES');
+  assert.throws(
+    () => notes.create('new one.md', 'x'),
+    (e: Error) => notes.said(e) === 'EACCES',
+  );
+  fs.chmodSync(long, 0o755);
+}
 // a temp file a crash left (a day old) is swept when the folder opens; a fresh one (a save on its way) stays
 const old = Date.now() / 1000 - 2 * 86400;
 for (const t of ['.0123456789ab.tmp', '.Plan.md.0123abcd.tmp', 'work/.ba9876543210.tmp']) {

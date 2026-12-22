@@ -253,20 +253,22 @@ assert.deepStrictEqual(
 );
 assert.deepStrictEqual(history.blob('Plan.md', sha(b3)), b3);
 assert.deepStrictEqual(history.versions('Moved.md'), []);
-// the stamp refused by the disk: the versions list on, the log left as it was
-const e13 = path.join(tmp, 'e13');
-fs.mkdirSync(e13);
-fs.writeFileSync(path.join(e13, sha(b3)), b3);
-fs.writeFileSync(path.join(e13, 'log.jsonl'), `${JSON.stringify(old)}\n`);
-fs.chmodSync(e13, 0o500);
-history.setDir(e13);
-assert.deepStrictEqual(
-  history.versions('Plan.md').map((v) => v.t),
-  [500],
-);
-assert.deepStrictEqual(history.blob('Plan.md', sha(b3)), b3);
-assert.strictEqual(fs.readFileSync(path.join(e13, 'log.jsonl'), 'utf8'), `${JSON.stringify(old)}\n`);
-fs.chmodSync(e13, 0o700);
+// the stamp refused by the disk: the versions list on, the log left as it was (a folder's mode, so not on Windows)
+if (process.platform !== 'win32') {
+  const e13 = path.join(tmp, 'e13');
+  fs.mkdirSync(e13);
+  fs.writeFileSync(path.join(e13, sha(b3)), b3);
+  fs.writeFileSync(path.join(e13, 'log.jsonl'), `${JSON.stringify(old)}\n`);
+  fs.chmodSync(e13, 0o500);
+  history.setDir(e13);
+  assert.deepStrictEqual(
+    history.versions('Plan.md').map((v) => v.t),
+    [500],
+  );
+  assert.deepStrictEqual(history.blob('Plan.md', sha(b3)), b3);
+  assert.strictEqual(fs.readFileSync(path.join(e13, 'log.jsonl'), 'utf8'), `${JSON.stringify(old)}\n`);
+  fs.chmodSync(e13, 0o700);
+}
 notes.useDir(null);
 
 fs.rmSync(tmp, { recursive: true, force: true });

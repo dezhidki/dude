@@ -541,8 +541,8 @@ for (const [rights, said] of [
 }
 
 // a local folder not readable: waiting, naming it. A folder with read but no search right (444) too: its notes are not
-// gone, nothing is trashed
-for (const mode of [0o000, 0o444]) {
+// gone, nothing is trashed (a folder's mode stops nothing on Windows)
+for (const mode of process.platform === 'win32' ? [] : [0o000, 0o444]) {
   const w = await world();
   w.mine('work/x.md', 'x');
   w.mine('work/y.md', 'y');

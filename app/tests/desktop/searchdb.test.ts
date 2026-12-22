@@ -91,8 +91,11 @@ const file = dbFile(path.join(dir, 'search'), 'a@b.c');
 let fd = new SearchDb(file);
 fd.put([row('INBOX', 1, 'Kept', 'kept words')]);
 fd.close();
-assert.strictEqual(fs.statSync(file).mode & 0o777, 0o600);
-assert.strictEqual(fs.statSync(path.dirname(file)).mode & 0o777, 0o700);
+if (process.platform !== 'win32') {
+  // Windows has no such modes
+  assert.strictEqual(fs.statSync(file).mode & 0o777, 0o600);
+  assert.strictEqual(fs.statSync(path.dirname(file)).mode & 0o777, 0o700);
+}
 fd = new SearchDb(file);
 assert.deepStrictEqual(fd.uids('INBOX'), [1]);
 fd.close();

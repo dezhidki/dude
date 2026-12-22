@@ -14,6 +14,7 @@ import { type FakeDav, fakeDav } from './fake-dav.ts';
 
 const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'dude-notesync-'));
 const T = 1797748152123;
+const WIN = process.platform === 'win32'; // a folder's mode stops nothing there
 const fakes: FakeDav[] = [];
 let n = 0;
 
@@ -930,7 +931,7 @@ const many = (count: number) => Array.from({ length: count }, (_, i) => `n${i}.m
 }
 
 // a local folder that cannot be read: NOTES_PARTIAL, nothing trashed, nothing sent
-{
+if (!WIN) {
   const w = await synced(EIGHT);
   const work = path.join(w.dir, 'work');
   fs.chmodSync(work, 0o000);
@@ -944,7 +945,7 @@ const many = (count: number) => Array.from({ length: count }, (_, i) => `n${i}.m
 }
 
 // a folder that cannot be made here (no right) is left out, not known, so tried again; the pass goes on
-{
+if (!WIN) {
   const w = await synced(EIGHT);
   await mkcol(w.cfg, 'later');
   fs.chmodSync(w.dir, 0o555);
@@ -1060,7 +1061,7 @@ const many = (count: number) => Array.from({ length: count }, (_, i) => `n${i}.m
 // a local write refused for one note (a name too long for its other copy, a folder without write right, a folder
 // where the server has a note): that note is skipped as FAILED and goes last next pass, the notes after it still sync,
 // the state is saved, and neither side's text is changed
-{
+if (!WIN) {
   const w = await world();
   const long = `${'L'.repeat(248)}.md`; // 251 bytes: legal, but its other copy's name is 264
   w.mine(long, 'local');
@@ -1094,7 +1095,7 @@ const many = (count: number) => Array.from({ length: count }, (_, i) => `n${i}.m
 }
 
 // a move on the server into a folder that may not be written here: both names left as they are, the record too
-{
+if (!WIN) {
   const w = await world();
   w.mine('a.md', 'moved');
   await w.run();
