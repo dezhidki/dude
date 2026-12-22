@@ -337,7 +337,7 @@ const cal: DemoEvent[] = [
     start: at(0, 12, 15),
     end: at(0, 13),
     where: 'Noodle place',
-    notes: 'Bring the receipts.',
+    notes: 'Bring the receipts.\nAsk about the trip.',
   },
   {
     id: 'cm',

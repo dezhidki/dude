@@ -777,7 +777,7 @@ function EvForm() {
             <span>
               <ic.lines />
             </span>
-            <input data-e="notes" value={f().notes ?? ''} placeholder="notes" aria-label="Notes" />
+            <textarea data-e="notes" value={f().notes ?? ''} placeholder="notes" aria-label="Notes" />
           </label>
         </div>
       )}

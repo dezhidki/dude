@@ -18,6 +18,7 @@ assert.match(ics, /METHOD:REQUEST\r\n/);
 assert.match(ics, /DTSTART:20261119T120000Z\r\n/);
 assert.match(ics, /SUMMARY:Thesis\\, chapter 3\\; review\r\n/);
 assert.match(ics, /ATTENDEE;[^\r]*mailto:a@example.org/);
+assert.match(ics, /DESCRIPTION:Line 1\\nLine 2 x/); // the notes' lines kept
 
 assert.ok(
   raw.split('\r\n').every((l) => Buffer.byteLength(l) <= 75),

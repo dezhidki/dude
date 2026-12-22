@@ -1039,7 +1039,8 @@ textarea {
   place-items: center;
   flex-shrink: 0;
 }
-.evrow input {
+.evrow input,
+.evrow textarea[data-e] {
   flex: 1;
   min-width: 0;
   border: 0;
@@ -1047,6 +1048,15 @@ textarea {
   background: none;
   font: 13px / 20px var(--sans);
   color: var(--text);
+}
+/* the event's notes: grow with the lines, then scroll */
+.evform textarea[data-e] {
+  field-sizing: content;
+  max-height: 200px; /* 10 lines */
+  margin: 6px 0; /* not padding: a scrolled line is cut at the box's edge, not under the row above */
+  padding: 0;
+  resize: none;
+  scrollbar-color: rgba(127, 127, 127, 0.35) transparent; /* its bar always shows: more lies above or below */
 }
 .evparsed {
   margin: -4px 0 4px 28px;
@@ -2241,7 +2251,8 @@ textarea {
 .composer input:focus-visible,
 .sq:focus-visible,
 .etitle:focus-visible,
-.evrow input:focus-visible {
+.evrow input:focus-visible,
+.evrow textarea[data-e]:focus-visible {
   outline: none;
 }
 /* those fields' cue: the row's icon or name lights up, as the caret's field (the composer's: its field's, not a
@@ -3413,11 +3424,13 @@ textarea {
   overflow-y: auto;
 }
 .tb-form .evrow,
-.evrow:has(> .tb-mails) {
+.evrow:has(> .tb-mails),
+.evrow:has(> textarea[data-e]) {
   align-items: flex-start;
 }
 .tb-form .evrow > span:first-child,
-.evrow:has(> .tb-mails) > span:first-child {
+.evrow:has(> .tb-mails) > span:first-child,
+.evrow:has(> textarea[data-e]) > span:first-child {
   height: 32px;
 }
 .tb-row-body {

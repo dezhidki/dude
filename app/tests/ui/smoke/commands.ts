@@ -25,7 +25,7 @@ export const commands: Step[] = [
   ],
   [
     'commands lunch renamed',
-    `__key('2'); return __until(() => [...document.querySelectorAll('.cal-ev')].some((c) => c.textContent.includes('Lunch with Jun'))).then(() => { [...document.querySelectorAll('.cal-ev')].find((c) => c.textContent.includes('Lunch with Jun')).click(); return __until(() => __val('[data-e="notes"]') === 'Bring the receipts.'); }).then(() => { __type('[data-e="title"]', 'Lunch with Jun.'); __key('Enter', { ctrlKey: true }); return __until(() => [...document.querySelectorAll('.cal-ev')].some((c) => c.textContent.includes('Lunch with Jun.'))); }).then(() => __key('1'))`,
+    `__key('2'); return __until(() => [...document.querySelectorAll('.cal-ev')].some((c) => c.textContent.includes('Lunch with Jun'))).then(() => { [...document.querySelectorAll('.cal-ev')].find((c) => c.textContent.includes('Lunch with Jun')).click(); return __until(() => __val('[data-e="notes"]') === 'Bring the receipts.\\nAsk about the trip.'); }).then(() => { __type('[data-e="title"]', 'Lunch with Jun.'); __key('Enter', { ctrlKey: true }); return __until(() => [...document.querySelectorAll('.cal-ev')].some((c) => c.textContent.includes('Lunch with Jun.'))); }).then(() => __key('1'))`,
     '.row',
     400,
   ],
