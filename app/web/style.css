@@ -1320,7 +1320,8 @@ textarea {
   box-shadow: inset 3px 0 0 var(--brand);
   padding: 0 36px;
 }
-.cmd-in input {
+.cmd-in input,
+.cmd-in textarea {
   flex: 1;
   border: 0;
   outline: none;
@@ -1489,7 +1490,17 @@ textarea {
 }
 .ai .cmd-in {
   flex-shrink: 0;
+  height: auto;
   margin: 20px 0 0;
+}
+/* the ai: ask and revise field: grows with its lines, up to 8, then scrolls */
+.cmd-in textarea {
+  padding: 2px 0;
+  resize: none;
+  field-sizing: content;
+  min-height: 32px;
+  max-height: calc(8 * 28px + 4px);
+  overflow-wrap: anywhere;
 }
 .ai-foot {
   flex-shrink: 0;
@@ -2300,6 +2311,7 @@ textarea {
   outline-offset: 2px;
 }
 .cmd-in input:focus-visible,
+.cmd-in textarea:focus-visible,
 .composer input:focus-visible,
 .sq:focus-visible,
 .etitle:focus-visible,

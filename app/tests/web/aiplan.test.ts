@@ -7,9 +7,11 @@ import {
   exchange,
   type Given,
   type GivenIds,
+  keep,
   mailLine,
   type Offer,
   type Run,
+  recall,
   risky,
   type Step,
   saysSend,
@@ -480,4 +482,40 @@ test('systemPrompt: with a signature, mail text has no sign-off; without, nothin
 test('systemPrompt says whether send was said', () => {
   assert.ok(systemPrompt(offers, '', true).includes('The user said send'));
   assert.ok(systemPrompt(offers, '').includes('did not say send'));
+});
+
+test('keep: newest first, each once, at most 50', () => {
+  assert.deepStrictEqual(keep(['b', 'a'], 'c'), ['c', 'b', 'a']);
+  assert.deepStrictEqual(keep(['c', 'b', 'a'], 'a'), ['a', 'c', 'b']); // sent again: on top, not twice
+  const many = Array.from({ length: 50 }, (_, i) => `l${i}`);
+  const k = keep(many, 'new');
+  assert.strictEqual(k.length, 50);
+  assert.strictEqual(k[0], 'new');
+  assert.ok(!k.includes('l49')); // the oldest goes
+});
+
+test('recall: Up walks older, Down back to the draft as typed', () => {
+  const lines = ['new', 'old'];
+  const up1 = recall(lines, { at: -1, draft: '' }, 'half typed', true);
+  assert.deepStrictEqual(up1, { at: 0, draft: 'half typed', text: 'new' });
+  const up2 = recall(lines, up1 as never, 'new', true);
+  assert.deepStrictEqual(up2, { at: 1, draft: 'half typed', text: 'old' });
+  assert.strictEqual(recall(lines, up2 as never, 'old', true), null); // the oldest: Up stays
+  const down = recall(lines, up2 as never, 'old', false);
+  assert.strictEqual(down?.text, 'new');
+  assert.deepStrictEqual(recall(lines, down as never, 'new', false), {
+    at: -1,
+    draft: 'half typed',
+    text: 'half typed',
+  });
+  assert.strictEqual(recall(lines, { at: -1, draft: 'x' }, 'x', false), null); // past the draft: nothing
+  assert.strictEqual(recall([], { at: -1, draft: '' }, 'x', true), null); // no lines: Up keeps the text
+});
+
+test('recall: a recalled line changed is the draft, not lost', () => {
+  const lines = ['new', 'old'];
+  const up = recall(lines, { at: 1, draft: 'first' }, 'old, edited', true);
+  assert.deepStrictEqual(up, { at: 0, draft: 'old, edited', text: 'new' });
+  assert.strictEqual(recall(lines, up as never, 'new', false)?.text, 'old, edited');
+  assert.strictEqual(recall(lines, { at: 1, draft: 'first' }, 'old, edited', false), null); // Down: stays as typed
 });
