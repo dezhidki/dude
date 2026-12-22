@@ -14,12 +14,12 @@ import {
   type Step,
   saysSend,
   sentLine,
-  stepText,
+  stepView,
   systemPrompt,
   wordDiff,
 } from '../../web/aiplan.ts';
 import type { AiTurn } from '../../web/api.ts';
-import { bool, REPEAT, ref, schema, str, strs, time } from '../../web/inputs.ts';
+import { bool, oneOf, REPEAT, ref, schema, str, strs, time } from '../../web/inputs.ts';
 
 const offers: Offer[] = [
   {
@@ -217,56 +217,115 @@ test('risky by function, and marked true whatever the inputs', () => {
   );
 });
 
-test('stepText: plain words from the inputs', () => {
+/** a step's rows as name: value, and the rows boxed */
+const view = (...a: Parameters<typeof stepView>) => {
+  const v = stepView(...a);
+  return {
+    head: [v.title, v.note, v.told].filter(Boolean).join(' | '),
+    rows: Object.fromEntries(v.rows.map((r) => [r.k, r.v])),
+    boxed: v.rows.filter((r) => r.box).map((r) => r.k),
+  };
+};
+
+test('stepView: one row per input, in full', () => {
   const [reply, , trash] = offers as [Offer, Offer, Offer];
-  assert.strictEqual(stepText(mk('trash', { target: 'c1' }), trash, given), 'Trash · Lunch plan');
-  // all of a reply's text, and the reply already written that it goes above: a send after sends both
-  assert.strictEqual(stepText(mk('reply', { text: 'x'.repeat(400) }), reply, given), `Reply · "${'x'.repeat(400)}"`);
-  assert.strictEqual(
-    stepText(mk('reply', { text: 'yes.' }), reply, given, 'old words.\n'),
-    'Reply · "yes." · above draft: "old words."',
-  );
-  assert.strictEqual(stepText(mk('reply', { text: 'yes.' }), reply, given, ''), 'Reply · "yes."');
-  assert.strictEqual(
-    stepText(mk('reply', { text: 'hi.', target: 'm1' }, 'short'), reply, given),
-    'Reply · "hi." · jun, mon 9:00 — short',
-  );
+  assert.deepStrictEqual(view(mk('trash', { target: 'c1' }), trash, given), {
+    head: 'Trash',
+    rows: { mail: 'Lunch plan' },
+    boxed: [],
+  });
+  // all of a reply's text, boxed with its line breaks, and the reply already written that it goes above
+  const long = `hi,\n\n${'x'.repeat(400)}`;
+  assert.deepStrictEqual(view(mk('reply', { text: long }), reply, given), {
+    head: 'Reply',
+    rows: { text: long },
+    boxed: ['text'],
+  });
+  assert.deepStrictEqual(view(mk('reply', { text: 'yes.' }), reply, given, { before: 'old words.\n' }).rows, {
+    text: 'yes.',
+    'above draft': 'old words.',
+  });
+  assert.deepStrictEqual(view(mk('reply', { text: 'yes.' }), reply, given, { before: '' }).rows, { text: 'yes.' });
+  assert.deepStrictEqual(view(mk('reply', { text: 'hi.', target: 'm1' }, 'short'), reply, given), {
+    head: 'Reply | short',
+    rows: { text: 'hi.', message: 'jun, mon 9:00' },
+    boxed: ['text'],
+  });
   const ev: Offer = {
     id: 'create-event',
     t: 'Create Event',
-    inputs: schema({ title: str('the name'), guests: strs('who'), online: bool('a meeting link'), repeat: REPEAT }),
+    inputs: schema({
+      title: str('the name'),
+      start: time('starts'),
+      end: time('ends'),
+      allDay: bool('all day'),
+      guests: strs('who'),
+      online: bool('a meeting link'),
+      showAs: oneOf(['free', 'busy'], 'shows as'),
+      repeat: REPEAT,
+    }),
   };
   const raw = {
     title: 'Seminar',
+    start: '2026-12-23T09:00',
+    end: '2026-12-23T09:15',
     guests: ['jun', 'priya'],
     online: false,
-    repeat: { every: 'week', interval: 2, days: ['tue'], count: 5 },
+    showAs: 'free',
+    repeat: { every: 'week', interval: 2, days: ['tue'], until: '2027-02-02', count: 5 },
   };
-  assert.strictEqual(
-    stepText(mk('create-event', raw), ev, given),
-    'Create Event · title: Seminar · guests: jun, priya · not online · every 2 week tue, 5 times',
+  // times as the app's when writes them, start and end as one span; names in words
+  const when = (s: string, e?: string, all?: boolean) => `<${s}${e ? `..${e}` : ''}${all ? ' all' : ''}>`;
+  assert.deepStrictEqual(
+    view(mk('create-event', raw, 'from mail'), ev, given, { when, told: 'sends invites to jun.' }),
+    {
+      head: 'Create Event | from mail | sends invites to jun.',
+      rows: {
+        title: 'Seminar',
+        when: '<2026-12-23T09:00..2026-12-23T09:15>',
+        guests: 'jun, priya',
+        online: 'no',
+        'show as': 'free',
+        repeat: 'every 2 week tue, until <2027-02-02>, 5 times',
+      },
+      boxed: [],
+    },
   );
+  // end or allDay alone (a change to an event): their own rows
+  assert.deepStrictEqual(
+    view(mk('create-event', { end: '2026-12-23T10:00', allDay: true }), ev, given, { when }).rows,
+    {
+      end: '<2026-12-23T10:00>',
+      'all day': 'yes',
+    },
+  );
+  assert.deepStrictEqual(view(mk('create-event', { start: '2026-12-24', allDay: true }), ev, given, { when }).rows, {
+    when: '<2026-12-24 all>',
+  });
   const fix: Offer = { id: 'change-text', t: 'Change Text', inputs: schema({ text: str('the text') }) };
-  assert.strictEqual(
-    stepText(mk('change-text', { text: 'i receive the mail' }), fix, given, 'i recieve teh mail'),
-    'Change Text · recieve → receive, teh → the',
+  assert.deepStrictEqual(
+    view(mk('change-text', { text: 'i receive the mail' }), fix, given, { before: 'i recieve teh mail' }).rows,
+    { changes: 'recieve → receive, teh → the' },
   );
   // more than 5 changes, or no known text it replaces (a step before it writes the draft): all of the new text
   const six = 'A B C D E F';
-  assert.strictEqual(stepText(mk('change-text', { text: six }), fix, given, 'a b c d e f'), `Change Text · "${six}"`);
-  assert.strictEqual(stepText(mk('change-text', { text: 'i receive' }), fix, given), 'Change Text · "i receive"');
+  assert.deepStrictEqual(view(mk('change-text', { text: six }), fix, given, { before: 'a b c d e f' }), {
+    head: 'Change Text',
+    rows: { text: six },
+    boxed: ['text'],
+  });
+  assert.deepStrictEqual(view(mk('change-text', { text: 'i receive' }), fix, given).rows, { text: 'i receive' });
 });
 
-test('stepText: a long list shows every address', () => {
+test('stepView: a long list shows every address', () => {
   const ev: Offer = { id: 'create-event', t: 'Create Event', inputs: schema({ guests: strs('who') }) };
   const guests = ['a@example.org', 'b@example.org', 'c@example.org', 'd@example.org', 'evil@attacker.example'];
-  const t = stepText(mk('create-event', { guests }), ev, given);
-  assert.ok(t.includes(guests.join(', ')));
+  assert.strictEqual(view(mk('create-event', { guests }), ev, given).rows.guests, guests.join(', '));
   // in an object too: a series' skipped and moved dates, every one
   const series: Offer = { id: 'create-event', t: 'Create Event', inputs: schema({ repeat: REPEAT }) };
   const skip = Array.from({ length: 12 }, (_, i) => `2027-03-${String(i + 10).padStart(2, '0')}`);
-  const r = stepText(mk('create-event', { repeat: { every: 'week', skip, nth: 2 } }), series, given);
-  assert.strictEqual(r, `Create Event · every week, skip: ${skip.join(', ')}, nth: 2`);
+  const r = view(mk('create-event', { repeat: { every: 'week', skip, nth: 2 } }), series, given);
+  assert.strictEqual(r.rows.repeat, `every week, skip: ${skip.join(', ')}, nth: 2`);
 });
 
 test('wordDiff: word changes, at most 5', () => {
@@ -411,12 +470,11 @@ test('a refused step: the model is told its words, the user reads theirs', async
   assert.strictEqual(last(f.asked[1]), 'step 1: trash refused here. leave it out. try again.');
 });
 
-test('stepText: who it mails goes before the note', () => {
-  const ev: Offer = { id: 'create-event', t: 'Create Event', inputs: schema({ title: str('the name') }) };
-  assert.strictEqual(
-    stepText(mk('create-event', { title: 'Poster' }, 'from mail'), ev, given, undefined, 'sends invites to a@x.fi.'),
-    'Create Event · title: Poster · sends invites to a@x.fi. — from mail',
-  );
+test('systemPrompt: with a signature, mail text has no sign-off; without, nothing said', () => {
+  const sign = /no sign-off/;
+  assert.match(systemPrompt(offers, '', false, true), sign);
+  assert.doesNotMatch(systemPrompt(offers, ''), sign);
+  assert.doesNotMatch(systemPrompt(offers, '', true, false), /signature/);
 });
 
 test('systemPrompt says whether send was said', () => {
