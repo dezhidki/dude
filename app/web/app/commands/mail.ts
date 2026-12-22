@@ -209,7 +209,7 @@ export const MAIL = table([
   }),
   takes({
     id: 'mark-not-done',
-    t: 'Mark not Done',
+    t: 'Mark Not Done',
     k: ['Shift', 'E'],
     a: ['move to inbox', 'unarchive'],
     when: anyThread,
