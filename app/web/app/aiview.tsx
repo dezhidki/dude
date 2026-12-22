@@ -24,6 +24,7 @@ import { errText } from '../errors.ts';
 import { spanOf, toTime } from '../inputs.ts';
 import { ask } from './ai.tsx';
 import { buildContext, type Ctx } from './aicontext.ts';
+import { calStatus } from './calendar.ts';
 import { forgetGuests } from './commands/calendar.ts';
 import { heldReply } from './commands/compose.ts';
 import { COMMANDS, loadMails, mailRefusal, mailsOf, offers, runCommand } from './commands.ts';
@@ -143,12 +144,15 @@ async function think() {
     sent: sentLine(c.view, r.read, c.given),
   });
   let out: Awaited<ReturnType<typeof exchange>>;
+  // whether the calendar is linked, asked beside the model: a repeat step needs it known, and only the week asked it
+  const cal = calStatus();
   try {
     out = await exchange(
       r,
       (req) => (live() ? ask(req) : Promise.reject(new Error('ai stopped.'))), // gone: no more reads asked
       async (id) => (await c.readers.get(id)?.()) ?? 'nothing more. all of it is above.',
     );
+    await cal;
     // who each step mails, as the server has it (an event's guests), before the plan names them
     for (const [i, st] of ('plan' in out && send && live() ? out.plan.steps : []).entries()) {
       try {

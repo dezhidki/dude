@@ -358,6 +358,14 @@ export const aiPlans: Step[] = [
     undefined,
     0,
   ],
+  // after a restart the calendar's status is asked only by the week, the board or a calendar pane: a repeat planned
+  // from a mail screen asked it first
+  [
+    'ai repeat from mail',
+    `__ai.length = 0; const was = { s: __S.screen, d: __S.calDay }; window.__wasAt = was; __key('Escape'); __key('1'); return __until(() => __S.screen === 'list' && __S.pane !== 'calendar').then(() => { __change(() => { __S.cal.status = undefined; }); __aiReplies.push(__aiPlan([['create-event', { title: 'Ai standup', start: __day(1) + 'T09:00', end: __day(1) + 'T09:15', repeat: { every: 'day', count: 3 } }]])); return __aiStart('standup three days'); }).then(() => __until(() => __aiStep(0))).then(() => { __key('Enter'); return __until(() => !document.querySelector('.ai') && /^series in calendar/.test(__toast() || ''), 3000).catch(() => { throw new Error('toast ' + __toast() + ' screen ' + __S.screen + ' pane ' + __S.pane); }); }).then(() => { const w = window.__wasAt; __key({ list: '1', calendar: '2', board: '3', notes: '4' }[w.s] ?? '2'); return __until(() => __S.screen === w.s).then(() => __change(() => { __S.calDay = w.d; })); })`,
+    undefined,
+    0,
+  ],
   [
     'ai provider error',
     `__B.ai = async (req) => { __ai.push(req); throw new Error('need model. pick one in settings.'); }; return __aiStart('x').then(() => __until(() => __aiText('ai-msg') === 'ai: no plan. need model. pick one in settings.')).then(() => { __key('Escape'); return __until(() => !document.querySelector('.ai')); }).then(() => { delete __B.ai; delete __B.aiStop; __aiOn(false); })`,
