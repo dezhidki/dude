@@ -14,7 +14,7 @@ import { fakeModules } from './fake-modules.ts';
 fakeModules({ './oauth.ts': "export const freshToken = async () => 't';" }); // no Electron here
 const { create, detail, update, remove, respond, events, meeting, people } = await import('../../desktop/calendar.ts');
 const { parseRooms, setRoomsDir, rooms, dropRooms, parseFreeBusy, roomsFree } = await import('../../desktop/rooms.ts');
-const { parseEws, parseMeeting, soap, ewsZone, ewsZoneRules, recurrenceXml, parseRecurrence } = await import(
+const { parseEws, parseMeeting, soap, tag, ewsZone, ewsZoneRules, recurrenceXml, parseRecurrence } = await import(
   '../../desktop/ews.ts'
 );
 const { gWhen, gRecurrence, parseRrule } = await import('../../desktop/gcal.ts');
@@ -123,6 +123,12 @@ test('a new event and a change: all-day, notes and show as', async (t) => {
   assert.ok(!sent.includes('description'));
   await update(goog, 'X', { ...day, notes: '' });
   assert.ok(sent.includes('"description":""'));
+  // notes of more lines: sent as typed, and read back with Exchange's CRLF as one line break
+  await update(ms365, 'X', { ...day, notes: 'a\nb & c' });
+  assert.ok(sent.includes('<t:Body BodyType="Text">a\nb &amp; c</t:Body>'));
+  await update(goog, 'X', { ...day, notes: 'a\nb' });
+  assert.ok(sent.includes('"description":"a\\nb"'));
+  assert.strictEqual(tag('<t:Body BodyType="Text">a\r\nb &amp; c</t:Body>', 'Body'), 'a\nb & c');
 
   // show as: read and write
   const sa = parseEws(

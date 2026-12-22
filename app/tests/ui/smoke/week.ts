@@ -205,7 +205,7 @@ export const week: Step[] = [
   ],
   [
     'notes kept',
-    `if (__val('[data-e="notes"]') !== 'Bring the receipts.') throw new Error('notes: ' + __val('[data-e="notes"]')); __key('Enter', { ctrlKey: true })`,
+    `if (__val('[data-e="notes"]') !== 'Bring the receipts.\\nAsk about the trip.') throw new Error('notes: ' + __val('[data-e="notes"]')); __key('Enter', { ctrlKey: true })`,
   ],
   [
     'notes kept reopen',
@@ -215,7 +215,25 @@ export const week: Step[] = [
   ],
   [
     'notes kept saved',
-    `if (__val('[data-e="notes"]') !== 'Bring the receipts.') throw new Error('saved notes: ' + __val('[data-e="notes"]')); __key('Escape')`,
+    `if (__val('[data-e="notes"]') !== 'Bring the receipts.\\nAsk about the trip.') throw new Error('saved notes: ' + __val('[data-e="notes"]')); __key('Escape')`,
+  ],
+  // the notes box: the demo's two lines show whole, Enter makes a new line, Ctrl+Enter saves it, Esc closes unsaved
+  [
+    'notes box open',
+    `return __until(() => [...document.querySelectorAll('.cal-ev')].some((c) => c.textContent.includes('Lunch with Jun'))).then(() => { __ev_click('Lunch with Jun'); return __until(() => __S.eventForm?.loaded); }).then(() => { const t = document.querySelector('[data-e="notes"]'); if (t.tagName !== 'TEXTAREA') throw new Error(t.tagName); if (t.clientHeight < 40 || t.scrollHeight > t.clientHeight) throw new Error('two lines not shown: ' + t.clientHeight + '/' + t.scrollHeight); t.focus(); t.setSelectionRange(t.value.length, t.value.length); })`,
+  ],
+  ['notes box enter', 'real:Enter', undefined, 100],
+  [
+    'notes box typed',
+    `document.execCommand('insertText', false, 'Pay back.'); if (__val('[data-e="notes"]') !== 'Bring the receipts.\\nAsk about the trip.\\nPay back.') throw new Error('box: ' + JSON.stringify(__val('[data-e="notes"]'))); if (!__S.eventForm.typed?.notes || __S.eventForm.notes !== __val('[data-e="notes"]')) throw new Error('form: ' + JSON.stringify(__S.eventForm.notes)); __key('Enter', { ctrlKey: true }); return __until(() => !__S.eventForm)`,
+  ],
+  [
+    'notes box saved',
+    `return __until(() => [...document.querySelectorAll('.cal-ev')].some((c) => c.textContent.includes('Lunch with Jun'))).then(() => { __ev_click('Lunch with Jun'); return __until(() => __S.eventForm?.loaded); }).then(() => { if (__val('[data-e="notes"]') !== 'Bring the receipts.\\nAsk about the trip.\\nPay back.') throw new Error('saved: ' + JSON.stringify(__val('[data-e="notes"]'))); __focus('[data-e="notes"]'); document.execCommand('insertText', false, ' zz'); __key('Escape'); if (__S.eventForm) throw new Error('Esc left the form open'); })`,
+  ],
+  [
+    'notes box esc',
+    `return __until(() => [...document.querySelectorAll('.cal-ev')].some((c) => c.textContent.includes('Lunch with Jun'))).then(() => { __ev_click('Lunch with Jun'); return __until(() => __S.eventForm?.loaded); }).then(() => { if (__val('[data-e="notes"]') !== 'Bring the receipts.\\nAsk about the trip.\\nPay back.') throw new Error('Esc saved: ' + JSON.stringify(__val('[data-e="notes"]'))); __type('[data-e="notes"]', 'Bring the receipts.\\nAsk about the trip.'); __key('Enter', { ctrlKey: true }); return __until(() => !__S.eventForm); })`,
   ],
   // mail on events: attached in dude only (no calendar write, so no mail to guests), shown in the form, opened,
   // Esc back to the event, ✕ to remove, a ✉ in the week

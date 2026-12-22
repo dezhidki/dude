@@ -96,7 +96,7 @@ downgrade to 0.5.19 or older: remove notes server in Settings first. old dude re
 | `Shift C` | new mail. always blank, kept drafts stay kept |
 | `;` | insert snippet |
 | `Tab` / `Shift Tab` | in composer: into / out of quoted text (reply, forward) |
-| `Mod Enter` | send. In event or todo form: save |
+| `Mod Enter` | send. In event or todo form: save. `Enter` in their notes: new line |
 | `Mod Shift L` | send later |
 | `Mod Shift C` / `Mod Shift B` | change Cc / Bcc |
 | `Backspace` / `Mod Backspace` | in To, Cc, Bcc: open the last address / remove the open or last address |
