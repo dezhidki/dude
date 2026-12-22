@@ -26,7 +26,7 @@ Builds are unsigned. First run:
 - **macOS**: drag to Applications, then `xattr -cr /Applications/dude.app`. Or right-click the app, then **Open**.
 - **Windows**: SmartScreen warns. Click **More info**, then **Run anyway**.
 - **Linux**: `chmod +x dude-*.AppImage`, then run it.
-  - Ubuntu 23.10 and later block Chromium's sandbox for an AppImage. dude still runs, without it, and settings says so. Without the sandbox, a bug in Chromium could reach your files. To turn it on, lift Ubuntu's block. It lifts it for every app, not only dude:
+  - Ubuntu 23.10 and later block Chromium's sandbox for an AppImage. dude still runs, without it. Without the sandbox, a bug in Chromium could reach your files. To turn it on, lift Ubuntu's block. It lifts it for every app, not only dude:
 
     ```sh
     sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0   # until reboot

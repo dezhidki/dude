@@ -469,8 +469,6 @@ export interface Mail {
   notify(n: Note): Promise<void>;
   setUnread(n: number): Promise<void>;
   pushStatus(): Promise<{ live: boolean }>;
-  /** whether Chromium's sandbox is on: off where the system blocks it, as Ubuntu does for an AppImage */
-  sandboxed(): Promise<boolean>;
   /** an ai run, asked in main (the key never comes here); fails in dude's words, or with `ai stopped.` */
   ai(req: AiRequest): Promise<AiReply>;
   /** stops every ai run going */

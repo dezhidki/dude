@@ -337,8 +337,6 @@ interface State {
   menu: { sel: number } | null;
   folders: Folder[] | null;
   pushLive?: boolean;
-  /** Chromium's sandbox, as read at start (desktop only): false where the system blocks it */
-  sandboxed?: boolean;
 }
 
 /** a step Z takes back: a triage action, a send still waiting, a reminder, or the todos before a change */

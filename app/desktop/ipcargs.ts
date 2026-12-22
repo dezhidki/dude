@@ -94,7 +94,6 @@ const ARGS: ArgChecks = {
   notify: [obj],
   unread: [num],
   pushStatus: [],
-  sandboxed: [],
   ai: [obj], // ai.ts checks what's inside (requestError)
   aiStop: [],
   aiSetup: [],

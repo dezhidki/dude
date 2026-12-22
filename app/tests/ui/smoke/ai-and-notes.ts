@@ -7,16 +7,6 @@ export const aiAndNotes: Step[] = [
   // in one window, these steps ran with the system's focus, which people's 'rsvp enter key' gave it (till 'notes view
   // reload'). An offscreen window keeps its focus when another takes it, so people's real: keys don't take it away
   ['ai focus', 'real:', undefined, 0],
-  // SEC-05: where the system blocks Chromium's sandbox (an AppImage on Ubuntu 23.10 and later), dude says so once, and
-  // settings says so while it lasts. Last: the line stays in settings after
-  [
-    'sandbox off',
-    `document.activeElement?.blur(); __key('Escape'); localStorage.removeItem('dude:sandboxSaid'); __B.sandboxed = async () => false; __key(',', { ctrlKey: true }); return __until(() => [...document.querySelectorAll('.settings h2')].some((h) => h.textContent === 'sandbox')).then(() => { if (__toast() !== 'sandbox off: this system blocks it. see settings.') throw new Error('toast: ' + __toast()); })`,
-  ],
-  [
-    'sandbox once',
-    `const said = () => [...document.querySelectorAll('#toast > div')].filter((t) => t.textContent.startsWith('sandbox off')).length, was = said(); __key('Escape'); __key(',', { ctrlKey: true }); return new Promise((r) => setTimeout(r, 300)).then(() => { if (said() > was) throw new Error('said again'); })`,
-  ],
   // LLM phase 2: settings' ai section, against stubs of main's ai calls (the demo has none; desktop/ai.ts has its own
   // tests against fakes). ai: Test is a command, never a palette row
   [

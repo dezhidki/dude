@@ -9,7 +9,7 @@ import { setCalOpt } from './calendar.ts';
 import { tip } from './commands.ts';
 import { leaveCompose } from './compose.ts';
 import { editor } from './composer.tsx';
-import { B, calOpt, carbon, change, LS, M, on, root, S, setTheme, toast } from './core.ts';
+import { B, calOpt, carbon, LS, M, on, root, S, setTheme, toast } from './core.ts';
 import { customSplits, readIndex, removeSplit } from './data.ts';
 import { press } from './events.ts';
 import { ic } from './icons.tsx';
@@ -65,24 +65,8 @@ export function openSettings() {
   S.menu = null;
   void readIndex();
   void readKeys();
-  void readSandbox();
   void readAi();
   void readSync();
-}
-
-/** read Chromium's sandbox into S.sandboxed (desktop only); off is said once, at the first start without it */
-export async function readSandbox() {
-  const box = await B.sandboxed?.().catch(() => undefined);
-  if (box === undefined) {
-    return;
-  }
-  change(() => {
-    S.sandboxed = box;
-  });
-  if (!box && !LS.get('sandboxSaid', false)) {
-    toast('sandbox off: this system blocks it. see settings.', 8000);
-    LS.cache('sandboxSaid', true);
-  }
 }
 
 // One choice of a few: the button for what's set is on. data-<attr>=<value> is what events.js reads; the heading
@@ -370,19 +354,6 @@ export const Settings = () => (
             cur={S.keys.store}
           />
           <p class="hint">{ONLY}</p>
-        </section>
-      ) : null}
-      {S.sandboxed === false ? (
-        <section>
-          <h2>sandbox</h2>
-          <p class="hint">
-            off. this system blocks Chromium's sandbox for an AppImage, as Ubuntu 23.10 and later do. dude works, but a
-            bug in Chromium could reach your files.
-          </p>
-          <p class="hint">
-            to turn it on (Ubuntu): <code>sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0</code>, then
-            restart dude. lasts until reboot, and lifts the block for every app. README: how to keep it.
-          </p>
         </section>
       ) : null}
       <AiSection />

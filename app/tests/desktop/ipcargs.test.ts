@@ -23,7 +23,6 @@ for (const [name, ...args] of [
   ['search', 'q'],
   ['searchServer', 'q'],
   ['mailByMid', '<a@b>'],
-  ['sandboxed'],
   ['signIn', 'google', 'me@gmail.com'],
   ['keepAs', 'plain'],
   ['calRoomsFree', ['room@x.com'], 1, 2],

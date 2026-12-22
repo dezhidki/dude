@@ -29,7 +29,7 @@ import { loadNotes, saveAllNow } from './notes.ts';
 import { loadContacts } from './people.ts';
 import { showApp } from './render.tsx';
 import { keepForLater, keptBack, sendDue } from './send.ts';
-import { readSandbox, SET } from './settings.tsx';
+import { SET } from './settings.tsx';
 import { readSync } from './sync.ts';
 import { dropWide, openThread, takeServerCopies, tidyDrafts } from './thread.ts';
 import { stampRefs } from './todo.ts';
@@ -279,7 +279,6 @@ export function start() {
       }
     });
   }
-  void readSandbox();
   void readSync(); // Sync Notes in the palette, and a stop toasted, before settings is ever opened
   const mail = window.mail;
   if (mail?.pushStatus) {
