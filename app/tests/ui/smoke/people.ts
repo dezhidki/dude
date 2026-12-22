@@ -156,11 +156,11 @@ export const people: Step[] = [
   ],
   [
     'saving reopened',
-    `const t = document.querySelector('.evparsed').textContent; if (!/15[:.]00/.test(t) || /12[:.]15/.test(t)) throw new Error('opened as ' + t); __type('[data-e="title"]', 'Lunch with Jun'); __key('Enter', { ctrlKey: true }); return __until(() => !__S.eventForm && __sent.length === 2).then(() => { if (new Date(__sent[1].start).getHours() !== 15) throw new Error('sent again: ' + new Date(__sent[1].start)); })`,
+    `const t = document.querySelector('.evparsed').textContent; if (!/15[:.]00|\\b3:00/.test(t) || /12[:.]15/.test(t)) throw new Error('opened as ' + t); __type('[data-e="title"]', 'Lunch with Jun'); __key('Enter', { ctrlKey: true }); return __until(() => !__S.eventForm && __sent.length === 2).then(() => { if (new Date(__sent[1].start).getHours() !== 15) throw new Error('sent again: ' + new Date(__sent[1].start)); })`,
   ],
   [
     'saving answered',
-    `__held.forEach((f) => f()); __B.calUpdate = __upd0; return __until(() => __S.cal.days.size && !__S.cal.loading.size && [...document.querySelectorAll('.cal-ev')].some((c) => c.textContent.includes('Lunch with Jun') && /15[:.]00/.test(c.textContent)), 2000)`,
+    `__held.forEach((f) => f()); __B.calUpdate = __upd0; return __until(() => __S.cal.days.size && !__S.cal.loading.size && [...document.querySelectorAll('.cal-ev')].some((c) => c.textContent.includes('Lunch with Jun') && /15[:.]00|\\b3:00/.test(c.textContent)), 2000)`,
   ],
   // AK14: a week's load asked before a save's answer, and landing after it, is dropped: the week shows the times just
   // saved, not the ones the load found before
@@ -176,7 +176,7 @@ export const people: Step[] = [
   ],
   [
     'saving late lands',
-    `__evOpen = true; __held.forEach((f) => f()); return __until(() => __answered).then(() => new Promise((r) => setTimeout(r, 100))).then(() => { __evHeld.forEach((f) => f()); __B.calEvents = __ev0; __B.calUpdate = __upd0; return __until(() => __S.cal.days.size && !__S.cal.loading.size && [...document.querySelectorAll('.cal-ev')].some((c) => c.textContent.includes('Lunch with Jun') && /15[:.]00/.test(c.textContent)), 2000); })`,
+    `__evOpen = true; __held.forEach((f) => f()); return __until(() => __answered).then(() => new Promise((r) => setTimeout(r, 100))).then(() => { __evHeld.forEach((f) => f()); __B.calEvents = __ev0; __B.calUpdate = __upd0; return __until(() => __S.cal.days.size && !__S.cal.loading.size && [...document.querySelectorAll('.cal-ev')].some((c) => c.textContent.includes('Lunch with Jun') && /15[:.]00|\\b3:00/.test(c.textContent)), 2000); })`,
   ],
   ['saving late back', `__press('today'); return __until(() => document.querySelector('.wk-dh.today'))`],
   // C12: mail on one date of a series is on every date, and in Edit Series, kept by the series: it stays when dude

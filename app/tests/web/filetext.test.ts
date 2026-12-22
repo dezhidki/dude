@@ -71,12 +71,15 @@ test('crafted pdf and html: each back within 1 s', async () => {
 });
 
 test('pdf deflate bomb: inflated bytes capped', async () => {
-  const rss = process.memoryUsage().rss;
-  assert.strictEqual(await fast('a.pdf', pdf(Buffer.alloc(256 << 20))), null); // C2: 256 MB of zeros
+  const zeros = Buffer.alloc(256 << 20), // C2: 256 MB of them, made before the count: on Windows they are in it
+    bomb = pdf(zeros),
+    rss = process.memoryUsage().rss;
+  assert.strictEqual(await fast('a.pdf', bomb), null);
   assert.ok(
     process.memoryUsage().rss - rss < 200e6,
     `rss grew ${Math.round((process.memoryUsage().rss - rss) / 1e6)} MB`,
   );
+  assert.strictEqual(zeros.length, 256 << 20); // held till here, so freeing them hides no growth
 });
 
 test('pdf: a font stream is not read as text', async () => {
