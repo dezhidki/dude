@@ -1,4 +1,4 @@
-// Notes sync with a WebDAV server (copyparty), docs/superpowers/specs/2026-12-20-notes-sync-design.md: connect(), the
+// Notes sync with a WebDAV server (copyparty): connect(), the
 // timer and the status run notepass.ts's passes, one at a time.
 import fs from 'node:fs';
 import path from 'node:path';

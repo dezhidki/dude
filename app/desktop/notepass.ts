@@ -1,4 +1,4 @@
-// One notes sync pass with a WebDAV server (copyparty), docs/superpowers/specs/2026-12-20-notes-sync-design.md:
+// One notes sync pass with a WebDAV server (copyparty):
 // decide() and pairMoves() are pure; pass() lists both sides, acts on each note and keeps the state file. notesync.ts
 // runs the passes.
 import { randomBytes } from 'node:crypto';

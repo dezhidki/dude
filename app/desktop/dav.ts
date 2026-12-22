@@ -1,4 +1,4 @@
-// The notes server's WebDAV (copyparty, see docs/superpowers/specs/2026-12-20-notes-sync-design.md). PUT and DELETE
+// The notes server's WebDAV (copyparty). PUT and DELETE
 // exist only for dude's own temp names: a PUT over a note can leave half a file, and a DELETE on copyparty is for good.
 import { NOTE_MAX } from './notes.ts';
 
