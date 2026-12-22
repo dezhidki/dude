@@ -17,7 +17,7 @@ const HOW: Record<Store, string> = {
 const SAFE: Record<Store, string> = {
   keyring: 'safe from stolen disk, backup, other users. not from apps you run.',
   passphrase:
-    'safe from stolen disk, backup, other users. not from apps you run while dude open. weak passphrase easy to guess.',
+    'safe from stolen disk, backup, other users. not from apps you run while dude is open. weak passphrase easy to guess.',
   plain: 'only your user can read it. not safe from stolen disk, backup, apps you run.',
 };
 export const kept = (s: Store) => `${HOW[s]} ${SAFE[s]}`;
@@ -164,11 +164,11 @@ export const LockDialog = (props: { o: Lock }) => (
     <div class="dlg lock" role="dialog" aria-modal="true" aria-label="sign-in lock" tabindex="-1" style="width:560px">
       {props.o.step === 'ask' ? (
         <>
-          <h2>{props.o.lost ? 'keyring not answer.' : 'no keyring.'}</h2>
+          <h2>{props.o.lost ? 'keyring not answering.' : 'no keyring.'}</h2>
           <p class="hint">
             {props.o.lost
-              ? 'sign-in kept in keyring, but keyring not answer now. start it, then restart dude. or pick other way and sign in again.'
-              : 'no keyring answer. sign-in (mail and calendar tokens) kept as plain text now. pick how to keep it.'}
+              ? 'sign-in kept in keyring, but keyring not answering. start it, then restart dude. or pick another way and sign in again.'
+              : 'no keyring found. sign-in (mail and calendar tokens) kept as plain text now. pick how to keep it.'}
           </p>
           <Choice k="k" t="get a keyring" d={SAFE.keyring} run={() => openLock({ step: 'guide', back: 'ask' })} />
           <Choice
@@ -183,12 +183,12 @@ export const LockDialog = (props: { o: Lock }) => (
       ) : props.o.step === 'guide' ? (
         <>
           <h2>get a keyring.</h2>
-          <p class="hint">install one, then restart dude. dude find it by itself.</p>
+          <p class="hint">install one, then restart dude. dude finds it.</p>
           <Cmd who="ubuntu, debian" c="sudo apt install gnome-keyring libsecret-1-0" />
           <Cmd who="fedora" c="sudo dnf install gnome-keyring libsecret" />
           <Cmd who="arch" c="sudo pacman -S gnome-keyring libsecret" />
           <p class="hint">
-            sway, i3, other bare wm: nothing start it. put in your config (sway: ~/.config/sway/config):
+            sway, i3, other bare wm: nothing starts it. put in your config (sway: ~/.config/sway/config):
           </p>
           <pre class="lock-cmd">
             {
@@ -196,16 +196,17 @@ export const LockDialog = (props: { o: Lock }) => (
             }
           </pre>
           <p class="hint">
-            then log out and in (or run both lines now), then restart dude. first use each login: keyring ask password.
+            then log out and in (or run both lines now), then restart dude. keyring asks its password at first use each
+            login.
           </p>
-          <p class="hint">kde: kwallet come with plasma. Esc: back.</p>
+          <p class="hint">kde: kwallet comes with plasma. Esc: back.</p>
         </>
       ) : (
         <>
           <h2>{props.o.step === 'set' ? 'set passphrase.' : 'passphrase.'}</h2>
           <p class="hint">
             {props.o.step === 'set'
-              ? `dude ask it each start. ${SAFE.passphrase} forget it: sign in again.`
+              ? `dude asks it each start. ${SAFE.passphrase} forget it: sign in again.`
               : 'sign-in locked. type passphrase.'}
           </p>
           <input type="password" data-a="pass" placeholder="passphrase" aria-label="passphrase" autocomplete="off" />

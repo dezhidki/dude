@@ -11,11 +11,11 @@ export const aiAndNotes: Step[] = [
   // settings says so while it lasts. Last: the line stays in settings after
   [
     'sandbox off',
-    `document.activeElement?.blur(); __key('Escape'); localStorage.removeItem('dude:sandboxSaid'); __B.sandboxed = async () => false; __key(',', { ctrlKey: true }); return __until(() => [...document.querySelectorAll('.settings h2')].some((h) => h.textContent === 'sandbox')).then(() => { if (__toast() !== 'no sandbox: this system blocks it for an AppImage. see settings.') throw new Error('toast: ' + __toast()); })`,
+    `document.activeElement?.blur(); __key('Escape'); localStorage.removeItem('dude:sandboxSaid'); __B.sandboxed = async () => false; __key(',', { ctrlKey: true }); return __until(() => [...document.querySelectorAll('.settings h2')].some((h) => h.textContent === 'sandbox')).then(() => { if (__toast() !== 'sandbox off: this system blocks it. see settings.') throw new Error('toast: ' + __toast()); })`,
   ],
   [
     'sandbox once',
-    `const said = () => [...document.querySelectorAll('#toast > div')].filter((t) => t.textContent.startsWith('no sandbox')).length, was = said(); __key('Escape'); __key(',', { ctrlKey: true }); return new Promise((r) => setTimeout(r, 300)).then(() => { if (said() > was) throw new Error('said again'); })`,
+    `const said = () => [...document.querySelectorAll('#toast > div')].filter((t) => t.textContent.startsWith('sandbox off')).length, was = said(); __key('Escape'); __key(',', { ctrlKey: true }); return new Promise((r) => setTimeout(r, 300)).then(() => { if (said() > was) throw new Error('said again'); })`,
   ],
   // LLM phase 2: settings' ai section, against stubs of main's ai calls (the demo has none; desktop/ai.ts has its own
   // tests against fakes). ai: Test is a command, never a palette row
@@ -39,7 +39,7 @@ export const aiAndNotes: Step[] = [
   // a key checked on save: refused (a 401), marked bad, and the model stays hidden
   [
     'ai key bad',
-    `__type('[data-a="aikey"]', 'sk-bad'); __key('Enter'); return __until(() => __aiCheck() === 'key no work.').then(() => { if (!document.querySelector('[data-a="ai-key-check"]').classList.contains('bad')) throw new Error('not marked bad'); if (document.querySelector('[data-a="aimodel"], [data-a="ai-test"]')) throw new Error('model or try with a bad key'); if (__val('[data-a="aikey"]') !== '') throw new Error('the field kept it'); })`,
+    `__type('[data-a="aikey"]', 'sk-bad'); __key('Enter'); return __until(() => __aiCheck() === 'key does not work.').then(() => { if (!document.querySelector('[data-a="ai-key-check"]').classList.contains('bad')) throw new Error('not marked bad'); if (document.querySelector('[data-a="aimodel"], [data-a="ai-test"]')) throw new Error('model or try with a bad key'); if (__val('[data-a="aikey"]') !== '') throw new Error('the field kept it'); })`,
   ],
   // step 2: a key that works shows the credits and the model dropdown (its ▾ at the field's right end), still no try.
   // The key goes to main once: not kept in the field, the settings or anywhere else in localStorage
@@ -118,7 +118,7 @@ export const aiAndNotes: Step[] = [
   // and try at once
   [
     'ai claude',
-    `__click('[data-ai="claude"]'); return __until(() => __val('[data-a="aimodel"]') === 'default (claude code picks)' && __aiHints().includes('runs claude code here. no tools, no mcp, no settings.') && document.querySelector('[data-a="ai-test"]')).then(() => { if (__aiHints().some((h) => h.includes('last run'))) throw new Error('openrouter last run shown under claude code'); if (document.querySelector('[data-a="aikey"]') || __aiCheck() !== null) throw new Error('a key step'); if (!document.querySelector('.aimodel-v svg')) throw new Error('no ▾'); __focus('[data-a="aimodel"]'); return __until(() => __aiRows().join(' ') === 'default (claude code picks) sonnet opus haiku fable' && __aiPicked() === 'default (claude code picks)'); }).then(() => { __type('[data-a="aimodel"]', 'my-model'); return __until(() => !document.querySelector('#sugg-aimodel') && __aiHints().includes('Enter keeps a model not listed.')); }).then(() => { if (JSON.parse(localStorage.getItem('dude:settings')).aiModels?.claude) throw new Error('stored before Enter'); __key('Enter'); return __until(() => __val('[data-a="aimodel"]') === 'my-model' && !__aiHints().includes('Enter keeps a model not listed.')); }).then(() => { const s = JSON.parse(localStorage.getItem('dude:settings')); if (s.aiProvider !== 'claude' || s.aiModels?.claude !== 'my-model' || s.aiModels?.openrouter !== 'x/mini') throw new Error('stored ' + JSON.stringify(s)); })`,
+    `__click('[data-ai="claude"]'); return __until(() => __val('[data-a="aimodel"]') === 'default (claude code picks)' && __aiHints().includes('runs claude code on this computer, on your claude plan. no tools, no mcp, none of its settings.') && document.querySelector('[data-a="ai-test"]')).then(() => { if (__aiHints().some((h) => h.includes('last run'))) throw new Error('openrouter last run shown under claude code'); if (document.querySelector('[data-a="aikey"]') || __aiCheck() !== null) throw new Error('a key step'); if (!document.querySelector('.aimodel-v svg')) throw new Error('no ▾'); __focus('[data-a="aimodel"]'); return __until(() => __aiRows().join(' ') === 'default (claude code picks) sonnet opus haiku fable' && __aiPicked() === 'default (claude code picks)'); }).then(() => { __type('[data-a="aimodel"]', 'my-model'); return __until(() => !document.querySelector('#sugg-aimodel') && __aiHints().includes('Enter keeps a model not listed.')); }).then(() => { if (JSON.parse(localStorage.getItem('dude:settings')).aiModels?.claude) throw new Error('stored before Enter'); __key('Enter'); return __until(() => __val('[data-a="aimodel"]') === 'my-model' && !__aiHints().includes('Enter keeps a model not listed.')); }).then(() => { const s = JSON.parse(localStorage.getItem('dude:settings')); if (s.aiProvider !== 'claude' || s.aiModels?.claude !== 'my-model' || s.aiModels?.openrouter !== 'x/mini') throw new Error('stored ' + JSON.stringify(s)); })`,
   ],
   // a typed name shows every row on ↓, none picked; taking default stores '' (Claude Code picks) and shows its name;
   // text typed after that name is no model name (it has spaces): not stored, and leaving shows the default again

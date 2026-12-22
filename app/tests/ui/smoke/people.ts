@@ -47,7 +47,7 @@ export const people: Step[] = [
   ],
   [
     'keys guide says',
-    `const t = document.querySelector('.lock').textContent; __key('Escape'); if (!t.includes('then log out and in (or run both lines now), then restart dude. first use each login: keyring ask password.')) throw new Error(t)`,
+    `const t = document.querySelector('.lock').textContent; __key('Escape'); if (!t.includes('then log out and in (or run both lines now), then restart dude. keyring asks its password at first use each login.')) throw new Error(t)`,
   ],
   // AS8: forgot drops the OpenRouter key with the sign-in, and says so
   [

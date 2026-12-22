@@ -80,7 +80,7 @@ export async function readSandbox() {
     S.sandboxed = box;
   });
   if (!box && !LS.get('sandboxSaid', false)) {
-    toast('no sandbox: this system blocks it for an AppImage. see settings.', 8000);
+    toast('sandbox off: this system blocks it. see settings.', 8000);
     LS.cache('sandboxSaid', true);
   }
 }
@@ -190,8 +190,8 @@ export const Settings = () => (
         />
       </section>
       <section>
-        <h2 id="set-notify">ping</h2>
-        <p class="hint">new mail ping. dude live in tray.</p>
+        <h2 id="set-notify">notifications</h2>
+        <p class="hint">on new mail, also while dude is in the tray.</p>
         <Seg
           attr="notify"
           pick={(v) => {
@@ -206,7 +206,7 @@ export const Settings = () => (
         />
       </section>
       <section>
-        <h2 id="set-theme">look</h2>
+        <h2 id="set-theme">theme</h2>
         <Seg
           attr="theme"
           pick={(v) => setTheme(v === 'carbon')}
@@ -278,7 +278,7 @@ export const Settings = () => (
             )}
           </For>
         ) : (
-          <p class="hint">only important + other.</p>
+          <p class="hint">none. only Important and Other.</p>
         )}
         <button class="link" data-a="new-split" onClick={press('settings-new-split')}>
           new split
@@ -315,15 +315,15 @@ export const Settings = () => (
           <h2 id="set-index">search index</h2>
           <p class="hint">
             {S.index.on
-              ? `${S.index.mails.toLocaleString()} mails · ${Math.round(S.index.bytes / 1e6)} MB${S.index.done ? '. all here.' : ` · ${S.index.pct}%. old mail come too.`}`
-              : 'off. search ask server.'}
+              ? `${S.index.mails.toLocaleString()} mails · ${Math.round(S.index.bytes / 1e6)} MB${S.index.done ? '. all here.' : ` · ${S.index.pct}%. old mail still coming.`}`
+              : 'off. search asks the server.'}
           </p>
           <Seg
             attr="index"
             pick={(v) => {
               void B.indexSet?.(v === 'on')
                 .then(readIndex)
-                .then(() => v === 'off' && toast('index off. file gone.'));
+                .then(() => v === 'off' && toast('index off. its file removed.'));
             }}
             opts={[
               ['on', 'on'],
@@ -375,7 +375,14 @@ export const Settings = () => (
       {S.sandboxed === false ? (
         <section>
           <h2>sandbox</h2>
-          <p class="hint">off. this system blocks it for an AppImage. a mail's page stays locked down. see README.</p>
+          <p class="hint">
+            off. this system blocks Chromium's sandbox for an AppImage, as Ubuntu 23.10 and later do. dude works, but a
+            bug in Chromium could reach your files.
+          </p>
+          <p class="hint">
+            to turn it on (Ubuntu): <code>sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0</code>, then
+            restart dude. lasts until reboot, and lifts the block for every app. README: how to keep it.
+          </p>
         </section>
       ) : null}
       <AiSection />
@@ -451,7 +458,7 @@ function SyncSection() {
             class="field"
             data-a="sync-user"
             aria-label="User"
-            placeholder="user."
+            placeholder="user"
             value={S.sync.user}
             ref={(el) => {
               user = el;
@@ -490,7 +497,7 @@ function SyncSection() {
           ) : null}
           {S.sync.skipped.length ? (
             <p class="hint syncsaid" data-a="sync-skipped">
-              {`not synced: ${S.sync.skipped.slice(0, 5).join(', ')}${S.sync.skipped.length > 5 ? ` and ${S.sync.skipped.length - 5} more` : ''}. bad name, twin, over 5 MB, or server or disk said no.`}
+              {`not synced: ${S.sync.skipped.slice(0, 5).join(', ')}${S.sync.skipped.length > 5 ? ` and ${S.sync.skipped.length - 5} more` : ''}. bad name, name clash, over 5 MB, or server or disk said no.`}
             </p>
           ) : null}
         </div>
