@@ -4,6 +4,7 @@
 // This one: state, settings storage, icons, helpers, attachments.
 
 import { createSignal, createStore, flush, snapshot } from 'solid-js';
+import type { StepView } from '../aiplan.ts';
 import type {
   Account,
   Action,
@@ -196,7 +197,7 @@ export type AiOverlay = {
   hint: string;
   sent: string;
   answer: string;
-  steps: { text: string; marked: boolean }[];
+  steps: (StepView & { marked: boolean })[];
   risky: boolean;
   why: string;
   typed: string;

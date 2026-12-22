@@ -1413,27 +1413,79 @@ textarea {
   padding: 0;
   min-height: 44px;
   overflow-y: auto;
-}
-.ai li {
   display: flex;
-  gap: 14px;
-  padding: 4px 0;
-  color: var(--text-2);
+  flex-direction: column;
+  gap: 8px;
 }
-.ai li .s {
-  white-space: pre-wrap; /* a reply's paragraphs, as written */
+/* a step is a card: number, command and the model's why on top, then one row per input, name beside value */
+.ai li {
+  flex-shrink: 0;
+  border: 1px solid var(--line-2);
+  border-radius: var(--r-m);
+  padding: 10px 14px 12px;
+  color: var(--text);
 }
-.ai li .n {
-  min-width: 1.5em;
-  text-align: right;
+.ai-sh {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  column-gap: 10px;
+}
+.ai-sh .n {
   color: var(--text-3);
 }
-.ai li.marked {
-  color: var(--text);
+.ai-sh .t {
   font-weight: 700;
 }
-.ai li.marked .s::before {
+.ai-sh .why {
+  flex-basis: 0;
+  flex-grow: 1;
+  min-width: 14em;
+  font: 400 13px / 20px var(--sans);
+  color: var(--text-2);
+}
+.ai dl {
+  display: grid;
+  grid-template-columns: max-content minmax(0, 1fr);
+  gap: 6px 14px;
+  margin: 10px 0 0;
+}
+.ai dl > div {
+  display: grid;
+  grid-column: 1 / -1;
+  grid-template-columns: subgrid;
+  align-items: baseline;
+}
+.ai dt {
+  font: 400 12px / 21px var(--mono);
+  color: var(--text-3);
+}
+.ai dd {
+  margin: 0;
+  font: 400 14px / 21px var(--sans);
+  white-space: pre-wrap; /* a value's own line breaks, as written */
+}
+/* a mail's text: boxed, its paragraphs as written; a long one scrolls (PageDown pages it when it is in sight) */
+.ai dd.box {
+  max-height: min(18em, 36vh);
+  overflow-y: auto;
+  padding: 8px 12px;
+  border: 1px solid var(--line-2);
+  border-radius: var(--r-s);
+  background: var(--card);
+}
+.ai .told {
+  margin: 8px 0 0;
+  font-size: 13px;
+  color: var(--text-2);
+}
+/* a step that sends or deletes: its card and mark in the danger colour */
+.ai li.marked {
+  border-color: var(--danger);
+}
+.ai li.marked .t::before {
   content: "■ ";
+  color: var(--danger);
 }
 .ai .cmd-in {
   flex-shrink: 0;

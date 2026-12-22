@@ -13,16 +13,18 @@ import {
   risky,
   saysSend,
   sentLine,
-  stepText,
+  stepView,
   systemPrompt,
+  type When,
 } from '../aiplan.ts';
 import { errText } from '../errors.ts';
+import { spanOf, toTime } from '../inputs.ts';
 import { ask } from './ai.tsx';
 import { buildContext, type Ctx } from './aicontext.ts';
 import { forgetGuests } from './commands/calendar.ts';
 import { heldReply } from './commands/compose.ts';
 import { COMMANDS, loadMails, mailRefusal, mailsOf, offers, runCommand } from './commands.ts';
-import { type AiOverlay, change, chord, DESKTOP, MOD, on, S, toast, untoast } from './core.ts';
+import { type AiOverlay, change, chord, DESKTOP, fullDate, MOD, now, on, S, spanText, toast, untoast } from './core.ts';
 import { sigBlock } from './settings.tsx';
 
 // the run's state that holds functions (readers, turns) lives here, not in the store; S.overlay only what shows
@@ -92,7 +94,7 @@ function said(yes: boolean) {
     c = ctx as Ctx;
   send = yes;
   r.offers = offers(c.given, also, send);
-  r.system = systemPrompt(r.offers, c.text, send);
+  r.system = systemPrompt(r.offers, c.text, send, !!sigBlock());
 }
 
 async function think() {
@@ -148,13 +150,12 @@ async function think() {
       const m = mails[i],
         told = m && (send ? mailLine(m.what, m.to ?? []) : `opens form filled. no ${m.what} till you save.`);
       return {
-        text: stepText(
-          s,
-          r.offers.find((x) => x.id === s.command) as Offer,
-          r.given,
-          landsOn(s.command, i === 0),
+        // checked: offered
+        ...stepView(s, r.offers.find((x) => x.id === s.command) as Offer, r.given, {
+          before: landsOn(s.command, i === 0),
           told,
-        ), // checked: offered
+          when,
+        }),
         marked: !!marks[i] || (send && !!m),
       };
     });
@@ -162,6 +163,23 @@ async function think() {
     o.phase = 'plan';
   });
 }
+
+/** a step's time as dude writes it: a span as the event pane has it, a time as a mail's date, a day alone as a date
+ * (the year when not this one); one it can't read stays as the model wrote it */
+const when: When = (s, e, allDay) => {
+  try {
+    if (e !== undefined) {
+      return spanText(spanOf({ start: s, end: e, allDay }));
+    }
+    const t = toTime(s),
+      year = new Date(t).getFullYear() !== new Date(now()).getFullYear() ? 'numeric' : undefined;
+    return (allDay ?? !s.includes('T'))
+      ? new Date(t).toLocaleDateString([], { weekday: 'short', day: 'numeric', month: 'short', year })
+      : fullDate(t, year);
+  } catch {
+    return e === undefined ? s : `${s} – ${e}`;
+  }
+};
 
 /** the text in the box a step's text lands on: what Change Text replaces, or the reply a reply step's text goes above.
  * Shown, as it goes out with a send after. first: the plan's first step; a step after it may find the box changed, so
@@ -217,8 +235,22 @@ export function aiKey(e: KeyboardEvent, mod: boolean) {
     e.preventDefault(); // one field: the focus stays on it
   } else if (e.key === 'PageDown' || e.key === 'PageUp') {
     e.preventDefault(); // the focus stays in the field: these scroll a long plan, else a long answer
-    const el = document.getElementById('ai-steps') ?? document.getElementById('ai-a');
-    el?.scrollBy({ top: (e.key === 'PageDown' ? 0.9 : -0.9) * el.clientHeight });
+    const down = e.key === 'PageDown',
+      ol = document.getElementById('ai-steps'),
+      el = ol ?? document.getElementById('ai-a'),
+      at = ol?.getBoundingClientRect();
+    // a mail's box wholly in sight that has more that way scrolls first: its every word is read here too
+    const box = [...(ol?.querySelectorAll<HTMLElement>('.box') ?? [])].find((b) => {
+      const r = b.getBoundingClientRect();
+      return (
+        at &&
+        r.top >= at.top - 1 &&
+        r.bottom <= at.bottom + 1 &&
+        (down ? b.scrollTop + b.clientHeight < b.scrollHeight - 1 : b.scrollTop > 0)
+      );
+    });
+    const go = box ?? el;
+    go?.scrollBy({ top: (down ? 0.9 : -0.9) * go.clientHeight });
   } else if (e.key === 'Enter') {
     e.preventDefault();
     if (e.isComposing) {
@@ -283,8 +315,24 @@ export const AiPlan = (props: { o: AiOverlay }) => (
           <For each={props.o.steps}>
             {(s, i) => (
               <li class={{ marked: s.marked }}>
-                <span class="n">{i() + 1}</span>
-                <span class="s">{s.text}</span>
+                <div class="ai-sh">
+                  <span class="n">{i() + 1}</span>
+                  <span class="t">{s.title}</span>
+                  {s.note ? <span class="why">{s.note}</span> : null}
+                </div>
+                {s.rows.length ? (
+                  <dl>
+                    <For each={s.rows}>
+                      {(r) => (
+                        <div>
+                          <dt>{r.k}</dt>
+                          <dd class={{ box: !!r.box }}>{r.v}</dd>
+                        </div>
+                      )}
+                    </For>
+                  </dl>
+                ) : null}
+                {s.told ? <p class="told">{s.told}</p> : null}
               </li>
             )}
           </For>

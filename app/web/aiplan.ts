@@ -70,7 +70,8 @@ const propsLine = (props: Props, required: string[]) =>
     .map(([k, p]) => `${k}${required.includes(k) ? '*' : ''}: ${typeOf(p)}, ${p.description}`)
     .join('; ');
 
-export function systemPrompt(offers: Offer[], context: string, send = false): string {
+/** sig: the user has a signature, which dude adds to each mail it writes; its words never go to the model */
+export function systemPrompt(offers: Offer[], context: string, send = false, sig = false): string {
   return [
     "You are dude's planner. You only plan: dude shows your plan and the user accepts or rejects it.",
     'Reply in the JSON format given. To see more first, put ids in read and leave steps empty. With a plan, read is empty.',
@@ -81,6 +82,11 @@ export function systemPrompt(offers: Offer[], context: string, send = false): st
     send
       ? 'The user said send: a step may mail people (send, rsvp, an event with guests).'
       : 'The user did not say send: no step may mail anyone. Creating or changing an event with guests only opens its form, filled, for the user to save; deleting one is refused.',
+    ...(sig
+      ? [
+          "dude adds the user's signature below the text of a reply, forward or new mail. That text ends with its last sentence: no sign-off (like Best, Regards, Terveisin), no name, no signature.",
+        ]
+      : []),
     '--- commands ---',
     ...offers.map((o) => `${o.id} (${o.t}): ${propsLine(o.inputs.properties, o.inputs.required) || 'no inputs'}`),
     '--- screen ---',
@@ -297,8 +303,8 @@ const valueText = (v: unknown): string =>
           .join('; ')
       : String(v);
 
-/** a series' rule in words: every 2 week tue, until 2027-02-02, 5 times, then any other key as it is */
-function repeatText(r: Values): string {
+/** a series' rule in words: every 2 week tue, until <day>, 5 times, then any other key as it is */
+function repeatText(r: Values, when: When): string {
   const { every, interval, days, until, count, ...rest } = r as {
     every: string;
     interval?: number;
@@ -308,7 +314,7 @@ function repeatText(r: Values): string {
   };
   return [
     `every ${interval && interval !== 1 ? `${interval} ` : ''}${every}${days?.length ? ` ${days.join(', ')}` : ''}`,
-    until && `until ${until}`,
+    until && `until ${when(until)}`,
     count !== undefined && `${count} times`,
     ...Object.entries(rest).map(([k, x]) => `${k}: ${valueText(x)}`),
   ]
@@ -316,35 +322,75 @@ function repeatText(r: Values): string {
     .join(', ');
 }
 
-/** a step in plain words: the command's title as the palette shows it, then its inputs, every one in full; a ref shows its given
- * label. before: the text in the box the step's text lands on, when known. A change-text step replaces it, so it
- * shows what changed; a reply's text goes above it, so it shows that too. told: who it mails (mailLine) */
-export function stepText(step: Step, offer: Offer, given: GivenIds, before?: string, told?: string | null): string {
-  const parts = [offer.t];
+/** an ISO time in the user's words; with end, the two as one span. dude's own format in the app (aiview.tsx) */
+export type When = (start: string, end?: string, allDay?: boolean) => string;
+const isoWhen: When = (s, e) => (e === undefined ? s : `${s} – ${e}`);
+
+/** one input as the plan shows it: its name, its value in words; box: a mail's text, its line breaks kept */
+export interface Row {
+  k: string;
+  v: string;
+  box?: boolean;
+}
+/** a step as the plan shows it: the command's title as the palette shows it, the model's why, then every input in
+ * full; told: who it mails (mailLine) */
+export interface StepView {
+  title: string;
+  note: string;
+  rows: Row[];
+  told: string;
+}
+
+/** an input's name in words: showAs is show as */
+const spaced = (k: string) => k.replace(/[A-Z]/g, (c) => ` ${c.toLowerCase()}`);
+
+/** a step in rows: every input in full; a ref shows its given label, times read as when writes them, start and end as
+ * one span. before: the text in the box the step's text lands on, when known. A change-text step replaces it, so it
+ * shows what changed; a reply's text goes above it, so it shows that too */
+export function stepView(
+  step: Step,
+  offer: Offer,
+  given: GivenIds,
+  o: { before?: string; told?: string | null; when?: When } = {},
+): StepView {
+  const { before, when = isoWhen } = o,
+    raw = step.raw,
+    rows: Row[] = [];
   for (const [k, p] of Object.entries(offer.inputs.properties)) {
-    const v = step.raw[k];
-    if (v === undefined) {
-      continue;
+    const v = raw[k];
+    if (v === undefined || (raw.start !== undefined && (k === 'end' || k === 'allDay'))) {
+      continue; // end and allDay are in start's span
     }
     if (k === 'text' && step.command === 'change-text') {
       // the changes only when they are all listed and taken against the text the step replaces; else all of it
-      parts.push((before !== undefined && wordDiff(before, String(v))) || `"${v}"`);
+      const d = before !== undefined && wordDiff(before, String(v));
+      rows.push(d ? { k: 'changes', v: d } : { k: 'text', v: String(v), box: true });
     } else if (p.type === 'string' && p.ref) {
-      parts.push(given.get(String(v))?.label ?? String(v));
+      rows.push({ k: k === 'target' ? p.ref : spaced(k), v: given.get(String(v))?.label ?? String(v) });
     } else if (k === 'text') {
-      parts.push(`"${v}"`, ...(before?.trim() ? [`above draft: "${before.trim()}"`] : []));
+      rows.push({ k: 'text', v: String(v), box: true });
+      if (before?.trim()) {
+        rows.push({ k: 'above draft', v: before.trim(), box: true });
+      }
+    } else if (k === 'start') {
+      rows.push({
+        k: 'when',
+        v: when(String(v), raw.end === undefined ? undefined : String(raw.end), raw.allDay as boolean | undefined),
+      });
+    } else if (p.type === 'string' && p.format) {
+      rows.push({ k: spaced(k), v: when(String(v)) });
+    } else if (k === 'day' && typeof v === 'string' && /^\d{4}-/.test(v)) {
+      rows.push({ k, v: when(v) });
     } else if (p.type === 'boolean') {
-      parts.push(v ? k : `not ${k}`);
+      rows.push({ k: spaced(k), v: v ? 'yes' : 'no' });
     } else if (k === 'repeat') {
-      parts.push(repeatText(v as Values));
+      rows.push({ k, v: repeatText(v as Values, when) });
     } else {
-      parts.push(`${k}: ${valueText(v)}`);
+      const t = valueText(v);
+      rows.push({ k: spaced(k), v: t, ...(t.includes('\n') ? { box: true } : {}) });
     }
   }
-  if (told) {
-    parts.push(told);
-  }
-  return parts.join(' · ') + (step.note ? ` — ${step.note}` : '');
+  return { title: offer.t, note: step.note, rows, told: o.told ?? '' };
 }
 
 /** what changed between two texts, word by word, as `teh → the`; null past 5 changes or too long to list: a step
