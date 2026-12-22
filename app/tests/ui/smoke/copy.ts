@@ -107,7 +107,7 @@ export const copy: Step[] = [
   ],
   [
     'as is x go',
-    `return __until(() => __S.composer?.files?.length === 2 && !__S.composer.files[0].loading).then(() => { __click('[data-rmfile="1"]'); return __until(() => __bigGone, 2000); }).then(() => { const t = [...document.querySelectorAll('#toast > div')].map((d) => d.textContent); if (t.some((x) => x.startsWith('file not come'))) throw new Error('toasts: ' + t); __type('[data-c="text"]', 'Mail R2. Edited.'); return __until(() => [...__drafts.values()].find((m) => m.text.startsWith('Mail R2. Edited.')), 5000); }).then(() => { const d = [...__drafts.values()]; if (d.length !== 1 || d[0].files.map((f) => f.name).join() !== 'plan.pdf') throw new Error('Drafts: ' + ${IN_DRAFTS}); ${AWAY_0}; return __until(() => !__drafts.size); })`,
+    `return __until(() => __S.composer?.files?.length === 2 && !__S.composer.files[0].loading).then(() => { __click('[data-rmfile="1"]'); return __until(() => __bigGone, 2000); }).then(() => { const t = [...document.querySelectorAll('#toast > div')].map((d) => d.textContent); if (t.some((x) => x.startsWith('cannot read file'))) throw new Error('toasts: ' + t); __type('[data-c="text"]', 'Mail R2. Edited.'); return __until(() => [...__drafts.values()].find((m) => m.text.startsWith('Mail R2. Edited.')), 5000); }).then(() => { const d = [...__drafts.values()]; if (d.length !== 1 || d[0].files.map((f) => f.name).join() !== 'plan.pdf') throw new Error('Drafts: ' + ${IN_DRAFTS}); ${AWAY_0}; return __until(() => !__drafts.size); })`,
     '.row',
     0,
   ],

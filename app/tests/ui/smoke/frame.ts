@@ -186,7 +186,7 @@ export const frame: Step[] = [
     '.row',
     300,
   ],
-  // an odd From shows each address in it as a pill, and says odd from. unless all it shows is the header's own address
+  // an odd From shows each address in it as a pill, and says odd sender: unless all it shows is the header's own address
   [
     'odd from',
     `window.__thr = __demo.thread; __demo.thread = async (t) => { const l = await __thr(t), m = l.find((x) => x.html?.includes('weeklybyte')); return m ? [{ ...m, from: { name: 'Bob', address: 'bob@weeklybyte.example' }, oddFrom: true, froms: ['bob@weeklybyte.example', 'evil@attacker.example'] }, { ...m, id: m.id + '.p', messageId: '<p@x>', date: m.date + 1, from: { name: 'Bob', address: 'bob@x.com' }, oddFrom: true, froms: ['bob@xn--x-.com'] }, { ...m, id: m.id + '.e', messageId: '<e@x>', date: m.date + 2, from: { name: 'Bob <bob@x.com>', address: '' }, oddFrom: true, froms: ['bob@x.com'] }, { ...m, id: m.id + '.s', messageId: '<s@x>', date: m.date + 3, from: { name: 'Bob', address: 'bob@x.com' }, oddFrom: true, froms: ['bob@x.com'] }, { ...m, id: m.id + '.n', messageId: '<n@x>', date: m.date + 4, from: { name: '', address: 'bob0@x.com' }, oddFrom: true, froms: [...Array(12)].map((_, i) => 'bob' + i + '@x.com') }] : l; }; [...document.querySelectorAll('.row')].find((r) => r.textContent.includes('keyboard tricks')).click()`,
@@ -196,7 +196,7 @@ export const frame: Step[] = [
   ['odd from all', `__key('O')`, '.msg.open[data-m="0"] .froms', 300],
   [
     'odd from pills',
-    `const n = document.querySelector('[data-m="4"] .froms'), more = [n?.querySelectorAll('.pill').length, n?.textContent.endsWith('+2 more.')]; const t = [0, 1, 2, 3].map((i) => { const f = document.querySelector('[data-m="' + i + '"] .froms'); return f ? [f.textContent, [...f.querySelectorAll('.pill')].map((x) => x.textContent).join()] : null; }); __demo.thread = __thr; __key('Escape'); if (t[0]?.[1] !== 'bob@weeklybyte.example,evil@attacker.example' || !t[0][0].startsWith('odd sender:') || t[1]?.[1] !== 'bob@xn--x-.com' || !t[1][0].startsWith('odd sender:') || t[2]?.[1] !== 'bob@x.com' || !t[2][0].startsWith('odd sender:') || t[3]?.[1] !== 'bob@x.com' || t[3][0].includes('odd from') || more.join() !== '10,true') throw new Error(JSON.stringify([t, more]))`,
+    `const n = document.querySelector('[data-m="4"] .froms'), more = [n?.querySelectorAll('.pill').length, n?.textContent.endsWith('+2 more.')]; const t = [0, 1, 2, 3].map((i) => { const f = document.querySelector('[data-m="' + i + '"] .froms'); return f ? [f.textContent, [...f.querySelectorAll('.pill')].map((x) => x.textContent).join()] : null; }); __demo.thread = __thr; __key('Escape'); if (t[0]?.[1] !== 'bob@weeklybyte.example,evil@attacker.example' || !t[0][0].startsWith('odd sender:') || t[1]?.[1] !== 'bob@xn--x-.com' || !t[1][0].startsWith('odd sender:') || t[2]?.[1] !== 'bob@x.com' || !t[2][0].startsWith('odd sender:') || t[3]?.[1] !== 'bob@x.com' || t[3][0].includes('odd sender') || more.join() !== '10,true') throw new Error(JSON.stringify([t, more]))`,
     '.row',
     300,
   ],
