@@ -279,7 +279,7 @@ function OpenMsg(props: { i: number; focus: boolean }) {
       </div>
       {m().froms?.length ? (
         <div class="froms">
-          {saysOdd(m()) ? 'odd from.' : null}
+          {saysOdd(m()) ? 'odd sender:' : null}
           <For each={m().froms?.slice(0, 10)}>{(a) => <span class="pill">{a}</span>}</For>
           {(m().froms?.length ?? 0) > 10 ? `+${(m().froms?.length ?? 0) - 10} more.` : null}
         </div>
@@ -479,7 +479,7 @@ function Invite(props: { i: number }) {
       {v().pending ? (
         <div class="invite">
           {meetingOf(v().ews) === 'fail'
-            ? row('rsvp', 'invite no load. open in outlook.')
+            ? row('rsvp', 'cannot load invite. open it in outlook.')
             : S.cal.status && !S.cal.status.connected
               ? row(
                   'rsvp',

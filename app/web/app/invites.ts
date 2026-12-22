@@ -130,10 +130,10 @@ export async function answerInvite(i: number, ans: Answer) {
         v = m.invite;
       }
     } catch (e) {
-      told(`invite no read: ${errText(e)}`, 8000);
+      told(`cannot read invite: ${errText(e)}`, 8000);
     }
     if (!v || v.pending) {
-      told('invite no read. connect calendar first.', 8000);
+      told('cannot read invite. connect calendar first.', 8000);
     }
   }
   const key = (v.uid || v.ews) as string;

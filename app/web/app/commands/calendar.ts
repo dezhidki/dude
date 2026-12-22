@@ -79,7 +79,7 @@ async function loadEvent(v: { target: string }, series = false) {
   }
   const d = await (series ? B.calSeries : B.calDetail)(x.id).catch(() => null);
   if (!d) {
-    throw new Error('event no load. try again.');
+    throw new Error('cannot load event. try again.');
   }
   told.set(toldKey(x.id, series), {
     guests: d.attendees.filter((a) => !a.room && a.email.toLowerCase() !== meAddr()).map((a) => a.email),
@@ -408,7 +408,7 @@ export const CALENDAR = table([
       }
       const f = S.eventForm;
       if (f?.kind !== 'series' || f.id !== x.id) {
-        throw new Error('series no load.');
+        throw new Error('cannot load series.');
       }
       change(() => {
         const span = v.repeat && spanOf(v, { start: f.start as number, end: f.end as number, allDay: !!f.allDay }),
@@ -428,7 +428,7 @@ export const CALENDAR = table([
       const d = await B.calSeries(x.id).catch(() => null),
         s = d?.series;
       if (!s) {
-        throw new Error('series no load.');
+        throw new Error('cannot load series.');
       }
       // the series as the server has it (its stand-in for no title is none); given only a start, it keeps its length
       const upd = eventChanges(v, { ...s, title: s.title === '(no title)' ? '' : s.title }),
@@ -489,7 +489,7 @@ export const CALENDAR = table([
       // the calendar writes the guests back as given: those already asked keep their answers, as the form's do
       const d = v.guests && x.server ? await B.calDetail(x.id).catch(() => null) : undefined;
       if (d === null) {
-        throw new Error('event no load.');
+        throw new Error('cannot load event.');
       }
       return change(() => changeEvent(x, { ...upd, attendees: d?.attendees }));
     },
@@ -523,7 +523,7 @@ export const CALENDAR = table([
         to: (v) => [inviteOrganizer(v.target)],
         load: async (v) => {
           if (!inviteOrganizer(v.target)) {
-            throw new Error('organizer no load. try again.');
+            throw new Error('cannot load organizer. try again.');
           }
         },
       },
@@ -566,7 +566,7 @@ export const CALENDAR = table([
         load: async (v) => {
           await loadEvent(v);
           if (!organizerOf(v.target)) {
-            throw new Error('organizer no load. try again.');
+            throw new Error('cannot load organizer. try again.');
           }
         },
       },

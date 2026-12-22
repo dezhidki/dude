@@ -110,7 +110,7 @@ export const resume: Step[] = [
   ],
   [
     'away fail kept',
-    `return __until(() => [...document.querySelectorAll('#toast > div')].some((d) => d.textContent === 'file not come: plan.pdf. copy in Drafts has it.')).then(() => { __key('D', { ctrlKey: true, shiftKey: true }); return new Promise((r) => setTimeout(r, 1500)); }).then(() => { __B.attachmentData = __ad; if ([...__drafts.keys()].join() !== '990') throw new Error('Drafts: ' + ${IN_DRAFTS}); __drafts.clear(); })`,
+    `return __until(() => [...document.querySelectorAll('#toast > div')].some((d) => d.textContent === 'cannot read file: plan.pdf. copy in Drafts has it.')).then(() => { __key('D', { ctrlKey: true, shiftKey: true }); return new Promise((r) => setTimeout(r, 1500)); }).then(() => { __B.attachmentData = __ad; if ([...__drafts.keys()].join() !== '990') throw new Error('Drafts: ' + ${IN_DRAFTS}); __drafts.clear(); })`,
     '.row',
     0,
   ],

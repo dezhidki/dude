@@ -228,7 +228,7 @@ export const aiPlans: Step[] = [
   // a step whose command toasts its own failure (told) is said once, in the step's toast (V2)
   [
     'ai step told once',
-    `const act = __B.act; __B.act = async () => { throw new Error('server down.'); }; __aiReplies.push(__aiPlan([['star', { target: 'c1', starred: true }]])); return __aiStart('star').then(() => __until(() => document.querySelectorAll('.ai li').length === 1)).then(() => { __key('Enter'); return __until(() => __toast() === 'step 1 stopped: no work: server down.', 2000); }).then(() => { __B.act = act; const t = [...document.querySelectorAll('#toast > div')].map((d) => d.textContent); if (t.includes('no work: server down.')) throw new Error('twice: ' + t.join(' | ')); return __until(() => !__S.loading, 2000); })`,
+    `const act = __B.act; __B.act = async () => { throw new Error('server down.'); }; __aiReplies.push(__aiPlan([['star', { target: 'c1', starred: true }]])); return __aiStart('star').then(() => __until(() => document.querySelectorAll('.ai li').length === 1)).then(() => { __key('Enter'); return __until(() => __toast() === 'step 1 stopped: did not work: server down.', 2000); }).then(() => { __B.act = act; const t = [...document.querySelectorAll('#toast > div')].map((d) => d.textContent); if (t.includes('did not work: server down.')) throw new Error('twice: ' + t.join(' | ')); return __until(() => !__S.loading, 2000); })`,
     undefined,
     0,
   ],

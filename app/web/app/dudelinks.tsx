@@ -46,7 +46,7 @@ export async function openDude(r: DudeRef, label = '') {
     }
     return change(() => {
       if (!got || got === 'unsure') {
-        return toast(got ? 'mail not here. some folders no answer.' : 'mail not here.');
+        return toast(got ? 'mail not here. some folders did not answer.' : 'mail not here.');
       }
       goMail();
       void openThread(got);

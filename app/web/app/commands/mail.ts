@@ -104,7 +104,7 @@ function block(on: boolean) {
   LS.set('blocked', on ? [...b, a] : b);
   if (on) {
     void act('trash', targets(), true);
-    toast(`${a} blocked. mail go trash.`);
+    toast(`${a} blocked. their mail goes to trash.`);
   } else {
     toast(`${a} unblocked.`);
   }
@@ -130,7 +130,7 @@ function needUnsub(v: { target: string }) {
     throw new Error('no unsubscribe in that mail.');
   }
   if (!u.url && !MAILTO.test(u.mail || '')) {
-    throw new Error('unsubscribe link no read.');
+    throw new Error('cannot read unsubscribe link.');
   }
 }
 

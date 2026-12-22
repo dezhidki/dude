@@ -89,7 +89,7 @@ export const commands: Step[] = [
   // item 1: a mail action the server refuses fails the step in its toast's words, and the list comes back
   [
     'cmd act fails',
-    `const D = __demo, a = D.act, x = __S.threads.find((t) => t.id !== __t.id && !/Invitation|Poster/.test(t.subject)); D.act = async () => { throw new Error('boom'); }; return __fails('mark-done', { target: x.id }, 'no work: boom').then(() => __fails('move', { target: x.id, folder: 'projects' }, 'no work: boom')).finally(() => { D.act = a; }).then(() => __until(() => !__S.loading && __S.threads.some((t) => t.id === x.id), 3000))`,
+    `const D = __demo, a = D.act, x = __S.threads.find((t) => t.id !== __t.id && !/Invitation|Poster/.test(t.subject)); D.act = async () => { throw new Error('boom'); }; return __fails('mark-done', { target: x.id }, 'did not work: boom').then(() => __fails('move', { target: x.id, folder: 'projects' }, 'did not work: boom')).finally(() => { D.act = a; }).then(() => __until(() => !__S.loading && __S.threads.some((t) => t.id === x.id), 3000))`,
     undefined,
     300,
   ],
@@ -152,7 +152,7 @@ export const commands: Step[] = [
   ],
   [
     'cmd move',
-    `if (__toast() !== 'remind gone.') throw new Error('toast: ' + __toast()); if (![...document.querySelectorAll('.row')].some((r) => r.textContent.includes(__t.subject))) throw new Error('not back'); return __fails('move', { target: __t.id, folder: 'Nope' }, 'no folder “Nope”.').then(() => __fails('label', { target: __t.id, label: 'Nope' }, 'label only on gmail.')).then(() => __run('move', { target: __t.id, folder: 'projects' }))`,
+    `if (__toast() !== 'reminder removed.') throw new Error('toast: ' + __toast()); if (![...document.querySelectorAll('.row')].some((r) => r.textContent.includes(__t.subject))) throw new Error('not back'); return __fails('move', { target: __t.id, folder: 'Nope' }, 'no folder “Nope”.').then(() => __fails('label', { target: __t.id, label: 'Nope' }, 'label only on gmail.')).then(() => __run('move', { target: __t.id, folder: 'projects' }))`,
     undefined,
     300,
   ],
@@ -290,7 +290,7 @@ export const commands: Step[] = [
   ],
   [
     'cmd forward fields',
-    `if (__val('[data-c="to"]') !== 'a@b.c' || !__val('[data-c="text"]').startsWith('See this.') || !document.querySelector('.cfile')) throw new Error('forward: ' + __val('[data-c="to"]')); return __fails('send-later', { at: __day(1) + 'T08:00' }, 'files + later no work. send now.').then(() => __run('discard-draft'))`,
+    `if (__val('[data-c="to"]') !== 'a@b.c' || !__val('[data-c="text"]').startsWith('See this.') || !document.querySelector('.cfile')) throw new Error('forward: ' + __val('[data-c="to"]')); return __fails('send-later', { at: __day(1) + 'T08:00' }, 'send later takes no files. send now.').then(() => __run('discard-draft'))`,
     '.msg',
     300,
   ],
@@ -559,7 +559,7 @@ export const commands: Step[] = [
   // the calendar: each call after one waits for the series to be shown again
   [
     'cmd series year made',
-    `if (__toast() !== 'series in calendar. 2 times.') throw new Error('toast: ' + __toast()); const D = __demo, us = D.calUpdateSeries; D.calUpdateSeries = async () => { throw new Error('series skip or move on change: not yet.'); }; return __until(() => __evId('Cmd year'), 3000).then((id) => __fails('edit-series', { target: id, title: 'Cmd year.' }, 'change fail: series skip or move on change: not yet.')).then(() => __until(() => __evId('Cmd year'), 3000)).then((id) => { D.calUpdateSeries = async () => { throw new Error('series changed. skip or move fail: series has no 2027-05-04.'); }; return __fails('edit-series', { target: id, title: 'Cmd year.' }, 'series changed. skip or move fail: series has no 2027-05-04.'); }).finally(() => { D.calUpdateSeries = us; }).then(() => __until(() => __evId('Cmd year'), 3000)).then((id) => __run('delete-series', { target: id })).then(() => __run('create-event', { title: 'Cmd long', start: __day(1), end: __day(3), allDay: true, repeat: { every: 'week', count: 2 } }))`,
+    `if (__toast() !== 'series in calendar. 2 times.') throw new Error('toast: ' + __toast()); const D = __demo, us = D.calUpdateSeries; D.calUpdateSeries = async () => { throw new Error('cannot skip or move a date of a series yet.'); }; return __until(() => __evId('Cmd year'), 3000).then((id) => __fails('edit-series', { target: id, title: 'Cmd year.' }, 'change fail: cannot skip or move a date of a series yet.')).then(() => __until(() => __evId('Cmd year'), 3000)).then((id) => { D.calUpdateSeries = async () => { throw new Error('series changed. skip or move fail: series has no 2027-05-04.'); }; return __fails('edit-series', { target: id, title: 'Cmd year.' }, 'series changed. skip or move fail: series has no 2027-05-04.'); }).finally(() => { D.calUpdateSeries = us; }).then(() => __until(() => __evId('Cmd year'), 3000)).then((id) => __run('delete-series', { target: id })).then(() => __run('create-event', { title: 'Cmd long', start: __day(1), end: __day(3), allDay: true, repeat: { every: 'week', count: 2 } }))`,
     undefined,
     400,
   ],
@@ -625,7 +625,7 @@ export const commands: Step[] = [
   ],
   [
     'draft lost resume',
-    `__key('r'); return __until(() => __toast() === 'file not come: contract.pdf. copy in Drafts has it.')`,
+    `__key('r'); return __until(() => __toast() === 'cannot read file: contract.pdf. copy in Drafts has it.')`,
   ],
   [
     'draft lost leave',
@@ -654,7 +654,7 @@ export const commands: Step[] = [
   ],
   [
     'draft twin resume',
-    `__key('r'); return __until(() => __toast() === 'file not come: scan.pdf. copy in Drafts has it.')`,
+    `__key('r'); return __until(() => __toast() === 'cannot read file: scan.pdf. copy in Drafts has it.')`,
   ],
   [
     'draft twin leave',

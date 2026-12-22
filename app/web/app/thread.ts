@@ -71,7 +71,7 @@ export async function openThread(t0: Conv | undefined, plain = false) {
         break; // the copy from before shows
       }
       if (wait === 5e3) {
-        toast(`no open: ${fullStop(errText(e))} trying again.`);
+        toast(`cannot open: ${fullStop(errText(e))} trying again.`);
       }
     }
     await new Promise((r) => setTimeout(r, wait));
@@ -264,7 +264,7 @@ async function openServerDraft(t: Conv) {
       focusComposer('text');
     });
   } catch (e) {
-    toast(`draft no open: ${errText(e)}`);
+    toast(`cannot open draft: ${errText(e)}`);
   }
 }
 

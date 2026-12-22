@@ -267,7 +267,7 @@ export function runCommand(id: string, v: Values = {}, send = true, shown?: stri
   }
   const m = shown && send ? mailsOf(id, v) : null;
   if (m?.to === null) {
-    throw new Error('guests no load. try again.');
+    throw new Error('cannot load guests. try again.');
   }
   const seen = new Set(shown?.map((a) => a.toLowerCase())),
     unseen = m?.to?.filter((a) => !seen.has(a.toLowerCase())) ?? [];

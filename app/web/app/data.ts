@@ -30,7 +30,7 @@ export function setSnoozes(keys: string[], until: number | null) {
 /** the reminders with these keys dropped, so they show in the inbox again */
 export function unRemind(keys: string[]) {
   setSnoozes(keys, null);
-  toast('remind gone.');
+  toast('reminder removed.');
   return load(S.view, true);
 }
 
@@ -91,7 +91,7 @@ export function addSplit(name: string, q: string) {
   S.split = id;
   S.sel = 0;
   S.screen = 'list';
-  toast(`split “${name}” made. Tab move.`);
+  toast(`split “${name}” made. Tab moves between splits.`);
 }
 
 export function removeSplit(id: string) {
@@ -247,7 +247,7 @@ export async function load(view = S.view, keepSel = false) {
   }
   change(() => {
     if (failed) {
-      toast(`mail no load: ${errText(failed)}`);
+      toast(`cannot load mail: ${errText(failed)}`);
       if (!cached) {
         S.threads = [];
       }

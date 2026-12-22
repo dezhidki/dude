@@ -196,7 +196,7 @@ export const frame: Step[] = [
   ['odd from all', `__key('O')`, '.msg.open[data-m="0"] .froms', 300],
   [
     'odd from pills',
-    `const n = document.querySelector('[data-m="4"] .froms'), more = [n?.querySelectorAll('.pill').length, n?.textContent.endsWith('+2 more.')]; const t = [0, 1, 2, 3].map((i) => { const f = document.querySelector('[data-m="' + i + '"] .froms'); return f ? [f.textContent, [...f.querySelectorAll('.pill')].map((x) => x.textContent).join()] : null; }); __demo.thread = __thr; __key('Escape'); if (t[0]?.[1] !== 'bob@weeklybyte.example,evil@attacker.example' || !t[0][0].startsWith('odd from.') || t[1]?.[1] !== 'bob@xn--x-.com' || !t[1][0].startsWith('odd from.') || t[2]?.[1] !== 'bob@x.com' || !t[2][0].startsWith('odd from.') || t[3]?.[1] !== 'bob@x.com' || t[3][0].includes('odd from') || more.join() !== '10,true') throw new Error(JSON.stringify([t, more]))`,
+    `const n = document.querySelector('[data-m="4"] .froms'), more = [n?.querySelectorAll('.pill').length, n?.textContent.endsWith('+2 more.')]; const t = [0, 1, 2, 3].map((i) => { const f = document.querySelector('[data-m="' + i + '"] .froms'); return f ? [f.textContent, [...f.querySelectorAll('.pill')].map((x) => x.textContent).join()] : null; }); __demo.thread = __thr; __key('Escape'); if (t[0]?.[1] !== 'bob@weeklybyte.example,evil@attacker.example' || !t[0][0].startsWith('odd sender:') || t[1]?.[1] !== 'bob@xn--x-.com' || !t[1][0].startsWith('odd sender:') || t[2]?.[1] !== 'bob@x.com' || !t[2][0].startsWith('odd sender:') || t[3]?.[1] !== 'bob@x.com' || t[3][0].includes('odd from') || more.join() !== '10,true') throw new Error(JSON.stringify([t, more]))`,
     '.row',
     300,
   ],

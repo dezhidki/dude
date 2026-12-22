@@ -145,7 +145,7 @@ export async function act(action: Action, list = targets(), quiet = false, folde
     answered(null);
     M.undo = M.undo.filter((x) => x !== u);
     void load(S.view, true);
-    told(`no work: ${errText(e)}`); // a plan step stops on it
+    told(`did not work: ${errText(e)}`); // a plan step stops on it
   }
 }
 
@@ -155,7 +155,7 @@ export async function undo() {
     i = M.undo.findLastIndex((x) => 'note' in x === notes),
     u = i < 0 ? undefined : M.undo.splice(i, 1)[0];
   if (!u) {
-    return toast('nothing undo.');
+    return toast('nothing to undo.');
   }
   try {
     if ('snooze' in u) {
@@ -175,7 +175,7 @@ export async function undo() {
   }
   if ('send' in u) {
     clearTimeout(u.send);
-    toast(u.stop('send stop.'));
+    toast(u.stop('send stopped.'));
     return;
   }
   if ('away' in u) {

@@ -368,14 +368,14 @@ export const board: Step[] = [
   // Z keeps the last 50 steps, not every copy of the todos since the app started
   [
     'undo cap',
-    `for (let i = 0; i < 59; i++) __key('e'); for (let i = 0; i < 51; i++) __key('z'); if (!document.querySelector('#toast > div:last-child')?.textContent.includes('nothing undo')) throw new Error('Z went back past 50 steps')`,
+    `for (let i = 0; i < 59; i++) __key('e'); for (let i = 0; i < 51; i++) __key('z'); if (!document.querySelector('#toast > div:last-child')?.textContent.includes('nothing to undo')) throw new Error('Z went back past 50 steps')`,
     undefined,
     300,
   ],
   // the same toast again replaces the one showing: no stack of copies (IM6)
   [
     'toast once',
-    `__key('z'); __key('z'); const n = [...document.querySelectorAll('#toast > div')].filter((d) => d.textContent === 'nothing undo.').length; if (n !== 1) throw new Error(n + ' toasts say nothing undo.')`,
+    `__key('z'); __key('z'); const n = [...document.querySelectorAll('#toast > div')].filter((d) => d.textContent === 'nothing to undo.').length; if (n !== 1) throw new Error(n + ' toasts say nothing undo.')`,
   ],
   // the palette doesn't offer a todo off the week shown
   ['off week', `__key('=')`, undefined, 300],

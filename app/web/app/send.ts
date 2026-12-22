@@ -88,7 +88,7 @@ export function sendRefusal(c: Composer, later = false): string {
   if (filesLoading(c)) {
     return 'files still coming. wait.';
   }
-  return later && c.files?.length ? 'files + later no work. send now.' : '';
+  return later && c.files?.length ? 'send later takes no files. send now.' : '';
 }
 
 function notReady(c: Composer, later?: boolean) {

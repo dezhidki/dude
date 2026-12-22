@@ -237,7 +237,7 @@ function CalNote(props: { days: number[]; wide?: boolean }) {
         </div>
       ) : props.days.some((t) => S.cal.days.get(dayKey(t))?.failed) ? (
         <div class={cls()}>
-          calendar no load.{' '}
+          cannot load calendar.{' '}
           <button data-a="cal-retry" onClick={press('refresh-calendar')} title={tip('refresh-calendar')}>
             retry
           </button>
@@ -759,7 +759,7 @@ function EvForm() {
           {f().room ? (
             <div class="evparsed evroom">
               {f().roomWas && sameRoom(f().room, f().roomWas)
-                ? ROOM_SAID[f().roomWas?.status ?? ''] || 'room no answer yet.'
+                ? ROOM_SAID[f().roomWas?.status ?? ''] || 'room has not answered yet.'
                 : 'room books on save.'}
             </div>
           ) : null}

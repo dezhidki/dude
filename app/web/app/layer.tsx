@@ -54,7 +54,7 @@ async function viewFile(folder: string, uid: number, name: string, index: number
       S.overlay = { kind: 'file', url, name: r.name, pdf: type === 'application/pdf', folder, uid, index, messageId };
     });
   } catch (e) {
-    toast(`file no open: ${errText(e)}`);
+    toast(`cannot open file: ${errText(e)}`);
   }
 }
 
@@ -72,7 +72,7 @@ export async function openFile(
     return;
   }
   if (!folder || !uid) {
-    toast('this copy no open. once sent, open it from Sent.'); // dude's copy of your mail, maybe still sending: the server's may never come here (Gmail splits off a new subject)
+    toast('cannot open this copy. once sent, open it from Sent.'); // dude's copy of your mail, maybe still sending: the server's may never come here (Gmail splits off a new subject)
     return;
   }
   if (mode === 'open' && /\.(pdf|png|jpe?g|gif|webp|bmp)$/i.test(name)) {
@@ -85,7 +85,7 @@ export async function openFile(
       toast(`saved: ${r.name}`);
     }
   } catch (e) {
-    toast(/RUNS_CODE/.test(errText(e)) ? 'save only. file can run code.' : `file no open: ${errText(e)}`);
+    toast(/RUNS_CODE/.test(errText(e)) ? 'save only. file can run code.' : `cannot open file: ${errText(e)}`);
   }
 }
 
