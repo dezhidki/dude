@@ -465,3 +465,24 @@ export function sentLine(view: string, read: Set<string>, given: GivenIds): stri
   });
   return `sent: ${[view, ...counts].join(', ')}`;
 }
+
+// ---------- the lines typed to ai: commands ----------
+
+/** the lines kept, newest first: line on top, each once, at most 50 */
+export const keep = (lines: string[], line: string): string[] =>
+  [line, ...lines.filter((l) => l !== line)].slice(0, 50);
+
+/** where Up and Down are in the lines kept: at, its index, -1 for the draft (what was typed before Up) */
+export interface Recall {
+  at: number;
+  draft: string;
+}
+
+/** Up (older) or Down from r, text in the field: the next spot and its text, or null at an end. A text not the line
+ * at r was typed since: it is the draft now, kept to come back to */
+export function recall(lines: string[], r: Recall, text: string, older: boolean): (Recall & { text: string }) | null {
+  const from = r.at >= 0 && lines[r.at] === text ? r.at : -1,
+    draft = from < 0 ? text : r.draft,
+    at = from + (older ? 1 : -1);
+  return at < -1 || at >= lines.length ? null : { at, draft, text: at < 0 ? draft : (lines[at] as string) };
+}

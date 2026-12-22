@@ -261,7 +261,7 @@ export const Layer = () => {
       }
       if (kind === 'ai') {
         // its field, or with none (thinking, no plan) the dialog: keys go to it, not to the screen under it
-        (layer.querySelector<HTMLElement>('.ai input') ?? layer.querySelector<HTMLElement>('.ai'))?.focus();
+        (layer.querySelector<HTMLElement>('.ai textarea') ?? layer.querySelector<HTMLElement>('.ai'))?.focus();
       } else if (o && kind !== 'cmd') {
         focused?.blur();
         if (kind === 'keys') {

@@ -55,7 +55,7 @@ export const ORDER = `
   always-load-images-domain save-attachment change-text save-event edit-todo mark-event-done todo-from-event
   save-todo ai-test open-notes create-note open-note rename-note move-note trash-note search-notes create-folder
   pick-notes-folder sync-notes note-history show-all-people mail-from-sender mail-from-sender-domain ai-ask ai-fix-typos ai-event-from-mail
-  ai-todo-from-mail ai-summarize ai-draft-reply copy-link add-to-note`
+  ai-todo-from-mail ai-summarize ai-draft-reply ai-clear-history copy-link add-to-note`
   .trim()
   .split(/\s+/);
 // each command once: one left out would never show in the palette
@@ -138,6 +138,9 @@ export const KEYS = [
   { id: 'note-back', t: 'Back Through Links', k: ['Alt', '←'] },
   { id: 'note-forward', t: 'Forward Through Links', k: ['Alt', '→'] },
   { id: 'tick-box', t: 'Tick or Untick', k: [MOD, 'Enter'] },
+  { id: 'ai-older', t: 'Older Line Sent', k: ['↑'] },
+  { id: 'ai-newer', t: 'Newer Line Sent', k: ['↓'] },
+  { id: 'ai-new-line', t: 'New Line', k: ['Shift', 'Enter'] },
 ] as const satisfies readonly (Keyed & { id: string })[];
 type KeyId = (typeof KEYS)[number]['id'];
 /** what the keys sheet and a tooltip show of a row */
@@ -196,6 +199,7 @@ export const SHEET = (
       previous-link follow-link follow-link-alt note-back note-forward create-note open-note search-notes move-note
       rename-note trash-note tick-box`,
     ],
+    ['ai', 'ai-older ai-newer ai-new-line'],
   ] as const
 ).map(([g, ids]) => [g, ids.trim().split(/\s+/)] as const);
 // every key in the sheet: a command's key left out of it would be known only to the code

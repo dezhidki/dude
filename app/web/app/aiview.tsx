@@ -6,10 +6,13 @@
 import { For } from 'solid-js';
 import {
   exchange,
+  keep,
   mailLine,
   type Offer,
   type Plan,
+  type Recall,
   type Run,
+  recall,
   risky,
   saysSend,
   sentLine,
@@ -24,7 +27,21 @@ import { buildContext, type Ctx } from './aicontext.ts';
 import { forgetGuests } from './commands/calendar.ts';
 import { heldReply } from './commands/compose.ts';
 import { COMMANDS, loadMails, mailRefusal, mailsOf, offers, runCommand } from './commands.ts';
-import { type AiOverlay, change, chord, DESKTOP, fullDate, MOD, now, on, S, spanText, toast, untoast } from './core.ts';
+import {
+  type AiOverlay,
+  change,
+  chord,
+  DESKTOP,
+  fullDate,
+  LS,
+  MOD,
+  now,
+  on,
+  S,
+  spanText,
+  toast,
+  untoast,
+} from './core.ts';
 import { sigBlock } from './settings.tsx';
 
 // the run's state that holds functions (readers, turns) lives here, not in the store; S.overlay only what shows
@@ -40,7 +57,22 @@ let run: Run | null = null,
   /** the typed line is the mail's own words (Draft Reply): send counts only on its own (saysSend) */
   words = false,
   /** a new run, a revision or a close: an answer asked before it is dropped */
-  token = 0;
+  token = 0,
+  /** where Up and Down are in the lines sent before (HISTORY) */
+  back: Recall = { at: -1, draft: '' };
+
+/** the lines sent to ai: commands, asks and revisions, newest first: on this computer only (keep) */
+const HISTORY = 'ai:history',
+  lines = () => LS.get<string[]>(HISTORY, []);
+export function clearAiHistory() {
+  LS.del(HISTORY);
+  toast('ai history cleared.');
+}
+/** a line sent: kept, and Up starts from the newest again */
+function sent(line: string) {
+  LS.cache(HISTORY, keep(lines(), line));
+  back = { at: -1, draft: '' };
+}
 
 const ai = () => (S.overlay?.kind === 'ai' ? S.overlay : null);
 
@@ -54,6 +86,7 @@ export function startAi(c: { title: string; prompt: string; ask?: string; also?:
   prompt = c.prompt;
   also = c.also ?? [];
   words = !!c.words;
+  back = { at: -1, draft: '' };
   S.overlay = {
     kind: 'ai',
     title: c.title,
@@ -222,7 +255,8 @@ async function accept() {
   }
 }
 
-/** the overlay's keys: Enter asks, accepts, revises or closes; Esc closes; Tab stays in it */
+/** the overlay's keys: Enter asks, accepts, revises or closes; Shift+Enter a new line; ↑ ↓ on the field's first or
+ * last line the lines sent before; Esc closes; Tab stays in it */
 export function aiKey(e: KeyboardEvent, mod: boolean) {
   const o = ai();
   if (!o) {
@@ -251,6 +285,24 @@ export function aiKey(e: KeyboardEvent, mod: boolean) {
     });
     const go = box ?? el;
     go?.scrollBy({ top: (down ? 0.9 : -0.9) * go.clientHeight });
+  } else if ((e.key === 'ArrowUp' || e.key === 'ArrowDown') && !e.shiftKey && !e.altKey && !mod && !e.isComposing) {
+    const el = e.target as HTMLTextAreaElement,
+      up = e.key === 'ArrowUp';
+    if (
+      el.dataset?.a !== 'aiq' ||
+      (up ? el.value.slice(0, el.selectionStart) : el.value.slice(el.selectionEnd)).includes('\n')
+    ) {
+      return; // the caret not on the first (last) line: it moves
+    }
+    const r = recall(lines(), back, el.value, up);
+    if (r) {
+      e.preventDefault();
+      back = r;
+      el.value = o.typed = r.text; // the caret at its end
+      el.scrollTop = el.scrollHeight; // and in sight, past 8 lines
+    }
+  } else if (e.key === 'Enter' && e.shiftKey && !mod && (e.target as HTMLElement).dataset?.a === 'aiq') {
+    // the field's own new line
   } else if (e.key === 'Enter') {
     e.preventDefault();
     if (e.isComposing) {
@@ -259,12 +311,14 @@ export function aiKey(e: KeyboardEvent, mod: boolean) {
     const text = o.typed.trim();
     if (o.phase === 'ask') {
       if (text) {
+        sent(text);
         begin(text);
       }
     } else if (o.phase === 'none') {
       closeAi();
     } else if (o.phase === 'plan') {
       if (text) {
+        sent(text);
         run?.turns.push({ role: 'user', text: `Revise the plan: ${text}` }); // after the plan's own turn
         // send said here counts; a send not said as an order ("don't send") takes it back
         if (/\bsend/i.test(text)) {
@@ -284,12 +338,12 @@ export function aiKey(e: KeyboardEvent, mod: boolean) {
 
 const foot = (o: AiOverlay) =>
   o.phase === 'ask'
-    ? 'Enter asks · Esc closes'
+    ? `Enter asks · ${chord(['Shift', 'Enter'])} new line · ↑ history · Esc closes`
     : o.phase === 'thinking'
       ? ''
       : !o.steps.length
         ? 'Enter or Esc closes'
-        : `${o.risky ? chord([MOD, 'Enter']) : 'Enter'} accepts · type to revise · Esc rejects`;
+        : `${o.risky ? chord([MOD, 'Enter']) : 'Enter'} accepts · type to revise · ↑ history · Esc rejects`;
 
 export const AiPlan = (props: { o: AiOverlay }) => (
   <div class="scrim ai-scrim" onClick={on((e: MouseEvent) => e.target === e.currentTarget && closeAi())}>
@@ -340,7 +394,8 @@ export const AiPlan = (props: { o: AiOverlay }) => (
       ) : null}
       {props.o.phase === 'ask' || props.o.phase === 'plan' ? (
         <div class="cmd-in">
-          <input
+          <textarea
+            rows="1"
             data-a="aiq"
             placeholder={props.o.phase === 'ask' ? props.o.hint : 'revise'}
             aria-label={props.o.phase === 'ask' ? props.o.hint : 'revise'}

@@ -3,7 +3,7 @@
 // shows while ai is off. They have no inputs, so a plan never runs one.
 
 import { aiOn } from '../ai.tsx';
-import { startAi } from '../aiview.tsx';
+import { clearAiHistory, startAi } from '../aiview.tsx';
 import { S } from '../core.ts';
 import { table } from './command.ts';
 
@@ -79,5 +79,12 @@ export const AI = table([
         also: ['send'], // the reply step makes the draft send needs
         words: true,
       }),
+  },
+  {
+    id: 'ai-clear-history',
+    t: 'ai: Clear History',
+    a: ['forget', 'llm'],
+    when: () => aiOn(),
+    run: clearAiHistory,
   },
 ]);
