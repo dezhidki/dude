@@ -136,7 +136,9 @@ export class SearchDb {
   }
 
   private run(sql: string, ...a: SQLInputValue[]) {
-    return this.prep(sql).run(...a);
+    const s = this.prep(sql);
+    s.setReadBigInts(true); // FTS5's own row ids can pass 2^53, and Node 26 throws on one read as a number
+    return s.run(...a);
   }
 
   private all<T>(sql: string, ...a: SQLInputValue[]) {
