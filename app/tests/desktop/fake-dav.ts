@@ -2,7 +2,7 @@
 // If-Match ignored, a PUT over a file without the right headers saved as a stray copy, a cut PUT leaving half a file,
 // DELETE for good, a refused MOVE or MKCOL sent as 401. Checked against a real one (MKCOL over a file is its 500
 // traceback page). A wrong password is the anonymous user *, with the rights in anon (none: every request a 401).
-// Tests set the knobs (rights, anon, cutAfter, cutPut, before, extraHrefs) between calls.
+// Tests set the knobs (rights, anon, acct, cutAfter, cutPut, before, extraHrefs) between calls.
 import { randomBytes } from 'node:crypto';
 import http from 'node:http';
 import type { AddressInfo } from 'node:net';
@@ -14,6 +14,7 @@ export interface FakeDav {
   log: { method: string; path: string; headers: Record<string, string | string[] | undefined> }[];
   rights: string;
   anon: string; // the rights * has, which a wrong password gets
+  acct: string; // who the right password is: a share link's is s_ and 12 more
   pass: string;
   cutAfter: number | null;
   cutPut: number | null;
@@ -131,7 +132,7 @@ export async function fakeDav(
     }
     if (method === 'GET' && new URL(q.url ?? '', 'http://x').searchParams.has('ls')) {
       const perms = { r: 'read', w: 'write', m: 'move', d: 'delete' } as Record<string, string>;
-      const json = { dirs: [], files: [], acct: anon ? '*' : 'tester', perms: [...rights].map((x) => perms[x]) };
+      const json = { dirs: [], files: [], acct: anon ? '*' : f.acct, perms: [...rights].map((x) => perms[x]) };
       return end(200, JSON.stringify(json), { 'content-type': 'application/json' });
     }
     if (method === 'GET') {
@@ -245,6 +246,7 @@ export async function fakeDav(
     log: [],
     rights: o.rights ?? 'rwmd',
     anon: '',
+    acct: 'tester',
     pass: o.pass ?? 'pw',
     cutAfter: null,
     cutPut: null,

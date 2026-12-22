@@ -116,7 +116,12 @@ function verdict(e: Fail): { state: 'stopped' | 'waiting'; said: SyncSay | null 
     ];
     return need ? stop(need) : wait('NO_FOLDER');
   }
-  const stops: Record<string, SyncSay> = { AUTH: 'WRONG_PASSWORD', CERT: 'CERT', HTTPS_ONLY: 'HTTPS_ONLY' };
+  const stops: Record<string, SyncSay> = {
+    AUTH: 'WRONG_PASSWORD',
+    CERT: 'CERT',
+    HTTPS_ONLY: 'HTTPS_ONLY',
+    SHARE_LINK: 'SHARE_LINK',
+  };
   const waits: Record<string, SyncSay> = {
     OFFLINE: 'OFFLINE',
     SERVER: 'OFFLINE',
@@ -136,13 +141,17 @@ const anon = (c: DavCfg) =>
 const refusedNow = () => Object.assign(new Error('AUTH'), { method: 'GET' });
 
 const NEEDS: (SyncSay | null)[] = ['NEED_WRITE', 'NEED_MOVE', 'NEED_DELETE'];
+/** a copyparty share link's login: s_ and 12 of its password's hash. A share never moves or deletes (copyparty 1.20) */
+const SHARE = /^s_[\w-]{12}$/;
 /** a missing right confirmed as the login's own: copyparty serves a wrong password as anonymous (*), who on a volume
- * * may read lists fine and is then refused a right. One request, only where a NEED_* would be said */
+ * * may read lists fine and is then refused a right; a share link lacks it for good. One request, only where a NEED_*
+ * would be said */
 async function sure(c: DavCfg, e: Fail): Promise<Fail> {
   if (!NEEDS.includes(verdict(e).said)) {
     return e;
   }
-  return (await anon(c)) ? refusedNow() : e;
+  const a = await dav.who(c).catch((x: Error) => (x.message === 'AUTH' ? '*' : ''));
+  return a === '*' ? refusedNow() : SHARE.test(a) ? Object.assign(new Error('SHARE_LINK'), { method: 'GET' }) : e;
 }
 
 function stopTimers() {
@@ -344,7 +353,7 @@ export function configure(pw: string) {
   hooks.send({ status: status() });
 }
 
-const NO_PROBE_LEFT: SyncSay[] = ['WRONG_PASSWORD', 'NEED_DELETE', 'NEED_WRITE'];
+const NO_PROBE_LEFT: SyncSay[] = ['WRONG_PASSWORD', 'NEED_DELETE', 'NEED_WRITE', 'SHARE_LINK'];
 /** the server checked before the first pass: the folder there, then each right sync needs (w, d, m). null: all good */
 async function check(c: DavCfg): Promise<SyncSay | null> {
   try {

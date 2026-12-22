@@ -346,7 +346,7 @@ export const Settings = () => (
         <button class="link" data-a="settings-notes-pick" onClick={press('pick-notes-folder')}>
           pick folder
         </button>
-        <div class="notesync">{N.syncStatus ? <SyncSection /> : <p class="hint">no sync in demo.</p>}</div>
+        <div class="notesync">{N.syncStatus ? <SyncSection /> : <p class="hint">no webdav sync in demo.</p>}</div>
       </section>
       <section>
         <h2>account</h2>
@@ -389,7 +389,7 @@ export const Settings = () => (
   </div>
 );
 
-// notes sync with a WebDAV server (sync.ts): off or on, the server, the user and the password; Enter connects
+// webdav sync: notes with a WebDAV server (sync.ts): off or on, the server, the user and the password; Enter connects
 function SyncSection() {
   /** on picked with no server kept yet: the fields show before any connect */
   const [want, setWant] = createSignal(false);
@@ -413,7 +413,7 @@ function SyncSection() {
   const cur = () => (S.sync?.on || want() ? 'on' : 'off');
   return (
     <>
-      <h2 id="set-sync">sync</h2>
+      <h2 id="set-sync">webdav sync</h2>
       <Seg
         attr="sync"
         pick={(v) => {
@@ -451,7 +451,7 @@ function SyncSection() {
             class="field"
             data-a="sync-user"
             aria-label="User"
-            placeholder="user. any name works for copyparty."
+            placeholder="user."
             value={S.sync.user}
             ref={(el) => {
               user = el;

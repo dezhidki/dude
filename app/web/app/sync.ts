@@ -1,5 +1,5 @@
-// Notes sync as the window sees it: main's status (desktop/notesync.ts) in S.sync, its lines and toasts, Sync Notes,
-// and Note History. The demo has none: N.syncStatus and N.noteHistory are missing there.
+// WebDAV sync of notes as the window sees it: main's status (desktop/notesync.ts) in S.sync, its lines and toasts,
+// Sync Notes, and Note History. The demo has none: N.syncStatus and N.noteHistory are missing there.
 
 import type { Notes, NoteVersion, SyncEvent, SyncSay, SyncStatus } from '../api.ts';
 import { errText } from '../errors.ts';
@@ -9,15 +9,18 @@ import { change, fmtTime, fold, S, toast } from './core.ts';
 import { openCmd } from './layer.tsx';
 import { applyDiff, N, noteErr } from './notes.ts';
 
+/** each missing right says them all: one fix, not one right a connect */
+const NEED_RIGHTS = 'server needs rights: read, write, move, delete. give them to this login.';
 export const SYNC_SAYS: Record<Exclude<SyncSay, 'WOULD_TRASH'>, string> = {
   WRONG_PASSWORD: 'wrong password. sync stopped.',
   NEED_PASSWORD: 'need password.',
   NO_FOLDER: 'no such folder.',
   BAD_URL: 'server folder: no login, ? or # in it.',
   CERT: 'server cert not trusted.',
-  NEED_WRITE: 'need write right (w) on server.',
-  NEED_MOVE: 'need move right (m) on server.',
-  NEED_DELETE: 'need delete right (d) on server.',
+  NEED_WRITE: NEED_RIGHTS,
+  NEED_MOVE: NEED_RIGHTS,
+  NEED_DELETE: NEED_RIGHTS,
+  SHARE_LINK: 'share link cannot move or delete. use a login with read, write, move, delete.',
   HTTPS_ONLY: 'only https outside home network.',
   OFFLINE: 'offline. try again soon.',
   NO_NOTES: 'pick notes folder first.',
@@ -60,7 +63,7 @@ export function syncLine(s: SyncStatus): string {
 }
 
 /** a stop or pause toasted: its line, saying it is sync's when the line does not */
-const tell = (line: string) => toast(line.includes('sync') ? line : `notes sync: ${line}`, 8000);
+const tell = (line: string) => toast(line.includes('sync') ? line : `webdav sync: ${line}`, 8000);
 
 /** a status from main: kept, and a stop or pause that is new toasted once */
 function take(s: SyncStatus) {

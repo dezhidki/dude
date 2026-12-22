@@ -105,6 +105,16 @@ for (const [rights, said] of [
   }
 }
 
+// a copyparty share link (its login s_ and 12 more) never has move or delete: said so, not a right to give
+{
+  const w = await world({ rights: 'rw' });
+  w.fake.acct = 's_EOEHgNyaVPUq';
+  assert.strictEqual((await w.connect()).said, 'SHARE_LINK');
+  assert.deepStrictEqual(w.saved, []);
+  w.fake.acct = 's_short';
+  assert.strictEqual((await w.connect()).said, 'NEED_DELETE'); // a login that only looks a bit like one
+}
+
 // a wrong password on a volume * may read: it lists as anonymous and its PUT is refused, but that is no missing right
 {
   const w = await world({ rights: 'rwmd' });
