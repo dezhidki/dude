@@ -47,7 +47,7 @@ export const people: Step[] = [
   ],
   [
     'keys guide says',
-    `const t = document.querySelector('.lock').textContent; __key('Escape'); if (!t.includes('then log out and in (or run both lines now), then restart dude. first use each login: keyring ask password.')) throw new Error(t)`,
+    `const t = document.querySelector('.lock').textContent; __key('Escape'); if (!t.includes('then log out and in (or run both lines now), then restart dude. keyring asks its password at first use each login.')) throw new Error(t)`,
   ],
   // AS8: forgot drops the OpenRouter key with the sign-in, and says so
   [
@@ -100,7 +100,7 @@ export const people: Step[] = [
   // after each answer); a refresh asks again
   [
     'cal fail once',
-    `window.__cf0 = __B.calEvents; window.__cfn = 0; __B.calEvents = async () => { __cfn++; await new Promise((r) => setTimeout(r, 20)); throw new Error('boom'); }; __press('refresh-calendar'); return new Promise((r) => setTimeout(r, 1000)).then(() => { const n = __cfn, e = __note(); if (n !== 1 || e !== 'calendar no load. retry') { __B.calEvents = __cf0; throw new Error('loads: ' + n + ', ' + e); } })`,
+    `window.__cf0 = __B.calEvents; window.__cfn = 0; __B.calEvents = async () => { __cfn++; await new Promise((r) => setTimeout(r, 20)); throw new Error('boom'); }; __press('refresh-calendar'); return new Promise((r) => setTimeout(r, 1000)).then(() => { const n = __cfn, e = __note(); if (n !== 1 || e !== 'cannot load calendar. retry') { __B.calEvents = __cf0; throw new Error('loads: ' + n + ', ' + e); } })`,
   ],
   [
     'cal fail refresh',
@@ -110,7 +110,7 @@ export const people: Step[] = [
   // a change asks it again, and retry asks at once
   [
     'cal fail week',
-    `window.__cfOff = true; __B.calEvents = async (f, t) => { __cfn++; if (__cfOff) throw new Error('offline'); return __cf0.call(__B, f, t); }; __press('refresh-calendar'); return __until(() => __note() === 'calendar no load. retry')`,
+    `window.__cfOff = true; __B.calEvents = async (f, t) => { __cfn++; if (__cfOff) throw new Error('offline'); return __cf0.call(__B, f, t); }; __press('refresh-calendar'); return __until(() => __note() === 'cannot load calendar. retry')`,
   ],
   [
     'cal fail other week',
@@ -118,7 +118,7 @@ export const people: Step[] = [
   ],
   [
     'cal fail back',
-    `const n = __cfn; __key('-'); return new Promise((r) => setTimeout(r, 300)).then(() => { if (__note() !== 'calendar no load. retry' || __cfn !== n) throw new Error('back: ' + __note() + ', ' + (__cfn - n) + ' loads'); })`,
+    `const n = __cfn; __key('-'); return new Promise((r) => setTimeout(r, 300)).then(() => { if (__note() !== 'cannot load calendar. retry' || __cfn !== n) throw new Error('back: ' + __note() + ', ' + (__cfn - n) + ' loads'); })`,
   ],
   [
     'cal fail minute',
@@ -126,7 +126,7 @@ export const people: Step[] = [
   ],
   [
     'cal fail retry',
-    `__cfOff = true; __press('refresh-calendar'); return __until(() => __note() === 'calendar no load. retry').then(() => { __cfOff = false; __click('[data-a="cal-retry"]'); return __until(() => !__note() && !__S.cal.loading.size && __S.cal.days.size > 0); }).finally(() => { __B.calEvents = __cf0; })`,
+    `__cfOff = true; __press('refresh-calendar'); return __until(() => __note() === 'cannot load calendar. retry').then(() => { __cfOff = false; __click('[data-a="cal-retry"]'); return __until(() => !__note() && !__S.cal.loading.size && __S.cal.days.size > 0); }).finally(() => { __B.calEvents = __cf0; })`,
   ],
   // an invitation over days says its last day too, in the short way
   [

@@ -404,7 +404,7 @@ export const quit: Step[] = [
   ['full event pick', `__key('Enter')`, '.evform .tb-mail', 300],
   [
     'full event save',
-    `window.__w0 = __calWrites.length; __fill(); document.activeElement.blur(); __key('Enter', { ctrlKey: true }); return __until(() => /^event|^calendar no take/.test(__toast()), 3000).finally(() => __unfill()).then(() => { if (__toast() !== 'event in calendar. storage full: mail not on it.') throw new Error('toast: ' + __toast()); if (__calWrites.length !== __w0 + 1) throw new Error('writes: ' + __calWrites.slice(__w0)); })`,
+    `window.__w0 = __calWrites.length; __fill(); document.activeElement.blur(); __key('Enter', { ctrlKey: true }); return __until(() => /^event|^calendar refused/.test(__toast()), 3000).finally(() => __unfill()).then(() => { if (__toast() !== 'event in calendar. storage full: mail not on it.') throw new Error('toast: ' + __toast()); if (__calWrites.length !== __w0 + 1) throw new Error('writes: ' + __calWrites.slice(__w0)); })`,
     undefined,
     0,
   ],

@@ -228,7 +228,7 @@ export const aiPlans: Step[] = [
   // a step whose command toasts its own failure (told) is said once, in the step's toast (V2)
   [
     'ai step told once',
-    `const act = __B.act; __B.act = async () => { throw new Error('server down.'); }; __aiReplies.push(__aiPlan([['star', { target: 'c1', starred: true }]])); return __aiStart('star').then(() => __until(() => document.querySelectorAll('.ai li').length === 1)).then(() => { __key('Enter'); return __until(() => __toast() === 'step 1 stopped: no work: server down.', 2000); }).then(() => { __B.act = act; const t = [...document.querySelectorAll('#toast > div')].map((d) => d.textContent); if (t.includes('no work: server down.')) throw new Error('twice: ' + t.join(' | ')); return __until(() => !__S.loading, 2000); })`,
+    `const act = __B.act; __B.act = async () => { throw new Error('server down.'); }; __aiReplies.push(__aiPlan([['star', { target: 'c1', starred: true }]])); return __aiStart('star').then(() => __until(() => document.querySelectorAll('.ai li').length === 1)).then(() => { __key('Enter'); return __until(() => __toast() === 'step 1 stopped: did not work: server down.', 2000); }).then(() => { __B.act = act; const t = [...document.querySelectorAll('#toast > div')].map((d) => d.textContent); if (t.includes('did not work: server down.')) throw new Error('twice: ' + t.join(' | ')); return __until(() => !__S.loading, 2000); })`,
     undefined,
     0,
   ],
@@ -243,7 +243,7 @@ export const aiPlans: Step[] = [
   // organizer'
   [
     'ai rsvp mail no organizer send',
-    `const th = __B.thread; __B.thread = async (t, o) => (await th.call(__B, t, o)).map((m) => (m.invite ? { ...m, uid: m.uid + 3e6, invite: { ...m.invite, organizer: { name: 'Department Calendar', email: '' } } } : m)); __ai.length = 0; return __until(() => [...document.querySelectorAll('.row')].find((r) => r.textContent.includes('Invitation: Research seminar')), 2000).then((r) => { r.click(); return __until(() => __S.screen === 'thread' && __S.msgs.length === 1 && __S.msgs[0].invite?.organizer.email === '', 2000); }).then(() => { __aiReplies.push(__aiPlan([['rsvp-yes', { target: __aiContext().ids.find((i) => /^m\\d+$/.test(i)) }]])); return __aiStart('say yes and send it'); }).then(() => __until(() => __aiText('ai-msg') === 'ai: no plan. step 1: organizer no load. try again.', 2000).catch(() => { throw new Error('plan ' + (__aiText('ai-msg') ?? document.querySelector('.ai li .s')?.textContent)); })).then(() => { __key('Escape'); return __until(() => !document.querySelector('.ai')); }).then(() => { __key('Escape'); return __until(() => __S.screen === 'list' && !!document.querySelector('.row'), 2000); }).finally(() => { __B.thread = th; })`,
+    `const th = __B.thread; __B.thread = async (t, o) => (await th.call(__B, t, o)).map((m) => (m.invite ? { ...m, uid: m.uid + 3e6, invite: { ...m.invite, organizer: { name: 'Department Calendar', email: '' } } } : m)); __ai.length = 0; return __until(() => [...document.querySelectorAll('.row')].find((r) => r.textContent.includes('Invitation: Research seminar')), 2000).then((r) => { r.click(); return __until(() => __S.screen === 'thread' && __S.msgs.length === 1 && __S.msgs[0].invite?.organizer.email === '', 2000); }).then(() => { __aiReplies.push(__aiPlan([['rsvp-yes', { target: __aiContext().ids.find((i) => /^m\\d+$/.test(i)) }]])); return __aiStart('say yes and send it'); }).then(() => __until(() => __aiText('ai-msg') === 'ai: no plan. step 1: cannot load organizer. try again.', 2000).catch(() => { throw new Error('plan ' + (__aiText('ai-msg') ?? document.querySelector('.ai li .s')?.textContent)); })).then(() => { __key('Escape'); return __until(() => !document.querySelector('.ai')); }).then(() => { __key('Escape'); return __until(() => __S.screen === 'list' && !!document.querySelector('.row'), 2000); }).finally(() => { __B.thread = th; })`,
     undefined,
     0,
   ],
@@ -304,7 +304,7 @@ export const aiPlans: Step[] = [
   // an RSVP names who gets it: an event whose organizer neither the server nor the list knows is refused
   [
     'ai rsvp no organizer send',
-    `__ai.length = 0; __aiReplies.push(__aiPlan([['rsvp-event-yes', { target: __weekE() }]])); return __aiStart('say yes and send it').then(() => __until(() => __aiText('ai-msg') === 'ai: no plan. step 1: organizer no load. try again.', 2000).catch(() => { throw new Error('plan ' + (__aiText('ai-msg') ?? document.querySelector('.ai li .s')?.textContent)); })).then(() => { __key('Escape'); return __until(() => !document.querySelector('.ai')); })`,
+    `__ai.length = 0; __aiReplies.push(__aiPlan([['rsvp-event-yes', { target: __weekE() }]])); return __aiStart('say yes and send it').then(() => __until(() => __aiText('ai-msg') === 'ai: no plan. step 1: cannot load organizer. try again.', 2000).catch(() => { throw new Error('plan ' + (__aiText('ai-msg') ?? document.querySelector('.ai li .s')?.textContent)); })).then(() => { __key('Escape'); return __until(() => !document.querySelector('.ai')); })`,
     undefined,
     0,
   ],

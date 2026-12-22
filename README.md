@@ -26,7 +26,14 @@ Builds are unsigned. First run:
 - **macOS**: drag to Applications, then `xattr -cr /Applications/dude.app`. Or right-click the app, then **Open**.
 - **Windows**: SmartScreen warns. Click **More info**, then **Run anyway**.
 - **Linux**: `chmod +x dude-*.AppImage`, then run it.
-  - dude runs in Chromium's sandbox where the system lets an app make user namespaces, as most do. Ubuntu 23.10 and later don't, for an AppImage: dude then runs without the sandbox, and settings says so. A mail's page stays locked down either way, but a bug in Chromium's image or PDF code would then reach your files.
+  - Ubuntu 23.10 and later block Chromium's sandbox for an AppImage. dude still runs, without it, and settings says so. Without the sandbox, a bug in Chromium could reach your files. To turn it on, lift Ubuntu's block. It lifts it for every app, not only dude:
+
+    ```sh
+    sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0   # until reboot
+    echo 'kernel.apparmor_restrict_unprivileged_userns = 0' | sudo tee /etc/sysctl.d/60-userns.conf   # every boot
+    ```
+
+    Then restart dude.
 
 ## Features
 
@@ -40,9 +47,16 @@ Builds are unsigned. First run:
 - **Undo send and discard**: off, 3, 5, 10 or 20 s. Discard keeps the Drafts copy till then.
 - **Send later**: kept locally. App must be open when due. No attachments.
 - **Typed times** for remind, send later, events, jump to date: `8 am`, `2h`, `3 days`, `mon 9:30`, `aug 7`, `next week`, `this weekend`, `tomorrow 2 pm 30 min`, `dec 9 - 11`, `9.12.`, `dec 9 2027`, `all day`, `2-3pm`.
-- **Calendar**: day pane beside mail, week view, create/edit/delete events, all-day and multi-day events. Show as: free, maybe, busy, away, elsewhere. Google: free, busy only. Guests get real invites. Google: Calendar API, no extra step. Microsoft 365: run **Connect Calendar** once (Exchange Web Services). Microsoft 365: type a letter or digit in where for rooms. names with a word starting with it come first. empty where shows rooms you booked here. rooms show free or busy. `↓` then `Enter` picks one. saving books it. Repeats: a when that starts with every makes one series, one invite. `every tue 13.30 until feb 2`, `every weekday 9-10 10 times`, `every 2 weeks on mon`, `every month on the last fri`. open one date, then **Edit Series** or **Delete Series**. needs a connected calendar. a room on a series needs an end. Not connected: event kept locally, invite sent as iCalendar mail. Events carry mail too: open one or make one, `Mod Shift M` attaches. kept here only, never on the server. a series' mail is on every date, and in Edit Series.
+- **Calendar**: day pane beside mail, week view, create/edit/delete events, all-day and multi-day events. Guests get real invites.
+  - Connect: Google uses its Calendar API, no extra step. Microsoft 365: run **Connect Calendar** once (Exchange Web Services). Not connected: events kept on this computer, invites sent as iCalendar mail.
+  - Show as: free, maybe, busy, away, elsewhere. Google: free and busy only.
+  - Rooms (Microsoft 365): type a letter or digit in where. Names with a word starting with it come first. An empty where shows rooms you booked here. Each room shows free or busy. `↓` then `Enter` picks one. Saving books it.
+  - Repeats: a when that starts with every makes one series, one invite. `every tue 13.30 until feb 2`, `every weekday 9-10 10 times`, `every 2 weeks on mon`, `every month on the last fri`. Open one date, then **Edit Series** or **Delete Series**. Needs a connected calendar. A room on a series needs an end.
+  - Mail on events: open or make one, then `Mod Shift M` attaches a mail. Kept here only, never on the server. A series' mail is on every date, and in Edit Series.
 - **Todo board**: week as columns, one per day, plus someday. Todos carry labels, tasks, notes and mail. `D` on a mail makes one. Drag a card to move it. Filter by label. Settings: weekends, declined events, week start, for week and board.
-- **Notes**: plain `.md` files in one folder (`~/Notes`, or pick one). other apps open them too. Folders, `[[links]]` by name, notes linked from, search over all notes. links to mail, events, todos and people: `Mod K`, then **Copy Link** or **Add to Note**, links the open mail, event or todo; `@` in a note links a person. what is linked shows `in notes:`. todo links, and links to events kept here (no calendar connected), work only on the computer they were made on. saves as you type. another app's change shows; when both changed, both are kept. trash is a folder.
+- **Notes**: plain `.md` files in one folder (`~/Notes`, or pick one). Other apps open them too. Folders, `[[links]]` by name, notes linked from, search over all notes. Saves as you type. Another app's change shows; when both changed, both are kept. Trash is a folder.
+  - Links to mail, events, todos and people: `Mod K`, then **Copy Link** or **Add to Note**, links the open mail, event or todo. `@` in a note links a person. What is linked shows `in notes:`.
+  - Todo links, and links to events kept here (no calendar connected), work only on the computer they were made on.
 - **WebDAV sync**: notes sync both ways with your WebDAV server. see [WebDAV sync](#webdav-sync).
 - **Invites**: RSVP yes/maybe/no from the mail. Answered in your calendar when connected, else by iCalendar reply mail.
 - **Files**: PDF and image viewer inside the app. Open or save to Downloads. A file that can run code (`.exe`, `.js`, `.lnk`, `.docm`…): save only.
@@ -56,7 +70,12 @@ Search words: `/` opens search. empty box lists your recent searches, then the c
 
 notes sync both ways with any WebDAV server that gives read, write, move and delete. copyparty is the one tested.
 
-Settings, notes, webdav sync: server folder, user, password, `Enter`. Ctrl+K, then **Sync Notes**: syncs now. Ctrl+K, then **Note History**: versions sync kept of the open note, Enter brings one back beside it, never over it. kept 90 days or 200 MB, whichever cuts first. password kept like sign-in. no keyring and start question not answered: kept only until dude closes, then settings asks again. plain `http` only inside home network. remove forgets server and password, touches no note. versions stay on this computer up to 90 days.
+- turn on: Settings, notes, webdav sync. type server folder, user, password, then `Enter`.
+- `Mod K`, then **Sync Notes**: syncs now.
+- `Mod K`, then **Note History**: versions sync kept of the open note. `Enter` brings one back beside it, never over it. versions stay on this computer, 90 days or 200 MB, whichever cuts first.
+- password kept like sign-in. no keyring and start question not answered: kept only until dude closes, then settings asks again.
+- plain `http` only inside home network.
+- remove forgets server and password. it touches no note.
 
 Server side:
 
@@ -71,7 +90,7 @@ copyparty, for example:
 - phone or desktop WebDAV app that sends no `X-OC-Mtime`: give the volume `daw`, or its edits land as `Plan.md-<time>-<random>.md` copies.
 - not on that volume: `rand`, `lifetime`, upload hooks that move files.
 - with `dedup`, add `davrt`.
-- copyparty shows `.trash/` with the `.` right.
+- to see `.trash/` in copyparty, give the account the `.` right.
 
 downgrade to 0.5.19 or older: remove the WebDAV server in Settings first. old dude reads saved sync password as an account.
 

@@ -101,7 +101,7 @@ export function List() {
           ) : v().length ? (
             <For each={v()}>{(_, i) => <Row v={v()} i={i()} />}</For>
           ) : S.loadError ? (
-            <div class="note">folder no load.</div>
+            <div class="note">cannot load folder.</div>
           ) : (
             <div class="note">nothing.</div>
           )}

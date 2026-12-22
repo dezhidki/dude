@@ -98,7 +98,7 @@ export const notesLinks: Step[] = [
   // nothing found, a folder past the inbox not answering: said so, not a plain miss
   [
     'links mail unsure',
-    `__B.mailByMid = () => Promise.resolve('unsure'); return __back().then(() => __lk('[Unsure](dude://mail/unsure@x)')).then(__lkGo).then(() => __until(() => __toast() === 'mail not here. some folders no answer.')).then(() => { __B.mailByMid = __mbm; if (__S.screen !== 'notes') throw new Error('on ' + __S.screen); })`,
+    `__B.mailByMid = () => Promise.resolve('unsure'); return __back().then(() => __lk('[Unsure](dude://mail/unsure@x)')).then(__lkGo).then(() => __until(() => __toast() === 'mail not here. some folders did not answer.')).then(() => { __B.mailByMid = __mbm; if (__S.screen !== 'notes') throw new Error('on ' + __S.screen); })`,
     undefined,
     0,
   ],

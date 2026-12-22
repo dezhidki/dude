@@ -66,7 +66,7 @@ export const drafts: Step[] = [
   // no server copy here yet: the chip says so and where it opens, and asks nothing of the backend
   [
     'sent file not yet',
-    `${FILE('plan-a')}; if (__toast() !== 'this copy no open. once sent, open it from Sent.' || __file) throw new Error('toast: ' + __toast())`,
+    `${FILE('plan-a')}; if (__toast() !== 'cannot open this copy. once sent, open it from Sent.' || __file) throw new Error('toast: ' + __toast())`,
     undefined,
     0,
   ],
@@ -92,7 +92,7 @@ export const drafts: Step[] = [
   [
     'sent file pending',
     SEND_1S(
-      `window.__file = null; ${FILE('plan-c')}; if (__toast() !== 'this copy no open. once sent, open it from Sent.' || __file) throw new Error('toast: ' + __toast())`,
+      `window.__file = null; ${FILE('plan-c')}; if (__toast() !== 'cannot open this copy. once sent, open it from Sent.' || __file) throw new Error('toast: ' + __toast())`,
     ),
     undefined,
     1400,
@@ -136,7 +136,7 @@ export const drafts: Step[] = [
   [
     'sent file undo send',
     SEND_1S(
-      `document.activeElement?.blur(); __key('Escape'); __key('z'); if (__toast() !== 'send stop. reply kept as draft.') throw new Error('toast: ' + __toast())`,
+      `document.activeElement?.blur(); __key('Escape'); __key('z'); if (__toast() !== 'send stopped. reply kept as draft.') throw new Error('toast: ' + __toast())`,
     ),
     '.row',
     300,

@@ -65,7 +65,7 @@ export const copy: Step[] = [
   ],
   [
     'copy fail save',
-    `return __until(() => [...document.querySelectorAll('#toast > div')].some((d) => d.textContent === 'file not come: plan.pdf. copy in Drafts has it.')).then(() => { __type('[data-c="text"]', 'Mail N. Edited.'); return __until(() => [...__drafts.values()].find((m) => m.text.startsWith('Mail N. Edited.')), 5000); }).then(() => { if (__drafts.get(990)?.files?.length !== 1) throw new Error('the copy with the file went: ' + ${IN_DRAFTS}); ${AWAY_0}; return __until(() => __drafts.size === 1); }).then(() => { if (!__drafts.has(990)) throw new Error('Drafts: ' + ${IN_DRAFTS}); __drafts.clear(); })`,
+    `return __until(() => [...document.querySelectorAll('#toast > div')].some((d) => d.textContent === 'cannot read file: plan.pdf. copy in Drafts has it.')).then(() => { __type('[data-c="text"]', 'Mail N. Edited.'); return __until(() => [...__drafts.values()].find((m) => m.text.startsWith('Mail N. Edited.')), 5000); }).then(() => { if (__drafts.get(990)?.files?.length !== 1) throw new Error('the copy with the file went: ' + ${IN_DRAFTS}); ${AWAY_0}; return __until(() => __drafts.size === 1); }).then(() => { if (!__drafts.has(990)) throw new Error('Drafts: ' + ${IN_DRAFTS}); __drafts.clear(); })`,
     '.row',
     0,
   ],
@@ -107,7 +107,7 @@ export const copy: Step[] = [
   ],
   [
     'as is x go',
-    `return __until(() => __S.composer?.files?.length === 2 && !__S.composer.files[0].loading).then(() => { __click('[data-rmfile="1"]'); return __until(() => __bigGone, 2000); }).then(() => { const t = [...document.querySelectorAll('#toast > div')].map((d) => d.textContent); if (t.some((x) => x.startsWith('file not come'))) throw new Error('toasts: ' + t); __type('[data-c="text"]', 'Mail R2. Edited.'); return __until(() => [...__drafts.values()].find((m) => m.text.startsWith('Mail R2. Edited.')), 5000); }).then(() => { const d = [...__drafts.values()]; if (d.length !== 1 || d[0].files.map((f) => f.name).join() !== 'plan.pdf') throw new Error('Drafts: ' + ${IN_DRAFTS}); ${AWAY_0}; return __until(() => !__drafts.size); })`,
+    `return __until(() => __S.composer?.files?.length === 2 && !__S.composer.files[0].loading).then(() => { __click('[data-rmfile="1"]'); return __until(() => __bigGone, 2000); }).then(() => { const t = [...document.querySelectorAll('#toast > div')].map((d) => d.textContent); if (t.some((x) => x.startsWith('cannot read file'))) throw new Error('toasts: ' + t); __type('[data-c="text"]', 'Mail R2. Edited.'); return __until(() => [...__drafts.values()].find((m) => m.text.startsWith('Mail R2. Edited.')), 5000); }).then(() => { const d = [...__drafts.values()]; if (d.length !== 1 || d[0].files.map((f) => f.name).join() !== 'plan.pdf') throw new Error('Drafts: ' + ${IN_DRAFTS}); ${AWAY_0}; return __until(() => !__drafts.size); })`,
     '.row',
     0,
   ],
@@ -133,7 +133,7 @@ export const copy: Step[] = [
   ],
   [
     'as is fail leave',
-    `return __until(() => [...document.querySelectorAll('#toast > div')].map((d) => d.textContent).includes('file not come: big.bin. copy in Drafts has it.')).then(() => { document.activeElement?.blur(); __key('Escape'); return new Promise((r) => setTimeout(r, 2500)); }).then(() => { if ([...__drafts.keys()].join() !== '990') throw new Error('saved: ' + ${IN_DRAFTS}); ${OPEN_DRAFT('Mail V.')}; }).then(() => { document.activeElement?.blur(); __key('Escape'); return new Promise((r) => setTimeout(r, 2500)); }).then(() => { if ([...__drafts.keys()].join() !== '990') throw new Error('saved again: ' + ${IN_DRAFTS}); })`,
+    `return __until(() => [...document.querySelectorAll('#toast > div')].map((d) => d.textContent).includes('cannot read file: big.bin. copy in Drafts has it.')).then(() => { document.activeElement?.blur(); __key('Escape'); return new Promise((r) => setTimeout(r, 2500)); }).then(() => { if ([...__drafts.keys()].join() !== '990') throw new Error('saved: ' + ${IN_DRAFTS}); ${OPEN_DRAFT('Mail V.')}; }).then(() => { document.activeElement?.blur(); __key('Escape'); return new Promise((r) => setTimeout(r, 2500)); }).then(() => { if ([...__drafts.keys()].join() !== '990') throw new Error('saved again: ' + ${IN_DRAFTS}); })`,
     '.row',
     0,
   ],
@@ -167,7 +167,7 @@ export const copy: Step[] = [
   ],
   [
     'as is pick leave',
-    `${PICK('late.txt')}; document.activeElement?.blur(); __key('Escape'); return __until(() => [...__drafts.values()].some((m) => m.files?.map((f) => f.name).join() === 'late.txt')).then(() => { if (__drafts.size !== 1) throw new Error('Drafts: ' + ${IN_DRAFTS}); __key('c'); const f = __S.composer?.files?.map((f) => f.name).join(); if (f !== 'late.txt') throw new Error('C gave files: ' + f); const read = FileReader.prototype.readAsDataURL; FileReader.prototype.readAsDataURL = function () { FileReader.prototype.readAsDataURL = read; setTimeout(() => this.onerror?.(new ProgressEvent('error'))); }; ${PICK('gone.txt')}; return __until(() => __toast() === 'file not come: gone.txt.'); }).then(() => { const f = __S.composer?.files?.map((f) => f.name).join(); if (f !== 'late.txt') throw new Error('files: ' + f); ${AWAY_0}; return __until(() => !__drafts.size); })`,
+    `${PICK('late.txt')}; document.activeElement?.blur(); __key('Escape'); return __until(() => [...__drafts.values()].some((m) => m.files?.map((f) => f.name).join() === 'late.txt')).then(() => { if (__drafts.size !== 1) throw new Error('Drafts: ' + ${IN_DRAFTS}); __key('c'); const f = __S.composer?.files?.map((f) => f.name).join(); if (f !== 'late.txt') throw new Error('C gave files: ' + f); const read = FileReader.prototype.readAsDataURL; FileReader.prototype.readAsDataURL = function () { FileReader.prototype.readAsDataURL = read; setTimeout(() => this.onerror?.(new ProgressEvent('error'))); }; ${PICK('gone.txt')}; return __until(() => __toast() === 'cannot read file: gone.txt.'); }).then(() => { const f = __S.composer?.files?.map((f) => f.name).join(); if (f !== 'late.txt') throw new Error('files: ' + f); ${AWAY_0}; return __until(() => !__drafts.size); })`,
     '.row',
     0,
   ],

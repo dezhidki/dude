@@ -304,7 +304,7 @@ export const week: Step[] = [
   ['ev detail week', `if (!document.querySelector('[data-ev="cm"]')) __key('ArrowRight')`, undefined, 400],
   [
     'ev detail fail',
-    `window.__cd = __B.calDetail; __B.calDetail = () => Promise.reject(new Error('no net')); __click('[data-ev="cm"]'); return __until(() => __toast() === 'event details no load: no net').catch(() => { throw new Error('toast: ' + __toast()); }).finally(() => { __B.calDetail = __cd; })`,
+    `window.__cd = __B.calDetail; __B.calDetail = () => Promise.reject(new Error('no net')); __click('[data-ev="cm"]'); return __until(() => __toast() === 'cannot load event details: no net').catch(() => { throw new Error('toast: ' + __toast()); }).finally(() => { __B.calDetail = __cd; })`,
   ],
   [
     'ev detail back',

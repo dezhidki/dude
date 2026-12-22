@@ -189,7 +189,7 @@ function mailFiles(c: Composer, m: Msg, copy?: boolean) {
         }
       });
       if (S.composer === c) {
-        toast(`file not come: ${a.filename}.${copy ? ' copy in Drafts has it.' : ''}`);
+        toast(`cannot read file: ${a.filename}.${copy ? ' copy in Drafts has it.' : ''}`);
       }
     }
   });
@@ -773,7 +773,7 @@ export function attachFiles() {
         change(() => {
           c.files = (c.files || []).filter((y) => y !== row);
         });
-        toast(`file not come: ${f.name}.`);
+        toast(`cannot read file: ${f.name}.`);
       };
       fr.readAsDataURL(f);
     }

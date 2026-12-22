@@ -1062,7 +1062,7 @@ test('the whole EWS series: read from an occurrence, changed in place, deleted',
   // a skip or move with no new rule would add to what's there: not yet, and nothing goes out
   bodies.length = 0;
   await assert.rejects(update(ms365, 'O1', { repeat: { ...weekly, skip: [L(2027, 3, 30)] } }, true), {
-    message: 'series skip or move on change: not yet.',
+    message: 'cannot skip or move a date of a series yet.',
   });
   assert.strictEqual(bodies.length, 0);
   // with a new rule: its skips are found through the master the change answers with, not the opened occurrence. One

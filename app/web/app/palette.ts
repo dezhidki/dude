@@ -53,7 +53,7 @@ export const PICKERS: Record<PickerMode, { head: [keyof typeof ic, string, strin
   note: { head: ['note', 'open note', 'name?'], items: noteRowsFor },
   addnote: { head: ['note', 'add to note', 'name?'], items: addNoteRowsFor },
   notefolder: { head: ['note', 'move note to', 'folder?'], items: folderRowsFor },
-  newfolder: { head: ['note', 'new folder', 'name? a / makes one in another.'], items: newFolderRows },
+  newfolder: { head: ['note', 'new folder', 'name? a/b makes b inside a.'], items: newFolderRows },
   split: {
     head: ['cmd', 'new split', 'words. like from:github.com. Backspace goes back.'],
     items: (q) => {
@@ -172,7 +172,7 @@ export const PICKERS: Record<PickerMode, { head: [keyof typeof ic, string, strin
     head: ['pen', 'new snippet', 'name?'],
     items: (q) => [
       {
-        t: q ? `Save snippet: ${q}` : 'type a name, then Enter',
+        t: q ? `Save snippet: ${q}` : 'type a name, then Enter.',
         run: () => {
           if (q) {
             saveSnippet(q);
@@ -207,7 +207,10 @@ export const PICKERS: Record<PickerMode, { head: [keyof typeof ic, string, strin
     head: ['clock', 'send when', `when? ${clock(8)}, 3 days, aug 7`],
     items: (q) => whenRows(q, sendLater, false),
   },
-  notehistory: { head: ['note', 'note history', 'pick one. it comes back beside.'], items: historyRows },
+  notehistory: {
+    head: ['note', 'note history', 'pick one. it comes back beside the note, never over it.'],
+    items: historyRows,
+  },
 };
 
 export function paletteItems(q0: string | undefined): Row[] {

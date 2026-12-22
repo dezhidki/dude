@@ -91,7 +91,7 @@ export function Pane() {
             </div>
             {S.index?.on ? (
               <div class="note">
-                {`index: ${S.index.mails.toLocaleString()} mails. ${S.index.done ? 'all here.' : `${S.index.pct}%. old mail come too.`}`}
+                {`index: ${S.index.mails.toLocaleString()} mails. ${S.index.done ? 'all here.' : `${S.index.pct}%. old mail still coming.`}`}
               </div>
             ) : null}
           </div>

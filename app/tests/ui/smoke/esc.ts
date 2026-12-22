@@ -148,7 +148,7 @@ export const esc: Step[] = [
   // folder made is a stand-in: the menu's list stays as it was)
   [
     'new folder move fail',
-    `const D = __demo; window.__act0 = D.act; window.__mk0 = D.folderCreate; D.act = async () => { throw new Error('boom'); }; D.folderCreate = async (path) => ({ path, name: path }); document.activeElement?.blur(); __key('v'); __type('.cmd input', 'Losers'); return __until(() => document.querySelector('.cmd li')?.textContent.includes('New Folder: Losers')).then(() => { __key('Enter'); return __until(() => /boom/.test(__toast() || ''), 2000); }).then(() => new Promise((r) => setTimeout(r, 100))).then(() => { D.act = __act0; D.folderCreate = __mk0; if (__toast() !== 'no work: boom') throw new Error('toast: ' + __toast()); })`,
+    `const D = __demo; window.__act0 = D.act; window.__mk0 = D.folderCreate; D.act = async () => { throw new Error('boom'); }; D.folderCreate = async (path) => ({ path, name: path }); document.activeElement?.blur(); __key('v'); __type('.cmd input', 'Losers'); return __until(() => document.querySelector('.cmd li')?.textContent.includes('New Folder: Losers')).then(() => { __key('Enter'); return __until(() => /boom/.test(__toast() || ''), 2000); }).then(() => new Promise((r) => setTimeout(r, 100))).then(() => { D.act = __act0; D.folderCreate = __mk0; if (__toast() !== 'did not work: boom') throw new Error('toast: ' + __toast()); })`,
   ],
   // a palette jump from an inline reply keeps the reply: it's there when the mail opens again
   ['jump reply open', `__key('Enter')`, '.msg', 500],

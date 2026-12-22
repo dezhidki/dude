@@ -240,7 +240,7 @@ const Signin = () => (
               <button data-a="signin-g" onClick={press('signin-g')}>
                 google sign in
               </button>
-              <p>sign in like thunderbird. uni say ok.</p>
+              <p>signs in as thunderbird. works where only thunderbird is allowed.</p>
               <button data-a="demo" onClick={press('demo')}>
                 try demo
               </button>
@@ -250,7 +250,7 @@ const Signin = () => (
               <button data-a="demo" onClick={press('demo')}>
                 try demo
               </button>
-              <p>demo only. real mail need desktop app.</p>
+              <p>demo only. real mail needs the desktop app.</p>
             </>
           )}
         </div>

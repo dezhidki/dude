@@ -58,7 +58,7 @@ export async function update(acct: Acct, id: string, ev: Partial<EventInput>, se
   const rep = series && ev.start !== undefined ? ev.repeat : undefined;
   if (series && !rep && (ev.repeat?.skip?.length || ev.repeat?.move?.length)) {
     // ponytail: skips and moves added to a series as it is; the LLM project adds them (ewsExceptions, gMoves, instance deletes)
-    throw new Error('series skip or move on change: not yet.');
+    throw new Error('cannot skip or move a date of a series yet.');
   }
   const at = !series || rep ? (ev as EventInput) : null; // the times that go out: one event's always, a series' with its rule
   const guests = (ev.guests || []).filter((g) => /@/.test(g));

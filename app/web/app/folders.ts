@@ -90,7 +90,7 @@ export async function makeFolder(path: string, mode: 'move' | 'copy') {
   try {
     f = await B.folderCreate(path);
   } catch (e) {
-    return toast(`folder no make: ${errText(e)}`);
+    return toast(`cannot make folder: ${errText(e)}`);
   }
   change(() => {
     S.folders = null;
@@ -107,7 +107,7 @@ export async function moveTo(f: Folder, mode: string | undefined, list = targets
       await Promise.all(list.map((t) => B.act(t, 'copy', f.path)));
       toast(`label ${f.name}.`);
     } catch (e) {
-      told(`no work: ${errText(e)}`); // a plan step stops on it
+      told(`did not work: ${errText(e)}`); // a plan step stops on it
     }
     return;
   }

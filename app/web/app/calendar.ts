@@ -449,7 +449,7 @@ export async function createEvent(ev: EventInput & { id: string }, mails?: TodoM
           S.cal.status = { connected: false, canConnect: true };
         });
       }
-      toast('calendar no take it. sending invite by mail.');
+      toast('calendar refused it. sending invite by mail.');
     }
   }
   const { room: _room, ...here } = ev; // a room is booked only by the calendar
@@ -628,7 +628,7 @@ export async function openEvent(id: string) {
     change(() => fillDetail(f, d, readOnly, whereAt));
   } catch (e) {
     if (S.eventForm === f) {
-      toast(`event details no load: ${errText(e)}`); // its notes and guests aren't shown, and a save keeps the server's
+      toast(`cannot load event details: ${errText(e)}`); // its notes and guests aren't shown, and a save keeps the server's
     }
   }
 }
@@ -674,7 +674,7 @@ export async function openSeries() {
     return;
   }
   if (!d || !s) {
-    toast('series no load.');
+    toast('cannot load series.');
     return;
   }
   change(() => {

@@ -331,9 +331,9 @@ function effortBad(): string {
   const m = aiState.models.find((x) => x.id === chosen()),
     e = effort();
   return noThink()
-    ? 'model no think. effort not sent.'
+    ? 'model does not think. effort not sent.'
     : provider() === 'openrouter' && e && m?.maxOut && m.maxOut < (OUT[e] ?? 0)
-      ? `model too short for ${e}. pick lower.`
+      ? `model answers too short for ${e}. pick lower effort.`
       : '';
 }
 
@@ -365,7 +365,7 @@ function keyLine(): string {
     return `key not checked: ${c.why}`;
   }
   if (!c.ok) {
-    return 'key no work.';
+    return 'key does not work.';
   }
   const mine =
     c.keyLeft !== null ? ` ${usd(c.keyLeft)} left on this key.` : c.used !== null ? ` used ${usd(c.used)}.` : '';
@@ -531,7 +531,7 @@ export function AiSection() {
           ) : p() === 'claude' ? (
             <p class="hint">
               {aiState.setup?.claude
-                ? 'runs claude code here. no tools, no mcp, no settings.'
+                ? 'runs claude code on this computer, on your claude plan. no tools, no mcp, none of its settings.'
                 : 'claude not found. install claude code first.'}
             </p>
           ) : (
