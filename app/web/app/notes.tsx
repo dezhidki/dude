@@ -2,7 +2,7 @@
 // writing box, read only till Enter), and the notes that link to it below. Its logic is notes.ts and noteacts.ts.
 
 import { Compartment, EditorState, Prec, StateEffect, StateField } from '@codemirror/state';
-import { Decoration, type DecorationSet, EditorView, ViewPlugin, type ViewUpdate } from '@codemirror/view';
+import { Decoration, type DecorationSet, dropCursor, EditorView, ViewPlugin, type ViewUpdate } from '@codemirror/view';
 import { createEffect, For, onSettled, Show, untrack } from 'solid-js';
 import { type Ed, mountEditor, setup } from '../editor.ts';
 import { inTrash, linksIn, titleOf } from '../notelinks.ts';
@@ -12,6 +12,7 @@ import { change, on, S } from './core.ts';
 import { press } from './events.ts';
 import { ic } from './icons.tsx';
 import { followLink, hits, noteSuggest, openHit, picks } from './noteacts.ts';
+import { pictures, picturesChanged } from './noteimages.ts';
 import {
   edited,
   foldDir,
@@ -28,9 +29,17 @@ import {
 /** a button the mouse presses takes no focus: Enter stays the note's (events.ts lets a focused button have it) */
 const noFocus = (e: MouseEvent) => e.preventDefault();
 
+/** files dropped beside the writing box go nowhere: the browser would leave dude for the file */
+const noDrop = (e: DragEvent) => {
+  if (!e.defaultPrevented && e.dataTransfer?.types.includes('Files')) {
+    e.preventDefault();
+    e.dataTransfer.dropEffect = 'none';
+  }
+};
+
 export function NotesPage() {
   return (
-    <div class="nt">
+    <div class="nt" onDragOver={noDrop} onDrop={noDrop}>
       {!S.notes ? null : S.notes.dir === null ? (
         <div class="nt-pick">
           <p>pick a folder for notes.</p>
@@ -412,7 +421,7 @@ const readClick = EditorView.domEventHandlers({
 // Enter (editable), and typing in it goes to notes.ts edited
 function NoteEditor() {
   const mode = new Compartment();
-  const can = (yes: boolean) => [EditorView.editable.of(yes), EditorState.readOnly.of(!yes)];
+  const can = (yes: boolean) => [EditorView.editable.of(yes), EditorState.readOnly.of(!yes), yes ? dropCursor() : []];
   createEffect(
     () => !!S.notes?.edit,
     (edit) => {
@@ -426,6 +435,15 @@ function NoteEditor() {
         ed.focus(nm.carets.get(p) ?? nm.text.length); // where it last was; at the end in a note not edited yet
       } else if (document.activeElement === ed.view.contentDOM) {
         ed.view.contentDOM.blur();
+      }
+    },
+  );
+  // the folder's pictures changed, or the note moved: which file each picture is, found again
+  createEffect(
+    () => [S.notes?.images, S.notes?.open],
+    () => {
+      if (nm.ed) {
+        picturesChanged(nm.ed.view);
       }
     },
   );
@@ -472,6 +490,7 @@ function NoteEditor() {
               setup,
               mode.of(can(untrack(() => !!S.notes?.edit))),
               wikiLinks,
+              pictures,
               picked,
               readClick,
               EditorView.updateListener.of((u) => {

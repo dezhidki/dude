@@ -20,6 +20,7 @@ import { frame } from './smoke/frame.ts';
 import type { Step } from './smoke/lib.ts';
 import { notesKeys } from './smoke/notes-keys.ts';
 import { notesLinks } from './smoke/notes-links.ts';
+import { notesPictures } from './smoke/notes-pictures.ts';
 import { notesSync } from './smoke/notes-sync.ts';
 import { people } from './smoke/people.ts';
 import { quit } from './smoke/quit.ts';
@@ -49,6 +50,7 @@ const CHAPTERS: [string, string][] = [
   ['ai plans', 'ai plans start'],
   ['notes sync', 'notes sync start'],
   ['notes links', 'notes links start'],
+  ['notes pictures', 'notes pictures start'],
 ];
 // the longest chapter takes about this long, in seconds
 const CHAPTER_S = 40;
@@ -70,6 +72,7 @@ const STEPS: Step[] = [
   ...aiPlans,
   ...notesSync,
   ...notesLinks,
+  ...notesPictures,
 ];
 
 const HELPERS = `

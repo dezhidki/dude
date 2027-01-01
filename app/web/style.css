@@ -3919,6 +3919,28 @@ textarea {
 .nt-body .cm-dude-addr {
   color: var(--text-3);
 }
+/* a picture in a note: never wider than the column, a tall one whole on the screen */
+.nt-pic img {
+  max-width: 100%;
+  max-height: 70vh;
+  height: auto;
+  margin: 3px 0;
+  object-fit: contain;
+  object-position: left top;
+  border-radius: 4px;
+  vertical-align: bottom;
+}
+/* below its text, while that is edited */
+.nt-body .cm-content > .nt-pic,
+.nt-body .cm-content > .nt-nopic {
+  display: block;
+  padding: 4px 0;
+}
+.nt-nopic {
+  color: var(--text-3);
+  font: 400 12px / 18px var(--mono);
+  overflow-wrap: anywhere;
+}
 .nt-sg {
   position: absolute;
   z-index: 30;
