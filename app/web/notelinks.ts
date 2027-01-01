@@ -233,8 +233,9 @@ const depth = (p: string) => p.split('/').length;
 /** the nearer of two notes a name reaches: fewer folders, then the shorter path */
 const nearer = (a: string, b: string) => depth(a) - depth(b) || a.length - b.length || (a < b ? -1 : 1);
 
-/** the note (or with ext '', the picture) a link reaches from the note at `at`, null: none. A path is from the top (a Markdown link's from its own
- * folder first), else the end of a path; a name anywhere, the nearer of two. Case doesn't count; the trash never */
+/** the note (or with ext '', the picture) a link reaches from the note at `at`, null: none. A path is from the top (a
+ * Markdown link's from its own folder first), else the end of a path; a name anywhere, the nearer of two. Case doesn't
+ * count; the trash never */
 export function resolve(
   l: Partial<Link> | undefined,
   at: string,

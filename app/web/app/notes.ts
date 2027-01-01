@@ -157,20 +157,38 @@ const add = (m: Map<string, string[]>, k: string, v: string) => {
   }
 };
 
+/** the folders with their parents, the trash not one; a folder that holds pictures and no note is left out */
+export function folders(n: NotesState): Set<string> {
+  const dirs = new Set<string>(),
+    pics = new Set<string>(),
+    up = (p: string, to: Set<string>) => {
+      for (let i = p.indexOf('/'); i > 0; i = p.indexOf('/', i + 1)) {
+        to.add(p.slice(0, i));
+      }
+    };
+  for (const p of Object.keys(n.files)) {
+    if (!inTrash(p)) {
+      up(p, dirs); // main may not have said it yet (made with a note in it)
+    }
+  }
+  for (const p of Object.keys(n.images)) {
+    up(p, pics);
+  }
+  for (const d of n.dirs) {
+    if (!pics.has(d)) {
+      up(`${d}/`, dirs);
+    }
+  }
+  return dirs;
+}
+
 /** the list as shown: in each folder its folders, then its notes, by name; a folded one's hidden; the trash last */
 export function noteRows(): NoteRow[] {
   const n = S.notes;
   if (!n) {
     return [];
   }
-  const dirs = new Set<string>(),
-    up = (p: string, to: Set<string>) => {
-      for (let i = p.indexOf('/'); i > 0; i = p.indexOf('/', i + 1)) {
-        to.add(p.slice(0, i));
-      }
-    },
-    pics = new Set<string>(),
-    kids = new Map<string, string[]>(),
+  const kids = new Map<string, string[]>(),
     notes = new Map<string, string[]>(),
     trash: string[] = [];
   for (const p of Object.keys(n.files)) {
@@ -179,17 +197,8 @@ export function noteRows(): NoteRow[] {
       continue;
     }
     add(notes, dirOf(p), p);
-    up(p, dirs); // a folder main may not have said yet (made with a note in it)
   }
-  for (const p of Object.keys(n.images)) {
-    up(p, pics);
-  }
-  for (const d of n.dirs) {
-    if (!pics.has(d)) {
-      up(`${d}/`, dirs); // one of pictures and no note stays out
-    }
-  }
-  for (const d of dirs) {
+  for (const d of folders(n)) {
     add(kids, dirOf(d), d);
   }
   const out: NoteRow[] = [],

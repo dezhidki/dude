@@ -29,6 +29,7 @@ import {
   applyDiff,
   edited,
   foldDir,
+  folders,
   follow,
   goNotes,
   linkedFrom,
@@ -448,9 +449,7 @@ export async function addToNote() {
 /** V: the folders to move the open note into, the top first; a new one as typed */
 export function folderRowsFor(q: string): Row[] {
   const n = S.notes;
-  const dirs = [
-    ...new Set([...(n?.dirs ?? []), ...noteRows().flatMap((r) => (r.dir && r.path !== '.trash' ? [r.path] : []))]),
-  ].sort();
+  const dirs = n ? [...folders(n)].sort() : [];
   const rows: Row[] = ['', ...dirs]
     .filter((d) => match(q, d || (n?.dir ?? '')))
     .map((d) => ({ t: d || (n?.dir ?? ''), lbl: d ? '' : 'top', run: () => moveTo(d) }));
