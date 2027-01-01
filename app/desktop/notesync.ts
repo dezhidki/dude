@@ -223,7 +223,7 @@ async function one(c: DavCfg, upTo: number) {
   let err: Fail | undefined;
   const toWindow = (ds: NotesDiff[]) => {
     for (const d of ds) {
-      hooks.changed(d);
+      hooks.changed(d.images ? { ...d, images: inUse.pictures() } : d); // one added here during the pass stays
     }
   };
   try {

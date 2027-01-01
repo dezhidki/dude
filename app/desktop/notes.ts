@@ -34,6 +34,8 @@ const mem = new Map<string, { text: string | null; lock?: NoteLock; mtime: numbe
 let dirsNow: string[] = [];
 /** the folder's pictures as last seen or written (never the trash's), replaced whole at each change */
 let imagesNow: Images = {};
+/** the folder's pictures as last seen: sync's changes take them as they reach the window, never an older list */
+export const pictures = (): Images => imagesNow;
 const stamp = (st: fs.Stats) => `${st.mtimeMs}-${st.size}`;
 
 /** main's own failure words (the window says each itself, so main logs none of them) */

@@ -1287,6 +1287,39 @@ if (!WIN) {
   fs.chmodSync(path.join(w.dir, 'ro'), 0o755);
 }
 
+// a pass cut by the network keeps what it did: typed on after its upload, a note gets no copy, and one deleted here stays
+// so; a picture that cuts every pass never holds up what comes after it
+{
+  const w = await world();
+  w.mine('n.md', 'v1');
+  await w.run();
+  w.mine('n.md', 'v2', T + 1e4);
+  w.mine('new.md', 'new');
+  w.mine('a-big.png', 'big');
+  w.mine('b.png', 'small');
+  const big = 'big'.length;
+  // the link drops at each upload of the big picture
+  w.fake.before = (method) => {
+    if (method === 'PUT' && Number(w.fake.log.at(-1)?.headers['content-length']) === big && w.fake.log.length) {
+      w.fake.cutAfter = 1;
+    }
+    return undefined;
+  };
+  w.mine('new.md', 'newer');
+  await assert.rejects(w.run(), /OFFLINE/);
+  assert.strictEqual(w.serverAll()['n.md'], 'v2');
+  w.mine('n.md', 'v3 typed', T + 2e4);
+  fs.rmSync(path.join(w.dir, 'new.md'));
+  await assert.rejects(w.run(), /OFFLINE/);
+  assert.deepStrictEqual(Object.keys(w.localAll()).sort(), ['a-big.png', 'b.png', 'n.md']);
+  assert.strictEqual(w.serverAll()['n.md'], 'v3 typed');
+  assert.ok(!('new.md' in w.serverAll()));
+  assert.strictEqual(w.serverAll()['b.png'], 'small');
+  w.fake.before = undefined;
+  await w.run();
+  assert.strictEqual(w.serverAll()['a-big.png'], 'big');
+}
+
 // across every test: a PUT only ever onto a temp name, with X-OC-Mtime in whole ms (the fake floors it, so only this
 // catches a sub-ms fraction coming back); never If-Match or If-None-Match; a DELETE only ever of a temp (a note goes to
 // .trash/ by MOVE)

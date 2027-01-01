@@ -655,7 +655,21 @@ async function passInto(
     }
   }
 
-  await followMoves(c);
+  // the pass cut (the network gone, a disk full): what it did is recorded first, or the next pass takes its own uploads
+  // for someone else's changes: copies that are no clash, deleted notes back
+  const cut = (e: unknown, write: () => void) => {
+    if (inUse.folderNow() === folder) {
+      try {
+        write();
+      } catch {} // the disk refused: the pass's own failure is the one said
+    }
+    return e;
+  };
+  try {
+    await followMoves(c);
+  } catch (e) {
+    throw cut(e, () => writeJson(stateFile(), state));
+  }
 
   // refused last time goes last, the longest ago first; the rest notes first, so none waits for pictures
   const bad = new Set(state.failed);
@@ -731,7 +745,10 @@ async function passInto(
       const w = (e as Error).message; // not said(): an fs error's code is localFail's, a word here is main's or dav's
       const here = localFail(out, e);
       if (w !== 'TOO_BIG' && !here && !ONE_NOTE.includes(w)) {
-        throw e;
+        // it goes last in the next pass: a big picture that cuts each pass never holds up the rest
+        bad.delete(k);
+        bad.add(k);
+        throw cut(e, save);
       }
       const p = (l ?? r)?.path ?? k;
       const why = w === 'TOO_BIG' ? 'TOO_BIG' : 'FAILED';
