@@ -327,11 +327,13 @@ test('stepView: a note changed', () => {
   for (const text of ['# A\n- the plan\n', '# A\n\n  - the plan\n', '# A\n\n- the plan  \n', '# A\n\n- teh\tplan\n']) {
     assert.strictEqual(rows('# A\n\n- teh plan\n', text).text, text);
   }
-  // a line the model left out is said, so a note never gets shorter unseen
+  // a line the model left out is said, so a note never gets shorter unseen; a few new ones are too
   assert.deepStrictEqual(rows('a b c d e f\nkeep\nphone 040\n', 'A B C D E F\nkeep\n'), {
+    'lines removed': 'a b c d e f\nphone 040',
+    'lines added': 'A B C D E F',
     text: 'A B C D E F\nkeep\n',
-    'lines out': 'a b c d e f\nphone 040',
   });
+  assert.deepStrictEqual(rows('', 'a\nb\nc\nd\ne\nf'), { text: 'a\nb\nc\nd\ne\nf' });
 });
 
 test('stepView: a long list shows every address', () => {

@@ -399,7 +399,7 @@ export function stepView(
 /** a line's spaces that mean something in a note: all but one between two words */
 const spaces = (l: string) => l.match(/^\s+|\s+$|\s{2,}|[^\S ]/g)?.join('|') ?? '';
 /** a note's change: its words when they are all of it (its lines and their spaces, which Markdown reads, the same); else
- * the whole new text, and the lines it no longer has, which a model may leave out unasked */
+ * the whole new text, after the lines it no longer has, which a model may leave out unasked, and up to 5 it adds */
 function noteChanges(a: string, b: string): Row[] {
   const was = a.split('\n'),
     now = b.split('\n'),
@@ -407,9 +407,17 @@ function noteChanges(a: string, b: string): Row[] {
   if (d) {
     return [{ k: 'changes', v: d }];
   }
-  const has = new Set(now),
-    out = was.filter((l) => l.trim() && !has.has(l));
-  return [{ k: 'text', v: b, box: true }, ...(out.length ? [{ k: 'lines out', v: out.join('\n'), box: true }] : [])];
+  const less = (x: string[], y: string[]) => {
+      const has = new Set(y);
+      return x.filter((l) => l.trim() && !has.has(l));
+    },
+    removed = less(was, now),
+    added = less(now, was);
+  return [
+    ...(removed.length ? [{ k: 'lines removed', v: removed.join('\n'), box: true }] : []),
+    ...(added.length && added.length <= 5 ? [{ k: 'lines added', v: added.join('\n'), box: true }] : []),
+    { k: 'text', v: b, box: true },
+  ];
 }
 
 /** what changed between two texts, word by word, as `teh → the`; null past 5 changes or too long to list: a step
