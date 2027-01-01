@@ -35,7 +35,7 @@ export const notesKeys: Step[] = [
   // Tab and Shift Tab pick a link; Enter follows it
   [
     'notes view links',
-    `__click('[data-note="Welcome.md"]'); const on = () => document.querySelector('.nt-body .cm-wl-on')?.textContent; return __until(() => __S.notes.open === 'Welcome.md' && document.querySelectorAll('.nt-body .cm-wl').length === 2).then(() => { __key('Tab'); return __until(() => on() === '[[Plan Q1]]'); }).then(() => { __key('Tab'); return __until(() => on() === '[[Maya]]'); }).then(() => { __key('Tab', { shiftKey: true }); return __until(() => on() === '[[Plan Q1]]'); }).then(() => { __key('Enter'); return __until(() => __S.notes.open === 'work/Plan Q1.md' && !__S.notes.edit && __S.notes.pick === -1 && !document.querySelector('.cm-wl-on')); })`,
+    `__click('[data-note="Welcome.md"]'); const on = __picked; return __until(() => __S.notes.open === 'Welcome.md' && document.querySelectorAll('.nt-body .cm-wl').length === 2 && document.querySelector('.nt-body .cm-box')).then(() => { __key('Tab'); return __until(() => on() === '[[Plan Q1]]'); }).then(() => { __key('Tab'); return __until(() => on() === '- [ ]'); }).then(() => { __key('Tab'); return __until(() => on() === '[[Maya]]'); }).then(() => { __key('Tab', { shiftKey: true }); __key('Tab', { shiftKey: true }); return __until(() => on() === '[[Plan Q1]]'); }).then(() => { __key('Enter'); return __until(() => __S.notes.open === 'work/Plan Q1.md' && !__S.notes.edit && __S.notes.pick === -1 && !document.querySelector('.cm-wl-on')); })`,
     undefined,
     0,
   ],
@@ -49,7 +49,7 @@ export const notesKeys: Step[] = [
   // Tab goes on past the note's links to the notes linked from; Enter opens one
   [
     'notes view linked from',
-    `__key('Tab'); __key('Tab'); __key('Tab'); return __until(() => document.querySelector('.nt-back.on')?.textContent === 'Weekly').then(() => { __key('Enter'); return __until(() => __S.notes.open === 'work/Weekly.md'); })`,
+    `return __until(() => document.querySelector('.nt-body .cm-box')).then(() => { for (let i = 0; i < 4; i++) __key('Tab'); return __until(() => document.querySelector('.nt-back.on')?.textContent === 'Weekly'); }).then(() => { __key('Enter'); return __until(() => __S.notes.open === 'work/Weekly.md'); })`,
     undefined,
     0,
   ],
@@ -78,6 +78,50 @@ export const notesKeys: Step[] = [
   [
     'notes view tick',
     `const c = document.querySelector('.nt-body .cm-content'), v = __ed(c).view, d = v.state.doc, was = d.toString(); v.dispatch({ selection: { anchor: d.line(d.lines - 1).to } }); __key('Enter', { ctrlKey: true }); if (__val('.nt-body .cm-content') !== was.replace('- [ ] book', '- [x] book')) throw new Error('ticked: ' + JSON.stringify(__val('.nt-body .cm-content'))); __key('Enter', { ctrlKey: true }); if (__val('.nt-body .cm-content') !== was) throw new Error('unticked: ' + JSON.stringify(__val('.nt-body .cm-content'))); __key('Escape'); return __until(() => !__S.notes.edit && !__S.notes.dirty)`,
+    undefined,
+    0,
+  ],
+  // ---------- a note's live view (livemarks.ts): its marks drawn as what they mean ----------
+  // reading: no raw mark shows, headings have sizes, a list's words start in one column, and each checkbox has a name and 24 px to press
+  [
+    'notes live read',
+    `window.__lv = () => __ed(document.querySelector('.nt-body .cm-content')).view; window.__drawn = (n) => document.querySelectorAll('.nt-body .cm-line')[n - 1].textContent; window.__boxes = () => [...document.querySelectorAll('.nt-body .cm-box input')]; __notes.outside.put('Live.md', '# Live\\n**bold** and *it*, ~~no~~ \`c\` see [[Maya]] or [[Plan Q1|plan]], [site](https://a.fi)\\n- [ ] one **b**\\n- [x] two\\n- dot\\n> said\\n> - [ ] three\\n'); return __until(() => document.querySelector('[data-note="Live.md"]')).then((r) => { r.click(); return __until(() => __boxes().length === 3); }).then(() => { const want = ['Live', 'bold and it, no c see Maya or plan, site', 'one b', 'two', '•dot', 'said', 'three'], got = want.map((_, i) => __drawn(i + 1)); if (got.join('|') !== want.join('|')) throw new Error('reads ' + got.join('|')); if (__boxes().map((b) => b.getAttribute('aria-label') + b.checked).join() !== 'one bfalse,twotrue,threefalse') throw new Error(__boxes().map((b) => b.outerHTML).join()); const r = __boxes()[0].parentElement.getBoundingClientRect(); if (r.width < 24 || r.height < 24) throw new Error('box ' + r.width + '×' + r.height); if (parseFloat(getComputedStyle(document.querySelector('.nt-body .md-h1')).fontSize) <= 20) throw new Error('heading small'); const xs = ['one', 'two', 'dot'].map((w) => Math.round(__lv().coordsAtPos(__lv().state.doc.toString().indexOf(w), 1).left)); if (new Set(xs).size > 1) throw new Error('list words start at ' + xs); })`,
+    undefined,
+    0,
+  ],
+  // a click ticks a box while reading: no edit starts, and it saves as typing does. In a list in a quote too
+  [
+    'notes live click',
+    `__boxes()[2].click(); if (!__val('.nt-body .cm-content').includes('> - [x] three') || !__boxes()[2].checked || __S.notes.edit) throw new Error('not ticked: ' + __val('.nt-body .cm-content')); return __until(() => !__S.notes.dirty && __S.notes.files['Live.md'].includes('> - [x] three'), 3000).then(() => { if (__S.notes.edit) throw new Error('editing'); })`,
+    undefined,
+    0,
+  ],
+  // Tab picks links and boxes in order; Enter ticks the one picked, and it stays picked
+  [
+    'notes live tab',
+    `const at = (w) => __until(() => __picked() === w).catch(() => { throw new Error('at ' + __picked() + ', not ' + w); }), next = (w) => () => { __key('Tab'); return at(w); }; return next('[[Maya]]')().then(next('[[Plan Q1|plan]]')).then(next('[site](https://a.fi)')).then(next('- [ ]')).then(() => { if (!document.querySelector('.cm-wl-on .cm-box')) throw new Error('box not outlined'); __key('Enter'); return at('- [x]'); }).then(() => { if (!__boxes()[0].checked || __S.notes.edit) throw new Error('not ticked'); __key('Enter'); return at('- [ ]'); }).then(next('- [x]')).then(() => __key('Escape'))`,
+    undefined,
+    0,
+  ],
+  // editing: only what the caret touches shows raw, and a pressed mouse holds it still till its button is up
+  [
+    'notes live edit',
+    `const v = __lv(), line = (w) => { if (__drawn(2) !== w) throw new Error('line 2 ' + __drawn(2)); }, go = (s, o) => v.dispatch({ selection: { anchor: v.state.doc.toString().indexOf(s) + o } }), rest = ' and it, no c see Maya or plan, site'; __key('Enter'); return __until(() => __S.notes.edit).then(() => { go('bold', 2); line('**bold**' + rest); go(' and', 2); line('bold' + rest); go('site', 1); line('bold and it, no c see Maya or plan, [site](https://a.fi)'); go('one', 0); if (__drawn(3) !== 'one b') throw new Error('box raw at its words: ' + __drawn(3)); go('one', -1); if (__drawn(3) !== '- [ ] one b') throw new Error('box not raw: ' + __drawn(3)); go('Live', 2); if (__drawn(1) !== '# Live') throw new Error('heading ' + __drawn(1)); const c = v.contentDOM, r = v.coordsAtPos(v.state.doc.toString().indexOf('bold') + 2), m = (type, el) => el.dispatchEvent(new MouseEvent(type, { bubbles: true, cancelable: true, detail: 1, clientX: r.left, clientY: (r.top + r.bottom) / 2 })); m('mousedown', document.elementFromPoint(r.left, (r.top + r.bottom) / 2)); if (!v.state.sliceDoc(0, v.state.selection.main.head).endsWith('bo')) throw new Error('caret at ' + v.state.selection.main.head); line('bold' + rest); m('mouseup', document); line('**bold**' + rest); })`,
+    undefined,
+    0,
+  ],
+  // editing, a click on a box ticks it: the caret and the focus stay, and one undo takes it back
+  [
+    'notes live edit tick',
+    `const v = __lv(), at = v.state.selection.main.head, was = __val('.nt-body .cm-content'); __boxes()[0].click(); if (__val('.nt-body .cm-content') !== was.replace('- [ ] one', '- [x] one') || v.state.selection.main.head !== at || document.activeElement !== v.contentDOM) throw new Error('tick: ' + v.state.selection.main.head + ' ' + __val('.nt-body .cm-content')); __key('z', { ctrlKey: !/Mac/.test(navigator.platform), metaKey: /Mac/.test(navigator.platform), keyCode: 90 }); if (__val('.nt-body .cm-content') !== was) throw new Error('undo: ' + __val('.nt-body .cm-content')); __key('Escape'); return __until(() => !__S.notes.edit && !__S.notes.dirty, 3000)`,
+    undefined,
+    0,
+  ],
+  // a click past a line's end edits there, though the link that ends the line has its address hidden; a note gone
+  // elsewhere takes no tick
+  [
+    'notes live past end',
+    `const v = __lv(), r = v.coordsAtPos(v.state.doc.toString().indexOf('site]') + 4, -1); window.__opened = 0; const was = window.open; window.open = () => (__opened++, null); document.elementFromPoint(r.right + 60, (r.top + r.bottom) / 2).dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true, clientX: r.right + 60, clientY: (r.top + r.bottom) / 2 })); return __until(() => __S.notes.edit).finally(() => { window.open = was; }).then(() => { if (__opened) throw new Error('link followed'); __key('Escape'); return __until(() => !__S.notes.edit && !__S.notes.dirty); }).then(() => { __notes.outside.drop('Live.md'); return __until(() => __S.notes.gone && __boxes().every((b) => b.disabled)); }).then(() => { __key('Tab'); __key('Tab'); __key('Tab'); __key('Tab'); return new Promise((ok) => setTimeout(ok, 50)); }).then(() => { if (document.querySelector('.cm-wl-on .cm-box')) throw new Error('a dead box picked'); __click('[data-note="work/Plan Q1.md"]'); return __until(() => __S.notes.open === 'work/Plan Q1.md' && !document.querySelector('[data-note="Live.md"]')); })`,
     undefined,
     0,
   ],
@@ -238,7 +282,7 @@ export const notesKeys: Step[] = [
   // picks its link
   [
     'notes view crlf',
-    `const lines = Array.from({ length: 40 }, (_, i) => 'line ' + i); __notes.outside.put('Crlf.md', lines.join('\\r\\n') + '\\r\\nsee [[Later]] zebraword\\r\\n'); return __until(() => document.querySelector('[data-note="Crlf.md"]')).then(() => { __key('/'); return __until(() => document.activeElement?.dataset.n === 'find'); }).then(() => { __type('[data-n="find"]', 'zebraword'); return __until(() => document.querySelector('.nt-hit')); }).then(() => { __key('Enter'); return __until(() => __S.notes.open === 'Crlf.md'); }).then(() => { __key('Escape'); __key('Enter'); const v = __ed(document.querySelector('.nt-body .cm-content')).view; return __until(() => __S.notes.edit && v.state.selection.main.head === v.state.doc.toString().indexOf('zebraword')); }).then(() => { __key('Escape'); __key('Tab'); return __until(() => document.querySelector('.nt-body .cm-wl-on')?.textContent === '[[Later]]'); }).then(() => { __key('Escape'); })`,
+    `const lines = Array.from({ length: 40 }, (_, i) => 'line ' + i); __notes.outside.put('Crlf.md', lines.join('\\r\\n') + '\\r\\nsee [[Later]] zebraword\\r\\n'); return __until(() => document.querySelector('[data-note="Crlf.md"]')).then(() => { __key('/'); return __until(() => document.activeElement?.dataset.n === 'find'); }).then(() => { __type('[data-n="find"]', 'zebraword'); return __until(() => document.querySelector('.nt-hit')); }).then(() => { __key('Enter'); return __until(() => __S.notes.open === 'Crlf.md'); }).then(() => { __key('Escape'); __key('Enter'); const v = __ed(document.querySelector('.nt-body .cm-content')).view; return __until(() => __S.notes.edit && v.state.selection.main.head === v.state.doc.toString().indexOf('zebraword')); }).then(() => { __key('Escape'); __key('Tab'); return __until(() => __picked() === '[[Later]]'); }).then(() => { __key('Escape'); })`,
     undefined,
     0,
   ],
@@ -607,7 +651,7 @@ export const notesKeys: Step[] = [
   // another app's text in the open note lets go of the link Tab picked: Enter then never follows another link
   [
     'notes view outside drops pick',
-    `__notes.outside.put('Pk.md', 'go [[Welcome]] or [[Later]].\\n'); return __until(() => document.querySelector('[data-note="Pk.md"]')).then((r) => { r.click(); return __until(() => __S.notes.open === 'Pk.md'); }).then(() => { __key('Tab'); __key('Tab'); return __until(() => document.querySelector('.nt-body .cm-wl-on')?.textContent === '[[Later]]'); }).then(() => { __notes.outside.put('Pk.md', 'go [[Later]].\\n'); return __until(() => __val('.nt-body .cm-content') === 'go [[Later]].\\n'); }).then(() => { if (__S.notes.pick !== -1 || document.querySelector('.nt-body .cm-wl-on')) throw new Error('pick ' + __S.notes.pick + ' kept: ' + document.querySelector('.nt-body .cm-wl-on')?.textContent); __click('[data-note="people/Maya.md"]'); })`,
+    `__notes.outside.put('Pk.md', 'go [[Welcome]] or [[Later]].\\n'); return __until(() => document.querySelector('[data-note="Pk.md"]')).then((r) => { r.click(); return __until(() => __S.notes.open === 'Pk.md'); }).then(() => { __key('Tab'); __key('Tab'); return __until(() => __picked() === '[[Later]]'); }).then(() => { __notes.outside.put('Pk.md', 'go [[Later]].\\n'); return __until(() => __val('.nt-body .cm-content') === 'go [[Later]].\\n'); }).then(() => { if (__S.notes.pick !== -1 || document.querySelector('.nt-body .cm-wl-on')) throw new Error('pick ' + __S.notes.pick + ' kept: ' + document.querySelector('.nt-body .cm-wl-on')?.textContent); __click('[data-note="people/Maya.md"]'); })`,
     undefined,
     0,
   ],

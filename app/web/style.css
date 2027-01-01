@@ -3819,7 +3819,7 @@ textarea {
   display: flex;
   flex-direction: column;
   min-height: 0;
-  --nt-gut: max(48px, (100% - 720px) / 2); /* title, text and links in one centred column a reader's eye can hold */
+  --nt-gut: max(48px, (100% - 660px) / 2); /* title, text and links in one centred column a reader's eye can hold */
 }
 .nt-note > .nt-none {
   margin: 80px auto 0;
@@ -3828,7 +3828,7 @@ textarea {
   display: flex;
   align-items: baseline;
   gap: 12px;
-  padding: 22px var(--nt-gut) 4px;
+  padding: 22px var(--nt-gut) 12px;
   min-width: 0;
 }
 .nt-h h1 {
@@ -3940,6 +3940,157 @@ textarea {
   color: var(--text-3);
   font: 400 12px / 18px var(--mono);
   overflow-wrap: anywhere;
+}
+/* the live view (livemarks.ts): a note reads as a page. The heights are the same raw or drawn */
+.nt-body.editor .cm-editor .cm-content {
+  font-size: 17px;
+  line-height: 28px;
+}
+/* more room above a heading than below it: it belongs to what follows */
+.nt-body .cm-line:has(.md-h2):not(:first-child) {
+  padding: 14px 0 4px;
+}
+.nt-body .cm-line:has(.md-h3):not(:first-child) {
+  padding: 10px 0 2px;
+}
+/* a list: its markers in one column, its words in the next, a wrapped line under the words */
+.nt-body .cm-li {
+  --in: 26px;
+  padding-left: calc(var(--d) * var(--in));
+  text-indent: calc(var(--d) * var(--in) * -1);
+}
+.nt-body .cm-li.cm-q {
+  padding-left: calc(1ex + var(--d) * var(--in));
+}
+.nt-body :is(.md-mk, .md-ind, .cm-bullet, .cm-box, .cm-bar) {
+  display: inline-block;
+  box-sizing: border-box;
+  text-indent: 0;
+}
+.nt-body :is(.md-mk, .cm-bullet, .cm-box) {
+  min-width: var(--in);
+}
+.nt-body .md-ind {
+  width: calc((var(--d) - 1) * var(--in));
+  overflow: hidden;
+  vertical-align: top;
+}
+.nt-body .cm-bullet {
+  padding-left: 5px;
+}
+.nt-body .md-h1,
+.nt-body .md-h2,
+.nt-body .md-h3 {
+  font-size: 30px;
+  line-height: 38px;
+  letter-spacing: -0.01em;
+  color: var(--text-h);
+}
+.nt-body .md-h2 {
+  font-size: 23px;
+  line-height: 32px;
+}
+.nt-body .md-h3 {
+  font-size: 18px;
+  line-height: 28px;
+  letter-spacing: 0;
+  font-weight: bold;
+}
+.nt-body .md-dim {
+  color: var(--text-3);
+}
+.nt-body .md-strike {
+  text-decoration: line-through;
+}
+.nt-body .md-code {
+  padding: 1px 4px;
+  border-radius: 3px;
+  background: var(--hi);
+  font-size: 14px;
+}
+.nt-body .md-done,
+.nt-body .md-lang,
+.nt-body .cm-bullet {
+  color: var(--text-3);
+}
+.nt-body .cm-line.cm-code {
+  padding: 0 12px;
+  line-height: 22px;
+  min-height: 22px;
+}
+.nt-body .cm-bar {
+  display: inline-block;
+  width: 1ex;
+  height: 28px;
+  margin-right: 1px;
+  border-left: 2px solid var(--line-2);
+  vertical-align: top;
+}
+.nt-body .cm-rule {
+  display: inline-block;
+  width: 100%;
+  border-top: 1px solid var(--line-2);
+  vertical-align: middle;
+}
+.nt-body .cm-box {
+  display: inline-block; /* 28 px to press, the box in it 16 */
+  padding: 6px 0;
+  line-height: 0;
+  vertical-align: top;
+  cursor: pointer;
+}
+.nt-body .cm-box input {
+  appearance: none;
+  width: 16px;
+  height: 16px;
+  margin: 0;
+  border: 1.5px solid var(--text-3);
+  border-radius: 3px;
+  cursor: inherit;
+}
+.nt-body .cm-box:hover input:enabled {
+  border-color: var(--brand);
+}
+.nt-body .cm-box input:checked {
+  border-color: var(--brand);
+  background: var(--brand);
+}
+.nt-body .cm-box input:checked::before {
+  content: "✓";
+  display: block;
+  font: 700 11px / 13px var(--sans);
+  text-align: center;
+  color: var(--page);
+}
+.nt-body .cm-wl-on:has(.cm-box) {
+  outline: none; /* the outline Tab gives it goes round the box alone */
+}
+.nt-body .cm-wl-on .cm-box input {
+  outline: 2px solid var(--brand);
+  outline-offset: 2px;
+}
+.nt-body .cm-box:has(:disabled) {
+  opacity: 0.5;
+  cursor: default;
+}
+.nt-body .cm-widgetBuffer {
+  position: absolute; /* else a line may break between a hidden mark and the . after it */
+  margin-top: calc((1lh - 1.2em) / 2); /* the caret beside it is as high as in text */
+}
+.nt-body .cm-line {
+  min-height: 28px; /* one with nothing but hidden marks (a fence's last) stays a line */
+}
+.nt-body [contenteditable="false"] :is(.cm-wl, .md-link) {
+  cursor: pointer;
+}
+/* a note just opened, its looks not come: blank for a moment, then as written */
+.nt-body .cm-wait {
+  animation: nt-wait 0.15s step-end;
+}
+@keyframes nt-wait {
+  from {
+    opacity: 0;
+  }
 }
 .nt-sg {
   position: absolute;

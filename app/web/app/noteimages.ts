@@ -5,7 +5,7 @@ import { isolateHistory } from '@codemirror/commands';
 import { type EditorState, type Range, StateEffect, StateField } from '@codemirror/state';
 import { Decoration, type DecorationSet, EditorView, WidgetType } from '@codemirror/view';
 import { untrack } from 'solid-js';
-import { raw } from '../live.ts';
+import { raw, rawMoved } from '../live.ts';
 import { type Pic, pictureKind, pictureLink, picturesIn, resolve, safeName, titleOf } from '../notelinks.ts';
 import { change, S, toast } from './core.ts';
 import { applyDiff, edited, N, nm, noteErr } from './notes.ts';
@@ -161,7 +161,7 @@ function draw(s: EditorState, pics: readonly Pic[], find: Find): DecorationSet {
   return Decoration.set(out, true);
 }
 
-/** draw again: the folder's pictures changed, or the mouse was let go */
+/** draw again: the folder's pictures changed */
 const again = StateEffect.define<null>();
 // A field, not a view plugin: only a field may put a picture on lines of its own. It makes DOM, and so reads bytes, only
 // for the pictures near the screen
@@ -173,10 +173,8 @@ const drawn = StateField.define<{ pics: readonly Pic[]; find: Find; deco: Decora
   },
   // ponytail: the whole note read at each change, as its links are (notes.tsx wikiLinks)
   update(was, tr) {
-    const asked = tr.effects.some((e) => e.is(again)),
-      // a mouse still down: text that came or went under it would select more than it was moved over
-      moved = tr.selection && !tr.isUserEvent('select.pointer');
-    if (!asked && !moved && !tr.docChanged && !tr.reconfigured) {
+    const asked = tr.effects.some((e) => e.is(again));
+    if (!asked && !rawMoved(tr)) {
       return was;
     }
     const pics = tr.docChanged ? picturesIn(tr.newDoc.toString()) : was.pics,
@@ -314,12 +312,6 @@ function place(v: EditorView, note: string, id: number, paths: string[]): boolea
 
 const picturesOf = (d: DataTransfer | null) => [...(d?.files ?? [])].filter((f) => f.type.startsWith('image/'));
 const into = EditorView.domEventHandlers({
-  mousedown(_, v) {
-    // once the mouse is up and the box has its last selection from it
-    const up = () => setTimeout(() => v.dispatch({ effects: again.of(null) }));
-    document.addEventListener('mouseup', up, { once: true });
-    return false;
-  },
   paste(e, v) {
     const files = picturesOf(e.clipboardData);
     // a table or words copied in an office app come with a picture of themselves: the text is meant

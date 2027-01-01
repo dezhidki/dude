@@ -5,6 +5,7 @@
 import type { EditorView } from '@codemirror/view';
 import type { NotesDiff } from '../api.ts';
 import { diff } from '../editor.ts';
+import { boxes, tick } from '../livemarks.ts';
 import {
   byTitle,
   dirOf,
@@ -83,14 +84,22 @@ export const scrollNote = (d: 1 | -1) => document.querySelector('.nt-body')?.scr
 
 // ---------- links ----------
 
-/** what Tab steps through: the open note's links, then the notes linked from */
-export function picks(): ({ link: Link } | { from: string })[] {
+type Pick = { at: { from: number; to: number }; link?: Link } | { from: string };
+/** what Tab steps through: the open note's links and checkboxes in order, then the notes linked from */
+export function picks(): Pick[] {
   const p = S.notes?.open;
-  return p ? [...linksIn(nm.text).map((link) => ({ link })), ...linkedFrom(p).map((from) => ({ from }))] : [];
+  if (!p) {
+    return [];
+  }
+  const inText = [
+    ...linksIn(nm.text).map((link) => ({ at: link, link })),
+    ...(nm.ed ? boxes(nm.ed.view) : []).map((at) => ({ at })),
+  ].sort((a, b) => a.at.from - b.at.from);
+  return [...inText, ...linkedFrom(p).map((from) => ({ from }))];
 }
 
-/** Tab / Shift Tab: the next or previous link picked; past the last (or the first) none, and false: the browser's Tab
- * goes on to the buttons (the list's notes) */
+/** Tab / Shift Tab: the next or previous link or checkbox picked; past the last (or the first) none, and false: the
+ * browser's Tab goes on to the buttons (the list's notes) */
 export function stepLink(d: 1 | -1): boolean {
   const n = S.notes,
     all = picks().length;
@@ -102,13 +111,15 @@ export function stepLink(d: 1 | -1): boolean {
   return n.pick >= 0;
 }
 
-/** Enter on the link picked: followed */
+/** Enter on the link picked: followed; on a checkbox: ticked or unticked, and still picked */
 export function followPick() {
   const x = picks()[S.notes?.pick ?? -1];
-  if (x && 'link' in x) {
-    followLink(x.link);
-  } else if (x) {
+  if (x && 'from' in x) {
     goTo(x.from);
+  } else if (x?.link) {
+    followLink(x.link);
+  } else if (x && nm.ed) {
+    tick(nm.ed.view, x.at.to - 2);
   }
 }
 
@@ -573,9 +584,8 @@ export function tickLine() {
     return;
   }
   const line = v.state.doc.lineAt(v.state.selection.main.head),
-    m = /^(\s*(?:[-*+]|\d+[.)])\s+\[)([ xX])\]/.exec(line.text);
+    m = /^[\s>]*(?:[-*+]|\d+[.)])\s+\[(?=[ xX]\])/.exec(line.text); // in a quote too
   if (m) {
-    const at = line.from + m[1].length;
-    v.dispatch({ changes: { from: at, to: at + 1, insert: m[2] === ' ' ? 'x' : ' ' }, userEvent: 'input' });
+    tick(v, line.from + m[0].length);
   }
 }
