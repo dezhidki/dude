@@ -27,6 +27,7 @@ import {
   EditorSelection,
   EditorState,
   type Extension,
+  Facet,
   type Range,
   RangeSetBuilder,
   type StateCommand,
@@ -90,8 +91,10 @@ const outside = Annotation.define<boolean>(); // setText's changes: not the user
 // till the answer comes, the last ones, moved with the edits. With no answer in 1 s the box shows plain till its next
 // edit. Only the marks on screen are drawn, at most PER_LINE a line: a long line is on screen whole, and 32 KB of ]*
 // holds 7,490 marks, which took 60-170 ms a frame to draw.
-const PER_LINE = 1000;
-const looks = StateEffect.define<DecorationSet>();
+export const PER_LINE = 1000;
+export const looks = StateEffect.define<Marks | null>(); // the worker's answer
+/** a box that draws its marks as what they mean (livemarks.ts) asks the worker for that too */
+export const wantsLive = Facet.define<boolean, boolean>({ combine: (v) => v.includes(true) });
 const markOf = new Map<string, Decoration>();
 function decorate(m: Marks): DecorationSet {
   const b = new RangeSetBuilder<Decoration>();
@@ -146,7 +149,7 @@ const workerLooks = ViewPlugin.fromClass(
       for (const tr of u.transactions) {
         for (const e of tr.effects) {
           if (e.is(looks)) {
-            this.all = e.value;
+            this.all = e.value ? decorate(e.value) : Decoration.none;
             got = true;
           }
         }
@@ -169,17 +172,18 @@ const workerLooks = ViewPlugin.fromClass(
       }
       this.asked = true;
       const doc = this.view.state.doc;
-      void marks(doc.toString()).then((m) => {
+      void marks(doc.toString(), this.view.state.facet(wantsLive)).then((m) => {
         this.asked = false;
         this.dead = m || doc.length < 5000 ? Infinity : doc.length;
         if (this.gone) {
           return;
         }
-        if (this.again) {
+        if (this.again && this.view.state.doc.length < this.dead) {
           this.again = false;
           this.ask();
-        } else if (this.view.state.doc === doc) {
-          this.view.dispatch({ effects: looks.of(m ? decorate(m) : Decoration.none) });
+        } else if (!m || this.view.state.doc === doc) {
+          this.again = false; // given up on: the last marks go, as no answer will put them right
+          this.view.dispatch({ effects: looks.of(m) });
         }
       });
     }

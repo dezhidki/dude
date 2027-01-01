@@ -246,6 +246,15 @@ assert.strictEqual(evKey({ id: 'i', server: true }), undefined);
 }
 
 console.log('notelinks ok');
+// an address with ( ) in it, and one with a title
+assert.deepStrictEqual(
+  linksIn('[a](https://x.fi/a_(b)) [c](https://y.fi "t") [d](e.md "t")').map((l) => l.url ?? l.target),
+  ['https://x.fi/a_(b)', 'https://y.fi', 'e'],
+);
+assert.strictEqual(
+  relink('[d](e.md "t")', 'a.md', ['a.md', 'e.md'], ['a.md', 'f.md'], 'e.md', 'f.md'),
+  '[d](f.md "t")',
+);
 // a dude link carries its label and where its address starts
 {
   const l = linksIn('see [@Pat](dude://person/p@x.fi) now')[0];
