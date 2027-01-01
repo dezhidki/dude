@@ -55,7 +55,9 @@ export const ORDER = `
   always-load-images-domain save-attachment change-text save-event edit-todo mark-event-done todo-from-event
   save-todo ai-test open-notes create-note open-note change-note rename-note move-note trash-note search-notes create-folder
   pick-notes-folder sync-notes note-history show-all-people mail-from-sender mail-from-sender-domain ai-ask ai-fix-typos ai-event-from-mail
-  ai-todo-from-mail ai-summarize ai-draft-reply ai-clear-history copy-link add-to-note add-picture`
+  ai-todo-from-mail ai-summarize ai-draft-reply ai-clear-history copy-link add-to-note add-picture
+  add-table add-row add-column remove-row remove-column move-row-up move-row-down move-column-left move-column-right
+  align-column remove-table`
   .trim()
   .split(/\s+/);
 // each command once: one left out would never show in the palette
@@ -138,6 +140,9 @@ export const KEYS = [
   { id: 'note-back', t: 'Back Through Links', k: ['Alt', '←'] },
   { id: 'note-forward', t: 'Forward Through Links', k: ['Alt', '→'] },
   { id: 'tick-box', t: 'Tick or Untick', k: [MOD, 'Enter'] },
+  { id: 'next-cell', t: 'Next Cell', k: ['Tab'] },
+  { id: 'previous-cell', t: 'Previous Cell', k: ['Shift', 'Tab'] },
+  { id: 'cell-below', t: 'Cell Below', k: ['Enter'] },
   { id: 'ai-older', t: 'Older Line Sent', k: ['↑'] },
   { id: 'ai-newer', t: 'Newer Line Sent', k: ['↓'] },
   { id: 'ai-new-line', t: 'New Line', k: ['Shift', 'Enter'] },
@@ -197,7 +202,7 @@ export const SHEET = (
       'notes',
       `next-note previous-note scroll-down scroll-up fold-folder unfold-folder edit-note stop-editing next-link
       previous-link follow-link follow-link-alt note-back note-forward create-note open-note search-notes move-note
-      rename-note trash-note tick-box`,
+      rename-note trash-note tick-box next-cell previous-cell cell-below`,
     ],
     ['ai', 'ai-older ai-newer ai-new-line'],
   ] as const

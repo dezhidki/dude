@@ -3891,6 +3891,7 @@ textarea {
 }
 .nt-body .cm-content {
   min-height: 200px;
+  min-width: 0; /* a table too wide scrolls in itself, and never widens the note */
 }
 .nt-big {
   margin: 24px var(--nt-gut);
@@ -4125,6 +4126,88 @@ textarea {
   from {
     opacity: 0;
   }
+}
+/* a table (livetables.ts): its rows are lines, each a grid of the same columns; too wide, it scrolls by itself. Room
+ right and below for its + buttons, kept while reading too, so the text stays still as editing starts */
+.nt-body .cm-table {
+  width: fit-content;
+  max-width: 100%;
+  box-sizing: border-box;
+  overflow: auto hidden;
+  padding: 1px 25px 25px 1px;
+}
+.nt-body .cm-tr {
+  display: grid;
+  position: relative;
+  margin-left: calc(var(--d, 0) * 26px); /* under its list item's words (.cm-li --in) */
+}
+.nt-body .cm-tr > * {
+  position: absolute; /* what CodeMirror puts by a hidden pipe: no cell of the grid */
+}
+.nt-body .cm-tr > br {
+  display: none; /* its own, after a + at a line's end */
+}
+.nt-body .cm-tr > .cm-td,
+.nt-body .cm-tr > .cm-tw {
+  position: static;
+}
+.nt-body .cm-tw {
+  padding: 4px 10px;
+}
+.nt-body .cm-td {
+  box-sizing: border-box;
+  min-width: 0;
+  min-height: calc(1lh + 9px);
+  margin: 0 0 -1px -1px; /* one line between cells, not two */
+  padding: 4px 10px;
+  border: 1px solid var(--line-2);
+  white-space: pre-wrap; /* its last space takes no room: text stands at the right edge */
+}
+.nt-body .cm-td.center {
+  text-align: center;
+}
+.nt-body .cm-td.right {
+  text-align: right;
+}
+.nt-body .cm-th {
+  font-weight: 700;
+}
+.nt-body .cm-th > .cm-td {
+  background: var(--card);
+}
+.nt-body .cm-tnil,
+.nt-body .cm-tnil * {
+  color: transparent; /* the next border, in an empty cell with no padding: the caret needs text to stand by */
+}
+.nt-body .cm-line.cm-tdash {
+  height: 0;
+  min-height: 0;
+  overflow: hidden;
+}
+.cm-tadd {
+  display: grid;
+  place-items: center;
+  border-radius: var(--r-s);
+  color: var(--text-3);
+  font: 400 16px / 1 var(--sans);
+  cursor: pointer;
+  visibility: hidden; /* not see-through: a tap there would add unseen */
+}
+.cm-tadd.col {
+  inset: 0 auto 0 calc(100% + 1px);
+  width: 24px;
+}
+.cm-tadd.row {
+  inset: calc(100% + 1px) 0 auto 0;
+  height: 24px;
+}
+.cm-table:hover .cm-tadd,
+.cm-tr.on .cm-tadd {
+  visibility: visible;
+}
+.cm-tadd:hover {
+  color: var(--text);
+  background: var(--hi);
 }
 .nt-sg {
   position: absolute;

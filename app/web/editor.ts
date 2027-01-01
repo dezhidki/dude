@@ -85,7 +85,7 @@ export const nl = (t: string) => t.replace(/\r\n?/g, '\n');
 // A line looks quoted only if it starts with > (a lazy-continuation line under one is sent unquoted).
 export const isQuoteLine = (t: string) => /^\s{0,3}>/.test(t);
 
-const outside = Annotation.define<boolean>(); // setText's changes: not the user's, so no onChange
+export const outside = Annotation.define<boolean>(); // setText's changes: not the user's, so no onChange
 
 // The marks and code colours come from the looks worker (looks-worker.ts), for the text as it was when the box asked;
 // till the answer comes, the last ones, moved with the edits. With no answer in 1 s the box shows plain till its next

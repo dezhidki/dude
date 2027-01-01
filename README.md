@@ -56,6 +56,7 @@ Builds are unsigned. First run:
 - **Todo board**: week as columns, one per day, plus someday. Todos carry labels, tasks, notes and mail. `D` on a mail makes one. Drag a card to move it. Filter by label. Settings: weekends, declined events, week start, for week and board.
 - **Notes**: plain `.md` files in one folder (`~/Notes`, or pick one). Other apps open them too. A note reads as a page: bold is bold, checkboxes tick by click. Markdown shows only where you edit. Folders, `[[links]]` by name, notes linked from, search over all notes. Saves as you type. Another app's change shows; when both changed, both are kept. Trash is a folder.
   - Pictures show in the note: `![[pic.png]]`, `![[pic.png|300]]` (300 px wide), `![words](path/pic.png)`, or an `https` address. Cursor on one shows its text. Paste or drop one while editing, or `Mod K`, then **Add Picture**: dude saves it in `images` in the notes folder. 20 MB max each.
+  - Tables show as tables: type in a cell. `Tab` goes to the next cell, past the last adds a row. Type a header line and a line of dashes (`| a | b |`, then `|--|--|`), or `Mod K`, then **Add Table**. `+` at the edge adds a column or row. `Mod K` has the rest: move, align, remove. Cells pasted from a sheet fill cells. The file keeps plain markdown.
   - Links to mail, events, todos and people: `Mod K`, then **Copy Link** or **Add to Note**, links the open mail, event or todo. `@` in a note links a person. What is linked shows `in notes:`.
   - Todo links, and links to events kept here (no calendar connected), work only on the computer they were made on.
 - **WebDAV sync**: notes sync both ways with your WebDAV server. see [WebDAV sync](#webdav-sync).
@@ -160,6 +161,7 @@ downgrade to 0.5.19 or older: remove the WebDAV server in Settings first. old du
 | `↓` `↑` / `←` `→` (notes) | scroll the note / fold, unfold its folder |
 | `Enter` / `Esc` (notes) | edit / stop editing |
 | `Tab` / `Shift Tab` (notes) | next / previous link or checkbox, then the notes linked from. `Enter` follows, or ticks |
+| `Tab` / `Shift Tab` / `Enter` | in a note's table: next cell (past the last: new row) / previous cell / cell below. `Enter` on an empty last row leaves the table |
 | `Alt Enter` / `Mod Enter` | in a note: follow the link at the caret / tick or untick the box on the line |
 | `Alt ←` / `Alt →` | back / forward through links followed |
 | `C` / `Mod O` / `/` (notes) | new note / open note by name (any screen) / search all notes |

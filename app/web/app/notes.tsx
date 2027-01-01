@@ -6,6 +6,7 @@ import { Decoration, type DecorationSet, dropCursor, EditorView, ViewPlugin, typ
 import { createEffect, For, onSettled, Show, untrack } from 'solid-js';
 import { type Ed, mountEditor, setup } from '../editor.ts';
 import { boxLive, liveMarks } from '../livemarks.ts';
+import { clickPos, liveTables } from '../livetables.ts';
 import { inTrash, linksIn, titleOf } from '../notelinks.ts';
 import { tip } from './commands.ts';
 import { held, Sugg } from './composer.tsx';
@@ -401,7 +402,7 @@ const readClick = EditorView.domEventHandlers({
     if (!p || S.notes?.edit || !v.state.selection.main.empty) {
       return false;
     }
-    const at = v.posAtCoords(e);
+    const at = clickPos(v, e);
     if (at === null) {
       return false;
     }
@@ -496,6 +497,7 @@ function NoteEditor() {
             onChange: (t) => change(() => edited(t)),
             extensions: [
               Prec.highest(EditorView.domEventHandlers({ keydown: held })),
+              liveTables,
               setup,
               mode.of(can(untrack(() => !!S.notes?.edit))),
               boxMode.of(boxLive.of(untrack(canTick))),

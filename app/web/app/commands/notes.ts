@@ -1,12 +1,28 @@
 // The notes screen's commands (notes.ts, noteacts.ts).
+import type { EditorState, TransactionSpec } from '@codemirror/state';
 import { ref, schema, str } from '../../inputs.ts';
+import { cellHere } from '../../livetables.ts';
 import { inTrash } from '../../notelinks.ts';
+import {
+  type At,
+  addColumn,
+  addRow,
+  addTable,
+  alignColumn,
+  COLS,
+  moveColumn,
+  moveRow,
+  removeColumn,
+  removeRow,
+  removeTable,
+  type Table,
+} from '../../tables.ts';
 import { copy, MOD, S } from '../core.ts';
 import { linkTarget, linkText } from '../dudelinks.tsx';
 import { openCmd } from '../layer.tsx';
 import { addToNote, askTitle, jumpNote, searchNotes, trashNote } from '../noteacts.ts';
 import { canAddPicture, pickPictures } from '../noteimages.ts';
-import { goNotes, N, pickNotes, startEdit } from '../notes.ts';
+import { goNotes, N, nm, pickNotes, startEdit } from '../notes.ts';
 import { addToEnd, changeNote, createNote, noteShut, readyAdd, readyChange, readyCreate } from '../notesteps.ts';
 import { openHistory, syncNow } from '../sync.ts';
 import { table, takes } from './command.ts';
@@ -15,6 +31,25 @@ import { table, takes } from './command.ts';
 const here = () => S.screen === 'notes' && !!S.notes?.dir;
 /** a note open, not in the trash */
 const live = () => here() && !!S.notes?.open && !inTrash(S.notes.open) && !S.notes.gone;
+
+/** the note's box, while it is edited */
+const box = () => (live() && S.notes?.edit ? nm.ed?.view : undefined);
+/** shown with the caret in a table's cell, and where the command would do something */
+const onCell =
+  (ok: (t: Table, at: At) => boolean = () => true) =>
+  () => {
+    const v = box(),
+      h = v && cellHere(v.state);
+    return !!h && ok(...h);
+  };
+const change = (f: (s: EditorState, t: Table, at: At) => TransactionSpec | null) => () => {
+  const v = box(),
+    h = v && cellHere(v.state),
+    tr = h && f(v.state, ...h);
+  if (tr) {
+    v.dispatch(tr);
+  }
+};
 
 export const NOTES = table([
   {
@@ -78,6 +113,80 @@ export const NOTES = table([
     when: () => live() && canAddPicture(),
     run: pickPictures,
   },
+  {
+    id: 'add-table',
+    t: 'Add Table',
+    a: ['insert table', 'grid'],
+    when: () => {
+      const v = box();
+      return !!v && !!addTable(v.state);
+    },
+    run: () => {
+      const v = box(),
+        tr = v && addTable(v.state);
+      if (tr) {
+        v.dispatch(tr);
+      }
+    },
+  },
+  { id: 'add-row', t: 'Add Row', a: ['insert row', 'table'], when: onCell(), run: change(addRow) },
+  {
+    id: 'add-column',
+    t: 'Add Column',
+    a: ['insert column', 'table'],
+    when: onCell((t) => t.cols < COLS),
+    run: change(addColumn),
+  },
+  {
+    id: 'remove-row',
+    t: 'Remove Row',
+    a: ['delete row', 'table'],
+    when: onCell((_, at) => at.row > 0), // a table keeps its header
+    run: change(removeRow),
+  },
+  {
+    id: 'remove-column',
+    t: 'Remove Column',
+    a: ['delete column', 'table'],
+    when: onCell((t, at) => at.col > 0 || t.rows[0].cells.length > 1),
+    run: change(removeColumn),
+  },
+  {
+    id: 'move-row-up',
+    t: 'Move Row Up',
+    a: ['table'],
+    when: onCell((_, at) => at.row > 1),
+    run: change((s, t, at) => moveRow(s, t, at, -1)),
+  },
+  {
+    id: 'move-row-down',
+    t: 'Move Row Down',
+    a: ['table'],
+    when: onCell((t, at) => at.row > 0 && at.row < t.rows.length - 1),
+    run: change((s, t, at) => moveRow(s, t, at, 1)),
+  },
+  {
+    id: 'move-column-left',
+    t: 'Move Column Left',
+    a: ['table'],
+    when: onCell((_, at) => at.col > 0),
+    run: change((s, t, at) => moveColumn(s, t, at, -1)),
+  },
+  {
+    id: 'move-column-right',
+    t: 'Move Column Right',
+    a: ['table'],
+    when: onCell((t, at) => at.col < t.cols - 1),
+    run: change((s, t, at) => moveColumn(s, t, at, 1)),
+  },
+  {
+    id: 'align-column',
+    t: 'Align Column',
+    a: ['left center right', 'table'],
+    when: onCell((t, at) => at.col < t.dashes.cells.length),
+    run: change(alignColumn),
+  },
+  { id: 'remove-table', t: 'Remove Table', a: ['delete table'], when: onCell(), run: change(removeTable) },
   { id: 'search-notes', t: 'Search Notes', k: ['/'], a: ['find in notes'], when: here, run: searchNotes },
   { id: 'create-folder', t: 'New Folder', a: ['notes folder'], when: here, run: () => openCmd('newfolder') },
   {
