@@ -4161,13 +4161,20 @@ textarea {
   margin: 0 0 -1px -1px; /* one line between cells, not two */
   padding: 4px 10px;
   border: 1px solid var(--line-2);
-  white-space: pre-wrap; /* its last space takes no room: text stands at the right edge */
+  white-space: pre-wrap;
 }
 .nt-body .cm-td.center {
   text-align: center;
 }
 .nt-body .cm-td.right {
   text-align: right;
+}
+/* the space a cell ends in (livetables.ts row) takes no room: numbers end in one line, however their row is written */
+.nt-body .cm-td.right.pad {
+  padding-right: calc(10px - var(--sp));
+}
+.nt-body .cm-td.center.pad {
+  padding-left: calc(10px + var(--sp));
 }
 .nt-body .cm-th {
   font-weight: 700;

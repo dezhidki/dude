@@ -171,7 +171,7 @@ function tracks(v: EditorView, t: Table, font: string): string {
     min += low;
     return `minmax(${low}px,${px}px)`;
   });
-  return `grid-template-columns:${cols.join(' ')};min-width:${min}px;--d:${t.lists}`;
+  return `grid-template-columns:${cols.join(' ')};min-width:${min}px;--sp:${widthOf(font, ' ', true)[0]}px;--d:${t.lists}`;
 }
 
 const fontOf = (v: EditorView) => {
@@ -302,9 +302,8 @@ const plugin = ViewPlugin.fromClass(
         if (bare || x.to < c.to) {
           x.to++;
         }
-        marks.push(
-          Decoration.mark({ class: nil ? `${cls[k]} cm-tnil` : cls[k], attributes: { role } }).range(x.from, x.to),
-        );
+        const pad = nil ? ' cm-tnil' : s.sliceDoc(x.to - 1, x.to) === ' ' ? ' pad' : '';
+        marks.push(Decoration.mark({ class: cls[k] + pad, attributes: { role } }).range(x.from, x.to));
         if (!bare) {
           this.escapes(s, x, rest);
         }
