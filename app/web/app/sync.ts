@@ -42,7 +42,7 @@ export const syncBad = (s: SyncStatus) => s.state === 'stopped' || s.state === '
 /** the status in one line; '' with nothing to say */
 export function syncLine(s: SyncStatus): string {
   if (s.state === 'paused') {
-    return `sync paused: would trash ${s.trash} notes. run Sync Notes to go on.`;
+    return `sync paused: would trash ${s.trash} notes or pictures. run Sync Notes to go on.`;
   }
   if (s.said === 'NOTES_PARTIAL' && s.unread) {
     return `folder not readable: ${s.unread}. sync waits.`;
