@@ -55,6 +55,7 @@ Builds are unsigned. First run:
   - Mail on events: open or make one, then `Mod Shift M` attaches a mail. Kept here only, never on the server. A series' mail is on every date, and in Edit Series.
 - **Todo board**: week as columns, one per day, plus someday. Todos carry labels, tasks, notes and mail. `D` on a mail makes one. Drag a card to move it. Filter by label. Settings: weekends, declined events, week start, for week and board.
 - **Notes**: plain `.md` files in one folder (`~/Notes`, or pick one). Other apps open them too. Folders, `[[links]]` by name, notes linked from, search over all notes. Saves as you type. Another app's change shows; when both changed, both are kept. Trash is a folder.
+  - Pictures show in the note: `![[pic.png]]`, `![[pic.png|300]]` (300 px wide), `![words](path/pic.png)`, or an `https` address. Cursor on one shows its text. Paste or drop one while editing, or `Mod K`, then **Add Picture**: dude saves it in `images` in the notes folder. 20 MB max each.
   - Links to mail, events, todos and people: `Mod K`, then **Copy Link** or **Add to Note**, links the open mail, event or todo. `@` in a note links a person. What is linked shows `in notes:`.
   - Todo links, and links to events kept here (no calendar connected), work only on the computer they were made on.
 - **WebDAV sync**: notes sync both ways with your WebDAV server. see [WebDAV sync](#webdav-sync).

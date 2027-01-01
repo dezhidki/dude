@@ -96,62 +96,123 @@ export function notesLinking(
 // [[…]] (an embed's ! with it), [text](address), and a bare web address
 const LINK = /!?\[\[([^[\]\n]*)\]\]|\[[^[\]\n]*\]\(([^()\s]+)\)|https?:\/\/[^\s<>()[\]`]*[^\s<>()[\].,;:!?'"`*_]/g;
 
-/** the links in a note, in order; none in code (a fenced block, or between backticks) */
-export function linksIn(text: string): Link[] {
-  const out: Link[] = [];
+/** a picture drawn in a note: a file in the folder (target: its name or path, its ending too; md: written as a Markdown
+ * picture, read from its note's folder first) or one on the web (url) */
+export interface Pic extends Pick<Link, 'from' | 'to' | 'target' | 'md' | 'url'> {
+  /** its words, '' for none */
+  alt: string;
+  /** as wide as written (`|300`), in px */
+  width?: number;
+}
+/** what a picture's file name ends in */
+export const PICTURE_FILE = /\.(png|jpe?g|gif|webp|avif|bmp|svg)$/i;
+// ![[name|300]], and ![words|300](address) with the address in < > or not (( ) in pairs: `Shot (1).png`), a "title" after.
+// Each part stops where the next picture starts, so a long run of ![ or ]( is read once
+const PICTURE =
+  /!\[\[([^[\]\n]*)\]\]|!\[([^[\]\n]*)\]\((?:<([^<>\n]*)>|((?:[^()\s]|\([^()\s]*\))+))(?:[ \t]+"[^"\n]*")?\)/g;
+/** a line's pictures drawn at most: past them it shows as written */
+const PER_LINE = 100;
+
+/** the picture PICTURE's groups name; null: no picture (a note embedded, an address of another kind) */
+function pictureOf([wiki, words, angled, bare]: (string | undefined)[]): Omit<Pic, 'from' | 'to'> | null {
+  const [first, ...rest] = (wiki ?? words ?? '').split(/\\?\|/), // a table writes | as \|
+    size = /^\s*(\d{1,4})(?:x\d+)?\s*$/.exec(rest.at(-1) ?? ''),
+    width = Number(size?.[1]) || undefined,
+    said = (size ? rest.slice(0, -1) : rest).join(' ').trim();
+  if (wiki !== undefined) {
+    const target = first.split(/[#^]/)[0].trim();
+    return PICTURE_FILE.test(target) ? { target, alt: said, width } : null;
+  }
+  const href = angled ?? bare ?? '',
+    alt = `${first} ${said}`.trim();
+  if (/^https?:\/\//i.test(href)) {
+    return { url: href, alt, width };
+  }
+  let target = href.split('#')[0];
+  try {
+    target = decodeURIComponent(target);
+  } catch {} // a stray % stays as written
+  return PICTURE_FILE.test(target) && !/^[a-z][\w+.-]*:/i.test(href) ? { target, md: true, alt, width } : null;
+}
+
+/** the pictures in a note, in order; none in code */
+export function picturesIn(text: string): Pic[] {
+  const out: Pic[] = [];
+  for (const { plain, at } of plainLines(text)) {
+    let n = 0;
+    for (const m of plain.matchAll(PICTURE)) {
+      const p = pictureOf(m.slice(1));
+      if (p && n++ < PER_LINE) {
+        out.push({ from: at + m.index, to: at + m.index + m[0].length, ...p });
+      }
+    }
+  }
+  return out;
+}
+
+/** each line of a note outside a fenced block, its code spans blanked (same length), and where it starts */
+function* plainLines(text: string): Generator<{ plain: string; at: number }> {
   let at = 0,
     fence = false;
   for (const line of text.split('\n')) {
     if (/^ {0,3}(```|~~~)/.test(line)) {
       fence = !fence;
     } else if (!fence) {
-      const plain = line.replace(/`[^`]*`/g, (c) => ' '.repeat(c.length)); // code spans blanked, same length
-      for (const m of plain.matchAll(LINK)) {
-        const from = at + m.index,
-          to = from + m[0].length;
-        if (m[1] !== undefined) {
-          // a table writes the label's | as \|
-          const target = m[1].split(/\\?\|/)[0].split(/[#^]/)[0].trim().replace(/\.md$/i, '');
-          if (target) {
-            out.push({ from, to, target });
-          }
-        } else if (m[2] !== undefined) {
-          const href = m[2],
-            d = DUDE.exec(href);
-          if (d) {
-            try {
-              const kind = (d[1] || d[3]) as DudeKind,
-                id = norm(kind, decodeURIComponent(d[2] || d[4]));
-              if (id) {
-                // an empty id (<>) makes no link; the label holds no ], so the first ]( ends it
-                const cut = m[0].indexOf('](');
-                out.push({
-                  from,
-                  to,
-                  dude: { kind, id, ...(d[5] && { day: d[5] }) },
-                  label: line.slice(m.index + 1, m.index + cut), // from the line: plain has its code spans blanked
-                  addr: from + cut,
-                });
-              }
-            } catch {} // a bad % makes no link
-          } else if (/^(https?|mailto):/i.test(href)) {
-            out.push({ from, to, url: href });
-          } else if (!/^[a-z][\w+.-]*:/i.test(href)) {
-            const file = href.split('#')[0];
-            if (/\.md$/i.test(file)) {
-              let target = file.slice(0, -3);
-              try {
-                target = decodeURIComponent(target);
-              } catch {} // a stray % stays as written
-              out.push({ from, to, target, md: true });
-            }
-          }
-        } else {
-          out.push({ from, to, url: m[0] });
-        }
-      }
+      yield { plain: line.replace(/`[^`]*`/g, (c) => ' '.repeat(c.length)), at };
     }
     at += line.length + 1;
+  }
+}
+
+/** the links in a note, in order; none in code (a fenced block, or between backticks), and a picture is none */
+export function linksIn(text: string): Link[] {
+  const out: Link[] = [];
+  for (const { plain: seen, at } of plainLines(text)) {
+    const plain = seen.replace(PICTURE, (c, ...m) => (pictureOf(m) ? ' '.repeat(c.length) : c));
+    for (const m of plain.matchAll(LINK)) {
+      const from = at + m.index,
+        to = from + m[0].length;
+      if (m[1] !== undefined) {
+        // a table writes the label's | as \|
+        const target = m[1].split(/\\?\|/)[0].split(/[#^]/)[0].trim().replace(/\.md$/i, '');
+        if (target) {
+          out.push({ from, to, target });
+        }
+      } else if (m[2] !== undefined) {
+        const href = m[2],
+          d = DUDE.exec(href);
+        if (d) {
+          try {
+            const kind = (d[1] || d[3]) as DudeKind,
+              id = norm(kind, decodeURIComponent(d[2] || d[4]));
+            if (id) {
+              // an empty id (<>) makes no link; the label holds no ], so the first ]( ends it
+              const cut = m[0].indexOf('](');
+              out.push({
+                from,
+                to,
+                dude: { kind, id, ...(d[5] && { day: d[5] }) },
+                label: text.slice(from + 1, from + cut), // from the text: plain has its code spans blanked
+                addr: from + cut,
+              });
+            }
+          } catch {} // a bad % makes no link
+        } else if (/^(https?|mailto):/i.test(href)) {
+          out.push({ from, to, url: href });
+        } else if (!/^[a-z][\w+.-]*:/i.test(href)) {
+          const file = href.split('#')[0];
+          if (/\.md$/i.test(file)) {
+            let target = file.slice(0, -3);
+            try {
+              target = decodeURIComponent(target);
+            } catch {} // a stray % stays as written
+            out.push({ from, to, target, md: true });
+          }
+        }
+      } else {
+        out.push({ from, to, url: m[0] });
+      }
+    }
   }
   return out;
 }
@@ -172,22 +233,27 @@ const depth = (p: string) => p.split('/').length;
 /** the nearer of two notes a name reaches: fewer folders, then the shorter path */
 const nearer = (a: string, b: string) => depth(a) - depth(b) || a.length - b.length || (a < b ? -1 : 1);
 
-/** the note a link reaches from the note at `at`, null: none. A path is from the top (a Markdown link's from its own
+/** the note (or with ext '', the picture) a link reaches from the note at `at`, null: none. A path is from the top (a Markdown link's from its own
  * folder first), else the end of a path; a name anywhere, the nearer of two. Case doesn't count; the trash never */
-export function resolve(l: Link | undefined, at: string, paths: readonly string[]): string | null {
+export function resolve(
+  l: Partial<Link> | undefined,
+  at: string,
+  paths: readonly string[],
+  ext = '.md',
+): string | null {
   const t = l?.target?.toLowerCase();
   if (!t) {
     return null;
   }
   const live = paths.filter((p) => !inTrash(p)),
-    exact = (q: string) => live.find((p) => p.toLowerCase() === `${q}.md`);
+    exact = (q: string) => live.find((p) => p.toLowerCase() === q + ext);
   if (l?.md || t.includes('/')) {
     const hit = (l?.md && exact(walk(`${dirOf(at).toLowerCase()}/${t}`))) || exact(walk(t));
     if (hit) {
       return hit;
     }
   }
-  const end = `/${walk(t)}.md`;
+  const end = `/${walk(t)}${ext}`;
   return (
     live
       .filter((p) => {
@@ -201,6 +267,32 @@ export function resolve(l: Link | undefined, at: string, paths: readonly string[
 /** what dude writes in [[…]] for the note at target: its name, or its path when the name reaches another */
 export const linkTo = (target: string, paths: readonly string[]) =>
   resolve({ from: 0, to: 0, target: titleOf(target) }, '', paths) === target ? titleOf(target) : target.slice(0, -3);
+
+/** what dude writes to draw the picture at path: its name, or its path when the name reaches another */
+export function pictureLink(path: string, paths: readonly string[]): string {
+  const name = path.slice(path.lastIndexOf('/') + 1);
+  return `![[${resolve({ target: name }, '', paths, '') === path ? name : path}]]`;
+}
+
+const KINDS: [string, RegExp][] = [
+  ['png', /^\x89PNG/],
+  ['jpg', /^\xff\xd8\xff/],
+  ['gif', /^GIF8/],
+  ['webp', /^RIFF.{4}WEBP/s],
+  ['avif', /^.{4}ftyp.*avi[fs]/s],
+  ['bmp', /^BM/],
+];
+/** the kind of picture bytes are, as a file name ends (a .png from the web is often a webp); null: none dude saves */
+export function pictureKind(b: Uint8Array): string | null {
+  const head = String.fromCharCode(...b.subarray(0, 32));
+  return KINDS.find(([, re]) => re.test(head))?.[0] ?? null;
+}
+
+/** t as a file name can take it, by titleError's rules */
+export function safeName(t: string): string {
+  const s = [...t.replace(new RegExp(BAD, 'g'), '-').replace(/^[.\s]+/, '')].slice(0, 80).join('').trim();
+  return titleError(s) ? 'picture' : s;
+}
 
 /** a note path as a Markdown link writes it */
 const href = (p: string) => p.split('/').map(enc).join('/');

@@ -4,6 +4,7 @@ import { copy, MOD, S } from '../core.ts';
 import { linkTarget, linkText } from '../dudelinks.tsx';
 import { openCmd } from '../layer.tsx';
 import { addToNote, askTitle, jumpNote, searchNotes, trashNote } from '../noteacts.ts';
+import { canAddPicture, pickPictures } from '../noteimages.ts';
 import { goNotes, N, pickNotes } from '../notes.ts';
 import { openHistory, syncNow } from '../sync.ts';
 import { table } from './command.ts';
@@ -34,6 +35,13 @@ export const NOTES = table([
     run: () => openCmd('notefolder'),
   },
   { id: 'trash-note', t: 'Trash Note', k: ['#'], a: ['delete note'], when: live, run: () => void trashNote() },
+  {
+    id: 'add-picture',
+    t: 'Add Picture',
+    a: ['image', 'photo', 'screenshot'],
+    when: () => live() && canAddPicture(),
+    run: pickPictures,
+  },
   { id: 'search-notes', t: 'Search Notes', k: ['/'], a: ['find in notes'], when: here, run: searchNotes },
   { id: 'create-folder', t: 'New Folder', a: ['notes folder'], when: here, run: () => openCmd('newfolder') },
   {
