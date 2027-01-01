@@ -22,8 +22,7 @@ const { addToEnd, changeNote, createNote, noteId, noteShut, readyAdd, readyChang
   '../../web/app/notesteps.ts'
 );
 
-const files = () => (S.notes as { files: Record<string, string | null> }).files,
-  disk = async () => Object.fromEntries((await N.open())?.files.map((f) => [f.path, f.text]) ?? []),
+const disk = async () => Object.fromEntries((await N.open())?.files.map((f) => [f.path, f.text]) ?? []),
   settle = () => new Promise((r) => setTimeout(r, 20)).then(settled),
   undo = () => (M.undo.pop() as Undo).note();
 useHomeNotes();
