@@ -221,6 +221,7 @@ function fresh(f: NotesFolder): NotesState {
     files: Object.fromEntries(f.files.map((x) => [x.path, x.text])),
     locked: Object.fromEntries(f.files.flatMap((x) => (x.lock ? [[x.path, x.lock]] : []))),
     dirs: f.dirs,
+    images: f.images,
     open: null,
     edit: false,
     dirty: false,
@@ -762,6 +763,9 @@ export function applyDiff(d: NotesDiff, outside: boolean) {
   }
   if (d.dirs) {
     n.dirs = d.dirs;
+  }
+  if (d.images) {
+    n.images = d.images;
   }
   if (n.open && n.locked[n.open]) {
     n.edit = false; // made read only while typed in: its text not saved (a save at once, below) goes beside

@@ -680,6 +680,8 @@ const noteHandlers = {
     keepHistory(rel, d.files[0].path);
     return d;
   }),
+  image: notes.image,
+  addImage: notes.addImage,
   syncStatus: () => notesync.status(),
   syncSet: notesync.connect,
   syncNow: notesync.now,

@@ -683,6 +683,7 @@ const folderOf = (): NotesFolder => ({
   dir: shelf.dir,
   files: [...shelf.files].sort(([a], [b]) => (a < b ? -1 : 1)).map(([path, text]) => noteFile(path, text)),
   dirs: [...shelf.dirs].sort(),
+  images: {},
 });
 /** the folders a note's path is in, kept (the trash isn't one) */
 const dirsOf = (p: string) => {
@@ -787,6 +788,12 @@ export const DemoNotes: Notes & {
     shelf.files.set(r, text);
     moveLock(p, r);
     return { files: [noteFile(r, text)], gone: [p] };
+  },
+  async image() {
+    return NOTE_NO('GONE'); // stub
+  },
+  async addImage() {
+    return NOTE_NO('BAD_PATH'); // stub
   },
   saveNow(p, text, base) {
     try {

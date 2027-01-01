@@ -134,6 +134,8 @@ const NOTE_ARGS: { [K in keyof NoteCalls]: Checks<Parameters<NoteCalls[K]>> } = 
   mkdir: [str],
   move: [str, str],
   trash: [str],
+  image: [str],
+  addImage: [str, (v) => v instanceof Uint8Array],
   syncStatus: [],
   syncSet: [str, str, str],
   syncNow: [],

@@ -87,6 +87,8 @@ contextBridge.exposeInMainWorld(
     mkdir: (path) => note('mkdir', path),
     move: (from, to) => note('move', from, to),
     trash: (path) => note('trash', path),
+    image: (path) => note('image', path),
+    addImage: (path, data) => note('addImage', path, data),
     saveNow: (path, text, base) => ipcRenderer.sendSync('notes-now', path, text, base),
     onChange: (cb) => ipcRenderer.on('dude:notes', (_, d) => cb(d)),
     syncStatus: () => note('syncStatus'),

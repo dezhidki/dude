@@ -343,6 +343,16 @@ export function trash(rel: string): NotesDiff {
   }
 }
 
+/** a picture's bytes, for the window */
+export function image(_rel: string): Uint8Array<ArrayBuffer> {
+  return fail('GONE'); // stub
+}
+
+/** bytes from the window as a new picture at rel, or the first free numbered name */
+export function addImage(_rel: string, _data: Uint8Array): { path: string; diff: NotesDiff } {
+  return fail('BAD_PATH'); // stub
+}
+
 /** a folder made, with those it is in */
 export function mkdir(rel: string): NotesDiff {
   fs.mkdirSync(inside(rel, 'dir'), { recursive: true });
@@ -578,7 +588,7 @@ export function useDir(abs: string | null): NotesFolder {
       files.push({ path: rel, ...f });
     }
   }
-  return { dir: abs, files: files.sort(byPath), dirs };
+  return { dir: abs, files: files.sort(byPath), dirs, images: {} };
 }
 
 // ---------- the folder in use: main's own ----------
@@ -611,12 +621,12 @@ export function open(): NotesFolder {
   const d = kept();
   if (!d || !fs.statSync(d, { throwIfNoEntry: false })?.isDirectory()) {
     useDir(null);
-    return { dir: null, files: [], dirs: [] };
+    return { dir: null, files: [], dirs: [], images: {} };
   }
   if (real() && root === fs.realpathSync(d)) {
     rescan(); // another app's changes since, into mem; the watcher has nothing to send for them then
     const files = [...mem].map(([p, m]): NoteFile => ({ path: p, text: m.text, ...(m.lock && { lock: m.lock }) }));
-    return { dir: shown(d), files: files.sort(byPath), dirs: dirsNow };
+    return { dir: shown(d), files: files.sort(byPath), dirs: dirsNow, images: {} };
   }
   return { ...useDir(d), dir: shown(d) };
 }

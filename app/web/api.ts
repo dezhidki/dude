@@ -537,13 +537,19 @@ export interface NotesDiff {
   files: NoteFile[];
   gone: string[];
   dirs?: string[];
+  /** the folder's pictures whole, when any changed */
+  images?: Images;
 }
+
+/** the pictures in the notes folder (never the trash's): a path and its stamp, another one each time its bytes change */
+export type Images = Record<string, string>;
 
 /** the notes folder read whole: dir as shown (null: none picked yet), its notes and its folders */
 export interface NotesFolder {
   dir: string | null;
   files: NoteFile[];
   dirs: string[];
+  images: Images;
 }
 
 /** why notes sync stopped or waits. SHARE_LINK: a copyparty share link, which never has move or delete.
@@ -613,6 +619,10 @@ export interface Notes {
   move(from: string, to: string): Promise<NotesDiff>;
   /** into the trash folder */
   trash(path: string): Promise<NotesDiff>;
+  /** a picture's bytes. GONE, TOO_BIG, or BAD_PATH for a file that's no picture */
+  image(path: string): Promise<Uint8Array<ArrayBuffer>>;
+  /** bytes pasted or dropped, saved as a new picture under a free name (path, else `Name 2.png`…): the path it took */
+  addImage(path: string, data: Uint8Array<ArrayBuffer>): Promise<{ path: string; diff: NotesDiff }>;
   /** write, synchronous: the save at quit. 'ok' or the failure's word */
   saveNow(path: string, text: string, base: string | null): string;
   /** another app's changes, as they come */

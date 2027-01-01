@@ -12,6 +12,7 @@ import type {
   CalEvent,
   Folder,
   Guest,
+  Images,
   IndexStatus,
   KeyStatus,
   Mail,
@@ -258,6 +259,8 @@ export interface NotesState {
   /** the notes that open read only, and why (main's word) */
   locked: Record<string, NoteLock>;
   dirs: string[];
+  /** the folder's pictures, each with its stamp (api.ts Images) */
+  images: Images;
   open: string | null;
   edit: boolean;
   /** the open note holds text not saved yet */
