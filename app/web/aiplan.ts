@@ -405,7 +405,7 @@ export function stepView(
  * Not the joiners between letters and in an emoji, which need them */
 export const unhide = (t: string) =>
   t.replace(
-    /(?<!\ufe0f|[\p{L}\p{M}\p{Extended_Pictographic}\p{Emoji_Modifier}])[\u200c\u200d]|[\u200c\u200d](?![\p{L}\p{M}\p{Extended_Pictographic}])|(?![\n\t\u200c\u200d])[\p{Cc}\p{Cf}\u034f\u115f\u1160\u2028\u2029\u3164\uffa0\ufe00-\ufe0d\u{e0100}-\u{e01ef}]/gu,
+    /(?<!\ufe0f|[\p{L}\p{M}\p{Extended_Pictographic}\p{Emoji_Modifier}])[\u200c\u200d]|[\u200c\u200d](?![\p{L}\p{M}\p{Extended_Pictographic}])|(?![\n\t\u200c\u200d])(?:\u034f|(?![\ufe0e\ufe0f])\p{Variation_Selector}|[\p{Cc}\p{Cf}\u115f\u1160\u2028\u2029\u3164\uffa0])/gu,
     (c) => `[U+${(c.codePointAt(0) as number).toString(16).toUpperCase().padStart(4, '0')}]`,
   );
 

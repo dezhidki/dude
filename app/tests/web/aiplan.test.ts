@@ -331,6 +331,7 @@ test('unhide: what shows nothing, or turns text around, is named', () => {
     unhide('a\u202e54321\u202c b\u200b\u{e0041}\u00ad'),
     'a[U+202E]54321[U+202C] b[U+200B][U+E0041][U+00AD]',
   );
+  assert.strictEqual(unhide('x\ufe01\u{e0101}'), 'x[U+FE01][U+E0101]');
   for (const t of ['a\n\tb', '👩‍💻 👍🏽‍♂️ ❤️', 'می‌خواهم', 'שלום', 'é ä']) {
     assert.strictEqual(unhide(t), t);
   }

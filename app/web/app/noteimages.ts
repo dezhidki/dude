@@ -291,22 +291,24 @@ function place(v: EditorView, note: string, id: number, paths: string[]): boolea
   fresh.add(paths[paths.length - 1]);
   const insert = paths.map((p) => pictureLink(p, Object.keys(n.images))).join('\n'),
     from = v.state.sliceDoc(h.from, h.to) === h.was ? h.from : h.to, // typed in since: nothing replaced
-    end = from + insert.length,
-    at = box?.state.selection.main;
+    at = box?.state.selection.main,
+    // through the box's own rules, shown or not: in a table they stay in their cell
+    tr = (box ?? v).state.update({
+      changes: { from, to: h.to, insert },
+      effects: fill.of(id),
+      annotations: isolateHistory.of('full'),
+      userEvent: 'input.paste',
+      ...(at?.from === h.from &&
+        at.to === h.to && { selection: { anchor: from + insert.length }, scrollIntoView: true }),
+    });
   if (!n.edit) {
-    nm.carets.set(n.open, end); // Enter goes on after them
+    nm.carets.set(n.open, tr.changes.mapPos(h.to, 1)); // Enter goes on after them
   }
   if (!box) {
-    edited(nm.text.slice(0, from) + insert + nm.text.slice(h.to));
+    edited(tr.newDoc.toString());
     return true;
   }
-  box.dispatch({
-    changes: { from, to: h.to, insert },
-    effects: fill.of(id),
-    annotations: isolateHistory.of('full'),
-    userEvent: 'input.paste',
-    ...(at?.from === h.from && at.to === h.to && { selection: { anchor: end }, scrollIntoView: true }),
-  });
+  box.dispatch(tr);
   return true;
 }
 

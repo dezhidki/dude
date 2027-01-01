@@ -138,6 +138,9 @@ test('pieces: joined by two steps, or with what the note ends in', () => {
     assert.deepStrictEqual(loads(add(add('note', a), b)), [], `two steps: ${a} + ${b}`);
     assert.deepStrictEqual(loads(add(a, b)), [], `the note's ${a} + ${b}`);
   }
+  for (const was of ['| a | b |\n|---|:-:|\n| 1 | 2 |', 'x\n\na | b\n-|-', '> | a |\n> | - |\n']) {
+    assert.strictEqual(opensOn(was), true, was); // a line under a table is its next row
+  }
   // a list goes on as one: no empty line put in it
   for (const was of ['- milk', '- ![a](https://ok.example/a.png)', 'a < b', '![[a.png]]', 'x\n\n- [ ] y']) {
     assert.strictEqual(opensOn(was), false, was);

@@ -255,8 +255,14 @@ export function guard(tr: Transaction): TransactionSpec | readonly TransactionSp
         line = ins.includes('\n') ? ins.slice(0, ins.indexOf('\n')) : ins + rest;
       if (over && /[^\s>]/.test(line)) {
         if (!ins) {
-          other = true; // the line under it pulled up: the caret goes in the table instead
-          caret = settle(s, over.to, 0);
+          other = true;
+          if (e > l.to + 1) {
+            put(f, l.to); // the blank line stays between, and what was selected under it goes
+            put(l.to + 1, e);
+            caret = f + 1;
+          } else {
+            caret = settle(s, over.to, 0); // the line under it pulled up: the caret goes in the table instead
+          }
           return;
         }
         if (!/^\|./.test(ins)) {
@@ -623,13 +629,13 @@ function sheet(text: string): string[][] {
   }
   return rows;
 }
-/** rows written as markdown, the dashes row left out */
+/** rows written as markdown, the dashes row under the first left out. Not a row of lone -: those are cells' text */
 function rowsOf(s: EditorState, text: string): string[][] {
   const doc = s.toText(text);
   return text
     .split('\n')
     .map((_, i) => readRow(doc, doc.line(i + 1).from).cells.map((c) => str(doc, c)))
-    .filter((r) => !r.every((c) => /^:?-+:?$/.test(c)));
+    .filter((r, i) => i !== 1 || !r.every((c) => /^:?-+:?$/.test(c)) || r.every((c) => c === '-'));
 }
 
 /** the cells in text pasted from a sheet (tabs, or a table by its html), or copied from a table here; null: it's text */
@@ -684,7 +690,7 @@ export function copied(s: EditorState): string | null {
   );
   const out = rows.map(line);
   if (!a.row && b.row) {
-    out.splice(1, 0, line(t.dashes.cells.slice(a.col).map((c) => str(s.doc, c))));
+    out.splice(1, 0, line(t.dashes.cells.slice(a.col).map((c) => str(s.doc, c).replace(/^-$/, '---'))));
   }
   return out.join('\n');
 }

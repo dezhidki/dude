@@ -374,7 +374,9 @@ export function putText(path: string, text: string) {
     nm.waiting.set(path, { text, base: held ? held.base : was });
     pump();
   } else if (v) {
-    v.dispatch({ changes: diff(was, text), annotations: isolateHistory.of('full'), userEvent: 'input' });
+    // filter: none of a table's rules for what is typed (tables.ts guard). This is the whole text as it must be
+    const changes = diff(was, text);
+    v.dispatch({ changes, annotations: isolateHistory.of('full'), userEvent: 'input', filter: false });
   } else {
     edited(text);
   }

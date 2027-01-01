@@ -354,15 +354,29 @@ const toggleMark =
       for (let l = state.doc.lineAt(r.from).number; l <= state.doc.lineAt(r.to).number; l++) {
         const line = state.doc.line(l);
         const lead = (LEAD.exec(line.text) as RegExpExecArray)[0].length;
-        let [f, t] = [Math.max(r.from, line.from + lead), Math.min(r.to, line.to)];
-        while (f < t && /\s/.test(text[f])) {
-          f++;
-        }
-        while (f < t && /\s/.test(text[t - 1])) {
-          t--;
-        }
-        if (f < t) {
-          segs.push([f, t]);
+        let parts = [[line.from + lead, line.to]];
+        syntaxTree(state).iterate({
+          from: line.from,
+          to: line.to,
+          enter: (x) => {
+            if (x.name === 'Table') {
+              parts = []; // its cells, each on its own; its dashes none
+            } else if (x.name === 'TableCell') {
+              parts.push([x.from, x.to]);
+            }
+          },
+        });
+        for (const [a, b] of parts) {
+          let [f, t] = [Math.max(r.from, a), Math.min(r.to, b)];
+          while (f < t && /\s/.test(text[f])) {
+            f++;
+          }
+          while (f < t && /\s/.test(text[t - 1])) {
+            t--;
+          }
+          if (f < t) {
+            segs.push([f, t]);
+          }
         }
       }
       const out: ChangeSpec[] = [];

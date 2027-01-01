@@ -45,4 +45,20 @@ export const notesTables: Step[] = [
     'paste',
     `__at('| Bo'); __paste('a|b\\t2\\t3\\nc\\t5\\t6\\n'); __doc('above\\n\\n| Name | What |  |\\n| :-- | --: | --- |\\n| Ada | **bold** a\\\\|b |\\n| a\\\\|b | 2 | 3 |\\n| c | 5 | 6 |\\n\\nbelow\\n', 'sheet'); __key('z', { ctrlKey: true }); __doc(__T, 'undo'); __at('| Bo'); __paste(' one\\ntwo'); __doc(__T.replace('Bo', 'Bo one two'), 'lines'); __key('z', { ctrlKey: true }); __key('Escape'); await __until(() => !__S.notes.edit); await __until(() => __S.notes.files['T.md'] === __T);`,
   ),
+  // text that dude writes, not the user, goes in as it is, the note being edited or not: a plan's change over several
+  // cells, and its line under a table
+  step(
+    'plan',
+    `const t = __T.replace('\\n\\nbelow\\n', '\\n'), now = t.replace('Ada', 'Jun').replace('Bo |', 'Kim |'), run = (c, v) => __run(c, v); __notes.outside.put('T.md', t); await __until(() => __view().state.doc.toString() === t); for (const edit of [false, true]) { if (edit) { __key('Enter'); await __until(() => document.activeElement === __box()); } await run('change-note', { target: 'T.md\\n' + t, text: now }); __doc(now, 'changed, edit ' + edit); if (edit) { __key('Escape'); await __until(() => !__S.notes.edit); } __key('z'); await __until(() => __view().state.doc.toString() === t).catch(() => __doc(t, 'Z ' + edit + ' ' + __toast())); if (edit) { __key('Enter'); await __until(() => document.activeElement === __box()); } await run('add-to-note', { note: 'T.md', text: 'call' }); __doc(t + '\\ncall\\n', 'added, edit ' + edit); if (edit) { __key('Escape'); await __until(() => !__S.notes.edit); } __key('z'); await __until(() => __view().state.doc.toString() === t).catch(() => __doc(t, 'Z add ' + edit + ' ' + __toast())); } await __until(() => !__S.notes.dirty && __S.notes.files['T.md'] === t, 3000);`,
+  ),
+  // over several cells: a paste fills from the first, and a mark goes round each cell's words
+  step(
+    'cells picked',
+    `const t = '| a | b |\\n|---|---|\\n| one | two |\\n| three | four |\\n'; __notes.outside.put('T.md', t); await __until(() => __view().state.doc.toString() === t); __key('Enter'); await __until(() => document.activeElement === __box()); const pick = (a, b) => __view().dispatch({ selection: { anchor: t.indexOf(a), head: t.indexOf(b) + b.length } }); pick('one', 'four'); __paste('1\\t2\\n3\\t4'); __doc('| a | b |\\n|---|---|\\n| 1 | 2 |\\n| 3 | 4 |\\n', 'pasted'); __key('z', { ctrlKey: true }); __doc(t, 'undo'); pick('one', 'four'); __key('b', { ctrlKey: true }); __doc('| a | b |\\n|---|---|\\n| **one** | **two** |\\n| **three** | **four** |\\n', 'bold'); __key('z', { ctrlKey: true }); __doc(t, 'undo'); __at('one'); __paste('| - | - |'); __doc(t.replace('| one | two |', '| - | - |'), 'dashes'); __key('z', { ctrlKey: true });`,
+  ),
+  // pictures added while reading stay in the cell the caret was last in
+  step(
+    'pictures',
+    `const t = '| a | b |\\n|---|---|\\n| one | two |\\n| three | four |\\n'; __at('two'); __key('Escape'); await __until(() => !__S.notes.edit); const was = HTMLInputElement.prototype.click; HTMLInputElement.prototype.click = function () { const d = new DataTransfer(), png = Uint8Array.from(atob('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg=='), (c) => c.charCodeAt(0)); for (const n of ['pa.png', 'pb.png']) d.items.add(new File([png], n, { type: 'image/png' })); Object.defineProperty(this, 'files', { value: d.files }); this.dispatchEvent(new Event('change')); }; try { __press('add-picture'); await __until(() => /pb/.test(__view().state.doc.toString()), 2000); } finally { HTMLInputElement.prototype.click = was; } __doc(t.replace('two', 'two![[pa.png]] ![[pb.png]]'), 'pictures');`,
+  ),
 ];

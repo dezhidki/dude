@@ -275,11 +275,13 @@ export function linkPictures(written: string, was = ''): string {
 /** was may end inside something an empty line does not close (HTML's raw blocks, a code block) */
 export const staysOpen = (was: string) => /<(?:pre|script|style|textarea)\b|<[!?]|```|~~~/i.test(was);
 
-/** was ends in something a next line could finish (a picture, [name]:, a tag): text added goes after an empty line */
+/** was ends in something a next line could finish (a picture, [name]:, a tag) or be a row of (a table): text added goes
+ * after an empty line */
 export function opensOn(was: string): boolean {
   const last = was.slice(was.lastIndexOf('\n\n') + 1).replace(PICTURE, ''),
     tag = last.lastIndexOf('<');
   return (
+    last.split('\n').some((l, i) => i > 0 && l.includes('-') && l.includes('|') && /^[\s>|:-]+$/.test(l)) ||
     last.includes('![') ||
     last.trimEnd().endsWith(']:') ||
     (tag > last.lastIndexOf('>') && /^<[a-z]/i.test(last.slice(tag)))

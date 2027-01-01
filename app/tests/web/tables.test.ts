@@ -154,6 +154,12 @@ test('a delete leaves the borders', () => {
   assert.strictEqual(back(`^${T}\n\nend^`), '^');
 });
 
+test('a delete from the blank line under a table takes what is selected, and the line stays', () => {
+  assert.strictEqual(back(`${T}\n^\nfoo ^bar`), `${T}\n\n^bar`);
+  assert.strictEqual(back(`${T}\n^\nfoo\nmore ^bar`), `${T}\n\n^bar`);
+  assert.strictEqual(back(`${T}\n\n^bar`), `${T.slice(0, -2)}^ |\n\nbar`); // only the line's break: as before
+});
+
 test('Tab and Enter', () => {
   const tab: Op = (s, t, a) => step(s, t, a, 1),
     bk: Op = (s, t, a) => step(s, t, a, -1);
@@ -237,6 +243,14 @@ test('cells copied and pasted', () => {
     ['1', '2'],
     ['3', '4'],
   ]);
+  // a row of - is some cells' text: only a real dashes row, under the first, is left out
+  assert.deepStrictEqual(cellsIn(s, '| a | b |\n| - | - |\n| 3 | 4 |'), [
+    ['a', 'b'],
+    ['-', '-'],
+    ['3', '4'],
+  ]);
+  assert.deepStrictEqual(cellsIn(s, '|---|---|'), [['---', '---']]);
+  assert.strictEqual(copied(at('| ^a |\n| - |\n| 1^ |')), '| a |\n| --- |\n| 1 |');
   assert.strictEqual(cellsIn(s, 'a\nb'), null);
   assert.strictEqual(cellsIn(s, 'a | b'), null);
   const paste = (text: string, c: string[][]) => run(text, (x, t, a) => fill(x, t, a, c));

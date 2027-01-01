@@ -547,11 +547,14 @@ const keys = keymap.of([
 
 const kept = EditorState.transactionFilter.of((tr) => {
   const s = tr.startState;
-  if (s.readOnly || tr.annotation(outside)) {
+  if (tr.annotation(outside)) {
     return tr;
   }
   if (tr.docChanged) {
-    return guard(tr) ?? tr;
+    return guard(tr) ?? tr; // reading too: a picture added then goes in a cell as well
+  }
+  if (s.readOnly) {
+    return tr;
   }
   const sel = tr.selection?.main,
     was = s.selection.main;
@@ -597,7 +600,10 @@ const clipboard = [
   EditorView.domEventHandlers({
     paste: (e, v) => {
       const d = e.clipboardData,
-        h = cellHere(v.state),
+        { from, to } = v.state.selection.main,
+        t = tableAt(v.state, from),
+        at = t && to <= t.to && cellAt(t, from), // over several cells: from the first. Out of the table: as text
+        h = at ? ([t, at] as const) : null,
         cells = d && h && cellsIn(v.state, d.getData('text/plain'), d.getData('text/html')),
         tr = cells && fill(v.state, ...h, cells);
       if (!tr) {

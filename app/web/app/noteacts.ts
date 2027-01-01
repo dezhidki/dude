@@ -268,7 +268,7 @@ async function relinkAll(was: string[], from: string, to: string, only?: string[
       if (fresh !== nm.text) {
         changed.push(p);
         const ed = nm.ed;
-        ed ? ed.view.dispatch({ changes: diff(nm.text, fresh) }) : change(() => edited(fresh));
+        ed ? ed.view.dispatch({ changes: diff(nm.text, fresh), filter: false }) : change(() => edited(fresh));
       }
       continue;
     }
