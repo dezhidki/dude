@@ -3919,6 +3919,117 @@ textarea {
 .nt-body .cm-dude-addr {
   color: var(--text-3);
 }
+/* the live view (livemarks.ts): a note reads as a page. The heights are the same raw or drawn */
+.nt-body .md-h1,
+.nt-body .md-h2,
+.nt-body .md-h3 {
+  font-size: 26px;
+  line-height: 34px;
+  color: var(--text-h);
+}
+.nt-body .md-h2 {
+  font-size: 21px;
+  line-height: 30px;
+}
+.nt-body .md-h3 {
+  font-size: 17px;
+  line-height: 26px;
+  font-weight: bold;
+}
+.nt-body .md-dim {
+  color: var(--text-3);
+}
+.nt-body .md-strike {
+  text-decoration: line-through;
+}
+.nt-body .md-code {
+  padding: 1px 4px;
+  border-radius: 3px;
+  background: var(--hi);
+  font-size: 14px;
+}
+.nt-body .md-done,
+.nt-body .md-lang,
+.nt-body .cm-bullet {
+  color: var(--text-3);
+}
+.nt-body .cm-code {
+  padding: 0 10px;
+}
+.nt-body .cm-bar {
+  display: inline-block;
+  width: 1ex;
+  height: 24px;
+  margin-right: 1px;
+  border-left: 2px solid var(--line-2);
+  vertical-align: top;
+}
+.nt-body .cm-rule {
+  display: inline-block;
+  width: 100%;
+  border-top: 1px solid var(--line-2);
+  vertical-align: middle;
+}
+.nt-body .cm-box {
+  display: inline-block; /* 24 px to press, the box in it 15 */
+  padding: 4px 4px 5px 5px;
+  margin-left: -5px;
+  line-height: 0;
+  vertical-align: top;
+  cursor: pointer;
+}
+.nt-body .cm-box input {
+  appearance: none;
+  width: 15px;
+  height: 15px;
+  margin: 0;
+  border: 1.5px solid var(--text-3);
+  border-radius: 3px;
+  cursor: inherit;
+}
+.nt-body .cm-box:hover input:enabled {
+  border-color: var(--brand);
+}
+.nt-body .cm-box input:checked {
+  border-color: var(--brand);
+  background: var(--brand);
+}
+.nt-body .cm-box input:checked::before {
+  content: "✓";
+  display: block;
+  font: 700 11px / 12px var(--sans);
+  text-align: center;
+  color: var(--page);
+}
+.nt-body .cm-wl-on:has(.cm-box) {
+  outline: none; /* the outline Tab gives it goes round the box alone */
+}
+.nt-body .cm-wl-on .cm-box input {
+  outline: 2px solid var(--brand);
+  outline-offset: 2px;
+}
+.nt-body .cm-box:has(:disabled) {
+  opacity: 0.5;
+  cursor: default;
+}
+.nt-body .cm-widgetBuffer {
+  position: absolute; /* else a line may break between a hidden mark and the . after it */
+}
+.nt-body .cm-line {
+  min-height: 24px; /* one with nothing but hidden marks (a fence's last) stays a line */
+}
+.nt-body [contenteditable="false"] :is(.cm-wl, .md-link) {
+  cursor: pointer;
+}
+/* a note just opened, its looks not come: blank for a moment, then as written */
+.nt-body .cm-wait {
+  animation: nt-wait 0.15s step-end;
+}
+@keyframes nt-wait {
+  from {
+    opacity: 0;
+  }
+}
 .nt-sg {
   position: absolute;
   z-index: 30;

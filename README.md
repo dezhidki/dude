@@ -54,7 +54,7 @@ Builds are unsigned. First run:
   - Repeats: a when that starts with every makes one series, one invite. `every tue 13.30 until feb 2`, `every weekday 9-10 10 times`, `every 2 weeks on mon`, `every month on the last fri`. Open one date, then **Edit Series** or **Delete Series**. Needs a connected calendar. A room on a series needs an end.
   - Mail on events: open or make one, then `Mod Shift M` attaches a mail. Kept here only, never on the server. A series' mail is on every date, and in Edit Series.
 - **Todo board**: week as columns, one per day, plus someday. Todos carry labels, tasks, notes and mail. `D` on a mail makes one. Drag a card to move it. Filter by label. Settings: weekends, declined events, week start, for week and board.
-- **Notes**: plain `.md` files in one folder (`~/Notes`, or pick one). Other apps open them too. Folders, `[[links]]` by name, notes linked from, search over all notes. Saves as you type. Another app's change shows; when both changed, both are kept. Trash is a folder.
+- **Notes**: plain `.md` files in one folder (`~/Notes`, or pick one). Other apps open them too. A note reads as a page: bold is bold, checkboxes tick by click. Markdown shows only where you edit. Folders, `[[links]]` by name, notes linked from, search over all notes. Saves as you type. Another app's change shows; when both changed, both are kept. Trash is a folder.
   - Links to mail, events, todos and people: `Mod K`, then **Copy Link** or **Add to Note**, links the open mail, event or todo. `@` in a note links a person. What is linked shows `in notes:`.
   - Todo links, and links to events kept here (no calendar connected), work only on the computer they were made on.
 - **WebDAV sync**: notes sync both ways with your WebDAV server. see [WebDAV sync](#webdav-sync).
@@ -157,7 +157,7 @@ downgrade to 0.5.19 or older: remove the WebDAV server in Settings first. old du
 | `J` / `K` (notes) | next / previous note |
 | `↓` `↑` / `←` `→` (notes) | scroll the note / fold, unfold its folder |
 | `Enter` / `Esc` (notes) | edit / stop editing |
-| `Tab` / `Shift Tab` (notes) | next / previous link, then the notes linked from. `Enter` follows |
+| `Tab` / `Shift Tab` (notes) | next / previous link or checkbox, then the notes linked from. `Enter` follows, or ticks |
 | `Alt Enter` / `Mod Enter` | in a note: follow the link at the caret / tick or untick the box on the line |
 | `Alt ←` / `Alt →` | back / forward through links followed |
 | `C` / `Mod O` / `/` (notes) | new note / open note by name (any screen) / search all notes |

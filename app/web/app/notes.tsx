@@ -5,6 +5,7 @@ import { Compartment, EditorState, Prec, StateEffect, StateField } from '@codemi
 import { Decoration, type DecorationSet, EditorView, ViewPlugin, type ViewUpdate } from '@codemirror/view';
 import { createEffect, For, onSettled, Show, untrack } from 'solid-js';
 import { type Ed, mountEditor, setup } from '../editor.ts';
+import { boxLive, liveMarks } from '../livemarks.ts';
 import { inTrash, linksIn, titleOf } from '../notelinks.ts';
 import { tip } from './commands.ts';
 import { held, Sugg } from './composer.tsx';
@@ -340,7 +341,7 @@ function LinkedFrom() {
 // [[…]] and dude links in the box: drawn as links, a dude link's address dimmed; the one Tab picked, outlined
 const WL = Decoration.mark({ class: 'cm-wl' }),
   ADDR = Decoration.mark({ class: 'cm-dude-addr' }),
-  PICK = Decoration.mark({ class: 'cm-wl-on' });
+  PICK = Decoration.mark({ class: 'cm-wl-on', inclusive: true }); // inclusive: it starts before a checkbox drawn there
 const pickFx = StateEffect.define<{ from: number; to: number } | null>();
 const picked = StateField.define<DecorationSet>({
   create: () => Decoration.none,
@@ -395,7 +396,9 @@ const readClick = EditorView.domEventHandlers({
     if (at === null) {
       return false;
     }
-    const l = linksIn(nm.text).find((x) => x.from <= at && at < x.to);
+    // the place nearest a click past a link's end is in its marks, hidden: only a click on its words follows it
+    const el = document.elementFromPoint(e.clientX, e.clientY)?.closest('.cm-wl, .md-link'),
+      l = el && linksIn(nm.text).find((x) => x.from <= at && at < x.to);
     change(() => {
       if (l) {
         followLink(l);
@@ -413,6 +416,12 @@ const readClick = EditorView.domEventHandlers({
 function NoteEditor() {
   const mode = new Compartment();
   const can = (yes: boolean) => [EditorView.editable.of(yes), EditorState.readOnly.of(!yes)];
+  const boxMode = new Compartment();
+  const canTick = () => {
+    const p = S.notes?.open;
+    return !!p && !inTrash(p) && !S.notes?.gone && !S.notes?.locked[p];
+  };
+  createEffect(canTick, (yes) => nm.ed?.view.dispatch({ effects: boxMode.reconfigure(boxLive.of(yes)) }));
   createEffect(
     () => !!S.notes?.edit,
     (edit) => {
@@ -429,12 +438,12 @@ function NoteEditor() {
       }
     },
   );
-  // the link Tab picked: outlined, and in view
+  // the link or checkbox Tab picked: outlined, and in view
   createEffect(
     () => S.notes?.pick ?? -1,
     (i) => {
       const x = untrack(picks)[i],
-        l = x && 'link' in x ? x.link : null;
+        l = x && 'at' in x ? x.at : null;
       nm.ed?.view.dispatch({
         effects: [pickFx.of(l), ...(l ? [EditorView.scrollIntoView(l.from, { y: 'center' })] : [])],
       });
@@ -471,8 +480,10 @@ function NoteEditor() {
               Prec.highest(EditorView.domEventHandlers({ keydown: held })),
               setup,
               mode.of(can(untrack(() => !!S.notes?.edit))),
+              boxMode.of(boxLive.of(untrack(canTick))),
+              liveMarks,
               wikiLinks,
-              picked,
+              picked, // after liveMarks: a checkbox goes inside the outline
               readClick,
               EditorView.updateListener.of((u) => {
                 // typed, or the caret moved: what follows a [[ (untracked: the focus effect's dispatch lands here)
@@ -487,7 +498,12 @@ function NoteEditor() {
             ...ed,
             reset: (t) => {
               ed.reset(t);
-              ed.view.dispatch({ effects: mode.reconfigure(can(untrack(() => !!S.notes?.edit))) });
+              ed.view.dispatch({
+                effects: [
+                  mode.reconfigure(can(untrack(() => !!S.notes?.edit))),
+                  boxMode.reconfigure(boxLive.of(untrack(canTick))),
+                ],
+              });
             },
           };
           nm.ed = mine;

@@ -93,8 +93,10 @@ export function notesLinking(
     .sort(byTitle);
 }
 
-// [[…]] (an embed's ! with it), [text](address), and a bare web address
-const LINK = /!?\[\[([^[\]\n]*)\]\]|\[[^[\]\n]*\]\(([^()\s]+)\)|https?:\/\/[^\s<>()[\]`]*[^\s<>()[\].,;:!?'"`*_]/g;
+// [[…]] (an embed's ! with it), [text](address) or [text](address "title"), the address with pairs of ( ), and a bare web
+// address
+const LINK =
+  /!?\[\[([^[\]\n]*)\]\]|\[[^[\]\n]*\]\(([^()\s]+(?:\([^()\s]*\)[^()\s]*)*)(?:\s+"[^"\n]*")?\)|https?:\/\/[^\s<>()[\]`]*[^\s<>()[\].,;:!?'"`*_]/g;
 
 /** the links in a note, in order; none in code (a fenced block, or between backticks) */
 export function linksIn(text: string): Link[] {
@@ -225,12 +227,13 @@ export function relink(
     let put: string;
     if (l.md) {
       const open = raw.lastIndexOf('](') + 2,
-        addr = raw.slice(open, -1),
+        end = /(?:\s+"[^"]*")?\)$/.exec(raw)?.[0] ?? ')', // a title stays
+        addr = raw.slice(open, -end.length),
         hash = addr.includes('#') ? addr.slice(addr.indexOf('#')) : '',
         file = addr.slice(0, addr.length - hash.length),
         same = dirOf(from) === dirOf(to); // a rename: only the file's name changes
       const fresh = same ? file.slice(0, file.lastIndexOf('/') + 1) + href(`${titleOf(to)}.md`) : href(to);
-      put = `${raw.slice(0, open)}${fresh}${hash})`;
+      put = `${raw.slice(0, open)}${fresh}${hash}${end}`;
     } else {
       const open = raw.indexOf('[[') + 2,
         inner = raw.slice(open, -2),

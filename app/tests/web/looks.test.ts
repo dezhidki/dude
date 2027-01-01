@@ -39,6 +39,46 @@ has(
   'https://a.fi:md-link md-dim',
   'https://b.fi:md-link',
 );
+// a note's live view: each piece as 'text:what' and, where it isn't the piece itself, what shows it raw
+const live = (doc: string) => {
+  const { live: l = [], cls } = answer({ marks: doc, live: true }) as Marks,
+    out: string[] = [];
+  for (let i = 0; i < l.length; i += 5) {
+    const [a, b, raw] = [doc.slice(l[i], l[i + 1]), cls[l[i + 4] as number], doc.slice(l[i + 2], l[i + 3])];
+    out.push(`${a}:${b}${raw === a ? '' : ` in ${raw}`}`);
+  }
+  return out;
+};
+const draws = (doc: string, ...want: string[]) => assert.deepStrictEqual(live(doc), want, JSON.stringify(doc));
+assert.strictEqual((answer({ marks: '**b**' }) as Marks).live, undefined); // not asked: a mail's box pays nothing
+draws('**b *i***', '**:hide in **b *i***', '*:hide in *i*', '*:hide in *i*', '**:hide in **b *i***');
+draws('~~s~~', '~~s~~:md-strike', '~~:hide in ~~s~~', '~~:hide in ~~s~~');
+draws('`c`', '`c`:md-code', '`:hide in `c`', '`:hide in `c`');
+// a heading's marks go with their spaces, and its whole line shows them
+draws('#  a b ##', '#  :hide in #  a b ##', ' ##:hide in #  a b ##');
+// a quote's first > has the line's own bar; one further in, or in a list, gets one
+draws('> a\n> > b', '> :hide in > a', '> :hide in > > b', '> :bar in > > b');
+draws('- > q', '-:bullet', '> :bar in - > q');
+draws('- a\n1. b\n\n---', '-:bullet', '---:rule');
+draws(
+  '- [ ] a\n- [x] b\n1. [ ] c',
+  ...['- [ ]:box', ' a:md-done in - [ ]', '- [x]:box', ' b:md-done in - [x]', '[ ]:box', ' c:md-done in [ ]'],
+);
+assert.ok(live('> - [x] q').includes('- [x]:box'));
+draws('```js\nx\n```', '```:hide in ```js\nx\n```', 'js:md-lang', '```:hide in ```js\nx\n```');
+draws('[a](b_(c) "t")', '[:hide in [a](b_(c) "t")', '](b_(c) "t"):hide in [a](b_(c) "t")');
+draws('[[a]] [[a|b]]', '[[:hide in [[a]]', ']]:hide in [[a]]', '[[a|:hide in [[a|b]]', ']]:hide in [[a|b]]');
+// left as written: a link with no words, one broken over lines, a picture, what is no link, and code
+for (const doc of ['[](u)', '[[a|]]', '[a](\nu)', '![a *b*](c)', '![[p.png]]', '[a][b]', '<b>x</b>']) {
+  draws(doc);
+}
+// no piece crosses a line, as a box can't draw one that does
+for (const doc of ['`a\nb`', '~~a\nb~~', '- [x] a\n  b', '-\n  [ ] a', '[a\nb](c)']) {
+  assert.ok(
+    !live(doc).some((x) => (x.split(/:(?=[a-z-]+(?: in |$))/)[0] as string).includes('\n')),
+    JSON.stringify(doc),
+  );
+}
 // a known language's code is coloured, in a quote and a list too, where its lines' > and indent are not code
 has('```js\nlet a = "s"; // c\n```', 'let:hl-kw', '"s":hl-str', '// c:hl-com');
 has('> ```js\n> let a = 1;\n> let b = 2;\n> ```', 'let:hl-kw', '1:hl-num', '2:hl-num');

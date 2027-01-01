@@ -250,6 +250,13 @@ window.__val = (sel) => {
   const ed = window.__ed?.(el);
   return ed ? ed.text() : el?.value;
 };
+// the link Tab picked as its note has it written: its marks and its address are hidden on screen
+window.__picked = () => {
+  const el = document.querySelector('.nt-body .cm-wl-on');
+  if (!el) return '';
+  const v = __ed(el).view;
+  return v.state.sliceDoc(v.posAtDOM(el, 0), v.posAtDOM(el, el.childNodes.length));
+};
 window.__click = (sel) => {
   const el = document.querySelector(sel);
   if (!el) throw new Error('no ' + sel);
