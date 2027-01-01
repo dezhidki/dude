@@ -4,6 +4,8 @@ import { fold } from './search.ts';
 
 /** a note's title: its file name without .md */
 export const titleOf = (p: string) => p.slice(p.lastIndexOf('/') + 1, -3);
+/** a path in dir (the top: '') */
+export const inDir = (dir: string, name: string) => (dir ? `${dir}/${name}.md` : `${name}.md`);
 /** a note's folder ('' at the top) */
 export const dirOf = (p: string) => p.slice(0, Math.max(0, p.lastIndexOf('/')));
 /** a note in the trash: no link reaches it, no search finds it */
@@ -148,6 +150,106 @@ export function picturesIn(text: string): Pic[] {
     }
   }
   return out;
+}
+
+// What loads by itself beside a picture where another app draws a note's HTML: these tags, and any tag with one of ATTR
+const LOADS =
+    /^<(?:img|image|picture|source|video|audio|track|i?frame|frameset|embed|object|applet|link|style|script|svg|use|feimage|input|base|meta)\b/i,
+  ATTR = /(?:style|background|src|srcset|\bon\w+)\s*=/i,
+  /** an address, or what may be read as one: not a file in the folder */
+  AWAY = /[:&\\]|^\/|\/\/|%(?:3a|2f|5c)/i;
+
+/** text an ai: step writes, each web picture that was not in the note before (was; '' for none) made a link: a picture
+ * loads by itself, so its address could carry what the model read out. Not only what dude draws: another app's ways to
+ * the same (a picture by reference, HTML) are broken too, in code as well, since apps disagree on where code ends.
+ * The note's own lines stay as they are. The same again on its own answer changes nothing */
+export function linkPictures(text: string, was = ''): string {
+  const had = new Set(picturesIn(was).flatMap((p) => p.url ?? [])),
+    lines = new Set(was ? was.split('\n') : []),
+    attrs = ATTR.test(text),
+    picture = new RegExp(PICTURE.source, 'y');
+  let end = -1, // the line own looked at last: its end, whether it is the note's own, and its last ] or >
+    mine = false,
+    close = -1,
+    looks = 1000; // each reads the note: past them (crafted text) what follows is not the note's own
+  /** what starts at i is the note's own: its line is, and nothing opened there goes on to the next; or all up to the
+   * next empty line is. Asked from the text's start on */
+  const own = (i: number) => {
+    if (!was) {
+      return false;
+    }
+    if (i > end) {
+      const start = text.lastIndexOf('\n', i) + 1;
+      end = text.indexOf('\n', i);
+      end = end < 0 ? text.length : end;
+      const line = text.slice(start, end);
+      mine = lines.has(line) && !/\](?:\(|:)\s*$/.test(line);
+      close = start + Math.max(line.lastIndexOf(']'), line.lastIndexOf('>'));
+    }
+    if (mine && close >= i) {
+      return true;
+    }
+    const gap = text.indexOf('\n\n', i);
+    return looks-- > 0 && was.includes(text.slice(i, gap < 0 ? undefined : gap));
+  };
+  /** the picture at i is whole, and a file's in the folder or a web one the note had. With a \ or ` in it, or a tag in
+   * its words, apps disagree on where it ends */
+  const fine = (i: number) => {
+    picture.lastIndex = i;
+    const m = picture.exec(text);
+    if (!m || /[`\\]/.test(m[0]) || m[2]?.includes('<')) {
+      return false;
+    }
+    if (m[1] !== undefined) {
+      // ![[a.png]](address) is another picture; so is ![[a.png]]![b](address), once its second ! is gone
+      const then = text.slice(picture.lastIndex, picture.lastIndex + 9).replace(/^!+/, '');
+      return !AWAY.test(m[1]) && !/^[([]/.test(then);
+    }
+    const href = m[3] ?? m[4];
+    return !AWAY.test(href) || had.has(href);
+  };
+  const out = text.replace(/!+\[|\]:|<https?:\/\/[^\s<>[\]]*>|<[a-z]/gi, (m, i: number) => {
+    if (m.endsWith('[')) {
+      const at = i + m.length - 2;
+      if (fine(at) || own(at)) {
+        return m;
+      }
+      return /^\s*\]\(/.test(text.slice(at + 2, at + 40)) ? '[picture' : '['; // no words: a link with none can't be seen
+    }
+    if (m === ']:') {
+      // [name]: address, which a picture elsewhere in the note may name
+      const label = text[i - 1] !== ']' || text[i - 2] === '\\',
+        to = /[^\s>]/g;
+      to.lastIndex = i + 2;
+      const from = to.exec(text)?.index ?? text.length;
+      return label &&
+        AWAY.test(
+          text
+            .slice(from, from + 300)
+            .split(/\s/, 1)[0]
+            .replaceAll('&lt;', '<'),
+        ) &&
+        !own(i)
+        ? '] :'
+        : m;
+    }
+    if (!(attrs || LOADS.test(text.slice(i, i + 12))) || own(i)) {
+      return m;
+    }
+    return m.endsWith('>') ? m.slice(1, -1) : `&lt;${m.slice(1)}`;
+  });
+  return out === text ? out : linkPictures(out, was); // what is next to a part changed may read otherwise now
+}
+
+/** was ends in something a next line could finish (a picture, [name]:, a tag): text added goes after an empty line */
+export function opensOn(was: string): boolean {
+  const last = was.slice(was.lastIndexOf('\n\n') + 1).replace(PICTURE, ''),
+    tag = last.lastIndexOf('<');
+  return (
+    last.includes('![') ||
+    last.trimEnd().endsWith(']:') ||
+    (tag > last.lastIndexOf('>') && /^<[a-z]/i.test(last.slice(tag)))
+  );
 }
 
 /** each line of a note outside a fenced block, its code spans blanked (same length), and where it starts */

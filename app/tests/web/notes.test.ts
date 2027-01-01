@@ -29,7 +29,7 @@ const real: string[] = [],
     cache: (k: string, v: unknown) => store.set(k, JSON.stringify(v)),
   };
 Object.assign(globalThis, {
-  window: { notes: folder({ 'Real.md': 'mine.\n' }, real) },
+  window: { addEventListener() {}, notes: folder({ 'Real.md': 'mine.\n' }, real) },
   __demo: folder({ 'Welcome.md': 'hi.\n', 'work/Plan.md': 'plan.\n' }, demo),
   __S: S,
   __LS: LS,

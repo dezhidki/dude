@@ -5,7 +5,8 @@ import type { AiReply, AiTurn } from './api.ts';
 import { type Kind, type Props, type Schema, type Values, valuesError } from './inputs.ts';
 
 export type IdKind = Kind | 'attachment';
-/** what dude gave out in this run, by short id: c1 (mail), m1 (message), a1 (attachment), e1 (event), t1 (todo) */
+/** what dude gave out in this run, by short id: c1 (mail), m1 (message), a1 (attachment), e1 (event), t1 (todo),
+ * n1 (the open note) */
 export interface Given {
   kind: IdKind;
   id: string;
@@ -76,7 +77,7 @@ export function systemPrompt(offers: Offer[], context: string, send = false, sig
     "You are dude's planner. You only plan: dude shows your plan and the user accepts or rejects it.",
     'Reply in the JSON format given. To see more first, put ids in read and leave steps empty. With a plan, read is empty.',
     'Steps use only the commands below. Each step\'s inputs are a JSON string of an object, like {"target":"c1"}.',
-    'Name things only by the ids shown on the screen (c1, m2, a1, e3, t1). Ask to read rather than guess.',
+    'Name things only by the ids shown on the screen (c1, m2, a1, e3, t1, n1). Ask to read rather than guess.',
     "Times are ISO, in the user's time zone. * marks a required input.",
     'A request worded as a question ("can you archive this?") asks to have it done: plan its steps. A question that only asks to know ("what should I do today?") gets an answer with no steps.',
     send
@@ -346,7 +347,7 @@ const spaced = (k: string) => k.replace(/[A-Z]/g, (c) => ` ${c.toLowerCase()}`);
 
 /** a step in rows: every input in full; a ref shows its given label, times read as when writes them, start and end as
  * one span. before: the text in the box the step's text lands on, when known. A change-text step replaces it, so it
- * shows what changed; a reply's text goes above it, so it shows that too */
+ * shows what changed (change-note too); a reply's text goes above it, so it shows that too */
 export function stepView(
   step: Step,
   offer: Offer,
@@ -361,7 +362,9 @@ export function stepView(
     if (v === undefined || (raw.start !== undefined && (k === 'end' || k === 'allDay'))) {
       continue; // end and allDay are in start's span
     }
-    if (k === 'text' && step.command === 'change-text') {
+    if (k === 'text' && step.command === 'change-note' && before !== undefined) {
+      rows.push(...noteChanges(before, String(v)));
+    } else if (k === 'text' && step.command === 'change-text') {
       // the changes only when they are all listed and taken against the text the step replaces; else all of it
       const d = before !== undefined && wordDiff(before, String(v));
       rows.push(d ? { k: 'changes', v: d } : { k: 'text', v: String(v), box: true });
@@ -391,6 +394,22 @@ export function stepView(
     }
   }
   return { title: offer.t, note: step.note, rows, told: o.told ?? '' };
+}
+
+/** a line's spaces that mean something in a note: all but one between two words */
+const spaces = (l: string) => l.match(/^\s+|\s+$|\s{2,}|[^\S ]/g)?.join('|') ?? '';
+/** a note's change: its words when they are all of it (its lines and their spaces, which Markdown reads, the same); else
+ * the whole new text, and the lines it no longer has, which a model may leave out unasked */
+function noteChanges(a: string, b: string): Row[] {
+  const was = a.split('\n'),
+    now = b.split('\n'),
+    d = was.length === now.length && was.every((l, i) => spaces(l) === spaces(now[i])) && wordDiff(a, b);
+  if (d) {
+    return [{ k: 'changes', v: d }];
+  }
+  const has = new Set(now),
+    out = was.filter((l) => l.trim() && !has.has(l));
+  return [{ k: 'text', v: b, box: true }, ...(out.length ? [{ k: 'lines out', v: out.join('\n'), box: true }] : [])];
 }
 
 /** what changed between two texts, word by word, as `teh → the`; null past 5 changes or too long to list: a step

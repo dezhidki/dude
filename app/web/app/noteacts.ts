@@ -11,6 +11,7 @@ import {
   dudeLink,
   findNotes,
   type Hit,
+  inDir,
   inTrash,
   type Link,
   linksIn,
@@ -47,8 +48,6 @@ import {
 } from './notes.ts';
 import { closeSugg, loadContacts, matchPeople, niceName } from './people.ts';
 
-/** a path in dir (the top: '') */
-const inDir = (dir: string, name: string) => (dir ? `${dir}/${name}.md` : `${name}.md`);
 /** where a new note goes from the open one: its folder (from the trash, the top) */
 const here = () => {
   const p = S.notes?.open;

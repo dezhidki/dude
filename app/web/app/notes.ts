@@ -5,9 +5,10 @@
 // last saved: a save sends both, and main keeps another app's text beside it when the folder's is neither. A note
 // removed by another app is never written back unless typed in again, and text not saved is never dropped.
 
+import { isolateHistory } from '@codemirror/commands';
 import type { NoteFail, Notes, NotesDiff, NotesFolder } from '../api.ts';
 import { DemoNotes } from '../demo.ts';
-import type { Ed } from '../editor.ts';
+import { diff, type Ed } from '../editor.ts';
 import { errText } from '../errors.ts';
 import {
   byName,
@@ -359,42 +360,50 @@ export function loadNotes(quiet = false) {
   return nm.ready;
 }
 
-/** Add to Note: line put at the end of the note at path (made when not there), the screen left as it is. The open note
- * takes it through its editor, so its text not saved stays; another through the saves, after its own held one, so a
- * note has one writer */
+/** the note at path's text as dude has it: in its box, waiting for its save (one failed goes again), or the folder's */
+export const textOf = (path: string) =>
+  S.notes?.open === path ? nm.text : (nm.waiting.get(path)?.text ?? S.notes?.files[path] ?? '');
+
+/** text put in the note at path in place of textOf(path) as it is now, one step for undo. The open note takes it through
+ * its editor; another through the saves, after its own held one, so a note has one writer. Inside change() */
+export function putText(path: string, text: string) {
+  const was = textOf(path),
+    v = nm.ed?.view;
+  if (S.notes?.open !== path) {
+    const held = nm.waiting.get(path);
+    nm.waiting.set(path, { text, base: held ? held.base : was });
+    pump();
+  } else if (v) {
+    v.dispatch({ changes: diff(was, text), annotations: isolateHistory.of('full'), userEvent: 'input' });
+  } else {
+    edited(text);
+  }
+}
+
+/** why the note at path takes no text: too big, or read only */
+export const noteLock = (path: string) => (S.notes?.files[path] === null ? 'TOO_BIG' : S.notes?.locked[path]);
+
+/** Add to Note: line put at the end of the note at path (made when not there), the screen left as it is */
 export async function appendToNote(path: string, line: string) {
   await settled();
   const n = S.notes;
   if (!n) {
     return;
   }
-  const held = nm.waiting.get(path), // a save failed and held: it goes again at the retry, with the line
-    lock = n.files[path] === null ? 'TOO_BIG' : n.locked[path],
-    text = n.open === path ? nm.text : (held?.text ?? n.files[path] ?? ''),
+  const lock = noteLock(path),
+    text = textOf(path),
     tail = (text && !text.endsWith('\n') ? '\n' : '') + line;
   if (lock) {
     return toast(`note fail: ${NOTE_SAYS[lock]}`);
   }
   if (n.open === path) {
     return change(() => {
-      const v = nm.ed?.view;
-      if (v) {
-        v.dispatch({
-          changes: { from: v.state.doc.length, insert: tail },
-          selection: v.state.selection,
-          userEvent: 'input',
-        });
-      } else {
-        edited(text + tail);
-      }
+      putText(path, text + tail);
       toast(`added to ${titleOf(path)}.`);
     });
   }
   if (path in n.files) {
-    change(() => {
-      nm.waiting.set(path, { text: text + tail, base: held ? held.base : text });
-      pump();
-    });
+    change(() => putText(path, text + tail));
     await settled();
     // landed (pump said any other copy), or held with the note's text till the retry; else kept beside (said)
     if (nm.waiting.has(path)) {

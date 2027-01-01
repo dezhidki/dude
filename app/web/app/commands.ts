@@ -53,7 +53,7 @@ export const ORDER = `
   ${DYN}
   new-mail edit-event send rsvp-event-yes rsvp-event-maybe rsvp-event-no load-images always-load-images-sender
   always-load-images-domain save-attachment change-text save-event edit-todo mark-event-done todo-from-event
-  save-todo ai-test open-notes create-note open-note rename-note move-note trash-note search-notes create-folder
+  save-todo ai-test open-notes create-note open-note change-note rename-note move-note trash-note search-notes create-folder
   pick-notes-folder sync-notes note-history show-all-people mail-from-sender mail-from-sender-domain ai-ask ai-fix-typos ai-event-from-mail
   ai-todo-from-mail ai-summarize ai-draft-reply ai-clear-history copy-link add-to-note add-picture`
   .trim()
@@ -222,6 +222,10 @@ export function mailsOf(id: string, v: Values, before: Before = []): { what: str
 
 /** fetches who a step of command id mails (Mails.load); a failure throws */
 export const loadMails = async (id: string, v: Values) => COMMANDS.find((x) => x.id === id)?.mails?.load?.(v);
+
+/** what a step of command id puts right in its inputs before the plan shows it (Command.ready); a failure throws */
+export const readyStep = async (id: string, v: Values, before: Before) =>
+  COMMANDS.find((x) => x.id === id)?.ready?.(v, before);
 
 /** with no send said, a step that would mail is made ready for the user (its prepare) in place of running */
 const prepared = (send: boolean, id: string, v: Values, before: Before = []) =>

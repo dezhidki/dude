@@ -319,6 +319,21 @@ test('stepView: one row per input, in full', () => {
   assert.deepStrictEqual(view(mk('change-text', { text: 'i receive' }), fix, given).rows, { text: 'i receive' });
 });
 
+test('stepView: a note changed', () => {
+  const o: Offer = { id: 'change-note', t: 'Change Note', inputs: schema({ text: str('the text') }) },
+    rows = (before: string, text: string) => view(mk('change-note', { text }), o, given, { before }).rows;
+  assert.deepStrictEqual(rows('# A\n\n- teh plan\n', '# A\n\n- the plan\n'), { changes: 'teh → the' });
+  // spaces and line breaks mean something in a note: with them changed too, the words alone would not say it all
+  for (const text of ['# A\n- the plan\n', '# A\n\n  - the plan\n', '# A\n\n- the plan  \n', '# A\n\n- teh\tplan\n']) {
+    assert.strictEqual(rows('# A\n\n- teh plan\n', text).text, text);
+  }
+  // a line the model left out is said, so a note never gets shorter unseen
+  assert.deepStrictEqual(rows('a b c d e f\nkeep\nphone 040\n', 'A B C D E F\nkeep\n'), {
+    text: 'A B C D E F\nkeep\n',
+    'lines out': 'a b c d e f\nphone 040',
+  });
+});
+
 test('stepView: a long list shows every address', () => {
   const ev: Offer = { id: 'create-event', t: 'Create Event', inputs: schema({ guests: strs('who') }) };
   const guests = ['a@example.org', 'b@example.org', 'c@example.org', 'd@example.org', 'evil@attacker.example'];
