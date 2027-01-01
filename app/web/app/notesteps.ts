@@ -4,7 +4,7 @@
 
 import type { NotesDiff } from '../api.ts';
 import { nl } from '../editor.ts';
-import { byName, inDir, inTrash, linkPictures, opensOn, titleError, titleOf } from '../notelinks.ts';
+import { byName, inDir, inTrash, linkPictures, opensOn, staysOpen, titleError, titleOf } from '../notelinks.ts';
 import type { Before } from './commands/command.ts';
 import { change, M, S, toast } from './core.ts';
 import {
@@ -198,6 +198,9 @@ export async function addToEnd(v: Add) {
   needOpen(path);
   const was = textOf(path),
     now = `${was}${was && !was.endsWith('\n') ? '\n' : ''}${opensOn(was) ? '\n' : ''}${nl(v.text)}\n`;
+  if (staysOpen(was)) {
+    checkText(now, was); // the two may be a picture only together
+  }
   change(() => putText(path, now));
   if (S.notes?.open !== path) {
     await settled();

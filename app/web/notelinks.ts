@@ -159,18 +159,28 @@ const LOADS =
     /^<(?:img|image|picture|source|video|audio|track|i?frame|frameset|embed|object|applet|link|style|script|svg|use|feimage|input|base|meta)\b/i,
   ATTR = /(?:style|background|src|srcset|\bon\w+)\s*=/i,
   /** an address, or what may be read as one: not a file in the folder */
-  AWAY = /[:&\\]|^\/|\/\/|%(?:3a|2f|5c)/i;
+  AWAY = /[:&\\]|^\/|\/\/|%(?:3a|2f|5c)/i,
+  /** a tag every reader ends at the same >: its quotes only around values */
+  TAG = /<[a-z][\w-]*(?:\s+[\w:@.-]+(?:\s*=\s*(?:"[^"]*"|'[^']*'|[^\s"'<>=`]+))?)*[^\S\n]*\/?>/iy,
+  /** a block another app runs: a plugin's code, and a diagram, which can hold a picture's address */
+  RUNS =
+    /^([^\n`~]*(`{3,}|~{3,})[^\S\n]*)(mermaid|dataviewjs|js-engine)\b([^\n]*(?:\n[\s\S]*?)??)(?=\n[^\n`~]*\2|(?![\s\S]))/gim;
 
 /** text an ai: step writes, each web picture that was not in the note before (was; '' for none) made a link: a picture
  * loads by itself, so its address could carry what the model read out. Not only what dude draws: another app's ways to
  * the same (a picture by reference, HTML) are broken too, in code as well, since apps disagree on where code ends.
  * The note's own lines stay as they are. The same again on its own answer changes nothing */
-export function linkPictures(text: string, was = ''): string {
+export function linkPictures(written: string, was = ''): string {
+  const text = written.replace(RUNS, (m, open: string, _, lang: string, body: string) =>
+    (/^mermaid$/i.test(lang) && !/im(?:g|age)|url|\/\/|&|#|%%\{/i.test(body)) || was.includes(m)
+      ? m
+      : `${open}text${body}`,
+  );
   const had = new Set(picturesIn(was).flatMap((p) => p.url ?? [])),
     lines = new Set(was ? was.split('\n') : []),
     attrs = ATTR.test(text),
     picture = new RegExp(PICTURE.source, 'y');
-  let end = -1, // the line own looked at last: its end, whether it is the note's own, and its last ] or >
+  let end = -1, // the line own looked at last: its end, whether it is the note's own, and its last ]
     mine = false,
     close = -1,
     looks = 1000; // each reads the note: past them (crafted text) what follows is not the note's own
@@ -186,13 +196,31 @@ export function linkPictures(text: string, was = ''): string {
       end = end < 0 ? text.length : end;
       const line = text.slice(start, end);
       mine = lines.has(line) && !/\](?:\(|:)\s*$/.test(line);
-      close = start + Math.max(line.lastIndexOf(']'), line.lastIndexOf('>'));
+      close = start + line.lastIndexOf(']');
     }
     if (mine && close >= i) {
       return true;
     }
     const gap = text.indexOf('\n\n', i);
     return looks-- > 0 && was.includes(text.slice(i, gap < 0 ? undefined : gap));
+  };
+  /** the tag at i is the note's own: all of it is, to the > that ends it. Not to the next empty line: in a <pre> or a
+   * comment a tag goes on past it. One with quotes apps may pair differently is not */
+  const ownTag = (i: number) => {
+    if (!was || looks-- <= 0) {
+      return false;
+    }
+    TAG.lastIndex = i;
+    const whole = TAG.exec(text)?.[0];
+    if (whole) {
+      return was.includes(whole);
+    }
+    let to = text.indexOf('>', i);
+    while (to > 0 && /^[\s>]*$/.test(text.slice(text.lastIndexOf('\n', to) + 1, to))) {
+      to = text.indexOf('>', to + 1); // a quote's mark
+    }
+    const s = to < 0 ? text.slice(i).split('\n', 1)[0] : text.slice(i, to + 1);
+    return (to < 0 || !/["']/.test(s)) && was.includes(s);
   };
   /** the picture at i is whole, and a file's in the folder or a web one the note had. With a \ or ` in it, or a tag in
    * its words, apps disagree on where it ends */
@@ -208,7 +236,8 @@ export function linkPictures(text: string, was = ''): string {
       return !AWAY.test(m[1]) && !/^[([]/.test(then);
     }
     const href = m[3] ?? m[4];
-    return !AWAY.test(href) || had.has(href);
+    // an address is read without its control characters
+    return !AWAY.test(href.replace(/[\0-\x20]/g, '')) || had.has(href);
   };
   const out = text.replace(/!+\[|\]:|<https?:\/\/[^\s<>[\]]*>|<[a-z]/gi, (m, i: number) => {
     if (m.endsWith('[')) {
@@ -235,13 +264,16 @@ export function linkPictures(text: string, was = ''): string {
         ? '] :'
         : m;
     }
-    if (!(attrs || LOADS.test(text.slice(i, i + 12))) || own(i)) {
+    if (!(attrs || LOADS.test(text.slice(i, i + 12))) || ownTag(i)) {
       return m;
     }
     return m.endsWith('>') ? m.slice(1, -1) : `&lt;${m.slice(1)}`;
   });
-  return out === text ? out : linkPictures(out, was); // what is next to a part changed may read otherwise now
+  return out === written ? out : linkPictures(out, was); // what is next to a part changed may read otherwise now
 }
+
+/** was may end inside something an empty line does not close (HTML's raw blocks, a code block) */
+export const staysOpen = (was: string) => /<(?:pre|script|style|textarea)\b|<[!?]|```|~~~/i.test(was);
 
 /** was ends in something a next line could finish (a picture, [name]:, a tag): text added goes after an empty line */
 export function opensOn(was: string): boolean {

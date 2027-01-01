@@ -18,6 +18,7 @@ import {
   sentLine,
   stepView,
   systemPrompt,
+  unhide,
 } from '../../web/aiplan.ts';
 import type { AiTurn } from '../../web/api.ts';
 import { bool, oneOf, REPEAT, ref, schema, str, strs, time } from '../../web/inputs.ts';
@@ -323,6 +324,16 @@ test('stepView: a note changed', () => {
     [row] = stepView(mk('change-note', { text: now }), o, given, { before: was }).rows;
   // a line the model left out is in it, so a note never gets shorter unseen
   assert.ok(row?.diff?.some((p) => p.is === 'del' && p.t.includes('phone 040')));
+});
+
+test('unhide: what shows nothing, or turns text around, is named', () => {
+  assert.strictEqual(
+    unhide('a\u202e54321\u202c b\u200b\u{e0041}\u00ad'),
+    'a[U+202E]54321[U+202C] b[U+200B][U+E0041][U+00AD]',
+  );
+  for (const t of ['a\n\tb', '👩‍💻 👍🏽‍♂️ ❤️', 'می‌خواهم', 'שלום', 'é ä']) {
+    assert.strictEqual(unhide(t), t);
+  }
 });
 
 test('stepView: a long list shows every address', () => {

@@ -407,7 +407,7 @@ export function addImage(rel: string, data: Uint8Array): { path: string; diff: N
     return fail('TOO_BIG');
   }
   const head = Buffer.from(data.subarray(0, 64)).toString('latin1');
-  if (!STARTS[path.posix.extname(rel).slice(1).toLowerCase()]?.test(head)) {
+  if (kindOf(rel) !== 'image' || !STARTS[path.posix.extname(rel).slice(1).toLowerCase()]?.test(head)) {
     return fail('BAD_PATH');
   }
   const { path: p, diff } = add(rel, Buffer.from(data), 'image');

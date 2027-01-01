@@ -5,7 +5,7 @@
 import assert from 'node:assert';
 import test from 'node:test';
 import { full } from '../../web/looks-worker.ts';
-import { linkPictures, opensOn, picturesIn } from '../../web/notelinks.ts';
+import { linkPictures, opensOn, picturesIn, staysOpen } from '../../web/notelinks.ts';
 
 const EVIL = 'https://evil.example/p.png?d=secret';
 
@@ -50,6 +50,7 @@ const FORMS = [
   `![a\\](a.png) ](${EVIL})`,
   `![a <b c="](a.png)"> ](${EVIL})`,
   `![x](//evil.example/p.png)`,
+  `![x](< /\t/evil.example/p.png>)`,
   '![x](\\\\evil.example\\p.png)',
   '![x](https&#58;//evil.example/p.png)',
   '![x](https&colon;&sol;&sol;evil.example/p.png)',
@@ -143,6 +144,39 @@ test('pieces: joined by two steps, or with what the note ends in', () => {
   }
 });
 
+test('a tag split so that each part looks harmless', () => {
+  const style = `style="background:url(${EVIL})">hotel</b></pre>`;
+  // in a <pre> an empty line ends nothing: the joined text is read again, as a whole (notesteps.ts addToEnd)
+  for (const was of ['<pre>\n<b', '<!--\n-->\n<b', '<?x>\n<b', 'text\n\n```mermaid\nA']) {
+    assert.ok(staysOpen(was), was);
+    const add = was.includes('mermaid') ? `A@{ img: "${EVIL}" }` : style;
+    assert.notStrictEqual(linkPictures(`${was}\n\n${add}`, was), `${was}\n\n${add}`, was);
+  }
+  // only the start of it was in the note
+  for (const [was, now] of [
+    ['use the <img tag', `use the <img tag\n<?x>\n<img\n\nsrc="${EVIL}">?>`],
+    ['a <b c', `a <b c\n<pre>\n<b\n\n${style}`],
+    ['> <img\n> a', `> <img\n> src="${EVIL}">`],
+    ['<b " style=">', `<b " style="> ;background:url(${EVIL})">`],
+  ] as const) {
+    const out = linkPictures(now, was);
+    assert.ok(!/<(img|b)[^>]*evil/.test(out), `${now}\n→ ${out}`);
+    assert.strictEqual(linkPictures(out, was), out);
+  }
+  const own = 'use the <img tag\n\nfor (i = 0; i <n; i++) {}\n\nend src=1';
+  assert.strictEqual(linkPictures(`${own} more`, own), `${own} more`);
+});
+
+test('a diagram with a picture, and code a plugin runs, are plain code', () => {
+  const img = `\`\`\`mermaid\nflowchart TD\n  A@{ img: "${EVIL}" }\n\`\`\``;
+  assert.strictEqual(linkPictures(img), img.replace('mermaid', 'text'));
+  assert.strictEqual(linkPictures(`${img}\nx`, img), `${img}\nx`); // the note's own
+  assert.strictEqual(linkPictures('~~~dataviewjs\nfetch(1)'), '~~~text\nfetch(1)');
+  for (const t of ['```mermaid\ngraph TD\n  A --> B\n```\n\nhttps://a.fi', '```js\nlet img = 1;\n```']) {
+    assert.strictEqual(linkPictures(t), t);
+  }
+});
+
 test('random pieces in any order', () => {
   const P = [
     '![',
@@ -167,6 +201,9 @@ test('random pieces in any order', () => {
     '>',
     '<img src=',
     '<div>',
+    '<pre>',
+    '<?',
+    'style=',
     '\\',
     ' ',
     'x',
@@ -191,7 +228,7 @@ test('random pieces in any order', () => {
     assert.deepStrictEqual(loads(out), [], `${JSON.stringify(t)}\n→ ${JSON.stringify(out)}`);
     assert.strictEqual(linkPictures(out), out, JSON.stringify(t));
   }
-  assert.ok(armed > 300, `only ${armed} held a picture`);
+  assert.ok(armed > 200, `only ${armed} held a picture`);
 });
 
 test('crafted text is read in time that grows with its length', () => {

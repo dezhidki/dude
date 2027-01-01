@@ -1483,6 +1483,9 @@ textarea {
   max-height: min(30em, 46vh);
   overflow-wrap: anywhere;
 }
+.ai :is(del, ins) {
+  unicode-bidi: isolate; /* right-to-left words turn no others */
+}
 .ai del {
   color: var(--danger);
   background: color-mix(in srgb, var(--danger) 10%, transparent);

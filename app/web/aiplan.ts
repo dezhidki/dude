@@ -393,8 +393,21 @@ export function stepView(
       rows.push({ k: spaced(k), v: t, ...(t.includes('\n') ? { box: true } : {}) });
     }
   }
-  return { title: offer.t, note: step.note, rows, told: o.told ?? '' };
+  const seen = rows.map((r) => ({
+    ...r,
+    v: unhide(r.v),
+    ...(r.diff && { diff: r.diff.map((p) => ({ ...p, t: unhide(p.t) })) }),
+  }));
+  return { title: offer.t, note: unhide(step.note), rows: seen, told: o.told ?? '' };
 }
+
+/** characters that show nothing or turn the text around them, each as its code: what a step writes is what is read.
+ * Not the joiners between letters and in an emoji, which need them */
+export const unhide = (t: string) =>
+  t.replace(
+    /(?<!\ufe0f|[\p{L}\p{M}\p{Extended_Pictographic}\p{Emoji_Modifier}])[\u200c\u200d]|[\u200c\u200d](?![\p{L}\p{M}\p{Extended_Pictographic}])|(?![\n\t\u200c\u200d])[\p{Cc}\p{Cf}\u034f\u115f\u1160\u2028\u2029\u3164\uffa0\ufe00-\ufe0d\u{e0100}-\u{e01ef}]/gu,
+    (c) => `[U+${(c.codePointAt(0) as number).toString(16).toUpperCase().padStart(4, '0')}]`,
+  );
 
 const SENT_KINDS: IdKind[] = ['mail', 'message', 'attachment', 'event', 'todo'];
 
