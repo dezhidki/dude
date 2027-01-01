@@ -22,12 +22,13 @@ import {
 } from '../aiplan.ts';
 import { errText } from '../errors.ts';
 import { spanOf, toTime } from '../inputs.ts';
+import type { Piece } from '../textdiff.ts';
 import { ask } from './ai.tsx';
 import { buildContext, type Ctx } from './aicontext.ts';
 import { calStatus } from './calendar.ts';
 import { forgetGuests } from './commands/calendar.ts';
 import { heldReply } from './commands/compose.ts';
-import { COMMANDS, loadMails, mailRefusal, mailsOf, offers, runCommand } from './commands.ts';
+import { COMMANDS, loadMails, mailRefusal, mailsOf, offers, readyStep, runCommand } from './commands.ts';
 import {
   type AiOverlay,
   change,
@@ -43,6 +44,7 @@ import {
   toast,
   untoast,
 } from './core.ts';
+import { noteSeen } from './notesteps.ts';
 import { sigBlock } from './settings.tsx';
 
 // the run's state that holds functions (readers, turns) lives here, not in the store; S.overlay only what shows
@@ -153,10 +155,17 @@ async function think() {
       async (id) => (await c.readers.get(id)?.()) ?? 'nothing more. all of it is above.',
     );
     await cal;
-    // who each step mails, as the server has it (an event's guests), before the plan names them
-    for (const [i, st] of ('plan' in out && send && live() ? out.plan.steps : []).entries()) {
+    // each step's inputs put right (a note's name found), and who it mails, as the server has it (an event's guests),
+    // before the plan shows them
+    const steps = 'plan' in out && live() ? out.plan.steps : [];
+    for (const [i, st] of steps.entries()) {
       try {
-        await loadMails(st.command, st.inputs);
+        const put = await readyStep(st.command, st.inputs, steps.slice(0, i));
+        Object.assign(st.inputs, put);
+        Object.assign(st.raw, put); // what shows is what runs
+        if (send) {
+          await loadMails(st.command, st.inputs);
+        }
       } catch (e) {
         out = { why: `step ${i + 1}: ${errText(e)}` };
         break;
@@ -189,7 +198,7 @@ async function think() {
       return {
         // checked: offered
         ...stepView(s, r.offers.find((x) => x.id === s.command) as Offer, r.given, {
-          before: landsOn(s.command, i === 0),
+          before: s.command === 'change-note' ? noteSeen(String(s.inputs.target)).text : landsOn(s.command, i === 0),
           told,
           when,
         }),
@@ -230,6 +239,35 @@ function landsOn(command: string, first: boolean): string | undefined {
   }
   const held = heldReply()?.text ?? '';
   return held === sigBlock() ? '' : held;
+}
+
+/** how much a diff takes out and puts in, in words: what is gone is known before its box is read to the end */
+function counted(d: readonly Piece[]): string {
+  const n = (is: Piece['is']) => d.reduce((sum, p) => sum + (p.is === is ? (p.t.match(/\S+/g)?.length ?? 0) : 0), 0),
+    [del, ins] = [n('del'), n('ins')];
+  return del || ins ? `−${del} +${ins} word${del + ins === 1 ? '' : 's'}` : 'spacing only';
+}
+
+/** a part of a diff. Spaces alone show as ·, a line break inside a line as ↵ */
+function Changed(props: { p: Piece }) {
+  const text = (br: string) => {
+      const { t, block } = props.p;
+      return block ? t : (t.trim() ? t : t.replace(/[^\S\n]/g, '·')).replaceAll('\n', br);
+    },
+    count = () => props.p.t.replace(/\n$/, '').split('\n').length;
+  return (
+    <>
+      {props.p.is === 'fold' ? (
+        <span class="fold">{count()} lines the same</span>
+      ) : props.p.is === 'del' ? (
+        <del class={{ block: !!props.p.block, spaces: !props.p.t.trim() }}>{text('↵')}</del>
+      ) : props.p.is === 'ins' ? (
+        <ins class={{ block: !!props.p.block }}>{text('↵\n')}</ins>
+      ) : (
+        props.p.t
+      )}
+    </>
+  );
 }
 
 /** Esc, a click beside it, or a plan done: the overlay goes (Layer stops a run still thinking) */
@@ -383,8 +421,13 @@ export const AiPlan = (props: { o: AiOverlay }) => (
                     <For each={s.rows}>
                       {(r) => (
                         <div>
-                          <dt>{r.k}</dt>
-                          <dd class={{ box: !!r.box }}>{r.v}</dd>
+                          <dt>
+                            {r.k}
+                            {r.diff ? <span>{counted(r.diff)}</span> : null}
+                          </dt>
+                          <dd class={{ box: !!r.box, diff: !!r.diff }}>
+                            {r.diff ? <For each={r.diff}>{(p) => <Changed p={p} />}</For> : r.v}
+                          </dd>
                         </div>
                       )}
                     </For>

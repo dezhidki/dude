@@ -3,9 +3,11 @@
 
 import type { AiReply, AiTurn } from './api.ts';
 import { type Kind, type Props, type Schema, type Values, valuesError } from './inputs.ts';
+import { type Piece, textDiff } from './textdiff.ts';
 
 export type IdKind = Kind | 'attachment';
-/** what dude gave out in this run, by short id: c1 (mail), m1 (message), a1 (attachment), e1 (event), t1 (todo) */
+/** what dude gave out in this run, by short id: c1 (mail), m1 (message), a1 (attachment), e1 (event), t1 (todo),
+ * n1 (the open note) */
 export interface Given {
   kind: IdKind;
   id: string;
@@ -76,7 +78,7 @@ export function systemPrompt(offers: Offer[], context: string, send = false, sig
     "You are dude's planner. You only plan: dude shows your plan and the user accepts or rejects it.",
     'Reply in the JSON format given. To see more first, put ids in read and leave steps empty. With a plan, read is empty.',
     'Steps use only the commands below. Each step\'s inputs are a JSON string of an object, like {"target":"c1"}.',
-    'Name things only by the ids shown on the screen (c1, m2, a1, e3, t1). Ask to read rather than guess.',
+    'Name things only by the ids shown on the screen (c1, m2, a1, e3, t1, n1). Ask to read rather than guess.',
     "Times are ISO, in the user's time zone. * marks a required input.",
     'A request worded as a question ("can you archive this?") asks to have it done: plan its steps. A question that only asks to know ("what should I do today?") gets an answer with no steps.',
     send
@@ -326,11 +328,13 @@ function repeatText(r: Values, when: When): string {
 export type When = (start: string, end?: string, allDay?: boolean) => string;
 const isoWhen: When = (s, e) => (e === undefined ? s : `${s} – ${e}`);
 
-/** one input as the plan shows it: its name, its value in words; box: a mail's text, its line breaks kept */
+/** one input as the plan shows it: its name, its value in words; box: a mail's text, its line breaks kept; diff: what
+ * it changes in the text it replaces, in place of v */
 export interface Row {
   k: string;
   v: string;
   box?: boolean;
+  diff?: Piece[];
 }
 /** a step as the plan shows it: the command's title as the palette shows it, the model's why, then every input in
  * full; told: who it mails (mailLine) */
@@ -345,8 +349,8 @@ export interface StepView {
 const spaced = (k: string) => k.replace(/[A-Z]/g, (c) => ` ${c.toLowerCase()}`);
 
 /** a step in rows: every input in full; a ref shows its given label, times read as when writes them, start and end as
- * one span. before: the text in the box the step's text lands on, when known. A change-text step replaces it, so it
- * shows what changed; a reply's text goes above it, so it shows that too */
+ * one span. before: the text in the box the step's text lands on, when known. A change-text or change-note step replaces
+ * it, so it shows what changed; a reply's text goes above it, so it shows that too */
 export function stepView(
   step: Step,
   offer: Offer,
@@ -361,10 +365,9 @@ export function stepView(
     if (v === undefined || (raw.start !== undefined && (k === 'end' || k === 'allDay'))) {
       continue; // end and allDay are in start's span
     }
-    if (k === 'text' && step.command === 'change-text') {
-      // the changes only when they are all listed and taken against the text the step replaces; else all of it
-      const d = before !== undefined && wordDiff(before, String(v));
-      rows.push(d ? { k: 'changes', v: d } : { k: 'text', v: String(v), box: true });
+    if (k === 'text' && (step.command === 'change-note' || step.command === 'change-text') && before?.trim()) {
+      const diff = textDiff(before, String(v));
+      rows.push(diff.length ? { k: 'changes', v: '', box: true, diff } : { k: 'changes', v: 'no change.' });
     } else if (p.type === 'string' && p.ref) {
       rows.push({ k: k === 'target' ? p.ref : spaced(k), v: given.get(String(v))?.label ?? String(v) });
     } else if (k === 'text') {
@@ -390,69 +393,21 @@ export function stepView(
       rows.push({ k: spaced(k), v: t, ...(t.includes('\n') ? { box: true } : {}) });
     }
   }
-  return { title: offer.t, note: step.note, rows, told: o.told ?? '' };
+  const seen = rows.map((r) => ({
+    ...r,
+    v: unhide(r.v),
+    ...(r.diff && { diff: r.diff.map((p) => ({ ...p, t: unhide(p.t) })) }),
+  }));
+  return { title: offer.t, note: unhide(step.note), rows: seen, told: o.told ?? '' };
 }
 
-/** what changed between two texts, word by word, as `teh → the`; null past 5 changes or too long to list: a step
- * shows every word it writes, so then it shows the whole text */
-export function wordDiff(a: string, b: string): string | null {
-  let x = a.split(/\s+/).filter(Boolean),
-    y = b.split(/\s+/).filter(Boolean);
-  // the words both texts share at the start and the end are never changes; leave them out of the table
-  let head = 0;
-  while (head < x.length && head < y.length && x[head] === y[head]) {
-    head++;
-  }
-  let tail = 0;
-  while (tail < x.length - head && tail < y.length - head && x[x.length - 1 - tail] === y[y.length - 1 - tail]) {
-    tail++;
-  }
-  x = x.slice(head, x.length - tail);
-  y = y.slice(head, y.length - tail);
-  if ((x.length + 1) * (y.length + 1) > 4_000_000) {
-    return null;
-  }
-  // ponytail: O(n·m) word LCS; a mail of 3000 words is 9M cells, fine here. Myers if longer texts come.
-  const w = y.length + 1,
-    lcs = new Uint32Array((x.length + 1) * w); // lcs[i * w + j]: the longest common run of x from i and y from j
-  const at = (r: number, c: number) => lcs[r * w + c] ?? 0;
-  for (let i = x.length - 1; i >= 0; i--) {
-    for (let j = y.length - 1; j >= 0; j--) {
-      lcs[i * w + j] = x[i] === y[j] ? at(i + 1, j + 1) + 1 : Math.max(at(i + 1, j), at(i, j + 1));
-    }
-  }
-  const changes: string[] = [];
-  let del: string[] = [],
-    ins: string[] = [];
-  const flush = () => {
-    // as many out as in: word for word, so two typos read as two changes
-    if (del.length === ins.length) {
-      changes.push(...del.map((d, k) => `${d} → ${ins[k]}`));
-    } else if (del.length || ins.length) {
-      changes.push(`${del.join(' ')} → ${ins.join(' ')}`.trim());
-    }
-    del = [];
-    ins = [];
-  };
-  let i = 0,
-    j = 0;
-  while (i < x.length || j < y.length) {
-    if (i < x.length && j < y.length && x[i] === y[j]) {
-      flush();
-      i++;
-      j++;
-    } else if (j >= y.length || (i < x.length && at(i + 1, j) >= at(i, j + 1))) {
-      del.push(x[i++] as string);
-    } else {
-      ins.push(y[j++] as string);
-    }
-  }
-  flush();
-  if (!changes.length) {
-    return a === b ? 'no change.' : 'spacing only.';
-  }
-  return changes.length > 5 ? null : changes.join(', ');
-}
+/** characters that show nothing or turn the text around them, each as its code: what a step writes is what is read.
+ * Not the joiners between letters and in an emoji, which need them */
+export const unhide = (t: string) =>
+  t.replace(
+    /(?<!\ufe0f|[\p{L}\p{M}\p{Extended_Pictographic}\p{Emoji_Modifier}])[\u200c\u200d]|[\u200c\u200d](?![\p{L}\p{M}\p{Extended_Pictographic}])|(?![\n\t\u200c\u200d])(?:\u034f|(?![\ufe0e\ufe0f])\p{Variation_Selector}|[\p{Cc}\p{Cf}\u115f\u1160\u2028\u2029\u3164\uffa0])/gu,
+    (c) => `[U+${(c.codePointAt(0) as number).toString(16).toUpperCase().padStart(4, '0')}]`,
+  );
 
 const SENT_KINDS: IdKind[] = ['mail', 'message', 'attachment', 'event', 'todo'];
 

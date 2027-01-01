@@ -9,6 +9,7 @@ import type {
   CalEvent,
   EventInput,
   Guest,
+  Images,
   Invite,
   NoteFile,
   NoteLock,
@@ -22,6 +23,7 @@ import type {
   Thread,
 } from './api.ts';
 import { edOf } from './editor.ts';
+import { PICTURE_FILE } from './notelinks.ts';
 import { occurrences } from './repeat.ts';
 import { toPeople } from './reply.ts';
 import { matchQuery } from './search.ts';
@@ -650,13 +652,16 @@ const SEED: Record<string, string> = {
   'work/Plan Q1.md': '# Plan Q1\n\n- ask [[Maya]] about the budget\n- [ ] book a room for the kickoff\n',
   'work/Weekly.md': 'talk to [[Maya]] about [[Plan Q1]].\n',
   'people/Maya.md': 'Maya runs the budget. see [[work/Plan Q1|the plan]] and https://example.org/budget.\n',
-  'ideas/Later.md': 'a [[Someday]] note, not made yet.\n',
+  'ideas/Later.md': 'a [[Someday]] note, not made yet.\n\nroom for the kickoff:\n\n![[kickoff room.svg|360]]\n',
   '.trash/Old.md': 'an old note.\n',
 };
-/** the demo's folder: its shown name (null: none picked), its notes, its folders, and who hears of outside changes */
+// the one picture, in its note: a room's plan, drawn in greys both themes show
+const ROOM = `<svg xmlns="http://www.w3.org/2000/svg" width="360" height="200" viewBox="0 0 360 200" font-family="sans-serif" font-size="13"><rect width="360" height="200" rx="6" fill="#eceef1"/><path d="M24 24h312v152H24z" fill="#fff"/><path d="M184 176H24V24h312v152H232" fill="none" stroke="#5b6470" stroke-width="4"/><path d="M184 176a48 48 0 0 1 48-48v48" fill="none" stroke="#9aa3ae" stroke-dasharray="4 4"/><rect x="96" y="66" width="150" height="48" rx="8" fill="#c9d3e0"/><g fill="#8796a8"><circle cx="122" cy="50" r="8"/><circle cx="171" cy="50" r="8"/><circle cx="220" cy="50" r="8"/><circle cx="122" cy="130" r="8"/><circle cx="171" cy="130" r="8"/><circle cx="268" cy="90" r="8"/></g><path d="M40 56v68" stroke="#2f6fde" stroke-width="5"/><g fill="#39424e"><text x="52" y="94">screen</text><text x="156" y="95">table</text><text x="244" y="168">door</text></g></svg>`;
+/** the demo's folder: its shown name (null: none picked), its notes, its pictures, its folders, and who hears of outside changes */
 const shelf = {
   dir: null as string | null,
   files: new Map<string, string | null>(),
+  images: new Map<string, { bytes: Uint8Array<ArrayBuffer>; stamp: string }>(),
   dirs: new Set<string>(),
   /** the notes read only (main: a file not UTF-8) */
   locks: new Map<string, NoteLock>(),
@@ -679,10 +684,19 @@ const notePath = (p: string, trash = false) =>
         p.split('/').some((s, i) => !s || s === '..' || (s.startsWith('.') && !(trash && i === 0 && s === '.trash')))
       ? NOTE_NO('BAD_PATH')
       : p;
+const imagesNow = (): Images => Object.fromEntries([...shelf.images].map(([p, x]) => [p, x.stamp]));
+let stamps = 0;
+const putImage = (p: string, bytes: Uint8Array<ArrayBuffer>) => {
+  shelf.images.set(p, { bytes, stamp: String(++stamps) });
+  dirsOf(p);
+};
+/** a picture's path as main checks it */
+const imagePath = (p: string) => (notePath(`${p}.md`) && PICTURE_FILE.test(p) ? p : NOTE_NO('BAD_PATH'));
 const folderOf = (): NotesFolder => ({
   dir: shelf.dir,
   files: [...shelf.files].sort(([a], [b]) => (a < b ? -1 : 1)).map(([path, text]) => noteFile(path, text)),
   dirs: [...shelf.dirs].sort(),
+  images: imagesNow(),
 });
 /** the folders a note's path is in, kept (the trash isn't one) */
 const dirsOf = (p: string) => {
@@ -700,11 +714,12 @@ const moveLock = (a: string, b: string) => {
     shelf.locks.set(b, l);
   }
 };
-const freeName = (p: string) => {
+const freeName = (p: string, taken: ReadonlyMap<string, unknown> = shelf.files) => {
+  const dot = p.lastIndexOf('.');
   let n = 1,
     r = p;
-  while (shelf.files.has(r)) {
-    r = `${p.slice(0, -3)} ${++n}.md`;
+  while (taken.has(r)) {
+    r = `${p.slice(0, dot)} ${++n}${p.slice(dot)}`;
   }
   return r;
 };
@@ -733,6 +748,8 @@ export const DemoNotes: Notes & {
   outside: {
     put(p: string, t: string | null, lock?: NoteLock): void;
     drop(p: string): void;
+    /** a picture put in the folder, or (null) gone from it */
+    image(p: string, bytes: Uint8Array<ArrayBuffer> | null): void;
     move(a: string, b: string): void;
   };
 } = {
@@ -749,6 +766,7 @@ export const DemoNotes: Notes & {
         shelf.files.set(p, t);
         dirsOf(p);
       }
+      putImage('images/kickoff room.svg', new TextEncoder().encode(ROOM));
     }
     return folderOf();
   },
@@ -788,6 +806,14 @@ export const DemoNotes: Notes & {
     moveLock(p, r);
     return { files: [noteFile(r, text)], gone: [p] };
   },
+  async image(p) {
+    return shelf.images.get(imagePath(p))?.bytes ?? NOTE_NO('GONE');
+  },
+  async addImage(p, bytes) {
+    const r = freeName(imagePath(p), shelf.images);
+    putImage(r, bytes);
+    return { path: r, diff: { files: [], gone: [], images: imagesNow(), dirs: [...shelf.dirs].sort() } };
+  },
   saveNow(p, text, base) {
     try {
       put(p, text, base);
@@ -816,6 +842,14 @@ export const DemoNotes: Notes & {
       shelf.files.delete(p);
       shelf.locks.delete(p);
       shelf.tell({ files: [], gone: [p] });
+    },
+    image(p, bytes) {
+      if (bytes) {
+        putImage(p, bytes);
+      } else {
+        shelf.images.delete(p);
+      }
+      shelf.tell({ files: [], gone: [], images: imagesNow() });
     },
     move(a, b) {
       const t = shelf.files.get(a) ?? '';

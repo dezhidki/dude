@@ -3,14 +3,22 @@
 // only (`work/Plan.md`), checked here: none leaves the folder, goes past a symlink or into a
 // dot-folder but the trash. A save swaps the file in whole, never over another app's change (that text is kept beside
 // it), and never writes back a file another app removed. Everything here is synchronous: one change at a time.
+// Its pictures are listed, synced and added to (addImage), never held in memory nor written over by the window.
 import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
-import type { NoteFail, NoteFile, NoteLock, NotesDiff, NotesFolder } from '../web/api.ts';
+import type { Images, NoteFail, NoteFile, NoteLock, NotesDiff, NotesFolder } from '../web/api.ts';
 import { writeJson } from './files.ts';
 
 /** a note over this is listed, never opened or saved over */
-export const NOTE_MAX = 5 * 1048576; // a note's size cap, here and in sync
+const NOTE_MAX = 5 * 1048576;
+const IMAGE_MAX = 20 * 1048576;
+type Kind = 'note' | 'image';
+/** what a file in the folder is to dude, by its name alone; null: nothing, never listed or synced */
+export const kindOf = (rel: string): Kind | null =>
+  rel.endsWith('.md') ? 'note' : /\.(png|jpe?g|gif|webp|avif|bmp|svg)$/i.test(rel) ? 'image' : null;
+/** a file's size cap, here and in sync */
+export const maxOf = (rel: string) => (kindOf(rel) === 'image' ? IMAGE_MAX : NOTE_MAX);
 /** text the window would lose (a (kept), held text, a note made) is written as a new file up to this */
 const KEEP_MAX = 64 * 1048576;
 const TRASH = '.trash';
@@ -24,6 +32,11 @@ const ownDisk = (abs: string) => fs.statSync(abs).dev !== fs.statSync(path.dirna
  * only that), so a look finds what changed */
 const mem = new Map<string, { text: string | null; lock?: NoteLock; mtime: number; size: number; mode: number }>();
 let dirsNow: string[] = [];
+/** the folder's pictures as last seen or written (never the trash's), replaced whole at each change */
+let imagesNow: Images = {};
+/** the folder's pictures as last seen: sync's changes take them as they reach the window, never an older list */
+export const pictures = (): Images => imagesNow;
+const stamp = (st: fs.Stats) => `${st.mtimeMs}-${st.size}`;
 
 /** main's own failure words (the window says each itself, so main logs none of them) */
 export const WORDS: Record<NoteFail, true> = {
@@ -61,11 +74,11 @@ function real(): string | null {
   }
 }
 
-/** rel as a path in the folder: a note (`.md`), a folder, or a note that may be in the trash. Refused: anything
- * not written as itself (`a//b`, `./a`, `a/../b`), a `\`, a dot part (the trash only first, for a note), a part
- * on the way that is a symlink, and on Windows a part it rewrites or aliases (`a:s` a stream, `GIT~1` an 8.3 name for
- * .git, a trailing dot or space, a device such as CON) */
-function inside(rel: unknown, kind: 'note' | 'dir' | 'trash'): string {
+/** rel as a path in the folder: a note (`.md`), a picture, a folder, or a file (sync's: either of the first two), which
+ * inTrash may be in the trash. Refused: a name of another kind, anything not written as itself (`a//b`, `./a`,
+ * `a/../b`), a `\`, a dot part (the trash only first, with inTrash), a part on the way that is a symlink, and on
+ * Windows a part it rewrites or aliases (`a:s` a stream, `GIT~1` an 8.3 name for .git, a trailing dot or space, a device such as CON) */
+function inside(rel: unknown, kind: Kind | 'file' | 'dir', inTrash = false): string {
   const top = real() ?? fail('NO_FOLDER');
   if (
     typeof rel !== 'string' ||
@@ -73,13 +86,13 @@ function inside(rel: unknown, kind: 'note' | 'dir' | 'trash'): string {
     /[\\\0]/.test(rel) ||
     path.posix.isAbsolute(rel) ||
     path.posix.normalize(rel) !== rel ||
-    (kind !== 'dir' && !rel.endsWith('.md'))
+    (kind !== 'dir' && (kind === 'file' ? !kindOf(rel) : kindOf(rel) !== kind))
   ) {
     return fail('BAD_PATH');
   }
   const parts = rel.split('/');
   const ok = (s: string, i: number) =>
-    s && s !== '..' && (!s.startsWith('.') || (kind === 'trash' && i === 0 && s === TRASH && parts.length > 1));
+    s && s !== '..' && (!s.startsWith('.') || (inTrash && i === 0 && s === TRASH && parts.length > 1));
   if (!parts.every(ok) || (process.platform === 'win32' && parts.some((s) => WIN_BAD.test(s)))) {
     return fail('BAD_PATH');
   }
@@ -126,10 +139,10 @@ const UTF8 = new TextDecoder('utf-8', { fatal: true, ignoreBOM: true });
 
 const READ = fs.constants.O_RDONLY | (fs.constants.O_NOFOLLOW ?? 0) | (fs.constants.O_NONBLOCK ?? 0);
 
-/** a note's file: its bytes (null: too big to read) and whether it's marked read only (no owner write, as a user
+/** a note's or picture's file: its bytes (null: over max) and whether it's marked read only (no owner write, as a user
  * protects one); undefined: none. Opened never through a symlink, and only a plain file read: a FIFO or a device
  * would hold main's one thread for good */
-function bytes(abs: string): { b: Buffer | null; ro: boolean } | undefined {
+function bytes(abs: string, max = maxOf(abs)): { b: Buffer | null; ro: boolean } | undefined {
   let fd: number;
   try {
     fd = fs.openSync(abs, READ);
@@ -148,7 +161,7 @@ function bytes(abs: string): { b: Buffer | null; ro: boolean } | undefined {
     if (!st.isFile()) {
       return fail('BAD_PATH');
     }
-    return { b: st.size > NOTE_MAX ? null : fs.readFileSync(fd), ro: !(st.mode & 0o200) };
+    return { b: st.size > max ? null : fs.readFileSync(fd), ro: !(st.mode & 0o200) };
   } finally {
     fs.closeSync(fd);
   }
@@ -186,9 +199,9 @@ function asNote(b: Buffer | null, ro: boolean): Omit<NoteFile, 'path'> {
   }
 }
 
-/** a note as the window gets it; undefined: no file */
+/** a note as the window gets it (a picture: no text, its bytes not read); undefined: no file */
 function readNote(abs: string): Omit<NoteFile, 'path'> | undefined {
-  const f = bytes(abs);
+  const f = bytes(abs, kindOf(abs) === 'image' ? 0 : NOTE_MAX);
   return f && asNote(f.b, f.ro);
 }
 
@@ -208,6 +221,26 @@ function readIn(rel: string, st: fs.Stats): Omit<NoteFile, 'path'> | undefined {
     keep(rel, f.text, st, f.lock);
   }
   return f;
+}
+/** a file now at rel (moved there from `from`), remembered, and as the window hears of it: a note with its text, a
+ * picture as the folder's pictures whole */
+function landed(rel: string, abs: string, f: Omit<NoteFile, 'path'>, from?: string): NotesDiff {
+  if (kindOf(rel) === 'image') {
+    const now = { ...imagesNow };
+    if (from) {
+      delete now[from];
+    }
+    if (!rel.startsWith(`${TRASH}/`)) {
+      now[rel] = stamp(fs.statSync(abs));
+    }
+    imagesNow = now;
+    return { files: [], gone: [], images: now };
+  }
+  if (from) {
+    mem.delete(from);
+  }
+  remember(rel, abs, f.text, f.lock);
+  return { files: [{ path: rel, ...f }], gone: from ? [from] : [] };
 }
 /** a note's text as the window gets it after a write: none past the cap, as a read */
 const handed = (text: string) => (Buffer.byteLength(text) > NOTE_MAX ? null : lf(text));
@@ -246,12 +279,20 @@ function place(from: string, to: string) {
   fs.unlinkSync(from);
 }
 
-/** rel as the nth of its name: itself, then with ` 2`, ` 3`… before `.md` */
-const numbered = (rel: string, n: number) => (n < 2 ? rel : `${rel.slice(0, -3)} ${n}.md`);
+/** rel with tail put before its extension: `Plan.md` and ` 2` is `Plan 2.md` */
+export const tailed = (rel: string, tail: string) => {
+  const ext = path.posix.extname(rel);
+  return rel.slice(0, rel.length - ext.length) + tail + ext;
+};
+/** rel as the nth of its name: itself, then with ` 2`, ` 3`… before its extension */
+const numbered = (rel: string, n: number) => (n < 2 ? rel : tailed(rel, ` ${n}`));
 
 /** text (or a server's bytes, as they are) as a new note at rel, or the first free numbered name */
-export function create(rel: string, text: string | Buffer): NotesDiff {
-  const abs = inside(rel, 'note');
+export const create = (rel: string, text: string | Buffer): NotesDiff => add(rel, text, 'note').diff;
+
+/** create, and for sync and addImage a picture too: the path it took */
+export function add(rel: string, text: string | Buffer, kind: Kind | 'file'): { path: string; diff: NotesDiff } {
+  const abs = inside(rel, kind);
   if (Buffer.byteLength(text) > KEEP_MAX) {
     return fail('TOO_BIG');
   }
@@ -259,7 +300,7 @@ export function create(rel: string, text: string | Buffer): NotesDiff {
   try {
     for (let n = 1; ; n++) {
       const r = numbered(rel, n),
-        to = inside(r, 'note');
+        to = inside(r, kind);
       if (lstat(to)) {
         continue;
       }
@@ -269,10 +310,13 @@ export function create(rel: string, text: string | Buffer): NotesDiff {
         unless(e, 'TAKEN');
         continue; // made by another app just now
       }
-      const s = text.toString('utf8');
-      const lock = typeof text === 'string' ? undefined : asNote(text, false).lock;
-      remember(r, to, lf(s), lock);
-      return { files: [{ path: r, text: handed(s), ...(lock && { lock }) }], gone: [] };
+      const f =
+        kindOf(r) === 'image'
+          ? { text: null }
+          : typeof text === 'string'
+            ? { text: handed(text) }
+            : asNote(text.length > NOTE_MAX ? null : text, false);
+      return { path: r, diff: landed(r, to, f) };
     }
   } finally {
     fs.rmSync(tmp, { force: true });
@@ -293,7 +337,7 @@ export function write(rel: string, text: string, base: string | null): NotesDiff
   }
   const files: NoteFile[] = [];
   if (cur !== undefined && lf(cur) !== base && lf(cur) !== text) {
-    files.push(...create(`${rel.slice(0, -3)} (other copy).md`, cur).files);
+    files.push(...create(tailed(rel, ' (other copy)'), cur).files);
   }
   const tmp = temp(abs, ends(text, cur));
   try {
@@ -307,21 +351,19 @@ export function write(rel: string, text: string, base: string | null): NotesDiff
   return { files, gone: [] };
 }
 
-/** a note moved or renamed (from may be in the trash), never over another */
-export function move(from: string, to: string): NotesDiff {
-  const a = inside(from, 'trash'),
-    b = inside(to, 'note'),
+/** a note (sync's 'file': or a picture) moved or renamed (from may be in the trash), never over another */
+export function move(from: string, to: string, kind: 'note' | 'file' = 'note'): NotesDiff {
+  const a = inside(from, kind, true),
+    b = inside(to, kind),
     f = readNote(a) ?? fail('GONE');
   fs.mkdirSync(path.dirname(b), { recursive: true });
   place(a, b);
-  mem.delete(from);
-  remember(to, b, f.text, f.lock);
-  return { files: [{ path: to, ...f }], gone: [from] };
+  return landed(to, b, f, from);
 }
 
-/** a note into .trash/, under a free name there */
-export function trash(rel: string): NotesDiff {
-  const a = inside(rel, 'note'),
+/** a note (sync's 'file': or a picture) into .trash/, under a free name there */
+export function trash(rel: string, kind: 'note' | 'file' = 'note'): NotesDiff {
+  const a = inside(rel, kind),
     f = readNote(a) ?? fail('GONE');
   const top = path.join(root as string, TRASH);
   if (lstat(top)?.isSymbolicLink()) {
@@ -330,17 +372,49 @@ export function trash(rel: string): NotesDiff {
   fs.mkdirSync(top, { recursive: true });
   for (let n = 1; ; n++) {
     const r = numbered(`${TRASH}/${path.posix.basename(rel)}`, n),
-      b = inside(r, 'trash');
+      b = inside(r, kind, true);
     try {
       place(a, b);
     } catch (e) {
       unless(e, 'TAKEN');
       continue;
     }
-    mem.delete(rel);
-    remember(r, b, f.text, f.lock);
-    return { files: [{ path: r, ...f }], gone: [rel] };
+    return landed(r, b, f, rel);
   }
+}
+
+/** a picture's bytes, for the window */
+export function image(rel: string): Uint8Array<ArrayBuffer> {
+  const f = bytes(inside(rel, 'image')) ?? fail('GONE');
+  return new Uint8Array(f.b ?? fail('TOO_BIG'));
+}
+
+/** how each kind's file starts, read as latin1. No svg: it is text, so nothing tells it from another file, and no
+ * screenshot is one */
+const STARTS: Record<string, RegExp> = {
+  png: /^\x89PNG\r\n/,
+  jpg: /^\xff\xd8\xff/,
+  jpeg: /^\xff\xd8\xff/,
+  gif: /^GIF8[79]a/,
+  webp: /^RIFF[\s\S]{4}WEBP/,
+  avif: /^[\s\S]{4}ftyp(?:[\s\S]{4})*?avi[fs]/, // its brand first, or among those it says it also is
+  bmp: /^BM/,
+};
+
+/** bytes from the window as a new picture at rel, or the first free numbered name */
+export function addImage(rel: string, data: Uint8Array): { path: string; diff: NotesDiff } {
+  if (data.length > IMAGE_MAX) {
+    return fail('TOO_BIG');
+  }
+  const head = Buffer.from(data.subarray(0, 64)).toString('latin1');
+  if (kindOf(rel) !== 'image' || !STARTS[path.posix.extname(rel).slice(1).toLowerCase()]?.test(head)) {
+    return fail('BAD_PATH');
+  }
+  const { path: p, diff } = add(rel, Buffer.from(data), 'image');
+  const dirs = walk()?.dirs ?? dirsNow,
+    made = dirs.join('/') !== dirsNow.join('/'); // the folder it is in
+  dirsNow = dirs;
+  return { path: p, diff: { ...diff, ...(made && { dirs }) } };
 }
 
 /** a folder made, with those it is in */
@@ -356,8 +430,8 @@ export const sha = (b: Buffer) => crypto.createHash('sha256').update(b).digest('
 
 export { real as folderNow };
 
-/** the notes (time in ms, size) and folders as sync sees them: the list's, without the trash. null: the folder not
- * there or not readable. NOTES_PARTIAL (its folder: the one not readable, '' the notes folder itself): a folder in it
+/** the notes and pictures (time in ms, size) and folders as sync sees them: the list's, without the trash. null: the
+ * folder not there or not readable. NOTES_PARTIAL (its folder: the one not readable, '' the notes folder itself): a folder in it
  * not readable, so its notes would look deleted */
 export function syncList(): { notes: Map<string, { mtime: number; size: number }>; dirs: string[] } | null {
   const w = walk();
@@ -368,7 +442,7 @@ export function syncList(): { notes: Map<string, { mtime: number; size: number }
     throw Object.assign(new Error('NOTES_PARTIAL'), { folder: w.partial });
   }
   const out = new Map<string, { mtime: number; size: number }>();
-  for (const [rel, st] of w.notes) {
+  for (const [rel, st] of [...w.notes, ...w.images]) {
     if (!rel.startsWith(`${TRASH}/`)) {
       out.set(rel, { mtime: st.mtimeMs, size: st.size });
     }
@@ -376,10 +450,10 @@ export function syncList(): { notes: Map<string, { mtime: number; size: number }
   return { notes: out, dirs: w.dirs };
 }
 
-/** a server's name a note may have here (inside()'s rules); false: refused, sync skips it */
+/** a server's name a note or picture may have here (inside()'s rules); false: refused, sync skips it */
 export function noteOk(rel: string): boolean {
   try {
-    inside(rel, 'note');
+    inside(rel, 'file');
     return true;
   } catch (e) {
     unless(e, 'BAD_PATH');
@@ -387,18 +461,18 @@ export function noteOk(rel: string): boolean {
   }
 }
 
-/** a note's bytes for an upload; undefined: no file. One over 5 MB is TOO_BIG */
+/** a note's or picture's bytes for an upload; undefined: no file. One over its cap is TOO_BIG */
 export function bytesOf(rel: string): Buffer | undefined {
-  const f = bytes(inside(rel, 'note'));
+  const f = bytes(inside(rel, 'file'));
   return f && (f.b ?? fail('TOO_BIG'));
 }
 
-/** a download: data as the note at rel, with the server's time (ms), only while the disk still holds the bytes the pass
- * saw (was, their sha; null: no file, and then never over one made since). null: the disk moved on, nothing written.
+/** a download: data as the note or picture at rel, with the server's time (ms), only while the disk still holds the
+ * bytes the pass saw (was, their sha; null: no file, and then never over one made since). null: the disk moved on, nothing written.
  * ponytail: look then rename, an app's write in between is lost; the window's own saves are in this thread, so never */
 export function put(rel: string, data: Buffer, was: string | null, mtime: number): NotesDiff | null {
-  const abs = inside(rel, 'note');
-  if (data.length > NOTE_MAX) {
+  const abs = inside(rel, 'file');
+  if (data.length > maxOf(rel)) {
     return fail('TOO_BIG');
   }
   const f = bytes(abs);
@@ -431,20 +505,19 @@ export function put(rel: string, data: Buffer, was: string | null, mtime: number
   } finally {
     fs.rmSync(tmp, { force: true });
   }
-  const n = asNote(data, false);
-  remember(rel, abs, n.text, n.lock);
-  return { files: [{ path: rel, ...n }], gone: [] };
+  return landed(rel, abs, asNote(kindOf(rel) === 'image' ? null : data, false));
 }
 
 // a save's temp file (temp()). ponytail: delete after 0.5.17 has started once: the second shape,
 // `.Title.md.<8 hex>.tmp`, which dev builds of the notes left
 const TMP = /^\.(?:[0-9a-f]{12}|.+\.md\.[0-9a-f]{8})\.tmp$/;
 
-/** the folder's notes (their stats) and folders, as they are: no dot-folder but the trash, no symlink, only `.md`.
- * null: the folder not there, or its own list not readable (no access, a flaky share). partial: the first folder in it
+/** the folder's notes and pictures (their stats) and folders, as they are: no dot-folder but the trash (its notes
+ * only), no symlink. null: the folder not there, or its own list not readable (no access, a flaky share). partial: the first folder in it
  * not read whole ('' the folder itself), its notes left out. sweep: dude's temp files a crash left (a day old) go */
 function walk(sweep = false) {
   const notes = new Map<string, fs.Stats>(),
+    images = new Map<string, fs.Stats>(),
     dirs: string[] = [],
     dayAgo = Date.now() - 86400e3;
   let unread = false,
@@ -477,9 +550,12 @@ function walk(sweep = false) {
           dirs.push(r);
         }
         go(p, r);
-      } else if (d.isFile() && d.name.endsWith('.md')) {
+        continue;
+      }
+      const kind = d.isFile() ? kindOf(d.name) : null;
+      if (kind === 'note' || (kind === 'image' && !r.startsWith(`${TRASH}/`))) {
         try {
-          notes.set(r, fs.lstatSync(p));
+          (kind === 'note' ? notes : images).set(r, fs.lstatSync(p));
         } catch (e) {
           if ((e as NodeJS.ErrnoException).code !== 'ENOENT') {
             part(rel); // listed but no stat (read but no search right): not gone. ENOENT: gone since the list
@@ -492,14 +568,16 @@ function walk(sweep = false) {
   if (top) {
     go(top, '');
   }
-  return top && !unread ? { notes, dirs: dirs.sort(), partial } : null;
+  return top && !unread ? { notes, images, dirs: dirs.sort(), partial } : null;
 }
+
+const stamps = (m: Map<string, fs.Stats>): Images => Object.fromEntries([...m].map(([rel, st]) => [rel, stamp(st)]));
 
 /** by path, for a sort (sync's move pairing too) */
 export const byPath = (a: { path: string }, b: { path: string }) => (a.path < b.path ? -1 : a.path > b.path ? 1 : 0);
 
 /** what another app changed since the last look: a note whose time or size moved is read again, and is a change only
- * when its text did. null: nothing */
+ * when its text did. Any picture come, gone or changed: the pictures whole. null: nothing */
 export function rescan(): NotesDiff | null {
   const w = walk();
   if (!w) {
@@ -523,8 +601,13 @@ export function rescan(): NotesDiff | null {
   }
   const moved = dirs.join('/') !== dirsNow.join('/');
   dirsNow = dirs;
-  return files.length || gone.length || moved
-    ? { files: files.sort(byPath), gone: gone.sort(), ...(moved && { dirs }) }
+  const images = stamps(w.images),
+    drawn =
+      Object.keys(imagesNow).length !== w.images.size ||
+      Object.entries(images).some(([rel, s]) => imagesNow[rel] !== s);
+  imagesNow = images;
+  return files.length || gone.length || moved || drawn
+    ? { files: files.sort(byPath), gone: gone.sort(), ...(moved && { dirs }), ...(drawn && { images }) }
     : null;
 }
 
@@ -569,8 +652,10 @@ export function useDir(abs: string | null): NotesFolder {
   mem.clear();
   root = abs && fs.realpathSync(abs);
   mount = !!root && ownDisk(root);
-  const { notes, dirs } = walk(true) ?? { notes: new Map<string, fs.Stats>(), dirs: [] };
+  const none = new Map<string, fs.Stats>();
+  const { notes, images, dirs } = walk(true) ?? { notes: none, images: none, dirs: [] };
   dirsNow = dirs;
+  imagesNow = stamps(images);
   const files: NoteFile[] = [];
   for (const [rel, st] of notes) {
     const f = readIn(rel, st);
@@ -578,7 +663,7 @@ export function useDir(abs: string | null): NotesFolder {
       files.push({ path: rel, ...f });
     }
   }
-  return { dir: abs, files: files.sort(byPath), dirs };
+  return { dir: abs, files: files.sort(byPath), dirs, images: imagesNow };
 }
 
 // ---------- the folder in use: main's own ----------
@@ -611,12 +696,12 @@ export function open(): NotesFolder {
   const d = kept();
   if (!d || !fs.statSync(d, { throwIfNoEntry: false })?.isDirectory()) {
     useDir(null);
-    return { dir: null, files: [], dirs: [] };
+    return { dir: null, files: [], dirs: [], images: {} };
   }
   if (real() && root === fs.realpathSync(d)) {
     rescan(); // another app's changes since, into mem; the watcher has nothing to send for them then
     const files = [...mem].map(([p, m]): NoteFile => ({ path: p, text: m.text, ...(m.lock && { lock: m.lock }) }));
-    return { dir: shown(d), files: files.sort(byPath), dirs: dirsNow };
+    return { dir: shown(d), files: files.sort(byPath), dirs: dirsNow, images: imagesNow };
   }
   return { ...useDir(d), dir: shown(d) };
 }

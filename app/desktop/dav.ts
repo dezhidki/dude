@@ -1,6 +1,6 @@
 // The notes server's WebDAV (copyparty). PUT and DELETE
 // exist only for dude's own temp names: a PUT over a note can leave half a file, and a DELETE on copyparty is for good.
-import { NOTE_MAX } from './notes.ts';
+import { maxOf } from './notes.ts';
 
 export type DavCfg = { url: string; user: string; pass: string; signal?: AbortSignal }; // aborted: no more requests
 export type DavFail =
@@ -19,8 +19,8 @@ export type Entry = { path: string; dir: boolean; mtime: number; size: number };
 
 const TEMP = /^\.dude-[0-9a-f]{24}\.tmp$/;
 /** how long a request may take: wait ms for the answer after the body sent at bytesPerMs (8: 64 kbit/s, so a 5 MB
- * note on a slow link has 11 minutes), then wait ms quiet at most between parts of the answer. A server gone quiet
- * ends it; a slow one that keeps sending never does */
+ * note on a slow link has 11 minutes, a 20 MB picture 44), then wait ms quiet at most between parts of the answer. A
+ * server gone quiet ends it; a slow one that keeps sending never does */
 export const timing = { wait: 30e3, bytesPerMs: 8 };
 const LIST_CAP = 8 << 20;
 const fail = (w: DavFail) => new Error(w);
@@ -137,7 +137,9 @@ async function req(
       method: ({ write: 'PUT', move: 'MOVE', delete: 'DELETE' } as Record<string, string>)[right],
     });
   }
-  const word = ({ 401: 'AUTH', 403: 'FORBIDDEN', 404: 'NOT_FOUND' } as Record<number, DavFail>)[r.status];
+  const word = ({ 401: 'AUTH', 403: 'FORBIDDEN', 404: 'NOT_FOUND', 413: 'TOO_BIG' } as Record<number, DavFail>)[
+    r.status
+  ];
   if (word) {
     throw no(word);
   }
@@ -223,7 +225,7 @@ export async function list(cfg: DavCfg, dir: string, depth: 0 | 1): Promise<Entr
 }
 
 export async function get(cfg: DavCfg, path: string): Promise<{ data: Buffer; mtime: number }> {
-  const r = await req(cfg, 'GET', at(cfg, path), { cap: NOTE_MAX });
+  const r = await req(cfg, 'GET', at(cfg, path), { cap: maxOf(path) });
   const mtime = Number(r.headers.get('x-lastmod3') || Date.parse(r.headers.get('last-modified') ?? ''));
   if (!Number.isFinite(mtime)) {
     throw fail('BAD_ANSWER');

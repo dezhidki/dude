@@ -45,6 +45,19 @@ assert.deepEqual(
     { side: 'remote', from: 'a/y.md', to: 'b/y.md' },
   ],
 );
+// an empty note and an empty picture hash alike: a move never turns one into the other
+assert.deepEqual(pairMoves('local', [{ path: 'Plan.md', hash: 'h' }], [{ path: 'Plan.png', hash: 'h' }]), []);
+assert.deepEqual(
+  pairMoves(
+    'remote',
+    [{ path: 'Plan.png', hash: 'h' }],
+    [
+      { path: 'New.md', hash: 'h' },
+      { path: 'Pic.PNG', hash: 'h' },
+    ],
+  ),
+  [{ side: 'remote', from: 'Plan.png', to: 'Pic.PNG' }],
+);
 // no basename match: path order, each path once
 assert.deepEqual(
   pairMoves(

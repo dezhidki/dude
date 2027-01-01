@@ -1,16 +1,19 @@
 // What an ai: command sends: what the window shows, as text with short ids (c1 a mail, m1 a message, a1 a file,
-// e1 an event, t1 a todo), what a read may get for each id, and the commands the model is offered.
+// e1 an event, t1 a todo, n1 the open note), what a read may get for each id, and the commands the model is offered.
 // Only what is on screen: list rows and board cards are those that show in the window. Never other folders, weeks,
 // accounts or settings.
 
 import type { GivenIds, IdKind } from '../aiplan.ts';
 import type { Person } from '../api.ts';
 import { cut } from '../filetext.ts';
+import { inTrash } from '../notelinks.ts';
 import { DAYS, dayKey, keyDay } from '../when.ts';
 import { B, type CalItem, fmtTime, now, S, spanText } from './core.ts';
 import { visible } from './data.ts';
 import { rowWho } from './list.tsx';
 import { snip, splitQuote } from './message.tsx';
+import { nm } from './notes.ts';
+import { noteId, noteShut } from './notesteps.ts';
 import { todos } from './todo.ts';
 import { dayEvents, weekDays } from './week.tsx';
 
@@ -21,7 +24,7 @@ export interface Ctx {
   readers: Map<string, () => Promise<string>>;
 }
 
-const PREFIX: Record<IdKind, string> = { mail: 'c', message: 'm', attachment: 'a', event: 'e', todo: 't' };
+const PREFIX: Record<IdKind, string> = { mail: 'c', message: 'm', attachment: 'a', event: 'e', todo: 't', note: 'n' };
 const NO_TEXT = 'no text in it.';
 
 const when = (t: number) => `${dayKey(t)} ${fmtTime(t)}`;
@@ -228,6 +231,27 @@ export function buildContext(): Ctx {
           `${give('todo', t.id, t.title, read)}  ${line(t.title, k ?? 'someday', t.labels.join(', '), t.tasks.length ? `tasks ${done}/${t.tasks.length}` : '', t.done ? 'done' : '')}`,
         );
       }
+    }
+  }
+  if (S.screen === 'notes' && S.notes?.dir) {
+    // the titles in the list (or the search's), less the trash's, then the open note whole, its text last
+    const titles = onScreen(document.querySelectorAll<HTMLElement>('[data-note], [data-hit]')).flatMap(
+        (el) => (el.dataset.note ?? el.dataset.hit)?.replace(/\.md$/, '') ?? [],
+      ),
+      shown = titles.filter((t) => !inTrash(t)),
+      { open } = S.notes,
+      why = noteShut();
+    view = `${open === null ? '' : 'this note, '}${shown.length} note title${shown.length === 1 ? '' : 's'}`;
+    out.push(`notes in the list, titles only: ${shown.join(' · ') || 'none.'}`);
+    if (open !== null) {
+      const name = open.replace(/\.md$/, '');
+      out.push(
+        why
+          ? `open note, no change to it (${why}): ${name}`
+          : `${give('note', noteId(open, nm.text), open)}  open note: ${name}`,
+        'its text, to the end:',
+        why ? cut(nm.text) : nm.text,
+      );
     }
   }
   const n = now(),

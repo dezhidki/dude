@@ -5,9 +5,10 @@
 // last saved: a save sends both, and main keeps another app's text beside it when the folder's is neither. A note
 // removed by another app is never written back unless typed in again, and text not saved is never dropped.
 
+import { isolateHistory } from '@codemirror/commands';
 import type { NoteFail, Notes, NotesDiff, NotesFolder } from '../api.ts';
 import { DemoNotes } from '../demo.ts';
-import type { Ed } from '../editor.ts';
+import { diff, type Ed } from '../editor.ts';
 import { errText } from '../errors.ts';
 import {
   byName,
@@ -157,14 +158,38 @@ const add = (m: Map<string, string[]>, k: string, v: string) => {
   }
 };
 
+/** the folders with their parents, the trash not one; a folder that holds pictures and no note is left out */
+export function folders(n: NotesState): Set<string> {
+  const dirs = new Set<string>(),
+    pics = new Set<string>(),
+    up = (p: string, to: Set<string>) => {
+      for (let i = p.indexOf('/'); i > 0; i = p.indexOf('/', i + 1)) {
+        to.add(p.slice(0, i));
+      }
+    };
+  for (const p of Object.keys(n.files)) {
+    if (!inTrash(p)) {
+      up(p, dirs); // main may not have said it yet (made with a note in it)
+    }
+  }
+  for (const p of Object.keys(n.images)) {
+    up(p, pics);
+  }
+  for (const d of n.dirs) {
+    if (!pics.has(d)) {
+      up(`${d}/`, dirs);
+    }
+  }
+  return dirs;
+}
+
 /** the list as shown: in each folder its folders, then its notes, by name; a folded one's hidden; the trash last */
 export function noteRows(): NoteRow[] {
   const n = S.notes;
   if (!n) {
     return [];
   }
-  const dirs = new Set(n.dirs),
-    kids = new Map<string, string[]>(),
+  const kids = new Map<string, string[]>(),
     notes = new Map<string, string[]>(),
     trash: string[] = [];
   for (const p of Object.keys(n.files)) {
@@ -173,11 +198,8 @@ export function noteRows(): NoteRow[] {
       continue;
     }
     add(notes, dirOf(p), p);
-    for (let i = p.indexOf('/'); i > 0; i = p.indexOf('/', i + 1)) {
-      dirs.add(p.slice(0, i)); // a folder main hasn't said yet (made with a note in it)
-    }
   }
-  for (const d of dirs) {
+  for (const d of folders(n)) {
     add(kids, dirOf(d), d);
   }
   const out: NoteRow[] = [],
@@ -221,6 +243,7 @@ function fresh(f: NotesFolder): NotesState {
     files: Object.fromEntries(f.files.map((x) => [x.path, x.text])),
     locked: Object.fromEntries(f.files.flatMap((x) => (x.lock ? [[x.path, x.lock]] : []))),
     dirs: f.dirs,
+    images: f.images,
     open: null,
     edit: false,
     dirty: false,
@@ -337,42 +360,52 @@ export function loadNotes(quiet = false) {
   return nm.ready;
 }
 
-/** Add to Note: line put at the end of the note at path (made when not there), the screen left as it is. The open note
- * takes it through its editor, so its text not saved stays; another through the saves, after its own held one, so a
- * note has one writer */
+/** the note at path's text as dude has it: in its box, waiting for its save (one failed goes again), or the folder's */
+export const textOf = (path: string) =>
+  S.notes?.open === path ? nm.text : (nm.waiting.get(path)?.text ?? S.notes?.files[path] ?? '');
+
+/** text put in the note at path in place of textOf(path) as it is now, one step for undo. The open note takes it through
+ * its editor; another through the saves, after its own held one, so a note has one writer. Inside change() */
+export function putText(path: string, text: string) {
+  const was = textOf(path),
+    v = nm.ed?.view;
+  if (S.notes?.open !== path) {
+    const held = nm.waiting.get(path);
+    nm.waiting.set(path, { text, base: held ? held.base : was });
+    pump();
+  } else if (v) {
+    // filter: none of a table's rules for what is typed (tables.ts guard). This is the whole text as it must be
+    const changes = diff(was, text);
+    v.dispatch({ changes, annotations: isolateHistory.of('full'), userEvent: 'input', filter: false });
+  } else {
+    edited(text);
+  }
+}
+
+/** why the note at path takes no text: too big, or read only */
+export const noteLock = (path: string) => (S.notes?.files[path] === null ? 'TOO_BIG' : S.notes?.locked[path]);
+
+/** Add to Note: line put at the end of the note at path (made when not there), the screen left as it is */
 export async function appendToNote(path: string, line: string) {
   await settled();
   const n = S.notes;
   if (!n) {
     return;
   }
-  const held = nm.waiting.get(path), // a save failed and held: it goes again at the retry, with the line
-    lock = n.files[path] === null ? 'TOO_BIG' : n.locked[path],
-    text = n.open === path ? nm.text : (held?.text ?? n.files[path] ?? ''),
+  const lock = noteLock(path),
+    text = textOf(path),
     tail = (text && !text.endsWith('\n') ? '\n' : '') + line;
   if (lock) {
     return toast(`note fail: ${NOTE_SAYS[lock]}`);
   }
   if (n.open === path) {
     return change(() => {
-      const v = nm.ed?.view;
-      if (v) {
-        v.dispatch({
-          changes: { from: v.state.doc.length, insert: tail },
-          selection: v.state.selection,
-          userEvent: 'input',
-        });
-      } else {
-        edited(text + tail);
-      }
+      putText(path, text + tail);
       toast(`added to ${titleOf(path)}.`);
     });
   }
   if (path in n.files) {
-    change(() => {
-      nm.waiting.set(path, { text: text + tail, base: held ? held.base : text });
-      pump();
-    });
+    change(() => putText(path, text + tail));
     await settled();
     // landed (pump said any other copy), or held with the note's text till the retry; else kept beside (said)
     if (nm.waiting.has(path)) {
@@ -762,6 +795,9 @@ export function applyDiff(d: NotesDiff, outside: boolean) {
   }
   if (d.dirs) {
     n.dirs = d.dirs;
+  }
+  if (d.images) {
+    n.images = d.images;
   }
   if (n.open && n.locked[n.open]) {
     n.edit = false; // made read only while typed in: its text not saved (a save at once, below) goes beside

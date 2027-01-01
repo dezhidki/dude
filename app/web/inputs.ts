@@ -6,7 +6,7 @@ import { MON_FIRST } from './repeat.ts';
 import { addDays, dayEnd, dayKey, dayStart } from './when.ts';
 
 /** what a `ref` input names: one of the things the view shows */
-export type Kind = 'mail' | 'message' | 'event' | 'todo';
+export type Kind = 'mail' | 'message' | 'event' | 'todo' | 'note';
 /** one input, taking a T. `ref` is dude's own keyword: the kind of thing the id names */
 /** _value is never set: it carries T for the compiler */
 type Input<T = unknown> = { description: string; _value?: T } & (

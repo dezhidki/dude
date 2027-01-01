@@ -32,6 +32,9 @@ export interface Command extends Row {
   /** a plan step that would mail with no send said: made ready for the user to send, as a draft is. With none, the
    * step is refused */
   prepare?: (v: Values) => unknown;
+  /** before the plan shows a step: its inputs as they will run and show (those it puts right: a note's path for its
+   * name), or throws why it can't run. apply checks again: this may not have run, and things change meanwhile */
+  ready?: (v: Values, before: Before) => Partial<Values> | Promise<Partial<Values>>;
   run: () => unknown;
   /** a plan step's run, with the inputs runCommand checked; it comes with inputs */
   apply?: (v: Values) => unknown;
@@ -51,7 +54,7 @@ export type Before = { command: string; inputs: Values }[];
 
 /** a command with inputs: its apply and marked get them typed, as runCommand's valuesError checked them */
 export const takes = <const I extends string, P extends Props, R extends keyof P & string>(
-  c: Omit<Command, 'inputs' | 'marked' | 'mails' | 'prepare' | 'apply'> & {
+  c: Omit<Command, 'inputs' | 'marked' | 'mails' | 'prepare' | 'ready' | 'apply'> & {
     id: I;
     inputs: Schema<P, R>;
     marked?: true | ((v: ValuesOf<P, R>) => boolean);
@@ -60,6 +63,7 @@ export const takes = <const I extends string, P extends Props, R extends keyof P
       load?: (v: ValuesOf<P, R>) => Promise<void>;
     };
     prepare?: (v: ValuesOf<P, R>) => unknown;
+    ready?: (v: ValuesOf<P, R>, before: Before) => Partial<ValuesOf<P, R>> | Promise<Partial<ValuesOf<P, R>>>;
     apply: (v: ValuesOf<P, R>) => unknown;
   },
 ) => c as unknown as Command & { id: I };

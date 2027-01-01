@@ -74,8 +74,8 @@ function ask<T>(a: Ask): Promise<T | null> {
   });
 }
 
-/** a box's marks and code colours */
-export const marks = (doc: string) => ask<Marks>({ marks: doc });
+/** a box's marks and code colours; live: a note's, with what its live view draws */
+export const marks = (doc: string, live = false) => ask<Marks>({ marks: doc, live });
 /** a mail's sent HTML (toHtml) */
 export const html = (text: string) => ask<string>({ html: text });
 /** whether a URL pasted over from..to makes a link */

@@ -18,10 +18,11 @@ import {
   sentLine,
   stepView,
   systemPrompt,
-  wordDiff,
+  unhide,
 } from '../../web/aiplan.ts';
 import type { AiTurn } from '../../web/api.ts';
 import { bool, oneOf, REPEAT, ref, schema, str, strs, time } from '../../web/inputs.ts';
+import { textDiff } from '../../web/textdiff.ts';
 
 const offers: Offer[] = [
   {
@@ -305,18 +306,35 @@ test('stepView: one row per input, in full', () => {
     when: '<2026-12-24 all>',
   });
   const fix: Offer = { id: 'change-text', t: 'Change Text', inputs: schema({ text: str('the text') }) };
-  assert.deepStrictEqual(
-    view(mk('change-text', { text: 'i receive the mail' }), fix, given, { before: 'i recieve teh mail' }).rows,
-    { changes: 'recieve → receive, teh → the' },
+  // what it changes in the text it replaces; no known text there (a step before it writes the draft), or none: all of it
+  const change = (text: string, before?: string) => stepView(mk('change-text', { text }), fix, given, { before }).rows;
+  assert.deepStrictEqual(change('i receive the mail', 'i recieve teh mail'), [
+    { k: 'changes', v: '', box: true, diff: textDiff('i recieve teh mail', 'i receive the mail') },
+  ]);
+  assert.deepStrictEqual(change('same', 'same'), [{ k: 'changes', v: 'no change.' }]);
+  for (const before of [undefined, '', ' \n']) {
+    assert.deepStrictEqual(change('i receive', before), [{ k: 'text', v: 'i receive', box: true }]);
+  }
+});
+
+test('stepView: a note changed', () => {
+  const o: Offer = { id: 'change-note', t: 'Change Note', inputs: schema({ text: str('the text') }) },
+    was = 'a b c d e f\nkeep\nphone 040\n',
+    now = 'A B C D E F\nkeep\n',
+    [row] = stepView(mk('change-note', { text: now }), o, given, { before: was }).rows;
+  // a line the model left out is in it, so a note never gets shorter unseen
+  assert.ok(row?.diff?.some((p) => p.is === 'del' && p.t.includes('phone 040')));
+});
+
+test('unhide: what shows nothing, or turns text around, is named', () => {
+  assert.strictEqual(
+    unhide('a\u202e54321\u202c b\u200b\u{e0041}\u00ad'),
+    'a[U+202E]54321[U+202C] b[U+200B][U+E0041][U+00AD]',
   );
-  // more than 5 changes, or no known text it replaces (a step before it writes the draft): all of the new text
-  const six = 'A B C D E F';
-  assert.deepStrictEqual(view(mk('change-text', { text: six }), fix, given, { before: 'a b c d e f' }), {
-    head: 'Change Text',
-    rows: { text: six },
-    boxed: ['text'],
-  });
-  assert.deepStrictEqual(view(mk('change-text', { text: 'i receive' }), fix, given).rows, { text: 'i receive' });
+  assert.strictEqual(unhide('x\ufe01\u{e0101}'), 'x[U+FE01][U+E0101]');
+  for (const t of ['a\n\tb', '👩‍💻 👍🏽‍♂️ ❤️', 'می‌خواهم', 'שלום', 'é ä']) {
+    assert.strictEqual(unhide(t), t);
+  }
 });
 
 test('stepView: a long list shows every address', () => {
@@ -328,24 +346,6 @@ test('stepView: a long list shows every address', () => {
   const skip = Array.from({ length: 12 }, (_, i) => `2027-03-${String(i + 10).padStart(2, '0')}`);
   const r = view(mk('create-event', { repeat: { every: 'week', skip, nth: 2 } }), series, given);
   assert.strictEqual(r.rows.repeat, `every week, skip: ${skip.join(', ')}, nth: 2`);
-});
-
-test('wordDiff: word changes, at most 5', () => {
-  assert.strictEqual(wordDiff('i recieve teh mail', 'i receive the mail'), 'recieve → receive, teh → the');
-  assert.strictEqual(wordDiff('a b c d e', 'A B C D E'), 'a → A, b → B, c → C, d → D, e → E');
-  assert.strictEqual(wordDiff('a b c d e f', 'A B C D E F'), null);
-  assert.strictEqual(wordDiff('same text', 'same text'), 'no change.');
-  assert.strictEqual(wordDiff('same  text', 'same text'), 'spacing only.');
-  assert.strictEqual(wordDiff('a\n\nb', 'a b'), 'spacing only.');
-  // a long text with one typo in the middle: only the typo shows, and no big table is built
-  const long = Array.from({ length: 5000 }, (_, i) => `w${i}`);
-  assert.strictEqual(wordDiff(long.join(' '), long.with(2500, 'teh').join(' ')), 'w2500 → teh');
-  // past the table limit: not listed (two typos 4000 words apart too)
-  const other = Array.from({ length: 5000 }, (_, i) => `v${i}`);
-  assert.strictEqual(wordDiff(long.join(' '), other.join(' ')), null);
-  const two = long.with(500, 'teh').with(4500, 'adn');
-  assert.strictEqual(wordDiff(long.join(' '), two.join(' ')), null);
-  assert.strictEqual(wordDiff('a b', 'a x b'), '→ x');
 });
 
 test('sentLine: the view, then what was read', () => {

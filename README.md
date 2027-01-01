@@ -54,7 +54,9 @@ Builds are unsigned. First run:
   - Repeats: a when that starts with every makes one series, one invite. `every tue 13.30 until feb 2`, `every weekday 9-10 10 times`, `every 2 weeks on mon`, `every month on the last fri`. Open one date, then **Edit Series** or **Delete Series**. Needs a connected calendar. A room on a series needs an end.
   - Mail on events: open or make one, then `Mod Shift M` attaches a mail. Kept here only, never on the server. A series' mail is on every date, and in Edit Series.
 - **Todo board**: week as columns, one per day, plus someday. Todos carry labels, tasks, notes and mail. `D` on a mail makes one. Drag a card to move it. Filter by label. Settings: weekends, declined events, week start, for week and board.
-- **Notes**: plain `.md` files in one folder (`~/Notes`, or pick one). Other apps open them too. Folders, `[[links]]` by name, notes linked from, search over all notes. Saves as you type. Another app's change shows; when both changed, both are kept. Trash is a folder.
+- **Notes**: plain `.md` files in one folder (`~/Notes`, or pick one). Other apps open them too. A note reads as a page: bold is bold, checkboxes tick by click. Markdown shows only where you edit. Folders, `[[links]]` by name, notes linked from, search over all notes. Saves as you type. Another app's change shows; when both changed, both are kept. Trash is a folder.
+  - Pictures show in the note: `![[pic.png]]`, `![[pic.png|300]]` (300 px wide), `![words](path/pic.png)`, or an `https` address. Cursor on one shows its text. Paste or drop one while editing, or `Mod K`, then **Add Picture**: dude saves it in `images` in the notes folder. 20 MB max each.
+  - Tables show as tables: type in a cell. `Tab` goes to the next cell, past the last adds a row. Type a header line and a line of dashes (`| a | b |`, then `|--|--|`), or `Mod K`, then **Add Table**. `+` at the edge adds a column or row. `Mod K` has the rest: move, align, remove. Cells pasted from a sheet fill cells. The file keeps plain markdown.
   - Links to mail, events, todos and people: `Mod K`, then **Copy Link** or **Add to Note**, links the open mail, event or todo. `@` in a note links a person. What is linked shows `in notes:`.
   - Todo links, and links to events kept here (no calendar connected), work only on the computer they were made on.
 - **WebDAV sync**: notes sync both ways with your WebDAV server. see [WebDAV sync](#webdav-sync).
@@ -68,11 +70,11 @@ Search words: `/` opens search. empty box lists your recent searches, then the c
 
 ### WebDAV sync
 
-notes sync both ways with any WebDAV server that gives read, write, move and delete. copyparty is the one tested.
+notes, and pictures in their folder, sync both ways with any WebDAV server that gives read, write, move and delete. copyparty is the one tested.
 
 - turn on: Settings, notes, webdav sync. type server folder, user, password, then `Enter`.
 - `Mod K`, then **Sync Notes**: syncs now.
-- `Mod K`, then **Note History**: versions sync kept of the open note. `Enter` brings one back beside it, never over it. versions stay on this computer, 90 days or 200 MB, whichever cuts first.
+- `Mod K`, then **Note History**: versions sync kept of the open note, never of pictures. `Enter` brings one back beside it, never over it. versions stay on this computer, 90 days or 200 MB, whichever cuts first.
 - password kept like sign-in. no keyring and start question not answered: kept only until dude closes, then settings asks again.
 - plain `http` only inside home network.
 - remove forgets server and password. it touches no note.
@@ -81,7 +83,8 @@ Server side:
 
 - one folder only for notes. the login needs read, write, move and delete on it.
 - dude's server trash is `.trash/` in that folder. empty it by hand.
-- a pass that would trash many notes pauses. **Sync Notes** goes on.
+- a pass that would trash many notes or pictures pauses. **Sync Notes** goes on.
+- a picture over 20 MB, a note over 5 MB: not synced. Settings names it.
 
 copyparty, for example:
 
@@ -157,11 +160,12 @@ downgrade to 0.5.19 or older: remove the WebDAV server in Settings first. old du
 | `J` / `K` (notes) | next / previous note |
 | `↓` `↑` / `←` `→` (notes) | scroll the note / fold, unfold its folder |
 | `Enter` / `Esc` (notes) | edit / stop editing |
-| `Tab` / `Shift Tab` (notes) | next / previous link, then the notes linked from. `Enter` follows |
+| `Tab` / `Shift Tab` (notes) | next / previous link or checkbox, then the notes linked from. `Enter` follows, or ticks |
+| `Tab` / `Shift Tab` / `Enter` | in a note's table: next cell (past the last: new row) / previous cell / cell below. `Enter` on an empty last row leaves the table |
 | `Alt Enter` / `Mod Enter` | in a note: follow the link at the caret / tick or untick the box on the line |
 | `Alt ←` / `Alt →` | back / forward through links followed |
 | `C` / `Mod O` / `/` (notes) | new note / open note by name (any screen) / search all notes |
-| `V` / `F2` / `#` (notes) | move / rename (links follow) / trash. `Z` undoes, on the notes only |
+| `V` / `F2` / `#` (notes) | move / rename (links follow) / trash. `Z` undoes these and ai: note steps, on the notes only |
 | `[[` | in a note: link a note by name |
 | `↑` / `↓` | in an ai: ask or revise field: older / newer line sent. on the field's first / last line only. `↓` past the newest: your text back |
 | `Shift Enter` | in an ai: ask or revise field: new line. `Enter` sends |
@@ -208,7 +212,7 @@ git tag v0.4.0 && git push --tags
 
 - Note versions stay on this computer, in dude's data folder.
 - No dude server. App talks only to Google or Microsoft: sign-in, IMAP, SMTP, calendar. And the AI you turn on, if any, and your WebDAV server, if WebDAV sync is on.
-- AI: off by default. Settings picks one: OpenRouter (only providers that say they don't collect your data), or Claude Code on this computer, on your Claude plan (no tools, no MCP, no settings). OpenRouter key: kept like the sign-in tokens, never shown again, never in the log. dude checks the key at once on OpenRouter's key call: what it may still spend, or what it used, and the account's credits. No keyring and start question not answered: key kept only until dude closes, never as plain text. ai: commands (Ctrl+K) send only what the window shows, and read only a message, file, event's notes and guests, or todo's notes and tasks from it. A plan runs only when you accept it, and shows in full what each step writes. A fix of 5 changes or fewer to your draft shows just the changes. Sends and deletes need Ctrl+Enter (⌘ Enter on a Mac). A plan mails people (send, RSVP, invites, event changes, cancellations) only when what you type tells dude to send: send on its own or after and or then, like `ok, send it` or `invite them and send`. Send in the mail's own words (`ask her to send the slides`), in a question, or with a no beside it (don't send, skip sending) does not count. A revision can say send, or take it back with don't send. Only ai: Ask and ai: Draft Reply take typed words, so only they can mail anyone. Each such step names who gets mail, an event's guests as the calendar has them, and stops if it would mail anyone else. No send said: a new event with guests, or a change to a meeting, opens filled in its form, one form a plan, and mail goes only when you save it. A meeting is not deleted with no send said. Lines you send (asks, revisions) kept on this computer only, last 50, for `↑` `↓`. The list never goes to the model. **ai: Clear History** drops them.
+- AI: off by default. Settings picks one: OpenRouter (only providers that say they don't collect your data), or Claude Code on this computer, on your Claude plan (no tools, no MCP, no settings). OpenRouter key: kept like the sign-in tokens, never shown again, never in the log. dude checks the key at once on OpenRouter's key call: what it may still spend, or what it used, and the account's credits. No keyring and start question not answered: key kept only until dude closes, never as plain text. ai: commands (Ctrl+K) send only what the window shows, and read only a message, file, event's notes and guests, or todo's notes and tasks from it. On notes: the open note whole, and of other notes only the titles the list shows. A plan runs only when you accept it, and shows in full what each step writes. A change to your draft or note shows as a diff: what goes red and struck, what comes green, long stretches not changed as a line count. When you ask, a plan makes a note, adds to the end of a note you name, or changes the open note. Never over another note, and not if the note changed since ai saw it. It never reads the note it only adds to. `Z` on notes undoes, unless the note changed since. A web picture ai adds to a note becomes a plain link: a picture loads by itself and could tell its server things. Sends and deletes need Ctrl+Enter (⌘ Enter on a Mac). A plan mails people (send, RSVP, invites, event changes, cancellations) only when what you type tells dude to send: send on its own or after and or then, like `ok, send it` or `invite them and send`. Send in the mail's own words (`ask her to send the slides`), in a question, or with a no beside it (don't send, skip sending) does not count. A revision can say send, or take it back with don't send. Only ai: Ask and ai: Draft Reply take typed words, so only they can mail anyone. Each such step names who gets mail, an event's guests as the calendar has them, and stops if it would mail anyone else. No send said: a new event with guests, or a change to a meeting, opens filled in its form, one form a plan, and mail goes only when you save it. A meeting is not deleted with no send said. Lines you send (asks, revisions) kept on this computer only, last 50, for `↑` `↓`. The list never goes to the model. **ai: Clear History** drops them.
 - Tokens: encrypted with the OS keychain (Electron `safeStorage`), in a file only your user can read (mode `0600`). Linux on a desktop Chromium doesn't know (sway, i3, …): dude asks the Secret Service (gnome-keyring, KeePassXC) or KWallet itself, when one is on the session bus. No keyring at all? dude asks at start:
   - `K` get a keyring: install guide for Ubuntu, Debian, Fedora, Arch, and the sway step.
   - `P` passphrase each start: scrypt, then AES-256-GCM. Safe from a stolen disk, a backup, other users. Not from apps you run while dude is open, nor a weak passphrase. Forgot it: sign in again.

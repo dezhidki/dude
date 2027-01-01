@@ -1475,6 +1475,43 @@ textarea {
   border-radius: var(--r-s);
   background: var(--card);
 }
+/* what a step changes: the text, what goes struck, what comes tinted; a stretch not changed is one line */
+.ai dt span {
+  display: block;
+}
+.ai dd.diff {
+  max-height: min(30em, 46vh);
+  overflow-wrap: anywhere;
+}
+.ai :is(del, ins) {
+  unicode-bidi: isolate; /* right-to-left words turn no others */
+}
+.ai del {
+  color: var(--danger);
+  background: color-mix(in srgb, var(--danger) 10%, transparent);
+}
+.ai ins {
+  color: color-mix(in srgb, var(--hue-1) 85%, var(--text)); /* 4.5:1 on its tint */
+  background: color-mix(in srgb, var(--hue-1) 10%, transparent);
+  text-decoration: none;
+}
+.ai del.spaces {
+  text-decoration: none; /* a struck · reads as a dash */
+}
+.ai del + ins:not(.block) {
+  margin-left: 3px;
+}
+.ai :is(del, ins).block {
+  display: block;
+  margin: 0 -12px;
+  padding: 0 12px;
+}
+.ai .fold {
+  display: block;
+  margin: 2px 0;
+  font: 400 12px / 21px var(--mono);
+  color: var(--text-3);
+}
 .ai .told {
   margin: 8px 0 0;
   font-size: 13px;
@@ -3819,6 +3856,7 @@ textarea {
   display: flex;
   flex-direction: column;
   min-height: 0;
+  --nt-gut: max(48px, (100% - 660px) / 2); /* title, text and links in one centred column a reader's eye can hold */
 }
 .nt-note > .nt-none {
   margin: 80px auto 0;
@@ -3827,7 +3865,7 @@ textarea {
   display: flex;
   align-items: baseline;
   gap: 12px;
-  padding: 22px 28px 4px 48px;
+  padding: 22px var(--nt-gut) 12px;
   min-width: 0;
 }
 .nt-h h1 {
@@ -3849,24 +3887,24 @@ textarea {
   flex: 1;
   min-height: 0;
   overflow-y: auto;
-  padding: 0 28px 48px 48px;
+  padding: 0 var(--nt-gut) 48px;
 }
 .nt-body .cm-editor {
   min-height: 100%;
 }
 .nt-body .cm-content {
   min-height: 200px;
-  max-width: 72ch; /* a line a reader's eye can hold */
+  min-width: 0; /* a table too wide scrolls in itself, and never widens the note */
 }
 .nt-big {
-  margin: 24px 48px;
+  margin: 24px var(--nt-gut);
 }
 .nt-from {
   display: flex;
   flex-wrap: wrap;
   align-items: baseline;
   gap: 4px 14px;
-  padding: 12px 28px 16px 48px;
+  padding: 12px var(--nt-gut) 16px;
   border-top: 1px solid var(--line);
   font-size: 14px;
 }
@@ -3918,6 +3956,268 @@ textarea {
 }
 .nt-body .cm-dude-addr {
   color: var(--text-3);
+}
+/* a picture in a note: never wider than the column, a tall one whole on the screen */
+.nt-pic img {
+  max-width: 100%;
+  max-height: 70vh;
+  height: auto;
+  margin: 3px 0;
+  object-fit: contain;
+  object-position: left top;
+  border-radius: 4px;
+  vertical-align: bottom;
+}
+/* below its text, while that is edited */
+.nt-body .cm-content > .nt-pic,
+.nt-body .cm-content > .nt-nopic {
+  display: block;
+  padding: 4px 0;
+}
+.nt-nopic {
+  color: var(--text-3);
+  font: 400 12px / 18px var(--mono);
+  overflow-wrap: anywhere;
+}
+/* the live view (livemarks.ts): a note reads as a page. The heights are the same raw or drawn */
+.nt-body.editor .cm-editor .cm-content {
+  font-size: 17px;
+  line-height: 28px;
+}
+/* more room above a heading than below it: it belongs to what follows */
+.nt-body .cm-line:has(.md-h2):not(:first-child) {
+  padding: 14px 0 4px;
+}
+.nt-body .cm-line:has(.md-h3):not(:first-child) {
+  padding: 10px 0 2px;
+}
+/* a list: its markers in one column, its words in the next, a wrapped line under the words */
+.nt-body .cm-li {
+  --in: 26px;
+  padding-left: calc(var(--d) * var(--in));
+  text-indent: calc(var(--d) * var(--in) * -1);
+}
+.nt-body .cm-li.cm-q {
+  padding-left: calc(1ex + var(--d) * var(--in));
+}
+.nt-body :is(.md-mk, .md-ind, .cm-bullet, .cm-box, .cm-bar) {
+  display: inline-block;
+  box-sizing: border-box;
+  text-indent: 0;
+}
+.nt-body :is(.md-mk, .cm-bullet, .cm-box) {
+  min-width: var(--in);
+}
+.nt-body .md-ind {
+  width: calc((var(--d) - 1) * var(--in));
+  overflow: hidden;
+  vertical-align: top;
+}
+.nt-body .cm-bullet {
+  padding-left: 5px;
+}
+.nt-body .md-h1,
+.nt-body .md-h2,
+.nt-body .md-h3 {
+  font-size: 30px;
+  line-height: 38px;
+  letter-spacing: -0.01em;
+  color: var(--text-h);
+}
+.nt-body .md-h2 {
+  font-size: 23px;
+  line-height: 32px;
+}
+.nt-body .md-h3 {
+  font-size: 18px;
+  line-height: 28px;
+  letter-spacing: 0;
+  font-weight: bold;
+}
+.nt-body .md-dim {
+  color: var(--text-3);
+}
+.nt-body .md-strike {
+  text-decoration: line-through;
+}
+.nt-body .md-code {
+  padding: 1px 4px;
+  border-radius: 3px;
+  background: var(--hi);
+  font-size: 14px;
+}
+.nt-body .md-done,
+.nt-body .md-lang,
+.nt-body .cm-bullet {
+  color: var(--text-3);
+}
+.nt-body .cm-line.cm-code {
+  padding: 0 12px;
+  line-height: 22px;
+  min-height: 22px;
+}
+.nt-body .cm-bar {
+  display: inline-block;
+  width: 1ex;
+  height: 28px;
+  margin-right: 1px;
+  border-left: 2px solid var(--line-2);
+  vertical-align: top;
+}
+.nt-body .cm-rule {
+  display: inline-block;
+  width: 100%;
+  border-top: 1px solid var(--line-2);
+  vertical-align: middle;
+}
+.nt-body .cm-box {
+  display: inline-block; /* 28 px to press, the box in it 16 */
+  padding: 6px 0;
+  line-height: 0;
+  vertical-align: top;
+  cursor: pointer;
+}
+.nt-body .cm-box input {
+  appearance: none;
+  width: 16px;
+  height: 16px;
+  margin: 0;
+  border: 1.5px solid var(--text-3);
+  border-radius: 3px;
+  cursor: inherit;
+}
+.nt-body .cm-box:hover input:enabled {
+  border-color: var(--brand);
+}
+.nt-body .cm-box input:checked {
+  border-color: var(--brand);
+  background: var(--brand);
+}
+.nt-body .cm-box input:checked::before {
+  content: "✓";
+  display: block;
+  font: 700 11px / 13px var(--sans);
+  text-align: center;
+  color: var(--page);
+}
+.nt-body .cm-wl-on:has(.cm-box) {
+  outline: none; /* the outline Tab gives it goes round the box alone */
+}
+.nt-body .cm-wl-on .cm-box input {
+  outline: 2px solid var(--brand);
+  outline-offset: 2px;
+}
+.nt-body .cm-box:has(:disabled) {
+  opacity: 0.5;
+  cursor: default;
+}
+.nt-body .cm-widgetBuffer {
+  position: absolute; /* else a line may break between a hidden mark and the . after it */
+  margin-top: calc((1lh - 1.2em) / 2); /* the caret beside it is as high as in text */
+}
+.nt-body .cm-line {
+  min-height: 28px; /* one with nothing but hidden marks (a fence's last) stays a line */
+}
+.nt-body [contenteditable="false"] :is(.cm-wl, .md-link) {
+  cursor: pointer;
+}
+/* a note just opened, its looks not come: blank for a moment, then as written */
+.nt-body .cm-wait {
+  animation: nt-wait 0.15s step-end;
+}
+@keyframes nt-wait {
+  from {
+    opacity: 0;
+  }
+}
+/* a table (livetables.ts): its rows are lines, each a grid of the same columns; too wide, it scrolls by itself. Room
+ right and below for its + buttons, kept while reading too, so the text stays still as editing starts */
+.nt-body .cm-table {
+  width: fit-content;
+  max-width: 100%;
+  box-sizing: border-box;
+  overflow: auto hidden;
+  padding: 1px 25px 25px 1px;
+}
+.nt-body .cm-tr {
+  display: grid;
+  position: relative;
+  margin-left: calc(var(--d, 0) * 26px); /* under its list item's words (.cm-li --in) */
+}
+.nt-body .cm-tr > * {
+  position: absolute; /* what CodeMirror puts by a hidden pipe: no cell of the grid */
+}
+.nt-body .cm-tr > br {
+  display: none; /* its own, after a + at a line's end */
+}
+.nt-body .cm-tr > .cm-td,
+.nt-body .cm-tr > .cm-tw {
+  position: static;
+}
+.nt-body .cm-tw {
+  padding: 4px 10px;
+}
+.nt-body .cm-td {
+  box-sizing: border-box;
+  min-width: 0;
+  min-height: calc(1lh + 9px);
+  margin: 0 0 -1px -1px; /* one line between cells, not two */
+  padding: 4px 10px;
+  border: 1px solid var(--line-2);
+  white-space: pre-wrap;
+}
+.nt-body .cm-td.center {
+  text-align: center;
+}
+.nt-body .cm-td.right {
+  text-align: right;
+}
+/* the space a cell ends in (livetables.ts row) takes no room: numbers end in one line, however their row is written */
+.nt-body .cm-td.right.pad {
+  padding-right: calc(10px - var(--sp));
+}
+.nt-body .cm-td.center.pad {
+  padding-left: calc(10px + var(--sp));
+}
+.nt-body .cm-th {
+  font-weight: 700;
+}
+.nt-body .cm-th > .cm-td {
+  background: var(--card);
+}
+.nt-body .cm-tnil,
+.nt-body .cm-tnil * {
+  color: transparent; /* the next border, in an empty cell with no padding: the caret needs text to stand by */
+}
+.nt-body .cm-line.cm-tdash {
+  height: 0;
+  min-height: 0;
+  overflow: hidden;
+}
+.cm-tadd {
+  display: grid;
+  place-items: center;
+  border-radius: var(--r-s);
+  color: var(--text-3);
+  font: 400 16px / 1 var(--sans);
+  cursor: pointer;
+  visibility: hidden; /* not see-through: a tap there would add unseen */
+}
+.cm-tadd.col {
+  inset: 0 auto 0 calc(100% + 1px);
+  width: 24px;
+}
+.cm-tadd.row {
+  inset: calc(100% + 1px) 0 auto 0;
+  height: 24px;
+}
+.cm-table:hover .cm-tadd,
+.cm-tr.on .cm-tadd {
+  visibility: visible;
+}
+.cm-tadd:hover {
+  color: var(--text);
+  background: var(--hi);
 }
 .nt-sg {
   position: absolute;

@@ -9,8 +9,12 @@ import {
   linksIn,
   linkTo,
   notesLinking,
+  pictureKind,
+  pictureLink,
+  picturesIn,
   relink,
   resolve,
+  safeName,
   titleError,
 } from '../../web/notelinks.ts';
 
@@ -242,6 +246,15 @@ assert.strictEqual(evKey({ id: 'i', server: true }), undefined);
 }
 
 console.log('notelinks ok');
+// an address with ( ) in it, and one with a title
+assert.deepStrictEqual(
+  linksIn('[a](https://x.fi/a_(b)) [c](https://y.fi "t") [d](e.md "t")').map((l) => l.url ?? l.target),
+  ['https://x.fi/a_(b)', 'https://y.fi', 'e'],
+);
+assert.strictEqual(
+  relink('[d](e.md "t")', 'a.md', ['a.md', 'e.md'], ['a.md', 'f.md'], 'e.md', 'f.md'),
+  '[d](f.md "t")',
+);
 // a dude link carries its label and where its address starts
 {
   const l = linksIn('see [@Pat](dude://person/p@x.fi) now')[0];
@@ -249,4 +262,94 @@ console.log('notelinks ok');
   assert.strictEqual(l.addr, 9);
   // a code span in the label keeps its text
   assert.strictEqual(linksIn('[`Pat`](dude://person/p@x.fi)')[0].label, '`Pat`');
+}
+
+// pictures: Obsidian's and markdown's forms, the width, the web's; none in code, and a note embedded is none
+{
+  const t = [
+    '![[pic.png]] ![[a/Pic One.JPG|300]] ![[x.webp|my words|40x20]] ![[x.gif\\|20]]',
+    '![words](img/Pic%20One.png) ![w|120](<two words.jpg>) ![](Shot%20(1).png "title") ![s](../up.svg#x)',
+    '![web](https://x.org/a?b=1) ![old](http://x.org/a.png)',
+    '![[Chart]] ![[Chart#png]] ![n](Note.md) ![f](file:///a.png) ![d](data:image/png;base64,AA) [[pic.png]]',
+    '`![[code.png]]`',
+    '```',
+    '![[fenced.png]]',
+    '```',
+  ].join('\n');
+  const pics = picturesIn(t);
+  assert.deepStrictEqual(
+    pics.map((p) => [p.target ?? p.url, p.width, p.alt]),
+    [
+      ['pic.png', undefined, ''],
+      ['a/Pic One.JPG', 300, ''],
+      ['x.webp', 40, 'my words'],
+      ['x.gif', 20, ''],
+      ['img/Pic One.png', undefined, 'words'],
+      ['two words.jpg', 120, 'w'],
+      ['Shot (1).png', undefined, ''],
+      ['../up.svg', undefined, 's'],
+      ['https://x.org/a?b=1', undefined, 'web'],
+      ['http://x.org/a.png', undefined, 'old'],
+    ],
+  );
+  assert.strictEqual(t.slice(pics[6].from, pics[6].to), '![](Shot%20(1).png "title")');
+  // a picture is no link (Tab, linked from, the notes not made); what it stands in is as it was
+  assert.deepStrictEqual(
+    linksIn(t).map((l) => l.target ?? l.url),
+    ['Chart', 'Chart', 'Note', 'pic.png'],
+  );
+  assert.deepStrictEqual(
+    linksIn('[![b](https://x.org/b.png)](https://x.org/go)').map((l) => l.url),
+    ['https://x.org/go'],
+  );
+}
+// which file: as a link's note, with its ending
+{
+  const shots = ['images/Shot.png', 'work/img/Shot.png', 'work/plan.jpg', 'plan.jpg', 'Shot.jpg', '.trash/gone.png'],
+    at = (s: string) => resolve(picturesIn(s)[0], 'work/Plan.md', shots, '');
+  assert.strictEqual(at('![[shot.PNG]]'), 'images/Shot.png');
+  assert.strictEqual(at('![[img/shot.png]]'), 'work/img/Shot.png');
+  assert.strictEqual(at('![a](img/Shot.png)'), 'work/img/Shot.png');
+  assert.strictEqual(at('![a](plan.jpg)'), 'work/plan.jpg');
+  assert.strictEqual(at('![a](../plan.jpg)'), 'plan.jpg');
+  assert.strictEqual(at('![[gone.png]]'), null);
+  assert.strictEqual(pictureLink('images/Shot.png', shots), '![[Shot.png]]');
+  assert.strictEqual(pictureLink('work/img/Shot.png', shots), '![[work/img/Shot.png]]');
+}
+// a rename or move leaves pictures as written, one named as the note too
+{
+  const t = '![[Plan.png]] ![p](Plan.png) ![m](work/Plan.md) [[Plan]]';
+  assert.strictEqual(
+    relink(t, 'x.md', ['work/Plan.md'], ['Goal.md'], 'work/Plan.md', 'Goal.md'),
+    '![[Plan.png]] ![p](Plan.png) ![m](Goal.md) [[Goal]]',
+  );
+}
+// a new picture's name and kind
+assert.strictEqual(safeName('..a/b:c|d#[1]'), 'a-b-c-d--1-');
+assert.strictEqual(safeName(' con'), 'picture');
+assert.strictEqual(safeName('😀'.repeat(90)), 'picture');
+const bytes = (s: string) => Uint8Array.from(s, (c) => c.charCodeAt(0));
+assert.strictEqual(pictureKind(bytes('\x89PNG\r\n\x1a\n')), 'png');
+assert.strictEqual(pictureKind(bytes('RIFF\x0a\0\0\0WEBPVP8 ')), 'webp');
+assert.strictEqual(pictureKind(bytes('\0\0\0\x20ftypavif\0\0\0\0')), 'avif');
+assert.strictEqual(pictureKind(bytes('<svg xmlns="x"/>')), null);
+// crafted text is read in time that grows with its length, not its square
+for (const s of [
+  '![',
+  '](',
+  '![](',
+  '![](a(',
+  '![](a ',
+  '![](a "',
+  '![](<',
+  '![[',
+  '![a](b(c)',
+  '![](a\t\t\t',
+  '![[a|',
+]) {
+  const t = s.repeat(200_000 / s.length),
+    t0 = performance.now();
+  picturesIn(t);
+  linksIn(t);
+  assert.ok(performance.now() - t0 < 1000, `${s} took ${performance.now() - t0} ms`);
 }

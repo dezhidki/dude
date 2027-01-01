@@ -996,6 +996,28 @@ for (const [rights, act, said] of [
   rename.mock.restore();
 }
 
+// a picture added here while a pass runs stays in the window's list: the pass's own changes come with the list as it is
+// when they reach the window, not as it was when they were made
+{
+  const w = await world();
+  w.mine('a.png', 'a');
+  await w.connect();
+  w.fake.files.delete('a.png'); // the pass trashes it here, then uploads z.png
+  w.mine('z.png', 'z');
+  notes.rescan(); // the watcher's look
+  const png = Buffer.from('\x89PNG\r\n\x1a\nxx', 'latin1');
+  w.fake.before = (method) => {
+    if (method === 'PUT') {
+      w.fake.before = undefined;
+      w.diffs.push(notes.addImage('images/shot.png', png).diff);
+    }
+    return undefined;
+  };
+  await sync.now();
+  const last = w.diffs.filter((d) => d.images).at(-1);
+  assert.deepStrictEqual(Object.keys(last?.images ?? {}).sort(), ['images/shot.png', 'z.png']);
+}
+
 // dude.log: only the method and the word, never a note's name or the server's path
 assert.ok(logs.length > 0);
 for (const l of logs) {

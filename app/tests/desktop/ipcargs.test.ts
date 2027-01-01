@@ -75,6 +75,8 @@ for (const [name, ...args] of [
   ['mkdir', 'work'],
   ['move', 'a.md', 'work/a.md'],
   ['trash', 'a.md'],
+  ['image', 'a.png'],
+  ['addImage', 'a.png', new Uint8Array(1)],
   ['syncStatus'],
   ['syncSet', 'u', 'n', 'p'],
   ['syncNow'],
@@ -94,6 +96,9 @@ for (const [name, ...args] of [
   ['create', { path: 'a.md' }, ''],
   ['move', 'a.md'],
   ['trash', ['a.md']],
+  ['image'],
+  ['addImage', 'a.png', 'bytes'],
+  ['addImage', 'a.png', [1]],
   ['saveNow', 'a.md', 't', null], // the quit's own channel, not this one
   ['onChange'],
   ['list'],

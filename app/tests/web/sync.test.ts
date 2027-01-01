@@ -31,7 +31,7 @@ assert.strictEqual(line({ last: Date.UTC(2026, 0, 1, 14, 2) }), 'synced 14:02 pm
 assert.strictEqual(line({ state: 'syncing' }), 'syncing.');
 assert.strictEqual(
   line({ state: 'paused', said: 'WOULD_TRASH', trash: 14 }),
-  'sync paused: would trash 14 notes. run Sync Notes to go on.',
+  'sync paused: would trash 14 notes or pictures. run Sync Notes to go on.',
 );
 assert.strictEqual(line({ state: 'stopped', said: 'WRONG_PASSWORD' }), 'wrong password. sync stopped.');
 assert.strictEqual(line({ state: 'stopped', said: 'NEED_PASSWORD' }), 'need password.');

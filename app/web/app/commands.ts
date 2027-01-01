@@ -53,9 +53,11 @@ export const ORDER = `
   ${DYN}
   new-mail edit-event send rsvp-event-yes rsvp-event-maybe rsvp-event-no load-images always-load-images-sender
   always-load-images-domain save-attachment change-text save-event edit-todo mark-event-done todo-from-event
-  save-todo ai-test open-notes create-note open-note rename-note move-note trash-note search-notes create-folder
+  save-todo ai-test open-notes create-note open-note change-note rename-note move-note trash-note search-notes create-folder
   pick-notes-folder sync-notes note-history show-all-people mail-from-sender mail-from-sender-domain ai-ask ai-fix-typos ai-event-from-mail
-  ai-todo-from-mail ai-summarize ai-draft-reply ai-clear-history copy-link add-to-note`
+  ai-todo-from-mail ai-summarize ai-draft-reply ai-clear-history copy-link add-to-note add-picture
+  add-table add-row add-column remove-row remove-column move-row-up move-row-down move-column-left move-column-right
+  align-column remove-table`
   .trim()
   .split(/\s+/);
 // each command once: one left out would never show in the palette
@@ -131,13 +133,16 @@ export const KEYS = [
   { id: 'unfold-folder', t: 'Unfold Folder', k: ['→'] },
   { id: 'edit-note', t: 'Edit Note', k: ['Enter'] },
   { id: 'stop-editing', t: 'Stop Editing', k: ['Esc'] },
-  { id: 'next-link', t: 'Next Link', k: ['Tab'] },
-  { id: 'previous-link', t: 'Previous Link', k: ['Shift', 'Tab'] },
-  { id: 'follow-link', t: 'Follow Link', k: ['Enter'] },
+  { id: 'next-link', t: 'Next Link or Box', k: ['Tab'] },
+  { id: 'previous-link', t: 'Previous Link or Box', k: ['Shift', 'Tab'] },
+  { id: 'follow-link', t: 'Follow Link or Tick Box', k: ['Enter'] },
   { id: 'follow-link-alt', t: 'Follow Link', k: ['Alt', 'Enter'] },
   { id: 'note-back', t: 'Back Through Links', k: ['Alt', '←'] },
   { id: 'note-forward', t: 'Forward Through Links', k: ['Alt', '→'] },
   { id: 'tick-box', t: 'Tick or Untick', k: [MOD, 'Enter'] },
+  { id: 'next-cell', t: 'Next Cell', k: ['Tab'] },
+  { id: 'previous-cell', t: 'Previous Cell', k: ['Shift', 'Tab'] },
+  { id: 'cell-below', t: 'Cell Below', k: ['Enter'] },
   { id: 'ai-older', t: 'Older Line Sent', k: ['↑'] },
   { id: 'ai-newer', t: 'Newer Line Sent', k: ['↓'] },
   { id: 'ai-new-line', t: 'New Line', k: ['Shift', 'Enter'] },
@@ -197,7 +202,7 @@ export const SHEET = (
       'notes',
       `next-note previous-note scroll-down scroll-up fold-folder unfold-folder edit-note stop-editing next-link
       previous-link follow-link follow-link-alt note-back note-forward create-note open-note search-notes move-note
-      rename-note trash-note tick-box`,
+      rename-note trash-note tick-box next-cell previous-cell cell-below`,
     ],
     ['ai', 'ai-older ai-newer ai-new-line'],
   ] as const
@@ -222,6 +227,10 @@ export function mailsOf(id: string, v: Values, before: Before = []): { what: str
 
 /** fetches who a step of command id mails (Mails.load); a failure throws */
 export const loadMails = async (id: string, v: Values) => COMMANDS.find((x) => x.id === id)?.mails?.load?.(v);
+
+/** what a step of command id puts right in its inputs before the plan shows it (Command.ready); a failure throws */
+export const readyStep = async (id: string, v: Values, before: Before) =>
+  COMMANDS.find((x) => x.id === id)?.ready?.(v, before);
 
 /** with no send said, a step that would mail is made ready for the user (its prepare) in place of running */
 const prepared = (send: boolean, id: string, v: Values, before: Before = []) =>

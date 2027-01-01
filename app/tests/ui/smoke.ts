@@ -20,7 +20,9 @@ import { frame } from './smoke/frame.ts';
 import type { Step } from './smoke/lib.ts';
 import { notesKeys } from './smoke/notes-keys.ts';
 import { notesLinks } from './smoke/notes-links.ts';
+import { notesPictures } from './smoke/notes-pictures.ts';
 import { notesSync } from './smoke/notes-sync.ts';
+import { notesTables } from './smoke/notes-tables.ts';
 import { people } from './smoke/people.ts';
 import { quit } from './smoke/quit.ts';
 import { resume } from './smoke/resume.ts';
@@ -49,6 +51,8 @@ const CHAPTERS: [string, string][] = [
   ['ai plans', 'ai plans start'],
   ['notes sync', 'notes sync start'],
   ['notes links', 'notes links start'],
+  ['notes pictures', 'notes pictures start'],
+  ['notes tables', 'notes tables start'],
 ];
 // the longest chapter takes about this long, in seconds
 const CHAPTER_S = 40;
@@ -70,6 +74,8 @@ const STEPS: Step[] = [
   ...aiPlans,
   ...notesSync,
   ...notesLinks,
+  ...notesPictures,
+  ...notesTables,
 ];
 
 const HELPERS = `
@@ -249,6 +255,13 @@ window.__val = (sel) => {
   const el = document.querySelector(sel);
   const ed = window.__ed?.(el);
   return ed ? ed.text() : el?.value;
+};
+// the link Tab picked as its note has it written: its marks and its address are hidden on screen
+window.__picked = () => {
+  const el = document.querySelector('.nt-body .cm-wl-on');
+  if (!el) return '';
+  const v = __ed(el).view;
+  return v.state.sliceDoc(v.posAtDOM(el, 0), v.posAtDOM(el, el.childNodes.length));
 };
 window.__click = (sel) => {
   const el = document.querySelector(sel);

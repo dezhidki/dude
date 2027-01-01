@@ -982,30 +982,30 @@ if (!WIN) {
 }
 
 // a crash at every request of a pass converges in the next one
-{
+for (const ext of ['md', 'png']) {
   const TEXTS = ['nl', 'nr', 'bs2', 'bdL', 'bdS', 'le2', 'se2', 'lrv', 'srv'];
   const scene = async () => {
     const w = await world();
     for (const k of ['bs', 'bd', 'le', 'se']) {
-      w.mine(`${k}.md`, 'v1');
+      w.mine(`${k}.${ext}`, 'v1');
     }
     for (const k of ['lt', 'sd', 'lr', 'sr']) {
-      w.mine(`${k}.md`, `${k}v`);
+      w.mine(`${k}.${ext}`, `${k}v`);
     }
     await w.run();
-    notes.trash('lt.md');
-    w.fake.files.delete('sd.md');
-    notes.move('lr.md', 'sub/lr.md');
-    w.fake.files.set('old/sr.md', w.fake.files.get('sr.md') as { data: Buffer; mtime: number });
-    w.fake.files.delete('sr.md');
-    w.mine('nl.md', 'nl', T + 3000);
-    w.theirs('nr.md', 'nr', T + 3000);
-    w.mine('bs.md', 'bs2', T + 3000);
-    w.theirs('bs.md', 'bs2', T + 4000);
-    w.mine('bd.md', 'bdL', T + 3000);
-    w.theirs('bd.md', 'bdS', T + 4000);
-    w.mine('le.md', 'le2', T + 3000);
-    w.theirs('se.md', 'se2', T + 4000);
+    notes.trash(`lt.${ext}`, 'file');
+    w.fake.files.delete(`sd.${ext}`);
+    notes.move(`lr.${ext}`, `sub/lr.${ext}`, 'file');
+    w.fake.files.set(`old/sr.${ext}`, w.fake.files.get(`sr.${ext}`) as { data: Buffer; mtime: number });
+    w.fake.files.delete(`sr.${ext}`);
+    w.mine(`nl.${ext}`, 'nl', T + 3000);
+    w.theirs(`nr.${ext}`, 'nr', T + 3000);
+    w.mine(`bs.${ext}`, 'bs2', T + 3000);
+    w.theirs(`bs.${ext}`, 'bs2', T + 4000);
+    w.mine(`bd.${ext}`, 'bdL', T + 3000);
+    w.theirs(`bd.${ext}`, 'bdS', T + 4000);
+    w.mine(`le.${ext}`, 'le2', T + 3000);
+    w.theirs(`se.${ext}`, 'se2', T + 4000);
     return w;
   };
   const clean = await scene();
@@ -1039,12 +1039,187 @@ if (!WIN) {
       TEXTS.every((t) => texts.includes(t)),
       `cut at ${k}`,
     );
-    const base = ['bs', 'bd', 'le', 'se', 'nl', 'nr', 'sub/lr', 'old/sr'].map((s) => `${s}.md`);
+    const base = ['bs', 'bd', 'le', 'se', 'nl', 'nr', 'sub/lr', 'old/sr'].map((s) => `${s}.${ext}`);
     assert.ok(
-      Object.keys(local).every((p) => base.includes(p) || p === 'bd (other copy).md'), // one copy, never two
+      Object.keys(local).every((p) => base.includes(p) || p === `bd (other copy).${ext}`), // one copy, never two
       `cut at ${k}: ${Object.keys(local)}`,
     );
   }
+}
+
+// pictures sync as notes do, each kind with its own: no name, number or move ever crosses from Plan.md to Plan.png
+{
+  const w = await world();
+  w.mine('Plan.md', 'note');
+  w.mine('Plan.png', 'pic');
+  w.mine('same.jpg', 'x');
+  w.mine('diff.png', 'local pic');
+  w.theirs('work/new.webp', 'down');
+  w.theirs('same.jpg', 'x', T + 5000);
+  w.theirs('diff.png', 'server pic');
+  w.theirs('doc.pdf', 'left alone');
+  notes.rescan();
+  const out = await w.run();
+  assert.deepStrictEqual(out.copies, ['diff.png']);
+  await w.run();
+  const both = {
+    'Plan.md': 'note',
+    'Plan.png': 'pic',
+    'diff (other copy).png': 'server pic',
+    'diff.png': 'local pic',
+    'same.jpg': 'x',
+    'work/new.webp': 'down',
+  };
+  assert.deepStrictEqual(sorted(w.localAll()), both);
+  assert.deepStrictEqual(sorted(w.serverAll()), sorted({ ...both, 'doc.pdf': 'left alone' }));
+  // the window gets them whole, as images, only once, never as notes; no version is kept of one
+  const told = out.diffs.filter((d) => d.images);
+  assert.strictEqual(told.length, 1);
+  assert.deepStrictEqual(Object.keys(told[0].images ?? {}).sort(), Object.keys(both).slice(1).sort());
+  assert.ok(out.diffs.every((d) => d.files.every((f) => f.path.endsWith('.md'))));
+  assert.strictEqual(out.historyFails, 0);
+  assert.deepStrictEqual(history.versions('Plan.png'), []);
+  assert.strictEqual(history.versions('Plan.md').length, 1);
+  assert.strictEqual(notes.rescan()?.images, undefined); // sync's own writes are no news
+
+  // an edit each way, then a trash each way into a free name with its own extension
+  w.mine('Plan.png', 'pic 2', T + 9000);
+  w.theirs('work/new.webp', 'down 2', T + 9000);
+  await w.run();
+  assert.strictEqual(w.serverAll()['Plan.png'], 'pic 2');
+  assert.strictEqual(w.localAll()['work/new.webp'], 'down 2');
+  w.theirs('.trash/Plan.png', 'before');
+  w.mine('.trash/new.webp', 'before');
+  fs.rmSync(path.join(w.dir, 'Plan.png'));
+  w.fake.files.delete('work/new.webp');
+  const t = await w.run();
+  assert.strictEqual(w.serverAll()['.trash/Plan 2.png'], 'pic 2');
+  assert.deepStrictEqual(w.trashed(), { 'new 2.webp': 'down 2', 'new.webp': 'before' });
+  assert.deepStrictEqual([t.historyFails, t.skipped], [0, []]);
+  assert.ok(t.diffs.some((d) => d.images && !d.images['work/new.webp'] && !d.files.length));
+  assert.strictEqual(w.serverAll()['Plan.md'], 'note');
+  assert.strictEqual(w.localAll()['Plan.md'], 'note');
+}
+
+// a picture renamed on either side is a move there, never an upload or a trash. A note and a picture with the same
+// bytes, one gone as the other comes, are no move
+{
+  const w = await world();
+  for (const k of ['a', 'b', 'c', 'd', 'e']) {
+    w.mine(`${k}.png`, `pic ${k}`);
+  }
+  w.mine('empty.md', '');
+  await w.run();
+  fs.renameSync(path.join(w.dir, 'a.png'), path.join(w.dir, 'a2.png'));
+  w.fake.files.set('in/b.png', w.fake.files.get('b.png') as { data: Buffer; mtime: number });
+  w.fake.files.delete('b.png');
+  fs.renameSync(path.join(w.dir, 'empty.md'), path.join(w.dir, 'empty.png'));
+  const at = w.fake.log.length;
+  await w.run();
+  const moves = w.fake.log.slice(at).filter((l) => l.method === 'MOVE' && !l.path.includes('.dude-'));
+  assert.deepStrictEqual(moves.map((l) => l.path).sort(), ['a.png', 'empty.md']);
+  const s = w.serverAll();
+  assert.deepStrictEqual(
+    [s['a2.png'], s['in/b.png'], s['.trash/empty.md'], s['empty.png']],
+    ['pic a', 'pic b', '', ''],
+  );
+  assert.deepStrictEqual(w.trashed(), {});
+  delete s['.trash/empty.md'];
+  assert.deepStrictEqual(sorted(s), sorted(w.localAll()));
+}
+
+// the state 1.0 left knows notes only: pictures already on both sides are compared by bytes, those on one are copied,
+// and nothing is trashed, though most of them are new to it
+{
+  const w = await synced(EIGHT);
+  for (let i = 0; i < 12; i++) {
+    w.mine(`here ${i}.png`, `here ${i}`);
+    w.theirs(`there ${i}.png`, `there ${i}`);
+    w.mine(`both ${i}.png`, `both ${i}`);
+    w.theirs(`both ${i}.png`, i ? `both ${i}` : 'another', T + 60000);
+  }
+  notes.move('a.md', 'moved.md'); // a note's rename meanwhile stays a rename
+  const out = await w.run();
+  assert.deepStrictEqual([out.copies, out.first, out.skipped], [['both 0.png'], false, []]);
+  const local = w.localAll();
+  assert.strictEqual(Object.keys(local).length, 8 + 36 + 1);
+  assert.deepStrictEqual([local['both 0.png'], local['both 0 (other copy).png']], ['both 0', 'another']);
+  assert.deepStrictEqual(sorted(w.serverAll()), sorted(local));
+  assert.deepStrictEqual(w.trashed(), {});
+  const at = w.fake.log.length;
+  await w.run();
+  assert.ok(w.since(at).every((m) => m === 'PROPFIND'));
+}
+
+// the trash guard counts pictures, and notes alone too: many pictures beside them never let most notes go
+{
+  const pics = Array.from({ length: 40 }, (_, i) => `p${i}.png`);
+  const gone = async (ks: string[]) => {
+    const w = await synced([...EIGHT, ...pics]);
+    for (const k of ks) {
+      w.fake.files.delete(k);
+    }
+    const was = w.stateText();
+    return {
+      w,
+      was,
+      end: await w.run().then(
+        () => 'ok',
+        (e: Error) => e.message,
+      ),
+    };
+  };
+  assert.strictEqual((await gone(pics.slice(0, 10))).end, 'ok');
+  assert.strictEqual((await gone(EIGHT.slice(0, 2))).end, 'ok');
+  for (const ks of [pics.slice(0, 11), EIGHT.slice(0, 3), pics]) {
+    const { w, was, end } = await gone(ks);
+    assert.strictEqual(end, 'WOULD_TRASH');
+    assert.strictEqual(Object.keys(w.localAll()).length, 48);
+    assert.strictEqual(w.stateText(), was);
+  }
+}
+
+// over 5 MB and up to 20 a picture syncs both ways, past that it is left alone and said; a server that takes no file so
+// big (a 413) leaves it too, never as 3 refused in a row
+{
+  const w = await world();
+  const six = 'x'.repeat(6 << 20);
+  w.mine('up.png', six);
+  w.theirs('down.png', `${six}y`);
+  w.mine('huge.png', 'h'.repeat((20 << 20) + 1));
+  const out = await w.run();
+  assert.deepStrictEqual(out.skipped, [{ path: 'huge.png', why: 'TOO_BIG' }]);
+  assert.strictEqual(w.serverAll()['up.png'].length, six.length);
+  assert.strictEqual(w.localAll()['down.png'].length, six.length + 1);
+  for (const k of ['1', '2', '3', '4']) {
+    w.mine(`big ${k}.png`, k);
+  }
+  w.mine('z.md', 'after them');
+  const at = w.fake.log.length;
+  w.fake.before = (m) => (m === 'PUT' && w.since(at).filter((x) => x === 'PUT').length > 1 ? 413 : undefined);
+  const no = await w.run();
+  assert.strictEqual(w.serverAll()['z.md'], 'after them'); // notes go first
+  assert.strictEqual(no.skipped.filter((x) => x.why === 'TOO_BIG').length, 5);
+  assert.strictEqual(w.localAll()['big 4.png'], '4');
+}
+
+// a picture changed here while its download is on its way: nothing written over it, both kept next pass
+{
+  const w = await world();
+  w.mine('a.png', 'one');
+  await w.run();
+  w.theirs('a.png', 'server', T + 9000);
+  w.fake.before = (m) => {
+    if (m === 'GET') {
+      w.mine('a.png', 'drawn on', T + 7000);
+      w.fake.before = undefined;
+    }
+  };
+  await w.run();
+  assert.strictEqual(w.localAll()['a.png'], 'drawn on');
+  await w.run();
+  assert.deepStrictEqual(sorted(w.localAll()), { 'a (other copy).png': 'server', 'a.png': 'drawn on' });
+  assert.deepStrictEqual(sorted(w.serverAll()), sorted(w.localAll()));
 }
 
 // a note made 999.6 ms into a second (a clash copy has the clock's time) uploads: its time goes up in whole ms, so a
@@ -1110,6 +1285,39 @@ if (!WIN) {
   assert.strictEqual(w.localAll()['zz.md'], 'arrives');
   assert.ok(w.state().notes['a.md']);
   fs.chmodSync(path.join(w.dir, 'ro'), 0o755);
+}
+
+// a pass cut by the network keeps what it did: typed on after its upload, a note gets no copy, and one deleted here stays
+// so; a picture that cuts every pass never holds up what comes after it
+{
+  const w = await world();
+  w.mine('n.md', 'v1');
+  await w.run();
+  w.mine('n.md', 'v2', T + 1e4);
+  w.mine('new.md', 'new');
+  w.mine('a-big.png', 'big');
+  w.mine('b.png', 'small');
+  const big = 'big'.length;
+  // the link drops at each upload of the big picture
+  w.fake.before = (method) => {
+    if (method === 'PUT' && Number(w.fake.log.at(-1)?.headers['content-length']) === big && w.fake.log.length) {
+      w.fake.cutAfter = 1;
+    }
+    return undefined;
+  };
+  w.mine('new.md', 'newer');
+  await assert.rejects(w.run(), /OFFLINE/);
+  assert.strictEqual(w.serverAll()['n.md'], 'v2');
+  w.mine('n.md', 'v3 typed', T + 2e4);
+  fs.rmSync(path.join(w.dir, 'new.md'));
+  await assert.rejects(w.run(), /OFFLINE/);
+  assert.deepStrictEqual(Object.keys(w.localAll()).sort(), ['a-big.png', 'b.png', 'n.md']);
+  assert.strictEqual(w.serverAll()['n.md'], 'v3 typed');
+  assert.ok(!('new.md' in w.serverAll()));
+  assert.strictEqual(w.serverAll()['b.png'], 'small');
+  w.fake.before = undefined;
+  await w.run();
+  assert.strictEqual(w.serverAll()['a-big.png'], 'big');
 }
 
 // across every test: a PUT only ever onto a temp name, with X-OC-Mtime in whole ms (the fake floors it, so only this

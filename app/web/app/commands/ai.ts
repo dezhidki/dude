@@ -5,9 +5,12 @@
 import { aiOn } from '../ai.tsx';
 import { clearAiHistory, startAi } from '../aiview.tsx';
 import { S } from '../core.ts';
+import { noteShut } from '../notesteps.ts';
 import { table } from './command.ts';
 
 // when: late, as () => aiOn(): ai.tsx may not have loaded yet when this table is made (an import cycle)
+/** the open note, one a plan can change */
+const inNote = () => S.screen === 'notes' && !noteShut();
 const inThread = () => aiOn() && S.screen === 'thread' && !!S.open;
 
 export const AI = table([
@@ -22,12 +25,13 @@ export const AI = table([
     id: 'ai-fix-typos',
     t: 'ai: Fix Typos',
     a: ['spelling', 'llm'],
-    when: () => aiOn() && !!S.composer,
+    when: () => aiOn() && (!!S.composer || inNote()),
     run: () =>
       startAi({
         title: 'ai: Fix Typos',
-        prompt:
-          'Fix the spelling and typos in the text of the mail being written, nothing else. Keep its wording, markdown marks and line breaks. One change-text step with the whole fixed text.',
+        prompt: inNote()
+          ? 'Fix the spelling and typos in the open note, nothing else. Keep its wording, markdown marks, links, code, indents and line breaks. One change-note step with the whole fixed text.'
+          : 'Fix the spelling and typos in the text of the mail being written, nothing else. Keep its wording, markdown marks and line breaks. One change-text step with the whole fixed text.',
       }),
   },
   {
