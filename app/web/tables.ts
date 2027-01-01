@@ -59,8 +59,7 @@ function readRow(doc: Text, at: number): Row {
       pipes.push(i);
     }
   }
-  const rest = l.text.slice(at - l.from),
-    from = at + (rest.length - rest.replace(/^[ \t]+/, '').length),
+  const from = at + l.text.slice(at - l.from).search(/[^ \t]|$/),
     open = pipes[0] === from,
     last = pipes.at(-1),
     close = last !== undefined && !/[^ \t]/.test(doc.sliceString(last + 1, l.to)),
@@ -122,7 +121,7 @@ export const tableAt = (s: EditorState, pos: number): Table | null => tablesIn(s
 /** a cell's text, its padding left out; an empty cell: where its text goes (from = to) */
 export function textOf(doc: Text, c: Cell): Cell {
   const t = doc.sliceString(c.from, c.to),
-    lead = t.length - t.replace(/^[ \t]+/, '').length;
+    lead = t.search(/[^ \t]|$/);
   if (lead === t.length) {
     const at = c.from + (lead > 1 ? 1 : 0);
     return { from: at, to: at };
@@ -238,7 +237,8 @@ export function guard(tr: Transaction): TransactionSpec | readonly TransactionSp
     more: ChangeSpec[] = []; // on the text after the edit
   const swap: ChangeSpec[] = []; // in place of it
   let other = false,
-    caret = -1,
+    caret = -1, // as in the text before the edit
+    plus = 0, // what is put there, which it goes after
     opened = -1; // where a row got its first pipe: a caret there goes after it
   const put = (from: number, to: number, insert = '') => {
     if (from < to || insert) {
@@ -259,7 +259,7 @@ export function guard(tr: Transaction): TransactionSpec | readonly TransactionSp
           if (e > l.to + 1) {
             put(f, l.to); // the blank line stays between, and what was selected under it goes
             put(l.to + 1, e);
-            caret = f + 1;
+            caret = l.to + 1;
           } else {
             caret = settle(s, over.to, 0); // the line under it pulled up: the caret goes in the table instead
           }
@@ -324,7 +324,10 @@ export function guard(tr: Transaction): TransactionSpec | readonly TransactionSp
     let text2 = before ? '' : safe(ins);
     if (before) {
       put(f, Math.max(f, t.from - 1), ins);
-      caret = caret < 0 ? f + ins.length : caret;
+      if (caret < 0) {
+        caret = f;
+        plus = ins.length;
+      }
     }
     for (const { r, parts } of cuts) {
       if (!r.open) {
@@ -333,7 +336,8 @@ export function guard(tr: Transaction): TransactionSpec | readonly TransactionSp
       for (const p of parts) {
         const gap = p.esc && (text2 || /^($|[\\|])/.test(p.rest)) ? ' ' : ''; // a \ left before it would escape what comes
         if (!before && caret < 0) {
-          caret = p.from + (gap + text2).length + (r.open ? 0 : 2);
+          caret = p.from;
+          plus = (gap + text2).length + (r.open || p.from > r.from ? 0 : 2);
         }
         put(p.from, p.to, gap + text2);
         text2 = '';
@@ -345,7 +349,8 @@ export function guard(tr: Transaction): TransactionSpec | readonly TransactionSp
     if (text2) {
       const p = settle(s, f, 0); // on a border, with no text to take the place of
       put(p, p, text2);
-      caret = p + text2.length;
+      caret = p;
+      plus = text2.length;
     }
     for (let i = 1; i < tables.length; i++) {
       put(tables[i - 1].to + 1, tables[i].from - 1); // what stands between two tables, but the blank line
@@ -355,13 +360,14 @@ export function guard(tr: Transaction): TransactionSpec | readonly TransactionSp
       put(last.to + 1, Math.max(e, last.to + 1), /[^\s>]/.test(rest) && e > last.to + 1 ? '\n' : '');
     }
     if (caret < 0) {
-      caret = settle(s, head === f ? f : head, 0);
+      caret = settle(s, head, 0);
     }
   });
   if (other) {
     return {
       changes: swap,
-      selection: { anchor: caret },
+      effects: tr.effects,
+      selection: { anchor: s.changes(swap).mapPos(caret, -1) + plus },
       scrollIntoView: true,
       userEvent: swap.length ? tr.annotation(Transaction.userEvent) : 'select',
     };
@@ -369,7 +375,9 @@ export function guard(tr: Transaction): TransactionSpec | readonly TransactionSp
   if (!more.length) {
     return null;
   }
-  const add = ChangeSet.of(more, tr.newDoc.length),
+  // two changes in one row ask for the same pipes
+  const once = new Map(more.map((m) => [JSON.stringify(m), m])),
+    add = ChangeSet.of([...once.values()], tr.newDoc.length),
     sel = tr.newSelection.main,
     after = (p: number) => add.mapPos(p, -1) + (p === opened ? 2 : 0);
   return [tr, { changes: add, selection: { anchor: after(sel.anchor), head: after(sel.head) }, sequential: true }];
@@ -470,7 +478,11 @@ export function addRow(s: EditorState, t: Table, { row, col }: At): TransactionS
   return done(s, t, [{ from: under(t, row), insert: text }], { row: row + 1, col });
 }
 
-export function addColumn(s: EditorState, t: Table, { row, col }: At): TransactionSpec {
+/** null: as many as a table can have */
+export function addColumn(s: EditorState, t: Table, { row, col }: At): TransactionSpec | null {
+  if (t.cols >= COLS) {
+    return null;
+  }
   const add = (r: Row, text: string): ChangeSpec[] =>
     r.cells.length <= col
       ? []
@@ -561,7 +573,7 @@ export function moveColumn(s: EditorState, t: Table, { row, col }: At, d: 1 | -1
   return done(s, t, [...t.rows.flatMap((r) => swap(r, '')), ...swap(t.dashes, '---')], { row, col: to });
 }
 
-export type Align = '' | 'left' | 'center' | 'right';
+type Align = '' | 'left' | 'center' | 'right';
 export const alignOf = (doc: Text, t: Table, col: number): Align => {
   const d = t.dashes.cells[col] ? str(doc, t.dashes.cells[col]) : '';
   return d.endsWith(':') ? (d.startsWith(':') ? 'center' : 'right') : d.startsWith(':') ? 'left' : '';

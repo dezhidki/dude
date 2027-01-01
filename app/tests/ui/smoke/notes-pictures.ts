@@ -43,12 +43,12 @@ export const notesPictures: Step[] = [
   // a screenshot pasted: saved by the note's title, its text where it was pasted, before what was typed meanwhile
   step(
     'paste',
-    `await __note('ideas/Later.md', true); const was = __val('.nt-body .cm-content'); __view().dispatch({ selection: { anchor: 2 } }); if (!__give('paste', [await __png('image.png')]).defaultPrevented) throw new Error('not taken'); __typeAt('.nt-body .cm-content', 'typed '); await __until(() => __val('.nt-body .cm-content') === was.slice(0, 2) + '![[Later.png]]typed ' + was.slice(2)).catch(() => __is(__val('.nt-body .cm-content'), '', 'text')); if (!__S.notes.images['images/Later.png']) throw new Error('not saved'); await __until(() => __pics().some((x) => x.naturalWidth === 60)); await __until(() => __S.notes.files['ideas/Later.md'].includes('![[Later.png]]'));`,
+    `await __note('ideas/Later.md', true); const was = __val('.nt-body .cm-content'); __view().dispatch({ selection: { anchor: 2 } }); if (!__give('paste', [await __png('image.png')]).defaultPrevented) throw new Error('not taken'); __typeAt('.nt-body .cm-content', 'typed '); const text = () => __val('.nt-body .cm-content'), name = () => /Later \\d{4}-\\d\\d-\\d\\d \\d\\d\\.\\d\\d\\.\\d\\d\\.png/.exec(text())?.[0]; await __until(() => name() && text() === was.slice(0, 2) + '![[' + name() + ']]typed ' + was.slice(2)).catch(() => __is(text(), '', 'text')); if (!__S.notes.images['images/' + name()]) throw new Error('not saved'); await __until(() => __pics().some((x) => x.naturalWidth === 60)); await __until(() => __S.notes.files['ideas/Later.md'].includes('![[' + name() + ']]'));`,
   ),
   // over a selection it takes its place, in one step for undo; several go in on lines of their own
   step(
     'paste over',
-    `const v = __view(), at = v.state.doc.toString().indexOf('typed'); v.dispatch({ selection: { anchor: at, head: at + 5 } }); __give('paste', [await __png('a:b.png'), await __png('image.png')]); await __until(() => __val('.nt-body .cm-content').includes('![[a-b.png]]\\n![[Later 2.png]] ')).catch(() => __is(__val('.nt-body .cm-content'), '', 'text')); if (__val('.nt-body .cm-content').includes('typed')) throw new Error('beside the selection'); __key('z', { ctrlKey: true }); await __until(() => __val('.nt-body .cm-content').includes('![[Later.png]]typed '));`,
+    `const v = __view(), at = v.state.doc.toString().indexOf('typed'); v.dispatch({ selection: { anchor: at, head: at + 5 } }); __give('paste', [await __png('a:b.png'), await __png('image.png')]); await __until(() => /!\\[\\[a-b\\.png\\]\\]\\n!\\[\\[Later [-\\d .]+\\.png\\]\\] /.test(__val('.nt-body .cm-content'))).catch(() => __is(__val('.nt-body .cm-content'), '', 'text')); if (__val('.nt-body .cm-content').includes('typed')) throw new Error('beside the selection'); __key('z', { ctrlKey: true }); await __until(() => /Later [-\\d .]+\\.png\\]\\]typed /.test(__val('.nt-body .cm-content')));`,
   ),
   // words with a picture of themselves (an office app's copy): the words
   step(
@@ -73,7 +73,7 @@ export const notesPictures: Step[] = [
   // its box gone to another screen while it is saved: it goes in all the same
   step(
     'screen left',
-    `const real = __notes.addImage; let go; __notes.addImage = async function (...a) { await new Promise((ok) => (go = ok)); return real.apply(this, a); }; __give('paste', [await __png('image.png')]); await __until(() => go); __key('Escape'); __key('1'); await __until(() => !__box()); go(); __notes.addImage = real; await __until(() => __S.notes.files['work/Weekly.md'].includes('![[Weekly.png]]')); __key('4'); await __until(() => __pics()[0]?.naturalWidth);`,
+    `const real = __notes.addImage; let go; __notes.addImage = async function (...a) { await new Promise((ok) => (go = ok)); return real.apply(this, a); }; __give('paste', [await __png('image.png')]); await __until(() => go); __key('Escape'); __key('1'); await __until(() => !__box()); go(); __notes.addImage = real; await __until(() => /!\\[\\[Weekly [-\\d .]+\\.png\\]\\]/.test(__S.notes.files['work/Weekly.md'])); __key('4'); await __until(() => __pics()[0]?.naturalWidth);`,
   ),
   // dropped while reading: nothing, and the browser stays; while editing: where it is dropped, by its own name
   step(

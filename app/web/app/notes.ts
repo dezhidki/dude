@@ -18,6 +18,7 @@ import {
   inTrash,
   type Link,
   linksIn,
+  low,
   notesLinking,
   resolve,
   titleOf,
@@ -122,7 +123,7 @@ export function linkedFrom(path: string): string[] {
     return [];
   }
   const all = Object.keys(n.files),
-    name = titleOf(path).toLowerCase();
+    name = low(titleOf(path));
   return all
     .filter((p) => {
       const t = n.files[p];
@@ -130,7 +131,12 @@ export function linkedFrom(path: string): string[] {
         p !== path &&
         !inTrash(p) &&
         t != null &&
-        linksOf(p, t).some((l) => l.target?.toLowerCase().split('/').at(-1) === name && resolve(l, p, all) === path)
+        linksOf(p, t).some(
+          (l) =>
+            low(l.target ?? '')
+              .split('/')
+              .at(-1) === name && resolve(l, p, all) === path,
+        )
       );
     })
     .sort(byTitle);

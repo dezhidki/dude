@@ -657,7 +657,8 @@ const SEED: Record<string, string> = {
 };
 // the one picture, in its note: a room's plan, drawn in greys both themes show
 const ROOM = `<svg xmlns="http://www.w3.org/2000/svg" width="360" height="200" viewBox="0 0 360 200" font-family="sans-serif" font-size="13"><rect width="360" height="200" rx="6" fill="#eceef1"/><path d="M24 24h312v152H24z" fill="#fff"/><path d="M184 176H24V24h312v152H232" fill="none" stroke="#5b6470" stroke-width="4"/><path d="M184 176a48 48 0 0 1 48-48v48" fill="none" stroke="#9aa3ae" stroke-dasharray="4 4"/><rect x="96" y="66" width="150" height="48" rx="8" fill="#c9d3e0"/><g fill="#8796a8"><circle cx="122" cy="50" r="8"/><circle cx="171" cy="50" r="8"/><circle cx="220" cy="50" r="8"/><circle cx="122" cy="130" r="8"/><circle cx="171" cy="130" r="8"/><circle cx="268" cy="90" r="8"/></g><path d="M40 56v68" stroke="#2f6fde" stroke-width="5"/><g fill="#39424e"><text x="52" y="94">screen</text><text x="156" y="95">table</text><text x="244" y="168">door</text></g></svg>`;
-/** the demo's folder: its shown name (null: none picked), its notes, its pictures, its folders, and who hears of outside changes */
+/** the demo's folder: its shown name (null: none picked), its notes, its pictures, its folders, and who hears of
+ * outside changes */
 const shelf = {
   dir: null as string | null,
   files: new Map<string, string | null>(),

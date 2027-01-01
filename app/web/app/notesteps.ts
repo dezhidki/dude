@@ -4,7 +4,7 @@
 
 import type { NotesDiff } from '../api.ts';
 import { nl } from '../editor.ts';
-import { byName, inDir, inTrash, linkPictures, opensOn, staysOpen, titleError, titleOf } from '../notelinks.ts';
+import { byName, inDir, inTrash, linkPictures, low, opensOn, staysOpen, titleError, titleOf } from '../notelinks.ts';
 import type { Before } from './commands/command.ts';
 import { change, M, S, toast } from './core.ts';
 import {
@@ -73,7 +73,6 @@ async function needFolder() {
   }
 }
 
-const low = (s: string) => s.normalize('NFC').toLowerCase();
 /** the notes outside the trash, with those the plan's steps before make */
 const all = (before: Before = []) => [
   ...paths().filter((p) => !inTrash(p)),

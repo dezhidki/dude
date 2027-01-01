@@ -42,14 +42,18 @@ const onCell =
       h = v && cellHere(v.state);
     return !!h && ok(...h);
   };
-const change = (f: (s: EditorState, t: Table, at: At) => TransactionSpec | null) => () => {
+const put = (f: (s: EditorState) => TransactionSpec | null) => () => {
   const v = box(),
-    h = v && cellHere(v.state),
-    tr = h && f(v.state, ...h);
+    tr = v && f(v.state);
   if (tr) {
     v.dispatch(tr);
   }
 };
+const change = (f: (s: EditorState, t: Table, at: At) => TransactionSpec | null) =>
+  put((s) => {
+    const h = cellHere(s);
+    return h && f(s, ...h);
+  });
 
 export const NOTES = table([
   {
@@ -121,13 +125,7 @@ export const NOTES = table([
       const v = box();
       return !!v && !!addTable(v.state);
     },
-    run: () => {
-      const v = box(),
-        tr = v && addTable(v.state);
-      if (tr) {
-        v.dispatch(tr);
-      }
-    },
+    run: put(addTable),
   },
   { id: 'add-row', t: 'Add Row', a: ['insert row', 'table'], when: onCell(), run: change(addRow) },
   {

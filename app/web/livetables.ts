@@ -79,9 +79,6 @@ class Plus extends WidgetType {
     super();
     this.what = what;
   }
-  override eq(o: Plus) {
-    return o.what === this.what;
-  }
   toDOM(v: EditorView) {
     const b = document.createElement('button');
     b.className = `cm-tadd ${this.what === 'Row' ? 'row' : 'col'}`;
@@ -96,18 +93,17 @@ class Plus extends WidgetType {
         t = tableAt(s, v.posAtDOM(b)),
         at = t && { row: 0, col: 0, ...cellAt(t, s.selection.main.head) };
       if (t && at && !s.readOnly) {
-        v.dispatch(
+        const tr =
           this.what === 'Row'
             ? addRow(s, t, { row: t.rows.length - 1, col: at.col })
-            : addColumn(s, t, { row: at.row, col: t.cols - 1 }),
-        );
+            : addColumn(s, t, { row: at.row, col: t.cols - 1 });
+        if (tr) {
+          v.dispatch(tr);
+        }
         v.focus();
       }
     };
     return b;
-  }
-  override ignoreEvent() {
-    return true;
   }
 }
 const HIDE = Decoration.replace({}),
@@ -141,7 +137,7 @@ function widthOf(font: string, text: string, marks: boolean): [all: number, word
       longest = words.split(/\s/).reduce((a, b) => (b.length > a.length ? b : a)),
       code = text.includes('`') ? 1.2 : 1;
     w = [pen.measureText(words).width * code, pen.measureText(longest).width * code];
-    if (widths.size > 20_000) {
+    if (widths.size > 100_000) {
       widths.clear();
     }
     widths.set(key, w);
@@ -578,6 +574,13 @@ const kept = EditorState.transactionFilter.of((tr) => {
 // under a table): a change next to what it composes ends it
 const compose = EditorView.domEventHandlers({
   compositionstart: (_, v) => {
+    const { from, to } = v.state.selection.main,
+      t = tableAt(v.state, from),
+      r = t && cellAt(t, from),
+      one = t && r && to <= t.rows[r.row].cells[r.col].to;
+    if (from < to && !one && tablesIn(v.state, from, to).length) {
+      v.dispatch({ changes: { from, to }, userEvent: 'delete.selection' }); // over borders: the cells emptied first
+    }
     const s = v.state,
       head = s.selection.main.head,
       h = cellHere(s),

@@ -353,3 +353,21 @@ for (const s of [
   linksIn(t);
   assert.ok(performance.now() - t0 < 1000, `${s} took ${performance.now() - t0} ms`);
 }
+
+// a code block ends at its own mark only: as many of the same or more, as deep in quotes
+{
+  const seen = (t: string) => [...linksIn(t), ...picturesIn(t)].map((l) => l.target).join();
+  assert.strictEqual(seen('```\n~~~\n[[a]]\n```\n[[b]]'), 'b');
+  assert.strictEqual(seen('````\n```\n![[a.png]]\n```\n````\n![[b.png]]'), 'b.png');
+  assert.strictEqual(seen('> ```\n> [[a]]\n> ```\n> [[b]]'), 'b');
+  assert.strictEqual(seen('> ```\n> [[a]]\n\n[[b]]'), 'b'); // its quote ended, so it did
+  assert.strictEqual(seen('```\n> ```\n[[a]]\n```\n[[b]]'), 'b');
+  assert.strictEqual(seen('```js\n[[a]]\n``` x\n[[a]]\n```\n[[b]]'), 'b');
+  assert.strictEqual(seen('``` a ``` [[b]]'), 'b'); // a code span
+}
+
+// an ä from a Mac's file name is two characters, typed it is one: the same name
+assert.strictEqual(
+  resolve({ target: 'N\u00e4yt\u00f6.png' }, '', ['images/Na\u0308yto\u0308.png'], ''),
+  'images/Na\u0308yto\u0308.png',
+);

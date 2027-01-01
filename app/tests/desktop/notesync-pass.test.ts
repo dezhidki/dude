@@ -1294,18 +1294,17 @@ if (!WIN) {
   w.mine('n.md', 'v1');
   await w.run();
   w.mine('n.md', 'v2', T + 1e4);
-  w.mine('new.md', 'new');
+  w.mine('new.md', 'newer');
   w.mine('a-big.png', 'big');
   w.mine('b.png', 'small');
   const big = 'big'.length;
   // the link drops at each upload of the big picture
   w.fake.before = (method) => {
-    if (method === 'PUT' && Number(w.fake.log.at(-1)?.headers['content-length']) === big && w.fake.log.length) {
+    if (method === 'PUT' && Number(w.fake.log.at(-1)?.headers['content-length']) === big) {
       w.fake.cutAfter = 1;
     }
     return undefined;
   };
-  w.mine('new.md', 'newer');
   await assert.rejects(w.run(), /OFFLINE/);
   assert.strictEqual(w.serverAll()['n.md'], 'v2');
   w.mine('n.md', 'v3 typed', T + 2e4);
@@ -1318,6 +1317,48 @@ if (!WIN) {
   w.fake.before = undefined;
   await w.run();
   assert.strictEqual(w.serverAll()['a-big.png'], 'big');
+}
+
+// what is done is on disk before each picture goes, which can take minutes: dude quit in it forgets nothing
+{
+  const w = await world();
+  w.mine('n.md', 'note');
+  w.mine('pic.png', 'picture');
+  let saved = '';
+  w.fake.before = (method) => {
+    if (method === 'PUT' && Number(w.fake.log.at(-1)?.headers['content-length']) === 'picture'.length) {
+      saved = w.stateText();
+    }
+    return undefined;
+  };
+  await w.run();
+  assert.deepStrictEqual(Object.keys(JSON.parse(saved).notes), ['n.md']);
+}
+
+// cut while it makes a folder, a pass keeps the renames before it: typed on, a renamed note gets no copy, and one
+// deleted stays so
+{
+  const w = await world();
+  w.mine('a.md', 'aaa');
+  w.mine('b.md', 'bbb');
+  await w.run();
+  fs.renameSync(path.join(w.dir, 'a.md'), path.join(w.dir, 'a2.md'));
+  fs.renameSync(path.join(w.dir, 'b.md'), path.join(w.dir, 'b2.md'));
+  fs.mkdirSync(path.join(w.dir, 'new'));
+  w.fake.before = (method) => {
+    if (method === 'MKCOL' && w.fake.log.at(-1)?.path === 'new') {
+      w.fake.cutAfter = 1;
+    }
+    return undefined;
+  };
+  await assert.rejects(w.run(), /OFFLINE/);
+  w.fake.before = undefined;
+  w.mine('a2.md', 'aaa typed', T + 1e4);
+  fs.rmSync(path.join(w.dir, 'b2.md'));
+  await w.run();
+  assert.deepStrictEqual(w.localAll(), { 'a2.md': 'aaa typed' });
+  assert.strictEqual(w.serverAll()['a2.md'], 'aaa typed');
+  assert.ok(!('b2.md' in w.serverAll()));
 }
 
 // across every test: a PUT only ever onto a temp name, with X-OC-Mtime in whole ms (the fake floors it, so only this

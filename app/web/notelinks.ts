@@ -291,11 +291,22 @@ export function opensOn(was: string): boolean {
 /** each line of a note outside a fenced block, its code spans blanked (same length), and where it starts */
 function* plainLines(text: string): Generator<{ plain: string; at: number }> {
   let at = 0,
-    fence = false;
+    fence = '', // the open block's ``` or ~~~: as many or more of the same close it, at its own quote depth
+    deep = 0;
   for (const line of text.split('\n')) {
-    if (/^ {0,3}(```|~~~)/.test(line)) {
-      fence = !fence;
-    } else if (!fence) {
+    const quotes = (/^(?: {0,3}>)*/.exec(line) as RegExpExecArray)[0].split('>').length,
+      [, mark, rest] = /^(?: {0,3}>)* {0,3}(`{3,}|~{3,})(.*)$/.exec(line) ?? [];
+    if (fence && quotes < deep) {
+      fence = ''; // its quote ended
+    }
+    if (fence) {
+      if (mark?.startsWith(fence) && !rest.trim() && quotes === deep) {
+        fence = '';
+      }
+    } else if (mark && !(mark[0] === '`' && rest.includes('`'))) {
+      fence = mark;
+      deep = quotes;
+    } else {
       yield { plain: line.replace(/`[^`]*`/g, (c) => ' '.repeat(c.length)), at };
     }
     at += line.length + 1;
@@ -371,6 +382,9 @@ const depth = (p: string) => p.split('/').length;
 /** the nearer of two notes a name reaches: fewer folders, then the shorter path */
 const nearer = (a: string, b: string) => depth(a) - depth(b) || a.length - b.length || (a < b ? -1 : 1);
 
+/** a name as it is looked for: no case, and an ä from a Mac (two characters) is one */
+export const low = (s: string) => s.normalize('NFC').toLowerCase();
+
 /** the note (or with ext '', the picture) a link reaches from the note at `at`, null: none. A path is from the top (a
  * Markdown link's from its own folder first), else the end of a path; a name anywhere, the nearer of two. Case doesn't
  * count; the trash never */
@@ -380,32 +394,25 @@ export function resolve(
   paths: readonly string[],
   ext = '.md',
 ): string | null {
-  const t = l?.target?.toLowerCase();
+  const t = l?.target && low(l.target);
   if (!t) {
     return null;
   }
   const live = paths.filter((p) => !inTrash(p)),
-    exact = (q: string) => live.find((p) => p.toLowerCase() === q + ext);
+    exact = (q: string) => live.find((p) => low(p) === q + ext);
   if (l?.md || t.includes('/')) {
-    const hit = (l?.md && exact(walk(`${dirOf(at).toLowerCase()}/${t}`))) || exact(walk(t));
+    const hit = (l?.md && exact(walk(`${low(dirOf(at))}/${t}`))) || exact(walk(t));
     if (hit) {
       return hit;
     }
   }
   const end = `/${walk(t)}${ext}`;
-  return (
-    live
-      .filter((p) => {
-        const q = p.toLowerCase();
-        return `/${q}`.endsWith(end);
-      })
-      .sort(nearer)[0] ?? null
-  );
+  return live.filter((p) => `/${low(p)}`.endsWith(end)).sort(nearer)[0] ?? null;
 }
 
 /** what dude writes in [[…]] for the note at target: its name, or its path when the name reaches another */
 export const linkTo = (target: string, paths: readonly string[]) =>
-  resolve({ from: 0, to: 0, target: titleOf(target) }, '', paths) === target ? titleOf(target) : target.slice(0, -3);
+  resolve({ target: titleOf(target) }, '', paths) === target ? titleOf(target) : target.slice(0, -3);
 
 /** what dude writes to draw the picture at path: its name, or its path when the name reaches another */
 export function pictureLink(path: string, paths: readonly string[]): string {

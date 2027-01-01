@@ -119,7 +119,6 @@ function fenceRuns(tree: Tree, doc: string, id: (c: string) => number) {
 // A note's live view: each mark hidden or drawn as what it means, and the stretch that shows it raw when the caret
 // touches it: its own construct, a heading's or a quote's its line, a list's or a task's the mark itself. HTML and
 // pictures stay as written, and a table's | and dashes.
-const DRAWN: Record<Drawn, true> = { hide: true, bullet: true, bar: true, rule: true, box: true };
 /** how deep a list is set in: deeper ones stay there */
 const LI_MAX = 6;
 function liveRuns(tree: Tree, doc: string, id: (c: string) => number): Int32Array {
@@ -251,7 +250,7 @@ function liveRuns(tree: Tree, doc: string, id: (c: string) => number): Int32Arra
   const live: number[] = [];
   let end = 0; // of the last piece drawn in place of its text: one inside it is not drawn
   for (const [from, to, rawFrom, rawTo, cls] of out) {
-    if (cls in DRAWN) {
+    if (!cls.startsWith('md-')) {
       if (from < end) {
         continue;
       }

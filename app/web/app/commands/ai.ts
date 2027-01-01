@@ -8,9 +8,9 @@ import { S } from '../core.ts';
 import { noteShut } from '../notesteps.ts';
 import { table } from './command.ts';
 
-// when: late, as () => aiOn(): ai.tsx may not have loaded yet when this table is made (an import cycle)
 /** the open note, one a plan can change */
 const inNote = () => S.screen === 'notes' && !noteShut();
+// when: late, as () => aiOn(): ai.tsx may not have loaded yet when this table is made (an import cycle)
 const inThread = () => aiOn() && S.screen === 'thread' && !!S.open;
 
 export const AI = table([

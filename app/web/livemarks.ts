@@ -3,7 +3,7 @@
 // an edit, the last one, moved with it. Nothing here changes the text but a tick.
 import { Facet, type Range } from '@codemirror/state';
 import { Decoration, type DecorationSet, EditorView, ViewPlugin, type ViewUpdate, WidgetType } from '@codemirror/view';
-import { looks, PER_LINE, wantsLive } from './editor.ts';
+import { lookOf, looks, PER_LINE, wantsLive } from './editor.ts';
 import { holdStill, raw, rawMoved } from './live.ts';
 import type { Drawn } from './looks-worker.ts';
 
@@ -23,9 +23,6 @@ class Glyph extends WidgetType {
     super();
     this.cls = cls;
     this.text = text;
-  }
-  override eq(o: Glyph) {
-    return o.cls === this.cls;
   }
   override toDOM() {
     const el = document.createElement('span');
@@ -81,12 +78,6 @@ const DRAW: Record<Exclude<Drawn, 'box'>, Decoration> = {
 };
 /** a list item's line, by how deep it is (looks-worker.ts LI_MAX): its words in a column, a wrapped line under them */
 const ITEM = [1, 2, 3, 4, 5, 6].map((d) => Decoration.line({ class: 'cm-li', attributes: { style: `--d: ${d}` } }));
-const LOOK = new Map<string, Decoration>();
-const lookOf = (cls: string) => {
-  const d = LOOK.get(cls) ?? Decoration.mark({ class: cls });
-  LOOK.set(cls, d);
-  return d;
-};
 /** a task's words, for its checkbox's name */
 const words = (s: string) =>
   s

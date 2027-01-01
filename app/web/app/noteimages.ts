@@ -6,7 +6,7 @@ import { type EditorState, type Range, StateEffect, StateField } from '@codemirr
 import { Decoration, type DecorationSet, EditorView, WidgetType } from '@codemirror/view';
 import { untrack } from 'solid-js';
 import { raw, rawMoved } from '../live.ts';
-import { type Pic, pictureKind, pictureLink, picturesIn, resolve, safeName, titleOf } from '../notelinks.ts';
+import { low, type Pic, pictureKind, pictureLink, picturesIn, resolve, safeName, titleOf } from '../notelinks.ts';
 import { change, S, toast } from './core.ts';
 import { applyDiff, edited, N, nm, noteErr } from './notes.ts';
 
@@ -140,7 +140,7 @@ const now = () => untrack(() => ({ images: { ...S.notes?.images }, at: S.notes?.
 type Find = (p: Pic) => [path: string | null, key: string];
 function finder(): Find {
   const { images, at } = now(),
-    name = (p: string) => p.slice(p.lastIndexOf('/') + 1).toLowerCase(),
+    name = (p: string) => low(p.slice(p.lastIndexOf('/') + 1)),
     named = Map.groupBy(Object.keys(images), name); // resolve only ever finds one of the same name
   return (p) => {
     const path = resolve(p, at, named.get(name(p.target ?? '')) ?? [], '');
@@ -227,6 +227,8 @@ const holes = StateField.define<readonly Hole[]>({
 });
 
 const PIC_MAX = 20 * 1048576; // main's cap too: one over it is not read here at all
+/** now, as a file name writes it: 2027-01-31 19.05.09 */
+const timeNow = () => new Date().toLocaleString('sv').replaceAll(':', '.');
 const PASTED = 'image.png'; // the name the browser gives a picture with no file (a screenshot)
 
 /** pictures saved in the folder's images/, then drawn in the note at from..to, all in one step for undo. A note left
@@ -257,7 +259,11 @@ async function addPictures(v: EditorView, files: readonly File[], from: number, 
       if (epoch !== nm.epoch) {
         break; // another folder now
       }
-      const name = f.name === PASTED ? titleOf(note) : f.name.replace(/\.[^.]*$/, ''),
+      // one pasted has the time too: two computers' never take one name, and each note keeps its own
+      const name =
+          f.name === PASTED
+            ? `${[...titleOf(note)].slice(0, 50).join('')} ${timeNow()}`
+            : f.name.replace(/\.[^.]*$/, ''),
         r = await N.addImage(`images/${safeName(name)}.${kind}`, bytes);
       saved.push(r.path);
       if (epoch !== nm.epoch) {
@@ -304,11 +310,7 @@ function place(v: EditorView, note: string, id: number, paths: string[]): boolea
   if (!n.edit) {
     nm.carets.set(n.open, tr.changes.mapPos(h.to, 1)); // Enter goes on after them
   }
-  if (!box) {
-    edited(tr.newDoc.toString());
-    return true;
-  }
-  box.dispatch(tr);
+  box ? box.dispatch(tr) : edited(tr.newDoc.toString());
   return true;
 }
 

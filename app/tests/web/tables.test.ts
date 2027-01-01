@@ -160,6 +160,38 @@ test('a delete from the blank line under a table takes what is selected, and the
   assert.strictEqual(back(`${T}\n\n^bar`), `${T.slice(0, -2)}^ |\n\nbar`); // only the line's break: as before
 });
 
+test('the caret stays where the edit was', () => {
+  assert.strictEqual(back(`${T.slice(0, -2)}^ |\n\nfoo ^bar\n\nlater words`), `${T}\n\n^bar\n\nlater words`);
+  assert.strictEqual(back(`${T.slice(0, -2)}^ |\n\nfoo bar^`), `${T}\n^`);
+  // put over the text between two tables: in the second's first cell, never on its dashes
+  assert.match(typed(`${T.slice(0, -2)}^ |\n\nfoo\n\n| x^y | z |\n|---|---|`, 'Q'), /Q\^y \|/);
+  // no outer pipes: those added count once, the first cell picked or a later one
+  const bare = (row: string) => `a | b\n---|---\n${row}\nx | y`;
+  assert.strictEqual(typed(bare('one | t^wo\nx^'), 'Q').split('\n')[2], '| one | tQ^ |');
+  assert.strictEqual(typed(bare('^one | t^wo'), 'Q').split('\n')[2], '| Q^ | wo |');
+});
+
+test('an edit of two changes gets its pipes and \\ once', () => {
+  const two = (text: string, [a, b]: [string, string]) => {
+    const st = at(text),
+      { from, to } = st.selection.main;
+    return st
+      .update({
+        changes: [
+          { from, insert: a },
+          { from: to, insert: b },
+        ],
+        userEvent: 'input',
+      })
+      .state.doc.toString();
+  };
+  assert.strictEqual(two('a | b\n---|---\n^one^ | two', ['**', '**']), 'a | b\n---|---\n| **one** | two |');
+  assert.strictEqual(
+    two('| a |\n|---|\n| ^one^ |', ['[', '](https://x.y/?q=a|b)']),
+    '| a |\n|---|\n| [one](https://x.y/?q=a\\|b) |',
+  );
+});
+
 test('Tab and Enter', () => {
   const tab: Op = (s, t, a) => step(s, t, a, 1),
     bk: Op = (s, t, a) => step(s, t, a, -1);
@@ -213,6 +245,14 @@ test('rows and columns, each leaving the rest as it is', () => {
     run(`x\n\n${T.replace('1', '^1')}\n\ny`, (s, t) => removeTable(s, t)),
     'x\n\n^\n\ny',
   );
+});
+
+test('no more columns than a table can have', () => {
+  const wide = (n: number) => `|${' a |'.repeat(n)}\n|${'---|'.repeat(n)}`;
+  const s = at(`^${wide(100)}`),
+    t = tableAt(s, 0) as Table;
+  assert.strictEqual(addColumn(s, t, { row: 0, col: 99 }), null);
+  assert.ok(addColumn(at(`^${wide(99)}`), tableAt(at(`^${wide(99)}`), 0) as Table, { row: 0, col: 98 }));
 });
 
 test('a new table', () => {

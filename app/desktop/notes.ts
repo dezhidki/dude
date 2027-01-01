@@ -77,7 +77,8 @@ function real(): string | null {
 /** rel as a path in the folder: a note (`.md`), a picture, a folder, or a file (sync's: either of the first two), which
  * inTrash may be in the trash. Refused: a name of another kind, anything not written as itself (`a//b`, `./a`,
  * `a/../b`), a `\`, a dot part (the trash only first, with inTrash), a part on the way that is a symlink, and on
- * Windows a part it rewrites or aliases (`a:s` a stream, `GIT~1` an 8.3 name for .git, a trailing dot or space, a device such as CON) */
+ * Windows a part it rewrites or aliases (`a:s` a stream, `GIT~1` an 8.3 name for .git, a trailing dot or space, a
+ * device such as CON) */
 function inside(rel: unknown, kind: Kind | 'file' | 'dir', inTrash = false): string {
   const top = real() ?? fail('NO_FOLDER');
   if (
@@ -431,8 +432,8 @@ export const sha = (b: Buffer) => crypto.createHash('sha256').update(b).digest('
 export { real as folderNow };
 
 /** the notes and pictures (time in ms, size) and folders as sync sees them: the list's, without the trash. null: the
- * folder not there or not readable. NOTES_PARTIAL (its folder: the one not readable, '' the notes folder itself): a folder in it
- * not readable, so its notes would look deleted */
+ * folder not there or not readable. NOTES_PARTIAL (its folder: the one not readable, '' the notes folder itself): a
+ * folder in it not readable, so its notes would look deleted */
 export function syncList(): { notes: Map<string, { mtime: number; size: number }>; dirs: string[] } | null {
   const w = walk();
   if (!w) {
@@ -468,7 +469,8 @@ export function bytesOf(rel: string): Buffer | undefined {
 }
 
 /** a download: data as the note or picture at rel, with the server's time (ms), only while the disk still holds the
- * bytes the pass saw (was, their sha; null: no file, and then never over one made since). null: the disk moved on, nothing written.
+ * bytes the pass saw (was, their sha; null: no file, and then never over one made since). null: the disk moved on,
+ * nothing written.
  * ponytail: look then rename, an app's write in between is lost; the window's own saves are in this thread, so never */
 export function put(rel: string, data: Buffer, was: string | null, mtime: number): NotesDiff | null {
   const abs = inside(rel, 'file');
@@ -513,8 +515,9 @@ export function put(rel: string, data: Buffer, was: string | null, mtime: number
 const TMP = /^\.(?:[0-9a-f]{12}|.+\.md\.[0-9a-f]{8})\.tmp$/;
 
 /** the folder's notes and pictures (their stats) and folders, as they are: no dot-folder but the trash (its notes
- * only), no symlink. null: the folder not there, or its own list not readable (no access, a flaky share). partial: the first folder in it
- * not read whole ('' the folder itself), its notes left out. sweep: dude's temp files a crash left (a day old) go */
+ * only), no symlink. null: the folder not there, or its own list not readable (no access, a flaky share). partial: the
+ * first folder in it not read whole ('' the folder itself), its notes left out. sweep: dude's temp files a crash left
+ * (a day old) go */
 function walk(sweep = false) {
   const notes = new Map<string, fs.Stats>(),
     images = new Map<string, fs.Stats>(),

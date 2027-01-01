@@ -76,9 +76,8 @@ export function pairMoves(side: Move['side'], gone: Hashed[], fresh: Hashed[]): 
 }
 
 // BAD_PATH: a name refused here; TWIN: a second name with the same NFC form, or (on a disk that ignores case) with
-// only its case changed; TOO_BIG: over its cap (5 MB, a picture 20) on either side, or the
-// server's own (a 413); FAILED: the server refused it this pass (a 5xx, an odd answer), or the disk here did (no right,
-// a name too long)
+// only its case changed; TOO_BIG: over its cap (5 MB, a picture 20) on either side, or the server's own (a 413);
+// FAILED: the server refused it this pass (a 5xx, an odd answer), or the disk here did (no right, a name too long)
 export type Skip = 'BAD_PATH' | 'TWIN' | 'TOO_BIG' | 'FAILED';
 export type PassOut = {
   up: number;
@@ -562,8 +561,8 @@ const TRASH_MAX = 10;
 /** one pass both ways. Throws a DavFail word, NO_NOTES, NOTES_PARTIAL, FOLDER_CHANGED, SERVER_FAILS (3 notes in a row
  * refused), or WOULD_TRASH (with count) when it would trash more than upTo notes and pictures and over 10, or 3 or more
  * and over a quarter of a side, or of its notes alone; then it saves nothing more. What it threw carries diffs: the
- * local changes made before it, for the window. flush: given the local changes so far every SAVE_EVERY acts, so the window is not stale through a long
- * pass */
+ * local changes made before it, for the window. flush: given the local changes so far every SAVE_EVERY acts, so the
+ * window is not stale through a long pass */
 export async function pass(cfg: DavCfg, upTo = 0, flush?: (d: NotesDiff[]) => void): Promise<PassOut> {
   const out: PassOut = { up: 0, down: 0, copies: [], skipped: [], diffs: [], historyFails: 0, first: false };
   try {
@@ -697,13 +696,20 @@ async function passInto(
     throw Object.assign(new Error('WOULD_TRASH'), { count });
   }
 
-  await syncDirs(c, listed.dirs, remoteList.dirs);
+  try {
+    await syncDirs(c, listed.dirs, remoteList.dirs);
+  } catch (e) {
+    throw cut(e, save); // the moves before it stay recorded
+  }
 
   let acts = 0;
   let failsInRow = 0;
   for (const [k, act] of plan) {
     const l = local.get(k);
     const r = remote.get(k);
+    if (isImage(k) && !['none', 'forget', 'trashLocal'].includes(act)) {
+      save(); // a picture on its way can take minutes: a quit in it keeps what was done
+    }
     try {
       if (act === 'trashRemote' && r) {
         if (await trashRemote(cfg, r)) {

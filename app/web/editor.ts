@@ -96,16 +96,16 @@ export const looks = StateEffect.define<Marks | null>(); // the worker's answer
 /** a box that draws its marks as what they mean (livemarks.ts) asks the worker for that too */
 export const wantsLive = Facet.define<boolean, boolean>({ combine: (v) => v.includes(true) });
 const markOf = new Map<string, Decoration>();
+/** the mark of a look's class, one for each */
+export const lookOf = (cls: string) => {
+  const d = markOf.get(cls) ?? Decoration.mark({ class: cls });
+  markOf.set(cls, d);
+  return d;
+};
 function decorate(m: Marks): DecorationSet {
   const b = new RangeSetBuilder<Decoration>();
   for (let i = 0; i < m.toks.length; i += 3) {
-    const c = m.cls[m.toks[i + 2] as number] as string;
-    let d = markOf.get(c);
-    if (!d) {
-      d = Decoration.mark({ class: c });
-      markOf.set(c, d);
-    }
-    b.add(m.toks[i] as number, m.toks[i + 1] as number, d);
+    b.add(m.toks[i] as number, m.toks[i + 1] as number, lookOf(m.cls[m.toks[i + 2] as number] as string));
   }
   return b.finish();
 }

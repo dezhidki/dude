@@ -4032,7 +4032,6 @@ textarea {
   font-size: 18px;
   line-height: 28px;
   letter-spacing: 0;
-  font-weight: bold;
 }
 .nt-body .md-dim {
   color: var(--text-3);
@@ -4057,7 +4056,6 @@ textarea {
   min-height: 22px;
 }
 .nt-body .cm-bar {
-  display: inline-block;
   width: 1ex;
   height: 28px;
   margin-right: 1px;
@@ -4071,8 +4069,7 @@ textarea {
   vertical-align: middle;
 }
 .nt-body .cm-box {
-  display: inline-block; /* 28 px to press, the box in it 16 */
-  padding: 6px 0;
+  padding: 6px 0; /* 28 px to press, the box in it 16 */
   line-height: 0;
   vertical-align: top;
   cursor: pointer;
