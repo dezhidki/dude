@@ -210,8 +210,8 @@ fs.mkdirSync(data);
 fs.mkdirSync(home);
 notes.setHome(data, home);
 assert.strictEqual(notes.kept(), null);
-assert.deepStrictEqual(notes.open(), { dir: null, files: [], dirs: [] });
-assert.deepStrictEqual(notes.useHome(), { dir: path.join('~', 'Notes'), files: [], dirs: [] });
+assert.deepStrictEqual(notes.open(), { dir: null, files: [], dirs: [], images: {} });
+assert.deepStrictEqual(notes.useHome(), { dir: path.join('~', 'Notes'), files: [], dirs: [], images: {} });
 assert.ok(fs.statSync(path.join(home, 'Notes')).isDirectory());
 assert.strictEqual(notes.kept(), path.join(home, 'Notes'));
 assert.deepStrictEqual(JSON.parse(fs.readFileSync(path.join(data, 'notes.json'), 'utf8')), {
@@ -497,6 +497,106 @@ mounted.mock.restore();
 assert.strictEqual(notes.rescan(), null);
 throws(() => notes.create('b.md', 'b'), 'NO_FOLDER');
 assert.ok(!fs.existsSync(path.join(shut, 'b.md')));
+
+// pictures: listed by path and stamp, any case, never the trash's, a symlink, a dot-folder's or another kind of file
+{
+  const PNG = Buffer.from('\x89PNG\r\n\x1a\n 1', 'latin1');
+  const d = path.join(tmp, 'Pics');
+  const pic = (rel: string, body: Buffer = PNG) => {
+    fs.mkdirSync(path.dirname(path.join(d, rel)), { recursive: true });
+    fs.writeFileSync(path.join(d, rel), body);
+  };
+  const got = (rel: string) => fs.readFileSync(path.join(d, rel));
+  pic('Plan.png');
+  pic('work/A.JPG');
+  pic('.trash/t.png');
+  pic('.obsidian/o.png');
+  pic('doc.pdf');
+  fs.writeFileSync(path.join(d, 'Plan.md'), 'the note');
+  fs.symlinkSync(path.join(away, 'secret.md'), path.join(d, 'link.png'));
+  const f = notes.useDir(d);
+  assert.deepStrictEqual(Object.keys(f.images).sort(), ['Plan.png', 'work/A.JPG']);
+  assert.deepStrictEqual(
+    f.files.map((x) => x.path),
+    ['Plan.md'],
+  );
+  assert.strictEqual(notes.rescan(), null);
+  assert.deepStrictEqual(notes.choose(d).images, f.images);
+
+  // another app's change to one: the pictures whole, and no note
+  pic('Plan.png', Buffer.concat([PNG, PNG]));
+  pic('new.webp');
+  const seen = notes.rescan();
+  assert.deepStrictEqual([seen?.files, seen?.gone], [[], []]);
+  assert.deepStrictEqual(Object.keys(seen?.images ?? {}).sort(), ['Plan.png', 'new.webp', 'work/A.JPG']);
+  assert.notStrictEqual(seen?.images?.['Plan.png'], f.images['Plan.png']);
+  assert.strictEqual(seen?.images?.['work/A.JPG'], f.images['work/A.JPG']);
+  fs.rmSync(path.join(d, 'new.webp'));
+  assert.deepStrictEqual(Object.keys(notes.rescan()?.images ?? {}).sort(), ['Plan.png', 'work/A.JPG']);
+
+  // its bytes for the window: a picture's only, inside the folder, past no symlink
+  assert.deepStrictEqual(Buffer.from(notes.image('work/A.JPG')), PNG);
+  throws(() => notes.image('none.png'), 'GONE');
+  for (const bad of ['Plan.md', 'doc.pdf', 'link.png', '../x.png', '.trash/t.png', '.obsidian/o.png', '/x.png', '']) {
+    throws(() => notes.image(bad), 'BAD_PATH');
+  }
+  pic('huge.png', Buffer.alloc(20 * 1048576 + 1));
+  throws(() => notes.image('huge.png'), 'TOO_BIG');
+  fs.rmSync(path.join(d, 'huge.png'));
+  notes.rescan();
+
+  // added: a free name beside one there, its folder made, the window told of both
+  const a = notes.addImage('Plan.png', PNG);
+  assert.strictEqual(a.path, 'Plan 2.png');
+  assert.deepStrictEqual(Object.keys(a.diff.images ?? {}).sort(), ['Plan 2.png', 'Plan.png', 'work/A.JPG']);
+  assert.strictEqual(a.diff.dirs, undefined);
+  assert.strictEqual(got('Plan.png').length, 2 * PNG.length); // never written over
+  const b = notes.addImage('images/Plan.png', PNG);
+  assert.deepStrictEqual([b.path, b.diff.dirs], ['images/Plan.png', ['images', 'work']]);
+  assert.deepStrictEqual(got('images/Plan.png'), PNG);
+  assert.strictEqual(notes.rescan(), null); // dude's own: no news
+
+  // only bytes of the kind the name says, and no svg
+  const AVIF = '\0\0\0\x20ftypmif1\0\0\0\0mif1avif';
+  for (const [name, head] of [
+    ['k.jpg', '\xff\xd8\xff\xe0'],
+    ['k.JPEG', '\xff\xd8\xff\xe0'],
+    ['k.gif', 'GIF89a'],
+    ['k.webp', 'RIFF\x0a\0\0\0WEBPVP8 '],
+    ['k.avif', AVIF],
+    ['k.bmp', 'BM'],
+  ]) {
+    assert.strictEqual(notes.addImage(name, Buffer.from(head, 'latin1')).path, name);
+  }
+  for (const [name, head] of [
+    ['x.png', '<script>'],
+    ['x.png', ''],
+    ['x.jpg', '\x89PNG\r\n\x1a\n'],
+    ['x.avif', '\0\0\0\x20ftypheic\0\0\0\0mif1heic'],
+    ['x.svg', '<svg xmlns="http://www.w3.org/2000/svg"/>'],
+    ['x.md', '\x89PNG\r\n\x1a\n'],
+    ['x', '\x89PNG\r\n\x1a\n'],
+  ]) {
+    throws(() => notes.addImage(name, Buffer.from(head, 'latin1')), 'BAD_PATH');
+  }
+  throws(() => notes.addImage('../x.png', PNG), 'BAD_PATH');
+  throws(() => notes.addImage('.trash/x.png', PNG), 'BAD_PATH');
+  throws(() => notes.addImage('x.png', Buffer.concat([PNG, Buffer.alloc(20 * 1048576)])), 'TOO_BIG');
+  assert.ok(!fs.existsSync(path.join(d, 'x.png')));
+
+  // a note's calls refuse a picture, and a picture never becomes a note
+  throws(() => notes.write('Plan.png', 'text', null), 'BAD_PATH');
+  throws(() => notes.create('y.png', 'text'), 'BAD_PATH');
+  throws(() => notes.move('Plan.png', 'z.png'), 'BAD_PATH');
+  throws(() => notes.move('Plan.md', 'z.png'), 'BAD_PATH');
+  throws(() => notes.move('Plan.png', 'z.md'), 'BAD_PATH');
+  throws(() => notes.trash('Plan.png'), 'BAD_PATH');
+  assert.strictEqual(got('Plan.md').toString(), 'the note');
+  assert.deepStrictEqual(
+    fs.readdirSync(d).filter((x) => x.endsWith('.tmp')),
+    [],
+  );
+}
 
 // no folder in use: every call says so
 notes.useDir(null);

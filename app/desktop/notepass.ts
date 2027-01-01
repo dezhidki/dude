@@ -46,9 +46,11 @@ export function decide(s: Synced | undefined, local: Seen | undefined, remote: S
   return l && r ? 'compare' : l ? 'upload' : r ? 'download' : 'none';
 }
 
+const isImage = (p: string) => inUse.kindOf(p) === 'image';
 type Hashed = { path: string; hash: string };
 
-/** Pairs each gone path with a fresh one of the same hash: same basename first, then path order. Each path pairs once. */
+/** Pairs each gone path with a fresh one of the same hash, a note only with a note (an empty one has an empty picture's
+ * hash): same basename first, then path order. Each path pairs once. */
 export function pairMoves(side: Move['side'], gone: Hashed[], fresh: Hashed[]): Move[] {
   const left = [...gone].sort(inUse.byPath);
   const free = [...fresh].sort(inUse.byPath);
@@ -57,7 +59,10 @@ export function pairMoves(side: Move['side'], gone: Hashed[], fresh: Hashed[]): 
     for (let i = 0; i < left.length; i++) {
       const g = left[i];
       const j = free.findIndex(
-        (f) => f.hash === g.hash && (!sameName || posix.basename(f.path) === posix.basename(g.path)),
+        (f) =>
+          f.hash === g.hash &&
+          isImage(f.path) === isImage(g.path) &&
+          (!sameName || posix.basename(f.path) === posix.basename(g.path)),
       );
       if (j < 0) {
         continue;
@@ -71,8 +76,9 @@ export function pairMoves(side: Move['side'], gone: Hashed[], fresh: Hashed[]): 
 }
 
 // BAD_PATH: a name refused here; TWIN: a second name with the same NFC form, or (on a disk that ignores case) with
-// only its case changed; TOO_BIG: over 5 MB on either side; FAILED: the server refused it this pass (a 5xx, an odd
-// answer), or the disk here did (no right, a name too long)
+// only its case changed; TOO_BIG: over its cap (5 MB, a picture 20) on either side, or the
+// server's own (a 413); FAILED: the server refused it this pass (a 5xx, an odd answer), or the disk here did (no right,
+// a name too long)
 export type Skip = 'BAD_PATH' | 'TWIN' | 'TOO_BIG' | 'FAILED';
 export type PassOut = {
   up: number;
@@ -84,6 +90,17 @@ export type PassOut = {
   first: boolean; // the first pass of this folder and server to end
   odd?: string; // the first local error with a code but from no disk call (ERR_…): a bug, for dude.log
 };
+
+/** a local change for the window. A picture's diff holds them all, so only the newest keeps them: a first sync of many
+ * pictures never sends the whole list once for each */
+function tell(out: PassOut, d: NotesDiff) {
+  if (d.images) {
+    for (const was of out.diffs) {
+      delete was.images;
+    }
+  }
+  out.diffs.push(d);
+}
 
 const SAVE_EVERY = 50;
 const DEPTH = 32; // folder levels synced: a symlink loop on the server ends here
@@ -174,10 +191,10 @@ function boundTo(folder: string) {
     syncList: at(inUse.syncList),
     noteOk: at(inUse.noteOk),
     bytesOf: at(inUse.bytesOf),
-    create: at(inUse.create),
+    add: at((rel: string, data: Buffer) => inUse.add(rel, data, 'file')),
     put: at(inUse.put),
-    move: at(inUse.move),
-    trash: at(inUse.trash),
+    move: at((from: string, to: string) => inUse.move(from, to, 'file')),
+    trash: at((rel: string) => inUse.trash(rel, 'file')),
     mkdir: at(inUse.mkdir),
     stat: at((rel: string) => fs.statSync(path.join(folder, rel))),
     keep: at(history.keep),
@@ -185,8 +202,8 @@ function boundTo(folder: string) {
   };
 }
 
-/** every note and folder on the server (dav.list leaves out dot-named ones, as walk() does), one PROPFIND per folder,
- * DEPTH levels down; any failure throws, so a part listing never looks like deletes */
+/** every note, picture and folder on the server (dav.list leaves out dot-named ones, as walk() does), one PROPFIND per
+ * folder, DEPTH levels down; any failure throws, so a part listing never looks like deletes */
 async function remoteNotes(cfg: DavCfg): Promise<{ notes: dav.Entry[]; dirs: string[] }> {
   const out: dav.Entry[] = [];
   const todo = [''];
@@ -198,7 +215,7 @@ async function remoteNotes(cfg: DavCfg): Promise<{ notes: dav.Entry[]; dirs: str
           todo.push(e.path);
         }
         dirs.push(e.path);
-      } else if (e.path.endsWith('.md')) {
+      } else if (inUse.kindOf(e.path)) {
         out.push(e);
       }
     }
@@ -227,9 +244,9 @@ type Ctx = {
   out: PassOut;
   local: Map<string, Side>;
   remote: Map<string, Side>;
-  left: Set<string>; // keys over 5 MB on either side, too deep, or refused a name: left out on both
-  read: Map<string, Buffer>; // local bytes already read, for an upload
-  fetched: Map<string, Got>; // server notes got while pairing moves
+  left: Set<string>; // keys over their cap on either side, too deep, or refused a name: left out on both
+  read: Map<string, Buffer>; // local notes already read, for an upload. No picture: many would fill the memory
+  fetched: Map<string, Got>; // server notes got while pairing moves, no picture either
 };
 
 /** a note not synced this pass (too big, too deep, a name refused) is left out on both sides, so it never looks gone
@@ -251,7 +268,12 @@ function hist(c: Ctx, f: () => void) {
     c.out.historyFails++;
   }
 }
-const keep = (c: Ctx, p: string, data: Buffer) => hist(c, () => c.notes.keep(p, data));
+/** a note's version kept. Never a picture's: a few would push the notes' out of the history's 200 MB */
+const keep = (c: Ctx, p: string, data: Buffer) => {
+  if (!isImage(p)) {
+    hist(c, () => c.notes.keep(p, data));
+  }
+};
 
 /** to a temp name, checked, then MOVEd onto the note; false: left for the next pass */
 async function upload(c: Ctx, k: string, l: Side, r: Side | undefined): Promise<boolean> {
@@ -290,7 +312,7 @@ async function upload(c: Ctx, k: string, l: Side, r: Side | undefined): Promise<
 /** the server's text kept beside the local note, then both uploaded: the local text over the server's name, the copy
  * as a new note. One left (a check failed) waits for the next pass: the -1 record makes it an upload */
 async function clash(c: Ctx, k: string, l: Side, r: Side, data: Buffer) {
-  let copy = `${l.path.slice(0, -3)} (other copy).md`;
+  let copy = inUse.tailed(l.path, ' (other copy)');
   let had: Buffer | undefined;
   try {
     had = c.notes.bytesOf(copy);
@@ -299,9 +321,9 @@ async function clash(c: Ctx, k: string, l: Side, r: Side, data: Buffer) {
   }
   // a pass cut after the copy was made finds it there: not made twice
   if (!had?.equals(data)) {
-    const d = c.notes.create(copy, data);
-    c.out.diffs.push(d);
-    copy = d.files[0].path;
+    const made = c.notes.add(copy, data);
+    tell(c.out, made.diff);
+    copy = made.path;
     keep(c, copy, data);
   }
   c.state.notes[k] = { local: { mtime: -1, size: -1 }, remote: r.seen, hash: c.notes.sha(data) };
@@ -345,7 +367,7 @@ async function download(c: Ctx, k: string, l: Side | undefined, r: Side) {
     return;
   }
   keep(c, lp, got.data);
-  c.out.diffs.push(d);
+  tell(c.out, d);
   const st = c.notes.stat(lp);
   c.state.notes[k] = { local: { mtime: st.mtimeMs, size: st.size }, remote: r.seen, hash: c.notes.sha(got.data) };
   c.out.down++;
@@ -389,8 +411,10 @@ async function followMoves(c: Ctx) {
   // moved locally: a MOVE on the server (its mtime kept), so the server sees a rename. EXISTS: a delete plus a new note
   const goneHere = gone(local, remote, (rec) => rec.remote);
   const newHere: Hashed[] = [];
-  if (goneHere.length) {
-    for (const [k, l] of fresh(local, remote)) {
+  // only one of a gone one's size is read: a note renamed never reads every new picture
+  const sizesHere = new Set(goneHere.map(([, rec]) => rec.remote.size));
+  for (const [k, l] of fresh(local, remote)) {
+    if (sizesHere.has(l.seen.size)) {
       let b: Buffer | undefined;
       try {
         b = notes.bytesOf(l.path);
@@ -398,7 +422,9 @@ async function followMoves(c: Ctx) {
         inUse.unless(e, 'TOO_BIG'); // the act loop says so
       }
       if (b) {
-        c.read.set(k, b);
+        if (!isImage(k)) {
+          c.read.set(k, b);
+        }
         newHere.push({ path: k, hash: notes.sha(b) });
       }
     }
@@ -437,7 +463,9 @@ async function followMoves(c: Ctx) {
         inUse.unless(e, 'TOO_BIG'); // the act loop says so
         continue;
       }
-      c.fetched.set(k, got);
+      if (!isImage(k)) {
+        c.fetched.set(k, got);
+      }
       newThere.push({ path: k, hash: notes.sha(got.data) });
     }
   }
@@ -449,7 +477,7 @@ async function followMoves(c: Ctx) {
     const l = local.get(m.from) as Side;
     const r = remote.get(m.to) as Side;
     try {
-      out.diffs.push(notes.move(l.path, r.path));
+      tell(out, notes.move(l.path, r.path));
     } catch (e) {
       if (localFail(out, e)) {
         // the new name not writable here: both names left as they are, the record too, tried again next pass
@@ -499,7 +527,7 @@ async function syncDirs(c: Ctx, localDirs: string[], remoteDirs: string[]) {
       known.add(d); // a file of that name there: not tried again
     } else if (!known.has(d) && there) {
       try {
-        out.diffs.push(notes.mkdir(there));
+        tell(out, notes.mkdir(there));
         known.add(d);
       } catch (e) {
         if (!localFail(out, e)) {
@@ -518,10 +546,9 @@ async function trashRemote(cfg: DavCfg, r: Side): Promise<boolean> {
   if (!same(await seenAt(cfg, r.path), r.seen)) {
     return false;
   }
-  const stem = posix.basename(r.path).slice(0, -3);
   for (const n of ['', ' 2', ' 3', ` ${randomBytes(4).toString('hex')}`]) {
     try {
-      await dav.move(cfg, r.path, `.trash/${stem}${n}.md`, false);
+      await dav.move(cfg, r.path, `.trash/${inUse.tailed(posix.basename(r.path), n)}`, false);
       return true;
     } catch (e) {
       inUse.unless(e, 'EXISTS');
@@ -533,9 +560,9 @@ async function trashRemote(cfg: DavCfg, r: Side): Promise<boolean> {
 const TRASH_MAX = 10;
 
 /** one pass both ways. Throws a DavFail word, NO_NOTES, NOTES_PARTIAL, FOLDER_CHANGED, SERVER_FAILS (3 notes in a row
- * refused), or WOULD_TRASH (with count) when it would trash more than upTo notes and over 10, or 3 or more and over a
- * quarter of a side; then it saves nothing more. What it threw carries diffs: the local changes made before it, for
- * the window. flush: given the local changes so far every SAVE_EVERY acts, so the window is not stale through a long
+ * refused), or WOULD_TRASH (with count) when it would trash more than upTo notes and pictures and over 10, or 3 or more
+ * and over a quarter of a side, or of its notes alone; then it saves nothing more. What it threw carries diffs: the
+ * local changes made before it, for the window. flush: given the local changes so far every SAVE_EVERY acts, so the window is not stale through a long
  * pass */
 export async function pass(cfg: DavCfg, upTo = 0, flush?: (d: NotesDiff[]) => void): Promise<PassOut> {
   const out: PassOut = { up: 0, down: 0, copies: [], skipped: [], diffs: [], historyFails: 0, first: false };
@@ -584,7 +611,7 @@ async function passInto(
       out.skipped.push({ path: p, why: 'TWIN' });
     } else if (tooDeep(p)) {
       left.add(k); // the server's are never listed: its record stays
-    } else if (seen.size > inUse.NOTE_MAX) {
+    } else if (seen.size > inUse.maxOf(p)) {
       if (!left.has(k)) {
         out.skipped.push({ path: p, why: 'TOO_BIG' }); // once, though big on both sides
       }
@@ -615,14 +642,14 @@ async function passInto(
       try {
         b = notes.bytesOf(l.path);
       } catch (e) {
-        inUse.unless(e, 'TOO_BIG'); // grown past 5 MB since the listing
+        inUse.unless(e, 'TOO_BIG'); // grown past its cap since the listing
         out.skipped.push({ path: l.path, why: 'TOO_BIG' });
         leaveOut(c, k);
         continue;
       }
       if (b && notes.sha(b) === rec.hash) {
         rec.local = l.seen;
-      } else if (b) {
+      } else if (b && !isImage(k)) {
         c.read.set(k, b);
       }
     }
@@ -630,24 +657,30 @@ async function passInto(
 
   await followMoves(c);
 
-  // refused last time goes last, the longest ago first
+  // refused last time goes last, the longest ago first; the rest notes first, so none waits for pictures
   const bad = new Set(state.failed);
   const rank = new Map(state.failed.map((k, i) => [k, i])); // not indexOf per compare: thousands failed stay fast
   const plan = [...new Set([...local.keys(), ...remote.keys(), ...Object.keys(state.notes)])]
     .filter((k) => !left.has(k))
     .map((k) => [k, decide(state.notes[k], local.get(k)?.seen, remote.get(k)?.seen)] as const)
-    .sort(([a], [b]) => (rank.get(a) ?? -1) - (rank.get(b) ?? -1));
+    .sort(([a], [b]) => (rank.get(a) ?? -1) - (rank.get(b) ?? -1) || Number(isImage(a)) - Number(isImage(b)));
   const inPlan = new Set(plan.map(([k]) => k));
   const save = () => {
     state.failed = [...bad].filter((k) => inPlan.has(k)); // in the order they failed: each refusal goes to the back
     writeJson(stateFile(), state);
   };
   // the trash guard: a pass that would trash many notes (a server emptied, a folder unmounted) trashes none
-  const L = plan.filter(([, a]) => a === 'trashLocal').length;
-  const R = plan.filter(([, a]) => a === 'trashRemote').length;
-  const over = (n: number, of: number) => n > TRASH_MAX || (n >= 3 && n > of / 4);
-  if (L + R > upTo && (over(L, local.size) || over(R, remote.size))) {
-    throw Object.assign(new Error('WOULD_TRASH'), { count: L + R });
+  // the notes are counted alone too: many pictures beside them never make most of them a small part
+  const gone = (act: Act) => plan.filter(([, a]) => a === act).map(([k]) => k);
+  const L = gone('trashLocal');
+  const R = gone('trashRemote');
+  const many = (n: number, of: number) => n > TRASH_MAX || (n >= 3 && n > of / 4);
+  const noteCount = (ks: Iterable<string>) => [...ks].filter((k) => !isImage(k)).length;
+  const over = (ks: string[], side: Map<string, Side>) =>
+    many(ks.length, side.size) || many(noteCount(ks), noteCount(side.keys()));
+  const count = L.length + R.length;
+  if (count > upTo && (over(L, local) || over(R, remote))) {
+    throw Object.assign(new Error('WOULD_TRASH'), { count });
   }
 
   await syncDirs(c, listed.dirs, remoteList.dirs);
@@ -669,9 +702,12 @@ async function passInto(
         }
         try {
           const d = notes.trash(l.path);
-          out.diffs.push(d);
+          tell(out, d);
           delete state.notes[k];
-          hist(c, () => notes.moved(l.path, d.files[0].path)); // its versions go with it, as with dude's own trash
+          const [f] = d.files; // none for a picture, which has no versions
+          if (f) {
+            hist(c, () => notes.moved(l.path, f.path)); // its versions go with it, as with dude's own trash
+          }
         } catch (e) {
           inUse.unless(e, 'GONE');
         } // gone since the look: the next pass forgets it
@@ -690,7 +726,7 @@ async function passInto(
       failsInRow = 0;
       bad.delete(k);
     } catch (e) {
-      // grown past 5 MB since the listing, on either side, or refused by the server or the disk here: this pass
+      // grown past its cap since the listing, on either side, or refused by the server or the disk here: this pass
       // leaves it
       const w = (e as Error).message; // not said(): an fs error's code is localFail's, a word here is main's or dav's
       const here = localFail(out, e);

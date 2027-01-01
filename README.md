@@ -68,11 +68,11 @@ Search words: `/` opens search. empty box lists your recent searches, then the c
 
 ### WebDAV sync
 
-notes sync both ways with any WebDAV server that gives read, write, move and delete. copyparty is the one tested.
+notes, and pictures in their folder, sync both ways with any WebDAV server that gives read, write, move and delete. copyparty is the one tested.
 
 - turn on: Settings, notes, webdav sync. type server folder, user, password, then `Enter`.
 - `Mod K`, then **Sync Notes**: syncs now.
-- `Mod K`, then **Note History**: versions sync kept of the open note. `Enter` brings one back beside it, never over it. versions stay on this computer, 90 days or 200 MB, whichever cuts first.
+- `Mod K`, then **Note History**: versions sync kept of the open note, never of pictures. `Enter` brings one back beside it, never over it. versions stay on this computer, 90 days or 200 MB, whichever cuts first.
 - password kept like sign-in. no keyring and start question not answered: kept only until dude closes, then settings asks again.
 - plain `http` only inside home network.
 - remove forgets server and password. it touches no note.
@@ -81,7 +81,8 @@ Server side:
 
 - one folder only for notes. the login needs read, write, move and delete on it.
 - dude's server trash is `.trash/` in that folder. empty it by hand.
-- a pass that would trash many notes pauses. **Sync Notes** goes on.
+- a pass that would trash many notes or pictures pauses. **Sync Notes** goes on.
+- a picture over 20 MB, a note over 5 MB: not synced. Settings names it.
 
 copyparty, for example:
 

@@ -618,7 +618,7 @@ const switched = <T>(f: T) => {
   return watched(f);
 };
 const edited =
-  <A extends unknown[]>(f: (...a: A) => NotesDiff) =>
+  <A extends unknown[], R>(f: (...a: A) => R) =>
   (...a: A) => {
     const d = f(...a);
     notesync.soon();
@@ -681,7 +681,7 @@ const noteHandlers = {
     return d;
   }),
   image: notes.image,
-  addImage: notes.addImage,
+  addImage: edited(notes.addImage),
   syncStatus: () => notesync.status(),
   syncSet: notesync.connect,
   syncNow: notesync.now,
