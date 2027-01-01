@@ -1475,6 +1475,40 @@ textarea {
   border-radius: var(--r-s);
   background: var(--card);
 }
+/* what a step changes: the text, what goes struck, what comes tinted; a stretch not changed is one line */
+.ai dt span {
+  display: block;
+}
+.ai dd.diff {
+  max-height: min(30em, 46vh);
+  overflow-wrap: anywhere;
+}
+.ai del {
+  color: var(--danger);
+  background: color-mix(in srgb, var(--danger) 10%, transparent);
+}
+.ai ins {
+  color: color-mix(in srgb, var(--hue-1) 85%, var(--text)); /* 4.5:1 on its tint */
+  background: color-mix(in srgb, var(--hue-1) 10%, transparent);
+  text-decoration: none;
+}
+.ai del.spaces {
+  text-decoration: none; /* a struck · reads as a dash */
+}
+.ai del + ins:not(.block) {
+  margin-left: 3px;
+}
+.ai :is(del, ins).block {
+  display: block;
+  margin: 0 -12px;
+  padding: 0 12px;
+}
+.ai .fold {
+  display: block;
+  margin: 2px 0;
+  font: 400 12px / 21px var(--mono);
+  color: var(--text-3);
+}
 .ai .told {
   margin: 8px 0 0;
   font-size: 13px;

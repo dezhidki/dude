@@ -3,6 +3,7 @@
 
 import type { AiReply, AiTurn } from './api.ts';
 import { type Kind, type Props, type Schema, type Values, valuesError } from './inputs.ts';
+import { type Piece, textDiff } from './textdiff.ts';
 
 export type IdKind = Kind | 'attachment';
 /** what dude gave out in this run, by short id: c1 (mail), m1 (message), a1 (attachment), e1 (event), t1 (todo),
@@ -327,11 +328,13 @@ function repeatText(r: Values, when: When): string {
 export type When = (start: string, end?: string, allDay?: boolean) => string;
 const isoWhen: When = (s, e) => (e === undefined ? s : `${s} – ${e}`);
 
-/** one input as the plan shows it: its name, its value in words; box: a mail's text, its line breaks kept */
+/** one input as the plan shows it: its name, its value in words; box: a mail's text, its line breaks kept; diff: what
+ * it changes in the text it replaces, in place of v */
 export interface Row {
   k: string;
   v: string;
   box?: boolean;
+  diff?: Piece[];
 }
 /** a step as the plan shows it: the command's title as the palette shows it, the model's why, then every input in
  * full; told: who it mails (mailLine) */
@@ -346,8 +349,8 @@ export interface StepView {
 const spaced = (k: string) => k.replace(/[A-Z]/g, (c) => ` ${c.toLowerCase()}`);
 
 /** a step in rows: every input in full; a ref shows its given label, times read as when writes them, start and end as
- * one span. before: the text in the box the step's text lands on, when known. A change-text step replaces it, so it
- * shows what changed (change-note too); a reply's text goes above it, so it shows that too */
+ * one span. before: the text in the box the step's text lands on, when known. A change-text or change-note step replaces
+ * it, so it shows what changed; a reply's text goes above it, so it shows that too */
 export function stepView(
   step: Step,
   offer: Offer,
@@ -362,12 +365,9 @@ export function stepView(
     if (v === undefined || (raw.start !== undefined && (k === 'end' || k === 'allDay'))) {
       continue; // end and allDay are in start's span
     }
-    if (k === 'text' && step.command === 'change-note' && before !== undefined) {
-      rows.push(...noteChanges(before, String(v)));
-    } else if (k === 'text' && step.command === 'change-text') {
-      // the changes only when they are all listed and taken against the text the step replaces; else all of it
-      const d = before !== undefined && wordDiff(before, String(v));
-      rows.push(d ? { k: 'changes', v: d } : { k: 'text', v: String(v), box: true });
+    if (k === 'text' && (step.command === 'change-note' || step.command === 'change-text') && before?.trim()) {
+      const diff = textDiff(before, String(v));
+      rows.push(diff.length ? { k: 'changes', v: '', box: true, diff } : { k: 'changes', v: 'no change.' });
     } else if (p.type === 'string' && p.ref) {
       rows.push({ k: k === 'target' ? p.ref : spaced(k), v: given.get(String(v))?.label ?? String(v) });
     } else if (k === 'text') {
@@ -394,91 +394,6 @@ export function stepView(
     }
   }
   return { title: offer.t, note: step.note, rows, told: o.told ?? '' };
-}
-
-/** a line's spaces that mean something in a note: all but one between two words */
-const spaces = (l: string) => l.match(/^\s+|\s+$|\s{2,}|[^\S ]/g)?.join('|') ?? '';
-/** a note's change: its words when they are all of it (its lines and their spaces, which Markdown reads, the same); else
- * the whole new text, after the lines it no longer has, which a model may leave out unasked, and up to 5 it adds */
-function noteChanges(a: string, b: string): Row[] {
-  const was = a.split('\n'),
-    now = b.split('\n'),
-    d = was.length === now.length && was.every((l, i) => spaces(l) === spaces(now[i])) && wordDiff(a, b);
-  if (d) {
-    return [{ k: 'changes', v: d }];
-  }
-  const less = (x: string[], y: string[]) => {
-      const has = new Set(y);
-      return x.filter((l) => l.trim() && !has.has(l));
-    },
-    removed = less(was, now),
-    added = less(now, was);
-  return [
-    ...(removed.length ? [{ k: 'lines removed', v: removed.join('\n'), box: true }] : []),
-    ...(added.length && added.length <= 5 ? [{ k: 'lines added', v: added.join('\n'), box: true }] : []),
-    { k: 'text', v: b, box: true },
-  ];
-}
-
-/** what changed between two texts, word by word, as `teh → the`; null past 5 changes or too long to list: a step
- * shows every word it writes, so then it shows the whole text */
-export function wordDiff(a: string, b: string): string | null {
-  let x = a.split(/\s+/).filter(Boolean),
-    y = b.split(/\s+/).filter(Boolean);
-  // the words both texts share at the start and the end are never changes; leave them out of the table
-  let head = 0;
-  while (head < x.length && head < y.length && x[head] === y[head]) {
-    head++;
-  }
-  let tail = 0;
-  while (tail < x.length - head && tail < y.length - head && x[x.length - 1 - tail] === y[y.length - 1 - tail]) {
-    tail++;
-  }
-  x = x.slice(head, x.length - tail);
-  y = y.slice(head, y.length - tail);
-  if ((x.length + 1) * (y.length + 1) > 4_000_000) {
-    return null;
-  }
-  // ponytail: O(n·m) word LCS; a mail of 3000 words is 9M cells, fine here. Myers if longer texts come.
-  const w = y.length + 1,
-    lcs = new Uint32Array((x.length + 1) * w); // lcs[i * w + j]: the longest common run of x from i and y from j
-  const at = (r: number, c: number) => lcs[r * w + c] ?? 0;
-  for (let i = x.length - 1; i >= 0; i--) {
-    for (let j = y.length - 1; j >= 0; j--) {
-      lcs[i * w + j] = x[i] === y[j] ? at(i + 1, j + 1) + 1 : Math.max(at(i + 1, j), at(i, j + 1));
-    }
-  }
-  const changes: string[] = [];
-  let del: string[] = [],
-    ins: string[] = [];
-  const flush = () => {
-    // as many out as in: word for word, so two typos read as two changes
-    if (del.length === ins.length) {
-      changes.push(...del.map((d, k) => `${d} → ${ins[k]}`));
-    } else if (del.length || ins.length) {
-      changes.push(`${del.join(' ')} → ${ins.join(' ')}`.trim());
-    }
-    del = [];
-    ins = [];
-  };
-  let i = 0,
-    j = 0;
-  while (i < x.length || j < y.length) {
-    if (i < x.length && j < y.length && x[i] === y[j]) {
-      flush();
-      i++;
-      j++;
-    } else if (j >= y.length || (i < x.length && at(i + 1, j) >= at(i, j + 1))) {
-      del.push(x[i++] as string);
-    } else {
-      ins.push(y[j++] as string);
-    }
-  }
-  flush();
-  if (!changes.length) {
-    return a === b ? 'no change.' : 'spacing only.';
-  }
-  return changes.length > 5 ? null : changes.join(', ');
 }
 
 const SENT_KINDS: IdKind[] = ['mail', 'message', 'attachment', 'event', 'todo'];

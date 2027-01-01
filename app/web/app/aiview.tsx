@@ -22,6 +22,7 @@ import {
 } from '../aiplan.ts';
 import { errText } from '../errors.ts';
 import { spanOf, toTime } from '../inputs.ts';
+import type { Piece } from '../textdiff.ts';
 import { ask } from './ai.tsx';
 import { buildContext, type Ctx } from './aicontext.ts';
 import { calStatus } from './calendar.ts';
@@ -240,6 +241,35 @@ function landsOn(command: string, first: boolean): string | undefined {
   return held === sigBlock() ? '' : held;
 }
 
+/** how much a diff takes out and puts in, in words: what is gone is known before its box is read to the end */
+function counted(d: readonly Piece[]): string {
+  const n = (is: Piece['is']) => d.reduce((sum, p) => sum + (p.is === is ? (p.t.match(/\S+/g)?.length ?? 0) : 0), 0),
+    [del, ins] = [n('del'), n('ins')];
+  return del || ins ? `−${del} +${ins} word${del + ins === 1 ? '' : 's'}` : 'spacing only';
+}
+
+/** a part of a diff. Spaces alone show as ·, a line break inside a line as ↵ */
+function Changed(props: { p: Piece }) {
+  const text = (br: string) => {
+      const { t, block } = props.p;
+      return block ? t : (t.trim() ? t : t.replace(/[^\S\n]/g, '·')).replaceAll('\n', br);
+    },
+    count = () => props.p.t.replace(/\n$/, '').split('\n').length;
+  return (
+    <>
+      {props.p.is === 'fold' ? (
+        <span class="fold">{count()} lines the same</span>
+      ) : props.p.is === 'del' ? (
+        <del class={{ block: !!props.p.block, spaces: !props.p.t.trim() }}>{text('↵')}</del>
+      ) : props.p.is === 'ins' ? (
+        <ins class={{ block: !!props.p.block }}>{text('↵\n')}</ins>
+      ) : (
+        props.p.t
+      )}
+    </>
+  );
+}
+
 /** Esc, a click beside it, or a plan done: the overlay goes (Layer stops a run still thinking) */
 export function closeAi() {
   token++;
@@ -391,8 +421,13 @@ export const AiPlan = (props: { o: AiOverlay }) => (
                     <For each={s.rows}>
                       {(r) => (
                         <div>
-                          <dt>{r.k}</dt>
-                          <dd class={{ box: !!r.box }}>{r.v}</dd>
+                          <dt>
+                            {r.k}
+                            {r.diff ? <span>{counted(r.diff)}</span> : null}
+                          </dt>
+                          <dd class={{ box: !!r.box, diff: !!r.diff }}>
+                            {r.diff ? <For each={r.diff}>{(p) => <Changed p={p} />}</For> : r.v}
+                          </dd>
                         </div>
                       )}
                     </For>
