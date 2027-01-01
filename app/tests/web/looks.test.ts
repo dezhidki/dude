@@ -58,11 +58,21 @@ draws('`c`', '`c`:md-code', '`:hide in `c`', '`:hide in `c`');
 draws('#  a b ##', '#  :hide in #  a b ##', ' ##:hide in #  a b ##');
 // a quote's first > has the line's own bar; one further in, or in a list, gets one
 draws('> a\n> > b', '> :hide in > a', '> :hide in > > b', '> :bar in > > b');
-draws('- > q', '-:bullet', '> :bar in - > q');
-draws('- a\n1. b\n\n---', '-:bullet', '---:rule');
+// a list's marker and the space after it are a column of their own, and so is what it is set in by
+draws('- > q', '- :md-li1 in -', '-:bullet', ' :hide in -', '> :bar in - > q');
+draws('1. b\n\n---', '1. :md-li1 in 1.', '---:rule');
 draws(
-  '- [ ] a\n- [x] b\n1. [ ] c',
-  ...['- [ ]:box', ' a:md-done in - [ ]', '- [x]:box', ' b:md-done in - [x]', '[ ]:box', ' c:md-done in [ ]'],
+  '- a\n    - b',
+  ...['- :md-li1 in -', '-:bullet', ' :hide in -'],
+  ...['    :md-ind in -', '- :md-li2 in -', '-:bullet', ' :hide in -'],
+);
+assert.ok(
+  live(Array.from({ length: 9 }, (_, i) => `${'  '.repeat(i)}- a`).join('\n')).every((x) => !/md-li[7-9]/.test(x)),
+);
+draws(
+  '- [x] b\n1. [ ] c',
+  ...['- [x] :md-li1 in - [x]', '- [x]:box', ' b:md-done in - [x]', ' :hide in - [x]'],
+  ...['1. :md-li1 in 1.', '[ ]:box', ' c:md-done in [ ]', ' :hide in [ ]'],
 );
 assert.ok(live('> - [x] q').includes('- [x]:box'));
 draws('```js\nx\n```', '```:hide in ```js\nx\n```', 'js:md-lang', '```:hide in ```js\nx\n```');

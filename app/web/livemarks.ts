@@ -79,6 +79,8 @@ const DRAW: Record<Exclude<Drawn, 'box'>, Decoration> = {
   bar: Decoration.replace({ widget: new Glyph('cm-bar', '') }),
   rule: Decoration.replace({ widget: new Glyph('cm-rule', '') }),
 };
+/** a list item's line, by how deep it is (looks-worker.ts LI_MAX): its words in a column, a wrapped line under them */
+const ITEM = [1, 2, 3, 4, 5, 6].map((d) => Decoration.line({ class: 'cm-li', attributes: { style: `--d: ${d}` } }));
 const LOOK = new Map<string, Decoration>();
 const lookOf = (cls: string) => {
   const d = LOOK.get(cls) ?? Decoration.mark({ class: cls });
@@ -166,6 +168,11 @@ const drawn = ViewPlugin.fromClass(
             if (cls === 'md-done') {
               if (/x/i.test(s.sliceDoc(y - 2, y - 1))) {
                 out.push(lookOf(cls).range(f, t));
+              }
+            } else if (cls.startsWith('md-li')) {
+              out.push(ITEM[Number(cls.slice(5)) - 1].range(l.from));
+              if (raw(s, x, y) || /\d/.test(s.sliceDoc(f, f + 1))) {
+                out.push(lookOf('md-mk').range(f, t)); // as written; a bullet or a box is as wide itself
               }
             } else if (cls.startsWith('md-')) {
               out.push(lookOf(cls).range(f, t));

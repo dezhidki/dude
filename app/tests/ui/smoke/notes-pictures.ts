@@ -27,7 +27,7 @@ export const notesPictures: Step[] = [
   // Tab never stops at it: the one link in the note, then on to the buttons
   step(
     'no link',
-    `__key('Tab'); await __until(() => document.querySelector('.cm-wl-on')?.textContent === '[[Someday]]'); const e = new KeyboardEvent('keydown', { key: 'Tab', bubbles: true, cancelable: true }); document.body.dispatchEvent(e); if (e.defaultPrevented || document.querySelector('.cm-wl-on')) throw new Error('Tab stops at the picture');`,
+    `__key('Tab'); await __until(() => document.querySelector('.cm-wl-on')?.textContent === 'Someday'); const e = new KeyboardEvent('keydown', { key: 'Tab', bubbles: true, cancelable: true }); document.body.dispatchEvent(e); if (e.defaultPrevented || document.querySelector('.cm-wl-on')) throw new Error('Tab stops at the picture');`,
   ),
   // editing: its text at the caret, the picture below it, drawn at once; the caret gone, the picture alone. Typing beside
   // it leaves it as it is

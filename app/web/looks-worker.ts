@@ -120,6 +120,8 @@ function fenceRuns(tree: Tree, doc: string, id: (c: string) => number) {
 // touches it: its own construct, a heading's or a quote's its line, a list's or a task's the mark itself. HTML and
 // pictures stay as written, and a table's | and dashes.
 const DRAWN: Record<Drawn, true> = { hide: true, bullet: true, bar: true, rule: true, box: true };
+/** how deep a list is set in: deeper ones stay there */
+const LI_MAX = 6;
 function liveRuns(tree: Tree, doc: string, id: (c: string) => number): Int32Array {
   const out: [from: number, to: number, rawFrom: number, rawTo: number, cls: string][] = [];
   const put = (from: number, to: number, raw: { from: number; to: number }, cls: string) =>
@@ -187,14 +189,41 @@ function liveRuns(tree: Tree, doc: string, id: (c: string) => number): Int32Arra
         put(from, space(to) ? to + 1 : to, l, first ? 'hide' : 'bar');
       } else if (name === 'HorizontalRule') {
         put(from, to, n, 'rule');
-      } else if (name === 'ListMark' && /[-*+]/.test(doc[from] as string) && n.node.nextSibling?.name !== 'Task') {
-        put(from, to, n, 'bullet');
+      } else if (name === 'ListMark') {
+        // the item's line: what it is indented by, and its marker in a column of its own, the space after it too
+        const l = lineAt(from),
+          task = n.node.nextSibling?.name === 'Task' ? n.node.nextSibling : null,
+          bullet = /[-*+]/.test(doc[from] as string);
+        let f = from,
+          depth = 0;
+        while (f > l.from && space(f - 1)) {
+          f--;
+        }
+        for (let p: SyntaxNode | null = n.node; p; p = p.parent) {
+          depth += p.name === 'ListItem' ? 1 : 0;
+        }
+        const d = Math.min(depth, LI_MAX);
+        if (f < from && d > 1) {
+          put(f, from, n, 'md-ind');
+        }
+        const boxed = bullet && task && task.from <= l.to,
+          mark = boxed ? { from, to: task.from + 3 } : { from, to };
+        put(from, space(mark.to) ? mark.to + 1 : mark.to, mark, `md-li${d}`);
+        if (bullet && !boxed) {
+          put(from, to, n, 'bullet');
+          if (space(to)) {
+            put(to, to + 1, n, 'hide');
+          }
+        }
       } else if (name === 'Task') {
         const mark = n.node.firstChild as SyntaxNode, // its [ ]; a bullet goes with it, a number stays
           item = n.node.prevSibling,
           bullet = item && /[-*+]/.test(doc[item.from] as string) && !doc.slice(item.to, from).includes('\n'),
           box = { from: bullet ? item.from : from, to: mark.to };
         put(box.from, box.to, box, 'box');
+        if (space(mark.to)) {
+          put(mark.to, mark.to + 1, box, 'hide');
+        }
         look(mark.to, to, box, 'md-done');
       } else if (name === 'Link') {
         const marks = n.node.getChildren('LinkMark');
