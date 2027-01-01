@@ -3819,6 +3819,7 @@ textarea {
   display: flex;
   flex-direction: column;
   min-height: 0;
+  --nt-gut: max(48px, (100% - 720px) / 2); /* title, text and links in one centred column a reader's eye can hold */
 }
 .nt-note > .nt-none {
   margin: 80px auto 0;
@@ -3827,7 +3828,7 @@ textarea {
   display: flex;
   align-items: baseline;
   gap: 12px;
-  padding: 22px 28px 4px 48px;
+  padding: 22px var(--nt-gut) 4px;
   min-width: 0;
 }
 .nt-h h1 {
@@ -3849,24 +3850,23 @@ textarea {
   flex: 1;
   min-height: 0;
   overflow-y: auto;
-  padding: 0 28px 48px 48px;
+  padding: 0 var(--nt-gut) 48px;
 }
 .nt-body .cm-editor {
   min-height: 100%;
 }
 .nt-body .cm-content {
   min-height: 200px;
-  max-width: 72ch; /* a line a reader's eye can hold */
 }
 .nt-big {
-  margin: 24px 48px;
+  margin: 24px var(--nt-gut);
 }
 .nt-from {
   display: flex;
   flex-wrap: wrap;
   align-items: baseline;
   gap: 4px 14px;
-  padding: 12px 28px 16px 48px;
+  padding: 12px var(--nt-gut) 16px;
   border-top: 1px solid var(--line);
   font-size: 14px;
 }
