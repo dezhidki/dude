@@ -7,7 +7,7 @@ import { evCard, HUES, labelChoices, normLabel, type Todo } from '../todos.ts';
 import { addDays, dayKey, keyDay } from '../when.ts';
 import { openEvent } from './calendar.ts';
 import { tip } from './commands.ts';
-import { type CalItem, chord, firstOf, fmtTime, MOD, nameOf, now, on, root, S, type TodoForm } from './core.ts';
+import { type CalItem, chord, firstOf, fmtTime, nameOf, now, on, root, S, type TodoForm } from './core.ts';
 import { InNotes } from './dudelinks.tsx';
 import { press } from './events.ts';
 import { ic } from './icons.tsx';
@@ -46,7 +46,7 @@ const Ring = (props: { on: boolean; title: string; onClick: () => void; tab?: bo
       props.onClick();
     })}
   >
-    ✓
+    <ic.check />
   </button>
 );
 
@@ -222,9 +222,6 @@ function Day(props: { k: string | null; today: string; todos: Todo[] }) {
         {ghost() ? (
           <TodoCard todo={{ ...(ghost() as TodoForm), id: 'draft', day: props.k, done: false }} sel={false} draft />
         ) : null}
-        {open().length || evs().length || adding() || ghost() ? null : (
-          <div class="tb-empty">{props.k === props.today ? 'nothing today.' : 'nothing.'}</div>
-        )}
         {adding() ? (
           <>
             <input class="tb-addin" data-todo="quick" placeholder="todo? hit Enter." aria-label="New todo" />
@@ -242,7 +239,7 @@ function Day(props: { k: string | null; today: string; todos: Todo[] }) {
               });
             })}
           >
-            + todo
+            <ic.plus /> todo
           </button>
         )}
         {done().length ? <div class="tb-gap" /> : null}
@@ -302,10 +299,10 @@ export function Board() {
           title={tip('create-todo')}
           aria-label={tip('create-todo')}
         >
-          +
+          <ic.plus />
         </button>
         <button class="ibtn" data-a="cmd" onClick={press('cmd')} title={tip('command')}>
-          <ic.cmd />
+          <ic.more />
         </button>
       </header>
       <div class="tb-cols">
@@ -365,7 +362,7 @@ export function TodoPane() {
         <div class="evparsed">{whenRead(f())}</div>
         <div class="evrow">
           <span>
-            <ic.cmd />
+            <ic.more />
           </span>
           <div class="tb-row-body tb-chips">
             <For each={f().labels}>
@@ -380,7 +377,7 @@ export function TodoPane() {
                       t.labels = t.labels.filter((x) => x !== l);
                     })}
                   >
-                    ✕
+                    <ic.x />
                   </button>
                 </span>
               )}
@@ -464,7 +461,7 @@ export function TodoPane() {
                       t.tasks = t.tasks.filter((_, j) => j !== i());
                     })}
                   >
-                    ✕
+                    <ic.x />
                   </button>
                 </div>
               )}
@@ -498,7 +495,6 @@ export function TodoPane() {
             delete
           </button>
         ) : null}
-        <span>{`${chord([MOD, 'Enter'])} · Esc`}</span>
       </div>
     </aside>
   );

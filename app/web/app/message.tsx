@@ -85,7 +85,7 @@ export function Thread() {
               <ic.clock />
             </button>
             <button class="ibtn" data-a="cmd" onClick={press('cmd')} title={tip('command')}>
-              <ic.cmd />
+              <ic.more />
             </button>
             <button class="ibtn" data-a="prev" onClick={press('prev')} title={tip('previous-conversation')}>
               <ic.up />
@@ -135,27 +135,7 @@ export function Thread() {
             </button>
           </div>
         ) : null}
-        {S.composer ? (
-          <Composer />
-        ) : S.msgs.length ? (
-          <div class="replybar">
-            <button data-a="replyall" onClick={press('reply-all')}>
-              reply all <span class="key">Enter</span>
-            </button>
-            <button data-a="reply" onClick={press('reply')}>
-              reply <span class="key">R</span>
-            </button>
-            <button data-a="forward" onClick={press('forward')}>
-              forward <span class="key">F</span>
-            </button>
-            <button data-a="event" onClick={press('create-event')}>
-              event <span class="key">B</span>
-            </button>
-            <button data-a="todo" onClick={press('todo-from-mail')} title={tip('todo-from-mail')}>
-              todo <span class="key">D</span>
-            </button>
-          </div>
-        ) : null}
+        {S.composer ? <Composer /> : null}
       </div>
     </div>
   );
@@ -206,7 +186,7 @@ function Msg(props: { i: number }) {
   );
 }
 
-// ↩ ⤺ ↪ on a message answer that message: it takes the focus, so the reply quotes it
+// the three on a message answer that message: it takes the focus, so the reply quotes it
 const answer = (i: () => number, mode: 'reply' | 'replyall' | 'forward') =>
   on((e: MouseEvent) => {
     e.stopPropagation();
@@ -231,7 +211,7 @@ function OpenMsg(props: { i: number; focus: boolean }) {
             title={tip('reply')}
             aria-label={tip('reply')}
           >
-            ↩
+            <ic.reply />
           </button>
           <button
             class="ibtn"
@@ -240,7 +220,7 @@ function OpenMsg(props: { i: number; focus: boolean }) {
             title={tip('reply-all')}
             aria-label={tip('reply-all')}
           >
-            ⤺
+            <ic.replyAll />
           </button>
           <button
             class="ibtn"
@@ -249,7 +229,7 @@ function OpenMsg(props: { i: number; focus: boolean }) {
             title={tip('forward')}
             aria-label={tip('forward')}
           >
-            ↪
+            <ic.forward />
           </button>
         </span>
         <span class="dt">{m().pending ? 'sending…' : listDate(m().date)}</span>
@@ -485,7 +465,7 @@ function Invite(props: { i: number }) {
                   'rsvp',
                   <>
                     {'outlook invite. need calendar. '}
-                    <button class="inv-b" data-a="cal-connect" onClick={press('connect-calendar')}>
+                    <button class="tb-link" data-a="cal-connect" onClick={press('connect-calendar')}>
                       connect
                     </button>
                   </>,
@@ -498,21 +478,23 @@ function Invite(props: { i: number }) {
             ? row('rsvp', 'event cancelled.')
             : row(
                 'rsvp',
-                <For each={['yes', 'maybe', 'no'] as Answer[]}>
-                  {(x) => (
-                    <button
-                      class={['inv-b', { on: rsvpOf(v()) === x }]}
-                      data-rsvp={`${props.i}:${x}`}
-                      onClick={on((e) => {
-                        e.stopPropagation();
-                        void answerInvite(props.i, x);
-                      })}
-                      aria-pressed={rsvpOf(v()) === x ? 'true' : 'false'}
-                    >
-                      {x}
-                    </button>
-                  )}
-                </For>,
+                <span class="seg">
+                  <For each={['yes', 'maybe', 'no'] as Answer[]}>
+                    {(x) => (
+                      <button
+                        class={{ on: rsvpOf(v()) === x }}
+                        data-rsvp={`${props.i}:${x}`}
+                        onClick={on((e) => {
+                          e.stopPropagation();
+                          void answerInvite(S.msgs[props.i], x);
+                        })}
+                        aria-pressed={rsvpOf(v()) === x ? 'true' : 'false'}
+                      >
+                        {x}
+                      </button>
+                    )}
+                  </For>
+                </span>,
               )}
           {row(
             'when',
@@ -597,18 +579,18 @@ function srcdoc(m: Mail1, i: number) {
   const paper = DESIGNED.test(m.html as string); // emails with their own design get a white sheet; plain ones take the card's colours
   const themed = paper
     ? ''
-    : `body *{color:inherit!important;background-color:transparent!important;border-color:${dark ? 'rgba(255,255,255,.15)' : 'rgba(0,0,0,.12)'}!important}body a,body a *{color:${dark ? '#7cc0ff' : '#1a5fa8'}!important}`;
+    : `body *{color:inherit!important;background-color:transparent!important;border-color:${dark ? 'rgba(255,255,255,.15)' : 'rgba(0,0,0,.12)'}!important}body a,body a *{color:${dark ? '#9cc2f0' : '#1a5fa8'}!important}`;
   const fold = S.quotes.has(i)
     ? ''
     : `.gmail_quote,blockquote[type=cite],.moz-cite-prefix,.moz-cite-prefix~blockquote,#divRplyFwdMsg,#divRplyFwdMsg~*,#appendonsend~*{display:none!important}`;
   const bg = paper ? '#fff' : 'transparent';
-  const fg = paper ? '#141413' : dark ? 'rgba(255,255,255,.9)' : '#141413';
+  const fg = paper ? '#191a18' : dark ? '#ececea' : '#191a18';
   // The frame's color-scheme must match the page's, or the browser paints it white under dark-theme text.
   // Its own CSP comes first: the page's 'self' is every file: URL, so a mail could show local files.
   // Inline images are data: URLs (mailparser turns cid: into them); remote ones only once shown.
   // No <link>: CSP refuses its loads, but not a dns-prefetch, which would tell the sender the mail was read.
   // No frame either: a srcdoc frame is not fetched, so CSP lets it in, and its <link> is written &lt;link.
   return `<!doctype html><html><head><meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src data:${imagesOn(m) ? ' https:' : ''}; style-src 'unsafe-inline'"><meta charset="utf-8"><base target="_blank"><style>
-        html{color-scheme:${dark && !paper ? 'dark' : 'light'}}html,body{background:${bg}!important;color:${fg}!important}body{margin:0;padding:${paper ? '16px' : '2px'};font:16px/24px -apple-system,"Segoe UI",sans-serif;overflow-wrap:anywhere}
-        img{max-width:100%;height:auto}table{max-width:100%}pre{white-space:pre-wrap}a{color:${paper || !dark ? '#1a5fa8' : '#7cc0ff'}}${themed}${fold}</style></head><body>${(m.html as string).replace(/<(link|iframe|frame|object|embed)\b/gi, '<x-$1')}</body></html>`;
+        html{color-scheme:${dark && !paper ? 'dark' : 'light'}}html,body{background:${bg}!important;color:${fg}!important}body{margin:0;padding:${paper ? '16px' : '2px 0'};font:16px/24px -apple-system,"Segoe UI",sans-serif;overflow-wrap:anywhere}
+        img{max-width:100%;height:auto}table{max-width:100%}pre{white-space:pre-wrap}a{color:${paper || !dark ? '#1a5fa8' : '#9cc2f0'}}${themed}${fold}</style></head><body>${(m.html as string).replace(/<(link|iframe|frame|object|embed)\b/gi, '<x-$1')}</body></html>`;
 }

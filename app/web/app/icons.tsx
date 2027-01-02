@@ -1,118 +1,113 @@
-// Icons: simple strokes, as components (<ic.mail />).
+// Icons: one set (lucide, ISC licence), one size and one stroke, set in style.css (.i). As components: <ic.mail />.
+import type { JSX } from '@solidjs/web';
+
+const icon = (shape: () => JSX.Element) => () => (
+  <svg class="i" viewBox="0 0 24 24" aria-hidden="true">
+    {shape()}
+  </svg>
+);
+
 export const ic = {
-  clip: () => (
-    <svg width="14" height="14" viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="1.3">
-      <path d="M12 6.5L7 11.5a3 3 0 01-4.3-4.3L8 2a2 2 0 012.8 2.8L5.6 10a1 1 0 01-1.4-1.4L9 3.8" />
-    </svg>
-  ),
-  mail: () => (
-    <svg width="14" height="12" viewBox="0 0 14 12" fill="none" stroke="currentColor" stroke-width="1.4">
-      <rect x=".7" y=".7" width="12.6" height="10.6" rx="2" />
-      <path d="M1.5 2l5.5 4.2L12.5 2" />
-    </svg>
-  ),
-  cal: () => (
-    <svg width="14" height="14" viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="1.4">
-      <rect x=".7" y="1.7" width="12.6" height="11.6" rx="2" />
-      <path d="M.7 5.2h12.6M4 .5v2.5M10 .5v2.5" />
-    </svg>
-  ),
-  menu: () => (
-    <svg width="16" height="12" viewBox="0 0 16 12" stroke="currentColor" stroke-width="1.4">
-      <path d="M0 1h16M0 6h16M0 11h16" />
-    </svg>
-  ),
-  pen: () => (
-    <svg width="15" height="15" viewBox="0 0 15 15" fill="none" stroke="currentColor" stroke-width="1.3">
-      <path d="M10.5 1.5l3 3L5 13H2v-3z" />
-      <path d="M1 14.3h13" />
-    </svg>
-  ),
-  folderPlus: () => (
-    <svg width="15" height="15" viewBox="0 0 15 15" fill="none" stroke="currentColor" stroke-width="1.3">
-      <path d="M1 3.2h4l1.3 1.5H12.5v7.6H1z" />
-      <path d="M10.5 7.2v3.6M8.7 9h3.6" />
-    </svg>
-  ),
-  search: () => (
-    <svg width="14" height="14" viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="1.4">
-      <circle cx="6" cy="6" r="4.8" />
-      <path d="M9.6 9.6L13.3 13.3" />
-    </svg>
-  ),
-  note: () => (
-    <svg width="13" height="14" viewBox="0 0 13 14" fill="none" stroke="currentColor" stroke-width="1.3">
-      <path d="M1.7.7h6.6l3 3v9.6H1.7z" />
-      <path d="M4.2 6.5h4.6M4.2 9.5h4.6" />
-    </svg>
-  ),
-  check: () => (
-    <svg width="14" height="11" viewBox="0 0 14 11" fill="none" stroke="currentColor" stroke-width="1.5">
-      <path d="M1 5.5l4 4L13 1" />
-    </svg>
-  ),
-  clock: () => (
-    <svg width="15" height="15" viewBox="0 0 15 15" fill="none" stroke="currentColor" stroke-width="1.3">
-      <circle cx="7.5" cy="7.5" r="6.6" />
-      <path d="M7.5 3.8v4l2.6 1.6" />
-    </svg>
-  ),
-  cmd: () => (
-    <svg width="15" height="15" viewBox="0 0 15 15" fill="none" stroke="currentColor" stroke-width="1.3">
-      <path d="M7.5 1l6 3.3-6 3.3-6-3.3z" />
-      <path d="M1.5 7.5l6 3.3 6-3.3M1.5 10.7l6 3.3 6-3.3" />
-    </svg>
-  ),
-  trash: () => (
-    <svg width="13" height="14" viewBox="0 0 13 14" fill="none" stroke="currentColor" stroke-width="1.3">
-      <path d="M1 3h11M4.5 3V1.5h4V3M2.5 3l.7 10h6.6l.7-10" />
-    </svg>
-  ),
-  person: () => (
-    <svg width="13" height="14" viewBox="0 0 13 14" fill="none" stroke="currentColor" stroke-width="1.3">
-      <circle cx="6.5" cy="4" r="3" />
-      <path d="M1 13.5c.5-3 2.6-4.5 5.5-4.5s5 1.5 5.5 4.5" />
-    </svg>
-  ),
-  pin: () => (
-    <svg width="12" height="15" viewBox="0 0 12 15" fill="none" stroke="currentColor" stroke-width="1.3">
-      <path d="M6 14s5-5 5-8.5a5 5 0 0 0-10 0C1 9 6 14 6 14z" />
-      <circle cx="6" cy="5.5" r="1.8" />
-    </svg>
-  ),
-  lines: () => (
-    <svg width="13" height="11" viewBox="0 0 13 11" stroke="currentColor" stroke-width="1.3">
-      <path d="M0 1h13M0 5.5h13M0 10h8" />
-    </svg>
-  ),
-  download: () => (
-    <svg width="13" height="14" viewBox="0 0 13 14" fill="none" stroke="currentColor" stroke-width="1.4">
-      <path d="M6.5 1v8.5M2.8 6l3.7 3.7L10.2 6M1 13h11" />
-    </svg>
-  ),
-  back: () => (
-    <svg width="16" height="14" viewBox="0 0 16 14" fill="none" stroke="currentColor" stroke-width="1.4">
-      <path d="M7 1L1 7l6 6M1 7h15" />
-    </svg>
-  ),
-  up: () => (
-    <svg width="12" height="8" viewBox="0 0 12 8" fill="none" stroke="currentColor" stroke-width="1.4">
-      <path d="M1 7l5-5.5L11 7" />
-    </svg>
-  ),
-  down: () => (
-    <svg width="12" height="8" viewBox="0 0 12 8" fill="none" stroke="currentColor" stroke-width="1.4">
-      <path d="M1 1l5 5.5L11 1" />
-    </svg>
-  ),
-  left: () => (
-    <svg width="7" height="12" viewBox="0 0 7 12" fill="none" stroke="currentColor" stroke-width="1.4">
-      <path d="M6 1L1 6l5 5" />
-    </svg>
-  ),
-  right: () => (
-    <svg width="7" height="12" viewBox="0 0 7 12" fill="none" stroke="currentColor" stroke-width="1.4">
-      <path d="M1 1l5 5-5 5" />
-    </svg>
-  ),
+  mail: icon(() => (
+    <>
+      <rect x="2" y="4" width="20" height="16" rx="2" />
+      <path d="m22 7-8.97 5.7a1.94 1.94 0 0 1-2.06 0L2 7" />
+    </>
+  )),
+  cal: icon(() => (
+    <>
+      <path d="M8 2v4M16 2v4M3 10h18" />
+      <rect x="3" y="4" width="18" height="18" rx="2" />
+    </>
+  )),
+  todo: icon(() => (
+    <>
+      <circle cx="12" cy="12" r="10" />
+      <path d="m9 12 2 2 4-4" />
+    </>
+  )),
+  note: icon(() => (
+    <>
+      <path d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z" />
+      <path d="M14 2v4a2 2 0 0 0 2 2h4M16 13H8M16 17H8M10 9H8" />
+    </>
+  )),
+  menu: icon(() => <path d="M4 6h16M4 12h16M4 18h16" />),
+  pen: icon(() => <path d="M12 20h9M16.4 3.6a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z" />),
+  search: icon(() => (
+    <>
+      <circle cx="11" cy="11" r="8" />
+      <path d="m21 21-4.3-4.3" />
+    </>
+  )),
+  clip: icon(() => (
+    <path d="m21.4 11.1-9.2 9.1a6 6 0 0 1-8.5-8.4l8.6-8.6a4 4 0 0 1 5.6 5.7l-8.6 8.5a2 2 0 0 1-2.8-2.8l8.5-8.5" />
+  )),
+  clock: icon(() => (
+    <>
+      <circle cx="12" cy="12" r="10" />
+      <path d="M12 6v6l4 2" />
+    </>
+  )),
+  check: icon(() => <path d="M20 6 9 17l-5-5" />),
+  more: icon(() => (
+    <>
+      <circle cx="5" cy="12" r="1" />
+      <circle cx="12" cy="12" r="1" />
+      <circle cx="19" cy="12" r="1" />
+    </>
+  )),
+  star: icon(() => <path d="M12 2.5l2.9 6 6.6.9-4.8 4.6 1.2 6.5L12 17.3l-5.9 3.2 1.2-6.5L2.5 9.4l6.6-.9z" />),
+  reply: icon(() => (
+    <>
+      <path d="m9 17-5-5 5-5" />
+      <path d="M20 18v-2a4 4 0 0 0-4-4H4" />
+    </>
+  )),
+  replyAll: icon(() => (
+    <>
+      <path d="m7 17-5-5 5-5M12 17l-5-5 5-5" />
+      <path d="M22 18v-2a4 4 0 0 0-4-4H7" />
+    </>
+  )),
+  forward: icon(() => (
+    <>
+      <path d="m15 17 5-5-5-5" />
+      <path d="M4 18v-2a4 4 0 0 1 4-4h12" />
+    </>
+  )),
+  plus: icon(() => <path d="M5 12h14M12 5v14" />),
+  x: icon(() => <path d="M18 6 6 18M6 6l12 12" />),
+  trash: icon(() => <path d="M3 6h18M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2" />),
+  folderPlus: icon(() => (
+    <>
+      <path d="M12 10v6M9 13h6" />
+      <path d="M20 20a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.9a2 2 0 0 1-1.7-.9L9.6 3.9A2 2 0 0 0 7.93 3H4a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2Z" />
+    </>
+  )),
+  person: icon(() => (
+    <>
+      <path d="M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2" />
+      <circle cx="12" cy="7" r="4" />
+    </>
+  )),
+  pin: icon(() => (
+    <>
+      <path d="M20 10c0 5-5.5 10.2-7.4 11.8a1 1 0 0 1-1.2 0C9.5 20.2 4 15 4 10a8 8 0 0 1 16 0" />
+      <circle cx="12" cy="10" r="3" />
+    </>
+  )),
+  lines: icon(() => <path d="M21 6H3M15 12H3M17 18H3" />),
+  download: icon(() => <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4M7 10l5 5 5-5M12 15V3" />),
+  drop: icon(() => (
+    <>
+      <path d="m12 9-8.4 8.4A2 2 0 0 0 3 18.8V20a1 1 0 0 0 1 1h1.2a2 2 0 0 0 1.4-.6L15 12" />
+      <path d="m18 9 .4.4a1 1 0 1 1-3 3l-3.8-3.8a1 1 0 1 1 3-3l.4.4 3.4-3.4a1 1 0 1 1 3 3z" />
+    </>
+  )),
+  back: icon(() => <path d="m12 19-7-7 7-7M19 12H5" />),
+  up: icon(() => <path d="m18 15-6-6-6 6" />),
+  down: icon(() => <path d="m6 9 6 6 6-6" />),
+  left: icon(() => <path d="m15 18-6-6 6-6" />),
+  right: icon(() => <path d="m9 18 6-6-6-6" />),
 };

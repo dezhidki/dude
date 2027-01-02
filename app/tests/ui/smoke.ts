@@ -17,6 +17,7 @@ import { drafts } from './smoke/drafts.ts';
 import { editor } from './smoke/editor.ts';
 import { esc } from './smoke/esc.ts';
 import { frame } from './smoke/frame.ts';
+import { keybar } from './smoke/keybar.ts';
 import type { Step } from './smoke/lib.ts';
 import { notesKeys } from './smoke/notes-keys.ts';
 import { notesLinks } from './smoke/notes-links.ts';
@@ -36,6 +37,7 @@ const dist = path.resolve(process.argv.at(-1) ?? 'dist-dev');
 const CHAPTERS: [string, string][] = [
   ['editor', 'sign-in screen'],
   ['esc', 'esc start'],
+  ['key bar', 'keybar start'],
   ['week', 'week start'],
   ['board', 'board start'],
   ['frame', 'frame start'],
@@ -59,6 +61,7 @@ const CHAPTER_S = 40;
 const STEPS: Step[] = [
   ...editor,
   ...esc,
+  ...keybar,
   ...week,
   ...board,
   ...frame,
@@ -287,7 +290,7 @@ window.__tips = () => {
     }
   }
   for (const k of document.querySelectorAll('.key')) {
-    if (!k.closest('.keys') && !rows.some((r) => r.k.split('+').includes(k.textContent))) bad.push('cap ' + k.textContent);
+    if (!k.closest('.keys') && !rows.some((r) => r.k === k.textContent || r.k.split('+').includes(k.textContent))) bad.push('cap ' + k.textContent);
   }
   if (bad.length) throw new Error('keys with no command: ' + [...new Set(bad)].join(', '));
 };

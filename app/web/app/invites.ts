@@ -6,28 +6,39 @@ import { errText, rsvpFail } from '../errors.ts';
 import { act } from './actions.ts';
 import { calStatus, reloadCal, SAID } from './calendar.ts';
 import { meAddr } from './compose.ts';
-import { B, change, LS, type Mail1, S, ticks, toast, told } from './core.ts';
+import { B, change, LS, M, type Mail1, now, S, ticks, toast, told } from './core.ts';
+import { current } from './data.ts';
 import { SET } from './settings.tsx';
 
 const ANS: Record<string, Answer> = { ACCEPTED: 'yes', TENTATIVE: 'maybe', DECLINED: 'no' };
 
-export function invIdx() {
-  if (S.screen !== 'thread') {
-    return -1;
-  }
-  for (let i = S.msgs.length - 1; i >= 0; i--) {
-    const v = S.msgs[i]?.invite;
-    if (v && !v.cancelled && !v.pending) {
-      return i;
-    }
-  }
-  return -1;
+const isMine = (v: Invite) => v.organizer?.email.toLowerCase() === meAddr();
+
+/** the newest invitation to answer in these messages: not your own, nor one called off by a later mail */
+const openInvite = (msgs: Mail1[] = []) =>
+  msgs.findLast(
+    ({ invite: v }, i) =>
+      v && !v.cancelled && !isMine(v) && !msgs.slice(i).some((x) => x.invite?.cancelled && x.invite.uid === v.uid),
+  );
+/** the highlighted conversation's messages, once read ahead */
+const aheadHere = () => {
+  ticks(); // kept outside the store
+  return S.screen === 'list' ? M.tcache.get(current()?.id ?? '') : undefined;
+};
+/** the invitation the RSVP commands answer: in the conversation open, or in the highlighted one once it's read ahead */
+export const inviteHere = () => openInvite(S.screen === 'thread' ? S.msgs : aheadHere());
+
+/** the one Y, M and N answer. An answer mails the organizer and has no undo, so these keys take only what is surely
+ * meant: read whole, still to come, not answered yet, no reply being written and no rows picked. The buttons in the
+ * mail, and the palette, answer the rest */
+export function inviteForKeys(): Mail1 | undefined {
+  const m = S.composer || (S.screen === 'list' && S.picked.size) ? undefined : inviteHere(),
+    v = m?.invite;
+  return v && !v.pending && !rsvpOf(v) && (v.end ?? v.start ?? Infinity) > now() ? m : undefined;
 }
 
-export const invOf = () => {
-  const i = invIdx();
-  return i < 0 ? null : (S.msgs[i]?.invite ?? null);
-};
+export const invOf = () =>
+  (S.screen === 'thread' && S.msgs.findLast(({ invite: v }) => v && !v.cancelled && !v.pending)?.invite) || null;
 
 export function rsvpOf(v: Invite): Answer | '' {
   const said = LS.get<Record<string, Answer>>('rsvp', {})[(v.uid || v.ews) as string]; // no id at all reads the key "undefined"
@@ -62,7 +73,7 @@ async function fillMeeting(m: Mail1) {
   // the conversation may have been reloaded meanwhile: find its message by the invite's id
   const redraw = () =>
     change(() => {
-      for (const x of S.msgs) {
+      for (const x of [...S.msgs, ...(aheadHere() ?? [])]) {
         const got = meetings.get(id);
         if (x.invite?.ews === id && got && typeof got === 'object') {
           x.invite = got;
@@ -83,40 +94,50 @@ async function fillMeeting(m: Mail1) {
   redraw();
 }
 
-// An Outlook invite on screen (in an open message) is read from the calendar: asked after each change (settle).
+// An Outlook invite on screen (in an open message, or read ahead in the list) is read from the calendar: asked after
+// each change (settle).
 export function readInvites() {
-  if (S.screen !== 'thread') {
-    return;
-  }
-  const st = S.cal.status;
-  S.msgs.forEach((m, i) => {
-    if (m.draft || !S.expanded.has(i) || !m.invite?.pending) {
-      return;
-    }
-    if (!(st && !st.connected) && meetings.get(m.invite.ews as string) !== 'fail') {
+  const st = S.cal.status,
+    msgs = S.screen === 'thread' ? S.msgs.filter((_, i) => S.expanded.has(i)) : (aheadHere() ?? []);
+  for (const m of msgs) {
+    if (!m.draft && m.invite?.pending && !(st && !st.connected) && meetings.get(m.invite.ews as string) !== 'fail') {
       void fillMeeting(m);
     }
-  });
+  }
 }
 
 /** why an invitation can't be answered, or '' */
 export const inviteRefusal = (v: Invite) => (v.cancelled ? 'event cancelled. nothing to rsvp.' : '');
 
-export async function answerInvite(i: number, ans: Answer) {
+const telling = new Set<string | undefined>(); // the invitations whose answer is on its way
+
+export async function answerInvite(of: Mail1 | undefined, ans: Answer) {
   // the button's message, or (if the conversation was reloaded meanwhile) the newest invitation in it
-  let m = S.msgs[i];
+  const m = of?.invite ? of : inviteHere();
   if (!m?.invite) {
-    i = invIdx();
-    m = S.msgs[i];
-  }
-  let v = m?.invite;
-  if (!v) {
     told('no invite here.');
   }
-  const no = inviteRefusal(v);
-  if (no) {
-    told(no);
+  const id = m.invite.uid || m.invite.ews;
+  if (telling.has(id)) {
+    return; // a second press: one answer
   }
+  telling.add(id);
+  try {
+    await tell(m, m.invite, ans);
+  } finally {
+    telling.delete(id);
+  }
+}
+
+async function tell(m: Mail1, v: Invite, ans: Answer) {
+  const conv = S.screen === 'thread' ? S.open : current(); // as it is now: the answer takes a while
+  const refused = () => {
+    const no = inviteRefusal(v);
+    if (no) {
+      told(no);
+    }
+  };
+  refused();
   if (v.pending) {
     // an Outlook invite still being read: read it now
     try {
@@ -127,14 +148,15 @@ export async function answerInvite(i: number, ans: Answer) {
         change(() => {
           m.invite = got;
         });
-        v = m.invite;
+        v = got;
       }
     } catch (e) {
       told(`cannot read invite: ${errText(e)}`, 8000);
     }
-    if (!v || v.pending) {
+    if (v.pending) {
       told('cannot read invite. connect calendar first.', 8000);
     }
+    refused(); // only now known to be called off
   }
   const key = (v.uid || v.ews) as string;
   const before = LS.get<Record<string, Answer>>('rsvp', {})[key];
@@ -153,8 +175,8 @@ export async function answerInvite(i: number, ans: Answer) {
   try {
     const r = await B.rsvp(v, ans, S.account?.name || '');
     toast(SAID[ans] + (r && r.via === 'calendar' ? ' calendar updated.' : ' organizer told.'));
-    if (SET().rsvpAndDone && S.open) {
-      void act('done', [S.open], true);
+    if (SET().rsvpAndDone && conv) {
+      void act('done', [conv], true);
     }
     reloadCal();
   } catch (e) {

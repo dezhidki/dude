@@ -196,7 +196,7 @@ export function Composer() {
                     scheduleDraftSave();
                   })}
                 >
-                  ✕
+                  <ic.x />
                 </button>
               </span>
             )}

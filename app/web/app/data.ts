@@ -300,7 +300,8 @@ export function prefetch(t: Thread | undefined) {
   prefetchTimer = setTimeout(async () => {
     try {
       const got = await B.thread(t, { peek: true });
-      M.tcache.set(t.id, mergeMsgs(got, await related(t, got)));
+      const msgs = mergeMsgs(got, await related(t, got));
+      change(() => M.tcache.set(t.id, msgs)); // the key bar says what an invitation in it takes
     } catch {}
   }, 120);
 }

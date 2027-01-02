@@ -754,7 +754,7 @@ function createWindow() {
     height: 900,
     minWidth: 360,
     title: 'dude',
-    backgroundColor: '#000000',
+    backgroundColor: '#161617',
     autoHideMenuBar: true,
     icon: path.join(import.meta.dirname, 'assets', 'icon.png'),
     webPreferences: { preload: path.join(import.meta.dirname, 'preload.js'), contextIsolation: true, sandbox: true },

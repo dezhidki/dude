@@ -92,20 +92,23 @@ export async function openFile(
 const cmd = () => (S.overlay?.kind === 'cmd' ? S.overlay : null);
 
 function Palette(props: { o: Extract<Overlay, { kind: 'cmd' }> }) {
-  const head = (): [keyof typeof ic, string, string] =>
-    props.o.mode ? PICKERS[props.o.mode].head : ['cmd', 'dude command', ''];
+  // a picker says what it asks; the palette itself needs no name over it
+  const head = () => (props.o.mode ? PICKERS[props.o.mode].head : null);
+  const name = () => head()?.[1] ?? 'command';
 
   return (
     <div class="scrim" data-a="close" onClick={on((e) => e.target === e.currentTarget && closeLayer())}>
-      <div class="cmd" role="dialog" aria-modal="true" aria-label={head()[1]}>
-        <div class="cmd-h">
-          {ic[head()[0]]()}
-          {` ${head()[1]}`}
-        </div>
+      <div class="cmd" role="dialog" aria-modal="true" aria-label={name()}>
+        {head() ? (
+          <div class="cmd-h">
+            {ic[head()?.[0] ?? 'lines']()}
+            {` ${name()}`}
+          </div>
+        ) : null}
         <div class="cmd-in">
           <input
-            placeholder={head()[2]}
-            aria-label={head()[1]}
+            placeholder={head()?.[2] ?? 'do what?'}
+            aria-label={name()}
             data-a="cq"
             role="combobox"
             aria-autocomplete="list"
@@ -114,8 +117,9 @@ function Palette(props: { o: Extract<Overlay, { kind: 'cmd' }> }) {
             aria-activedescendant={paletteRows().length ? `cmd-row-${palettePick()}` : undefined}
           />
         </div>
+        {paletteRows().length || props.o.mode ? null : <div class="cmd-none">nothing. try other words.</div>}
         {/* biome-ignore lint/a11y/noNoninteractiveElementToInteractiveRole: the rows the field picks from (↑ ↓) */}
-        <ul role="listbox" id="cmd-rows" aria-label={head()[1]}>
+        <ul role="listbox" id="cmd-rows" aria-label={name()}>
           <For each={paletteRows()} keyed={false}>
             {(c, i) => (
               // biome-ignore lint/a11y/useFocusableInteractive: focus stays in the field; ↑ ↓ move the choice
@@ -128,7 +132,6 @@ function Palette(props: { o: Extract<Overlay, { kind: 'cmd' }> }) {
                 data-ci={i}
                 onClick={on(() => runCmd(c()))}
               >
-                {props.o.mode ? null : <span class="ic" />}
                 <span class="t">{c().t}</span>
                 {c().lbl ? (
                   <span class="when">{c().lbl}</span>
@@ -154,7 +157,7 @@ const Viewer = (props: { o: Extract<Overlay, { kind: 'file' }> }) => (
         <ic.download /> save
       </button>
       <button data-a="file-close" onClick={press('file-close')} title="Close (Esc)" aria-label="Close (Esc)">
-        ✕
+        <ic.x />
       </button>
     </div>
     <div class="vbody">

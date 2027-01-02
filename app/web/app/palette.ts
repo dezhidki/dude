@@ -55,7 +55,7 @@ export const PICKERS: Record<PickerMode, { head: [keyof typeof ic, string, strin
   notefolder: { head: ['note', 'move note to', 'folder?'], items: folderRowsFor },
   newfolder: { head: ['note', 'new folder', 'name? a/b makes b inside a.'], items: newFolderRows },
   split: {
-    head: ['cmd', 'new split', 'words. like from:github.com. Backspace goes back.'],
+    head: ['plus', 'new split', 'words. like from:github.com. Backspace goes back.'],
     items: (q) => {
       const t = current() || S.open,
         out: Row[] = [];
@@ -86,11 +86,11 @@ export const PICKERS: Record<PickerMode, { head: [keyof typeof ic, string, strin
     },
   },
   move: {
-    head: ['cmd', 'move to', 'folder?'],
+    head: ['forward', 'move to', 'folder?'],
     items: (q) => folderRows(q, 'move'),
   },
   copy: {
-    head: ['cmd', 'label', 'label?'],
+    head: ['lines', 'label', 'label?'],
     items: (q) => folderRows(q, 'copy'),
   },
   zero: {

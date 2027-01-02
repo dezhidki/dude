@@ -70,11 +70,12 @@ import {
 } from './core.ts';
 import { current, load, readIndex } from './data.ts';
 import { goto, openFolderPick } from './folders.ts';
+import { answerInvite, inviteForKeys } from './invites.ts';
 import { lockKey } from './keys.tsx';
 import { closeLayer, openCmd, openFile, palettePick, paletteRows, runCmd } from './layer.tsx';
 import { closeMenu, menuItems, openMenu, runMenu } from './menu.tsx';
 import { NOTES_KEYS, noteChord, notesKey } from './notekeys.ts';
-import { goNotes, notesFor } from './notes.ts';
+import { goNotes, notesFor, stopEdit } from './notes.ts';
 import { openPalette } from './palette.ts';
 import { PANE, paneItems } from './pane.tsx';
 import { closeSugg, PEOPLE, srcOf, takeSugg } from './people.ts';
@@ -219,6 +220,7 @@ const ACTIONS = {
   'leave-compose': () => leaveCompose(),
   'show-new': () => showNewMessages(),
   'close-search': () => closeSearch(),
+  'stop-note': () => stopEdit(),
   'cancel-event': () => closeEvent(),
   back: () => closeThread(),
   prev: () => step(-1),
@@ -764,6 +766,15 @@ function paneKey({ e, k, tgt }: Key): boolean {
 
 const inThread = () => S.screen === 'thread';
 
+/** Y, M and N on an invitation, open or highlighted, answer it: false when there is none. A held key answers none */
+function answerKey(x: Answer, held: boolean): boolean {
+  const m = inviteForKeys();
+  if (m && !held) {
+    void answerInvite(m, x);
+  }
+  return !!m;
+}
+
 /** the list's and an open conversation's keys */
 const MAIL_KEYS: Record<string, KeyFn> = {
   ArrowLeft: () => {
@@ -775,7 +786,9 @@ const MAIL_KEYS: Record<string, KeyFn> = {
   j: () => step(1),
   k: () => step(-1),
   ArrowDown: () => (inThread() ? moveFocus(1) : step(1)),
-  n: () => (inThread() ? moveFocus(1) : step(1)),
+  n: ({ e }) => answerKey('no', e.repeat) || (inThread() ? moveFocus(1) : step(1)), // ↓ and J still move on an invitation
+  y: ({ e }) => answerKey('yes', e.repeat),
+  m: ({ e }) => answerKey('maybe', e.repeat),
   ArrowUp: () => (inThread() ? moveFocus(-1) : step(-1)),
   p: () => (inThread() ? moveFocus(-1) : step(-1)),
   Enter: () => {

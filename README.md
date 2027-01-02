@@ -64,7 +64,8 @@ Builds are unsigned. First run:
 - **Files**: PDF and image viewer inside the app. Open or save to Downloads. A file that can run code (`.exe`, `.js`, `.lnk`, `.docm`…): save only.
 - **Desktop**: tray icon with unread count, new-mail notifications (important / all / off), close hides to tray, one instance only.
 - **Command palette**: every action, searchable by name.
-- **Themes**: carbon or light.
+- **Themes**: carbon or light. Color: blue, mint, lime, peach, rose, or your own.
+- **Key bar**: bottom of every screen. Shows what keys do to what is picked. Click works too.
 
 Search words: `/` opens search. empty box lists your recent searches, then the common words. completions show as you type. `Tab` takes one. `Enter` on a recent one runs it. `from:` `to:` `cc:` `bcc:` `subject:` `domain:` `"phrase"` `-word` `in:` `label:` `is:unread` `is:read` `is:starred` `has:attachment` `filename:` `larger:5M` `smaller:` `before:2025/06/01` `after:` `older_than:3d` `newer_than:`. Search runs on a local index of all your mail. While it fills, the server helps: Gmail gets the query as is. Microsoft 365 without `in:` searches Inbox, Done and Sent.
 
@@ -145,7 +146,7 @@ downgrade to 0.5.19 or older: remove the WebDAV server in Settings first. old du
 | `-` / `+` | previous / next day (`=` works too). Week view and board: previous / next week, week view also `←` `→` |
 | `J` / `K` or `↓` `↑` | week view: next / previous event. `Enter` opens it |
 | `T` | today (week view) |
-| `Y` / `M` / `N` | rsvp an event open in its form. an invite in a mail: its yes / maybe / no |
+| `Y` / `M` / `N` | rsvp yes / maybe / no: an event open in its form, an invite open or picked in the list. No invite: `N` is next |
 | `3` | todo board |
 | `Tab` / `Shift Tab` (board) | next / previous card |
 | `D` | new todo. On a mail: todo with that mail |

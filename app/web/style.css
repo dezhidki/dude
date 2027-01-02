@@ -1,90 +1,97 @@
 /* Theme tokens: light, and carbon (the dark theme). Text colours meet WCAG AA contrast (4.5:1). */
 :root {
-  --sans:
-    -apple-system, BlinkMacSystemFont, "Segoe UI", Inter, Roboto, "Helvetica Neue", sans-serif, "Apple Color Emoji",
-    "Segoe UI Emoji", "Noto Color Emoji";
-  --mono: "JetBrains Mono", "DejaVu Sans Mono", ui-monospace, Menlo, Consolas, monospace;
+  --sans: "Instrument Sans", system-ui, sans-serif, "Apple Color Emoji", "Segoe UI Emoji", "Noto Color Emoji";
+  --mono: "JetBrains Mono", "DejaVu Sans Mono", ui-monospace, Menlo, Consolas, monospace; /* code only */
+  /* surfaces, back to front; --hi is a selected row, the darkest the accent is text on (color.ts ROW) */
+  --rail: #f3f3f2;
   --page: #ffffff;
-  --pane: #fcfaf7;
-  --card: #f7f6f2;
-  --hi: #f2f0eb;
-  --hover: #f7f6f2;
-  --line: #edebe5;
-  --line-2: #dedbd5;
-  --text: #141413;
-  --text-2: #57554f;
-  --text-3: #6b6863;
+  --pane: #fafafa;
+  --card: #f8f8f7;
+  --hi: #eeeeed;
+  --cap: #ffffff;
+  --cap-edge: #c9cac7;
+  /* events and todos: the accent's hue at a set lightness, so any color picked keeps the words on it readable.
+     The mix with nothing turns it into srgb, which the smoke test's contrast check reads */
+  --ev: color-mix(in srgb, oklch(from var(--brand) 0.925 min(c, 0.05) h), transparent 0%);
+  --ev-line: color-mix(in srgb, var(--brand) 55%, var(--page));
+  --todo: color-mix(in srgb, oklch(from var(--brand) 0.97 min(c, 0.02) h), transparent 0%);
+  --line: rgba(25, 26, 24, 0.09);
+  --line-2: rgba(25, 26, 24, 0.18);
+  --text: #191a18;
+  --text-2: #53554f;
+  --text-3: #676964;
   --link: #1a5fa8;
-  --text-m: #57554f;
-  --text-h: #141413;
-  --brand: #4d7c0f;
   --danger: #b3261e;
-  --star: #9a6c00;
-  --pal: #ffffff;
-  --pal-on: #f2f0eb;
-  --key: #f2f0eb;
-  --ev: #dbe8f8;
-  --ev-bar: #3b7ddd;
-  --ev-text: #143a6b;
-  --ev-away: #e2d3f3;
-  --ev-elsewhere: #c9e8e2;
-  --now: #e5534b;
+  --star: #856003;
   /* file types and todo labels: doc, sheet, picture, slides, pdf */
-  --hue-0: #1f5fae;
-  --hue-1: #187a34;
-  --hue-2: #7a3fbf;
-  --hue-3: #a14e00;
-  --hue-4: #b42318;
+  --hue-0: #3f6f99;
+  --hue-1: #2f7550;
+  --hue-2: #7d5aa0;
+  --hue-3: #a3611f;
+  --hue-4: #a8443c;
   /* code in the writing box; AA (4.85:1 or more) on --card */
   --hl-kw: #a626a4;
   --hl-str: #38721c;
   --hl-num: #8a5d00;
-  --hl-com: #6b6863;
+  --hl-com: #676964;
   --hl-fn: #2f5fb3;
   --hl-type: #0f6e78;
   --hl-tag: #b8262d;
-  --r-s: 2px;
-  --r-m: 3px;
+  /* the accent and the text on it: --brand, --on-brand, set by core.ts from the colour picked in settings */
+  --r-s: 5px;
+  --r-m: 8px;
+  --r-l: 12px;
+  --ease: cubic-bezier(0.22, 1, 0.36, 1);
   color-scheme: light;
 }
 :root.carbon {
-  --page: #000;
-  --pane: #070707;
-  --card: #0e0e0e;
-  --hi: #171717;
-  --hover: #0b0b0b;
-  --line: rgba(255, 255, 255, 0.07);
-  --line-2: rgba(255, 255, 255, 0.16);
-  --text: rgba(255, 255, 255, 0.92);
-  --text-2: rgba(255, 255, 255, 0.66);
-  --text-3: rgba(255, 255, 255, 0.52);
-  --link: #7cc0ff;
-  --text-m: rgba(255, 255, 255, 0.7);
-  --text-h: rgba(255, 255, 255, 0.96);
-  --brand: #c8f135;
-  --danger: #ff6b61;
-  --star: #f2b600;
-  --pal: #0c0c0c;
-  --pal-on: #1b1b1b;
-  --key: #1f1f1f;
-  --ev: #1d2a0b;
-  --ev-bar: #c8f135;
-  --ev-text: #e6ffa8;
-  --ev-away: #35254a;
-  --ev-elsewhere: #143a35;
-  --hue-0: #79b8ff;
-  --hue-1: #56d364;
-  --hue-2: #d2a8ff;
-  --hue-3: #ffa657;
-  --hue-4: #ff7b72;
+  --rail: #101011;
+  --page: #161617;
+  --pane: #121213;
+  --card: #1c1c1d;
+  --hi: #252526;
+  --cap: #2f2f31;
+  --cap-edge: #0b0b0c;
+  --ev: color-mix(in srgb, oklch(from var(--brand) 0.34 min(c, 0.075) h), transparent 0%);
+  --ev-line: color-mix(in srgb, var(--brand) 50%, var(--page));
+  --todo: color-mix(in srgb, oklch(from var(--brand) 0.26 min(c, 0.04) h), transparent 0%);
+  --line: rgba(235, 237, 232, 0.08);
+  --line-2: rgba(235, 237, 232, 0.16);
+  --text: #ececea;
+  --text-2: #a9a9a8;
+  --text-3: #8f8f8e;
+  --link: #9cc2f0;
+  --danger: #e8837a;
+  --star: #d9b25f;
+  --hue-0: #8fb2d1;
+  --hue-1: #8fc0a0;
+  --hue-2: #b9a3d6;
+  --hue-3: #d39f6c;
+  --hue-4: #dd938b;
   --hl-kw: #c678dd;
   --hl-str: #98c379;
   --hl-num: #d19a66;
-  --hl-com: #7f848e;
+  --hl-com: #8f8f8e;
   --hl-fn: #61afef;
   --hl-type: #e5c07b;
   --hl-tag: #e06c75;
   color-scheme: dark;
+}
+@font-face {
+  font-family: "Instrument Sans";
+  src: url("assets/fonts/instrument-sans-latin.woff2") format("woff2");
+  font-weight: 400 700;
+  unicode-range:
+    U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC,
+    U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+@font-face {
+  font-family: "Instrument Sans";
+  src: url("assets/fonts/instrument-sans-latin-ext.woff2") format("woff2");
+  font-weight: 400 700;
+  unicode-range:
+    U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F,
+    U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C0, U+2113, U+2C60-2C7F, U+A720-A7FF;
 }
 * {
   box-sizing: border-box;
@@ -96,14 +103,11 @@ body {
   overflow: hidden;
 }
 body {
-  font: 13px / 20px var(--sans);
-  letter-spacing: 0.005em;
+  font: 400 14px / 20px var(--sans);
+  font-variant-numeric: tabular-nums;
   color: var(--text);
   background: var(--page);
   -webkit-font-smoothing: antialiased;
-}
-body.on-signin {
-  font-family: var(--mono);
 }
 button {
   font: inherit;
@@ -123,17 +127,46 @@ textarea {
   display: flex;
   flex-direction: column; /* the sign-in bar, when it shows, under the shell */
 }
+/* one size and one stroke for every icon; a smaller one says so where it is */
+.i {
+  display: block;
+  flex: none;
+  width: 18px;
+  height: 18px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.5;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+::selection {
+  background: color-mix(in srgb, var(--brand) 32%, transparent);
+}
+/* the signature: a keycap. It goes down while its key is down (keybar.tsx) */
 .key {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  min-width: 19px;
-  height: 18px;
+  flex: none;
+  min-width: 20px;
+  height: 20px;
   padding: 0 5px;
-  background: var(--key);
-  border-radius: 2px;
-  font: 700 11px / 16px var(--mono);
+  background: var(--cap);
+  border-radius: var(--r-s);
+  box-shadow:
+    0 0 0 1px var(--line),
+    0 2px 0 var(--cap-edge);
+  font: 500 12px / 1 var(--sans);
   color: var(--text);
+  transition:
+    transform 0.12s var(--ease),
+    box-shadow 0.12s var(--ease);
+}
+.key.down {
+  transform: translateY(2px);
+  box-shadow:
+    0 0 0 1px var(--line-2),
+    0 0 0 var(--cap-edge);
 }
 
 /* ---------- Sign-in ---------- */
@@ -141,9 +174,10 @@ textarea {
   position: relative;
   height: 100%;
   display: flex;
-  align-items: center;
+  align-items: flex-start; /* the caps stay put as the ways in open under them */
   justify-content: center;
-  overflow: hidden;
+  padding-top: max(24px, 30vh);
+  overflow-y: auto;
 }
 .signin-inner {
   position: relative;
@@ -156,54 +190,53 @@ textarea {
 }
 .logo {
   display: flex;
-  align-items: center;
-  gap: 12px;
-  height: 40px;
-  color: var(--text-h);
-  font: 600 22px / 1 var(--sans);
+  gap: 8px;
 }
-.logo-mark {
-  width: 34px;
-  height: 34px;
-  border-radius: 4px;
+.logo .key {
+  min-width: 64px;
+  height: 64px;
+  border-radius: 14px;
+  font-size: 30px;
+  box-shadow:
+    0 0 0 1px var(--line),
+    0 5px 0 var(--cap-edge);
+}
+.logo .key:first-child {
   background: var(--brand);
-  display: block;
-  color: var(--page);
-  font: 800 24px / 34px var(--mono);
-  text-align: center;
-}
-.logo-word {
-  letter-spacing: -0.02em;
-  font: 800 30px / 1 var(--mono);
+  color: var(--on-brand);
+  box-shadow: 0 5px 0 color-mix(in srgb, var(--brand) 55%, #000);
 }
 .signin .prompt {
-  font: 400 18px / 26px var(--mono);
+  margin: 36px 0 0;
+  font: 400 18px / 28px var(--sans);
   color: var(--text-2);
   text-align: center;
-  margin: 18px 0 0;
 }
 .btn-main {
-  margin-top: 28px;
-  padding: 8px 24px;
-  width: 360px;
-  max-width: 100%;
-  height: 42px;
-  border-radius: 2px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  margin-top: 24px;
+  height: 44px;
+  padding: 0 20px;
+  border-radius: var(--r-m);
   background: var(--brand);
-  color: var(--page);
-  font: 700 15px / 1 var(--mono);
-  text-transform: lowercase;
+  color: var(--on-brand);
+  font: 500 16px / 1 var(--sans);
 }
 .btn-main:hover {
   background: color-mix(in srgb, var(--brand) 88%, var(--text));
 }
-/* --text is white in carbon: towards it the lime would not change */
-:root.carbon .btn-main:hover {
-  background: color-mix(in srgb, var(--brand) 85%, var(--page));
+/* a keycap on the accent takes its text's colour */
+.btn-main .key,
+.save .key {
+  background: color-mix(in srgb, var(--on-brand) 7%, transparent);
+  color: inherit;
+  box-shadow: none;
 }
 .signin-more {
-  font-family: var(--sans);
-  margin-top: 10px;
+  margin-top: 24px;
   display: flex;
   flex-direction: column;
   gap: 8px;
@@ -211,26 +244,25 @@ textarea {
   width: 100%;
 }
 .signin-more input {
-  height: 42px;
+  height: 40px;
   border: 1px solid var(--line-2);
   padding: 0 10px;
   background: var(--card);
   color: var(--text);
   font-size: 15px;
   outline: none;
-  border-radius: 2px;
-  font-family: var(--mono);
+  border-radius: var(--r-m);
 }
 .signin-more input:focus {
   border-color: var(--brand);
 }
 .signin-more button {
-  height: 42px;
+  height: 40px;
   background: transparent;
   color: var(--text);
-  font: 600 14px / 1 var(--mono);
+  font: 500 14px / 1 var(--sans);
   border: 1px solid var(--line-2);
-  border-radius: 2px;
+  border-radius: var(--r-m);
 }
 .signin-more button:hover {
   background: var(--hi);
@@ -239,8 +271,7 @@ textarea {
   margin: 2px 0 0;
   color: var(--text-3);
   text-align: center;
-  font-family: var(--mono);
-  font-size: 12px;
+  font-size: 13px;
 }
 
 /* ---------- Shell ---------- */
@@ -250,27 +281,101 @@ textarea {
   min-height: 0;
   background: var(--page);
 }
+/* beside the rail: the screen and its pane, and the key bar under both */
+.work {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+}
+.cols {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+}
+/* what the keys do to what is selected: E, H and C never move; what depends on the mail comes after the line */
+.keybar {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  height: 44px;
+  padding: 0 12px;
+  border-top: 1px solid var(--line);
+  background: var(--pane);
+  color: var(--text-3);
+  font-size: 13px;
+  overflow: hidden;
+}
+/* one line: an act with no room left goes to the next, out of sight, whole */
+.keybar .here {
+  flex: 1;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 4px;
+  height: 32px;
+  overflow: hidden;
+}
+.keybar button {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  height: 32px;
+  padding: 0 8px;
+  border-radius: var(--r-m);
+  color: var(--text-2);
+  white-space: nowrap;
+}
+.keybar button:focus-visible {
+  outline-offset: -2px;
+}
+.keybar .ks {
+  display: inline-flex;
+  gap: 4px;
+}
+/* a line before what depends on the mail; its button's own, so it wraps out of sight with it */
+.keybar .cut {
+  position: relative;
+  margin-left: 17px;
+}
+.keybar .cut::before {
+  content: "";
+  position: absolute;
+  left: -9px;
+  width: 1px;
+  height: 20px;
+  background: var(--line-2);
+}
+.keybar .me,
+.keybar .n {
+  padding: 0 8px;
+}
+.keybar .n {
+  line-height: 32px;
+  color: var(--text);
+}
 .rail {
-  width: 40px;
+  width: 56px;
   flex-shrink: 0;
-  background: var(--page);
+  background: var(--rail);
   border-right: 1px solid var(--line);
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 8px;
-  padding-top: 22px;
+  gap: 4px;
+  padding-top: 14px;
 }
 .rail button {
-  width: 28px;
-  height: 28px;
-  border-radius: 4px;
+  width: 36px;
+  height: 36px;
+  border-radius: var(--r-m);
   display: grid;
   place-items: center;
   color: var(--text-2);
 }
 .rail button.on {
-  color: var(--brand);
+  color: var(--text);
   background: var(--hi);
 }
 .rail button:hover {
@@ -286,25 +391,29 @@ textarea {
   position: relative;
   display: flex;
   align-items: center;
-  height: 76px;
+  height: 64px;
   flex-shrink: 0;
-  padding: 0 30px 0 63px;
-  gap: 16px;
+  padding: 0 20px 0 12px;
+  gap: 12px;
 }
 .menu-btn {
-  position: absolute;
-  left: 18px;
-  top: 26px;
-  width: 24px;
-  height: 24px;
+  flex: none;
+  width: 32px;
+  height: 32px;
   display: grid;
   place-items: center;
+  border-radius: var(--r-m);
   color: var(--text-2);
+}
+.menu-btn:hover {
+  color: var(--text);
+  background: var(--hi);
 }
 .splits {
   display: flex;
   align-items: center;
-  font: 400 17px / 24px var(--sans);
+  gap: 20px;
+  font: 400 16px / 24px var(--sans);
   overflow-x: auto;
   scrollbar-width: none;
   flex: 1;
@@ -315,113 +424,110 @@ textarea {
   display: none;
 }
 .split {
-  color: var(--text-2);
+  color: var(--text-3);
 }
 .split.on {
   color: var(--text);
+  font-weight: 500;
 }
 .split .n {
   color: var(--text-3);
-  font-family: var(--mono);
   font-size: 13px;
+  font-weight: 400;
   margin-left: 6px;
-}
-.split + .split::before {
-  content: "•";
-  color: var(--text-3);
-  margin: 0 8px;
-  font-size: 13px;
 }
 .head-icons {
   display: flex;
-  gap: 6px;
-  color: var(--text-2);
+  gap: 4px;
 }
 .ibtn {
-  width: 26px;
-  height: 26px;
+  width: 32px;
+  height: 32px;
+  flex: none;
   border-radius: var(--r-m);
   display: grid;
   place-items: center;
   color: var(--text-2);
+  transition:
+    background-color 0.12s,
+    color 0.12s;
 }
 .ibtn:hover {
   color: var(--text);
-  background: var(--hover);
+  background: var(--hi);
 }
 .head-icons .ibtn.on {
-  color: var(--brand);
+  color: var(--text);
+  background: var(--hi);
 }
 
 .list {
   flex: 1;
   overflow-y: auto;
-  padding-bottom: 80px;
+  padding: 0 8px 80px;
 }
 .sep {
-  height: 48px;
-  display: flex;
-  align-items: center;
-  padding-left: 63px;
-  font-weight: 700;
+  padding: 20px 12px 8px 52px;
+  font-size: 13px;
   color: var(--text-3);
 }
+.list > .sep:first-child {
+  display: none; /* today needs no name */
+}
+/* every row one line, its parts in the same columns: dot, star, who, what, the end */
 .row {
-  position: relative;
-  display: flex;
+  display: grid;
+  /* who takes a wide window's room before what the mail says does */
+  grid-template-columns: 16px 24px clamp(196px, 20%, 440px) minmax(0, 1fr) auto;
   align-items: center;
   height: 36px;
-  padding: 0 30px 0 63px;
+  padding: 0 12px;
   cursor: pointer;
-  border-radius: 2px;
+  border-radius: var(--r-m);
+  color: var(--text-2);
 }
 .row:hover {
-  background: var(--hover);
+  background: var(--card);
 }
 .row.sel {
   background: var(--hi);
-}
-.row.sel::before {
-  content: "";
-  position: absolute;
-  left: 0;
-  top: 0;
-  bottom: 0;
-  width: 3px;
-  background: var(--brand);
-  border-radius: 2px 0 0 2px;
+  box-shadow: inset 0 0 0 1px var(--line);
 }
 .row .st {
-  position: absolute;
-  left: 43px;
-  width: 15px;
-  height: 15px;
   display: grid;
-  place-items: center;
+  place-items: center start;
+  padding-left: 2px;
 }
 .row.unread .st::after {
   content: "";
-  width: 5px;
-  height: 5px;
+  width: 6px;
+  height: 6px;
   border-radius: 50%;
   background: var(--brand);
 }
 .row.picked .st::after {
-  content: "✓";
-  width: auto;
-  height: auto;
+  width: 5px;
+  height: 9px;
+  margin: -2px 0 0 1px;
+  border: solid var(--brand);
+  border-width: 0 1.5px 1.5px 0; /* a tick, drawn as the icons are */
+  border-radius: 0;
   background: none;
-  color: var(--brand);
-  font-weight: 700;
+  transform: rotate(45deg);
+}
+.row.picked {
+  background: var(--card);
 }
 .row .from {
-  width: 260px;
-  flex-shrink: 0;
-  padding-right: 16px;
+  display: flex;
+  min-width: 0;
+  padding-right: 20px;
+  white-space: nowrap;
+}
+.row .who {
+  min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
-  white-space: nowrap;
-  color: var(--text-2);
 }
 .row .ss,
 .tb-mail span {
@@ -434,30 +540,29 @@ textarea {
 }
 .row .subj {
   color: var(--text);
-  margin-right: 18px;
+  margin-right: 12px;
 }
-.row.unread .from {
+.row.unread .from,
+.row.unread .subj {
   color: var(--text);
   font-weight: 500;
 }
 .row .meta {
-  flex-shrink: 0;
-  margin-left: 12px;
-  color: var(--text-2);
-  font-family: var(--mono);
-  font-size: 12px;
-  text-transform: lowercase;
-  letter-spacing: 0.017em;
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: 12px;
+  padding-left: 16px;
+  color: var(--text-3);
+  font-size: 13px;
 }
 .row .date {
-  text-transform: lowercase;
+  min-width: 44px;
+  text-align: end;
 }
 .row .acts {
   display: none;
   gap: 4px;
+  margin-right: -6px;
 }
 .row.sel .acts {
   display: flex;
@@ -466,26 +571,48 @@ textarea {
   display: none;
 }
 .row .acts button {
-  width: 24px;
-  height: 24px;
+  width: 28px;
+  height: 28px;
   display: grid;
   place-items: center;
   color: var(--text-2);
-  border-radius: 4px;
+  border-radius: var(--r-m);
 }
 .row .acts button:hover {
   color: var(--text);
+  background: var(--cap);
 }
 .row .star {
+  display: grid;
+  place-items: center;
+  width: 20px;
+  height: 28px;
+  color: var(--text-3);
+  opacity: 0;
+}
+.row .star .i {
+  width: 14px;
+  height: 14px;
+}
+.row:hover .star,
+.row .star:focus-visible,
+.row .star.on {
+  opacity: 1;
+}
+.row .star.on {
   color: var(--star);
-  margin-right: 6px;
+}
+.row .star.on .i {
+  fill: currentColor;
 }
 .row .cnt {
   color: var(--text-3);
-  margin-left: 4px;
+  font-size: 13px;
+  font-weight: 400;
+  margin-left: 6px;
 }
 .note {
-  padding: 24px 63px;
+  padding: 24px 12px 24px 52px;
   color: var(--text-2);
 }
 
@@ -501,14 +628,52 @@ textarea {
   text-align: center;
 }
 .zero h2 {
-  font: 800 28px / 36px var(--mono);
   margin: 0;
-  color: var(--text-h);
+  font: 500 20px / 28px var(--sans);
+}
+.zero button {
+  margin-top: 16px;
 }
 .zero p {
-  margin: 8px 0 0;
-  font: 14px / 20px var(--mono);
+  margin: 4px 0 0;
   color: var(--text-3);
+}
+/* the inbox's: a lake under the sky of this hour, the one picture in the app (lake.tsx). Its words take the ink that
+   reads on that sky */
+.lake {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  overflow: hidden;
+  color: var(--sky-ink);
+}
+.lake > svg {
+  position: absolute;
+  width: 100%;
+  height: 100%;
+}
+.lake .head,
+.lake .say {
+  position: relative;
+}
+.lake :is(.split, .split .n, .ibtn, .menu-btn, .ibtn:hover, .menu-btn:hover) {
+  color: inherit;
+}
+.lake :is(.ibtn:hover, .menu-btn:hover, .ibtn.on) {
+  background: color-mix(in srgb, var(--sky-ink) 12%, transparent);
+}
+.lake .say {
+  padding: clamp(24px, 7vh, 72px) 20px 0 56px;
+}
+.lake h2 {
+  margin: 0;
+  font: 500 clamp(36px, 4.4vw, 56px) / 1.05 var(--sans);
+  letter-spacing: -0.02em;
+}
+.lake p {
+  margin: 12px 0 0;
+  font-size: 18px;
+  line-height: 28px;
 }
 
 /* ---------- Thread ---------- */
@@ -526,79 +691,103 @@ textarea {
 }
 .back {
   position: absolute;
-  left: 39px;
-  top: 28px;
-  width: 24px;
-  height: 24px;
+  left: 0;
+  top: 16px;
+  width: 32px;
+  height: 32px;
   display: grid;
   place-items: center;
+  border-radius: var(--r-m);
   color: var(--text-2);
 }
+.back:hover {
+  color: var(--text);
+  background: var(--hi);
+}
 .tcol {
-  max-width: 712px;
+  max-width: 704px;
   margin: 0 auto;
 }
-/* a column too narrow to centre the 712px beside the arrow (the day pane open, a small window): the arrow keeps a
+/* a column too narrow to centre the 704px beside the arrow (the day pane open, a small window): the arrow keeps a
    column of its own at the left, so neither the title nor a message card runs under it. Phones keep theirs (768px) */
 @media (min-width: 769px) {
-  @container (max-width: 853px) {
-    .back {
-      left: 0;
-    }
+  @container (max-width: 784px) {
     .tcol {
-      margin-left: 32px;
+      margin-left: 40px;
     }
   }
 }
 .thead {
   display: flex;
   gap: 16px;
-  padding: 24px 36px 8px;
+  padding: 16px 0 12px 24px;
 }
 .thead h1 {
   flex: 1;
   min-width: 0;
   margin: 0;
-  font: 400 22px / 32px var(--sans);
-  color: var(--text);
+  padding: 2px 0;
+  font: 500 20px / 28px var(--sans);
   overflow-wrap: anywhere;
 }
 .thead .tacts {
   display: flex;
-  gap: 2px;
-  padding-top: 4px;
+  gap: 4px;
+}
+/* too narrow for both on a line: the title gets one of its own, under its buttons */
+@container (max-width: 520px) {
+  .thead {
+    flex-wrap: wrap;
+    row-gap: 4px;
+  }
+  .thead .tacts {
+    order: -1;
+    margin-left: auto;
+  }
+  .thead h1 {
+    flex-basis: 100%;
+  }
 }
 .msg {
-  border-radius: 4px;
-  margin-bottom: 4px;
-  padding: 12px 36px 16px;
+  border-radius: var(--r-l);
+  margin-bottom: 8px;
+  padding: 16px 24px 24px;
   cursor: pointer;
 }
 .msg.open {
   background: var(--card);
+  box-shadow: inset 0 0 0 1px var(--line);
   cursor: default;
 }
 .msg.focus {
   background: var(--card);
-  box-shadow: inset 3px 0 0 var(--brand);
+  box-shadow: inset 0 0 0 1px var(--line-2);
+}
+/* the one the keys act on, told from its neighbours; alone it needs no telling */
+.msg.focus:not(:only-of-type) {
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--text-3) 60%, transparent);
 }
 .mrow {
   display: flex;
   align-items: center;
   gap: 16px;
   height: 40px;
-  padding: 0 36px;
-  font-size: 15px;
-  line-height: 16px;
-  color: var(--text-m);
+  margin-bottom: 4px;
+  padding: 0 24px;
+  border-radius: var(--r-m);
+  color: var(--text-2);
+}
+.mrow:hover {
+  background: var(--card);
 }
 .mrow .nm {
-  font-weight: 700;
+  font-weight: 500;
   flex-shrink: 0;
   max-width: 40%;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+  color: var(--text);
 }
 .mrow .snip,
 .msg-h .nm {
@@ -610,25 +799,23 @@ textarea {
 }
 .mrow .dt,
 .msg-h .dt {
-  color: var(--text-2);
-  font-family: var(--mono);
-  font-size: 12px;
-  text-transform: lowercase;
+  color: var(--text-3);
+  font-size: 13px;
+  font-weight: 400;
   white-space: nowrap;
 }
 .msg-h {
   display: flex;
   align-items: center;
-  gap: 8px;
-  font: 700 15px / 20px var(--sans);
-  color: var(--text-h);
+  gap: 12px;
+  font: 500 15px / 20px var(--sans);
+  color: var(--text);
 }
 /* under the header: from, to, cc and bcc, as an invitation's rows. A list past 2 lines ends in `+N more.` */
 .people {
   display: grid;
-  gap: 2px;
+  gap: 4px;
   margin-top: 6px;
-  font: 13px / 20px var(--sans);
 }
 /* no name can reorder another, nor the address beside it, which shows whole */
 .people .who,
@@ -678,7 +865,7 @@ textarea {
   background: none;
   color: var(--text-3);
   font: inherit;
-  font-weight: 700;
+  font-weight: 500;
   cursor: pointer;
 }
 .ppl .more:hover {
@@ -691,23 +878,15 @@ textarea {
   display: flex;
   gap: 2px;
 }
-.msg-h .macts .ibtn:not(:hover) {
-  color: var(--text-3);
-}
-.msg-h .macts .ibtn {
-  width: 24px;
-  height: 24px;
-  margin: -1px;
-  font-size: 14px;
-}
 .dots {
   display: block;
+  min-width: 24px;
   margin: 2px 0 -4px; /* a 24px target, its dots where they were */
   color: var(--text-2);
   font-size: 16px;
   line-height: 12px;
   padding: 6px;
-  border-radius: 4px;
+  border-radius: var(--r-m);
   letter-spacing: 1px;
 }
 .dots:hover {
@@ -721,14 +900,14 @@ textarea {
   align-items: center;
   gap: 4px 6px;
   margin-top: 8px;
-  font: 700 13px / 16px var(--sans);
+  font: 400 14px / 20px var(--sans);
   color: var(--text-2);
 }
 .froms .pill {
   padding: 2px 8px;
   border: 1px solid var(--line-2);
   border-radius: var(--r-s);
-  font: 400 12px / 16px var(--mono);
+  font: 400 13px / 18px var(--sans);
   color: var(--text);
   overflow-wrap: anywhere;
 }
@@ -738,7 +917,7 @@ textarea {
   flex-wrap: wrap;
   gap: 4px 12px;
   margin-top: 14px;
-  font: 700 13px / 16px var(--sans);
+  font: 400 14px / 20px var(--sans);
   color: var(--text-2);
 }
 .imgbar button {
@@ -748,16 +927,16 @@ textarea {
   text-decoration: underline;
 }
 .body {
-  margin-top: 18px;
+  margin-top: 20px;
   font-size: 16px;
-  line-height: 24px;
+  line-height: 25px;
 }
 .body iframe {
   width: 100%;
   border: 0;
   display: block;
   min-height: 40px;
-  border-radius: 4px;
+  border-radius: var(--r-m);
   background: transparent;
 }
 .body iframe.paper {
@@ -771,29 +950,10 @@ textarea {
   white-space: pre-wrap;
   font: inherit;
   overflow-wrap: anywhere;
+  max-width: 66ch;
 }
 .body a {
   color: var(--link);
-}
-.replybar {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-  padding: 14px 36px;
-}
-.replybar button {
-  height: 32px;
-  padding: 0 12px;
-  border-radius: 4px;
-  background: var(--hover);
-  color: var(--text-2);
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-}
-.replybar button:hover {
-  color: var(--text);
-  background: var(--hi);
 }
 
 /* ---------- "Show new messages" under a conversation ---------- */
@@ -804,7 +964,7 @@ textarea {
 }
 .newmsgs button {
   padding: 8px 12px 4px;
-  font: 700 15px / 20px var(--sans);
+  font: 500 15px / 20px var(--sans);
   color: var(--brand);
 }
 .newmsgs button:hover {
@@ -814,12 +974,10 @@ textarea {
 /* ---------- Composer (new message page and inline replies) ---------- */
 .composer {
   background: var(--card);
-  border-radius: 4px;
-  padding: 6px 36px 14px;
+  border-radius: var(--r-l);
+  box-shadow: inset 0 0 0 1px var(--line-2);
+  padding: 8px 24px 12px;
   margin-top: 8px;
-}
-.thread .msg + .composer {
-  box-shadow: inset 3px 0 0 var(--brand);
 }
 .crow {
   display: flex;
@@ -827,10 +985,20 @@ textarea {
   gap: 10px;
   min-height: 38px;
 }
+/* as many as there are, the label and the buttons stay by the first line */
+.crow:has(> .cin) {
+  align-items: flex-start;
+}
+.crow > .cin {
+  margin: 4px 0;
+}
+.crow:has(> .cin) > :is(b, .ccbtn) {
+  margin-block: 7px;
+}
 .crow b {
-  font: 700 15px / 20px var(--sans);
-  color: var(--text-h);
-  min-width: 24px;
+  font: 400 14px / 24px var(--sans);
+  color: var(--text-3);
+  min-width: 32px;
 }
 /* a To, Cc or Bcc row's box (pills.ts): each address a pill, the one with the caret its text */
 .cin {
@@ -842,12 +1010,12 @@ textarea {
 }
 /* five lines at most: a long list scrolls in its row, the message stays in view */
 .cin .cm-scroller {
-  max-height: 126px;
+  max-height: 121px; /* five rows of names, and no edge of a sixth */
   overflow-y: auto;
 }
 .cin .cm-content {
   padding: 3px 0;
-  font: 15px / 24px var(--sans);
+  font: 400 15px / 24px var(--sans);
   color: var(--text);
   caret-color: var(--text);
 }
@@ -865,7 +1033,7 @@ textarea {
   border: 1px solid color-mix(in srgb, var(--text-3) 80%, var(--card)); /* 3:1 or more on the box, light and dark */
   border-radius: var(--r-m);
   background: var(--card);
-  font: 14px / 20px var(--sans);
+  font: 400 14px / 20px var(--sans);
   color: var(--text);
   cursor: text;
   overflow-wrap: anywhere;
@@ -877,7 +1045,7 @@ textarea {
 /* a bad pill's !: not told by its colour alone */
 .cm-pill .mark {
   margin-right: 4px;
-  font-weight: 700;
+  font-weight: 500;
 }
 /* the real address beside a name that looks like one, muted, as the read view's from row shows it (.people .addr) */
 .cm-pill .addr {
@@ -896,12 +1064,10 @@ textarea {
   white-space: nowrap;
 }
 .ccbtn {
-  font: 700 13px / 16px var(--sans);
   color: var(--text-3);
 }
 /* a text button's line is 16px: a 24px target, its word where it was */
 .ccbtn,
-.cfoot > button:not(.ibtn),
 .evbtns button:not(.save),
 .tb-link {
   min-height: 24px;
@@ -924,25 +1090,29 @@ textarea {
   border: 0;
   outline: none;
   background: none;
-  font: 700 15px / 24px var(--sans);
-  color: var(--text-h);
+  font: 500 15px / 24px var(--sans);
+  color: var(--text);
   padding: 0;
 }
 .cfoot {
   display: flex;
   align-items: center;
-  gap: 16px;
-  border-top: 1px solid var(--line-2);
-  padding-top: 12px;
+  gap: 4px;
+  padding-top: 8px;
 }
 .cfoot > button:not(.ibtn) {
-  font: 700 13px / 16px var(--sans);
-  color: var(--text-3);
+  height: 32px;
+  padding: 0 12px;
+  border-radius: var(--r-m);
+  color: var(--text-2);
 }
 .cfoot > button.primary {
-  color: var(--text-h);
+  background: var(--brand);
+  color: var(--on-brand);
+  font-weight: 500;
 }
-.cfoot > button:not(.ibtn):hover {
+.cfoot > button:not(.ibtn, .primary):hover {
+  background: var(--hi);
   color: var(--text);
 }
 .cfoot .grow {
@@ -951,7 +1121,8 @@ textarea {
 /* with no field focused (Esc left it, or a click), Enter and Esc are the composer's (events.ts composerKey) */
 .chint {
   display: none;
-  font: 11px var(--mono);
+  margin-left: 8px;
+  font: 400 12px var(--sans);
   color: var(--text-3);
 }
 :root:not(:focus-within) .chint {
@@ -960,41 +1131,42 @@ textarea {
 
 /* ---------- Search page ---------- */
 .search-head {
-  padding-right: 30px;
+  padding-left: 20px;
 }
 .search-head .sugg {
-  left: 47px; /* under the search box: the head's 63px, less the box's own 16px */
+  left: 20px;
 }
 .sq {
   flex: 1;
   min-width: 0;
+  height: 40px;
+  padding: 0 12px;
   border: 0;
   outline: none;
-  background: none;
-  font: 400 17px / 24px var(--sans);
+  border-radius: var(--r-m);
+  background: var(--card);
+  box-shadow: inset 0 0 0 1px var(--line-2);
+  font: 400 16px / 24px var(--sans);
   color: var(--text);
-  box-shadow: inset 3px 0 0 var(--brand);
-  margin-left: -16px;
-  padding-left: 16px;
-  height: 32px;
 }
 .recent {
-  padding: 6px 63px;
-  font-weight: 700;
+  padding: 8px 24px;
+  border-radius: var(--r-m);
   color: var(--text);
   cursor: pointer;
 }
 .recent:hover {
-  background: var(--hover);
+  background: var(--card);
 }
 .tips {
   display: grid;
   grid-template-columns: auto 1fr;
-  gap: 0 24px;
-  line-height: 32px;
+  gap: 10px 16px;
+  line-height: 20px;
 }
 .tips b {
-  color: var(--text-h);
+  color: var(--text);
+  font-weight: 500;
   cursor: pointer;
   white-space: nowrap;
 }
@@ -1004,27 +1176,30 @@ textarea {
 
 /* ---------- Command palette: typed-time rows ---------- */
 .cmd li .when {
-  font: 13px / 16px var(--mono);
-  color: var(--text);
+  color: var(--text-3);
+  font-size: 14px;
   white-space: nowrap;
 }
 
 /* ---------- Event form above the day calendar ---------- */
 .evform {
-  padding: 24px 24px 8px 36px;
+  padding: 20px 20px 8px 24px;
   flex-shrink: 0;
 }
 .etitle {
   display: block;
   width: 100%;
   border: 0;
-  border-bottom: 2px solid var(--brand);
+  border-bottom: 1px solid var(--line-2);
   outline: none;
   background: none;
-  font: 400 17px / 24px var(--sans);
+  font: 500 16px / 24px var(--sans);
   color: var(--text);
   padding: 6px 0;
-  margin-bottom: 10px;
+  margin-bottom: 8px;
+}
+.etitle:focus {
+  border-bottom-color: var(--brand);
 }
 .evrow {
   display: flex;
@@ -1034,7 +1209,7 @@ textarea {
   color: var(--text-3);
 }
 .evrow > span {
-  width: 16px;
+  width: 18px;
   display: grid;
   place-items: center;
   flex-shrink: 0;
@@ -1046,7 +1221,7 @@ textarea {
   border: 0;
   outline: none;
   background: none;
-  font: 13px / 20px var(--sans);
+  font: 400 14px / 20px var(--sans);
   color: var(--text);
 }
 /* the event's notes: grow with the lines, then scroll */
@@ -1059,9 +1234,8 @@ textarea {
   scrollbar-color: rgba(127, 127, 127, 0.35) transparent; /* its bar always shows: more lies above or below */
 }
 .evparsed {
-  margin: -4px 0 4px 28px;
-  font-family: var(--mono);
-  font-size: 12px;
+  margin: -4px 0 4px 30px;
+  font-size: 13px;
   color: var(--text-2);
 }
 .cal-pane.with-form .cal-h {
@@ -1071,29 +1245,27 @@ textarea {
   display: flex;
   flex-wrap: wrap; /* the key hint to a line of its own when the pane is narrow, not cut */
   align-items: center;
-  gap: 12px 24px; /* an event's delete has no undo: the buttons stay where they were, and the hint wraps instead */
-  padding: 14px 36px 18px;
+  gap: 8px 16px; /* an event's delete has no undo: the buttons stay where they were, and the hint wraps instead */
+  padding: 12px 24px;
 }
 .evbtns button {
-  font: 700 13px / 16px var(--sans);
   color: var(--text-2);
 }
-.evbtns button.save {
-  background: var(--brand);
-  color: var(--page);
-  padding: 8px 12px;
-  border-radius: 2px;
+.evbtns button:hover {
+  color: var(--text);
 }
-.evbtns span {
-  margin-left: auto;
-  color: var(--text-3);
-  font-size: 12px;
-  white-space: nowrap;
+.evbtns button.save {
+  height: 32px;
+  padding: 0 12px;
+  border-radius: var(--r-m);
+  background: var(--brand);
+  color: var(--on-brand);
+  font-weight: 500;
 }
 
 /* ---------- Right pane ---------- */
 .pane {
-  width: 398px;
+  width: 320px;
   flex-shrink: 0;
   background: var(--pane);
   border-left: 1px solid var(--line);
@@ -1104,33 +1276,28 @@ textarea {
 .contact {
   flex: 1;
   overflow-y: auto;
-  padding: 0 36px;
+  padding: 0 24px;
 }
 .contact .nm {
-  height: 80px;
+  height: 64px;
   display: flex;
   align-items: center;
-  font: 400 17px / 24px var(--sans);
-  color: var(--text);
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  font: 500 16px / 24px var(--sans);
 }
 .contact .em {
-  font-weight: 700;
   color: var(--text-2);
   overflow-wrap: anywhere;
 }
 .contact .sec {
-  margin-top: 20px;
+  margin-top: 24px;
 }
 .contact .sec-h {
   display: flex;
   align-items: center;
   gap: 8px;
-  font-weight: 700;
-  color: var(--text);
   margin-bottom: 8px;
+  font-size: 13px;
+  color: var(--text-3);
 }
 .contact .it {
   display: flex;
@@ -1142,7 +1309,7 @@ textarea {
   font: inherit;
   text-align: left;
   color: var(--text-2);
-  line-height: 24px;
+  line-height: 28px;
   white-space: nowrap;
   cursor: pointer;
 }
@@ -1152,8 +1319,8 @@ textarea {
   text-overflow: ellipsis;
 }
 .contact .it .date {
-  font: 12px / 24px var(--mono);
-  text-transform: lowercase;
+  font-size: 13px;
+  color: var(--text-3);
 }
 .contact .none {
   color: var(--text-3);
@@ -1168,71 +1335,53 @@ textarea {
   display: flex;
   align-items: center;
   gap: 8px;
-  min-height: 24px;
-  margin: 4px 0 0;
+  min-height: 28px;
   padding: 0;
-  border: 0;
-  background: none;
-  font: 700 13px / 16px var(--sans);
   color: var(--text-3);
   cursor: pointer;
 }
 .contact .find.sec-h {
   margin: 0;
+  font-size: 14px;
   color: var(--text-2);
 }
-.pane-foot {
-  height: 62px;
-  display: flex;
-  align-items: center;
-  padding: 0 36px;
-  gap: 10px;
-  color: var(--text-2);
-}
-.pane-foot b {
-  color: var(--text);
-  flex: 1;
+.contact .find .i {
+  width: 16px;
+  height: 16px;
 }
 .cal-h {
-  height: 80px;
+  height: 64px;
   display: flex;
   align-items: center;
-  gap: 8px;
-  padding: 0 36px;
+  gap: 4px;
+  padding: 0 16px;
   flex-shrink: 0;
 }
 .cal-h .d {
-  font: 400 17px / 24px var(--sans);
-  color: var(--text);
+  margin-left: 4px;
+  font: 500 16px / 24px var(--sans);
   white-space: nowrap;
-}
-.cal-h .ibtn {
-  width: 24px;
-  height: 24px;
-  margin: -2px;
 }
 .cal-b {
   flex: 1;
   overflow-y: auto;
   border-top: 1px solid var(--line);
-  margin: 0 36px 0 30px;
+  margin: 0 20px 0 8px;
   position: relative;
 }
 .cal-g {
   position: relative;
-  margin: 10px 0 10px 46px;
-  border-left: 1px solid var(--line);
-  border-right: 1px solid var(--line);
+  margin: 10px 0 10px 48px;
 }
 .cal-tz {
   position: absolute;
-  left: -46px;
+  left: -48px;
   top: -6px;
-  white-space: nowrap;
-  width: 36px;
+  width: 40px;
   text-align: right;
-  color: var(--text-2);
-  font-family: var(--mono);
+  white-space: nowrap;
+  color: var(--text-3);
+  font-size: 13px;
 }
 .cal-hr {
   height: 44px;
@@ -1241,33 +1390,45 @@ textarea {
 }
 .cal-hr span {
   position: absolute;
-  left: -46px;
+  left: -48px;
   top: -10px;
-  font-family: var(--mono);
   width: 40px;
   text-align: right;
-  color: var(--text-2);
   white-space: nowrap;
+  color: var(--text-3);
+  font-size: 13px;
 }
 .cal-ev {
   position: absolute;
-  left: 3px;
-  right: 6px;
-  border-radius: 2px;
+  left: 4px;
+  right: 4px;
+  border-radius: 6px;
   background: var(--ev);
-  padding: 0 5px;
-  font-size: 11px;
-  line-height: 14px;
-  overflow: hidden;
+  box-shadow: 0 0 0 1px var(--line);
+  box-sizing: border-box;
+  padding: 2px 8px;
+  font-size: 13px;
+  line-height: 17px;
+  overflow: clip;
+  overflow-clip-margin: content-box; /* no half line of text */
   cursor: pointer;
-  color: var(--ev-text);
+  color: var(--text);
 }
-/* the bar marks an event on your calendar; local, pending, invitation and draft blocks have none */
-:root:not(.carbon) .cal-ev:not(.local, .pending, .inv, .draft) {
-  box-shadow: inset 3px 0 0 var(--ev-bar);
+/* three or more side by side: the name only, on one line */
+.cal-ev.slim {
+  padding: 2px 4px;
+  font-size: 0;
+  white-space: nowrap;
+}
+.cal-ev.slim b {
+  display: block;
+  font-size: 13px;
+  margin: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 .cal-ev b {
-  font-weight: 600;
+  font-weight: 500;
   margin-right: 6px;
 }
 .cal-now {
@@ -1275,7 +1436,7 @@ textarea {
   left: 0;
   right: 0;
   height: 2px;
-  background: var(--now);
+  background: var(--brand);
   z-index: 1;
 }
 
@@ -1287,69 +1448,81 @@ textarea {
   display: flex;
   justify-content: center;
   align-items: flex-start;
-  padding-top: 34vh;
+  padding-top: 16vh;
+  background: rgba(0, 0, 0, 0.36);
 }
 .scrim.dim {
-  background: rgba(0, 0, 0, 0.25);
-  padding-top: 20vh;
+  padding-top: 12vh;
 }
 .cmd,
 .ai {
-  width: 680px;
+  width: 600px;
   max-width: calc(100vw - 24px);
-  background: var(--pal);
+  background: var(--card);
   color: var(--text);
   overflow: hidden;
-  border: 1px solid var(--line-2);
-  border-radius: 3px;
+  border-radius: 14px;
+  box-shadow:
+    0 0 0 1px var(--line-2),
+    0 16px 48px rgba(0, 0, 0, 0.28);
+}
+.ai {
+  width: 680px;
 }
 .cmd-h {
   display: flex;
   align-items: center;
-  gap: 12px;
-  height: 36px;
-  margin: 16px 36px 0;
-  box-shadow: inset 0 -1px 0 var(--line-2);
-  font-family: var(--mono);
-  font-size: 15px;
+  gap: 10px;
+  height: 24px;
+  margin: 16px 20px 0;
+  color: var(--text-3);
+  font-size: 13px;
+}
+.cmd-h .i {
+  width: 16px;
+  height: 16px;
 }
 .cmd-in {
   display: flex;
-  height: 32px;
-  margin: 24px 0 24px;
-  box-shadow: inset 3px 0 0 var(--brand);
-  padding: 0 36px;
+  height: 56px;
+  padding: 0 20px;
+  border-bottom: 1px solid var(--line);
+}
+.cmd-h + .cmd-in {
+  height: 48px;
 }
 .cmd-in input,
 .cmd-in textarea {
   flex: 1;
+  min-width: 0;
   border: 0;
   outline: none;
   background: none;
-  font: 400 21px / 28px var(--mono);
+  font: 400 17px / 24px var(--sans);
   color: var(--text);
 }
 .cmd ul {
   list-style: none;
   margin: 0;
-  padding: 0;
-  max-height: 320px;
+  padding: 8px;
+  max-height: min(376px, 52vh);
   overflow-y: auto;
 }
 .cmd li {
   display: flex;
   align-items: center;
-  gap: 14px;
-  height: 40px;
-  padding: 0 36px;
+  gap: 12px;
+  height: 36px;
+  padding: 0 12px;
+  border-radius: 6px;
   cursor: pointer;
   color: var(--text-2);
-  font: 400 16px / 20px var(--mono);
+  font-size: 15px;
 }
 .cmd li.on {
-  background: var(--pal-on);
+  background: var(--hi);
   color: var(--text);
-  box-shadow: inset 3px 0 0 var(--brand);
+  box-shadow: inset 0 0 0 1px var(--line);
 }
 .cmd li .t {
   flex: 1;
@@ -1360,14 +1533,6 @@ textarea {
 .cmd li .ks {
   display: flex;
   gap: 4px;
-}
-.cmd li .ic {
-  width: 20px;
-  height: 20px;
-  border-radius: 50%;
-  border: 1.5px solid currentColor;
-  opacity: 0.8;
-  flex-shrink: 0;
 }
 /* an ai: command's plan (aiview.tsx): the palette's box and type, its steps numbered, a step that sends or deletes
    marked and bold; long answers and plans scroll inside it */
@@ -1398,8 +1563,8 @@ textarea {
 .ai-a,
 .ai ol,
 .ai-foot {
-  margin: 16px 36px 0;
-  font: 400 15px / 22px var(--mono);
+  margin: 16px 20px 0;
+  font: 400 15px / 22px var(--sans);
   overflow-wrap: anywhere;
 }
 .ai-a {
@@ -1436,7 +1601,7 @@ textarea {
   color: var(--text-3);
 }
 .ai-sh .t {
-  font-weight: 700;
+  font-weight: 500;
 }
 .ai-sh .why {
   flex-basis: 0;
@@ -1458,7 +1623,7 @@ textarea {
   align-items: baseline;
 }
 .ai dt {
-  font: 400 12px / 21px var(--mono);
+  font: 400 13px / 21px var(--sans);
   color: var(--text-3);
 }
 .ai dd {
@@ -1509,7 +1674,7 @@ textarea {
 .ai .fold {
   display: block;
   margin: 2px 0;
-  font: 400 12px / 21px var(--mono);
+  font: 400 13px / 21px var(--sans);
   color: var(--text-3);
 }
 .ai .told {
@@ -1522,13 +1687,20 @@ textarea {
   border-color: var(--danger);
 }
 .ai li.marked .t::before {
-  content: "■ ";
-  color: var(--danger);
+  content: "";
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  margin-right: 8px;
+  border-radius: 2px;
+  background: var(--danger);
 }
 .ai .cmd-in {
   flex-shrink: 0;
   height: auto;
-  margin: 20px 0 0;
+  margin: 16px 0 0;
+  padding-block: 12px;
+  border-top: 1px solid var(--line);
 }
 /* the ai: ask and revise field: grows with its lines, up to 8, then scrolls */
 .cmd-in textarea {
@@ -1536,7 +1708,7 @@ textarea {
   resize: none;
   field-sizing: content;
   min-height: 32px;
-  max-height: calc(8 * 28px + 4px);
+  max-height: calc(8 * 24px + 4px);
   overflow-wrap: anywhere;
 }
 .ai-foot {
@@ -1547,14 +1719,16 @@ textarea {
 }
 .dlg {
   max-width: calc(100vw - 24px);
-  background: var(--pal);
-  padding: 24px 36px 28px;
-  border: 1px solid var(--line-2);
-  border-radius: 3px;
+  background: var(--card);
+  padding: 24px;
+  border-radius: 14px;
+  box-shadow:
+    0 0 0 1px var(--line-2),
+    0 16px 48px rgba(0, 0, 0, 0.28);
 }
 .dlg h2 {
   margin: 0 0 16px;
-  font: 400 17px / 24px var(--sans);
+  font: 500 18px / 24px var(--sans);
 }
 /* how the sign-in is kept (keys.tsx): each way with what it keeps it safe from, and what not */
 .lock .hint {
@@ -1574,7 +1748,7 @@ textarea {
 }
 .lock-c:hover,
 .lock-c:focus-visible {
-  background: var(--pal-on);
+  background: var(--hi);
 }
 .lock-c b {
   display: block;
@@ -1611,7 +1785,7 @@ textarea {
 .lock pre {
   margin: 0 0 14px;
   padding: 8px 10px;
-  background: var(--pal-on);
+  background: var(--hi);
   white-space: pre-wrap;
 }
 .keys {
@@ -1636,31 +1810,43 @@ textarea {
 }
 .keys h5 {
   margin: 0 0 6px;
-  font-size: 12px;
+  font-size: 13px;
+  font-weight: 400;
   color: var(--text-3);
+}
+.cmd-none {
+  padding: 12px 20px 0;
+  color: var(--text-3);
+}
+.keys .ch {
+  display: inline-flex;
+  gap: 4px;
 }
 .keys div {
   display: flex;
   justify-content: space-between;
   gap: 10px;
+  padding-right: 12px; /* clear of the bar */
   color: var(--text-2);
-  line-height: 26px;
+  line-height: 28px;
 }
 #toast {
   position: fixed;
-  left: 56px;
-  bottom: 24px;
+  left: 72px;
+  bottom: 60px;
   z-index: 50;
   display: flex;
   flex-direction: column;
   gap: 8px;
 }
 #toast div {
-  background: var(--pal);
+  background: var(--cap);
   color: var(--text);
-  padding: 10px 16px;
-  border: 1px solid var(--line-2);
-  border-radius: 3px;
+  padding: 10px 14px;
+  border-radius: 10px;
+  box-shadow:
+    0 0 0 1px var(--line-2),
+    0 8px 24px rgba(0, 0, 0, 0.2);
 }
 #toast div .key {
   margin-left: 6px;
@@ -1681,53 +1867,53 @@ textarea {
   .pane.cal-side:not(.with-form, .asked) {
     display: none;
   }
-  /* the day pane and the event form shrink before the list or the week they sit beside does; at 320px its head still
-     holds ‹ › Fri 18 Dec today week on one line */
-  .pane.cal-pane {
-    width: clamp(320px, 34vw, 398px);
+  .row {
+    grid-template-columns: 16px 24px minmax(120px, 20%) minmax(0, 1fr) auto;
   }
-  .cal-h {
-    padding: 0 24px;
+  .keybar .me {
+    display: none;
   }
-  .row .from {
-    width: clamp(120px, 24%, 260px);
+}
+@media (max-width: 1200px) {
+  .note .wide {
+    display: none; /* the tricks are, too */
+  }
+  .rchip-name {
+    display: none;
+  }
+}
+@media (max-width: 900px) {
+  .wk-dh span {
+    display: inline-block;
+    width: min-content; /* the day over its date, all seven alike */
+  }
+  .keybar .w {
+    display: none; /* room for what the mail needs: its keys say enough */
   }
 }
 @media (max-width: 768px) {
-  .rail {
+  .rail,
+  .keybar {
     display: none;
   }
   .head {
     height: 60px;
-    padding: 0 12px 0 48px;
-  }
-  .menu-btn {
-    left: 12px;
-    top: 18px;
+    padding: 0 12px;
   }
   .sep {
-    padding-left: 28px;
-    height: 40px;
+    padding: 16px 12px 8px 52px;
   }
   .row {
+    grid-template-columns: 16px 24px minmax(0, 1fr) auto;
     height: auto;
-    flex-wrap: wrap;
-    padding: 10px 16px 10px 28px;
+    padding: 8px 12px;
   }
-  .row .st {
-    left: 8px;
-    top: 12px;
-  }
-  .row .from {
-    flex: 1;
-    width: auto;
-  }
-  .row .meta {
-    order: 1;
+  .row .star:not(.on) {
+    visibility: hidden; /* no hover here to show it: a tap opens the mail */
   }
   .row .ss {
-    order: 2;
-    flex-basis: 100%;
+    grid-row: 2;
+    grid-column: 3 / 5;
     white-space: normal;
     display: -webkit-box;
     -webkit-line-clamp: 2;
@@ -1740,55 +1926,51 @@ textarea {
   .row.sel .date {
     display: inline;
   }
-  .row .acts {
-    display: none !important;
-  }
-  .note {
-    padding: 24px 28px;
+  .row.sel .acts,
+  .row .rchip,
+  .row .rmore {
+    display: none;
   }
   .thread {
     padding: 0 0 160px;
   }
   .back {
-    left: 10px;
-    top: 22px;
+    left: 12px;
+    top: 12px;
   }
   .thead {
-    padding: 18px 16px 8px 44px;
+    padding: 12px 16px 8px;
     flex-wrap: wrap;
   }
   .thead h1 {
     flex-basis: 100%;
   }
-  .thead .tacts {
-    padding: 0;
-    margin-left: -6px;
-  }
-  .replybar {
-    padding-left: 16px;
-    padding-right: 16px;
+  .thead:not(:has(.tacts)) {
+    padding-left: 52px; /* beside the arrow */
   }
   .msg {
-    padding: 14px 16px;
+    padding: 16px;
   }
   .mrow {
     padding: 0 16px;
-  }
-  .msg-h .macts {
-    display: none;
   }
   .composer {
     padding-left: 16px;
     padding-right: 16px;
   }
   .recent {
-    padding-left: 28px;
+    padding-left: 20px;
   }
   .search-head {
-    padding-left: 48px;
+    padding-left: 12px;
   }
   .search-head .sugg {
-    left: 32px;
+    left: 12px;
+    right: 12px;
+  }
+  /* an invitation's day would cover the mail: only when asked for */
+  .pane.cal-pane:not(.with-form, .asked) {
+    display: none;
   }
   .pane.cal-pane {
     position: fixed;
@@ -1852,16 +2034,12 @@ textarea {
   .tabbar button {
     flex: 1;
     min-width: 0;
-    color: var(--text-2);
-    font-size: 12px;
+    display: grid;
+    place-items: center;
+    color: var(--text-3);
   }
-}
-/* seven tabs on a phone: each label in its own room */
-@media (max-width: 420px) {
-  .tabbar button {
-    padding: 0;
-    font-size: 11px;
-    letter-spacing: -0.01em;
+  .tabbar button[aria-current] {
+    color: var(--text);
   }
 }
 
@@ -1880,7 +2058,7 @@ textarea {
 @keyframes k-pop {
   from {
     opacity: 0;
-    transform: translateY(-6px) scale(0.98);
+    transform: translateY(-6px);
   }
 }
 @keyframes k-toast {
@@ -1893,7 +2071,7 @@ textarea {
   animation: k-fade 0.14s ease-out;
 }
 .main.enter-in .tcol {
-  animation: k-in 0.18s cubic-bezier(0.2, 0.8, 0.2, 1);
+  animation: k-in 0.18s var(--ease);
 }
 .scrim {
   animation: k-fade 0.1s ease-out;
@@ -1901,15 +2079,15 @@ textarea {
 .cmd,
 .ai,
 .dlg {
-  animation: k-pop 0.14s cubic-bezier(0.2, 0.9, 0.3, 1.1);
+  animation: k-pop 0.14s var(--ease);
 }
 #toast div {
-  animation: k-toast 0.18s cubic-bezier(0.2, 0.8, 0.2, 1);
+  animation: k-toast 0.18s var(--ease);
 }
 .evform.fresh,
 .tb-card.fresh,
 .newmsgs button {
-  animation: k-in 0.18s cubic-bezier(0.2, 0.8, 0.2, 1);
+  animation: k-in 0.18s var(--ease);
 }
 .row {
   transition: background-color 0.08s linear;
@@ -1956,7 +2134,7 @@ textarea {
 }
 ::-webkit-scrollbar-thumb {
   background: transparent;
-  border-radius: 4px;
+  border-radius: var(--r-m);
 }
 *:hover::-webkit-scrollbar-thumb {
   background: rgba(127, 127, 127, 0.35);
@@ -1971,7 +2149,7 @@ textarea {
   color: var(--text-2);
 }
 .composer .cquote .cm-editor .cm-content {
-  font: 16px / 24px var(--sans);
+  font: 400 16px / 24px var(--sans);
   caret-color: var(--text);
   min-height: 0;
   padding: 0 0 10px;
@@ -1980,7 +2158,7 @@ textarea {
 
 /* the CodeMirror writing box (editor.ts): markdown source, its marks dimmed */
 .editor .cm-editor .cm-content {
-  font: 16px / 24px var(--sans);
+  font: 400 16px / 24px var(--sans);
   padding: 10px 0;
   caret-color: var(--text);
   max-width: 80ch;
@@ -2025,7 +2203,7 @@ textarea {
   font-style: italic;
 }
 .md-strong {
-  font-weight: bold;
+  font-weight: 600;
 }
 .md-h1 {
   font-weight: bold;
@@ -2069,7 +2247,7 @@ textarea {
 
 /* ---------- Drafts inside a conversation and in the list ---------- */
 .dr {
-  font-weight: 700;
+  font-weight: 500;
   color: var(--danger);
 }
 
@@ -2086,13 +2264,13 @@ textarea {
   width: 300px;
   z-index: 45;
   background: var(--pane);
-  padding: 20px 0;
+  padding: 20px 8px;
   overflow-y: auto;
   border-right: 1px solid var(--line-2);
-  left: 40px;
+  left: 56px;
 }
 .sidemenu {
-  animation: k-slide 0.16s cubic-bezier(0.2, 0.8, 0.2, 1); /* as it opens */
+  animation: k-slide 0.16s var(--ease); /* as it opens */
 }
 :root:not(.carbon) .sidemenu {
   box-shadow: 0 0 30px rgba(0, 0, 0, 0.18);
@@ -2104,9 +2282,9 @@ textarea {
   }
 }
 .sm-head {
-  font: 700 13px / 16px var(--mono);
-  color: var(--text-h);
-  padding: 4px 24px 18px 35px;
+  font: 400 13px / 20px var(--sans);
+  color: var(--text-3);
+  padding: 0 12px 16px;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -2117,9 +2295,9 @@ textarea {
   align-items: center;
   justify-content: space-between;
   height: 36px;
-  padding: 0 24px 0 35px;
-  font: 700 13px / 16px var(--sans);
-  color: var(--text-h);
+  padding: 0 12px;
+  border-radius: var(--r-m);
+  color: var(--text-2);
   text-align: left;
 }
 .sm-item .n {
@@ -2127,27 +2305,26 @@ textarea {
   margin-left: 6px;
 }
 .sm-item:hover {
-  background: var(--hover);
+  background: var(--card);
 }
 .sm-item.on {
   background: var(--hi);
-  box-shadow: inset 3px 0 0 var(--brand);
+  box-shadow: inset 0 0 0 1px var(--line);
+  color: var(--text);
 }
 .sm-keys {
   display: flex;
   align-items: center;
   gap: 5px;
   color: var(--text-3);
-  font-family: var(--mono);
 }
 .sm-keys small {
   font-size: 13px;
-  font-weight: 700;
   color: var(--text-3);
 }
 .sm-sep {
-  padding: 22px 35px 6px;
-  font: 600 12px / 16px var(--sans);
+  padding: 20px 12px 8px;
+  font-size: 13px;
   color: var(--text-3);
 }
 .sm-gap {
@@ -2155,27 +2332,49 @@ textarea {
 }
 @media (max-width: 768px) {
   .sidemenu {
+    left: 0;
     width: min(300px, 86vw);
   }
 }
 
 /* ---------- Settings ---------- */
 .settings section {
-  padding: 18px 36px;
-  border-bottom: 1px solid var(--line);
+  display: grid;
+  grid-template-columns: 200px minmax(0, 1fr);
+  column-gap: 32px;
+  align-items: start;
+  padding: 20px 24px;
+  border-top: 1px solid var(--line);
+}
+.settings section:first-of-type {
+  border-top: 0;
+}
+/* what it is on the left, what it is set to on the right */
+.settings section > * {
+  grid-column: 2;
+  justify-self: start;
+  min-width: 0;
+}
+.settings section > .side {
+  grid-column: 1;
+  grid-row: 1 / span 9;
+}
+.settings section > :is(.editor, .setrow, .notesync, .aimodel) {
+  justify-self: stretch;
 }
 .settings h2 {
-  margin: 0 0 4px;
-  font: 700 15px / 20px var(--sans);
-  color: var(--text-h);
+  margin: 0;
+  font: 500 15px / 24px var(--sans);
 }
 .settings .hint {
-  margin: 0 0 10px;
-  color: var(--text-2);
+  margin: 0 0 8px;
+  color: var(--text-3);
+  font-size: 13px;
 }
 .settings .editor {
   background: var(--card);
-  border-radius: 4px;
+  border-radius: var(--r-m);
+  box-shadow: inset 0 0 0 1px var(--line-2);
   padding: 0;
 }
 .settings .editor .cm-content {
@@ -2186,42 +2385,109 @@ textarea {
 .lock input {
   width: 100%;
   max-width: 360px;
-  height: 34px;
+  height: 36px;
   border: 1px solid var(--line-2);
-  border-radius: 4px;
+  border-radius: var(--r-m);
   background: var(--card);
   color: var(--text);
   padding: 0 10px;
-  font: 15px var(--sans);
+  font: 400 14px var(--sans);
   outline: none;
 }
 .settings .field:focus,
 .lock input:focus {
   border-color: var(--brand);
 }
-.seg + .link {
-  margin-left: 16px;
+.settings .seg + :is(.link, .hint) {
+  margin-top: 8px;
+}
+.setrow.try {
+  flex-direction: row-reverse;
+  justify-content: flex-end;
 }
 .seg {
-  margin: 0; /* a fieldset's own */
-  padding: 0;
-  min-width: 0;
   display: inline-flex;
-  border-radius: 4px;
-  overflow: hidden;
-  border: 1px solid var(--line-2);
+  gap: 2px;
+  min-width: 0;
+  margin: 0;
+  padding: 2px;
+  border: 0;
+  border-radius: var(--r-m);
+  background: var(--card);
+  box-shadow: inset 0 0 0 1px var(--line);
 }
 .seg button {
-  padding: 6px 14px;
-  font: 700 13px / 16px var(--sans);
+  height: 28px;
+  padding: 0 14px;
+  border-radius: 6px;
   color: var(--text-2);
 }
-.seg button + button {
-  border-left: 1px solid var(--line-2);
+.seg button:hover {
+  color: var(--text);
 }
 .seg button.on {
-  background: var(--hi);
+  background: var(--cap);
   color: var(--text);
+  box-shadow: 0 0 0 1px var(--line);
+}
+/* the accent's swatches: five, and one of your own */
+.swatches {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+.swatches :is(button, label) {
+  position: relative;
+  display: grid;
+  justify-items: center;
+  gap: 6px;
+  width: 64px;
+  padding: 8px 0;
+  border-radius: var(--r-m);
+  color: var(--text-3);
+  font-size: 13px;
+  cursor: pointer;
+}
+.swatches :is(button, label):hover {
+  color: var(--text);
+}
+.swatches .on {
+  color: var(--text);
+  background: var(--hi);
+  box-shadow: inset 0 0 0 1px var(--line-2);
+}
+.swatches span {
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  border-radius: var(--r-m);
+  background: var(--sw);
+  box-shadow: inset 0 0 0 1px var(--line-2);
+  color: var(--text-2);
+}
+.swatches .on span {
+  color: var(--on-brand); /* the dropper, on a colour of your own */
+}
+.swatches .i {
+  width: 16px;
+  height: 16px;
+}
+.swatches input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  opacity: 0;
+  cursor: pointer;
+}
+.swatches label:focus-within {
+  outline: 2px solid var(--brand);
+  outline-offset: 2px;
 }
 .setrow {
   display: flex;
@@ -2237,14 +2503,8 @@ textarea {
 }
 .setrow button,
 .settings .link {
-  font: 700 13px / 16px var(--sans);
+  min-height: 24px;
   color: var(--brand);
-}
-.sigprev {
-  color: var(--text);
-  font-size: 15px;
-  line-height: 22px;
-  overflow-wrap: anywhere;
 }
 /* settings' ai model picker: a dropdown, its ▾ over the field's right end; the list scrolls */
 .aimodel {
@@ -2260,7 +2520,7 @@ textarea {
   position: absolute;
   top: 0;
   right: 12px;
-  height: 34px;
+  height: 36px;
   display: flex;
   align-items: center;
   color: var(--text-2);
@@ -2298,7 +2558,13 @@ textarea {
 }
 @media (max-width: 768px) {
   .settings section {
+    grid-template-columns: minmax(0, 1fr);
     padding: 16px;
+  }
+  .settings section > *,
+  .settings section > .side {
+    grid-column: 1;
+    grid-row: auto;
   }
 }
 
@@ -2313,13 +2579,13 @@ textarea {
   max-width: calc(100vw - 24px);
   margin: 8px 12px;
   padding: 10px 12px 10px 16px;
-  border-radius: 6px;
-  background: #b3261e;
+  border-radius: var(--r-m);
+  background: #a3322a;
   color: #fff;
-  animation: k-pop 0.16s cubic-bezier(0.2, 0.9, 0.3, 1.1);
+  animation: k-pop 0.16s var(--ease);
 }
 :root:has(.authbar) #toast {
-  bottom: 92px; /* toasts above the bar, not over it */
+  bottom: 128px; /* toasts above the bar, not over it */
 }
 @media (max-width: 768px) {
   .authbar {
@@ -2333,9 +2599,9 @@ textarea {
   flex-shrink: 0;
   background: #fff;
   color: #141413;
-  font-weight: 700;
+  font-weight: 500;
   padding: 6px 12px;
-  border-radius: 4px;
+  border-radius: var(--r-m);
 }
 
 /* ---------- placeholders, and keyboard focus (always visible) ---------- */
@@ -2377,13 +2643,13 @@ textarea {
   flex-direction: column;
   justify-content: space-between;
   padding: 9px 10px 8px;
-  border-radius: 4px;
-  background: var(--hi);
+  border-radius: var(--r-m);
+  background: var(--page);
   border: 1px solid var(--line-2);
   cursor: pointer;
 }
 .att:hover {
-  border-color: var(--brand);
+  border-color: var(--text-3);
 }
 .att-name {
   font-size: 13px;
@@ -2401,13 +2667,12 @@ textarea {
   gap: 6px;
 }
 .att-type {
-  font: 700 11px / 14px var(--mono);
-  text-transform: uppercase;
+  font: 500 12px / 14px var(--sans);
   color: var(--text-2);
 }
 .att-size {
   flex: 1;
-  font: 11px / 14px var(--mono);
+  font: 400 12px / 14px var(--sans);
   color: var(--text-3);
   white-space: nowrap;
 }
@@ -2417,12 +2682,12 @@ textarea {
   margin: -1px;
   display: grid;
   place-items: center;
-  border-radius: 2px;
+  border-radius: var(--r-s);
   color: var(--text-2);
 }
 .att-dl:hover {
   color: var(--text);
-  background: var(--hover);
+  background: var(--card);
 }
 .att-type.t-doc {
   color: var(--hue-0);
@@ -2442,37 +2707,21 @@ textarea {
 .att-type.t-cal {
   color: var(--brand);
 }
-.row.with-atts {
-  height: 68px;
-  flex-wrap: wrap;
-  align-content: center;
-  row-gap: 6px;
-}
-.ratts {
-  flex-basis: 100%;
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  padding-left: 260px;
-  min-width: 0;
-  overflow: hidden;
-}
 .rchip {
   display: inline-flex;
   align-items: center;
   gap: 6px;
   height: 24px;
-  max-width: 184px;
-  padding: 0 9px;
-  border-radius: 3px;
-  background: var(--hi);
-  border: 1px solid var(--line-2);
+  max-width: 200px;
   color: var(--text-2);
-  font-size: 12px;
+}
+.rchip .i {
+  width: 14px;
+  height: 14px;
+  color: var(--text-3);
 }
 .rchip:hover {
   color: var(--text);
-  border-color: var(--brand);
 }
 .rchip-name {
   overflow: hidden;
@@ -2480,91 +2729,84 @@ textarea {
   white-space: nowrap;
 }
 .rmore {
-  font: 12px var(--mono);
   color: var(--text-3);
 }
 @media (max-width: 768px) {
-  .row.with-atts {
-    height: auto;
-  }
-  .ratts {
-    padding-left: 0;
-    order: 3;
-  }
   .att {
     width: calc(50% - 4px);
   }
 }
-.row.with-atts .st {
-  top: 11px;
-}
 
 /* ---------- calendar: notes, all-day row, overlapping events ---------- */
 .cal-note {
-  margin: 0 36px 8px;
-  padding: 8px 10px;
-  border: 1px solid var(--line-2);
-  border-radius: 3px;
+  margin: 0 20px 8px;
+  padding: 8px 12px;
+  border-radius: var(--r-m);
+  background: var(--card);
   color: var(--text-2);
-  font: 12px / 18px var(--mono);
+  font-size: 13px;
 }
 .cal-note button {
   color: var(--brand);
-  font: 700 12px var(--mono);
   margin-left: 6px;
 }
 .cal-allday {
   display: flex;
   flex-wrap: wrap;
   gap: 4px;
-  margin: 0 36px 8px 76px;
+  margin: 0 20px 8px 56px;
 }
 .cal-chip {
   max-width: 100%;
   padding: 2px 8px;
-  border-radius: 2px;
+  border-radius: 6px;
   background: var(--ev);
   color: var(--text);
-  font-size: 12px;
+  font-size: 13px;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 .cal-ev.local {
-  background: transparent;
-  border: 1px solid var(--ev-bar);
-  color: var(--text);
+  background: var(--page);
+  box-shadow: inset 0 0 0 1px var(--ev-line);
 }
-/* show as: free outlined, maybe striped, away and elsewhere tinted (after local, before pending, declined) */
+/* show as: free dotted, maybe striped, away and elsewhere in words (after local, before pending, declined) */
 .cal-ev.free,
 .cal-chip.free {
-  background: transparent;
-  border: 1px dotted var(--ev-bar);
+  background: var(--page);
+  box-shadow: none;
+  outline: 1px dotted var(--ev-line);
+  outline-offset: -1px;
 }
 .cal-ev.maybe,
 .cal-chip.maybe {
-  background: repeating-linear-gradient(135deg, var(--ev) 0 6px, transparent 6px 12px);
-  border: 1px solid var(--ev-bar);
+  background: repeating-linear-gradient(135deg, var(--ev) 0 6px, var(--page) 6px 12px);
+  box-shadow: inset 0 0 0 1px var(--ev-line);
 }
-.cal-ev.away,
-.cal-chip.away {
-  background: var(--ev-away);
+.cal-ev.away::after,
+.cal-chip.away::after,
+.tb-ev.away b::after {
+  content: " away";
+  color: var(--text-2);
 }
-.cal-ev.elsewhere,
-.cal-chip.elsewhere {
-  background: var(--ev-elsewhere);
+.cal-ev.elsewhere::after,
+.cal-chip.elsewhere::after,
+.tb-ev.elsewhere b::after {
+  content: " elsewhere";
+  color: var(--text-2);
 }
-.evshow {
-  gap: 8px;
+.evshow > input {
+  margin-left: -4px;
 }
 .evrow > .evshow-l {
   width: auto;
   flex-shrink: 0;
-  margin-right: 4px;
+  margin-left: 2px; /* as a field's text */
   white-space: nowrap;
 }
 .cal-ev.declined {
-  opacity: 0.8; /* 4.81:1 on the away fill, the palest */
+  color: var(--text-2);
   text-decoration: line-through;
 }
 
@@ -2593,22 +2835,21 @@ textarea {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-  font: 600 14px var(--mono);
-  color: var(--text-h);
+  font-weight: 500;
 }
 .vbar button {
   display: inline-flex;
   align-items: center;
-  gap: 6px;
-  height: 30px;
-  padding: 0 10px;
-  border-radius: 2px;
-  color: var(--text);
-  border: 1px solid var(--line-2);
-  font: 12px var(--mono);
+  gap: 8px;
+  height: 32px;
+  min-width: 32px;
+  padding: 0 7px;
+  border-radius: var(--r-m);
+  color: var(--text-2);
 }
 .vbar button:hover {
-  border-color: var(--brand);
+  color: var(--text);
+  background: var(--hi);
 }
 .vbody {
   flex: 1;
@@ -2632,12 +2873,10 @@ textarea {
 /* invitations: plain rows, answer with one click */
 .invite {
   display: grid;
-  gap: 6px;
-  margin: 2px 0 14px;
-  padding: 10px 0;
+  gap: 8px;
+  margin: 16px 0 0;
+  padding: 16px 0 0;
   border-top: 1px solid var(--line);
-  border-bottom: 1px solid var(--line);
-  font-size: 13px;
 }
 .inv-row {
   display: flex;
@@ -2648,8 +2887,7 @@ textarea {
 .inv-q {
   flex: none;
   width: 56px;
-  font-weight: 700;
-  color: var(--text-2);
+  color: var(--text-3);
 }
 .inv-a {
   min-width: 0;
@@ -2657,24 +2895,18 @@ textarea {
   overflow-wrap: anywhere;
 }
 .inv-b {
-  margin-right: 4px;
-  padding: 2px 10px;
-  border: 1px solid var(--line-2);
-  border-radius: var(--r-s);
-  background: none;
+  height: 28px;
+  padding: 0 14px;
+  border-radius: 6px;
   color: var(--text-2);
-  font: inherit;
-  font-weight: 700;
-  cursor: pointer;
 }
 .inv-b:hover {
   color: var(--text);
-  border-color: var(--text-3);
 }
 .inv-b.on {
-  background: var(--brand);
-  border-color: var(--brand);
-  color: var(--page);
+  background: var(--cap);
+  color: var(--text);
+  box-shadow: 0 0 0 1px var(--line);
 }
 .inv-when {
   padding: 0;
@@ -2692,10 +2924,12 @@ textarea {
   color: var(--text-2);
 }
 .cal-ev.inv,
+.cal-ev.pending,
 .cal-ev.draft {
-  background: transparent;
-  border: 1px dashed var(--ev-bar);
-  color: var(--text);
+  background: var(--page);
+  box-shadow: none;
+  outline: 1px dashed var(--ev-line);
+  outline-offset: -1px;
 }
 
 /* people under To/Cc/Bcc */
@@ -2710,26 +2944,28 @@ textarea {
   left: 0;
   right: 0;
   max-width: 460px;
-  margin-top: 2px;
-  padding: 4px 0;
-  background: var(--pal);
-  border: 1px solid var(--line-2);
-  border-radius: var(--r-m);
-  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.25);
+  margin-top: 4px;
+  padding: 4px;
+  background: var(--card);
+  border-radius: 10px;
+  box-shadow:
+    0 0 0 1px var(--line-2),
+    0 12px 32px rgba(0, 0, 0, 0.24);
 }
 .evrow .sugg {
-  left: 28px;
+  left: 30px;
 }
 .sg {
   display: flex;
   align-items: baseline;
   gap: 10px;
-  padding: 5px 12px;
+  padding: 6px 10px;
+  border-radius: 6px;
   cursor: pointer;
-  font-size: 13px;
+  font-size: 14px;
 }
 .sg b {
-  font-weight: 600;
+  font-weight: 500;
   color: var(--text);
   white-space: nowrap;
   overflow: hidden;
@@ -2744,10 +2980,10 @@ textarea {
 }
 .sg.on,
 .sg:hover {
-  background: var(--pal-on);
+  background: var(--hi);
 }
 .sg.on {
-  box-shadow: inset 3px 0 0 var(--brand);
+  box-shadow: inset 0 0 0 1px var(--line);
 }
 /* files on a draft */
 .cfiles {
@@ -2763,7 +2999,7 @@ textarea {
   padding: 3px 4px 3px 9px;
   border: 1px solid var(--line-2);
   border-radius: var(--r-s);
-  font-size: 12px;
+  font-size: 13px;
   color: var(--text);
 }
 .cfile small {
@@ -2786,7 +3022,7 @@ textarea {
   .thread-top,
   .tacts,
   .macts,
-  .replybar,
+  .keybar,
   .todo-of,
   .in-notes,
   .composer,
@@ -2821,15 +3057,15 @@ textarea {
 .tb-h {
   display: flex;
   align-items: center;
-  gap: 10px;
-  padding: 22px 28px 12px 24px;
+  gap: 4px;
+  min-height: 64px;
+  padding: 0 20px;
   flex-shrink: 0;
 }
 .wk-h h1,
 .tb-h h1 {
   margin: 0 0 0 8px;
-  font: 400 22px / 28px var(--sans);
-  color: var(--text);
+  font: 500 18px / 24px var(--sans);
 }
 .wk-h .grow,
 .tb-h .grow,
@@ -2839,16 +3075,15 @@ textarea {
   flex: 1;
 }
 .cal-btn {
-  padding: 3px 9px;
-  border: 1px solid var(--line-2);
-  border-radius: var(--r-s);
+  height: 32px;
+  padding: 0 12px;
+  border-radius: var(--r-m);
+  box-shadow: inset 0 0 0 1px var(--line-2);
   color: var(--text-2);
-  font: 700 11px / 16px var(--mono);
-  text-transform: lowercase;
 }
 .cal-btn:hover {
   color: var(--text);
-  border-color: var(--text-3);
+  background: var(--hi);
 }
 .wk-days,
 .wk-all,
@@ -2866,27 +3101,26 @@ textarea {
   padding-bottom: 6px;
 }
 .wk-tz {
-  font: 11px var(--mono);
-  color: var(--text-2);
+  font-size: 13px;
+  color: var(--text-3);
   text-align: right;
   padding-right: 8px;
 }
 .wk-dh {
   text-align: center;
   color: var(--text-2);
-  font: 500 14px / 22px var(--sans);
 }
 .wk-dh span {
-  padding: 1px 6px;
-  border-radius: 3px;
+  padding: 2px 8px;
+  border-radius: 6px;
 }
 /* today: a brand pill, in the week, the month and the board */
 .wk-dh.today span,
 .mm-d.today span,
 .tb-col.today .tb-dh .d {
-  color: var(--page);
+  color: var(--on-brand);
   background: var(--brand);
-  font-weight: 700;
+  font-weight: 500;
 }
 .wk-all {
   flex-shrink: 0;
@@ -2922,8 +3156,8 @@ textarea {
   position: absolute;
   right: 8px;
   transform: translateY(-50%);
-  font: 11px var(--mono);
-  color: var(--text-2);
+  font-size: 13px;
+  color: var(--text-3);
   white-space: nowrap;
 }
 .wk-col {
@@ -2933,7 +3167,7 @@ textarea {
   cursor: cell;
 }
 .wk-col.today {
-  background-color: color-mix(in srgb, var(--brand) 4%, transparent);
+  background-color: color-mix(in srgb, var(--text) 2%, transparent);
 }
 .wk-col .cal-now::before,
 .cal-g .cal-now::before {
@@ -2944,19 +3178,16 @@ textarea {
   width: 8px;
   height: 8px;
   border-radius: 50%;
-  background: var(--now);
+  background: var(--brand);
 }
 .cal-g {
   cursor: cell;
 }
 .cal-ev.short {
+  padding: 0 8px;
+  line-height: 18px;
   white-space: nowrap;
   text-overflow: ellipsis;
-}
-.cal-ev.pending {
-  background: transparent;
-  border: 1px solid var(--ev-bar);
-  color: var(--text);
 }
 .cal-ev.draft {
   z-index: 2;
@@ -2971,7 +3202,7 @@ textarea {
   flex-direction: column;
 }
 .mm {
-  padding: 26px 24px 8px;
+  padding: 16px 20px 8px;
 }
 .mm-h {
   display: flex;
@@ -2980,8 +3211,8 @@ textarea {
   margin-bottom: 10px;
 }
 .mm-h b {
-  font: 400 17px / 24px var(--sans);
-  color: var(--text);
+  margin-left: 4px;
+  font: 500 16px / 24px var(--sans);
 }
 .mm-g {
   display: grid;
@@ -2990,60 +3221,57 @@ textarea {
   text-align: center;
 }
 .mm-g span {
-  font: 700 11px / 22px var(--mono);
-  color: var(--text-2);
+  font-size: 13px;
+  line-height: 22px;
+  color: var(--text-3);
 }
 .mm-d {
-  height: 26px;
-  border-radius: 13px;
-  color: var(--text);
-  font: 12px var(--mono);
+  height: 28px;
+  color: var(--text-2);
+  font-size: 13px;
 }
 .mm-d.o {
   color: var(--text-3);
 }
 .mm-d.inwk {
-  background: var(--hi);
-  border-radius: 0;
+  color: var(--text);
 }
 .mm-d span {
   display: inline-grid;
   place-items: center;
   width: 24px;
   height: 24px;
-  border-radius: 12px;
+  border-radius: 6px;
+  color: inherit;
 }
 .mm-d:hover span {
-  outline: 1px solid var(--line-2);
+  box-shadow: inset 0 0 0 1px var(--line-2);
 }
 .cal-sec {
-  padding: 14px 24px;
+  padding: 16px 24px;
   border-top: 1px solid var(--line);
   margin-top: 8px;
   display: grid;
-  gap: 8px;
+  gap: 4px;
 }
 .cal-sec-h {
   display: flex;
   align-items: center;
   gap: 8px;
-  font: 700 13px var(--sans);
-  color: var(--text);
+  font-size: 13px;
+  color: var(--text-3);
 }
 .cal-acct {
-  font: 600 12px / 18px var(--mono);
-  color: var(--text);
   display: flex;
   justify-content: space-between;
   gap: 8px;
+  color: var(--text-2);
 }
 .cal-acct span {
-  color: var(--text-2);
-  font-weight: 400;
+  color: var(--text-3);
 }
 .cal-acct button {
   color: var(--brand);
-  font: 700 12px var(--mono);
 }
 /* one event */
 .evview {
@@ -3051,15 +3279,17 @@ textarea {
   gap: 8px;
 }
 .etitle-ro {
-  font: 600 18px / 24px var(--sans);
-  color: var(--text);
+  font: 500 18px / 24px var(--sans);
 }
 .evline {
   display: flex;
   align-items: flex-start;
   gap: 10px;
-  font-size: 13px;
+  font-size: 14px;
   color: var(--text);
+}
+.evline a {
+  color: var(--link);
 }
 .evline > svg {
   flex: none;
@@ -3077,7 +3307,7 @@ textarea {
   max-height: 260px;
   overflow-y: auto;
   white-space: pre-wrap;
-  font-size: 12px;
+  font-size: 13px;
   line-height: 18px;
   color: var(--text-2);
   border-top: 1px solid var(--line);
@@ -3095,6 +3325,9 @@ textarea {
   .wk-all,
   .wk-g {
     grid-template-columns: 40px repeat(var(--n), minmax(0, 1fr));
+  }
+  .wk-hrs span {
+    right: 4px;
   }
 }
 
@@ -3140,7 +3373,7 @@ textarea {
   border-left: 0;
 }
 .tb-col.today {
-  background-color: color-mix(in srgb, var(--brand) 4%, transparent);
+  background-color: color-mix(in srgb, var(--text) 2%, transparent);
 }
 .tb-col.someday {
   background: var(--pane);
@@ -3152,17 +3385,16 @@ textarea {
 /* day head: "Mon 23", today as a brand pill, the open count in mono */
 .tb-dh {
   display: flex;
-  align-items: baseline;
+  align-items: center;
   gap: 8px;
-  padding: 12px 12px 10px 14px;
-  font: 500 14px / 22px var(--sans);
+  padding: 12px 16px 8px;
   color: var(--text-2);
   flex-shrink: 0;
 }
 .tb-dh .d {
-  padding: 1px 6px;
-  margin-left: -6px;
-  border-radius: var(--r-m);
+  padding: 2px 8px;
+  margin-left: -8px;
+  border-radius: 6px;
 }
 /* the day ←/→ is on and D adds to, when no card in it is picked (an empty day) */
 .tb-col.focus:not(:has(.sel)) .tb-dh .d {
@@ -3172,11 +3404,8 @@ textarea {
 .tb-col.past .tb-dh {
   color: var(--text-3);
 }
-.tb-col.someday .tb-dh .d {
-  font: 500 13px / 22px var(--mono);
-}
 .tb-dh .n {
-  font: 12px var(--mono);
+  font-size: 13px;
   color: var(--text-3);
 }
 .tb-stack {
@@ -3193,27 +3422,30 @@ textarea {
   flex-shrink: 0;
 }
 .tb-empty {
-  padding: 2px 6px 4px;
-  font: 12px / 18px var(--mono);
+  padding: 2px 8px 4px;
   color: var(--text-3);
 }
 /* the tick ring */
 .tb-ring {
   position: relative;
-  width: 14px;
-  height: 14px;
+  width: 16px;
+  height: 16px;
   margin-top: 2px;
   border-radius: 50%;
-  border: 1.5px solid var(--text-3);
+  border: 1.5px solid var(--brand);
   display: grid;
   place-items: center;
-  font: 700 9px / 1 var(--sans);
   color: transparent;
   flex-shrink: 0;
 }
+.tb-ring .i {
+  width: 10px;
+  height: 10px;
+  stroke-width: 3;
+}
 .tb-ring::after {
   content: "";
-  position: absolute; /* a 24px target centred on the ring, 14px or an event's 12px */
+  position: absolute; /* a 24px target centred on the ring, 16px or an event's 14px */
   left: 50%;
   top: 50%;
   width: 24px;
@@ -3226,32 +3458,29 @@ textarea {
 .tb-ring.on {
   background: var(--brand);
   border-color: var(--brand);
-  color: var(--page);
+  color: var(--on-brand);
 }
-/* a todo: on --card, no border, the bar when picked */
+/* a todo: a card with an edge; an event: the block it is in the week */
 .tb-card {
   position: relative;
   display: grid;
-  grid-template-columns: 14px minmax(0, 1fr);
-  gap: 5px 8px;
-  padding: 8px 10px 9px 9px;
-  background: var(--card);
-  border-radius: 4px;
+  grid-template-columns: 16px minmax(0, 1fr);
+  gap: 4px 10px;
+  padding: 10px 12px;
+  background: var(--todo);
+  border-radius: 10px;
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--ev-line) 60%, transparent);
   cursor: pointer;
-  transition:
-    background-color 0.08s linear,
-    box-shadow 0.08s linear;
+  transition: background-color 0.08s linear;
 }
 .tb-card:hover {
-  background: var(--hi);
+  background: var(--ev);
 }
 .tb-card.sel {
-  background: var(--hi);
-  box-shadow: inset 3px 0 0 var(--brand);
+  background: var(--ev);
+  box-shadow: inset 0 0 0 1px var(--brand);
 }
 .tb-card .t {
-  font: 13px / 18px var(--sans);
-  color: var(--text);
   overflow-wrap: anywhere;
 }
 .tb-card.done {
@@ -3269,7 +3498,9 @@ textarea {
 }
 .tb-card.draft {
   background: transparent;
-  border: 1px dashed var(--line-2);
+  box-shadow: none;
+  outline: 1px dashed var(--ev-line);
+  outline-offset: -1px;
   cursor: default;
   pointer-events: none;
 }
@@ -3280,11 +3511,14 @@ textarea {
   grid-column: 2;
   display: flex;
   flex-wrap: wrap;
-  gap: 3px 10px;
+  gap: 2px 12px;
   align-items: center;
-  font: 11px / 14px var(--mono);
+  font-size: 13px;
   color: var(--text-2);
-  text-transform: lowercase;
+}
+.tb-meta .i {
+  width: 14px;
+  height: 14px;
 }
 .tb-card.done .tb-meta {
   color: var(--text-3);
@@ -3305,7 +3539,7 @@ textarea {
 .tb-lb {
   display: inline-flex;
   align-items: center;
-  gap: 5px;
+  gap: 6px;
 }
 .tb-lb i {
   width: 6px;
@@ -3329,67 +3563,48 @@ textarea {
 .tb-lb .c4 {
   background: var(--hue-4);
 }
-/* an event as a card, in the calendar's fills */
+/* an event: a plain row, its time and place under its name */
 .tb-ev {
   display: grid;
   grid-template-columns: 14px minmax(0, 1fr);
-  gap: 0 8px;
-  padding: 5px 10px 6px 9px;
-  border-radius: var(--r-s);
+  gap: 0 10px;
+  padding: 6px 12px;
+  border-radius: var(--r-m);
   background: var(--ev);
-  color: var(--ev-text);
-  font-size: 12px;
-  line-height: 16px;
+  color: var(--text-2);
+  font-size: 13px;
   cursor: pointer;
-  border: 1px solid transparent;
 }
-:root:not(.carbon) .tb-ev:not(.local, .pending, .inv) {
-  box-shadow: inset 3px 0 0 var(--ev-bar);
+.tb-ev.done {
+  background: none;
 }
 .tb-ev b {
-  font-weight: 600;
+  font-weight: 400;
+  color: var(--text);
   overflow-wrap: anywhere;
 }
 .tb-ev .tm {
   grid-column: 2;
-  font: 11px / 14px var(--mono);
-  opacity: 0.85;
+  color: var(--text-2);
   overflow-wrap: anywhere;
 }
 .tb-ev .tb-ring {
-  opacity: 0.6;
-  width: 12px;
-  height: 12px;
-  margin-top: 2px;
+  width: 14px;
+  height: 14px;
+  margin-top: 3px;
 }
-.tb-ev .tb-ring.on {
-  opacity: 1;
-  border-color: var(--brand);
-}
-.tb-ev.local,
+.tb-ev.inv,
 .tb-ev.pending {
-  background: transparent;
-  border-color: var(--ev-bar);
-  color: var(--text);
-}
-.tb-ev.inv {
-  background: transparent;
-  border: 1px dashed var(--ev-bar);
-  color: var(--text);
+  background: none;
+  outline: 1px dashed var(--ev-line);
+  outline-offset: -1px;
 }
 .tb-ev.allday {
   grid-template-columns: minmax(0, 1fr);
-  padding: 3px 9px;
-}
-.tb-ev.done {
-  opacity: 0.75;
 }
 .tb-ev.done b {
+  color: var(--text-3);
   text-decoration: line-through;
-}
-/* the card fades once: its time line no more than its title (4.65:1 in light) */
-.tb-ev.done .tm {
-  opacity: 1;
 }
 /* the event open in the pane */
 .tb-ev.sel,
@@ -3398,43 +3613,47 @@ textarea {
   outline: 2px solid var(--brand);
   outline-offset: 1px;
 }
-/* quick add at the foot of a day's todos (not on days gone by): a bar-marked field, no box */
+/* quick add at the foot of a day's todos (not on days gone by) */
 .tb-add {
   display: flex;
   align-items: center;
-  gap: 6px;
-  height: 30px;
-  padding: 0 9px;
+  gap: 8px;
+  height: 32px;
+  padding: 0 12px;
   color: var(--text-3);
-  font: 700 13px / 16px var(--sans);
-  border-radius: 4px;
+  border-radius: var(--r-m);
   flex-shrink: 0;
+}
+.tb-add .i {
+  width: 14px;
+  height: 14px;
 }
 .tb-col.past .tb-add {
   display: none;
 }
 .tb-add:hover {
   color: var(--text);
-  background: var(--hover);
+  background: var(--card);
 }
 .tb-addin {
-  height: 32px;
+  width: 100%;
+  height: 40px;
+  flex-shrink: 0;
+  padding: 0 12px;
   border: 0;
   outline: none;
-  background: none;
-  box-shadow: inset 3px 0 0 var(--brand);
-  padding: 0 0 0 12px;
-  font: 13px var(--sans);
+  border-radius: 10px;
+  background: var(--card);
+  box-shadow: inset 0 0 0 1px var(--brand);
+  font: inherit;
   color: var(--text);
-  width: 100%;
-  flex-shrink: 0;
 }
 .tb-addin:focus-visible {
   outline: none;
 }
 .tb-hint {
-  padding: 0 0 0 12px;
-  font: 11px var(--mono);
+  padding: 0 12px;
+  font-size: 13px;
   color: var(--text-3);
 }
 
@@ -3449,22 +3668,20 @@ textarea {
 .tb-filter {
   display: inline-flex;
   align-items: center;
-  height: 24px;
-  padding: 0 9px;
-  border: 1px solid var(--line-2);
+  height: 32px;
+  padding: 0 8px;
   border-radius: var(--r-m);
-  font: 12px var(--mono);
   color: var(--text-2);
   white-space: nowrap;
 }
 .tb-filter:hover {
   color: var(--text);
-  border-color: var(--text-3);
+  background: var(--hi);
 }
 .tb-filter.on {
   color: var(--text);
-  border-color: var(--brand);
   background: var(--hi);
+  box-shadow: inset 0 0 0 1px var(--line-2);
 }
 @media (max-width: 768px) {
   .tb-h {
@@ -3473,7 +3690,7 @@ textarea {
     padding: 14px 12px 8px;
   }
   .tb-h h1 {
-    font: 400 17px / 24px var(--sans);
+    font: 400 16px / 24px var(--sans);
     margin-left: 4px;
   }
   .tb-filters {
@@ -3504,7 +3721,7 @@ textarea {
     padding: 10px 16px 8px;
   }
   .tb-col.today .tb-dh {
-    background: color-mix(in srgb, var(--brand) 4%, var(--page));
+    background: color-mix(in srgb, var(--text) 2%, var(--page));
   }
   .tb-col.someday .tb-dh {
     background: var(--pane);
@@ -3543,12 +3760,12 @@ textarea {
 }
 .tb-from {
   margin: -2px 0 10px;
-  font: 12px var(--mono);
+  font: 400 13px var(--sans);
   color: var(--text-3);
 }
 /* a brand-coloured word that acts: "attach mail", a todo's name under its mail */
 .tb-link {
-  font: 700 13px / 16px var(--sans);
+  font: 500 13px / 16px var(--sans);
   color: var(--brand);
   justify-self: start;
   text-align: left;
@@ -3567,17 +3784,17 @@ textarea {
   display: inline-flex;
   align-items: center;
   gap: 5px;
-  height: 22px;
+  height: 24px;
   padding: 0 3px 0 8px;
   border: 1px solid var(--line-2);
   border-radius: var(--r-s);
-  font: 12px var(--mono);
+  font: 400 13px var(--sans);
   color: var(--text);
 }
 .tb-chip button {
   color: var(--text-2);
   padding: 0 3px;
-  font-size: 11px;
+  font-size: 13px;
 }
 .tb-chip button:hover {
   color: var(--text);
@@ -3590,7 +3807,7 @@ textarea {
   border: 0;
   outline: none;
   background: none;
-  font: 13px / 20px var(--sans);
+  font: 400 13px / 20px var(--sans);
   color: var(--text);
 }
 .tb-chips input:focus-visible,
@@ -3613,7 +3830,7 @@ textarea {
   align-items: baseline;
   gap: 8px;
   padding: 5px 4px 5px 9px;
-  border-radius: 4px;
+  border-radius: var(--r-m);
   background: var(--card);
   font-size: 13px;
   line-height: 18px;
@@ -3624,7 +3841,7 @@ textarea {
   background: var(--hi);
 }
 .tb-mail b {
-  font-weight: 700;
+  font-weight: 500;
   color: var(--text);
   white-space: nowrap;
 }
@@ -3639,14 +3856,14 @@ textarea {
 .tb-mail [data-rmmail] {
   color: var(--text-2);
   padding: 0 4px;
-  font-size: 11px;
+  font-size: 13px;
 }
 .tb-mail [data-rmmail]:hover {
   color: var(--text);
 }
 /* under a mail: the todos it's on */
 .invite.todo-of {
-  margin: 6px 36px 0;
+  margin: 8px 24px 0;
 }
 /* in notes: the notes linking to a mail, event or todo, one line as "linked from" */
 .in-notes {
@@ -3663,7 +3880,7 @@ textarea {
   overflow-wrap: anywhere;
 }
 .thread .in-notes {
-  margin: 10px 36px 0;
+  margin: 12px 24px 0;
 }
 .evform .in-notes {
   padding: 4px 0 4px 28px; /* under the rows' text, past their icons */
@@ -3671,7 +3888,7 @@ textarea {
 }
 .tb-when {
   margin-left: 8px;
-  font: 12px var(--mono);
+  font: 400 13px var(--sans);
   color: var(--text-3);
 }
 /* tasks inside a todo */
@@ -3684,7 +3901,7 @@ textarea {
   display: flex;
   align-items: flex-start;
   gap: 8px;
-  font: 13px / 20px var(--sans);
+  font: 400 13px / 20px var(--sans);
   color: var(--text);
 }
 .tb-task .tb-ring {
@@ -3701,7 +3918,7 @@ textarea {
 }
 .tb-task > button:last-child {
   color: var(--text-3);
-  font-size: 11px;
+  font-size: 13px;
   padding: 0 4px;
   opacity: 0;
 }
@@ -3717,7 +3934,7 @@ textarea {
   resize: none;
   background: none;
   padding: 6px 0;
-  font: 13px / 20px var(--sans);
+  font: 400 13px / 20px var(--sans);
   color: var(--text);
 }
 /* under 1200px (where mail hides its contact pane) the form lays over the board instead of squeezing it;
@@ -3727,7 +3944,7 @@ textarea {
     position: fixed;
     top: 0;
     right: 0;
-    bottom: 0;
+    bottom: 44px; /* the key bar stays in sight */
     z-index: 25;
     border-left-color: var(--line-2);
   }
@@ -3735,8 +3952,8 @@ textarea {
     box-shadow: 0 0 30px rgba(0, 0, 0, 0.18);
   }
   .tb.editing .tb-cols {
-    padding-right: 398px;
-    scroll-padding-right: 398px;
+    padding-right: 320px;
+    scroll-padding-right: 320px;
   }
 }
 /* phones: the form takes the screen above the tab bar, like the calendar pane */
@@ -3776,15 +3993,17 @@ textarea {
 }
 .nt-sh {
   display: flex;
-  align-items: baseline;
-  gap: 10px;
-  padding: 22px 16px 12px 24px;
+  align-items: center;
+  gap: 4px;
+  height: 64px;
+  flex-shrink: 0;
+  padding: 0 12px 0 20px;
   min-width: 0;
 }
 .nt-sh h1,
 .nt-h h1 {
   margin: 0;
-  font: 400 22px / 28px var(--sans);
+  font: 500 18px / 28px var(--sans);
   color: var(--text);
   white-space: nowrap;
 }
@@ -3793,24 +4012,27 @@ textarea {
 }
 .nt-dir {
   color: var(--text-3);
-  font: 400 11px / 16px var(--mono);
+  font: 400 12px / 16px var(--sans);
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
   min-width: 0;
+  margin-left: 6px;
 }
 .nt-list {
   flex: 1;
   min-height: 0;
   overflow-y: auto;
-  padding: 4px 0 24px;
+  padding: 0 8px 24px;
 }
 .nt-row {
   display: block;
   width: 100%;
+  height: 32px;
   text-align: left;
-  padding: 0 16px 0 calc(24px + var(--d) * 16px);
-  font: 400 14px / 30px var(--sans);
+  padding: 0 12px 0 calc(12px + var(--d) * 24px);
+  line-height: 32px;
+  border-radius: var(--r-m);
   color: var(--text-2);
   white-space: nowrap;
   overflow: hidden;
@@ -3819,30 +4041,30 @@ textarea {
 }
 .nt-row:hover {
   color: var(--text);
-  background: var(--hover);
+  background: var(--card);
 }
 .nt-row.on {
   color: var(--text);
   background: var(--hi);
-  box-shadow: inset 3px 0 0 var(--brand);
+  box-shadow: inset 0 0 0 1px var(--line);
 }
 .nt-row:focus-visible {
   outline-offset: -2px; /* inside: the list's scroll box clips a ring outside a full-width row */
 }
 .nt-fold {
-  color: var(--text);
-  font-weight: 700;
+  color: var(--text-2);
 }
 .nt-tw {
   display: inline-grid;
   place-items: center;
-  width: 10px;
-  margin-right: 6px;
+  width: 16px;
+  margin-right: 8px;
   color: var(--text-3);
+  vertical-align: -3px;
 }
 .nt-tw svg {
-  width: 9px;
-  height: 9px;
+  width: 16px;
+  height: 16px;
 }
 .nt-quiet {
   color: var(--text-3);
@@ -3863,9 +4085,10 @@ textarea {
 }
 .nt-h {
   display: flex;
-  align-items: baseline;
+  align-items: center;
   gap: 12px;
-  padding: 22px var(--nt-gut) 12px;
+  min-height: 64px;
+  padding: 12px var(--nt-gut);
   min-width: 0;
 }
 .nt-h h1 {
@@ -3878,7 +4101,7 @@ textarea {
 .nt-said {
   flex-shrink: 0;
   color: var(--text-3);
-  font: 400 12px / 16px var(--mono);
+  font: 400 13px / 16px var(--sans);
 }
 .nt-said.warn {
   color: var(--danger);
@@ -3949,7 +4172,7 @@ textarea {
 .nt-body .cm-wl-on {
   outline: 2px solid var(--brand);
   outline-offset: 1px;
-  border-radius: 2px;
+  border-radius: var(--r-s);
 }
 .nt-body .cm-wl {
   color: var(--link);
@@ -3965,7 +4188,7 @@ textarea {
   margin: 3px 0;
   object-fit: contain;
   object-position: left top;
-  border-radius: 4px;
+  border-radius: var(--r-m);
   vertical-align: bottom;
 }
 /* below its text, while that is edited */
@@ -3976,12 +4199,12 @@ textarea {
 }
 .nt-nopic {
   color: var(--text-3);
-  font: 400 12px / 18px var(--mono);
+  font: 400 13px / 18px var(--sans);
   overflow-wrap: anywhere;
 }
 /* the live view (livemarks.ts): a note reads as a page. The heights are the same raw or drawn */
 .nt-body.editor .cm-editor .cm-content {
-  font-size: 17px;
+  font-size: 16px;
   line-height: 28px;
 }
 /* more room above a heading than below it: it belongs to what follows */
@@ -4019,13 +4242,14 @@ textarea {
 .nt-body .md-h1,
 .nt-body .md-h2,
 .nt-body .md-h3 {
-  font-size: 30px;
+  font-weight: 500;
+  font-size: 26px;
   line-height: 38px;
   letter-spacing: -0.01em;
-  color: var(--text-h);
+  color: var(--text);
 }
 .nt-body .md-h2 {
-  font-size: 23px;
+  font-size: 20px;
   line-height: 32px;
 }
 .nt-body .md-h3 {
@@ -4041,7 +4265,7 @@ textarea {
 }
 .nt-body .md-code {
   padding: 1px 4px;
-  border-radius: 3px;
+  border-radius: var(--r-m);
   background: var(--hi);
   font-size: 14px;
 }
@@ -4080,7 +4304,7 @@ textarea {
   height: 16px;
   margin: 0;
   border: 1.5px solid var(--text-3);
-  border-radius: 3px;
+  border-radius: var(--r-s);
   cursor: inherit;
 }
 .nt-body .cm-box:hover input:enabled {
@@ -4091,11 +4315,14 @@ textarea {
   background: var(--brand);
 }
 .nt-body .cm-box input:checked::before {
-  content: "✓";
+  content: "";
   display: block;
-  font: 700 11px / 13px var(--sans);
-  text-align: center;
-  color: var(--page);
+  width: 4px;
+  height: 8px;
+  margin: 0.5px auto 0;
+  border: solid var(--on-brand);
+  border-width: 0 1.5px 1.5px 0;
+  transform: rotate(45deg);
 }
 .nt-body .cm-wl-on:has(.cm-box) {
   outline: none; /* the outline Tab gives it goes round the box alone */
@@ -4177,7 +4404,7 @@ textarea {
   padding-left: calc(10px + var(--sp));
 }
 .nt-body .cm-th {
-  font-weight: 700;
+  font-weight: 500;
 }
 .nt-body .cm-th > .cm-td {
   background: var(--card);
@@ -4239,7 +4466,7 @@ textarea {
   color: var(--text);
 }
 .nt-q {
-  margin: 0 16px 6px 24px;
+  margin: 0 20px 8px;
   padding: 4px 0;
   font: 400 14px / 22px var(--sans);
 }
@@ -4251,16 +4478,17 @@ textarea {
 .nt-hit {
   display: flex;
   flex-direction: column;
-  padding: 5px 16px 5px 24px;
+  padding: 6px 12px;
+  border-radius: var(--r-m);
   cursor: pointer;
   min-width: 0;
 }
 .nt-hit b {
-  font: 600 14px / 20px var(--sans);
+  font: 500 14px / 20px var(--sans);
   color: var(--text);
 }
 .nt-hit span {
-  font-size: 12px;
+  font-size: 13px;
   line-height: 18px;
   color: var(--text-2);
   white-space: nowrap;
@@ -4272,12 +4500,12 @@ textarea {
   background: var(--hi);
 }
 .nt-hit.on {
-  box-shadow: inset 3px 0 0 var(--brand);
+  box-shadow: inset 0 0 0 1px var(--line);
 }
 .nt-hit mark {
   background: var(--hi);
   color: var(--text);
-  font-weight: 600;
+  font-weight: 500;
 }
 .nt-ask {
   display: flex;
@@ -4288,11 +4516,11 @@ textarea {
 }
 .nt-title {
   padding: 0;
-  font: 400 22px / 28px var(--sans);
+  font: 500 18px / 28px var(--sans);
 }
 .nt-ask-say {
   color: var(--text-3);
-  font: 400 12px / 16px var(--mono);
+  font: 400 13px / 16px var(--sans);
 }
 .nt-ask-say.err {
   color: var(--danger);
@@ -4348,4 +4576,16 @@ textarea {
 }
 .syncbtns button {
   min-height: 24px; /* the 24 px hit area */
+}
+
+/* the dialog takes the focus itself: its edge is enough */
+.ai:focus-visible {
+  outline: none;
+}
+.ai > :last-child:not(.ai-foot) {
+  margin-bottom: 16px;
+}
+/* on a line with its icon */
+.tb-link[data-a="attach-mail"] {
+  margin-block: -1px;
 }

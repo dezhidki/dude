@@ -481,7 +481,9 @@ export function AiSection() {
     <>
       {aiState.setup ? (
         <section>
-          <h2 id="set-ai">ai</h2>
+          <div class="side">
+            <h2 id="set-ai">ai</h2>
+          </div>
           <Seg
             attr="ai"
             pick={pickProvider}
@@ -556,7 +558,7 @@ export function AiSection() {
                 </p>
               ) : null}
               {p() === 'claude' || model() ? (
-                <div class="setrow">
+                <div class="setrow try">
                   <span class="hint">{aiState.busy ? 'ai thinking. Esc stops.' : ''}</span>
                   <button data-a="ai-test" onClick={press('ai-test')} title={tip('ai-test')}>
                     {aiState.busy ? 'stop' : 'try'}
