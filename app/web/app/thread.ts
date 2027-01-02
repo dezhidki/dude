@@ -7,7 +7,7 @@ import { errText, fullStop } from '../errors.ts';
 import { toPeople } from '../reply.ts';
 import { blankDraft, focusComposer, openCopy, stashReply } from './compose.ts';
 import { B, type Composer, type Conv, change, keyOf, M, type Mail1, minus, plus, root, S, toast } from './core.ts';
-import { current, mergeMsgs, prefetch, related, visible } from './data.ts';
+import { mergeMsgs, related, visible } from './data.ts';
 import { scheduled, scheduledDraft, setScheduled } from './send.ts';
 import { SET, setSetting } from './settings.tsx';
 
@@ -322,17 +322,8 @@ export function step(d: number) {
   S.sel = Math.max(0, Math.min(v.length - 1, S.sel + d));
   if (S.screen === 'thread') {
     void openThread(v[S.sel]);
-  } else {
-    updateSel();
   }
   onSettled(scrollSel);
-}
-
-function updateSel() {
-  if (S.screen !== 'list' || !root.querySelector('.list')) {
-    return;
-  }
-  prefetch(current()); // only the highlight moves, and the pane beside it follows
 }
 
 // Inside a conversation: arrows move between its messages; J/K move between conversations.

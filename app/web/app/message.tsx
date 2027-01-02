@@ -28,7 +28,7 @@ import {
 import { InNotes } from './dudelinks.tsx';
 import { press } from './events.ts';
 import { ic } from './icons.tsx';
-import { answerInvite, meetingOf, rsvpOf } from './invites.ts';
+import { meetingOf, rsvp, rsvpOf } from './invites.ts';
 import { openFile } from './layer.tsx';
 import { linkingTo } from './notes.ts';
 import { alwaysFrom, alwaysImages, imagesOff, imagesOn, showImages, toggleMsg } from './thread.ts';
@@ -486,7 +486,7 @@ function Invite(props: { i: number }) {
                         data-rsvp={`${props.i}:${x}`}
                         onClick={on((e) => {
                           e.stopPropagation();
-                          void answerInvite(S.msgs[props.i], x);
+                          void rsvp(S.msgs[props.i], x);
                         })}
                         aria-pressed={rsvpOf(v()) === x ? 'true' : 'false'}
                       >

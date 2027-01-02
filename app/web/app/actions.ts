@@ -183,6 +183,11 @@ export async function undo() {
     toast(u.back());
     return;
   }
+  if ('answer' in u) {
+    clearTimeout(u.answer);
+    toast('undone.');
+    return;
+  }
   const threads = await u.threads;
   if (!threads) {
     return; // it failed: nothing to undo, and its toast said so

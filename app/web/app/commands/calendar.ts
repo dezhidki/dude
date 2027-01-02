@@ -47,7 +47,7 @@ import {
 } from '../calendar.ts';
 import { meAddr } from '../compose.ts';
 import { B, calOpt, change, chord, type EventField, type EventForm, LS, MOD, S, toast } from '../core.ts';
-import { answerInvite, inviteHere, inviteRefusal, invOf } from '../invites.ts';
+import { answerInvite, inviteHere, inviteRefusal, invOf, rsvp } from '../invites.ts';
 import { openCmd } from '../layer.tsx';
 import { SET, setSetting } from '../settings.tsx';
 import { evOf, formUnsaved, isEvDone, pickEvent, toggleEvDone, UNSAVED, weekPick } from '../todo.ts';
@@ -534,7 +534,7 @@ export const CALENDAR = table([
       a: ['invite', ...al],
       when: () => !!inviteHere(),
       inputs: schema({ target: ref('message', 'the invitation mail in the open conversation') }, ['target']),
-      run: () => answerInvite(inviteHere(), x),
+      run: () => rsvp(inviteHere(), x),
       apply: (v) => {
         const i = msgIndex(v.target),
           inv = S.msgs[i]?.invite;

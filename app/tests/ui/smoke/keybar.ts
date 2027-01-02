@@ -14,6 +14,13 @@ export const keybar: Step[] = [
     'keybar cap',
     `const c = document.querySelector('.keybar [data-k="cmd"] .key'), ev = (t) => document.body.dispatchEvent(new KeyboardEvent(t, { key: 'Control', bubbles: true })); ev('keydown'); const down = c.classList.contains('down'); ev('keyup'); if (!down || c.classList.contains('down')) throw new Error('cap: down ' + down + ', then ' + c.className)`,
   ],
+  // reached by E on the mail before it, an invitation has its answers on the bar too: it was never moved to
+  [
+    'keybar invite after done',
+    `window.__inv = () => [...document.querySelectorAll('.row')].findIndex((r) => /Invitation: Research/.test(r.textContent)); const was = __inv(); __pick(was - 1); __key('e'); return __until(() => __S.sel === __inv() && /Yyes/.test(__bar()), 2000).catch(() => { throw new Error('bar: ' + __bar()); }).then(() => { __key('z'); return __until(() => __toast() === 'undone.' && __inv() === was, 2000); })`,
+    '.row',
+    500,
+  ],
   [
     'keybar invite',
     `const i = [...document.querySelectorAll('.row')].findIndex((r) => /Invitation: Research/.test(r.textContent)); if (i < 0) throw new Error('no invitation in the list'); __pick(i); return __until(() => __bar() === 'Edone Hremind Ccompose Yyes Mmaybe Nno').catch(() => { throw new Error('bar: ' + __bar()); })`,
@@ -22,6 +29,16 @@ export const keybar: Step[] = [
   [
     'keybar invite held',
     `window.__said = []; window.__rsvp = __demo.rsvp; __demo.rsvp = async (...a) => (__said.push(a[1]), __rsvp.apply(__demo, a)); const sel = __S.sel; for (let n = 0; n < 5; n++) __key('n', { repeat: true }); if (__said.length || __S.sel !== sel) throw new Error('held: said ' + __said + ', at ' + __S.sel); __key('x'); while (__S.sel > sel) __key('k'); while (__S.sel < sel) __key('j'); if (/Yyes/.test(__bar())) throw new Error('picked: ' + __bar()); __key('y'); __key('Escape'); if (__said.length || __S.picked.size) throw new Error('picked: said ' + __said)`,
+  ],
+  // N waits out the undo send time: Z takes the no back, and nobody is told
+  [
+    'keybar no undone',
+    `window.__said = []; __demo.rsvp = async (...a) => (__said.push(a[1]), __rsvp.apply(__demo, a)); __pick(__inv()); return __until(() => /Yyes/.test(__bar())).then(() => { const sel = __S.sel; __key('n'); return __until(() => /^not going\\. Z undo/.test(__toast()) && !/Yyes/.test(__bar())).then(() => { if (__S.sel !== sel || __said.length) throw new Error('N: said ' + __said + ', at ' + __S.sel); __key('z'); return __until(() => /Yyes/.test(__bar()) && __toast() === 'undone.'); }); }).then(() => new Promise((r) => setTimeout(r, 3300))).then(() => { if (__said.length || /"no"/.test(localStorage.getItem('dude:rsvp'))) throw new Error('told: ' + __said); })`,
+  ],
+  // left alone it is told once, of its own mail, wherever the highlight is by then
+  [
+    'keybar no told',
+    `__key('n'); __key('n'); const sel = __S.sel; if (__said.length || sel !== __inv() + 1) throw new Error('at once: ' + __said + ', at ' + sel); return __until(() => /^not going\\. (organizer told|calendar updated)/.test(__toast()), 5000).then(() => { if (__said.join() !== 'no' || __S.sel !== sel || !/"no"/.test(localStorage.getItem('dude:rsvp'))) throw new Error('said ' + __said + ', at ' + __S.sel); localStorage.removeItem('dude:rsvp'); __said.length = 0; __pick(__inv()); })`,
   ],
   // one tap answers it, a second while that is on its way does not; then the keys are the list's again
   [
