@@ -415,7 +415,7 @@ export const people: Step[] = [
   ],
   [
     'rsvp enter click',
-    `window.__rsv = __demo.rsvp; window.__rsn = 0; __demo.rsvp = async (...a) => { __rsn++; return __rsv.apply(__demo, a); }; const b = document.querySelector('.msg.open [data-rsvp$=":yes"]'); b.click(); b.focus(); return __until(() => __rsn === 1, 2000)`,
+    `window.__rsv = __demo.rsvp; window.__rsn = 0; __demo.rsvp = async (...a) => { __rsn++; return __rsv.apply(__demo, a); }; const b = document.querySelector('.msg.open [data-rsvp$=":yes"]'); b.click(); b.focus(); return __until(() => __rsn === 1, 5000)`,
   ],
   ['rsvp enter key', 'real:F2', undefined, 50],
   [

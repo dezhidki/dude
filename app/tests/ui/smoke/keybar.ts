@@ -30,7 +30,7 @@ export const keybar: Step[] = [
     'keybar invite held',
     `window.__said = []; window.__rsvp = __demo.rsvp; __demo.rsvp = async (...a) => (__said.push(a[1]), __rsvp.apply(__demo, a)); const sel = __S.sel; for (let n = 0; n < 5; n++) __key('n', { repeat: true }); if (__said.length || __S.sel !== sel) throw new Error('held: said ' + __said + ', at ' + __S.sel); __key('x'); while (__S.sel > sel) __key('k'); while (__S.sel < sel) __key('j'); if (/Yyes/.test(__bar())) throw new Error('picked: ' + __bar()); __key('y'); __key('Escape'); if (__said.length || __S.picked.size) throw new Error('picked: said ' + __said)`,
   ],
-  // N waits out the undo send time: Z takes the no back, and nobody is told
+  // an answer waits out the undo send time: Z takes the no back, and nobody is told
   [
     'keybar no undone',
     `window.__said = []; __demo.rsvp = async (...a) => (__said.push(a[1]), __rsvp.apply(__demo, a)); __pick(__inv()); return __until(() => /Yyes/.test(__bar())).then(() => { const sel = __S.sel; __key('n'); return __until(() => /^not going\\. Z undo/.test(__toast()) && !/Yyes/.test(__bar())).then(() => { if (__S.sel !== sel || __said.length) throw new Error('N: said ' + __said + ', at ' + __S.sel); __key('z'); return __until(() => /Yyes/.test(__bar()) && __toast() === 'undone.'); }); }).then(() => new Promise((r) => setTimeout(r, 3300))).then(() => { if (__said.length || /"no"/.test(localStorage.getItem('dude:rsvp'))) throw new Error('told: ' + __said); })`,
@@ -40,10 +40,15 @@ export const keybar: Step[] = [
     'keybar no told',
     `__key('n'); __key('n'); const sel = __S.sel; if (__said.length || sel !== __inv() + 1) throw new Error('at once: ' + __said + ', at ' + sel); return __until(() => /^not going\\. (organizer told|calendar updated)/.test(__toast()), 5000).then(() => { if (__said.join() !== 'no' || __S.sel !== sel || !/"no"/.test(localStorage.getItem('dude:rsvp'))) throw new Error('said ' + __said + ', at ' + __S.sel); localStorage.removeItem('dude:rsvp'); __said.length = 0; __pick(__inv()); })`,
   ],
+  // another answer in the wait goes in its place (the palette's: the keys are the list's again by then)
+  [
+    'keybar answer changed',
+    `return __until(() => /Yyes/.test(__bar())).then(() => { __key('m'); return __until(() => /^maybe\\. Z undo/.test(__toast())); }).then(() => { __key('k', { ctrlKey: true }); return __until(() => document.querySelector('.cmd input')); }).then(() => { __type('.cmd input', 'rsvp: no'); return __until(() => [...document.querySelectorAll('.cmd li')].find((l) => /^RSVP: no/i.test(l.querySelector('.t')?.textContent ?? ''))).catch(() => { throw new Error('palette: ' + document.querySelector('.cmd')?.textContent.slice(0, 200)); }); }).then((l) => { l.click(); return __until(() => __toast().startsWith('not going. '), 2000); }).then(() => __until(() => /organizer told|calendar updated/.test(__toast()), 5000)).then(() => { if (__said.join() !== 'no') throw new Error('said ' + __said); localStorage.removeItem('dude:rsvp'); __said.length = 0; __key('j'); __pick(__inv()); })`,
+  ],
   // one tap answers it, a second while that is on its way does not; then the keys are the list's again
   [
     'keybar invite answered',
-    `while (!/Invitation: Research/.test(document.querySelector('.row.sel')?.textContent ?? '') && __S.sel > 0) __key('k'); return __until(() => /Yyes/.test(__bar())).then(() => { const sel = __S.sel; __key('y'); __key('y'); return __until(() => /organizer told|calendar updated/.test(__toast())).then(() => { if (__said.join() !== 'yes' || __S.screen !== 'list' || __S.sel !== sel || /Yyes/.test(__bar())) throw new Error('said ' + __said + ', ' + __S.screen + ' ' + __S.sel + ', ' + __bar()); __key('n'); if (__said.length !== 1 || __S.sel !== sel + 1) throw new Error('then N: said ' + __said + ', at ' + __S.sel); }); }).finally(() => { __demo.rsvp = __rsvp; })`,
+    `while (!/Invitation: Research/.test(document.querySelector('.row.sel')?.textContent ?? '') && __S.sel > 0) __key('k'); return __until(() => /Yyes/.test(__bar())).then(() => { const sel = __S.sel; __key('y'); __key('y'); if (__said.length) throw new Error('at once'); return __until(() => /organizer told|calendar updated/.test(__toast()), 5000).then(() => { if (__said.join() !== 'yes' || __S.screen !== 'list' || __S.sel !== sel || /Yyes/.test(__bar())) throw new Error('said ' + __said + ', ' + __S.screen + ' ' + __S.sel + ', ' + __bar()); __key('n'); if (__said.length !== 1 || __S.sel !== sel + 1) throw new Error('then N: said ' + __said + ', at ' + __S.sel); }); }).finally(() => { __demo.rsvp = __rsvp; })`,
   ],
   // the row's star is that row's, whatever is picked
   [
