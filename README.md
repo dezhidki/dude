@@ -6,7 +6,7 @@ No super. Just email. Keyboard-first desktop client for Gmail and Microsoft 365.
 
 [![AI License](https://oss.korext.com/api/ai-license-badge/dezhidki/dude)](AI-LICENSE)
 
-https://github.com/user-attachments/assets/83fb94ba-ffca-4114-b55c-4f458a61f87e
+https://github.com/user-attachments/assets/7330e9f0-f5d0-4db5-bedc-e0678b7c07f4
 
 
 ## Download
