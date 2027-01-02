@@ -33,6 +33,7 @@ import { SET } from './settings.tsx';
 import { readSync } from './sync.ts';
 import { dropWide, openThread, takeServerCopies, tidyDrafts } from './thread.ts';
 import { stampRefs } from './todo.ts';
+import { startUpdates } from './updates.tsx';
 
 const seenMail = new Set();
 let pollReady = false;
@@ -279,6 +280,7 @@ export function start() {
       }
     });
   }
+  startUpdates();
   void readSync(); // Sync Notes in the palette, and a stop toasted, before settings is ever opened
   const mail = window.mail;
   if (mail?.pushStatus) {

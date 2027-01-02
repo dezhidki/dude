@@ -24,7 +24,7 @@ import './ca.ts';
 import * as calendar from './calendar.ts';
 import { download } from './files.ts';
 import * as history from './history.ts';
-import { type Calls, callOk, type NoteCalls, noteCallOk } from './ipcargs.ts';
+import { type Calls, callOk, type NoteCalls, noteCallOk, type UpdateCalls, updateCallOk } from './ipcargs.ts';
 import { busNames, keyringFor, mergeKept, pack, unpack, Vault } from './keys.ts';
 import * as local from './local.ts';
 import { looksProcess } from './looks.ts';
@@ -34,6 +34,7 @@ import * as notes from './notes.ts';
 import * as notesync from './notesync.ts';
 import type { Acct } from './oauth.ts';
 import * as oauth from './oauth.ts';
+import { placeOf, STOPPED, updater } from './updates.ts';
 
 type Fn = (...args: unknown[]) => unknown;
 
@@ -726,6 +727,47 @@ ipcMain.on('notes-now', (e, ...args: unknown[]) => {
     e.sender === win?.webContents && noteCallOk('write', args)
       ? notes.saveNow(...(args as Parameters<typeof notes.saveNow>))
       : 'refused';
+});
+
+// A new release (updates.ts): its own calls, none with an argument. Main keeps what it found
+const updates = updater({
+  version: app.getVersion(),
+  place: () =>
+    placeOf({
+      packaged: app.isPackaged,
+      platform: process.platform,
+      arch: process.arch,
+      env: process.env,
+      exe: process.execPath,
+      temp: app.getPath('temp'),
+    }),
+  progress: (p) => win?.webContents.send('dude:update', p),
+  args: process.argv.slice(1),
+  quit: () => app.quit(), // the usual way: before-quit, then the page's pagehide keeps drafts and notes
+  back: () => {
+    logError('update restart', new Error('the installer did not start'));
+    app.relaunch();
+  },
+});
+app.on('quit', () => updates.quit());
+const updateHandlers: {
+  [K in keyof UpdateCalls]: () => ReturnType<UpdateCalls[K]> | Awaited<ReturnType<UpdateCalls[K]>>;
+} = { state: updates.state, check: updates.check, get: updates.get, cancel: updates.cancel, restart: updates.restart };
+ipcMain.handle('updates', async (e, name: string, ...args: unknown[]) => {
+  if (e.sender !== win?.webContents) {
+    throw new Error('refused');
+  }
+  if (!updateCallOk(name, args)) {
+    throw new Error(`bad call ${name}`);
+  }
+  try {
+    return await updateHandlers[name]();
+  } catch (err) {
+    if (name !== 'check' && (err as Error).message !== STOPPED) {
+      logError(`update ${name}`, err); // a check fails offline, as expected
+    }
+    throw err;
+  }
 });
 
 // Renew the access token before it runs out (every 5 minutes, when under 15 minutes are left),

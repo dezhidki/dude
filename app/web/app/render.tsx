@@ -19,6 +19,7 @@ import { Thread } from './message.tsx';
 import { NotesPage } from './notes.tsx';
 import { Pane } from './pane.tsx';
 import { Settings } from './settings.tsx';
+import { updateSaid } from './updates.tsx';
 import { HPX, Week } from './week.tsx';
 
 // nothing is drawn till the start knows the first screen (the desktop app first asks for the account, then shows the
@@ -178,7 +179,12 @@ function Shell() {
         >
           <ic.note />
         </button>
-        <button data-a="cmd" onClick={press('cmd')} aria-label="More">
+        <button
+          data-a="cmd"
+          class={{ news: !!updateSaid() }}
+          onClick={press('cmd')}
+          aria-label={`More ${updateSaid()}`.trim()}
+        >
           <ic.more />
         </button>
       </div>

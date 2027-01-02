@@ -99,6 +99,7 @@ import {
   todoFromMail,
   weekPick,
 } from './todo.ts';
+import { updateKey } from './updates.tsx';
 
 async function signIn(provider: Exclude<Provider, 'demo'>) {
   const email = (S.email || '').trim();
@@ -479,6 +480,8 @@ function layerKey({ e, k, mod }: Key): boolean {
   }
   if (o.kind === 'ai') {
     aiKey(e, mod);
+  } else if (o.kind === 'update') {
+    updateKey(e);
   } else if (k === 'Escape') {
     e.preventDefault();
     closeLayer();

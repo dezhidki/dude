@@ -9,6 +9,7 @@ import { current } from './data.ts';
 import { press } from './events.ts';
 import { inviteForKeys } from './invites.ts';
 import { Keys } from './layer.tsx';
+import { openUpdates, updateSaid } from './updates.tsx';
 
 /** a button of the bar: what it runs, its word, and the row its key is read from when it runs no command */
 interface Act {
@@ -137,6 +138,17 @@ export function KeyBar() {
           {(a) => <Button a={a()} />}
         </For>
       </div>
+      {updateSaid() ? (
+        <button
+          class="upd-out"
+          data-k="update"
+          title="Show Update"
+          onMouseDown={(e) => e.preventDefault()}
+          onClick={() => void openUpdates(true)}
+        >
+          {updateSaid()}
+        </button>
+      ) : null}
       <span class="me">{S.account?.email || ''}</span>
       <Button a={{ id: 'cmd', word: 'command', key: 'command' }} narrow />
       <Button a={{ id: 'keyboard-shortcuts', word: 'keys' }} narrow />

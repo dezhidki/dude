@@ -7,7 +7,7 @@ import type { Repeat } from '../../web/api.ts';
 import { fakeModules } from './fake-modules.ts';
 
 fakeModules({ './oauth.ts': "export const freshToken = async () => 't';" }); // no Electron here
-const { callOk, effortOk, noteCallOk } = await import('../../desktop/ipcargs.ts');
+const { callOk, effortOk, noteCallOk, updateCallOk } = await import('../../desktop/ipcargs.ts');
 const { recurrenceXml } = await import('../../desktop/ews.ts');
 const { gRecurrence } = await import('../../desktop/gcal.ts');
 
@@ -157,4 +157,12 @@ for (const e of [undefined, '', 'default', 'minimal', 'HIGH', '--x', 2]) {
 }
 // EF5: a provider this dude does not know (a later dude's, a hand edit) takes none, and does not throw
 assert.strictEqual(effortOk('ollama' as never, 'high'), false);
+
+// an update call takes nothing: the window can't name what main gets or runs
+for (const name of ['state', 'check', 'get', 'cancel', 'restart']) {
+  assert.ok(updateCallOk(name, []), name);
+  assert.ok(!updateCallOk(name, ['https://evil.example/x']), name);
+}
+assert.ok(!updateCallOk('quit', []));
+assert.ok(!updateCallOk('constructor', []));
 console.log('ipcargs ok');

@@ -6,7 +6,7 @@ import { sameMail } from '../todos.ts';
 import { dayStart, parseWhen } from '../when.ts';
 import { act } from './actions.ts';
 import type { Command, Row } from './commands/command.ts';
-import { COMMANDS, DYN, ORDER } from './commands.ts';
+import { COMMANDS, command, DYN, ORDER } from './commands.ts';
 import { remind, whenOptions } from './compose.ts';
 import { clock, DAY, firstOf, fold, LS, listDate, M, now, type PickerMode, S, toast } from './core.ts';
 import { addSplit, current, customSplits, removeSplit, visible } from './data.ts';
@@ -18,6 +18,7 @@ import { sendLater } from './send.ts';
 import { rememberCaret, saveSnippet, snippets, useSnippet } from './snippets.ts';
 import { historyRows } from './sync.ts';
 import { attachMail, boardFilter, eventMails, labels, todos } from './todo.ts';
+import { updateSaid } from './updates.tsx';
 
 /** Move's and Label's rows: the folders, then a new one named as typed */
 function folderRows(q: string, mode: 'move' | 'copy'): Row[] {
@@ -265,7 +266,9 @@ export function paletteItems(q0: string | undefined): Row[] {
     (c) => !c.when || c.when(),
   );
   if (!q) {
-    return ok;
+    // a narrow window has no key bar to say that a new dude is out: first here. Wide, Enter keeps its usual row
+    const up = command('check-updates');
+    return innerWidth <= 768 && updateSaid() ? [up, ...ok.filter((c) => c !== up)] : ok;
   }
   return ok.filter((c) => `${c.t} ${(c.a || []).join(' ')}`.toLowerCase().includes(q));
 }

@@ -1,7 +1,7 @@
 // What each call from the window may take, checked in main before it runs: main trusted the window's TypeScript types
 // alone. Each argument is checked at its top (a string, a number, an object, one of some words); what a call reads
 // deeper into a request is checked where it is written (calshared.ts repeatOk).
-import type { Action, AiEffort, AiProvider, Answer, Mail, Notes, Store } from '../web/api.ts';
+import type { Action, AiEffort, AiProvider, Answer, Mail, Notes, Store, Updates } from '../web/api.ts';
 
 /** the calls main answers: the page's Mail contract, less its events, with setUnread sent as unread */
 export type Calls = Omit<Mail, 'onOpen' | 'onDo' | 'onAuth' | 'onMail' | 'setUnread'> & { unread: Mail['setUnread'] };
@@ -145,3 +145,15 @@ const NOTE_ARGS: { [K in keyof NoteCalls]: Checks<Parameters<NoteCalls[K]>> } = 
 };
 export const noteCallOk = (name: string, args: unknown[]): name is keyof NoteCalls =>
   Object.hasOwn(NOTE_ARGS, name) && fits(NOTE_ARGS[name as keyof NoteCalls], args);
+
+/** the update calls main answers (updates.ts): none takes an argument, so the window names no address, file or hash */
+export type UpdateCalls = Omit<Updates, 'onProgress'>;
+const UPDATE_ARGS: { [K in keyof UpdateCalls]: Checks<Parameters<UpdateCalls[K]>> } = {
+  state: [],
+  check: [],
+  get: [],
+  cancel: [],
+  restart: [],
+};
+export const updateCallOk = (name: string, args: unknown[]): name is keyof UpdateCalls =>
+  Object.hasOwn(UPDATE_ARGS, name) && fits(UPDATE_ARGS[name as keyof UpdateCalls], args);

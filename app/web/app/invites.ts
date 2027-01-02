@@ -114,7 +114,8 @@ export function readInvites() {
 /** why an invitation can't be answered, or '' */
 export const inviteRefusal = (v: Invite) => (v.cancelled ? 'event cancelled. nothing to rsvp.' : '');
 
-const telling = new Set<string | undefined>(); // the invitations whose answer is on its way
+/** read by a restart too, which waits for them (updates.tsx) */
+export const telling = new Set<string | undefined>(); // the invitations whose answer is on its way
 
 /** the conversation an answer is given in */
 const convHere = () => (S.screen === 'thread' ? S.open : current());

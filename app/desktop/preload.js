@@ -101,6 +101,22 @@ contextBridge.exposeInMainWorld(
   }),
 );
 
+/** @param {string} name */
+const update = (name) => ipcRenderer.invoke('updates', name);
+
+// a new release (desktop/updates.ts): main keeps what it found, so no call here names an address or a file
+contextBridge.exposeInMainWorld(
+  'updates',
+  /** @type {import('../web/api.ts').Updates} */ ({
+    state: () => update('state'),
+    check: () => update('check'),
+    get: () => update('get'),
+    cancel: () => update('cancel'),
+    restart: () => update('restart'),
+    onProgress: (cb) => ipcRenderer.on('dude:update', (_, p) => cb(p)),
+  }),
+);
+
 // the looks process's port (desktop/looks.ts) to the page, which colours its boxes there (web/looks.ts)
 const page = /** @type {{ postMessage(m: string, origin: string, ports: unknown[]): void }} */ (
   /** @type {unknown} */ (globalThis)
