@@ -8,6 +8,7 @@ import type { StepView } from '../aiplan.ts';
 import type {
   Account,
   Action,
+  Answer,
   Backend,
   CalEvent,
   Folder,
@@ -357,8 +358,8 @@ export type Undo =
     }
   /** a mail thrown away: its copies leave Drafts when away fires. back puts it back where it was */
   | { away: ReturnType<typeof setTimeout>; c: Composer; back: () => ToastMsg }
-  /** a no to an invitation (its id), told once answer fires: Z, a quit or a sign-out before then tells no one */
-  | { answer: ReturnType<typeof setTimeout>; id: string | undefined }
+  /** what you say to an invitation (its id), told once answer fires: Z, a quit or a sign-out before then tells no one */
+  | { answer: ReturnType<typeof setTimeout>; id: string | undefined; ans: Answer }
   | { snooze: string[] }
   | { todos: Todo[] }
   /** a note renamed, moved or trashed (noteacts.ts): note puts it back, and says so */

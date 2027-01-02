@@ -44,7 +44,7 @@ Builds are unsigned. First run:
 - **Triage**: done, remind me (snooze), star, read/unread, trash, spam, move, label (Gmail), mute, block sender, unsubscribe, "Get Me To Zero" bulk done.
 - **Folders**: move (V) to a folder, or make a new one there. Go to any folder from the palette.
 - **Compose**: markdown (bold, italic, code, lists, links), signature, To/Cc suggestions from your mail, each address a pill (the caret opens one as its text), snippets, attachments up to 25 MB each, drafts saved to the server.
-- **Undo send and discard**: off, 3, 5, 10 or 20 s. Discard keeps the Drafts copy till then. A no to an invite waits too: `Z` takes it back. Quit before then: organizer not told.
+- **Undo send and discard**: off, 3, 5, 10 or 20 s. Discard keeps the Drafts copy till then. An answer to an invite waits too: `Z` takes it back. Quit before then: organizer not told.
 - **Send later**: kept locally. App must be open when due. No attachments.
 - **Typed times** for remind, send later, events, jump to date: `8 am`, `2h`, `3 days`, `mon 9:30`, `aug 7`, `next week`, `this weekend`, `tomorrow 2 pm 30 min`, `dec 9 - 11`, `9.12.`, `dec 9 2027`, `all day`, `2-3pm`.
 - **Calendar**: day pane beside mail, week view, create/edit/delete events, all-day and multi-day events. Guests get real invites.

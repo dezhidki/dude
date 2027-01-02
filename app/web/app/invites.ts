@@ -41,15 +41,12 @@ export const invOf = () =>
   (S.screen === 'thread' && S.msgs.findLast(({ invite: v }) => v && !v.cancelled && !v.pending)?.invite) || null;
 
 const idOf = (v: Invite) => v.uid || v.ews;
-/** the no to it that still waits out its undo */
-const heldNo = (v: Invite) => M.undo.find((u) => 'answer' in u && u.id === idOf(v));
+/** the answer to it that still waits out its undo */
+const heldFor = (v: Invite) => M.undo.flatMap((u) => ('answer' in u && u.id === idOf(v) ? [u] : []))[0];
 
 export function rsvpOf(v: Invite): Answer | '' {
   ticks(); // M.undo is outside the store
-  if (heldNo(v)) {
-    return 'no';
-  }
-  const said = LS.get<Record<string, Answer>>('rsvp', {})[(v.uid || v.ews) as string]; // no id at all reads the key "undefined"
+  const said = heldFor(v)?.ans || LS.get<Record<string, Answer>>('rsvp', {})[(v.uid || v.ews) as string]; // no id at all reads the key "undefined"
   if (said) {
     return said;
   }
@@ -122,20 +119,20 @@ const telling = new Set<string | undefined>(); // the invitations whose answer i
 /** the conversation an answer is given in */
 const convHere = () => (S.screen === 'thread' ? S.open : current());
 
-/** your own answer (a key, a button, the palette): a no waits out the undo send time first, so Z takes it back, or
- * another answer in its place. N is also the list's next, and the organizer can't be untold */
+/** your own answer (a key, a button, the palette) waits out the undo send time first, so Z takes it back, or another
+ * answer in its place: the organizer can't be untold */
 export async function rsvp(m: Mail1 | undefined, ans: Answer) {
   const v = m?.invite,
     wait = SET().undoSeconds * 1000,
-    held = v && heldNo(v);
-  if (held && 'answer' in held) {
-    if (ans === 'no') {
+    held = v && heldFor(v);
+  if (held) {
+    if (ans === held.ans) {
       return;
     }
     clearTimeout(held.answer);
     M.undo = M.undo.filter((x) => x !== held);
   }
-  if (!v || ans !== 'no' || !wait || v.pending || v.cancelled || telling.has(idOf(v))) {
+  if (!v || !wait || v.pending || v.cancelled || telling.has(idOf(v))) {
     return answerInvite(m, ans);
   }
   const conv = convHere(), // not the one highlighted once the wait is out
@@ -145,9 +142,10 @@ export async function rsvp(m: Mail1 | undefined, ans: Answer) {
         void answerInvite(m, ans, conv);
       }, wait),
       id: idOf(v),
+      ans,
     };
   M.undo.push(u);
-  toast([`${SAID.no} `, 'Z', ' undo'], wait);
+  toast([`${SAID[ans]} `, 'Z', ' undo'], wait);
 }
 
 export async function answerInvite(of: Mail1 | undefined, ans: Answer, conv = convHere()) {

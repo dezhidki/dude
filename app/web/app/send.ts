@@ -331,7 +331,7 @@ export function keepForLater(why: 'quit' | 'out') {
   const stopped = M.undo.flatMap((u) => ('send' in u ? [u] : [])),
     open = S.composer; // read here: a write to the store inside a caller's change() shows only after it
   for (const u of M.undo) {
-    // thrown away: its copies stay in Drafts. A no still waiting: nobody is told, the invitation stays unanswered
+    // thrown away: its copies stay in Drafts. An answer still waiting: nobody is told, the invitation stays unanswered
     clearTimeout('send' in u ? u.send : 'away' in u ? u.away : 'answer' in u ? u.answer : undefined);
   }
   M.undo = M.undo.filter((u) => !('send' in u) && !('away' in u) && !('answer' in u));
