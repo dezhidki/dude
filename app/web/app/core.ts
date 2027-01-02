@@ -27,6 +27,7 @@ import type {
   ShowAs,
   SyncStatus,
   Thread,
+  UpdateInfo,
 } from '../api.ts';
 import { accent, css, inkOn } from '../color.ts';
 import { DemoBackend } from '../demo.ts';
@@ -188,6 +189,7 @@ export type Overlay =
       messageId?: string;
     }
   | { kind: 'keys' }
+  | { kind: 'update' }
   | AiOverlay
   | Lock;
 
@@ -337,6 +339,9 @@ interface State {
   keys?: KeyStatus | null;
   /** notes sync, as main last said (desktop only) */
   sync?: SyncStatus;
+  /** dude's own releases: what main said, what is on its way, how much of the file is here, and what failed (desktop
+   * only) */
+  update?: UpdateInfo & { busy: 'check' | 'get' | 'restart' | null; got: number; size: number; err: string };
   overlay: Overlay | null;
   sugg?: Sugg | null;
   menu: { sel: number } | null;
@@ -382,6 +387,10 @@ export const endEra = () => {
 };
 /** an answer that never comes: a new one each time, so what waits on it can be collected */
 const never = () => new Promise<never>(() => {});
+/** the calls that can mail people, and how many are on their way: a restart for an update waits for them (updates.tsx) */
+const MAILS = /^(send|invite|rsvp|cal(Create|Update|Delete)(Series)?)$/;
+let onWay = 0;
+export const mailing = () => onWay > 0;
 /** b, but the answer to a call asked in an era that has ended never comes. So nothing of an account that went (its
  * list, a mail, an error, an undo step) reaches the next one, and none of it runs while the page goes. Only send
  * answers still: go() and sendDue mark the outbox by it. A Proxy, so what the smoke test sets on B lands on b */
@@ -389,13 +398,20 @@ const guard = (b: Backend): Backend =>
   new Proxy(b, {
     get(t, k) {
       const f: unknown = Reflect.get(t, k);
-      if (typeof f !== 'function' || k === 'send') {
+      if (typeof f !== 'function') {
         return f;
       }
       return (...a: unknown[]) => {
         const at = era,
           r = f.apply(t, a);
-        return typeof r?.then === 'function'
+        if (MAILS.test(String(k)) && typeof r?.then === 'function') {
+          onWay++;
+          const done = () => {
+            onWay--;
+          };
+          r.then(done, done);
+        }
+        return k !== 'send' && typeof r?.then === 'function'
           ? r.then(
               (v: unknown) => (era === at ? v : never()),
               (e: unknown) => (era === at ? Promise.reject(e) : never()),

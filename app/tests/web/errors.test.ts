@@ -13,6 +13,7 @@ console.log('full stop ok');
 
 // what the desktop bridge puts before the mail engine's error goes
 assert.strictEqual(errText(new Error("Error invoking remote method 'mail': Error: server said no")), 'server said no');
+assert.strictEqual(errText(new Error("Error invoking remote method 'updates': Error: disk full.")), 'disk full.');
 assert.strictEqual(errText(new Error('server said no')), 'server said no');
 assert.strictEqual(errText('offline'), 'offline');
 // the calendar's sign-in gone says it is the calendar's: a mail sign-in gone (SIGNIN_NEEDED) shows the bar instead

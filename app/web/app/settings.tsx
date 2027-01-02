@@ -17,6 +17,7 @@ import { N } from './notes.ts';
 import { schedulePoll } from './start.ts';
 import { plainWarn, readSync, syncBad, syncLine, syncOff, syncSet } from './sync.ts';
 import { closeThread } from './thread.ts';
+import { readUpdate } from './updates.tsx';
 
 /** what the settings page sets (kept in localStorage) */
 export interface Prefs {
@@ -36,6 +37,8 @@ export interface Prefs {
   aiEfforts?: Partial<Record<AiProvider, AiEffort>>;
   /** the OpenRouter model picked, when its /models entry lists no reasoning: its runs send no effort */
   aiNoThink?: string;
+  /** false: no daily look for a new dude */
+  updates?: boolean;
 }
 
 export const SET = (): Prefs => ({ signature: '', undoSeconds: 3, ...LS.get<Partial<Prefs>>('settings', {}) });
@@ -66,6 +69,7 @@ export function openSettings() {
   void readKeys();
   void readAi();
   void readSync();
+  void readUpdate();
 }
 
 // One choice of a few: the button for what's set is on. data-<attr>=<value> is what events.js reads; the heading
@@ -428,6 +432,28 @@ export const Settings = () => (
         </section>
       ) : null}
       <AiSection />
+      {S.update ? (
+        <section>
+          <div class="side">
+            <h2 id="set-updates">updates</h2>
+            <p class="hint">
+              {`this is ${S.update.version}. ${SET().updates === false ? 'dude does not ask github.' : 'dude asks github once a day.'}`}
+            </p>
+          </div>
+          <Seg
+            attr="updates"
+            pick={(v) => setSetting('updates', v === 'on')}
+            opts={[
+              ['on', 'on'],
+              ['off', 'off'],
+            ]}
+            cur={SET().updates === false ? 'off' : 'on'}
+          />
+          <button class="link" data-a="check-updates" onClick={press('check-updates')}>
+            check now
+          </button>
+        </section>
+      ) : null}
       <section>
         <div class="side">
           <h2>keys</h2>

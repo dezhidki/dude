@@ -12,6 +12,7 @@ import { press } from './events.ts';
 import { ic } from './icons.tsx';
 import { LockDialog } from './keys.tsx';
 import { PICKERS, paletteItems } from './palette.ts';
+import { UpdateDialog } from './updates.tsx';
 
 export const Keys = (props: { k?: readonly string[] }) => (
   <For each={props.k || []}>{(x) => <span class="key">{glyph(x)}</span>}</For>
@@ -269,6 +270,8 @@ export const Layer = () => {
         focused?.blur();
         if (kind === 'keys') {
           layer.querySelector<HTMLElement>('.keys')?.focus();
+        } else if (kind === 'update') {
+          layer.querySelector<HTMLElement>('.upd')?.focus();
         }
       } else if (o && fresh) {
         layer.querySelector<HTMLInputElement>('.cmd input')?.focus();
@@ -287,6 +290,8 @@ export const Layer = () => {
             <Viewer o={o} />
           ) : o.kind === 'keys' ? (
             <KeysDialog />
+          ) : o.kind === 'update' ? (
+            <UpdateDialog />
           ) : o.kind === 'ai' ? (
             <AiPlan o={o} />
           ) : o.kind === 'lock' ? (

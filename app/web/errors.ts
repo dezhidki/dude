@@ -2,7 +2,10 @@
 
 /** its message, without what Electron puts before an error from the mail engine; the calendar's sign-in gone in words */
 export const errText = (e: unknown) => {
-  const s = String((e as Error)?.message || e).replace(/^Error invoking remote method 'mail': (Error: )?/, '');
+  const s = String((e as Error)?.message || e).replace(
+    /^Error invoking remote method '(?:mail|updates)': (Error: )?/,
+    '',
+  );
   if (!s.startsWith('CAL_SIGNIN_NEEDED')) {
     return s;
   }

@@ -57,7 +57,7 @@ export const ORDER = `
   pick-notes-folder sync-notes note-history show-all-people mail-from-sender mail-from-sender-domain ai-ask ai-fix-typos ai-event-from-mail
   ai-todo-from-mail ai-summarize ai-draft-reply ai-clear-history copy-link add-to-note add-picture
   add-table add-row add-column remove-row remove-column move-row-up move-row-down move-column-left move-column-right
-  align-column remove-table`
+  align-column remove-table check-updates`
   .trim()
   .split(/\s+/);
 // each command once: one left out would never show in the palette

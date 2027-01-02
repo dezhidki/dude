@@ -35,6 +35,20 @@ Builds are unsigned. First run:
 
     Then restart dude.
 
+### Updates
+
+dude asks GitHub once a day if a new release is out. New one: the key bar says so, like `1.3.0 is out.`. Click it, or `Mod K`, then **Check for Updates**: shows what changed in each version you missed.
+
+- **Linux**: **get it** downloads the new AppImage, **restart** puts it in place of the old one. Same file name, same folder. dude must be able to write that folder, else it only links the release page.
+- **Windows**: **get it** downloads the installer, **restart** runs it, no questions. dude comes back by itself, without the arguments you started it with. Needs 1 GB free. Not installed, only unpacked: dude only links the release page.
+- **macOS**: dude only tells. **release page** opens it. Builds are unsigned, so you swap the app by hand.
+- Nothing downloads or installs until you say so. A downloaded file is checked against the size and SHA-256 GitHub lists. Not the same: thrown away, old dude stays.
+- A send or an invite answer still waiting, or an event not saved: no restart until it is done.
+- Quit with no **restart**: the file is thrown away. Get it again.
+- Narrow window: no key bar, so a dot on `⋯` says it. **Check for Updates** is first there.
+- Nightly is never offered. Only releases.
+- Off: Settings, updates. **Check for Updates** still works by hand.
+
 ## Features
 
 - **Sign-in**: Gmail or Microsoft 365 over OAuth (code + PKCE). Uses Thunderbird's public OAuth client registrations. Works where your org allows only Thunderbird.
@@ -212,7 +226,8 @@ git tag v0.4.0 && git push --tags
 ## Privacy
 
 - Note versions stay on this computer, in dude's data folder.
-- No dude server. App talks only to Google or Microsoft: sign-in, IMAP, SMTP, calendar. And the AI you turn on, if any, and your WebDAV server, if WebDAV sync is on.
+- No dude server. App talks only to Google or Microsoft: sign-in, IMAP, SMTP, calendar. And the AI you turn on, if any, and your WebDAV server, if WebDAV sync is on. And GitHub, for updates.
+- Updates: once a day dude asks GitHub's public API for dude's list of releases. A failed ask tries again next hour. The file comes from GitHub too, only when you press **get it**. Sent: the name `dude`, nothing of you, your mail or your version. GitHub sees your IP address, as any site does. Settings turns the daily ask off.
 - AI: off by default. Settings picks one: OpenRouter (only providers that say they don't collect your data), or Claude Code on this computer, on your Claude plan (no tools, no MCP, no settings). OpenRouter key: kept like the sign-in tokens, never shown again, never in the log. dude checks the key at once on OpenRouter's key call: what it may still spend, or what it used, and the account's credits. No keyring and start question not answered: key kept only until dude closes, never as plain text. ai: commands (Ctrl+K) send only what the window shows, and read only a message, file, event's notes and guests, or todo's notes and tasks from it. On notes: the open note whole, and of other notes only the titles the list shows. A plan runs only when you accept it, and shows in full what each step writes. A change to your draft or note shows as a diff: what goes red and struck, what comes green, long stretches not changed as a line count. When you ask, a plan makes a note, adds to the end of a note you name, or changes the open note. Never over another note, and not if the note changed since ai saw it. It never reads the note it only adds to. `Z` on notes undoes, unless the note changed since. A web picture ai adds to a note becomes a plain link: a picture loads by itself and could tell its server things. Sends and deletes need Ctrl+Enter (⌘ Enter on a Mac). A plan mails people (send, RSVP, invites, event changes, cancellations) only when what you type tells dude to send: send on its own or after and or then, like `ok, send it` or `invite them and send`. Send in the mail's own words (`ask her to send the slides`), in a question, or with a no beside it (don't send, skip sending) does not count. A revision can say send, or take it back with don't send. Only ai: Ask and ai: Draft Reply take typed words, so only they can mail anyone. Each such step names who gets mail, an event's guests as the calendar has them, and stops if it would mail anyone else. No send said: a new event with guests, or a change to a meeting, opens filled in its form, one form a plan, and mail goes only when you save it. A meeting is not deleted with no send said. Lines you send (asks, revisions) kept on this computer only, last 50, for `↑` `↓`. The list never goes to the model. **ai: Clear History** drops them.
 - Tokens: encrypted with the OS keychain (Electron `safeStorage`), in a file only your user can read (mode `0600`). Linux on a desktop Chromium doesn't know (sway, i3, …): dude asks the Secret Service (gnome-keyring, KeePassXC) or KWallet itself, when one is on the session bus. No keyring at all? dude asks at start:
   - `K` get a keyring: install guide for Ubuntu, Debian, Fedora, Arch, and the sway step.

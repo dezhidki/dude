@@ -27,6 +27,7 @@ import { notesTables } from './smoke/notes-tables.ts';
 import { people } from './smoke/people.ts';
 import { quit } from './smoke/quit.ts';
 import { resume } from './smoke/resume.ts';
+import { updates } from './smoke/updates.ts';
 import { week } from './smoke/week.ts';
 
 const dist = path.resolve(process.argv.at(-1) ?? 'dist-dev');
@@ -55,6 +56,7 @@ const CHAPTERS: [string, string][] = [
   ['notes links', 'notes links start'],
   ['notes pictures', 'notes pictures start'],
   ['notes tables', 'notes tables start'],
+  ['updates', 'updates start'],
 ];
 // the longest chapter takes about this long, in seconds
 const CHAPTER_S = 40;
@@ -79,6 +81,7 @@ const STEPS: Step[] = [
   ...notesLinks,
   ...notesPictures,
   ...notesTables,
+  ...updates,
 ];
 
 const HELPERS = `

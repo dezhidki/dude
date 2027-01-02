@@ -643,9 +643,41 @@ export interface Notes {
   onSync?(cb: (e: SyncEvent) => void): void;
 }
 
+/** what main knows of dude's releases (desktop/updates.ts) */
+export interface UpdateInfo {
+  /** the one running */
+  version: string;
+  /** GitHub was asked since dude started: before that there is only the version */
+  checked: boolean;
+  /** the newest release, when it is newer than the one running */
+  newest: string | null;
+  /** each newer release's notes (markdown, '' none), newest first; with none newer, the running one's */
+  notes: { version: string; notes: string }[];
+  /** the newest's page on GitHub, or the running one's */
+  url: string;
+  /** dude can get the newest and put it in place here */
+  install: boolean;
+  /** the newest is here and checked: a restart puts it in */
+  ready: boolean;
+}
+
+/** new releases, from main through preload.js. The browser demo has none */
+export interface Updates {
+  /** what is known, with nothing asked of GitHub */
+  state(): Promise<UpdateInfo>;
+  check(): Promise<UpdateInfo>;
+  /** the newest got and checked; fails with STOPPED after a cancel */
+  get(): Promise<UpdateInfo>;
+  cancel(): Promise<void>;
+  /** dude quits, and comes back as the new one */
+  restart(): Promise<void>;
+  onProgress(cb: (p: { got: number; size: number }) => void): void;
+}
+
 declare global {
   interface Window {
     mail?: Mail;
     notes?: Notes;
+    updates?: Updates;
   }
 }

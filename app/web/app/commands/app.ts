@@ -7,6 +7,7 @@ import { testAi } from '../ai.tsx';
 import { B, change, MOD, S, setBackend, setTheme, toast } from '../core.ts';
 import { forget, keepForLater } from '../send.ts';
 import { openSettings, SET, setSetting } from '../settings.tsx';
+import { openUpdates } from '../updates.tsx';
 import { table } from './command.ts';
 
 export const APP = table([
@@ -54,6 +55,13 @@ export const APP = table([
     run: () => {
       S.overlay = { kind: 'keys' };
     },
+  },
+  {
+    id: 'check-updates',
+    t: 'Check for Updates',
+    a: ['version', 'upgrade', 'changelog', 'release notes', 'what is new', 'about'],
+    when: () => !!window.updates,
+    run: () => openUpdates(),
   },
   {
     id: 'sign-out',
