@@ -1,15 +1,14 @@
 // ---------- settings ----------
 
-import { createEffect, createSignal, For } from 'solid-js';
+import { createSignal, For } from 'solid-js';
 import type { AiEffort, AiProvider } from '../api.ts';
-import { esc } from '../links.ts';
-import { html } from '../looks.ts';
+import { accent, css } from '../color.ts';
 import { AiSection, readAi } from './ai.tsx';
 import { setCalOpt } from './calendar.ts';
 import { tip } from './commands.ts';
 import { leaveCompose } from './compose.ts';
 import { editor } from './composer.tsx';
-import { B, calOpt, carbon, LS, M, on, root, S, setTheme, toast } from './core.ts';
+import { ACCENTS, B, calOpt, carbon, LS, M, on, pickedAccent, root, S, setAccent, setTheme, toast } from './core.ts';
 import { customSplits, readIndex, removeSplit } from './data.ts';
 import { press } from './events.ts';
 import { ic } from './icons.tsx';
@@ -93,20 +92,57 @@ export const Seg = <T extends string | number | boolean>(props: {
   </fieldset>
 );
 
+// the accent: five to pick from, and one of your own (the system's colour picker)
+function Swatches() {
+  const own = () => !ACCENTS.some(([, c]) => c === pickedAccent());
+  return (
+    <fieldset class="swatches" aria-labelledby="set-accent">
+      <For each={ACCENTS}>
+        {([name, c]) => (
+          <button
+            data-accent={name}
+            class={{ on: pickedAccent() === c }}
+            aria-pressed={pickedAccent() === c ? 'true' : 'false'}
+            onClick={on(() => setAccent(c))}
+          >
+            <span style={{ '--sw': css(accent(c, carbon())) }} />
+            {name}
+          </button>
+        )}
+      </For>
+      <label class={{ on: own() }}>
+        <span style={{ '--sw': own() ? 'var(--brand)' : 'transparent' }}>
+          <ic.drop />
+        </span>
+        own
+        <input
+          type="color"
+          data-accent="own"
+          aria-label="Own color"
+          value={pickedAccent()}
+          onInput={on((e: InputEvent) => setAccent((e.currentTarget as HTMLInputElement).value))}
+        />
+      </label>
+    </fieldset>
+  );
+}
+
 export const Settings = () => (
   <div class="thread">
     <div class="thread-top">
       <button class="back" data-a="close-settings" onClick={press('close-settings')} title={tip('back')}>
         <ic.back />
       </button>
-    </div>
-    <div class="tcol settings">
-      <div class="thead">
+      <div class="tcol thead">
         <h1>settings</h1>
       </div>
+    </div>
+    <div class="tcol settings">
       <section>
-        <h2>signature</h2>
-        <p class="hint">goes under mail. **bold** *italic* `code` links ok.</p>
+        <div class="side">
+          <h2>signature</h2>
+          <p class="hint">goes under mail. **bold** *italic* `code` links ok.</p>
+        </div>
         <div class="editor">
           <div
             ref={editor({
@@ -119,8 +155,10 @@ export const Settings = () => (
         </div>
       </section>
       <section>
-        <h2>name</h2>
-        <p class="hint">name on your mail.</p>
+        <div class="side">
+          <h2>name</h2>
+          <p class="hint">name on your mail.</p>
+        </div>
         {/* the name is kept trimmed: what's typed stays as typed (defaultValue) */}
         <input
           class="field"
@@ -131,8 +169,10 @@ export const Settings = () => (
         />
       </section>
       <section>
-        <h2 id="set-undo">undo send</h2>
-        <p class="hint">time to hit Z after send or discard.</p>
+        <div class="side">
+          <h2 id="set-undo">undo send</h2>
+          <p class="hint">time to hit Z after send or discard.</p>
+        </div>
         <Seg
           attr="undo"
           pick={(v) => {
@@ -149,14 +189,16 @@ export const Settings = () => (
         />
       </section>
       <section>
-        <h2 id="set-poll">check mail</h2>
-        <p class="hint">
-          {S.pushLive === undefined
-            ? 'server tells dude when mail lands. timer is backup.'
-            : 'server tells dude when mail lands: '}
-          {S.pushLive === true ? <b>live</b> : S.pushLive === false ? <b>not live now</b> : null}
-          {S.pushLive === true ? '. timer is backup.' : S.pushLive === false ? ', checks on timer.' : null}
-        </p>
+        <div class="side">
+          <h2 id="set-poll">check mail</h2>
+          <p class="hint">
+            {S.pushLive === undefined
+              ? 'server tells dude when mail lands. timer is backup.'
+              : 'server tells dude when mail lands: '}
+            {S.pushLive === true ? <b>live</b> : S.pushLive === false ? <b>not live now</b> : null}
+            {S.pushLive === true ? '. timer is backup.' : S.pushLive === false ? ', checks on timer.' : null}
+          </p>
+        </div>
         <Seg
           attr="poll"
           pick={(v) => {
@@ -174,8 +216,10 @@ export const Settings = () => (
         />
       </section>
       <section>
-        <h2 id="set-notify">notifications</h2>
-        <p class="hint">on new mail, also while dude is in the tray.</p>
+        <div class="side">
+          <h2 id="set-notify">notifications</h2>
+          <p class="hint">on new mail, also while dude is in the tray.</p>
+        </div>
         <Seg
           attr="notify"
           pick={(v) => {
@@ -190,7 +234,9 @@ export const Settings = () => (
         />
       </section>
       <section>
-        <h2 id="set-theme">theme</h2>
+        <div class="side">
+          <h2 id="set-theme">theme</h2>
+        </div>
         <Seg
           attr="theme"
           pick={(v) => setTheme(v === 'carbon')}
@@ -202,8 +248,17 @@ export const Settings = () => (
         />
       </section>
       <section>
-        <h2 id="set-weekends">weekends</h2>
-        <p class="hint">week and board.</p>
+        <div class="side">
+          <h2 id="set-accent">color</h2>
+          <p class="hint">marks unread, now, today, events, todos and the main button.</p>
+        </div>
+        <Swatches />
+      </section>
+      <section>
+        <div class="side">
+          <h2 id="set-weekends">weekends</h2>
+          <p class="hint">week and board.</p>
+        </div>
         <Seg
           attr="weekends"
           pick={(v) => setCalOpt('weekends', v === 'show')}
@@ -215,8 +270,10 @@ export const Settings = () => (
         />
       </section>
       <section>
-        <h2 id="set-declined">declined events</h2>
-        <p class="hint">meetings you declined.</p>
+        <div class="side">
+          <h2 id="set-declined">declined events</h2>
+          <p class="hint">meetings you declined.</p>
+        </div>
         <Seg
           attr="declined"
           pick={(v) => setCalOpt('declined', v === 'show')}
@@ -228,7 +285,9 @@ export const Settings = () => (
         />
       </section>
       <section>
-        <h2 id="set-monday">week starts</h2>
+        <div class="side">
+          <h2 id="set-monday">week starts</h2>
+        </div>
         <Seg
           attr="monday"
           pick={(v) => setCalOpt('monday', v === 'mon')}
@@ -240,7 +299,9 @@ export const Settings = () => (
         />
       </section>
       <section>
-        <h2>splits</h2>
+        <div class="side">
+          <h2>splits</h2>
+        </div>
         {customSplits().length ? (
           <For each={customSplits()}>
             {(sp) => (
@@ -269,12 +330,14 @@ export const Settings = () => (
         </button>
       </section>
       <section>
-        <h2>images</h2>
-        <p class="hint">
-          {SET().imagesFrom?.length
-            ? 'remote images always show from these.'
-            : 'remote images off. a mail shows them once or always.'}
-        </p>
+        <div class="side">
+          <h2>images</h2>
+          <p class="hint">
+            {SET().imagesFrom?.length
+              ? 'remote images always show from these.'
+              : 'remote images off. a mail shows them once or always.'}
+          </p>
+        </div>
         <For each={SET().imagesFrom || []}>
           {(w) => (
             <div class="setrow">
@@ -296,12 +359,14 @@ export const Settings = () => (
       </section>
       {B.indexStatus && S.index ? (
         <section>
-          <h2 id="set-index">search index</h2>
-          <p class="hint">
-            {S.index.on
-              ? `${S.index.mails.toLocaleString()} mails · ${Math.round(S.index.bytes / 1e6)} MB${S.index.done ? '. all here.' : ` · ${S.index.pct}%. old mail still coming.`}`
-              : 'off. search asks the server.'}
-          </p>
+          <div class="side">
+            <h2 id="set-index">search index</h2>
+            <p class="hint">
+              {S.index.on
+                ? `${S.index.mails.toLocaleString()} mails · ${Math.round(S.index.bytes / 1e6)} MB${S.index.done ? '. all here.' : ` · ${S.index.pct}%. old mail still coming.`}`
+                : 'off. search asks the server.'}
+            </p>
+          </div>
           <Seg
             attr="index"
             pick={(v) => {
@@ -323,17 +388,21 @@ export const Settings = () => (
         </section>
       ) : null}
       <section>
-        <h2>notes</h2>
-        <p class="hint" data-a="notes-dir">
-          {S.notes?.dir ?? (S.notes ? 'no folder yet.' : 'open notes (4) to see it.')}
-        </p>
+        <div class="side">
+          <h2>notes</h2>
+          <p class="hint" data-a="notes-dir">
+            {S.notes?.dir ?? (S.notes ? 'no folder yet.' : 'open notes (4) to see it.')}
+          </p>
+        </div>
         <button class="link" data-a="settings-notes-pick" onClick={press('pick-notes-folder')}>
           pick folder
         </button>
         <div class="notesync">{N.syncStatus ? <SyncSection /> : <p class="hint">no webdav sync in demo.</p>}</div>
       </section>
       <section>
-        <h2>account</h2>
+        <div class="side">
+          <h2>account</h2>
+        </div>
         <div class="setrow">
           <span>{S.account?.email || ''}</span>
           {B.demo ? null : (
@@ -345,8 +414,10 @@ export const Settings = () => (
       </section>
       {S.keys?.choices.length ? (
         <section>
-          <h2 id="set-keep">sign-in</h2>
-          <p class="hint">{kept(S.keys.store)}</p>
+          <div class="side">
+            <h2 id="set-keep">sign-in</h2>
+            <p class="hint">{kept(S.keys.store)}</p>
+          </div>
           <Seg
             attr="keep"
             pick={(v) => (v === 'passphrase' ? openLock({ step: 'set' }) : void keepAs(v))}
@@ -358,7 +429,9 @@ export const Settings = () => (
       ) : null}
       <AiSection />
       <section>
-        <h2>keys</h2>
+        <div class="side">
+          <h2>keys</h2>
+        </div>
         <button class="link" data-a="keys" onClick={press('keyboard-shortcuts')}>
           all keys
         </button>
@@ -493,24 +566,5 @@ function SyncSection() {
         </div>
       ) : null}
     </>
-  );
-}
-
-// beside it: the signature as it will look, its HTML from the looks worker (plain text if none comes in 1 s)
-export function SettingsPane() {
-  const [sig, setSig] = createSignal('');
-  createEffect(
-    () => SET().signature,
-    (s) => {
-      void html(s).then((h) => setSig(h ?? esc(s)));
-    },
-  );
-  return (
-    <aside class="pane contact-pane">
-      <div class="contact">
-        <div class="nm">looks like</div>
-        {SET().signature.trim() ? <div class="sigprev" innerHTML={sig()} /> : <p class="hint">no signature.</p>}
-      </div>
-    </aside>
   );
 }

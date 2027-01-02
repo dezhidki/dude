@@ -4,7 +4,10 @@ import { fakeModules } from '../desktop/fake-modules.ts';
 
 Object.assign(globalThis, {
   window: globalThis,
-  document: { getElementById: () => null, documentElement: { classList: { toggle: () => {} } } },
+  document: {
+    getElementById: () => null,
+    documentElement: { classList: { toggle: () => {}, contains: () => true }, style: { setProperty: () => {} } },
+  },
   localStorage: { getItem: () => null },
 });
 Object.defineProperty(globalThis, 'navigator', { value: { platform: 'Linux x86_64' }, configurable: true }); // on a Mac too

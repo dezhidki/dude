@@ -10,12 +10,10 @@ import { meAddr } from './compose.ts';
 import { afterChange, B, change, keyOf, listDate, nameOf, on, root, S, todoShown } from './core.ts';
 import { current, mailEra, readIndex } from './data.ts';
 import { openNoteFrom } from './dudelinks.tsx';
-import { press } from './events.ts';
 import { ic } from './icons.tsx';
 import { invOf } from './invites.ts';
-import { TIPS } from './list.tsx';
+import { inboxZero, TIPS } from './list.tsx';
 import { linkingTo } from './notes.ts';
-import { SettingsPane } from './settings.tsx';
 import { FREEMAIL, openThread, plainAddr } from './thread.ts';
 import { CalSide, DayPane } from './week.tsx';
 
@@ -50,9 +48,7 @@ afterChange.run = () => {
 export function Pane() {
   return (
     <>
-      {S.screen === 'settings' ? (
-        <SettingsPane />
-      ) : todoShown() ? (
+      {S.screen === 'settings' ? null : todoShown() ? (
         <TodoPane />
       ) : S.screen === 'notes' ? null : S.screen === 'board' ? (
         <CalSide />
@@ -103,7 +99,7 @@ export function Pane() {
             <div class="em">{S.account?.email || ''}</div>
           </div>
         </aside>
-      ) : (
+      ) : inboxZero() ? null : (
         <Contact />
       )}
     </>
@@ -170,9 +166,7 @@ function Contact() {
             <div class="nm">{nameOf(who())}</div>
             <div class="em">{who()?.address}</div>
             <div class="sec">
-              <div class="sec-h">
-                <ic.mail /> mail
-              </div>
+              <div class="sec-h">mail</div>
               <For each={rows()}>
                 {(x) => (
                   // a click opens it and leaves the keys with the mail (focus would keep them in the pane)
@@ -188,7 +182,7 @@ function Contact() {
                 )}
               </For>
               {answered()?.whole && !rows().length ? <div class="none">no other mail from them.</div> : null}
-              {plain() ? (
+              {plain() && !(answered()?.whole && !rows().length) ? (
                 <button
                   class="find"
                   data-q="from"
@@ -203,9 +197,7 @@ function Contact() {
             </div>
             {notes().length ? (
               <div class="sec">
-                <div class="sec-h">
-                  <ic.note /> in notes
-                </div>
+                <div class="sec-h">in notes</div>
                 <For each={notes()}>
                   {(p) => (
                     <button
@@ -236,18 +228,6 @@ function Contact() {
                 </button>
               </div>
             ) : null}
-          </div>
-          <div class="pane-foot">
-            <b>{S.account?.email || ''}</b>
-            <button
-              class="ibtn"
-              data-a="keys"
-              onClick={press('keyboard-shortcuts')}
-              title={tip('keyboard-shortcuts')}
-              aria-label={tip('keyboard-shortcuts')}
-            >
-              ?
-            </button>
           </div>
         </>
       ) : (

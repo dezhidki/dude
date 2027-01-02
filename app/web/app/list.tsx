@@ -2,14 +2,15 @@
 
 import { createMemo, For } from 'solid-js';
 import type { Person } from '../api.ts';
-import { recentSearches, runSearch } from './actions.ts';
+import { recentSearches, runSearch, toggle } from './actions.ts';
 import { tip } from './commands.ts';
 import { meAddr } from './compose.ts';
 import { Sugg } from './composer.tsx';
-import { type Conv, fileBits, groupOf, keyOf, listDate, nameOf, on, S, VIEWS } from './core.ts';
+import { type Conv, groupOf, keyOf, listDate, nameOf, on, S, VIEWS } from './core.ts';
 import { allSplits, counts, current, visible } from './data.ts';
 import { press } from './events.ts';
 import { ic } from './icons.tsx';
+import { Lake } from './lake.tsx';
 import { openFile } from './layer.tsx';
 import { firstName } from './message.tsx';
 import { openThread } from './thread.ts';
@@ -17,95 +18,116 @@ import { openThread } from './thread.ts';
 // ---------- a folder, a split, or search results ----------
 const n150 = (x: number) => (x > 150 ? '150+' : x);
 
+/** nothing left in this split of the inbox: the lake takes the screen, with no one's pane beside it */
+export const inboxZero = () =>
+  S.screen === 'list' && S.view === 'inbox' && !S.unreadOnly && !S.loading && !S.loadError && !visible().length;
+
 export function List() {
   const v = createMemo(() => visible()); // once per change; the rows read it
   const c = createMemo(() => counts());
-  const zero = () => !S.loading && !v().length && S.view !== 'search' && !S.loadError;
-  return (
-    <>
-      <header class="head">
-        <button class="menu-btn" data-a="menu" onClick={press('menu')} title={tip('go-to-folder')}>
-          <ic.menu />
-        </button>
-        {S.view === 'inbox' ? (
-          <div class="splits">
-            <For each={allSplits()}>
-              {(sp) => (
-                <button
-                  class={['split', { on: S.split === sp.id }]}
-                  data-split={sp.id}
-                  aria-current={S.split === sp.id ? 'true' : undefined}
-                  onClick={on(() => {
-                    S.split = sp.id;
-                    S.sel = 0;
-                  })}
-                >
-                  {sp.name}
-                  {c()[sp.id] ? <span class="n">{n150(c()[sp.id])}</span> : null}
-                </button>
-              )}
-            </For>
-          </div>
-        ) : S.view === 'search' ? (
-          <>
-            <div class="splits">
-              <span class="split on">
-                {`search: ${S.search?.q || ''}`}
-                <span class="n">{v().length}</span>
-              </span>
-            </div>
-            <button
-              class="ibtn"
-              data-a="close-search"
-              onClick={press('close-search')}
-              title="Close Search (Esc)"
-              aria-label="Close Search (Esc)"
-            >
-              ✕
-            </button>
-          </>
-        ) : (
+  const Head = () => (
+    <header class="head">
+      <button class="menu-btn" data-a="menu" onClick={press('menu')} title={tip('go-to-folder')}>
+        <ic.menu />
+      </button>
+      {S.view === 'inbox' ? (
+        <div class="splits">
+          <For each={allSplits()}>
+            {(sp) => (
+              <button
+                class={['split', { on: S.split === sp.id }]}
+                data-split={sp.id}
+                aria-current={S.split === sp.id ? 'true' : undefined}
+                onClick={on(() => {
+                  S.split = sp.id;
+                  S.sel = 0;
+                })}
+              >
+                {sp.name}
+                {c()[sp.id] ? <span class="n">{n150(c()[sp.id])}</span> : null}
+              </button>
+            )}
+          </For>
+        </div>
+      ) : S.view === 'search' ? (
+        <>
           <div class="splits">
             <span class="split on">
-              {VIEWS[S.view] || S.view}
+              {`search: ${S.search?.q || ''}`}
               <span class="n">{v().length}</span>
             </span>
           </div>
-        )}
-        <div class="head-icons">
           <button
-            class={['ibtn', { on: S.pane === 'calendar' }]}
-            data-a="cal"
-            onClick={press('toggle-calendar')}
-            title={tip('toggle-calendar')}
+            class="ibtn"
+            data-a="close-search"
+            onClick={press('close-search')}
+            title="Close Search (Esc)"
+            aria-label="Close Search (Esc)"
           >
-            <ic.cal />
+            <ic.x />
           </button>
-          <button class="ibtn" data-a="compose" onClick={press('compose')} title={tip('compose')}>
-            <ic.pen />
-          </button>
-          <button class="ibtn" data-a="search" onClick={press('search')} title={tip('search')}>
-            <ic.search />
-          </button>
-        </div>
-      </header>
-      {zero() ? (
-        <div class="zero">
-          <h2>{S.view === 'inbox' ? 'inbox zero.' : 'empty.'}</h2>
-          <p>{S.view === 'inbox' ? 'nothing left. go outside.' : 'nothing here.'}</p>
-        </div>
+        </>
       ) : (
-        <div class="list">
-          {S.loading && !v().length ? (
-            <div class="note">loading…</div>
-          ) : v().length ? (
-            <For each={v()}>{(_, i) => <Row v={v()} i={i()} />}</For>
-          ) : S.loadError ? (
-            <div class="note">cannot load folder.</div>
-          ) : (
-            <div class="note">nothing.</div>
-          )}
+        <div class="splits">
+          <span class="split on">
+            {VIEWS[S.view] || S.view}
+            <span class="n">{v().length}</span>
+          </span>
         </div>
+      )}
+      <div class="head-icons">
+        <button
+          class={['ibtn', { on: S.pane === 'calendar' }]}
+          data-a="cal"
+          onClick={press('toggle-calendar')}
+          title={tip('toggle-calendar')}
+        >
+          <ic.cal />
+        </button>
+        <button class="ibtn" data-a="compose" onClick={press('compose')} title={tip('compose')}>
+          <ic.pen />
+        </button>
+        <button class="ibtn" data-a="search" onClick={press('search')} title={tip('search')}>
+          <ic.search />
+        </button>
+      </div>
+    </header>
+  );
+  return (
+    <>
+      {inboxZero() ? (
+        <Lake>
+          <Head />
+          <div class="say">
+            <h2>inbox zero.</h2>
+            <p>nothing left. go outside.</p>
+          </div>
+        </Lake>
+      ) : (
+        <>
+          <Head />
+          {v().length || S.loading ? (
+            <div class="list">
+              {v().length ? (
+                <For each={v()}>{(_, i) => <Row v={v()} i={i()} />}</For>
+              ) : (
+                <div class="note">loading…</div>
+              )}
+            </div>
+          ) : S.loadError ? (
+            <div class="zero">
+              <h2>cannot load folder.</h2>
+              <button class="cal-btn" data-a="refresh" onClick={press('refresh')}>
+                try again
+              </button>
+            </div>
+          ) : (
+            <div class="zero">
+              <h2>{S.view === 'search' ? 'nothing.' : 'empty.'}</h2>
+              <p>{S.view === 'search' ? 'try other words.' : 'nothing here.'}</p>
+            </div>
+          )}
+        </>
       )}
     </>
   );
@@ -119,10 +141,12 @@ export const rowWho = (t: Conv) =>
     ? `to: ${(t.to || []).map((p: Person) => firstName(p)).join(', ')}`
     : nameOf(t.from);
 
+type Att = NonNullable<Conv['atts']>[number];
+
 function Row(props: { v: Conv[]; i: number }) {
   const t = () => props.v[props.i] || {};
   const group = () => groupOf(t().date);
-  const atts = () => (t().atts || []).slice(0, 4);
+  const file = () => t().atts?.[0];
   const who = () => rowWho(t());
   return (
     <>
@@ -130,10 +154,7 @@ function Row(props: { v: Conv[]; i: number }) {
         <div class="sep">{group()}</div>
       ) : null}
       <div
-        class={[
-          'row',
-          { sel: props.i === S.sel, unread: t().unread, picked: S.picked.has(t().id), 'with-atts': !!atts().length },
-        ]}
+        class={['row', { sel: props.i === S.sel, unread: t().unread, picked: S.picked.has(t().id) }]}
         data-i={props.i}
         onClick={on(() => {
           S.sel = props.i;
@@ -141,11 +162,27 @@ function Row(props: { v: Conv[]; i: number }) {
         })}
       >
         <span class="st" />
+        {/* a column of its own, so who starts at one line down the list. Tab passes it: S stars */}
+        <button
+          class={['star', { on: t().starred }]}
+          data-a="row-star"
+          tabindex="-1"
+          onClick={on((e) => {
+            e.stopPropagation();
+            S.sel = props.i;
+            toggle('star', [t()]); // this row, whatever is picked
+          })}
+          title={tip('star')}
+          aria-label={tip('star')}
+          aria-pressed={t().starred ? 'true' : 'false'}
+        >
+          <ic.star />
+        </button>
         <span class="from">
-          {S.replyDrafts.has(keyOf(t())) ? <span class="dr">draft</span> : null}
-          {S.replyDrafts.has(keyOf(t())) && t().starred ? ' ' : null}
-          {t().starred ? <span class="star">★</span> : null}
-          {S.replyDrafts.has(keyOf(t())) && !t().starred ? ` ${who()}` : who()}
+          <span class="who">
+            {S.replyDrafts.has(keyOf(t())) ? <span class="dr">draft</span> : null}
+            {S.replyDrafts.has(keyOf(t())) ? ` ${who()}` : who()}
+          </span>
           {t().count > 1 ? <span class="cnt">{t().count}</span> : null}
         </span>
         <span class="ss">
@@ -153,6 +190,25 @@ function Row(props: { v: Conv[]; i: number }) {
           {t().snippet}
         </span>
         <span class="meta">
+          {file() ? (
+            <button
+              class="rchip"
+              data-ratt={`${props.i}:0`}
+              title={`Open ${file()?.name}`}
+              onClick={on((e) => {
+                e.stopPropagation();
+                const a = file() as Att;
+                // its mail's Message-ID: a search row's file says it; a row's own mails have theirs in its order
+                const mine = !a.folder || a.folder === t().folder,
+                  mid = a.messageId ?? (mine ? t().mids?.[t().uids?.indexOf(a.uid as number) ?? -1] : undefined);
+                void openFile(a.folder || t().folder, a.uid, a.name, 0, 'open', mid);
+              })}
+            >
+              <ic.clip />
+              <span class="rchip-name">{file()?.name}</span>
+            </button>
+          ) : null}
+          {(t().atts || []).length > 1 ? <span class="rmore">{`+${(t().atts || []).length - 1}`}</span> : null}
           <span class="date">{listDate(t().date)}</span>
           <span class="acts">
             <button data-a="row-done" onClick={press('mark-done', () => props.i)} title={tip('mark-done')}>
@@ -162,34 +218,10 @@ function Row(props: { v: Conv[]; i: number }) {
               <ic.clock />
             </button>
             <button data-a="cmd" onClick={press('cmd', () => props.i)} title={tip('command')}>
-              <ic.cmd />
+              <ic.more />
             </button>
           </span>
         </span>
-        {atts().length ? (
-          <span class="ratts">
-            <For each={atts()}>
-              {(a, k) => (
-                <button
-                  class="rchip"
-                  data-ratt={`${props.i}:${k()}`}
-                  title={`Open ${a.name}`}
-                  onClick={on((e) => {
-                    e.stopPropagation();
-                    // its mail's Message-ID: a search row's file says it; a row's own mails have theirs in its order
-                    const mine = !a.folder || a.folder === t().folder,
-                      mid = a.messageId ?? (mine ? t().mids?.[t().uids?.indexOf(a.uid as number) ?? -1] : undefined);
-                    void openFile(a.folder || t().folder, a.uid, a.name, 0, 'open', mid);
-                  })}
-                >
-                  <span class={['att-type', `t-${fileBits(a.name, a.type).kind}`]}>{fileBits(a.name, a.type).ext}</span>
-                  <span class="rchip-name">{fileBits(a.name, a.type).base}</span>
-                </button>
-              )}
-            </For>
-            {(t().atts || []).length > 4 ? <span class="rmore">{`+${(t().atts || []).length - 4}`}</span> : null}
-          </span>
-        ) : null}
       </div>
     </>
   );
@@ -218,7 +250,7 @@ export const SearchPage = () => (
         title="Close Search (Esc)"
         aria-label="Close Search (Esc)"
       >
-        ✕
+        <ic.x />
       </button>
     </header>
     <div class="list">
@@ -231,7 +263,9 @@ export const SearchPage = () => (
           )}
         </For>
       ) : (
-        <div class="note">type. hit Enter. tricks on right.</div>
+        <div class="note">
+          type. hit Enter. <span class="wide">tricks on right.</span>
+        </div>
       )}
     </div>
   </>

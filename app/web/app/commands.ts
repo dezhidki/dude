@@ -173,7 +173,7 @@ export const SHEET = (
     [
       'mail',
       `mark-done mark-not-done remind-me star mark-read trash mark-spam move label select-conversation select-all
-      select-all-from-here expand-message expand-all load-images save-file todo-from-mail undo`,
+      select-all-from-here expand-message expand-all load-images save-file todo-from-mail rsvp-yes rsvp-maybe rsvp-no undo`,
     ],
     [
       'writing',

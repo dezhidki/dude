@@ -205,11 +205,6 @@ export const board: Step[] = [
     'settings named',
     `__named(); const bad = [...document.querySelectorAll('.settings .seg')].filter((g) => !(g.tagName === 'FIELDSET' || g.getAttribute('role') === 'group') || !document.getElementById(g.getAttribute('aria-labelledby'))?.textContent); if (bad.length) throw new Error(bad.length + ' choice rows with no name: ' + bad.map((g) => g.textContent).join(', ')); if (document.querySelector('.settings h3')) throw new Error('settings goes h1 to h3')`,
   ],
-  // an empty signature says so beside settings, not an empty preview (IM12)
-  [
-    'settings no signature',
-    `__type('[data-set="signature"]', ''); return __until(() => [...document.querySelectorAll('.contact .hint')].some((p) => p.textContent === 'no signature.'))`,
-  ],
   // any server tells dude when mail lands (IMAP IDLE), not only Outlook
   [
     'settings push hint',
@@ -312,7 +307,7 @@ export const board: Step[] = [
   ['settings from todo mail open', `__key(',', { ctrlKey: true })`, '[data-weekends]', 300],
   [
     'settings from todo mail alone',
-    `if (document.querySelector('.todo-pane, .evform') || !document.querySelector('.sigprev')) throw new Error('a form beside settings, or no signature'); __key('Escape')`,
+    `if (document.querySelector('.todo-pane, .evform') || !document.querySelector('.settings') || document.querySelector('.pane')) throw new Error('a form or a pane beside settings'); __key('Escape')`,
     '[data-a="menu"]',
     300,
   ],

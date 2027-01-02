@@ -22,7 +22,6 @@ import {
   type CalItem,
   calOpt,
   change,
-  chord,
   clock,
   DAY,
   type EventForm,
@@ -30,7 +29,6 @@ import {
   fmtTime,
   linkify,
   M,
-  MOD,
   now,
   on,
   S,
@@ -141,11 +139,16 @@ export function evCls(x: CalItem) {
   };
 }
 
-// The events of a day as blocks in their hours; ones at the same time share the width.
+// The events of a day as blocks in their hours; ones at the same time share the width, a run of overlaps evenly.
 function blocks(t: number, list: CalItem[]) {
   const timed = list.filter((x) => !isAllDay(x)).sort((a, b) => a.start - b.start || b.end - a.end);
-  const lanes: number[] = [];
+  let lanes: number[] = [];
+  const run = new Map<CalItem, number[]>(); // the lanes of the run of overlapping events each is in
   timed.forEach((x) => {
+    if (lanes.every((v) => v <= x.start)) {
+      lanes = [];
+    }
+    run.set(x, lanes);
     let l = lanes.findIndex((v) => v <= x.start);
     if (l < 0) {
       l = lanes.length;
@@ -156,11 +159,9 @@ function blocks(t: number, list: CalItem[]) {
   });
   return timed.map((x) => {
     const lane = x._lane as number,
-      n = timed
-        .filter((o) => o.start < x.end && o.end > x.start)
-        .reduce((m, o) => Math.max(m, (o._lane as number) + 1), 1),
+      n = run.get(x)?.length ?? 1,
       w = 100 / n;
-    const cls = { ...evCls(x), short: ((x.end - x.start) / 3600e3) * HPX < 30 };
+    const cls = { ...evCls(x), short: ((x.end - x.start) / 3600e3) * HPX < 40, slim: n > 2 };
     return {
       x,
       cls,
@@ -170,8 +171,12 @@ function blocks(t: number, list: CalItem[]) {
   });
 }
 
-const pos = (t: number, a: number, b: number) =>
-  `top:${Math.max(0, ((a - t) / 3600e3) * HPX)}px;height:${Math.max(15, ((Math.min(b, dayEnd(t)) - Math.max(a, t)) / 3600e3) * HPX - 2)}px`;
+// where a block sits; what its height has over whole lines of text (17px each, 2px above) is padding, which clips them
+function pos(t: number, a: number, b: number) {
+  const h = Math.max(18, ((Math.min(b, dayEnd(t)) - Math.max(a, t)) / 3600e3) * HPX - 2),
+    over = h - 2 - Math.max(1, Math.floor((h - 2) / 17)) * 17;
+  return `top:${Math.max(0, ((a - t) / 3600e3) * HPX)}px;height:${h}px;padding-bottom:${Math.max(0, over)}px`;
+}
 
 // a day's blocks, the event being written, and the line at now
 function Blocks(props: { t: number; list: CalItem[] }) {
@@ -333,10 +338,10 @@ export function Week() {
           title={tip('create-event')}
           aria-label={tip('create-event')}
         >
-          +
+          <ic.plus />
         </button>
         <button class="ibtn" data-a="cmd" onClick={press('cmd')} title={tip('command')}>
-          <ic.cmd />
+          <ic.more />
         </button>
       </header>
       <CalNote days={days()} wide />
@@ -442,9 +447,7 @@ export function CalSide() {
             </div>
           </div>
           <div class="cal-sec">
-            <div class="cal-sec-h">
-              <ic.cal /> calendar
-            </div>
+            <div class="cal-sec-h">calendar</div>
             <div class="cal-acct">
               {`${S.account?.email || ''} `}
               <span>
@@ -460,19 +463,6 @@ export function CalSide() {
               </span>
             </div>
           </div>
-          <div class="grow" />
-          <div class="pane-foot">
-            <b>{S.account?.email || ''}</b>
-            <button
-              class="ibtn"
-              data-a="event"
-              onClick={press('create-event')}
-              title={tip('create-event')}
-              aria-label={tip('create-event')}
-            >
-              +
-            </button>
-          </div>
         </aside>
       )}
     </>
@@ -484,7 +474,7 @@ export function DayPane() {
   const t = () => S.calDay;
   const list = () => dayEvents(t());
   return (
-    <aside class={['pane cal-pane', { 'with-form': !!S.eventForm }]}>
+    <aside class={['pane cal-pane', { 'with-form': !!S.eventForm, asked: S.pane === 'calendar' && !S.person }]}>
       {S.eventForm ? <EvForm /> : null}
       {/* the arrows before the date, as on the week and the board: they stay put as its length changes */}
       <div class="cal-h">
@@ -522,22 +512,7 @@ export function DayPane() {
           <Blocks t={t()} list={list()} />
         </div>
       </div>
-      {S.eventForm ? (
-        <EvBtns />
-      ) : (
-        <div class="pane-foot">
-          <b>{S.account?.email || ''}</b>
-          <button
-            class="ibtn"
-            data-a="event"
-            onClick={press('create-event')}
-            title={tip('create-event')}
-            aria-label={tip('create-event')}
-          >
-            +
-          </button>
-        </div>
-      )}
+      {S.eventForm ? <EvBtns /> : null}
     </aside>
   );
 }
@@ -591,7 +566,7 @@ export function MailRow(props: {
                   props.remove(m);
                 })}
               >
-                ✕
+                <ic.x />
               </button>
             </div>
           )}
@@ -795,7 +770,6 @@ const EvBtns = () => (
         <button data-a="event-todo" onClick={press('todo-from-event')} title={tip('todo-from-event')}>
           todo
         </button>
-        <span>Esc</span>
       </div>
     ) : (
       <div class="evbtns">
@@ -813,7 +787,6 @@ const EvBtns = () => (
             delete
           </button>
         ) : null}
-        <span>{`${chord([MOD, 'Enter'])} · Esc`}</span>
       </div>
     )}
   </>

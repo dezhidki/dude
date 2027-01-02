@@ -193,20 +193,22 @@ export async function undo() {
 }
 
 /** E, the done buttons and the palette's Mark Done: mail that is done already goes back to the inbox */
-export function toggleDone() {
+/** whether E brings back what it acts on, all of it done already */
+export const backFromDone = () => {
   const l = targets();
-  return act(l.length && l.every(doneAlready) ? 'undone' : 'done', l);
-}
+  return !!l.length && l.every(doneAlready);
+};
+export const toggleDone = () => act(backFromDone() ? 'undone' : 'done', targets());
 
-export function toggle(kind: 'star' | 'read') {
-  const t = targets()[0];
+export function toggle(kind: 'star' | 'read', list = targets()) {
+  const t = list[0];
   if (!t) {
     return;
   }
   if (kind === 'star') {
-    void act(t.starred ? 'unstar' : 'star');
+    void act(t.starred ? 'unstar' : 'star', list);
   } else {
-    void act(t.unread ? 'read' : 'unread');
+    void act(t.unread ? 'read' : 'unread', list);
   }
 }
 

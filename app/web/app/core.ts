@@ -27,6 +27,7 @@ import type {
   SyncStatus,
   Thread,
 } from '../api.ts';
+import { accent, css, inkOn } from '../color.ts';
 import { DemoBackend } from '../demo.ts';
 import { esc, links } from '../links.ts';
 import type { Hint } from '../search.ts';
@@ -599,10 +600,36 @@ export const M: Mem = {
 
 document.documentElement.classList.toggle('carbon', LS.get('theme', 'carbon') === 'carbon');
 
+/** the accents to pick from in settings; the first is the default. One of your own is any other colour */
+export const ACCENTS = [
+  ['blue', '#a9c8f2'],
+  ['mint', '#9bdcc6'],
+  ['lime', '#c8f135'],
+  ['peach', '#f3b690'],
+  ['rose', '#f0aec4'],
+] as const;
+export const pickedAccent = () => {
+  const c = LS.get<string>('accent', '');
+  return /^#[0-9a-f]{6}$/i.test(c) ? c.toLowerCase() : ACCENTS[0][1];
+};
+/** the page's accent, from the colour picked and the theme: made lighter or deeper till it reads (color.ts) */
+function paintAccent() {
+  const c = accent(pickedAccent(), carbon()),
+    st = document.documentElement.style;
+  st.setProperty('--brand', css(c));
+  st.setProperty('--on-brand', css(inkOn(c)));
+}
+paintAccent();
+export function setAccent(c: string) {
+  LS.cache('accent', c);
+  paintAccent();
+}
+
 // Open emails follow the theme: their pages (srcdoc in message.tsx) read carbon().
 export function setTheme(dark: boolean) {
   document.documentElement.classList.toggle('carbon', dark);
   LS.cache('theme', dark ? 'carbon' : 'light');
+  paintAccent();
 }
 
 /** the mail's own folders, in the side menu's order: its view (and split), G key, name and palette words */

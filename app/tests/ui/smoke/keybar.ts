@@ -1,0 +1,43 @@
+// The smoke's key bar chapter (smoke.ts CHAPTERS): the bar, an invitation answered from the list, the accent
+import { START, type Step } from './lib.ts';
+
+export const keybar: Step[] = [
+  // ---------- chapter: keybar
+  START('keybar'),
+  // the key bar says what the keys do to the mail picked: done, remind and compose stay put, an invitation adds its
+  // answers, and N there answers it from the list (the organizer's answer goes once, to that mail)
+  [
+    'keybar mail',
+    `window.__bar = () => [...document.querySelectorAll('.keybar .here button')].map((b) => b.textContent).join(' '); window.__pick = (i) => { const d = i - __S.sel; for (let n = 0; n < Math.abs(d); n++) __key(d > 0 ? 'j' : 'k'); }; __pick(0); return __until(() => __bar() === 'Edone Hremind Ccompose').catch(() => { throw new Error('bar: ' + __bar()); })`,
+  ],
+  [
+    'keybar cap',
+    `const c = document.querySelector('.keybar [data-k="cmd"] .key'), ev = (t) => document.body.dispatchEvent(new KeyboardEvent(t, { key: 'Control', bubbles: true })); ev('keydown'); const down = c.classList.contains('down'); ev('keyup'); if (!down || c.classList.contains('down')) throw new Error('cap: down ' + down + ', then ' + c.className)`,
+  ],
+  [
+    'keybar invite',
+    `const i = [...document.querySelectorAll('.row')].findIndex((r) => /Invitation: Research/.test(r.textContent)); if (i < 0) throw new Error('no invitation in the list'); __pick(i); return __until(() => __bar() === 'Edone Hremind Ccompose Yyes Mmaybe Nno').catch(() => { throw new Error('bar: ' + __bar()); })`,
+  ],
+  // a held N stops there and answers nothing; nor does N with rows picked
+  [
+    'keybar invite held',
+    `window.__said = []; window.__rsvp = __demo.rsvp; __demo.rsvp = async (...a) => (__said.push(a[1]), __rsvp.apply(__demo, a)); const sel = __S.sel; for (let n = 0; n < 5; n++) __key('n', { repeat: true }); if (__said.length || __S.sel !== sel) throw new Error('held: said ' + __said + ', at ' + __S.sel); __key('x'); while (__S.sel > sel) __key('k'); while (__S.sel < sel) __key('j'); if (/Yyes/.test(__bar())) throw new Error('picked: ' + __bar()); __key('y'); __key('Escape'); if (__said.length || __S.picked.size) throw new Error('picked: said ' + __said)`,
+  ],
+  // one tap answers it, a second while that is on its way does not; then the keys are the list's again
+  [
+    'keybar invite answered',
+    `while (!/Invitation: Research/.test(document.querySelector('.row.sel')?.textContent ?? '') && __S.sel > 0) __key('k'); return __until(() => /Yyes/.test(__bar())).then(() => { const sel = __S.sel; __key('y'); __key('y'); return __until(() => /organizer told|calendar updated/.test(__toast())).then(() => { if (__said.join() !== 'yes' || __S.screen !== 'list' || __S.sel !== sel || /Yyes/.test(__bar())) throw new Error('said ' + __said + ', ' + __S.screen + ' ' + __S.sel + ', ' + __bar()); __key('n'); if (__said.length !== 1 || __S.sel !== sel + 1) throw new Error('then N: said ' + __said + ', at ' + __S.sel); }); }).finally(() => { __demo.rsvp = __rsvp; })`,
+  ],
+  // the row's star is that row's, whatever is picked
+  [
+    'keybar star',
+    `__pick(0); __key('x'); const at = () => __S.threads.map((t) => t.starred ? 1 : 0).join(''), id = (i) => document.querySelectorAll('.row')[i], was = at(); id(1).querySelector('.star').click(); return __until(() => at() !== was).then(() => { const on = (i) => id(i).querySelector('.star').getAttribute('aria-pressed'); if (on(1) !== 'true' || on(0) !== 'false') throw new Error('starred ' + on(0) + on(1)); id(1).querySelector('.star').click(); __key('Escape'); })`,
+  ],
+  // the accent: picked in settings, kept, and deep enough to read on a light page
+  ['accent settings', `__key(',', { ctrlKey: true })`, '[data-accent="mint"]', 300],
+  [
+    'accent pick',
+    `const b = () => document.documentElement.style.getPropertyValue('--brand'), was = b(); __click('[data-accent="mint"]'); if (b() === was || localStorage.getItem('dude:accent') !== '"#9bdcc6"' || document.querySelector('[data-accent="mint"]').getAttribute('aria-pressed') !== 'true') throw new Error('mint: ' + b() + ' ' + localStorage.getItem('dude:accent')); const dark = b(); __click('[data-theme="light"]'); const light = b(); __click('[data-theme="carbon"]'); if (light === dark || b() !== dark) throw new Error('light ' + light + ', carbon ' + b()); __click('[data-accent="blue"]'); if (b() !== was) throw new Error('blue: ' + b())`,
+  ],
+  ['accent done', `__key('Escape')`, '.row', 300],
+];

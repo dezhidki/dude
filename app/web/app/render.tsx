@@ -2,7 +2,7 @@
 // each in its own .tsx), the sign-in screen, and what follows each change once it's drawn (settle): the day beside
 // an event form or an invitation, the invitations read, the calendar's days loaded and its scroll put back.
 
-import { createEffect, createMemo, createSignal, Show } from 'solid-js';
+import { createEffect, createMemo, createSignal, For, Show } from 'solid-js';
 import { Board } from './board.tsx';
 import { ensureCalDay, formDay, showTime } from './calendar.ts';
 import { tip } from './commands.ts';
@@ -11,6 +11,7 @@ import { awayFromMail, change, DESKTOP, M, root, S, ticks } from './core.ts';
 import { press } from './events.ts';
 import { ic } from './icons.tsx';
 import { invOf, readInvites } from './invites.ts';
+import { KeyBar } from './keybar.tsx';
 import { List, SearchPage } from './list.tsx';
 import { Menu } from './menu.tsx';
 import { Thread } from './message.tsx';
@@ -68,7 +69,7 @@ function Shell() {
             title={tip('open-board')}
             aria-label="Board"
           >
-            <ic.check />
+            <ic.todo />
           </button>
           <button
             class={{ on: S.screen === 'notes' }}
@@ -81,64 +82,103 @@ function Shell() {
             <ic.note />
           </button>
         </nav>
-        {/* a new screen (another conversation, folder or split) is new elements, and slides in */}
-        <Show when={key()} keyed>
-          {(_screen) => {
-            // the screen slides or fades in once; what shows up in it later doesn't
-            const [entered, setEntered] = createSignal(false);
-            return (
-              <div
-                class={[
-                  'main',
-                  !entered() && (S.screen === 'thread' || S.screen === 'compose' ? 'enter-in' : 'enter-fade'),
-                  { 'main-cal': S.screen === 'calendar' || S.screen === 'board' },
-                ]}
-                onAnimationEnd={() => setEntered(true)}
-              >
-                {S.screen === 'thread' ? (
-                  <Thread />
-                ) : S.screen === 'compose' ? (
-                  <ComposePage />
-                ) : S.screen === 'search' ? (
-                  <SearchPage />
-                ) : S.screen === 'settings' ? (
-                  <Settings />
-                ) : S.screen === 'calendar' ? (
-                  <Week />
-                ) : S.screen === 'board' ? (
-                  <Board />
-                ) : S.screen === 'notes' ? (
-                  <NotesPage />
-                ) : (
-                  <List />
-                )}
-              </div>
-            );
-          }}
-        </Show>
-        <Pane />
+        <div class="work">
+          <div class="cols">
+            {/* a new screen (another conversation, folder or split) is new elements, and slides in */}
+            <Show when={key()} keyed>
+              {(_screen) => {
+                // the screen slides or fades in once; what shows up in it later doesn't
+                const [entered, setEntered] = createSignal(false);
+                return (
+                  <div
+                    class={[
+                      'main',
+                      !entered() && (S.screen === 'thread' || S.screen === 'compose' ? 'enter-in' : 'enter-fade'),
+                      { 'main-cal': S.screen === 'calendar' || S.screen === 'board' },
+                    ]}
+                    onAnimationEnd={() => setEntered(true)}
+                  >
+                    {S.screen === 'thread' ? (
+                      <Thread />
+                    ) : S.screen === 'compose' ? (
+                      <ComposePage />
+                    ) : S.screen === 'search' ? (
+                      <SearchPage />
+                    ) : S.screen === 'settings' ? (
+                      <Settings />
+                    ) : S.screen === 'calendar' ? (
+                      <Week />
+                    ) : S.screen === 'board' ? (
+                      <Board />
+                    ) : S.screen === 'notes' ? (
+                      <NotesPage />
+                    ) : (
+                      <List />
+                    )}
+                  </div>
+                );
+              }}
+            </Show>
+            <Pane />
+          </div>
+          <KeyBar />
+        </div>
       </div>
       <div class="tabbar">
-        <button data-a="go-inbox" onClick={press('go-inbox')}>
-          Inbox
+        <button
+          data-a="go-inbox"
+          onClick={press('go-inbox')}
+          aria-label="Inbox"
+          aria-current={(S.screen === 'list' || S.screen === 'thread') && S.pane !== 'calendar' ? 'page' : undefined}
+        >
+          <ic.mail />
         </button>
-        <button data-a="search" onClick={press('search')}>
-          search
+        <button
+          data-a="search"
+          onClick={press('search')}
+          aria-label="Search"
+          aria-current={S.screen === 'search' ? 'page' : undefined}
+        >
+          <ic.search />
         </button>
-        <button data-a="compose" onClick={press('compose')}>
-          compose
+        <button
+          data-a="compose"
+          onClick={press('compose')}
+          aria-label="Compose"
+          aria-current={S.screen === 'compose' ? 'page' : undefined}
+        >
+          <ic.pen />
         </button>
-        <button data-a="cal" onClick={press('toggle-calendar')}>
-          calendar
+        <button
+          data-a="cal"
+          onClick={press('toggle-calendar')}
+          aria-label="Calendar"
+          aria-current={
+            S.screen === 'calendar' || ((S.screen === 'list' || S.screen === 'thread') && S.pane === 'calendar')
+              ? 'page'
+              : undefined
+          }
+        >
+          <ic.cal />
         </button>
-        <button data-a="go-board" onClick={press('open-board')}>
-          board
+        <button
+          data-a="go-board"
+          onClick={press('open-board')}
+          aria-label="Board"
+          aria-current={S.screen === 'board' ? 'page' : undefined}
+        >
+          <ic.todo />
         </button>
-        <button data-a="go-notes" onClick={press('open-notes')}>
-          notes
+        <button
+          data-a="go-notes"
+          onClick={press('open-notes')}
+          aria-label="Notes"
+          aria-current={S.screen === 'notes' ? 'page' : undefined}
+        >
+          <ic.note />
         </button>
-        <button data-a="cmd" onClick={press('cmd')}>
-          more
+        <button data-a="cmd" onClick={press('cmd')} aria-label="More">
+          <ic.more />
         </button>
       </div>
     </>
@@ -211,17 +251,18 @@ function calScrollSetup() {
 const Signin = () => (
   <div class="signin">
     <div class="signin-inner">
-      <div class="logo">
-        <span class="logo-mark">d</span>
-        <span class="logo-word">dude</span>
+      <div class="logo" role="img" aria-label="dude">
+        <For each={[...'dude']}>{(k) => <span class="key">{k}</span>}</For>
       </div>
       {/* biome-ignore lint/a11y/useSemanticElements: the page's one heading, styled as the prompt (an h1 would bring its own styles) */}
       <div class="prompt" role="heading" aria-level="1">
         <span>no super.</span> <span>just email.</span>
       </div>
-      <button class="btn-main" data-a="start" onClick={press('start')}>
-        go
-      </button>
+      {S.more ? null : (
+        <button class="btn-main" data-a="start" onClick={press('start')}>
+          go <span class="key">Enter</span>
+        </button>
+      )}
       {S.more ? (
         <div class="signin-more">
           {DESKTOP ? (

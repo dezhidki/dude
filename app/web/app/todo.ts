@@ -153,6 +153,7 @@ function openForm(f: TodoForm) {
   S.todoForm = f;
   onSettled(() => {
     root.querySelector<HTMLInputElement>('[data-todo="title"]')?.focus();
+    root.querySelector('.tb-card.draft, .tb-card.sel')?.scrollIntoView({ block: 'nearest', inline: 'nearest' }); // the form took its room
   });
 }
 

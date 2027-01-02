@@ -38,11 +38,8 @@ export const week: Step[] = [
     'week pick hint',
     `const p = document.querySelector('[data-e="when"]').placeholder, t = new Date(2000, 0, 1, 15).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }).toLowerCase().replace(/\\s/g, ' '); if (p !== 'change time: fri ' + t + ' 1 h') throw new Error('hint: ' + p + ', the clock: ' + t)`,
   ],
-  // the form's fields are named, its buttons take a 24px click, and its key hint stays one line beside delete (IM9, IM14, IM15)
-  [
-    'week pick named',
-    `const h = document.querySelector('.evbtns span'), r = h.getBoundingClientRect(), row = h.parentElement.getBoundingClientRect(); if (r.height > 24) throw new Error('the hint wraps: ' + r.height + 'px'); if (r.right > row.right - 36) throw new Error('the hint runs out of the form: ' + r.right + ' past ' + (row.right - 36)); __targets(); __named()`,
-  ],
+  // the form's fields are named, its buttons take a 24px click (IM9, IM14); its keys are in the key bar
+  ['week pick named', `__targets(); __named()`],
   [
     'week pick opened',
     `if (!__p.endsWith('|' + __S.eventForm?.id)) throw new Error('opened ' + __S.eventForm?.id); __key('Escape')`,
