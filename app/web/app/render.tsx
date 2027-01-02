@@ -8,6 +8,7 @@ import { ensureCalDay, formDay, showTime } from './calendar.ts';
 import { tip } from './commands.ts';
 import { ComposePage } from './composer.tsx';
 import { awayFromMail, change, DESKTOP, M, root, S, ticks } from './core.ts';
+import { current, prefetch } from './data.ts';
 import { press } from './events.ts';
 import { ic } from './icons.tsx';
 import { invOf, readInvites } from './invites.ts';
@@ -206,8 +207,11 @@ export function showApp() {
   change(() => setShown(true));
 }
 
+let ahead: string | undefined; // the highlighted mail last read ahead
+
 /** What a change brings, once it's drawn: the calendar beside an event form shows its day, and beside an invitation
- * (once a conversation) its day and hour; the invitations on screen are read, the calendar's days load and its scroll
+ * (once a conversation) its day and hour; the mail highlighted is read ahead, however it got there (J, a click, the one
+ * before it gone); the invitations on screen are read, the calendar's days load and its scroll
  * comes back. It changes only what differs, so the next pass changes nothing */
 function settle() {
   if (S.screen === 'signin') {
@@ -224,6 +228,11 @@ function settle() {
         showTime(inv.start as number);
       }
     });
+  }
+  const at = S.screen === 'list' ? current() : undefined;
+  if (at?.id !== ahead) {
+    ahead = at?.id;
+    prefetch(at);
   }
   readInvites();
   if (S.screen === 'calendar' || S.screen === 'board' || S.pane === 'calendar' || S.eventForm || invOf()) {

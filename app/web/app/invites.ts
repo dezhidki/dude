@@ -6,7 +6,7 @@ import { errText, rsvpFail } from '../errors.ts';
 import { act } from './actions.ts';
 import { calStatus, reloadCal, SAID } from './calendar.ts';
 import { meAddr } from './compose.ts';
-import { B, change, LS, M, type Mail1, now, S, ticks, toast, told } from './core.ts';
+import { B, type Conv, change, LS, M, type Mail1, now, S, ticks, toast, told, type Undo } from './core.ts';
 import { current } from './data.ts';
 import { SET } from './settings.tsx';
 
@@ -28,7 +28,7 @@ const aheadHere = () => {
 /** the invitation the RSVP commands answer: in the conversation open, or in the highlighted one once it's read ahead */
 export const inviteHere = () => openInvite(S.screen === 'thread' ? S.msgs : aheadHere());
 
-/** the one Y, M and N answer. An answer mails the organizer and has no undo, so these keys take only what is surely
+/** the one Y, M and N answer. An answer mails the organizer, so these keys take only what is surely
  * meant: read whole, still to come, not answered yet, no reply being written and no rows picked. The buttons in the
  * mail, and the palette, answer the rest */
 export function inviteForKeys(): Mail1 | undefined {
@@ -40,7 +40,15 @@ export function inviteForKeys(): Mail1 | undefined {
 export const invOf = () =>
   (S.screen === 'thread' && S.msgs.findLast(({ invite: v }) => v && !v.cancelled && !v.pending)?.invite) || null;
 
+const idOf = (v: Invite) => v.uid || v.ews;
+/** the no to it that still waits out its undo */
+const heldNo = (v: Invite) => M.undo.find((u) => 'answer' in u && u.id === idOf(v));
+
 export function rsvpOf(v: Invite): Answer | '' {
+  ticks(); // M.undo is outside the store
+  if (heldNo(v)) {
+    return 'no';
+  }
   const said = LS.get<Record<string, Answer>>('rsvp', {})[(v.uid || v.ews) as string]; // no id at all reads the key "undefined"
   if (said) {
     return said;
@@ -111,26 +119,56 @@ export const inviteRefusal = (v: Invite) => (v.cancelled ? 'event cancelled. not
 
 const telling = new Set<string | undefined>(); // the invitations whose answer is on its way
 
-export async function answerInvite(of: Mail1 | undefined, ans: Answer) {
+/** the conversation an answer is given in */
+const convHere = () => (S.screen === 'thread' ? S.open : current());
+
+/** your own answer (a key, a button, the palette): a no waits out the undo send time first, so Z takes it back, or
+ * another answer in its place. N is also the list's next, and the organizer can't be untold */
+export async function rsvp(m: Mail1 | undefined, ans: Answer) {
+  const v = m?.invite,
+    wait = SET().undoSeconds * 1000,
+    held = v && heldNo(v);
+  if (held && 'answer' in held) {
+    if (ans === 'no') {
+      return;
+    }
+    clearTimeout(held.answer);
+    M.undo = M.undo.filter((x) => x !== held);
+  }
+  if (!v || ans !== 'no' || !wait || v.pending || v.cancelled || telling.has(idOf(v))) {
+    return answerInvite(m, ans);
+  }
+  const conv = convHere(), // not the one highlighted once the wait is out
+    u: Undo = {
+      answer: setTimeout(() => {
+        M.undo = M.undo.filter((x) => x !== u);
+        void answerInvite(m, ans, conv);
+      }, wait),
+      id: idOf(v),
+    };
+  M.undo.push(u);
+  toast([`${SAID.no} `, 'Z', ' undo'], wait);
+}
+
+export async function answerInvite(of: Mail1 | undefined, ans: Answer, conv = convHere()) {
   // the button's message, or (if the conversation was reloaded meanwhile) the newest invitation in it
   const m = of?.invite ? of : inviteHere();
   if (!m?.invite) {
     told('no invite here.');
   }
-  const id = m.invite.uid || m.invite.ews;
+  const id = idOf(m.invite);
   if (telling.has(id)) {
     return; // a second press: one answer
   }
   telling.add(id);
   try {
-    await tell(m, m.invite, ans);
+    await tell(m, m.invite, ans, conv);
   } finally {
     telling.delete(id);
   }
 }
 
-async function tell(m: Mail1, v: Invite, ans: Answer) {
-  const conv = S.screen === 'thread' ? S.open : current(); // as it is now: the answer takes a while
+async function tell(m: Mail1, v: Invite, ans: Answer, conv: Conv | null | undefined) {
   const refused = () => {
     const no = inviteRefusal(v);
     if (no) {
@@ -175,7 +213,8 @@ async function tell(m: Mail1, v: Invite, ans: Answer) {
   try {
     const r = await B.rsvp(v, ans, S.account?.name || '');
     toast(SAID[ans] + (r && r.via === 'calendar' ? ' calendar updated.' : ' organizer told.'));
-    if (SET().rsvpAndDone && conv) {
+    // done meanwhile (E in the wait): not again
+    if (SET().rsvpAndDone && conv && [S.open, ...S.threads, ...(M.cache.inbox ?? [])].some((t) => t?.id === conv.id)) {
       void act('done', [conv], true);
     }
     reloadCal();

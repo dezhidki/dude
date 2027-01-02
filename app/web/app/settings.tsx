@@ -171,7 +171,7 @@ export const Settings = () => (
       <section>
         <div class="side">
           <h2 id="set-undo">undo send</h2>
-          <p class="hint">time to hit Z after send or discard.</p>
+          <p class="hint">time to hit Z after send, discard or a no to an invite.</p>
         </div>
         <Seg
           attr="undo"

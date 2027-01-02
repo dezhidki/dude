@@ -70,7 +70,7 @@ import {
 } from './core.ts';
 import { current, load, readIndex } from './data.ts';
 import { goto, openFolderPick } from './folders.ts';
-import { answerInvite, inviteForKeys } from './invites.ts';
+import { inviteForKeys, rsvp } from './invites.ts';
 import { lockKey } from './keys.tsx';
 import { closeLayer, openCmd, openFile, palettePick, paletteRows, runCmd } from './layer.tsx';
 import { closeMenu, menuItems, openMenu, runMenu } from './menu.tsx';
@@ -770,7 +770,7 @@ const inThread = () => S.screen === 'thread';
 function answerKey(x: Answer, held: boolean): boolean {
   const m = inviteForKeys();
   if (m && !held) {
-    void answerInvite(m, x);
+    void rsvp(m, x);
   }
   return !!m;
 }
